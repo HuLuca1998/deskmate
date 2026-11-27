@@ -20,7 +20,7 @@
 | [docs/adr-002-技术栈.md](docs/adr-002-技术栈.md) | 为什么全栈 TypeScript，哪些待首个 spike 验证 |
 | [AGENTS.md](AGENTS.md) | 工程规范（Claude 与 Codex 共用） |
 
-下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：插件设计与个人助理还没展开讨论，定了再搭代码骨架。
+下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：插件的产品部分已定（只随 app 发布、各人可开关），接口 ADR 待写；个人助理与 app 首屏还没定，定了再搭代码骨架。
 
 ## 前身
 
