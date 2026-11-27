@@ -39,8 +39,8 @@ const STATIC = path.join(__dirname, "..", "static");
 const PRELOAD = path.join(__dirname, "preload.js");
 /** 舞台窗口最多显示这么久，超时强制收起——动画卡住也不会一直盖在屏幕上 */
 const STAGE_WATCHDOG_MS = 2500;
-/** 手动试用时的自动退出时间，防止测试程序被忘在后台 */
-const DEFAULT_MAX_SECONDS = 300;
+/** 手动试用时，连续这么久没有操作就自动退出，防止测试程序被忘在后台 */
+const DEFAULT_IDLE_SECONDS = 300;
 const TIER_IDS: TierId[] = ["s", "m", "l"];
 
 let islandWin: BrowserWindow | undefined;
@@ -55,6 +55,8 @@ let pendingTarget: Rect | undefined;
 let lastClientBounds: Rect | undefined;
 let infoLines: string[] = [];
 let watchdog: NodeJS.Timeout | undefined;
+let idleTimer: NodeJS.Timeout | undefined;
+let idleSeconds = 0;
 const settings: Settings = { restId: "m", hoverId: "s", alpha: 1 };
 
 function isTierId(value: unknown): value is TierId {
@@ -136,6 +138,9 @@ function createIslandWindow(): BrowserWindow {
   // 岛以外的透明区域点击穿透；鼠标进入岛时由渲染层通知关闭穿透。
   // 这个窗口只有悬停档那么大，就算穿透状态出错，也只影响屏幕顶部正中这一小块。
   win.setIgnoreMouseEvents(true, { forward: true });
+  win.on("closed", () => {
+    islandWin = undefined;
+  });
   return win;
 }
 
@@ -144,6 +149,9 @@ function createStageWindow(): BrowserWindow {
   raise(win);
   // 永远穿透，全程不再改动
   win.setIgnoreMouseEvents(true);
+  win.on("closed", () => {
+    stageWin = undefined;
+  });
   return win;
 }
 
@@ -160,7 +168,34 @@ function createClient(): BrowserWindow {
     event.preventDefault();
     closeClient();
   });
+  win.on("closed", () => {
+    client = undefined;
+  });
   return win;
+}
+
+/**
+ * 退出测试程序。不用 app.quit()：它只是「请每个窗口关闭」，实测客户端窗口关掉了、
+ * 岛窗口却留在屏幕上，再点岛上的按钮就会去操作一个已销毁的窗口而报错。
+ */
+function shutdown(): void {
+  quitting = true;
+  clearTimeout(watchdog);
+  clearTimeout(idleTimer);
+  for (const win of [stageWin, islandWin, client]) {
+    if (win && !win.isDestroyed()) win.destroy();
+  }
+  app.exit(0);
+}
+
+/** 有操作就重新计时：只有连续这么久没人碰，才自动退出 */
+function touch(): void {
+  if (idleSeconds <= 0) return;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    console.log(`连续 ${idleSeconds} 秒没有操作，自动退出`);
+    shutdown();
+  }, idleSeconds * 1000);
 }
 
 function showStage(): void {
@@ -248,9 +283,13 @@ function closeClient(): void {
 
 function wireIpc(): void {
   ipcMain.on("island:hover", (_event, inside: boolean) => {
+    touch();
     islandWin?.setIgnoreMouseEvents(!inside, { forward: true });
   });
-  ipcMain.on("island:open-app", () => openClient());
+  ipcMain.on("island:open-app", () => {
+    touch();
+    openClient();
+  });
   ipcMain.on("stage:opened", () => {
     void finishOpen();
   });
@@ -271,6 +310,7 @@ function wireIpc(): void {
   });
   ipcMain.handle("model:get", () => model());
   ipcMain.on("settings:set", (_event, payload: unknown) => {
+    touch();
     const patch = (payload ?? {}) as Record<string, unknown>;
     if (isTierId(patch.restId)) settings.restId = patch.restId;
     if (isTierId(patch.hoverId)) settings.hoverId = patch.hoverId;
@@ -279,10 +319,7 @@ function wireIpc(): void {
     }
     applySettings();
   });
-  ipcMain.on("app:quit", () => {
-    quitting = true;
-    app.quit();
-  });
+  ipcMain.on("app:quit", () => shutdown());
 }
 
 function argValue(name: string): string | undefined {
@@ -422,30 +459,24 @@ async function start(): Promise<void> {
   if (dir) {
     await delay(400);
     await selftest(path.resolve(dir));
-    quitting = true;
-    app.quit();
+    shutdown();
     return;
   }
   if (process.argv.includes("--bench")) {
     await bench();
-    quitting = true;
-    app.quit();
+    shutdown();
     return;
   }
 
-  const maxSeconds = Number(argValue("max-seconds") ?? DEFAULT_MAX_SECONDS);
-  if (maxSeconds > 0) {
-    console.log(`测试程序会在 ${maxSeconds} 秒后自动退出`);
-    setTimeout(() => {
-      quitting = true;
-      app.quit();
-    }, maxSeconds * 1000);
+  idleSeconds = Number(argValue("idle-seconds") ?? DEFAULT_IDLE_SECONDS);
+  if (idleSeconds > 0) {
+    console.log(`连续 ${idleSeconds} 秒没有操作会自动退出`);
+    touch();
   }
 }
 
-app.on("before-quit", () => {
-  quitting = true;
-});
+// Cmd+Q、Dock 菜单的退出都走同一条路
+app.on("before-quit", () => shutdown());
 // 点 Dock 图标也能打开客户端
 app.on("activate", () => {
   if (stageBounds) openClient();
