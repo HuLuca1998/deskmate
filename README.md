@@ -11,7 +11,20 @@
 
 ## 现状
 
-**设计阶段，还没有代码。** 仓库目前只有文档：
+**设计阶段，还没有正式代码。** 仓库里有文档和一次性的技术验证（`spike/`）。
+
+### 技术验证
+
+`spike/` 下每项验证一个包，互不依赖，验证完结论写回 adr-002，代码不进正式骨架。
+
+| 包 | 验证什么 | 运行 |
+| --- | --- | --- |
+| `spike/island-placement` | 纯 Electron 窗口能否摆进菜单栏（刘海）那一行 | `npm --prefix spike run start -w island-placement` |
+| `spike/island-morph` | 客户端从灵动岛里长出来、关窗收回岛里的动效与窗口衔接 | `npm --prefix spike run start -w island-morph` |
+
+首次运行先 `npm --prefix spike install`。`island-morph` 加 `-- --bench` 可连开三次并打印逐帧耗时。
+
+### 文档
 
 | 文档 | 管什么 |
 | --- | --- |

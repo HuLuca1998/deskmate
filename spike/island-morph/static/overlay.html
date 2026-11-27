@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Deskmate 灵动岛（测试）</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="overlay">
+    <div id="island" hidden>
+      <div class="pill-row">
+        <span class="pill-dot"></span>
+        <span>Deskmate</span>
+        <span class="pill-count">3</span>
+      </div>
+      <div class="pill-detail">
+        <span>点一下，客户端从这里长出来</span>
+        <button id="quit" type="button">退出</button>
+      </div>
+    </div>
+    <div id="stage" hidden>
+      <div id="blob"></div>
+      <div id="fake"></div>
+    </div>
+    <script src="../dist/renderer/skeleton.js"></script>
+    <script src="../dist/renderer/overlay.js"></script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "files": {
+    "includes": ["**/src/**/*.ts", "**/*.json", "!**/dist", "!**/node_modules"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2
+  }
+}

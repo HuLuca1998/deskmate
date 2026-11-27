@@ -1,0 +1,243 @@
+:root {
+  color-scheme: light dark;
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --win-bg: #f7f6f3;
+  --side-bg: #eceae4;
+  --text: #1c1b19;
+  --muted: #7d7a72;
+  --bar: #dad7ce;
+  --line: rgba(0, 0, 0, 0.1);
+  /* 假窗口的圆角，要和系统给真窗口的圆角对上；对不上时衔接那一帧能看出来 */
+  --win-radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --win-bg: #1f1e1c;
+    --side-bg: #181716;
+    --text: #eceae4;
+    --muted: #96938a;
+    --bar: #34322e;
+    --line: rgba(255, 255, 255, 0.1);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font: 13px/1.5 -apple-system, "PingFang SC", sans-serif;
+  color: var(--text);
+  user-select: none;
+  cursor: default;
+}
+
+body.overlay {
+  background: transparent;
+}
+
+body.client {
+  background: var(--win-bg);
+}
+
+#app {
+  height: 100%;
+}
+
+/* ---------- 岛与形变 ---------- */
+
+/* 收起时的岛。只有悬停时才改大小，元素很小，重排的代价可以忽略 */
+#island {
+  position: absolute;
+  overflow: hidden;
+  background: #000;
+  border-radius: 0 0 14px 14px;
+  color: #fff;
+  font-size: 12px;
+  transition:
+    left 0.26s var(--spring),
+    width 0.26s var(--spring),
+    height 0.26s var(--spring);
+}
+
+/*
+ * 形变的舞台：尺寸固定为窗口的最终大小，动画只改 transform。
+ * 里面两层：黑色底块（从岛的形状长出来）和假窗口（淡入盖在上面）。
+ */
+#stage {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#blob {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+#fake {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  background: var(--win-bg);
+  border-radius: var(--win-radius);
+  will-change: opacity;
+}
+
+.pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+}
+
+.pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.pill-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.2);
+  text-align: center;
+  font-size: 11px;
+}
+
+.pill-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  height: 30px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.75);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+#island.hover .pill-detail {
+  opacity: 1;
+  transition-delay: 0.12s;
+}
+
+#quit {
+  border: 0;
+  border-radius: 6px;
+  padding: 2px 9px;
+  font: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+#quit:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* ---------- 客户端占位内容（真假窗口共用） ---------- */
+
+.sk {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+}
+
+.sk-side {
+  background: var(--side-bg);
+  border-right: 0.5px solid var(--line);
+  -webkit-app-region: drag;
+}
+
+.sk-lights {
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  padding: 16px 16px 0;
+}
+
+.sk-lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.sk-lights i:nth-child(2) {
+  background: #febc2e;
+}
+
+.sk-lights i:nth-child(3) {
+  background: #28c840;
+}
+
+/* 真窗口的红绿灯由系统画，占位的藏起来 */
+body.client .sk-lights i {
+  visibility: hidden;
+}
+
+.sk-nav {
+  padding: 8px 16px;
+}
+
+.sk-nav b {
+  display: block;
+  height: 9px;
+  margin-bottom: 16px;
+  border-radius: 5px;
+  background: var(--bar);
+}
+
+.sk-main {
+  padding: 44px 36px;
+  -webkit-app-region: drag;
+}
+
+.sk-main h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.sk-sub {
+  margin: 4px 0 24px;
+  color: var(--muted);
+}
+
+.sk-info {
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+  line-height: 2;
+}
+
+.sk-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.sk-actions button {
+  -webkit-app-region: no-drag;
+  border: 0.5px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font: inherit;
+  color: var(--text);
+  background: var(--side-bg);
+}
+
+.sk-actions button:hover {
+  background: var(--bar);
+}
