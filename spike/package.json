@@ -5,6 +5,7 @@
   "description": "一次性技术验证，每项验证一个包。不是正式骨架，验证完结论写回 docs/adr-002。",
   "workspaces": [
     "island-placement",
+    "glass-native",
     "test-client"
   ],
   "scripts": {
@@ -12,7 +13,7 @@
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "verify": "npm run lint && npm run typecheck && npm run test"
+    "verify": "npm run lint && npm run build -w glass-native && npm run typecheck && npm run test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

@@ -15,12 +15,13 @@
 
 ### 技术验证
 
-`spike/` 下的包互不依赖，验证完结论写回 adr-002，代码不进正式骨架。
+`spike/` 下的包验证完结论写回 adr-002，代码不进正式骨架。除 `test-client` 用到 `glass-native` 外，各包互不依赖。
 
 | 包 | 验证什么 | 运行 |
 | --- | --- | --- |
 | `spike/island-placement` | 纯 Electron 窗口能否摆进菜单栏（刘海）那一行 | `npm --prefix spike run start -w island-placement` |
-| `spike/test-client` | 测试客户端：灵动岛的外观规格（静态 3 档、悬停 3 档、透明度、图标按钮）与岛到客户端的形变 | `npm --prefix spike run start -w test-client` |
+| `spike/glass-native` | 原生小模块：在窗口的网页层背后按位置垫系统毛玻璃（仅 macOS，需要 Xcode 命令行工具来编译） | 被 `test-client` 使用，不单独运行 |
+| `spike/test-client` | 测试客户端：灵动岛的外观规格（收起 3 档、方格面板的列数行数、模块材质与不透明度、图标按钮）与岛到客户端的形变 | `npm --prefix spike run start -w test-client` |
 
 首次运行先 `npm --prefix spike install`。`test-client` 默认 300 秒后自动退出；加 `-- --bench` 可连开三次并打印逐帧耗时。
 

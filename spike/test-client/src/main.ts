@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import type * as GlassNative from "@deskmate-spike/glass-native";
 import { app, BrowserWindow, ipcMain, screen } from "electron";
 import {
   clientRect,
@@ -14,10 +15,17 @@ import {
   clampGrid,
   GRID,
   GRID_LIMITS,
+  moduleRegions,
   panelSize,
   samplePlacements,
 } from "./grid";
-import type { ClientModel, IslandLayout, Morph, Settings } from "./model";
+import type {
+  ClientModel,
+  IslandLayout,
+  Material,
+  Morph,
+  Settings,
+} from "./model";
 import {
   clampAlpha,
   findTier,
@@ -64,7 +72,39 @@ let infoLines: string[] = [];
 let watchdog: NodeJS.Timeout | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
 let idleSeconds = 0;
-const settings: Settings = { restId: "m", cols: 6, rows: 2, alpha: 0.7 };
+const settings: Settings = {
+  restId: "m",
+  cols: 6,
+  rows: 2,
+  alpha: 0.7,
+  material: "web",
+};
+const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
+/** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
+let glass: typeof GlassNative | undefined;
+let glassNote = "";
+/** 岛现在是不是展开着——玻璃块跟着它淡入淡出 */
+let islandExpanded = false;
+
+function loadGlass(): void {
+  try {
+    glass = require("@deskmate-spike/glass-native") as typeof GlassNative;
+    const info = glass.describe();
+    glassNote = info.glassAvailable
+      ? `原生毛玻璃可用：系统 ${info.osVersion} 有液态玻璃`
+      : `原生毛玻璃可用：系统 ${info.osVersion} 没有液态玻璃，会退回经典毛玻璃`;
+  } catch (err) {
+    glass = undefined;
+    glassNote = `原生毛玻璃模块没加载上：${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+/** 岛展开或收起：通知原生层把玻璃块淡入或淡出 */
+function setExpanded(expanded: boolean): void {
+  islandExpanded = expanded;
+  if (!glass || !islandWin || settings.material === "web") return;
+  glass.setVisible(islandWin.getNativeWindowHandle(), expanded, 180);
+}
 
 function isTierId(value: unknown): value is TierId {
   return TIER_IDS.includes(value as TierId);
@@ -95,6 +135,7 @@ function model(): ClientModel {
     staticTiers: restTiers,
     grid: { ...GRID, ...GRID_LIMITS },
     panel: current().panel,
+    glass: { loaded: glass !== undefined, note: glassNote },
     info: infoLines,
   };
 }
@@ -110,10 +151,28 @@ function applySettings(): void {
     alpha: settings.alpha,
     grid: { ...GRID, cols: settings.cols, rows: settings.rows },
     modules: samplePlacements(settings.cols, settings.rows),
+    glass: glass !== undefined && settings.material !== "web",
   };
   islandWin.webContents.send("island:layout", layout);
+  if (glass) {
+    const handle = islandWin.getNativeWindowHandle();
+    if (settings.material === "web") {
+      glass.clear(handle);
+    } else {
+      // 玻璃块垫在和模块一模一样的位置上
+      const result = glass.setRegions(
+        handle,
+        moduleRegions(layout.modules, settings.cols, layout.hover, rest.height),
+        settings.material,
+        islandExpanded,
+      );
+      console.log(
+        `GLASS 材质=${settings.material} 实际=${result.kind} 块数=${result.count}`,
+      );
+    }
+  }
   console.log(
-    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 岛窗口=${win.width}x${win.height}`,
+    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 材质=${settings.material} 岛窗口=${win.width}x${win.height}`,
   );
 }
 
@@ -300,6 +359,7 @@ function wireIpc(): void {
   ipcMain.on("island:hover", (_event, inside: boolean) => {
     touch();
     islandWin?.setIgnoreMouseEvents(!inside, { forward: true });
+    setExpanded(inside === true);
   });
   ipcMain.on("island:open-app", () => {
     touch();
@@ -335,6 +395,9 @@ function wireIpc(): void {
       );
       settings.cols = next.cols;
       settings.rows = next.rows;
+    }
+    if (MATERIALS.includes(patch.material as Material)) {
+      settings.material = patch.material as Material;
     }
     if (typeof patch.alpha === "number") {
       settings.alpha = clampAlpha(patch.alpha);
@@ -385,9 +448,11 @@ async function selftest(dir: string): Promise<void> {
     applySettings();
     await delay(200);
     islandWin?.webContents.send("island:force-hover", true);
-    await delay(800);
+    setExpanded(true);
+    await delay(900);
     await shot(name, top);
     islandWin?.webContents.send("island:force-hover", false);
+    setExpanded(false);
     await delay(500);
   };
 
@@ -413,6 +478,21 @@ async function selftest(dir: string): Promise<void> {
   settings.alpha = 0.4;
   await hoverShot("grid-6x2-alpha40");
   settings.alpha = 0.7;
+  if (glass) {
+    for (const material of ["regular", "clear", "blur"] as const) {
+      settings.material = material;
+      await hoverShot(`glass-${material}`);
+    }
+    settings.material = "regular";
+    settings.cols = 8;
+    settings.rows = 3;
+    settings.alpha = 0.3;
+    await hoverShot("glass-regular-8x3-alpha30");
+    settings.cols = 6;
+    settings.rows = 2;
+    settings.alpha = 0.7;
+    settings.material = "web";
+  }
   applySettings();
   await delay(300);
 
@@ -458,6 +538,12 @@ async function start(): Promise<void> {
   display = { bounds: primary.bounds, workArea: primary.workArea };
   restTiers = staticTiers(menuBarHeight(display));
 
+  loadGlass();
+  // 原生毛玻璃能用就默认用它，压暗调到比较淡——这是用户要的控制中心那种质感
+  if (glass) {
+    settings.material = "regular";
+    settings.alpha = 0.4;
+  }
   wireIpc();
   islandWin = createIslandWindow();
   stageWin = createStageWindow();
@@ -483,6 +569,7 @@ async function start(): Promise<void> {
     `Electron ${process.versions.electron} · macOS ${process.getSystemVersion()}`,
     `主屏 ${display.bounds.width}×${display.bounds.height}，菜单栏高 ${menuBarHeight(display)}`,
     `岛窗口请求 y=${display.bounds.y}，实际 y=${islandY}：${placed ? "压进了菜单栏那一行" : "被系统推到了菜单栏下方"}`,
+    glassNote,
   ];
 
   await client.loadFile(path.join(STATIC, "client.html"));

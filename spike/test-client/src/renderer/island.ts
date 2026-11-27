@@ -151,6 +151,7 @@
     root.setProperty("--gap", `${layout.grid.gap}px`);
     root.setProperty("--pad", `${layout.grid.pad}px`);
     root.setProperty("--cols", String(layout.grid.cols));
+    islandEl.classList.toggle("glass", layout.glass);
     panel.innerHTML = panelHtml(layout.modules);
     update();
     islandEl.hidden = false;

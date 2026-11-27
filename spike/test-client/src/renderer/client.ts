@@ -23,6 +23,17 @@
   // 整个窗口只挂一次监听，重画内容后不用重新绑定
   root.addEventListener("click", (event) => {
     if (!model || !(event.target instanceof Element)) return;
+    const material = event.target.closest<HTMLElement>(".material");
+    if (material) {
+      const id = material.dataset.material;
+      if (id !== "web" && id !== "regular" && id !== "clear" && id !== "blur") {
+        return;
+      }
+      model.settings.material = id;
+      window.spike.setSettings({ material: id });
+      render();
+      return;
+    }
     const tier = event.target.closest<HTMLElement>(".tier");
     if (tier) {
       const { id } = tier.dataset;

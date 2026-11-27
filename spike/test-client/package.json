@@ -4,8 +4,12 @@
   "version": "0.0.0",
   "description": "测试客户端：灵动岛的外观规格（尺寸档位、透明度、图标按钮）与岛到客户端的形变",
   "main": "dist/main.js",
+  "dependencies": {
+    "@deskmate-spike/glass-native": "0.0.0"
+  },
   "scripts": {
     "build": "tsc -p .",
+    "prestart": "npm --prefix ../glass-native run build",
     "start": "npm run build && electron .",
     "typecheck": "tsc -p . --noEmit",
     "test": "npm run build && node --test dist/geometry.test.js dist/sizes.test.js dist/grid.test.js"

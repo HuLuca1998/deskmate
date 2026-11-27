@@ -47,13 +47,13 @@
 
 ## 5. 验证
 
-目前唯一的代码是 `spike/`：一次性技术验证与测试客户端，不是正式骨架。一键验证（Biome lint + tsc 类型检查 + node:test）：
+目前唯一的代码是 `spike/`：一次性技术验证与测试客户端，不是正式骨架。一键验证（Biome lint + 编译原生模块 + tsc 类型检查 + node:test）：
 
 ```bash
 npm --prefix spike run verify
 ```
 
-改了 `spike/` 里的代码，没跑这条不算完成。Electron 起不了沙箱里的图形子进程，要实际运行某个测试包时在普通终端里跑 `npm --prefix spike run start -w <包名>`。
+改了 `spike/` 里的代码，没跑这条不算完成。其中 `glass-native` 是 Objective-C++ 写的原生模块，验证时会用 `clang++` 现编，所以只能在装了 Xcode 命令行工具的 Mac 上跑。Electron 起不了沙箱里的图形子进程，要实际运行某个测试包时在普通终端里跑 `npm --prefix spike run start -w <包名>`。
 
 正式骨架落地的同一次提交里，把这里换成根目录的一键验证入口。
 

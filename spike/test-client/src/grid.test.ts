@@ -4,6 +4,8 @@ import {
   clampGrid,
   GRID,
   GRID_LIMITS,
+  MODULE_RADIUS,
+  moduleRegions,
   pack,
   panelSize,
   samplePlacements,
@@ -106,4 +108,56 @@ test("任何网格里都至少有两个 1×1 的按钮", () => {
     );
     assert.ok(buttons.length >= 2, `${cols}×${rows}`);
   }
+});
+
+test("玻璃块的位置和模块一格不差", () => {
+  const panel = { x: 24, y: 0, width: GRID.pad * 2 + span(6) };
+  const regions = moduleRegions(
+    [
+      { kind: "pr", w: 2, h: 1, x: 0, y: 0 },
+      { kind: "button", w: 1, h: 1, x: 2, y: 0 },
+      { kind: "todo", w: 4, h: 2, x: 2, y: 1 },
+    ],
+    6,
+    panel,
+    30,
+  );
+  const left = 24 + GRID.pad;
+  const top = 30 + GRID.pad;
+  const step = GRID.cell + GRID.gap;
+  assert.deepEqual(regions, [
+    { x: left, y: top, width: span(2), height: 44, radius: MODULE_RADIUS },
+    { x: left + 2 * step, y: top, width: 44, height: 44, radius: 22 },
+    {
+      x: left + 2 * step,
+      y: top + step,
+      width: span(4),
+      height: span(2),
+      radius: MODULE_RADIUS,
+    },
+  ]);
+});
+
+test("面板比网格宽时，玻璃块跟着网格一起居中", () => {
+  const panel = { x: 24, y: 0, width: 240 };
+  const [first] = moduleRegions(
+    [{ kind: "button", w: 1, h: 1, x: 0, y: 0 }],
+    4,
+    panel,
+    36,
+  );
+  assert.equal(first?.x, 24 + (240 - span(4)) / 2);
+});
+
+test("空位不垫玻璃", () => {
+  const regions = moduleRegions(
+    [
+      { kind: "empty", w: 1, h: 1, x: 0, y: 0 },
+      { kind: "button", w: 1, h: 1, x: 1, y: 0 },
+    ],
+    4,
+    { x: 0, y: 0, width: GRID.pad * 2 + span(4) },
+    30,
+  );
+  assert.equal(regions.length, 1);
 });

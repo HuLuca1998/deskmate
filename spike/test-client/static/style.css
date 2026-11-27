@@ -280,6 +280,29 @@ button {
   height: 20px;
 }
 
+/*
+ * 模块背后垫了原生玻璃时：模糊和高光由系统画，网页这层只留一点压暗的底色。
+ * 不透明度滑块调的就是这层压暗有多重。
+ */
+#island.glass .mod {
+  /* 玻璃自己有一圈高光边，网页这层再画边会变成双圈 */
+  border-color: transparent;
+  background: rgb(18 18 20 / calc((var(--alpha) - 0.3) * 0.6));
+  box-shadow: none;
+}
+
+#island.glass .mod-button:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+#island.glass .mod-button.on {
+  background: rgb(255 255 255 / 0.92);
+}
+
+#island.glass .mod-empty {
+  background: transparent;
+}
+
 /* 1×1：一个圆形按钮 */
 .mod-button {
   display: grid;
@@ -638,4 +661,12 @@ body.client .cv-actions {
   margin: 8px 0 0;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+.tiers.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tier:disabled {
+  opacity: 0.4;
 }

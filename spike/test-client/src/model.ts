@@ -2,6 +2,15 @@ import type { Rect } from "./geometry";
 import type { Placement } from "./grid";
 import type { Size, Tier, TierId } from "./sizes";
 
+/**
+ * 模块的材质：
+ * web     —— 半透明底色，纯网页技术，没有模糊
+ * regular —— 液态玻璃（原生，macOS 26 起）
+ * clear   —— 更通透的液态玻璃（原生）
+ * blur    —— 经典毛玻璃（原生）
+ */
+export type Material = "web" | "regular" | "clear" | "blur";
+
 /** 可以在测试客户端里现场调的几样 */
 export interface Settings {
   /** 收起时的尺寸档位 */
@@ -9,8 +18,9 @@ export interface Settings {
   /** 展开面板的列数、行数 */
   cols: number;
   rows: number;
-  /** 岛的底色不透明度，0.3～1 */
+  /** 模块底色的不透明度，0.3～1 */
   alpha: number;
+  material: Material;
 }
 
 export interface GridInfo {
@@ -30,6 +40,8 @@ export interface ClientModel {
   grid: GridInfo;
   /** 当前列数行数下展开面板的像素大小 */
   panel: Size;
+  /** 原生毛玻璃模块有没有加载上，以及一句说明 */
+  glass: { loaded: boolean; note: string };
   info: string[];
 }
 
@@ -40,6 +52,8 @@ export interface IslandLayout {
   alpha: number;
   grid: { cell: number; gap: number; pad: number; cols: number; rows: number };
   modules: Placement[];
+  /** 模块背后是不是垫了原生玻璃——垫了的话网页这层的底色要调淡 */
+  glass: boolean;
 }
 
 /** 一次形变：岛和客户端窗口在舞台窗口内的位置 */

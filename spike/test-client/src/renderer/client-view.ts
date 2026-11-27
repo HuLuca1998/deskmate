@@ -22,6 +22,22 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
       ${iconButton("plus", `多一${unit}`, `step:${axis}:1`)}
     </div>`;
   const { grid, panel } = model;
+  const materials = [
+    { id: "web", label: "半透明", note: "纯网页，没有模糊" },
+    { id: "regular", label: "液态玻璃", note: "原生，控制中心同款" },
+    { id: "clear", label: "通透玻璃", note: "原生，更透" },
+    { id: "blur", label: "经典毛玻璃", note: "原生，老系统也有" },
+  ]
+    .map((m) => {
+      const selected = m.id === settings.material ? " selected" : "";
+      const disabled = m.id !== "web" && !model.glass.loaded ? " disabled" : "";
+      return `
+        <button type="button" class="tier material${selected}" data-material="${m.id}"${disabled}>
+          <span class="tier-label">${m.label}</span>
+          <span class="tier-note">${m.note}</span>
+        </button>`;
+    })
+    .join("");
   const nav = [70, 52, 64, 46, 58]
     .map((w) => `<b style="width:${w}%"></b>`)
     .join("");
@@ -60,6 +76,10 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
             <span class="grid-out">${panel.width} × ${panel.height} 像素</span>
           </div>
           <p class="cv-hint">1×1 是 ${grid.cell} × ${grid.cell}，正好放一个按钮；格子之间隔 ${grid.gap}。列 ${grid.minCols}～${grid.maxCols}，行 ${grid.minRows}～${grid.maxRows}。</p>
+        </section>
+        <section class="cv-section">
+          <h2>模块的材质</h2>
+          <div class="tiers four">${materials}</div>
         </section>
         <section class="cv-section">
           <h2>模块的不透明度</h2>

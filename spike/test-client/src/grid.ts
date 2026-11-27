@@ -117,3 +117,39 @@ export function samplePlacements(cols: number, rows: number): Placement[] {
   const empties = Array<ModuleSpec>(total).fill({ kind: "empty", w: 1, h: 1 });
   return pack(cols, rows, [...wanted, ...extraButtons, ...empties]);
 }
+
+/** 一块玻璃的位置和圆角，坐标以岛窗口内容区左上角为原点 */
+export interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+/** 多格模块的圆角；1×1 的按钮是正圆 */
+export const MODULE_RADIUS = 22;
+
+/**
+ * 每个模块在岛窗口里的像素位置，给原生毛玻璃用——玻璃要垫在和模块一模一样的位置上。
+ * panel 是展开面板在岛窗口里的位置，head 是面板顶上那一行的高度。空位不垫玻璃。
+ */
+export function moduleRegions(
+  modules: Placement[],
+  cols: number,
+  panel: { x: number; y: number; width: number },
+  head: number,
+): Region[] {
+  const step = GRID.cell + GRID.gap;
+  const left = panel.x + (panel.width - span(cols)) / 2;
+  const top = panel.y + head + GRID.pad;
+  return modules
+    .filter((m) => m.kind !== "empty")
+    .map((m) => ({
+      x: left + m.x * step,
+      y: top + m.y * step,
+      width: span(m.w),
+      height: span(m.h),
+      radius: m.kind === "button" ? GRID.cell / 2 : MODULE_RADIUS,
+    }));
+}
