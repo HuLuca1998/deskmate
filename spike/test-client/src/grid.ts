@@ -125,6 +125,51 @@ export interface Region {
   width: number;
   height: number;
   radius: number;
+  /** 给了就画成纯色块而不是玻璃：[红, 绿, 蓝, 不透明度]，各 0～1 */
+  fill?: [number, number, number, number];
+  /** 纯色块只圆下面两个角 */
+  bottomOnly?: boolean;
+}
+
+/** 面板背景下面两个角的圆角 */
+export const PANEL_RADIUS = 26;
+
+/** "#rrggbb" 拆成 0～1 的红绿蓝；不是这个格式就返回 undefined */
+export function parseHex(color: string): [number, number, number] | undefined {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (!match) return undefined;
+  const channel = (hex: string | undefined) =>
+    Number.parseInt(hex ?? "0", 16) / 255;
+  return [channel(match[1]), channel(match[2]), channel(match[3])];
+}
+
+/** 这个颜色算不算浅色——浅色背景上的字要换成深色 */
+export function isLight(color: string): boolean {
+  const rgb = parseHex(color);
+  if (!rgb) return false;
+  const [r, g, b] = rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
+}
+
+/**
+ * 面板背景色块的位置：整块面板，从屏幕上沿到面板下沿多留一圈边距。
+ * 交给原生层画——它要垫在玻璃块的下面，网页层画不到那里。
+ */
+export function backgroundRegion(
+  panel: { x: number; y: number; width: number; height: number },
+  color: string,
+): Region | undefined {
+  const rgb = parseHex(color);
+  if (!rgb) return undefined;
+  return {
+    x: panel.x,
+    y: panel.y,
+    width: panel.width,
+    height: panel.height + GRID.pad,
+    radius: PANEL_RADIUS,
+    fill: [...rgb, 1],
+    bottomOnly: true,
+  };
 }
 
 /** 多格模块的圆角；1×1 的按钮是正圆 */

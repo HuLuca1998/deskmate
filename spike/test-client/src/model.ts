@@ -21,6 +21,8 @@ export interface Settings {
   /** 模块底色的不透明度，0.3～1 */
   alpha: number;
   material: Material;
+  /** 展开面板的背景：null 是透明，否则是 "#rrggbb" */
+  background: string | null;
 }
 
 export interface GridInfo {
@@ -54,6 +56,10 @@ export interface IslandLayout {
   modules: Placement[];
   /** 模块背后是不是垫了原生玻璃——垫了的话网页这层的底色要调淡 */
   glass: boolean;
+  /** 展开面板的背景色，null 是透明。垫了原生玻璃时由原生层画，否则网页层自己画 */
+  background: string | null;
+  /** 背景是浅色时，玻璃上的字要换成深色 */
+  lightBackground: boolean;
 }
 
 /** 一次形变：岛和客户端窗口在舞台窗口内的位置 */

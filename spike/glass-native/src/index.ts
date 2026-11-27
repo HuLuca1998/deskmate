@@ -7,6 +7,13 @@ export interface Region {
   width: number;
   height: number;
   radius: number;
+  /**
+   * 给了就画成纯色块而不是玻璃：[红, 绿, 蓝, 不透明度]，各 0～1。
+   * 数组里靠前的在下面，所以背景色块要排在最前。
+   */
+  fill?: [number, number, number, number];
+  /** 纯色块只圆下面两个角 */
+  bottomOnly?: boolean;
 }
 
 /**

@@ -14,5 +14,5 @@ clang++ -std=c++17 -fobjc-arc -O2 -Wall -Wextra \
   -mmacosx-version-min=12.0 \
   -DNAPI_VERSION=8 \
   -I"$NODE_INCLUDE" \
-  -framework AppKit \
+  -framework AppKit -framework QuartzCore \
   native/glass.mm -o build/glass.node

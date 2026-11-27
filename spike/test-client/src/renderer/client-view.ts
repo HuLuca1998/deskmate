@@ -46,6 +46,23 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
     .join("");
   const percent = Math.round(settings.alpha * 100);
 
+  const swatches = [
+    { color: null, label: "透明" },
+    { color: "#000000", label: "黑" },
+    { color: "#2b2b2e", label: "深灰" },
+    { color: "#1d3a8a", label: "深蓝" },
+    { color: "#f2f2f7", label: "浅灰" },
+    { color: "#ffffff", label: "白" },
+  ]
+    .map((sw) => {
+      const selected = sw.color === settings.background ? " selected" : "";
+      const style = sw.color ? ` style="background:${sw.color}"` : "";
+      const none = sw.color ? "" : " none";
+      return `<button type="button" class="swatch${none}${selected}" data-background="${sw.color ?? ""}" title="${sw.label}" aria-label="${sw.label}"${style}></button>`;
+    })
+    .join("");
+  const custom = settings.background ?? "#3b82f6";
+
   root.innerHTML = `
     <div class="cv">
       <aside class="cv-side">
@@ -80,6 +97,16 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
         <section class="cv-section">
           <h2>模块的材质</h2>
           <div class="tiers four">${materials}</div>
+        </section>
+        <section class="cv-section">
+          <h2>面板背景</h2>
+          <div class="swatches">
+            ${swatches}
+            <label class="swatch custom" title="自选颜色" aria-label="自选颜色">
+              <input type="color" id="background" value="${custom}" />
+            </label>
+            <span class="grid-out">${settings.background ?? "透明"}</span>
+          </div>
         </section>
         <section class="cv-section">
           <h2>模块的不透明度</h2>

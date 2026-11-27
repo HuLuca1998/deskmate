@@ -23,6 +23,7 @@
   --gap: 8px;
   --pad: 12px;
   --cols: 6;
+  --panel-bg: transparent;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -116,6 +117,21 @@ button {
     left 0.3s var(--spring),
     width 0.3s var(--spring),
     height 0.3s var(--spring);
+}
+
+/* 面板背景：透明或一种颜色（用户可设）。只在展开时出现 */
+#panel-bg {
+  position: absolute;
+  inset: 0 0 calc(var(--pad) * -1);
+  border-radius: 0 0 26px 26px;
+  background: var(--panel-bg);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+#island.hover #panel-bg {
+  opacity: 1;
+  transition-delay: 0.06s;
 }
 
 /* 顶上那一条：收起时就是整个岛，展开时横向拉宽成面板的顶栏 */
@@ -289,6 +305,35 @@ button {
   border-color: transparent;
   background: rgb(18 18 20 / calc((var(--alpha) - 0.3) * 0.6));
   box-shadow: none;
+}
+
+/* 浅色背景上的玻璃：字和图标换成深色 */
+#island.glass.light-bg .mod {
+  color: #1c1c1e;
+  text-shadow: none;
+  background: rgb(255 255 255 / calc((var(--alpha) - 0.3) * 0.6));
+}
+
+#island.glass.light-bg .card-meta {
+  color: rgb(0 0 0 / 0.55);
+}
+
+#island.glass.light-bg .icon-btn {
+  color: #1c1c1e;
+  background: rgb(0 0 0 / 0.1);
+}
+
+#island.glass.light-bg .bar {
+  background: rgb(0 0 0 / 0.15);
+}
+
+#island.glass.light-bg .bar i {
+  background: #1c1c1e;
+}
+
+#island.glass.light-bg .mod-button.on {
+  color: #fff;
+  background: #1c1c1e;
 }
 
 #island.glass .mod-button:hover {
@@ -669,4 +714,51 @@ body.client .cv-actions {
 
 .tier:disabled {
   opacity: 0.4;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.swatch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  overflow: hidden;
+}
+
+.swatch.selected {
+  outline-color: var(--accent);
+}
+
+/* 透明：一道斜线 */
+.swatch.none {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    #e5484d calc(50% - 1px),
+    #e5484d calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+/* 自选颜色：把系统取色器盖满整个圆 */
+.swatch.custom {
+  background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #f43f5e);
+}
+
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
 }

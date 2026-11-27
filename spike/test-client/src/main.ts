@@ -12,11 +12,15 @@ import {
   toScreen,
 } from "./geometry";
 import {
+  backgroundRegion,
   clampGrid,
   GRID,
   GRID_LIMITS,
+  isLight,
   moduleRegions,
   panelSize,
+  parseHex,
+  type Region,
   samplePlacements,
 } from "./grid";
 import type {
@@ -78,6 +82,7 @@ const settings: Settings = {
   rows: 2,
   alpha: 0.7,
   material: "web",
+  background: null,
 };
 const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
@@ -152,6 +157,9 @@ function applySettings(): void {
     grid: { ...GRID, cols: settings.cols, rows: settings.rows },
     modules: samplePlacements(settings.cols, settings.rows),
     glass: glass !== undefined && settings.material !== "web",
+    background: settings.background,
+    lightBackground:
+      settings.background !== null && isLight(settings.background),
   };
   islandWin.webContents.send("island:layout", layout);
   if (glass) {
@@ -159,10 +167,20 @@ function applySettings(): void {
     if (settings.material === "web") {
       glass.clear(handle);
     } else {
-      // 玻璃块垫在和模块一模一样的位置上
+      // 玻璃块垫在和模块一模一样的位置上；背景色块排在最前，垫在玻璃下面
+      const regions: Region[] = moduleRegions(
+        layout.modules,
+        settings.cols,
+        layout.hover,
+        rest.height,
+      );
+      const background = settings.background
+        ? backgroundRegion(layout.hover, settings.background)
+        : undefined;
+      if (background) regions.unshift(background);
       const result = glass.setRegions(
         handle,
-        moduleRegions(layout.modules, settings.cols, layout.hover, rest.height),
+        regions,
         settings.material,
         islandExpanded,
       );
@@ -172,7 +190,7 @@ function applySettings(): void {
     }
   }
   console.log(
-    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 材质=${settings.material} 岛窗口=${win.width}x${win.height}`,
+    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 材质=${settings.material} 背景=${settings.background ?? "透明"} 岛窗口=${win.width}x${win.height}`,
   );
 }
 
@@ -399,6 +417,10 @@ function wireIpc(): void {
     if (MATERIALS.includes(patch.material as Material)) {
       settings.material = patch.material as Material;
     }
+    if (patch.background === null) settings.background = null;
+    if (typeof patch.background === "string" && parseHex(patch.background)) {
+      settings.background = patch.background.toLowerCase();
+    }
     if (typeof patch.alpha === "number") {
       settings.alpha = clampAlpha(patch.alpha);
     }
@@ -488,6 +510,13 @@ async function selftest(dir: string): Promise<void> {
     settings.rows = 3;
     settings.alpha = 0.3;
     await hoverShot("glass-regular-8x3-alpha30");
+    settings.background = "#ffffff";
+    await hoverShot("glass-regular-bg-white");
+    settings.background = "#1d3a8a";
+    await hoverShot("glass-regular-bg-blue");
+    settings.material = "web";
+    await hoverShot("web-bg-blue");
+    settings.background = null;
     settings.cols = 6;
     settings.rows = 2;
     settings.alpha = 0.7;

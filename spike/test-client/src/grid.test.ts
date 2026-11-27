@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  backgroundRegion,
   clampGrid,
   GRID,
   GRID_LIMITS,
+  isLight,
   MODULE_RADIUS,
   moduleRegions,
   pack,
   panelSize,
+  parseHex,
   samplePlacements,
   span,
 } from "./grid";
@@ -160,4 +163,33 @@ test("空位不垫玻璃", () => {
     30,
   );
   assert.equal(regions.length, 1);
+});
+
+test("颜色只认 #rrggbb", () => {
+  assert.deepEqual(parseHex("#ff0000"), [1, 0, 0]);
+  assert.deepEqual(parseHex("#000000"), [0, 0, 0]);
+  assert.equal(parseHex("red"), undefined);
+  assert.equal(parseHex("#fff"), undefined);
+});
+
+test("浅色背景和深色背景分得开", () => {
+  assert.equal(isLight("#ffffff"), true);
+  assert.equal(isLight("#f2f2f7"), true);
+  assert.equal(isLight("#000000"), false);
+  assert.equal(isLight("#2b2b2e"), false);
+  assert.equal(isLight("不是颜色"), false);
+});
+
+test("面板背景色块盖住整块面板，只圆下面两个角", () => {
+  const panel = { x: 24, y: 0, width: 328, height: 138 };
+  assert.deepEqual(backgroundRegion(panel, "#ffffff"), {
+    x: 24,
+    y: 0,
+    width: 328,
+    height: 138 + GRID.pad,
+    radius: 26,
+    fill: [1, 1, 1, 1],
+    bottomOnly: true,
+  });
+  assert.equal(backgroundRegion(panel, "透明"), undefined);
 });

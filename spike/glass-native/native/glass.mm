@@ -5,6 +5,7 @@
 // 所有函数都要在主线程调用——Electron 主进程的 JS 本来就跑在主线程上。
 
 #import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
 #include <node_api.h>
 #include <objc/runtime.h>
 
@@ -86,6 +87,44 @@ static NSView *MakeRegionView(NSRect frame, CGFloat radius, NSString *style, boo
   return blur;
 }
 
+// 纯色块：面板的背景色。只圆下面两个角，上沿贴着岛的顶栏
+static NSView *MakeFillView(NSRect frame, CGFloat radius, NSColor *color, bool bottomOnly) {
+  NSView *view = [[NSView alloc] initWithFrame:frame];
+  view.wantsLayer = YES;
+  view.layer.backgroundColor = color.CGColor;
+  view.layer.cornerRadius = radius;
+  if (bottomOnly) {
+    // 图层坐标的原点在左下角，MinY 就是下沿
+    view.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+  }
+  return view;
+}
+
+// 读 region.fill：[r, g, b, a]，各 0～1。没有这个字段就返回 nil
+static NSColor *GetFill(napi_env env, napi_value region) {
+  bool has = false;
+  if (napi_has_named_property(env, region, "fill", &has) != napi_ok || !has) return nil;
+  napi_value fill;
+  if (napi_get_named_property(env, region, "fill", &fill) != napi_ok) return nil;
+  bool isArray = false;
+  if (napi_is_array(env, fill, &isArray) != napi_ok || !isArray) return nil;
+  double channels[4] = {0, 0, 0, 1};
+  for (uint32_t i = 0; i < 4; i++) {
+    napi_value item;
+    if (napi_get_element(env, fill, i, &item) != napi_ok) return nil;
+    if (napi_get_value_double(env, item, &channels[i]) != napi_ok) return nil;
+  }
+  return [NSColor colorWithSRGBRed:channels[0] green:channels[1] blue:channels[2] alpha:channels[3]];
+}
+
+static bool GetBool(napi_env env, napi_value object, const char *key) {
+  napi_value value;
+  bool result = false;
+  if (napi_get_named_property(env, object, key, &value) != napi_ok) return false;
+  if (napi_get_value_bool(env, value, &result) != napi_ok) return false;
+  return result;
+}
+
 static napi_value Throw(napi_env env, const char *message) {
   napi_throw_type_error(env, nullptr, message);
   return nullptr;
@@ -145,10 +184,19 @@ static napi_value SetRegions(napi_env env, napi_callback_info info) {
     if (width <= 0 || height <= 0) continue;
     // AppKit 的原点在左下角，除非视图声明自己是翻转的
     CGFloat appKitY = content.isFlipped ? y : contentHeight - y - height;
-    NSView *view = MakeRegionView(NSMakeRect(x, appKitY, width, height), radius, style, &usedGlass);
+    NSRect frame = NSMakeRect(x, appKitY, width, height);
+    NSColor *fill = GetFill(env, region);
+    NSView *view = fill ? MakeFillView(frame, radius, fill, GetBool(env, region, "bottomOnly"))
+                        : MakeRegionView(frame, radius, style, &usedGlass);
     view.alphaValue = visible ? 1.0 : 0.0;
-    // 垫在最底下：网页层是透明的，玻璃从透明处透出来
-    [content addSubview:view positioned:NSWindowBelow relativeTo:nil];
+    // 都在网页层之下（网页层是透明的，玻璃从透明处透出来）；
+    // 彼此之间按数组顺序从下往上叠，所以背景色块要排在数组最前面
+    NSView *previous = views.lastObject;
+    if (previous) {
+      [content addSubview:view positioned:NSWindowAbove relativeTo:previous];
+    } else {
+      [content addSubview:view positioned:NSWindowBelow relativeTo:nil];
+    }
     [views addObject:view];
   }
 

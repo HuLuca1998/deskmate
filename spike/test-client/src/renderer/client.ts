@@ -23,6 +23,14 @@
   // 整个窗口只挂一次监听，重画内容后不用重新绑定
   root.addEventListener("click", (event) => {
     if (!model || !(event.target instanceof Element)) return;
+    const swatch = event.target.closest<HTMLElement>("button.swatch");
+    if (swatch) {
+      const color = swatch.dataset.background || null;
+      model.settings.background = color;
+      window.spike.setSettings({ background: color });
+      render();
+      return;
+    }
     const material = event.target.closest<HTMLElement>(".material");
     if (material) {
       const id = material.dataset.material;
@@ -67,6 +75,12 @@
   // 拖滑块时只改读数，不重画整页，免得滑块丢焦点
   root.addEventListener("input", (event) => {
     if (!model || !(event.target instanceof HTMLInputElement)) return;
+    if (event.target.id === "background") {
+      // 拖取色器时不重画整页，免得取色器被关掉
+      model.settings.background = event.target.value;
+      window.spike.setSettings({ background: event.target.value });
+      return;
+    }
     if (event.target.id !== "alpha") return;
     const percent = Number(event.target.value);
     model.settings.alpha = percent / 100;

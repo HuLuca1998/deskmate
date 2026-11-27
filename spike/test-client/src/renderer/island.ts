@@ -152,6 +152,12 @@
     root.setProperty("--pad", `${layout.grid.pad}px`);
     root.setProperty("--cols", String(layout.grid.cols));
     islandEl.classList.toggle("glass", layout.glass);
+    islandEl.classList.toggle("light-bg", layout.lightBackground);
+    // 垫了原生玻璃时背景由原生层画（它要在玻璃下面），网页层就不画了
+    root.setProperty(
+      "--panel-bg",
+      layout.glass ? "transparent" : (layout.background ?? "transparent"),
+    );
     panel.innerHTML = panelHtml(layout.modules);
     update();
     islandEl.hidden = false;
