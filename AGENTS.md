@@ -47,7 +47,7 @@
 
 ## 5. 验证
 
-目前唯一的代码是 `spike/`：一次性技术验证，每项验证一个包，不是正式骨架。一键验证（Biome lint + tsc 类型检查 + node:test）：
+目前唯一的代码是 `spike/`：一次性技术验证与测试客户端，不是正式骨架。一键验证（Biome lint + tsc 类型检查 + node:test）：
 
 ```bash
 npm --prefix spike run verify

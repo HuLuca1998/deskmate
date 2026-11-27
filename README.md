@@ -15,14 +15,14 @@
 
 ### 技术验证
 
-`spike/` 下每项验证一个包，互不依赖，验证完结论写回 adr-002，代码不进正式骨架。
+`spike/` 下的包互不依赖，验证完结论写回 adr-002，代码不进正式骨架。
 
 | 包 | 验证什么 | 运行 |
 | --- | --- | --- |
 | `spike/island-placement` | 纯 Electron 窗口能否摆进菜单栏（刘海）那一行 | `npm --prefix spike run start -w island-placement` |
-| `spike/island-morph` | 客户端从灵动岛里长出来、关窗收回岛里的动效与窗口衔接 | `npm --prefix spike run start -w island-morph` |
+| `spike/test-client` | 测试客户端：灵动岛的外观规格（静态 3 档、悬停 3 档、透明度、图标按钮）与岛到客户端的形变 | `npm --prefix spike run start -w test-client` |
 
-首次运行先 `npm --prefix spike install`。`island-morph` 加 `-- --bench` 可连开三次并打印逐帧耗时。
+首次运行先 `npm --prefix spike install`。`test-client` 默认 300 秒后自动退出；加 `-- --bench` 可连开三次并打印逐帧耗时。
 
 ### 文档
 

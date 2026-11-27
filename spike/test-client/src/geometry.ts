@@ -10,35 +10,6 @@ export interface DisplayInfo {
   workArea: Rect;
 }
 
-export function menuBarHeight(d: DisplayInfo): number {
-  return Math.max(0, d.workArea.y - d.bounds.y);
-}
-
-/** 灵动岛收起时的位置：屏幕顶部正中，高度等于菜单栏 */
-export function islandRect(d: DisplayInfo, width = 190): Rect {
-  return {
-    x: d.bounds.x + Math.round((d.bounds.width - width) / 2),
-    y: d.bounds.y,
-    width,
-    height: Math.max(menuBarHeight(d), 24),
-  };
-}
-
-/**
- * 岛窗口的位置：按岛悬停长大后的尺寸留出空间，所以比岛宽 130、高 34。
- * 它是唯一会接收点击的覆盖窗口，必须保持很小。
- */
-export function islandWindowRect(d: DisplayInfo, width = 190): Rect {
-  const island = islandRect(d, width);
-  const grow = 130;
-  return {
-    x: island.x - grow / 2,
-    y: island.y,
-    width: island.width + grow,
-    height: island.height + 34,
-  };
-}
-
 /** 客户端窗口的默认位置：水平居中，略偏上 */
 export function clientRect(
   d: DisplayInfo,
@@ -54,9 +25,14 @@ export function clientRect(
   };
 }
 
-/** 屏幕坐标换成覆盖层窗口内的坐标 */
+/** 屏幕坐标换成某个窗口内的坐标 */
 export function toLocal(r: Rect, origin: Rect): Rect {
   return { ...r, x: r.x - origin.x, y: r.y - origin.y };
+}
+
+/** 窗口内的坐标换成屏幕坐标 */
+export function toScreen(r: Rect, origin: Rect): Rect {
+  return { ...r, x: r.x + origin.x, y: r.y + origin.y };
 }
 
 export function contains(outer: Rect, inner: Rect): boolean {

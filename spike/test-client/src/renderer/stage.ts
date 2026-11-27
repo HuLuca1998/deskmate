@@ -7,17 +7,12 @@
   const CLOSE_MS = 360;
   const OPEN_EASING = "cubic-bezier(0.3, 1.35, 0.5, 1)";
   const CLOSE_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
-  /** 岛下方两个圆角的半径，与 style.css 里 #island 的一致 */
-  const ISLAND_RADIUS = 14;
+  /** 岛收起时下方两个圆角的半径，与 style.css 里的 --rest-r 一致 */
+  const ISLAND_RADIUS = 12;
 
   const stage = document.getElementById("stage") as HTMLDivElement;
   const blob = document.getElementById("blob") as HTMLDivElement;
   const fake = document.getElementById("fake") as HTMLDivElement;
-
-  interface Morph {
-    island: LocalRect;
-    target: LocalRect;
-  }
 
   function isRect(value: unknown): value is LocalRect {
     if (typeof value !== "object" || value === null) return false;
@@ -28,7 +23,12 @@
   function isMorph(value: unknown): value is Morph {
     if (typeof value !== "object" || value === null) return false;
     const m = value as Record<string, unknown>;
-    return isRect(m.island) && isRect(m.target);
+    return (
+      isRect(m.island) &&
+      isRect(m.target) &&
+      typeof m.model === "object" &&
+      m.model !== null
+    );
   }
 
   /** 画完两帧再回调：保证刚改的样子已经真的显示在屏幕上 */
@@ -40,7 +40,8 @@
    * 把舞台摆到窗口的最终位置，返回「缩成岛」时的 transform。
    * 黑色底块的圆角按缩放比例反推，缩到岛的大小时正好是岛的圆角。
    */
-  function prepare({ island, target }: Morph): string {
+  function prepare({ island, target, model }: Morph): string {
+    renderClient(fake, model);
     const sx = island.width / target.width;
     const sy = island.height / target.height;
     stage.style.left = `${target.x}px`;
@@ -83,11 +84,6 @@
     };
     requestAnimationFrame(tick);
   }
-
-  window.spike.on("stage:layout", (payload) => {
-    const info = Array.isArray(payload) ? payload.map(String) : [];
-    renderSkeleton(fake, info);
-  });
 
   // 打开：底块从岛的位置放大到窗口，放大完通知主进程把真窗口换上来
   window.spike.on("stage:open", (payload) => {

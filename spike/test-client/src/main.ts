@@ -6,17 +6,28 @@ import {
   clientRect,
   contains,
   type DisplayInfo,
-  islandRect,
-  islandWindowRect,
   type Rect,
   toLocal,
+  toScreen,
 } from "./geometry";
+import type { ClientModel, IslandLayout, Morph, Settings } from "./model";
+import {
+  clampAlpha,
+  findTier,
+  HOVER_TIERS,
+  islandWindowRect,
+  menuBarHeight,
+  staticTiers,
+  type Tier,
+  type TierId,
+  tierRectInWindow,
+} from "./sizes";
 
 /**
  * 三个窗口：
- * - 岛窗口：常驻，很小，只盖住屏幕顶部正中的一小块。它是唯一会接收点击的覆盖窗口。
+ * - 岛窗口：常驻，只开到当前悬停档那么大。它是唯一会接收点击的覆盖窗口。
  * - 舞台窗口：盖满主屏，形变动画画在里面。**永远点击穿透**，只在动画期间显示。
- * - 客户端窗口：普通窗口。
+ * - 客户端窗口：普通窗口，里面可以现场切换岛的尺寸档位和透明度。
  *
  * 第一版只有一层盖满整屏、会切换「接收点击 / 穿透」的窗口。它卡在接收点击的状态时，
  * 整个桌面的点击都被吞掉（2026-11-27 实测把用户桌面卡死）。所以整屏的那一层绝不能接收点击。
@@ -29,7 +40,8 @@ const PRELOAD = path.join(__dirname, "preload.js");
 /** 舞台窗口最多显示这么久，超时强制收起——动画卡住也不会一直盖在屏幕上 */
 const STAGE_WATCHDOG_MS = 2500;
 /** 手动试用时的自动退出时间，防止测试程序被忘在后台 */
-const DEFAULT_MAX_SECONDS = 180;
+const DEFAULT_MAX_SECONDS = 300;
+const TIER_IDS: TierId[] = ["s", "m", "l"];
 
 let islandWin: BrowserWindow | undefined;
 let stageWin: BrowserWindow | undefined;
@@ -38,11 +50,55 @@ let state: State = "closed";
 let quitting = false;
 let display: DisplayInfo;
 let stageBounds: Rect;
-let islandOnScreen: Rect;
+let restTiers: Tier[] = [];
 let pendingTarget: Rect | undefined;
 let lastClientBounds: Rect | undefined;
 let infoLines: string[] = [];
 let watchdog: NodeJS.Timeout | undefined;
+const settings: Settings = { restId: "m", hoverId: "s", alpha: 1 };
+
+function isTierId(value: unknown): value is TierId {
+  return TIER_IDS.includes(value as TierId);
+}
+
+function currentTiers(): { rest: Tier; hover: Tier; win: Rect } {
+  const rest = findTier(restTiers, settings.restId);
+  const hover = findTier(HOVER_TIERS, settings.hoverId);
+  return { rest, hover, win: islandWindowRect(display, rest, hover) };
+}
+
+/** 岛收起时在屏幕上的位置，形变从这里长出来、缩回这里 */
+function islandOnScreen(): Rect {
+  const { rest, win } = currentTiers();
+  const actual = islandWin?.getBounds() ?? win;
+  return toScreen(tierRectInWindow(win, rest), actual);
+}
+
+function model(): ClientModel {
+  return {
+    settings: { ...settings },
+    staticTiers: restTiers,
+    hoverTiers: HOVER_TIERS,
+    info: infoLines,
+  };
+}
+
+/** 把当前设置应用到岛窗口 */
+function applySettings(): void {
+  if (!islandWin) return;
+  const { rest, hover, win } = currentTiers();
+  islandWin.setBounds(win);
+  const layout: IslandLayout = {
+    rest: tierRectInWindow(win, rest),
+    hover: tierRectInWindow(win, hover),
+    hoverId: settings.hoverId,
+    alpha: settings.alpha,
+  };
+  islandWin.webContents.send("island:layout", layout);
+  console.log(
+    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 悬停=${hover.label}(${hover.width}x${hover.height}) 透明度=${Math.round(settings.alpha * 100)}% 岛窗口=${win.width}x${win.height}`,
+  );
+}
 
 function overlayOptions(
   bounds: Rect,
@@ -75,10 +131,10 @@ function raise(win: BrowserWindow): void {
 }
 
 function createIslandWindow(): BrowserWindow {
-  const win = new BrowserWindow(overlayOptions(islandWindowRect(display)));
+  const win = new BrowserWindow(overlayOptions(currentTiers().win));
   raise(win);
   // 岛以外的透明区域点击穿透；鼠标进入岛时由渲染层通知关闭穿透。
-  // 这个窗口只有巴掌大，就算穿透状态出错，也只影响屏幕顶部正中这一小块。
+  // 这个窗口只有悬停档那么大，就算穿透状态出错，也只影响屏幕顶部正中这一小块。
   win.setIgnoreMouseEvents(true, { forward: true });
   return win;
 }
@@ -137,8 +193,21 @@ function forceSettle(): void {
   hideStage();
 }
 
+function morph(target: Rect): Morph {
+  return {
+    island: toLocal(islandOnScreen(), stageBounds),
+    target: toLocal(target, stageBounds),
+    model: model(),
+  };
+}
+
 function openClient(): void {
-  if (state !== "closed" || !stageWin || !client) return;
+  if (!stageWin || !client) return;
+  if (state === "open") {
+    client.show();
+    return;
+  }
+  if (state !== "closed") return;
   const target = lastClientBounds ?? clientRect(display);
   if (!contains(stageBounds, target)) {
     // 窗口上次被拖到了别的屏幕：舞台画不到那里，直接显示
@@ -150,10 +219,7 @@ function openClient(): void {
   state = "opening";
   pendingTarget = target;
   showStage();
-  stageWin.webContents.send("stage:open", {
-    island: toLocal(islandOnScreen, stageBounds),
-    target: toLocal(target, stageBounds),
-  });
+  stageWin.webContents.send("stage:open", morph(target));
 }
 
 async function finishOpen(): Promise<void> {
@@ -177,20 +243,14 @@ function closeClient(): void {
   }
   state = "closing";
   showStage();
-  stageWin.webContents.send("stage:prepare-close", {
-    island: toLocal(islandOnScreen, stageBounds),
-    target: toLocal(bounds, stageBounds),
-  });
+  stageWin.webContents.send("stage:prepare-close", morph(bounds));
 }
 
 function wireIpc(): void {
   ipcMain.on("island:hover", (_event, inside: boolean) => {
     islandWin?.setIgnoreMouseEvents(!inside, { forward: true });
   });
-  ipcMain.on("island:toggle", () => {
-    if (state === "closed") openClient();
-    else if (state === "open") closeClient();
-  });
+  ipcMain.on("island:open-app", () => openClient());
   ipcMain.on("stage:opened", () => {
     void finishOpen();
   });
@@ -206,14 +266,23 @@ function wireIpc(): void {
   ipcMain.on("stage:cleared", () => {
     if (state === "open" || state === "closed") hideStage();
   });
-  ipcMain.on("morph:stats", (_event, stats: unknown) => {
+  ipcMain.on("frames:stats", (_event, stats: unknown) => {
     console.log(`FRAMES ${JSON.stringify(stats)}`);
+  });
+  ipcMain.handle("model:get", () => model());
+  ipcMain.on("settings:set", (_event, payload: unknown) => {
+    const patch = (payload ?? {}) as Record<string, unknown>;
+    if (isTierId(patch.restId)) settings.restId = patch.restId;
+    if (isTierId(patch.hoverId)) settings.hoverId = patch.hoverId;
+    if (typeof patch.alpha === "number") {
+      settings.alpha = clampAlpha(patch.alpha);
+    }
+    applySettings();
   });
   ipcMain.on("app:quit", () => {
     quitting = true;
     app.quit();
   });
-  ipcMain.handle("info:get", () => infoLines);
 }
 
 function argValue(name: string): string | undefined {
@@ -229,43 +298,70 @@ function capture(file: string, region: Rect): Promise<void> {
   });
 }
 
-/** --selftest=<目录>：自动开窗、关窗，并在关键时刻截屏，用来不靠肉眼确认画面 */
+/**
+ * --selftest=<目录>：不靠肉眼确认画面。
+ * 先依次切到静态 3 档、悬停 3 档各截一张静止画面，再开一次、关一次窗。
+ */
 async function selftest(dir: string): Promise<void> {
+  const largest = islandWindowRect(
+    display,
+    findTier(restTiers, "l"),
+    findTier(HOVER_TIERS, "l"),
+  );
+  const top: Rect = {
+    x: largest.x - 30,
+    y: largest.y,
+    width: largest.width + 60,
+    height: largest.height + 30,
+  };
+  const shot = (name: string, region: Rect) =>
+    capture(path.join(dir, `${name}.png`), region);
+
+  for (const id of TIER_IDS) {
+    settings.restId = id;
+    applySettings();
+    await delay(600);
+    await shot(`static-${id}`, top);
+  }
+  settings.restId = "m";
+  for (const id of TIER_IDS) {
+    settings.hoverId = id;
+    applySettings();
+    await delay(200);
+    islandWin?.webContents.send("island:force-hover", true);
+    await delay(800);
+    await shot(`hover-${id}`, top);
+    islandWin?.webContents.send("island:force-hover", false);
+    await delay(500);
+  }
+  settings.hoverId = "m";
+  settings.alpha = 0.6;
+  applySettings();
+  await delay(200);
+  islandWin?.webContents.send("island:force-hover", true);
+  await delay(800);
+  await shot("hover-m-alpha60", top);
+  islandWin?.webContents.send("island:force-hover", false);
+  settings.alpha = 1;
+  applySettings();
+  await delay(500);
+
   const target = clientRect(display);
-  const region: Rect = {
+  const whole: Rect = {
     x: target.x - 60,
     y: display.bounds.y,
     width: target.width + 120,
     height: target.y + target.height + 60 - display.bounds.y,
   };
-  const shot = (name: string) => capture(path.join(dir, `${name}.png`), region);
-  // 截屏本身要一百多毫秒，所以按时间点发出去、不等它返回，最后一起收
-  const pending: Promise<void>[] = [];
-  const at = (ms: number, name: string) =>
-    delay(ms).then(() => {
-      pending.push(shot(name));
-    });
-
-  await delay(900);
-  await shot("1-island");
-
   openClient();
-  await Promise.all([
-    at(200, "2-opening"),
-    at(520, "3-fake-window"),
-    at(1500, "4-real-window"),
-  ]);
+  await delay(1500);
+  await shot("client-open", whole);
   console.log(
     `SELFTEST open state=${state} client=${client?.isVisible()} stage=${stageWin?.isVisible()}`,
   );
-
   closeClient();
-  await Promise.all([
-    at(60, "5-close-start"),
-    at(260, "6-closing"),
-    at(1400, "7-closed"),
-  ]);
-  await Promise.all(pending);
+  await delay(1400);
+  await shot("client-closed", whole);
   console.log(
     `SELFTEST closed state=${state} client=${client?.isVisible()} stage=${stageWin?.isVisible()}`,
   );
@@ -290,6 +386,7 @@ async function bench(): Promise<void> {
 async function start(): Promise<void> {
   const primary = screen.getPrimaryDisplay();
   display = { bounds: primary.bounds, workArea: primary.workArea };
+  restTiers = staticTiers(menuBarHeight(display));
 
   wireIpc();
   islandWin = createIslandWindow();
@@ -305,32 +402,25 @@ async function start(): Promise<void> {
   stageWin.showInactive();
   stageWin.setBounds(display.bounds);
   islandWin.showInactive();
-  islandWin.setBounds(islandWindowRect(display));
   await delay(300);
   stageBounds = stageWin.getBounds();
   stageWin.hide();
-  const islandWinBounds = islandWin.getBounds();
-  // 岛在屏幕上的位置以岛窗口的实际位置为准（它可能被系统推到菜单栏下方）
-  islandOnScreen = { ...islandRect(display), y: islandWinBounds.y };
+  applySettings();
 
-  const placed = islandWinBounds.y === display.bounds.y;
+  const islandY = islandWin.getBounds().y;
+  const placed = islandY === display.bounds.y;
   infoLines = [
     `Electron ${process.versions.electron} · macOS ${process.getSystemVersion()}`,
-    `主屏 ${display.bounds.width}×${display.bounds.height}，菜单栏高 ${display.workArea.y - display.bounds.y}`,
-    `岛窗口请求 y=${display.bounds.y}，实际 y=${islandWinBounds.y}：${placed ? "压进了菜单栏那一行" : "被系统推到了菜单栏下方"}`,
-    "岛、形变动画、这个窗口全部是网页技术，没有原生代码",
+    `主屏 ${display.bounds.width}×${display.bounds.height}，菜单栏高 ${menuBarHeight(display)}`,
+    `岛窗口请求 y=${display.bounds.y}，实际 y=${islandY}：${placed ? "压进了菜单栏那一行" : "被系统推到了菜单栏下方"}`,
   ];
 
   await client.loadFile(path.join(STATIC, "client.html"));
-  islandWin.webContents.send(
-    "island:layout",
-    toLocal(islandOnScreen, islandWinBounds),
-  );
-  stageWin.webContents.send("stage:layout", infoLines);
-  console.log(`MORPH_READY ${infoLines.join(" | ")}`);
+  console.log(`CLIENT_READY ${infoLines.join(" | ")}`);
 
   const dir = argValue("selftest");
   if (dir) {
+    await delay(400);
     await selftest(path.resolve(dir));
     quitting = true;
     app.quit();
@@ -356,10 +446,14 @@ async function start(): Promise<void> {
 app.on("before-quit", () => {
   quitting = true;
 });
+// 点 Dock 图标也能打开客户端
+app.on("activate", () => {
+  if (stageBounds) openClient();
+});
 
 app.whenReady().then(() => {
   start().catch((err: unknown) => {
-    console.error("MORPH_FAILED", err);
+    console.error("CLIENT_FAILED", err);
     app.exit(1);
   });
 });

@@ -5,7 +5,7 @@
   "description": "一次性技术验证，每项验证一个包。不是正式骨架，验证完结论写回 docs/adr-002。",
   "workspaces": [
     "island-placement",
-    "island-morph"
+    "test-client"
   ],
   "scripts": {
     "lint": "biome check .",

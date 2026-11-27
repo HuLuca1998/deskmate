@@ -1,0 +1,512 @@
+:root {
+  color-scheme: light dark;
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --win-bg: #f7f6f3;
+  --side-bg: #eceae4;
+  --card-bg: #ffffff;
+  --text: #1c1b19;
+  --muted: #7d7a72;
+  --bar: #dad7ce;
+  --line: rgb(0 0 0 / 0.1);
+  --accent: #2f6fed;
+  --accent-bg: rgb(47 111 237 / 0.08);
+  /* 假窗口的圆角，要和系统给真窗口的圆角对上；对不上时衔接那一帧能看出来 */
+  --win-radius: 12px;
+
+  /* 岛：底色的不透明度、收起时的高度与圆角、悬停面板的宽度，由 island.ts 按当前档位写入 */
+  --alpha: 1;
+  --rest-h: 30px;
+  --rest-r: 12px;
+  --hover-w: 320px;
+  --fill: rgb(0 0 0 / var(--alpha));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --win-bg: #1f1e1c;
+    --side-bg: #181716;
+    --card-bg: #262523;
+    --text: #eceae4;
+    --muted: #96938a;
+    --bar: #34322e;
+    --line: rgb(255 255 255 / 0.1);
+    --accent: #6ea0ff;
+    --accent-bg: rgb(110 160 255 / 0.12);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font: 13px/1.5 -apple-system, "PingFang SC", sans-serif;
+  color: var(--text);
+  user-select: none;
+  cursor: default;
+}
+
+body.overlay {
+  background: transparent;
+}
+
+body.client {
+  background: var(--win-bg);
+}
+
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  cursor: default;
+}
+
+/* ---------- 图标按钮（全局只用图标，不用文字按钮） ---------- */
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0.5px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--card-bg);
+  transition:
+    background-color 0.12s ease,
+    transform 0.12s ease;
+}
+
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-btn:hover {
+  background: var(--bar);
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+/* ---------- 岛（画在岛窗口里） ---------- */
+
+/* 只有悬停时才改大小，元素很小，重排的代价可以忽略 */
+#island {
+  position: absolute;
+  transition:
+    left 0.3s var(--spring),
+    width 0.3s var(--spring),
+    height 0.3s var(--spring);
+}
+
+/* 顶部两侧的内凹圆角，让岛看起来是从屏幕上沿「流」下来的 */
+#island::before,
+#island::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
+
+#island::before {
+  left: -10px;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent 9.5px,
+    var(--fill) 10px
+  );
+}
+
+#island::after {
+  right: -10px;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent 9.5px,
+    var(--fill) 10px
+  );
+}
+
+#island-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #fff;
+  background: var(--fill);
+  border-radius: 0 0 var(--rest-r) var(--rest-r);
+  transition:
+    border-radius 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+#island.hover #island-body {
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.28);
+}
+
+#island.hover[data-tier="s"] #island-body {
+  border-radius: 0 0 20px 20px;
+}
+
+#island.hover[data-tier="m"] #island-body {
+  border-radius: 0 0 24px 24px;
+}
+
+#island.hover[data-tier="l"] #island-body {
+  border-radius: 0 0 28px 28px;
+}
+
+.island-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--rest-h);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 6px rgb(74 222 128 / 0.7);
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.2);
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 悬停面板右上角：打开客户端的图标按钮 */
+#island-actions {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  height: var(--rest-h);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+#island.hover #island-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.14s;
+}
+
+#island .icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+}
+
+#island .icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+#island .icon-btn:hover {
+  background: rgb(255 255 255 / 0.28);
+}
+
+/* 面板宽度固定为悬停档的宽度并以岛的中线为准，岛长大的过程中内容不会被挤着换行 */
+#panel {
+  position: absolute;
+  top: var(--rest-h);
+  left: 50%;
+  width: var(--hover-w);
+  margin-left: calc(var(--hover-w) / -2);
+  padding: 0 12px 10px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.2s ease;
+}
+
+#island.hover #panel {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.1s;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 4px;
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 0.88);
+}
+
+.hint {
+  font-size: 11px;
+  color: rgb(255 255 255 / 0.4);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+#island[data-tier="m"] .item {
+  margin-top: 8px;
+  padding: 14px 10px 14px 14px;
+  border-radius: 14px;
+}
+
+.item-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-meta {
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.5);
+  white-space: nowrap;
+}
+
+.item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- 形变的舞台（画在舞台窗口里） ---------- */
+
+/* 尺寸固定为窗口的最终大小，动画只改 transform。两层：黑色底块和淡入盖在上面的假窗口 */
+#stage {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#blob {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+#fake {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  background: var(--win-bg);
+  border-radius: var(--win-radius);
+  will-change: opacity;
+}
+
+/* ---------- 客户端内容（真假窗口共用） ---------- */
+
+.cv {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+}
+
+.cv-side {
+  background: var(--side-bg);
+  border-right: 0.5px solid var(--line);
+}
+
+.cv-lights {
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  padding: 16px 16px 0;
+}
+
+.cv-lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.cv-lights i:nth-child(2) {
+  background: #febc2e;
+}
+
+.cv-lights i:nth-child(3) {
+  background: #28c840;
+}
+
+/* 真窗口的红绿灯由系统画，占位的藏起来 */
+body.client .cv-lights i {
+  visibility: hidden;
+}
+
+.cv-nav {
+  padding: 8px 16px;
+}
+
+.cv-nav b {
+  display: block;
+  height: 9px;
+  margin-bottom: 16px;
+  border-radius: 5px;
+  background: var(--bar);
+}
+
+.cv-main {
+  padding: 26px 36px 0;
+}
+
+.cv-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* 拖拽区只给真窗口。舞台里的假窗口不能带，否则会在覆盖层上拦截鼠标 */
+body.client .cv-side,
+body.client .cv-top {
+  -webkit-app-region: drag;
+}
+
+body.client .cv-actions {
+  -webkit-app-region: no-drag;
+}
+
+.cv-top h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cv-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.cv-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cv-section h2 {
+  margin: 22px 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tier {
+  display: block;
+  padding: 11px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--card-bg);
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.tier:hover {
+  border-color: var(--muted);
+}
+
+.tier.selected {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.tier-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tier-size {
+  margin-left: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tier.selected .tier-size {
+  color: var(--accent);
+}
+
+.tier-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.alpha {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.alpha input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.alpha output {
+  width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-info {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: var(--muted);
+}
