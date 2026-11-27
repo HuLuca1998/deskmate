@@ -16,7 +16,13 @@
   function isLayout(value: unknown): value is IslandLayout {
     if (typeof value !== "object" || value === null) return false;
     const l = value as Record<string, unknown>;
-    return isRect(l.rest) && isRect(l.hover) && typeof l.alpha === "number";
+    return (
+      isRect(l.rest) &&
+      isRect(l.hover) &&
+      typeof l.alpha === "number" &&
+      typeof l.grid === "object" &&
+      Array.isArray(l.modules)
+    );
   }
 
   function place(r: LocalRect): void {
@@ -26,38 +32,59 @@
     islandEl.style.height = `${r.height}px`;
   }
 
-  /** 悬停面板里的占位内容，按档位能装下多少给多少。具体放什么还没定 */
-  function panelHtml(id: TierId): string {
-    const item = (title: string, meta: string, buttons: string) => `
-      <div class="item">
-        <div class="item-text">
-          <div class="item-title">${title}</div>
-          <div class="item-meta">${meta}</div>
-        </div>
-        <div class="item-actions">${buttons}</div>
+  /** 1×1 的按钮轮流用这几个图标；第二个画成「开着」的样子 */
+  const BUTTONS = [
+    { icon: "moon", label: "勿扰" },
+    { icon: "spark", label: "助理", on: true },
+    { icon: "bell", label: "通知" },
+    { icon: "calendar", label: "日历" },
+    { icon: "eye", label: "只看不动" },
+    { icon: "mail", label: "邮件" },
+  ] as const;
+
+  /**
+   * 占位模块的内容。每种模块占几格由主进程摆好，这里只管画。
+   * 具体做哪些模块、里面放什么都还没定。
+   */
+  function moduleHtml(m: Placement, buttonIndex: number): string {
+    const at = `grid-column:${m.x + 1} / span ${m.w};grid-row:${m.y + 1} / span ${m.h}`;
+    if (m.kind === "button") {
+      const b = BUTTONS[buttonIndex % BUTTONS.length] ?? BUTTONS[0];
+      const on = "on" in b && b.on ? " on" : "";
+      return `<button type="button" class="mod mod-button${on}" style="${at}" title="${b.label}" aria-label="${b.label}">${icon(b.icon)}</button>`;
+    }
+    if (m.kind === "empty") {
+      return `<div class="mod mod-empty" style="${at}"></div>`;
+    }
+    if (m.kind === "pr") {
+      return `<div class="mod mod-pill" style="${at}" title="等我审的 PR">${icon("pr")}<b>2</b></div>`;
+    }
+    if (m.kind === "mail") {
+      return `<div class="mod mod-pill" style="${at}" title="未读邮件">${icon("mail")}<b>5</b></div>`;
+    }
+    if (m.kind === "status") {
+      return `<div class="mod mod-status" style="${at}">
+        <span class="pulse"></span>
+        <span class="status-text">agent 正在改登录页文案</span>
+        <span class="bar"><i></i></span>
       </div>`;
-    const approve = iconButton("check", "同意", "noop");
-    const view = iconButton("eye", "看全文", "noop");
-    const reject = iconButton("close", "不同意", "noop");
-    if (id === "s") {
-      return '<div class="line">3 件事等你点头<span class="hint">占位内容</span></div>';
     }
-    if (id === "m") {
-      return item(
-        "回复供应商邮件的草稿",
-        "助理 · 等你点头 · 占位内容",
-        approve + view + reject,
-      );
-    }
-    return [
-      item("回复供应商邮件的草稿", "助理 · 等你点头", approve + reject),
-      item("改登录页的报错文案", "任务 · agent 有问题要问", view + reject),
-      item(
-        "周五的评审改到下午",
-        "日历 · 等你点头 · 占位内容",
-        approve + reject,
-      ),
-    ].join("");
+    return `<div class="mod mod-card" style="${at}">
+      <div class="card-title">回复供应商邮件的草稿</div>
+      <div class="card-meta">助理 · 等你点头 · 占位内容</div>
+      <div class="card-actions">
+        ${iconButton("check", "同意", "noop")}
+        ${iconButton("eye", "看全文", "noop")}
+        ${iconButton("close", "不同意", "noop")}
+      </div>
+    </div>`;
+  }
+
+  function panelHtml(modules: Placement[]): string {
+    let buttons = 0;
+    return modules
+      .map((m) => moduleHtml(m, m.kind === "button" ? buttons++ : 0))
+      .join("");
   }
 
   /** 动画期间逐帧记录间隔，量出有没有掉帧 */
@@ -95,7 +122,9 @@
   islandEl.addEventListener("mouseenter", () => {
     window.spike.hover(true);
     hovering = true;
-    measure(`hover-${layout?.hoverId ?? "?"}`, 320);
+    if (layout) {
+      measure(`hover-${layout.grid.cols}x${layout.grid.rows}`, 320);
+    }
     update();
   });
   islandEl.addEventListener("mouseleave", () => {
@@ -113,17 +142,16 @@
   window.spike.on("island:layout", (payload) => {
     if (!isLayout(payload)) return;
     layout = payload;
-    document.documentElement.style.setProperty("--alpha", String(layout.alpha));
-    document.documentElement.style.setProperty(
-      "--rest-h",
-      `${layout.rest.height}px`,
-    );
-    document.documentElement.style.setProperty(
-      "--hover-w",
-      `${layout.hover.width}px`,
-    );
-    islandEl.dataset.tier = layout.hoverId;
-    panel.innerHTML = panelHtml(layout.hoverId);
+    const root = document.documentElement.style;
+    root.setProperty("--alpha", String(layout.alpha));
+    root.setProperty("--rest-h", `${layout.rest.height}px`);
+    root.setProperty("--rest-w", `${layout.rest.width}px`);
+    root.setProperty("--hover-w", `${layout.hover.width}px`);
+    root.setProperty("--cell", `${layout.grid.cell}px`);
+    root.setProperty("--gap", `${layout.grid.gap}px`);
+    root.setProperty("--pad", `${layout.grid.pad}px`);
+    root.setProperty("--cols", String(layout.grid.cols));
+    panel.innerHTML = panelHtml(layout.modules);
     update();
     islandEl.hidden = false;
   });

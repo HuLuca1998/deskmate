@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GRID_LIMITS, panelSize } from "./grid";
 import {
   clampAlpha,
   findTier,
-  HOVER_TIERS,
   islandWindowRect,
   menuBarHeight,
+  rectInWindow,
   staticTiers,
-  tierRectInWindow,
   WINDOW_MARGIN,
 } from "./sizes";
 
@@ -16,19 +16,16 @@ const display = {
   workArea: { x: 0, y: 30, width: 2560, height: 1410 },
 };
 
-test("静态与悬停各 3 档，从小到大", () => {
-  const rest = staticTiers(30);
-  for (const tiers of [rest, HOVER_TIERS]) {
-    assert.deepEqual(
-      tiers.map((t) => t.id),
-      ["s", "m", "l"],
-    );
-    for (const [i, tier] of tiers.entries()) {
-      const prev = tiers[i - 1];
-      if (!prev) continue;
-      assert.ok(tier.width > prev.width && tier.height > prev.height);
-    }
-  }
+test("静态 3 档从小到大", () => {
+  const tiers = staticTiers(30);
+  assert.deepEqual(
+    tiers.map((t) => t.id),
+    ["s", "m", "l"],
+  );
+  assert.deepEqual(
+    tiers.map((t) => t.width),
+    [140, 190, 240],
+  );
 });
 
 test("静态高度跟着菜单栏走：小档更矮，中档齐平，大档更高", () => {
@@ -48,49 +45,44 @@ test("菜单栏高度至少按 24 算", () => {
   assert.equal(menuBarHeight(display), 30);
 });
 
-test("任何悬停档都比任何静态档大", () => {
-  const largestRest = findTier(staticTiers(37), "l");
-  const smallestHover = findTier(HOVER_TIERS, "s");
-  assert.ok(smallestHover.width > largestRest.width);
-  assert.ok(smallestHover.height > largestRest.height);
-});
-
-test("岛窗口贴顶居中，比悬停档只多一圈边", () => {
+test("岛窗口贴顶居中，比展开面板只多一圈边", () => {
   const rest = findTier(staticTiers(30), "m");
-  for (const hover of HOVER_TIERS) {
-    const win = islandWindowRect(display, rest, hover);
-    assert.equal(win.y, 0);
-    assert.equal(win.width, hover.width + WINDOW_MARGIN * 2);
-    assert.equal(win.height, hover.height + WINDOW_MARGIN);
-    assert.equal(win.x + win.width / 2, 1280);
-  }
+  const panel = panelSize(6, 2, rest.height, rest.width);
+  const win = islandWindowRect(display, rest, panel);
+  assert.equal(win.y, 0);
+  assert.equal(win.width, panel.width + WINDOW_MARGIN * 2);
+  assert.equal(win.height, panel.height + WINDOW_MARGIN);
+  assert.equal(win.x + win.width / 2, 1280);
 });
 
-test("最大的岛窗口也远小于屏幕", () => {
-  const win = islandWindowRect(
-    display,
-    findTier(staticTiers(30), "l"),
-    findTier(HOVER_TIERS, "l"),
+test("面板开到最大，岛窗口也远小于屏幕", () => {
+  const rest = findTier(staticTiers(30), "l");
+  const panel = panelSize(
+    GRID_LIMITS.maxCols,
+    GRID_LIMITS.maxRows,
+    rest.height,
+    rest.width,
   );
+  const win = islandWindowRect(display, rest, panel);
   const screenArea = display.bounds.width * display.bounds.height;
-  assert.ok((win.width * win.height) / screenArea < 0.05);
+  assert.ok((win.width * win.height) / screenArea < 0.1);
 });
 
-test("各档在岛窗口里贴顶、水平居中", () => {
+test("收起和展开在岛窗口里都贴顶、水平居中", () => {
   const rest = findTier(staticTiers(30), "s");
-  const hover = findTier(HOVER_TIERS, "l");
-  const win = islandWindowRect(display, rest, hover);
-  assert.deepEqual(tierRectInWindow(win, rest), {
-    x: 234,
+  const panel = panelSize(8, 3, rest.height, rest.width);
+  const win = islandWindowRect(display, rest, panel);
+  assert.deepEqual(rectInWindow(win, rest), {
+    x: (win.width - 140) / 2,
     y: 0,
     width: 140,
     height: 24,
   });
-  assert.deepEqual(tierRectInWindow(win, hover), {
+  assert.deepEqual(rectInWindow(win, panel), {
     x: WINDOW_MARGIN,
     y: 0,
-    width: 560,
-    height: 200,
+    width: panel.width,
+    height: panel.height,
   });
 });
 

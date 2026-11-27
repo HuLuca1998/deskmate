@@ -12,6 +12,16 @@ const ICON_PATHS = {
   collapse: '<path d="M7 14.5l5-5 5 5"/><path d="M8 5.5h8"/>',
   /** 退出测试：电源 */
   power: '<path d="M12 4v8"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/>',
+  minus: '<path d="M6 12h12"/>',
+  plus: '<path d="M6 12h12M12 6v12"/>',
+  moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
+  spark:
+    '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9L12 3.5z"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  calendar:
+    '<rect x="4" y="5.5" width="16" height="14" rx="2.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.8"/><path d="M4.5 8l7.5 5.5L19.5 8"/>',
+  pr: '<circle cx="6.5" cy="6" r="2.2"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M6.5 8.2v7.6M17.5 15.8V10a3 3 0 0 0-3-3h-2"/><path d="M13.7 4.8 11.5 7l2.2 2.2"/>',
 } as const;
 
 type IconName = keyof typeof ICON_PATHS;

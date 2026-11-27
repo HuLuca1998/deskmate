@@ -2,12 +2,15 @@ import type { DisplayInfo, Rect } from "./geometry";
 
 export type TierId = "s" | "m" | "l";
 
-export interface Tier {
-  id: TierId;
-  label: string;
+export interface Size {
   width: number;
   height: number;
-  /** 这一档大概能装下什么 */
+}
+
+export interface Tier extends Size {
+  id: TierId;
+  label: string;
+  /** 这一档的特点 */
   note: string;
 }
 
@@ -45,19 +48,6 @@ export function staticTiers(menuBar: number): Tier[] {
   ];
 }
 
-/** 悬停（展开）尺寸 3 档 */
-export const HOVER_TIERS: Tier[] = [
-  { id: "s", label: "小", width: 320, height: 64, note: "一行字加一个按钮" },
-  {
-    id: "m",
-    label: "中",
-    width: 420,
-    height: 120,
-    note: "一件待办加两三个按钮",
-  },
-  { id: "l", label: "大", width: 560, height: 200, note: "三四件待办的列表" },
-];
-
 export function findTier(tiers: Tier[], id: TierId): Tier {
   const tier = tiers.find((t) => t.id === id);
   if (!tier) throw new Error(`没有这一档：${id}`);
@@ -68,16 +58,16 @@ export function findTier(tiers: Tier[], id: TierId): Tier {
 export const WINDOW_MARGIN = 24;
 
 /**
- * 岛窗口的位置：屏幕顶部正中，按静态与悬停两档里较大的那个再留一圈边。
- * 它是唯一会接收点击的覆盖窗口，所以只开到悬停尺寸那么大，绝不盖满屏幕。
+ * 岛窗口的位置：屏幕顶部正中，按收起与展开两个尺寸里较大的那个再留一圈边。
+ * 它是唯一会接收点击的覆盖窗口，所以只开到展开面板那么大，绝不盖满屏幕。
  */
 export function islandWindowRect(
   d: DisplayInfo,
-  rest: Tier,
-  hover: Tier,
+  rest: Size,
+  panel: Size,
 ): Rect {
-  const width = Math.max(rest.width, hover.width) + WINDOW_MARGIN * 2;
-  const height = Math.max(rest.height, hover.height) + WINDOW_MARGIN;
+  const width = Math.max(rest.width, panel.width) + WINDOW_MARGIN * 2;
+  const height = Math.max(rest.height, panel.height) + WINDOW_MARGIN;
   return {
     x: d.bounds.x + Math.round((d.bounds.width - width) / 2),
     y: d.bounds.y,
@@ -86,13 +76,13 @@ export function islandWindowRect(
   };
 }
 
-/** 某一档在岛窗口内的位置：贴顶、水平居中 */
-export function tierRectInWindow(win: Rect, tier: Tier): Rect {
+/** 某个尺寸在岛窗口内的位置：贴顶、水平居中 */
+export function rectInWindow(win: Rect, size: Size): Rect {
   return {
-    x: Math.round((win.width - tier.width) / 2),
+    x: Math.round((win.width - size.width) / 2),
     y: 0,
-    width: tier.width,
-    height: tier.height,
+    width: size.width,
+    height: size.height,
   };
 }
 

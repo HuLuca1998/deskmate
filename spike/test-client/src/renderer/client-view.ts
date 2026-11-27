@@ -5,21 +5,23 @@
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 stage.ts 与 client.ts 调用
 function renderClient(root: HTMLElement, model: ClientModel): void {
   const { settings } = model;
-  const tierCards = (
-    kind: "static" | "hover",
-    tiers: ClientModel["staticTiers"],
-    selected: TierId,
-  ) =>
-    tiers
-      .map(
-        (t) => `
-        <button type="button" class="tier${t.id === selected ? " selected" : ""}" data-kind="${kind}" data-id="${t.id}">
+  const tierCards = model.staticTiers
+    .map(
+      (t) => `
+        <button type="button" class="tier${t.id === settings.restId ? " selected" : ""}" data-id="${t.id}">
           <span class="tier-label">${escapeHtml(t.label)}</span>
           <span class="tier-size">${t.width} × ${t.height}</span>
           <span class="tier-note">${escapeHtml(t.note)}</span>
         </button>`,
-      )
-      .join("");
+    )
+    .join("");
+  const stepper = (axis: "cols" | "rows", unit: string) => `
+    <div class="stepper">
+      ${iconButton("minus", `少一${unit}`, `step:${axis}:-1`)}
+      <span class="stepper-value">${settings[axis]}<small>${unit}</small></span>
+      ${iconButton("plus", `多一${unit}`, `step:${axis}:1`)}
+    </div>`;
+  const { grid, panel } = model;
   const nav = [70, 52, 64, 46, 58]
     .map((w) => `<b style="width:${w}%"></b>`)
     .join("");
@@ -46,17 +48,23 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
           </div>
         </header>
         <section class="cv-section">
-          <h2>静态尺寸</h2>
-          <div class="tiers">${tierCards("static", model.staticTiers, settings.restId)}</div>
+          <h2>收起时的尺寸</h2>
+          <div class="tiers">${tierCards}</div>
         </section>
         <section class="cv-section">
-          <h2>悬停尺寸</h2>
-          <div class="tiers">${tierCards("hover", model.hoverTiers, settings.hoverId)}</div>
+          <h2>展开面板（方格）</h2>
+          <div class="grid-ctl">
+            ${stepper("cols", "列")}
+            <span class="times">×</span>
+            ${stepper("rows", "行")}
+            <span class="grid-out">${panel.width} × ${panel.height} 像素</span>
+          </div>
+          <p class="cv-hint">1×1 是 ${grid.cell} × ${grid.cell}，正好放一个按钮；格子之间隔 ${grid.gap}。列 ${grid.minCols}～${grid.maxCols}，行 ${grid.minRows}～${grid.maxRows}。</p>
         </section>
         <section class="cv-section">
-          <h2>透明度</h2>
+          <h2>模块的不透明度</h2>
           <div class="alpha">
-            <input type="range" id="alpha" min="30" max="100" step="5" value="${percent}" aria-label="灵动岛透明度" />
+            <input type="range" id="alpha" min="30" max="100" step="5" value="${percent}" aria-label="模块的不透明度" />
             <output id="alpha-out">${percent}%</output>
           </div>
         </section>

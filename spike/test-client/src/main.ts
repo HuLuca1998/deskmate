@@ -10,17 +10,24 @@ import {
   toLocal,
   toScreen,
 } from "./geometry";
+import {
+  clampGrid,
+  GRID,
+  GRID_LIMITS,
+  panelSize,
+  samplePlacements,
+} from "./grid";
 import type { ClientModel, IslandLayout, Morph, Settings } from "./model";
 import {
   clampAlpha,
   findTier,
-  HOVER_TIERS,
   islandWindowRect,
   menuBarHeight,
+  rectInWindow,
+  type Size,
   staticTiers,
   type Tier,
   type TierId,
-  tierRectInWindow,
 } from "./sizes";
 
 /**
@@ -57,30 +64,37 @@ let infoLines: string[] = [];
 let watchdog: NodeJS.Timeout | undefined;
 let idleTimer: NodeJS.Timeout | undefined;
 let idleSeconds = 0;
-const settings: Settings = { restId: "m", hoverId: "s", alpha: 1 };
+const settings: Settings = { restId: "m", cols: 6, rows: 2, alpha: 0.7 };
 
 function isTierId(value: unknown): value is TierId {
   return TIER_IDS.includes(value as TierId);
 }
 
-function currentTiers(): { rest: Tier; hover: Tier; win: Rect } {
+function current(): { rest: Tier; panel: Size; win: Rect } {
   const rest = findTier(restTiers, settings.restId);
-  const hover = findTier(HOVER_TIERS, settings.hoverId);
-  return { rest, hover, win: islandWindowRect(display, rest, hover) };
+  // 展开面板顶上那一行和收起时一样高，也不会比收起时更窄
+  const panel = panelSize(
+    settings.cols,
+    settings.rows,
+    rest.height,
+    rest.width,
+  );
+  return { rest, panel, win: islandWindowRect(display, rest, panel) };
 }
 
 /** 岛收起时在屏幕上的位置，形变从这里长出来、缩回这里 */
 function islandOnScreen(): Rect {
-  const { rest, win } = currentTiers();
+  const { rest, win } = current();
   const actual = islandWin?.getBounds() ?? win;
-  return toScreen(tierRectInWindow(win, rest), actual);
+  return toScreen(rectInWindow(win, rest), actual);
 }
 
 function model(): ClientModel {
   return {
     settings: { ...settings },
     staticTiers: restTiers,
-    hoverTiers: HOVER_TIERS,
+    grid: { ...GRID, ...GRID_LIMITS },
+    panel: current().panel,
     info: infoLines,
   };
 }
@@ -88,17 +102,18 @@ function model(): ClientModel {
 /** 把当前设置应用到岛窗口 */
 function applySettings(): void {
   if (!islandWin) return;
-  const { rest, hover, win } = currentTiers();
+  const { rest, panel, win } = current();
   islandWin.setBounds(win);
   const layout: IslandLayout = {
-    rest: tierRectInWindow(win, rest),
-    hover: tierRectInWindow(win, hover),
-    hoverId: settings.hoverId,
+    rest: rectInWindow(win, rest),
+    hover: rectInWindow(win, panel),
     alpha: settings.alpha,
+    grid: { ...GRID, cols: settings.cols, rows: settings.rows },
+    modules: samplePlacements(settings.cols, settings.rows),
   };
   islandWin.webContents.send("island:layout", layout);
   console.log(
-    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 悬停=${hover.label}(${hover.width}x${hover.height}) 透明度=${Math.round(settings.alpha * 100)}% 岛窗口=${win.width}x${win.height}`,
+    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 岛窗口=${win.width}x${win.height}`,
   );
 }
 
@@ -133,7 +148,7 @@ function raise(win: BrowserWindow): void {
 }
 
 function createIslandWindow(): BrowserWindow {
-  const win = new BrowserWindow(overlayOptions(currentTiers().win));
+  const win = new BrowserWindow(overlayOptions(current().win));
   raise(win);
   // 岛以外的透明区域点击穿透；鼠标进入岛时由渲染层通知关闭穿透。
   // 这个窗口只有悬停档那么大，就算穿透状态出错，也只影响屏幕顶部正中这一小块。
@@ -313,7 +328,14 @@ function wireIpc(): void {
     touch();
     const patch = (payload ?? {}) as Record<string, unknown>;
     if (isTierId(patch.restId)) settings.restId = patch.restId;
-    if (isTierId(patch.hoverId)) settings.hoverId = patch.hoverId;
+    if (typeof patch.cols === "number" || typeof patch.rows === "number") {
+      const next = clampGrid(
+        typeof patch.cols === "number" ? patch.cols : settings.cols,
+        typeof patch.rows === "number" ? patch.rows : settings.rows,
+      );
+      settings.cols = next.cols;
+      settings.rows = next.rows;
+    }
     if (typeof patch.alpha === "number") {
       settings.alpha = clampAlpha(patch.alpha);
     }
@@ -340,10 +362,16 @@ function capture(file: string, region: Rect): Promise<void> {
  * 先依次切到静态 3 档、悬停 3 档各截一张静止画面，再开一次、关一次窗。
  */
 async function selftest(dir: string): Promise<void> {
+  const largestRest = findTier(restTiers, "l");
   const largest = islandWindowRect(
     display,
-    findTier(restTiers, "l"),
-    findTier(HOVER_TIERS, "l"),
+    largestRest,
+    panelSize(
+      GRID_LIMITS.maxCols,
+      GRID_LIMITS.maxRows,
+      largestRest.height,
+      largestRest.width,
+    ),
   );
   const top: Rect = {
     x: largest.x - 30,
@@ -353,6 +381,15 @@ async function selftest(dir: string): Promise<void> {
   };
   const shot = (name: string, region: Rect) =>
     capture(path.join(dir, `${name}.png`), region);
+  const hoverShot = async (name: string) => {
+    applySettings();
+    await delay(200);
+    islandWin?.webContents.send("island:force-hover", true);
+    await delay(800);
+    await shot(name, top);
+    islandWin?.webContents.send("island:force-hover", false);
+    await delay(500);
+  };
 
   for (const id of TIER_IDS) {
     settings.restId = id;
@@ -361,27 +398,23 @@ async function selftest(dir: string): Promise<void> {
     await shot(`static-${id}`, top);
   }
   settings.restId = "m";
-  for (const id of TIER_IDS) {
-    settings.hoverId = id;
-    applySettings();
-    await delay(200);
-    islandWin?.webContents.send("island:force-hover", true);
-    await delay(800);
-    await shot(`hover-${id}`, top);
-    islandWin?.webContents.send("island:force-hover", false);
-    await delay(500);
+  for (const [cols, rows] of [
+    [4, 1],
+    [6, 2],
+    [8, 3],
+    [10, 6],
+  ] as const) {
+    settings.cols = cols;
+    settings.rows = rows;
+    await hoverShot(`grid-${cols}x${rows}`);
   }
-  settings.hoverId = "m";
-  settings.alpha = 0.6;
+  settings.cols = 6;
+  settings.rows = 2;
+  settings.alpha = 0.4;
+  await hoverShot("grid-6x2-alpha40");
+  settings.alpha = 0.7;
   applySettings();
-  await delay(200);
-  islandWin?.webContents.send("island:force-hover", true);
-  await delay(800);
-  await shot("hover-m-alpha60", top);
-  islandWin?.webContents.send("island:force-hover", false);
-  settings.alpha = 1;
-  applySettings();
-  await delay(500);
+  await delay(300);
 
   const target = clientRect(display);
   const whole: Rect = {

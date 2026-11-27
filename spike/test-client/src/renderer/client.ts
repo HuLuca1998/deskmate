@@ -6,6 +6,15 @@
     return value === "s" || value === "m" || value === "l";
   }
 
+  /** 面板的像素尺寸由主进程算，所以改完设置后向它要一份最新的再重画 */
+  function refresh(): void {
+    render();
+    window.spike.model().then((m) => {
+      model = m;
+      render();
+    });
+  }
+
   function render(): void {
     if (!model) return;
     renderClient(root, model);
@@ -16,18 +25,30 @@
     if (!model || !(event.target instanceof Element)) return;
     const tier = event.target.closest<HTMLElement>(".tier");
     if (tier) {
-      const { kind, id } = tier.dataset;
+      const { id } = tier.dataset;
       if (!isTierId(id)) return;
-      if (kind === "static") model.settings.restId = id;
-      else if (kind === "hover") model.settings.hoverId = id;
-      else return;
-      window.spike.setSettings(
-        kind === "static" ? { restId: id } : { hoverId: id },
-      );
-      render();
+      model.settings.restId = id;
+      window.spike.setSettings({ restId: id });
+      refresh();
       return;
     }
     const action = event.target.closest<HTMLElement>("[data-action]");
+    const name = action?.dataset.action ?? "";
+    if (name.startsWith("step:")) {
+      const [, axis, delta] = name.split(":");
+      if (axis !== "cols" && axis !== "rows") return;
+      const { grid, settings } = model;
+      const [min, max] =
+        axis === "cols"
+          ? [grid.minCols, grid.maxCols]
+          : [grid.minRows, grid.maxRows];
+      const next = Math.min(max, Math.max(min, settings[axis] + Number(delta)));
+      if (next === settings[axis]) return;
+      settings[axis] = next;
+      window.spike.setSettings({ [axis]: next });
+      refresh();
+      return;
+    }
     if (action?.dataset.action === "collapse") window.close();
     if (action?.dataset.action === "quit") window.spike.quit();
   });
