@@ -2,7 +2,7 @@
  * 方格网格（用户 2026-11-27 定）：
  * - 只规定 1×1 是多大；1×1 正好放一个按钮。
  * - 面板几列几行由用户自己设，列数和行数可以不等。
- * - 模块占整数个格子。
+ * - 模块占整数个格子，放在哪由用户自己摆。
  *
  * 1×1 取 44×44：这是一个圆形图标按钮舒服的点击大小。间距和边距是测试取值，还没定。
  */
@@ -30,7 +30,7 @@ export function clampGrid(
   };
 }
 
-/** w×h 个格子连同中间的间距占多少像素（不含面板边距） */
+/** w 个格子连同中间的间距占多少像素（不含面板边距） */
 export function span(cells: number): number {
   return cells * GRID.cell + (cells - 1) * GRID.gap;
 }
@@ -51,7 +51,10 @@ export function panelSize(
   };
 }
 
+// ---------- 模块的摆放 ----------
+
 export interface ModuleSpec {
+  /** 模块的种类，对应模块库里的一项 */
   kind: string;
   /** 占几列 */
   w: number;
@@ -59,64 +62,170 @@ export interface ModuleSpec {
   h: number;
 }
 
-export interface Placement extends ModuleSpec {
+/** 摆在网格里的一个模块 */
+export interface Placed extends ModuleSpec {
+  /** 同一种模块可以放多个，所以每个都有自己的编号 */
+  id: string;
   /** 左上角所在的列、行，从 0 开始 */
   x: number;
   y: number;
 }
 
+export interface Cell {
+  x: number;
+  y: number;
+}
+
 /**
- * 把模块依次放进网格：每个模块从上到下、从左到右找第一个放得下的位置，放不下就跳过。
- * 以后用户自定义摆放时，这里换成读用户存的位置；现在只用来摆占位模块。
+ * item 能不能放在 (x, y)：不出界，也不压到别的模块。
+ * 挪动一个已有的模块时把它自己的 id 传给 ignoreId，免得和原位置的自己冲突。
  */
+export function canPlace(
+  layout: Placed[],
+  item: { w: number; h: number },
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+  ignoreId?: string,
+): boolean {
+  if (![x, y, item.w, item.h].every(Number.isInteger)) return false;
+  if (item.w < 1 || item.h < 1) return false;
+  if (x < 0 || y < 0 || x + item.w > cols || y + item.h > rows) return false;
+  return !layout.some(
+    (p) =>
+      p.id !== ignoreId &&
+      x < p.x + p.w &&
+      p.x < x + item.w &&
+      y < p.y + p.h &&
+      p.y < y + item.h,
+  );
+}
+
+/** 从上到下、从左到右找第一个放得下 item 的位置 */
+export function firstFree(
+  layout: Placed[],
+  item: { w: number; h: number },
+  cols: number,
+  rows: number,
+): Cell | undefined {
+  for (let y = 0; y + item.h <= rows; y++) {
+    for (let x = 0; x + item.w <= cols; x++) {
+      if (canPlace(layout, item, x, y, cols, rows)) return { x, y };
+    }
+  }
+  return undefined;
+}
+
+/** 给新模块起一个不重复的编号 */
+export function nextId(layout: Placed[], kind: string): string {
+  const used = new Set(layout.map((p) => p.id));
+  for (let n = 1; ; n++) {
+    const id = `${kind}-${n}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+/**
+ * 添加一个模块。给了 at 就放在那里，没给就放到第一个空位。
+ * 放不下时返回 undefined，布局不变。
+ */
+export function addModule(
+  layout: Placed[],
+  spec: ModuleSpec,
+  cols: number,
+  rows: number,
+  at?: Cell,
+): Placed[] | undefined {
+  const cell = at ?? firstFree(layout, spec, cols, rows);
+  if (!cell || !canPlace(layout, spec, cell.x, cell.y, cols, rows)) {
+    return undefined;
+  }
+  const placed: Placed = {
+    id: nextId(layout, spec.kind),
+    kind: spec.kind,
+    w: spec.w,
+    h: spec.h,
+    x: cell.x,
+    y: cell.y,
+  };
+  return [...layout, placed];
+}
+
+/** 把一个模块挪到 (x, y)。挪不过去时返回 undefined，布局不变 */
+export function moveModule(
+  layout: Placed[],
+  id: string,
+  x: number,
+  y: number,
+  cols: number,
+  rows: number,
+): Placed[] | undefined {
+  const target = layout.find((p) => p.id === id);
+  if (!target || !canPlace(layout, target, x, y, cols, rows, id)) {
+    return undefined;
+  }
+  return layout.map((p) => (p.id === id ? { ...p, x, y } : p));
+}
+
+export function removeModule(layout: Placed[], id: string): Placed[] {
+  return layout.filter((p) => p.id !== id);
+}
+
+/**
+ * 网格改了大小之后重排：还放得下的模块留在原地，
+ * 出界的挪到第一个空位，实在放不下的才拿掉。
+ */
+export function refit(layout: Placed[], cols: number, rows: number): Placed[] {
+  const kept: Placed[] = [];
+  const displaced: Placed[] = [];
+  for (const p of layout) {
+    if (canPlace(kept, p, p.x, p.y, cols, rows)) kept.push(p);
+    else displaced.push(p);
+  }
+  for (const p of displaced) {
+    const cell = firstFree(kept, p, cols, rows);
+    if (cell) kept.push({ ...p, ...cell });
+  }
+  return kept;
+}
+
+/** 依次把一组模块放进空网格，放不下的跳过 */
 export function pack(
   cols: number,
   rows: number,
   wanted: ModuleSpec[],
-): Placement[] {
-  const used = new Set<string>();
-  const key = (x: number, y: number) => `${x},${y}`;
-  const fits = (x: number, y: number, m: ModuleSpec) => {
-    for (let dy = 0; dy < m.h; dy++) {
-      for (let dx = 0; dx < m.w; dx++) {
-        if (used.has(key(x + dx, y + dy))) return false;
-      }
-    }
-    return true;
-  };
-  const placed: Placement[] = [];
-  for (const m of wanted) {
-    let done = false;
-    for (let y = 0; !done && y + m.h <= rows; y++) {
-      for (let x = 0; !done && x + m.w <= cols; x++) {
-        if (!fits(x, y, m)) continue;
-        for (let dy = 0; dy < m.h; dy++) {
-          for (let dx = 0; dx < m.w; dx++) used.add(key(x + dx, y + dy));
-        }
-        placed.push({ ...m, x, y });
-        done = true;
-      }
-    }
+): Placed[] {
+  let layout: Placed[] = [];
+  for (const spec of wanted) {
+    layout = addModule(layout, spec, cols, rows) ?? layout;
   }
-  return placed;
+  return layout;
 }
 
-/** 测试用的占位模块：两个按钮、几块大模块，剩下的格子先放按钮，再留空位 */
-export function samplePlacements(cols: number, rows: number): Placement[] {
-  const button: ModuleSpec = { kind: "button", w: 1, h: 1 };
-  const wanted: ModuleSpec[] = [
-    { kind: "pr", w: 2, h: 1 },
-    button,
-    button,
-    { kind: "todo", w: 4, h: 2 },
-    { kind: "status", w: 4, h: 1 },
-    { kind: "mail", w: 2, h: 1 },
-  ];
-  const total = cols * rows;
-  const extraButtons = Array<ModuleSpec>(6).fill(button);
-  const empties = Array<ModuleSpec>(total).fill({ kind: "empty", w: 1, h: 1 });
-  return pack(cols, rows, [...wanted, ...extraButtons, ...empties]);
+/** 还没被占的格子 */
+export function emptyCells(
+  layout: Placed[],
+  cols: number,
+  rows: number,
+): Cell[] {
+  const cells: Cell[] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (canPlace(layout, { w: 1, h: 1 }, x, y, cols, rows))
+        cells.push({ x, y });
+    }
+  }
+  return cells;
 }
+
+/** 指针落在网格里的哪一格。px、py 是相对网格左上角的像素；可以是负数或出界 */
+export function cellAt(px: number, py: number): Cell {
+  const step = GRID.cell + GRID.gap;
+  return { x: Math.floor(px / step), y: Math.floor(py / step) };
+}
+
+// ---------- 交给原生层的区域 ----------
 
 /** 一块玻璃的位置和圆角，坐标以岛窗口内容区左上角为原点 */
 export interface Region {
@@ -133,6 +242,9 @@ export interface Region {
 
 /** 面板背景下面两个角的圆角 */
 export const PANEL_RADIUS = 26;
+
+/** 多格模块的圆角；1×1 的按钮是正圆 */
+export const MODULE_RADIUS = 22;
 
 /** "#rrggbb" 拆成 0～1 的红绿蓝；不是这个格式就返回 undefined */
 export function parseHex(color: string): [number, number, number] | undefined {
@@ -172,15 +284,12 @@ export function backgroundRegion(
   };
 }
 
-/** 多格模块的圆角；1×1 的按钮是正圆 */
-export const MODULE_RADIUS = 22;
-
 /**
  * 每个模块在岛窗口里的像素位置，给原生毛玻璃用——玻璃要垫在和模块一模一样的位置上。
- * panel 是展开面板在岛窗口里的位置，head 是面板顶上那一行的高度。空位不垫玻璃。
+ * panel 是展开面板在岛窗口里的位置，head 是面板顶上那一行的高度。
  */
 export function moduleRegions(
-  modules: Placement[],
+  modules: Placed[],
   cols: number,
   panel: { x: number; y: number; width: number },
   head: number,
@@ -188,13 +297,12 @@ export function moduleRegions(
   const step = GRID.cell + GRID.gap;
   const left = panel.x + (panel.width - span(cols)) / 2;
   const top = panel.y + head + GRID.pad;
-  return modules
-    .filter((m) => m.kind !== "empty")
-    .map((m) => ({
-      x: left + m.x * step,
-      y: top + m.y * step,
-      width: span(m.w),
-      height: span(m.h),
-      radius: m.kind === "button" ? GRID.cell / 2 : MODULE_RADIUS,
-    }));
+  return modules.map((m) => ({
+    x: left + m.x * step,
+    y: top + m.y * step,
+    width: span(m.w),
+    height: span(m.h),
+    // 1×1 永远是一个圆形按钮
+    radius: m.w === 1 && m.h === 1 ? GRID.cell / 2 : MODULE_RADIUS,
+  }));
 }

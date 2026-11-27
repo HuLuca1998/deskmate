@@ -1,5 +1,6 @@
 import type { Rect } from "./geometry";
-import type { Placement } from "./grid";
+import type { Placed } from "./grid";
+import type { CatalogEntry } from "./modules";
 import type { Size, Tier, TierId } from "./sizes";
 
 /**
@@ -10,6 +11,9 @@ import type { Size, Tier, TierId } from "./sizes";
  * blur    —— 经典毛玻璃（原生）
  */
 export type Material = "web" | "regular" | "clear" | "blur";
+
+/** 客户端里的两页：摆模块的「布局」和调观感的「外观」 */
+export type Page = "layout" | "look";
 
 /** 可以在测试客户端里现场调的几样 */
 export interface Settings {
@@ -44,6 +48,13 @@ export interface ClientModel {
   panel: Size;
   /** 原生毛玻璃模块有没有加载上，以及一句说明 */
   glass: { loaded: boolean; note: string };
+  /** 用户摆好的模块 */
+  layout: Placed[];
+  /** 模块库：可以往面板里放的全部模块 */
+  catalog: CatalogEntry[];
+  page: Page;
+  /** 岛是不是被固定成展开的样子（方便边摆边看） */
+  pinned: boolean;
   info: string[];
 }
 
@@ -53,13 +64,16 @@ export interface IslandLayout {
   hover: Rect;
   alpha: number;
   grid: { cell: number; gap: number; pad: number; cols: number; rows: number };
-  modules: Placement[];
+  modules: Placed[];
+  catalog: CatalogEntry[];
   /** 模块背后是不是垫了原生玻璃——垫了的话网页这层的底色要调淡 */
   glass: boolean;
   /** 展开面板的背景色，null 是透明。垫了原生玻璃时由原生层画，否则网页层自己画 */
   background: string | null;
   /** 背景是浅色时，玻璃上的字要换成深色 */
   lightBackground: boolean;
+  /** 固定展开：鼠标不在上面也保持展开 */
+  pinned: boolean;
 }
 
 /** 一次形变：岛和客户端窗口在舞台窗口内的位置 */

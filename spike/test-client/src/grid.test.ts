@@ -1,19 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  addModule,
   backgroundRegion,
+  canPlace,
+  cellAt,
   clampGrid,
+  emptyCells,
+  firstFree,
   GRID,
   GRID_LIMITS,
   isLight,
   MODULE_RADIUS,
   moduleRegions,
+  moveModule,
+  nextId,
+  type Placed,
   pack,
   panelSize,
   parseHex,
-  samplePlacements,
+  refit,
+  removeModule,
   span,
 } from "./grid";
+
+const placed = (
+  id: string,
+  x: number,
+  y: number,
+  w = 1,
+  h = 1,
+  kind = "k",
+): Placed => ({ id, kind, x, y, w, h });
 
 test("1×1 是 44×44，正好放一个按钮", () => {
   assert.equal(GRID.cell, 44);
@@ -54,73 +72,133 @@ test("列数行数限制在允许的范围内", () => {
   });
 });
 
-test("模块依次放进第一个放得下的位置，互不重叠", () => {
-  const placed = pack(4, 2, [
-    { kind: "a", w: 2, h: 1 },
-    { kind: "b", w: 2, h: 2 },
-    { kind: "c", w: 1, h: 1 },
-  ]);
-  assert.deepEqual(placed, [
-    { kind: "a", w: 2, h: 1, x: 0, y: 0 },
-    { kind: "b", w: 2, h: 2, x: 2, y: 0 },
-    { kind: "c", w: 1, h: 1, x: 0, y: 1 },
-  ]);
+test("出界的位置放不了", () => {
+  const item = { w: 2, h: 1 };
+  assert.equal(canPlace([], item, 0, 0, 4, 2), true);
+  assert.equal(canPlace([], item, 2, 1, 4, 2), true);
+  assert.equal(canPlace([], item, 3, 0, 4, 2), false);
+  assert.equal(canPlace([], item, 0, 2, 4, 2), false);
+  assert.equal(canPlace([], item, -1, 0, 4, 2), false);
+  assert.equal(canPlace([], item, 0.5, 0, 4, 2), false);
 });
 
-test("放不下的模块被跳过，不会挤出网格", () => {
-  const placed = pack(4, 1, [
-    { kind: "big", w: 4, h: 2 },
-    { kind: "wide", w: 5, h: 1 },
-    { kind: "ok", w: 4, h: 1 },
-    { kind: "late", w: 1, h: 1 },
+test("压到别的模块的位置放不了，挨着就可以", () => {
+  const layout = [placed("a", 1, 0, 2, 2)];
+  assert.equal(canPlace(layout, { w: 1, h: 1 }, 0, 0, 4, 2), true);
+  assert.equal(canPlace(layout, { w: 1, h: 1 }, 3, 1, 4, 2), true);
+  assert.equal(canPlace(layout, { w: 1, h: 1 }, 1, 0, 4, 2), false);
+  assert.equal(canPlace(layout, { w: 2, h: 1 }, 0, 1, 4, 2), false);
+});
+
+test("挪动时不和原位置的自己冲突", () => {
+  const layout = [placed("a", 0, 0, 2, 1)];
+  assert.equal(canPlace(layout, { w: 2, h: 1 }, 1, 0, 4, 1), false);
+  assert.equal(canPlace(layout, { w: 2, h: 1 }, 1, 0, 4, 1, "a"), true);
+});
+
+test("第一个空位从上到下、从左到右找", () => {
+  const layout = [placed("a", 0, 0, 3, 1)];
+  assert.deepEqual(firstFree(layout, { w: 1, h: 1 }, 4, 2), { x: 3, y: 0 });
+  assert.deepEqual(firstFree(layout, { w: 2, h: 1 }, 4, 2), { x: 0, y: 1 });
+  assert.equal(firstFree(layout, { w: 4, h: 2 }, 4, 2), undefined);
+});
+
+test("添加：不指定位置就放到第一个空位，编号不重复", () => {
+  const spec = { kind: "dnd", w: 1, h: 1 };
+  const one = addModule([], spec, 4, 1);
+  assert.deepEqual(one, [{ id: "dnd-1", kind: "dnd", w: 1, h: 1, x: 0, y: 0 }]);
+  const two = addModule(one ?? [], spec, 4, 1);
+  assert.deepEqual(two?.[1], {
+    id: "dnd-2",
+    kind: "dnd",
+    w: 1,
+    h: 1,
+    x: 1,
+    y: 0,
+  });
+});
+
+test("添加：指定的位置被占了或放不下，布局不变", () => {
+  const layout = [placed("a", 0, 0, 2, 1)];
+  const spec = { kind: "pr", w: 2, h: 1 };
+  assert.equal(addModule(layout, spec, 4, 1, { x: 1, y: 0 }), undefined);
+  assert.equal(addModule(layout, spec, 4, 1, { x: 3, y: 0 }), undefined);
+  assert.equal(addModule(layout, spec, 4, 1, { x: 2, y: 0 })?.length, 2);
+  assert.equal(addModule(layout, { kind: "big", w: 4, h: 2 }, 4, 1), undefined);
+});
+
+test("挪动：只改被挪的那个，挪不过去时布局不变", () => {
+  const layout = [placed("a", 0, 0, 2, 1), placed("b", 2, 0)];
+  const moved = moveModule(layout, "b", 3, 0, 4, 1);
+  assert.deepEqual(moved, [placed("a", 0, 0, 2, 1), placed("b", 3, 0)]);
+  assert.equal(moveModule(layout, "b", 1, 0, 4, 1), undefined);
+  assert.equal(moveModule(layout, "b", 4, 0, 4, 1), undefined);
+  assert.equal(moveModule(layout, "不存在", 3, 0, 4, 1), undefined);
+  assert.deepEqual(layout[1], placed("b", 2, 0));
+});
+
+test("删除：只拿掉指定的那个", () => {
+  const layout = [placed("a", 0, 0), placed("b", 1, 0)];
+  assert.deepEqual(removeModule(layout, "a"), [placed("b", 1, 0)]);
+  assert.deepEqual(removeModule(layout, "不存在"), layout);
+});
+
+test("网格缩小后：放得下的留在原地，出界的挪到空位，实在放不下才拿掉", () => {
+  const layout = [
+    placed("stay", 0, 0, 2, 1),
+    placed("moves", 5, 0),
+    placed("gone", 2, 1, 4, 1),
+  ];
+  const result = refit(layout, 4, 1);
+  assert.deepEqual(result, [placed("stay", 0, 0, 2, 1), placed("moves", 2, 0)]);
+});
+
+test("网格放大后布局原样保留", () => {
+  const layout = [placed("a", 0, 0, 2, 1), placed("b", 3, 1)];
+  assert.deepEqual(refit(layout, 10, 6), layout);
+});
+
+test("依次放进空网格，放不下的跳过，结果互不重叠", () => {
+  const layout = pack(4, 2, [
+    { kind: "a", w: 2, h: 1 },
+    { kind: "b", w: 2, h: 2 },
+    { kind: "huge", w: 5, h: 1 },
+    { kind: "c", w: 1, h: 1 },
   ]);
   assert.deepEqual(
-    placed.map((p) => p.kind),
-    ["ok"],
+    layout.map((p) => [p.kind, p.x, p.y]),
+    [
+      ["a", 0, 0],
+      ["b", 2, 0],
+      ["c", 0, 1],
+    ],
   );
 });
 
-test("占位模块正好铺满任何允许的网格，没有重叠也没有越界", () => {
-  for (let cols = GRID_LIMITS.minCols; cols <= GRID_LIMITS.maxCols; cols++) {
-    for (let rows = GRID_LIMITS.minRows; rows <= GRID_LIMITS.maxRows; rows++) {
-      const cells = new Set<string>();
-      for (const p of samplePlacements(cols, rows)) {
-        assert.ok(p.x + p.w <= cols && p.y + p.h <= rows);
-        for (let dy = 0; dy < p.h; dy++) {
-          for (let dx = 0; dx < p.w; dx++) {
-            const k = `${p.x + dx},${p.y + dy}`;
-            assert.ok(!cells.has(k), `${cols}×${rows} 在 ${k} 重叠`);
-            cells.add(k);
-          }
-        }
-      }
-      assert.equal(cells.size, cols * rows);
-    }
-  }
+test("空格子数等于总格数减去被占的", () => {
+  const layout = [placed("a", 0, 0, 2, 2), placed("b", 3, 0)];
+  assert.equal(emptyCells(layout, 4, 2).length, 8 - 4 - 1);
+  assert.deepEqual(emptyCells([placed("a", 0, 0, 4, 1)], 4, 1), []);
 });
 
-test("任何网格里都至少有两个 1×1 的按钮", () => {
-  for (const [cols, rows] of [
-    [4, 1],
-    [4, 2],
-    [6, 2],
-    [10, 6],
-  ] as const) {
-    const buttons = samplePlacements(cols, rows).filter(
-      (p) => p.kind === "button",
-    );
-    assert.ok(buttons.length >= 2, `${cols}×${rows}`);
-  }
+test("编号跳过已经用掉的", () => {
+  const layout = [placed("dnd-1", 0, 0), placed("dnd-3", 1, 0)];
+  assert.equal(nextId(layout, "dnd"), "dnd-2");
+  assert.equal(nextId([], "pr"), "pr-1");
 });
 
-test("玻璃块的位置和模块一格不差", () => {
+test("指针位置换算成格子，间距归给左边和上边那一格", () => {
+  const step = GRID.cell + GRID.gap;
+  assert.deepEqual(cellAt(0, 0), { x: 0, y: 0 });
+  assert.deepEqual(cellAt(step - 1, 0), { x: 0, y: 0 });
+  assert.deepEqual(cellAt(step, step * 2 + 5), { x: 1, y: 2 });
+  assert.deepEqual(cellAt(-1, -1), { x: -1, y: -1 });
+});
+
+test("玻璃块的位置和模块一格不差，1×1 是正圆", () => {
   const panel = { x: 24, y: 0, width: GRID.pad * 2 + span(6) };
   const regions = moduleRegions(
-    [
-      { kind: "pr", w: 2, h: 1, x: 0, y: 0 },
-      { kind: "button", w: 1, h: 1, x: 2, y: 0 },
-      { kind: "todo", w: 4, h: 2, x: 2, y: 1 },
-    ],
+    [placed("a", 0, 0, 2, 1), placed("b", 2, 0), placed("c", 2, 1, 4, 2)],
     6,
     panel,
     30,
@@ -142,27 +220,13 @@ test("玻璃块的位置和模块一格不差", () => {
 });
 
 test("面板比网格宽时，玻璃块跟着网格一起居中", () => {
-  const panel = { x: 24, y: 0, width: 240 };
   const [first] = moduleRegions(
-    [{ kind: "button", w: 1, h: 1, x: 0, y: 0 }],
+    [placed("a", 0, 0)],
     4,
-    panel,
+    { x: 24, y: 0, width: 240 },
     36,
   );
   assert.equal(first?.x, 24 + (240 - span(4)) / 2);
-});
-
-test("空位不垫玻璃", () => {
-  const regions = moduleRegions(
-    [
-      { kind: "empty", w: 1, h: 1, x: 0, y: 0 },
-      { kind: "button", w: 1, h: 1, x: 1, y: 0 },
-    ],
-    4,
-    { x: 0, y: 0, width: GRID.pad * 2 + span(4) },
-    30,
-  );
-  assert.equal(regions.length, 1);
 });
 
 test("颜色只认 #rrggbb", () => {

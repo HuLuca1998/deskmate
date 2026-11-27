@@ -1,5 +1,13 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { ClientModel, Settings } from "./model";
+import {
+  addModule,
+  canPlace,
+  cellAt,
+  firstFree,
+  moveModule,
+  removeModule,
+} from "./grid";
+import type { ClientModel, Page, Settings } from "./model";
 
 type MainToRenderer =
   | "island:layout"
@@ -19,9 +27,20 @@ const api = {
   stageCleared: () => ipcRenderer.send("stage:cleared"),
   // 客户端
   model: (): Promise<ClientModel> => ipcRenderer.invoke("model:get"),
-  setSettings: (patch: Partial<Settings>) =>
-    ipcRenderer.send("settings:set", patch),
+  setSettings: (patch: Partial<Settings>): Promise<ClientModel> =>
+    ipcRenderer.invoke("settings:set", patch),
+  /** 把摆好的布局交给主进程。主进程会再校验一遍，以它返回的为准 */
+  applyLayout: (layout: unknown): Promise<ClientModel> =>
+    ipcRenderer.invoke("layout:apply", layout),
+  resetLayout: (): Promise<ClientModel> => ipcRenderer.invoke("layout:reset"),
+  setPage: (page: Page) => ipcRenderer.send("ui:page", page),
+  setPinned: (pinned: boolean) => ipcRenderer.send("ui:pin", pinned),
   quit: () => ipcRenderer.send("app:quit"),
+  /**
+   * 摆放的规则。拖动时每动一下都要判断「这里能不能放」，来回问主进程太慢，
+   * 所以把同一份纯函数直接给页面用——规则只有 grid.ts 这一处。
+   */
+  grid: { canPlace, firstFree, addModule, moveModule, removeModule, cellAt },
   // 通用
   stats: (stats: unknown) => ipcRenderer.send("frames:stats", stats),
   on: (channel: MainToRenderer, fn: (payload: unknown) => void) => {

@@ -12,6 +12,15 @@ const ICON_PATHS = {
   collapse: '<path d="M7 14.5l5-5 5 5"/><path d="M8 5.5h8"/>',
   /** 退出测试：电源 */
   power: '<path d="M12 4v8"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/>',
+  /** 固定展开：图钉 */
+  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
+  /** 恢复默认 */
+  reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M5 5v4h4"/>',
+  /** 布局页 */
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  /** 外观页 */
+  look: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',
   minus: '<path d="M6 12h12"/>',
   plus: '<path d="M6 12h12M12 6v12"/>',
   moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
@@ -28,6 +37,12 @@ type IconName = keyof typeof ICON_PATHS;
 
 function icon(name: IconName): string {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
+}
+
+/** 模块库里的图标名是普通字符串，认不出来的就画成一个勾 */
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由各页面脚本调用
+function iconByName(name: string): string {
+  return icon(name in ICON_PATHS ? (name as IconName) : "check");
 }
 
 /** 图标按钮：没有文字，用途写在悬停提示和无障碍标签里 */

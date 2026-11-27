@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type * as GlassNative from "@deskmate-spike/glass-native";
@@ -18,18 +19,21 @@ import {
   GRID_LIMITS,
   isLight,
   moduleRegions,
+  type Placed,
   panelSize,
   parseHex,
   type Region,
-  samplePlacements,
+  refit,
 } from "./grid";
 import type {
   ClientModel,
   IslandLayout,
   Material,
   Morph,
+  Page,
   Settings,
 } from "./model";
+import { CATALOG, sampleLayout, validateLayout } from "./modules";
 import {
   clampAlpha,
   findTier,
@@ -88,8 +92,17 @@ const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
 let glass: typeof GlassNative | undefined;
 let glassNote = "";
+/** 鼠标是不是在岛上 */
+let islandHovered = false;
+/** 岛是不是被固定成展开的样子 */
+let pinned = false;
 /** 岛现在是不是展开着——玻璃块跟着它淡入淡出 */
 let islandExpanded = false;
+/** 用户摆好的模块 */
+let layout: Placed[] = [];
+let page: Page = "layout";
+/** 设置和布局存在这里，重启后还在。在用户数据目录里，不进仓库 */
+let stateFile = "";
 
 function loadGlass(): void {
   try {
@@ -104,11 +117,60 @@ function loadGlass(): void {
   }
 }
 
-/** 岛展开或收起：通知原生层把玻璃块淡入或淡出 */
-function setExpanded(expanded: boolean): void {
+/** 岛展开或收起（鼠标在上面，或被固定）：通知原生层把玻璃块淡入或淡出 */
+function syncExpanded(): void {
+  const expanded = islandHovered || pinned;
+  if (expanded === islandExpanded) return;
   islandExpanded = expanded;
   if (!glass || !islandWin || settings.material === "web") return;
   glass.setVisible(islandWin.getNativeWindowHandle(), expanded, 180);
+}
+
+function loadState(): void {
+  try {
+    const saved = JSON.parse(fs.readFileSync(stateFile, "utf8")) as {
+      settings?: Record<string, unknown>;
+      layout?: unknown;
+    };
+    patchSettings(saved.settings ?? {});
+    layout = validateLayout(saved.layout, settings.cols, settings.rows);
+    console.log(`STATE 读到存盘：${layout.length} 个模块`);
+  } catch {
+    layout = sampleLayout(settings.cols, settings.rows);
+  }
+}
+
+function saveState(): void {
+  if (!stateFile) return;
+  try {
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    fs.writeFileSync(stateFile, JSON.stringify({ settings, layout }, null, 2));
+  } catch (err) {
+    console.error("STATE 存盘失败", err);
+  }
+}
+
+/** 把一份来路不明的设置合进来，每一项都检查过才收 */
+function patchSettings(patch: Record<string, unknown>): void {
+  if (isTierId(patch.restId)) settings.restId = patch.restId;
+  if (typeof patch.cols === "number" || typeof patch.rows === "number") {
+    const next = clampGrid(
+      typeof patch.cols === "number" ? patch.cols : settings.cols,
+      typeof patch.rows === "number" ? patch.rows : settings.rows,
+    );
+    settings.cols = next.cols;
+    settings.rows = next.rows;
+  }
+  if (MATERIALS.includes(patch.material as Material)) {
+    settings.material = patch.material as Material;
+  }
+  if (patch.background === null) settings.background = null;
+  if (typeof patch.background === "string" && parseHex(patch.background)) {
+    settings.background = patch.background.toLowerCase();
+  }
+  if (typeof patch.alpha === "number") {
+    settings.alpha = clampAlpha(patch.alpha);
+  }
 }
 
 function isTierId(value: unknown): value is TierId {
@@ -141,6 +203,10 @@ function model(): ClientModel {
     grid: { ...GRID, ...GRID_LIMITS },
     panel: current().panel,
     glass: { loaded: glass !== undefined, note: glassNote },
+    layout,
+    catalog: CATALOG,
+    page,
+    pinned,
     info: infoLines,
   };
 }
@@ -150,18 +216,22 @@ function applySettings(): void {
   if (!islandWin) return;
   const { rest, panel, win } = current();
   islandWin.setBounds(win);
-  const layout: IslandLayout = {
+  // 网格改小了的话，先把放不下的模块挪一挪
+  layout = refit(layout, settings.cols, settings.rows);
+  const islandLayout: IslandLayout = {
     rest: rectInWindow(win, rest),
     hover: rectInWindow(win, panel),
     alpha: settings.alpha,
     grid: { ...GRID, cols: settings.cols, rows: settings.rows },
-    modules: samplePlacements(settings.cols, settings.rows),
+    modules: layout,
+    catalog: CATALOG,
+    pinned,
     glass: glass !== undefined && settings.material !== "web",
     background: settings.background,
     lightBackground:
       settings.background !== null && isLight(settings.background),
   };
-  islandWin.webContents.send("island:layout", layout);
+  islandWin.webContents.send("island:layout", islandLayout);
   if (glass) {
     const handle = islandWin.getNativeWindowHandle();
     if (settings.material === "web") {
@@ -169,13 +239,13 @@ function applySettings(): void {
     } else {
       // 玻璃块垫在和模块一模一样的位置上；背景色块排在最前，垫在玻璃下面
       const regions: Region[] = moduleRegions(
-        layout.modules,
+        layout,
         settings.cols,
-        layout.hover,
+        islandLayout.hover,
         rest.height,
       );
       const background = settings.background
-        ? backgroundRegion(layout.hover, settings.background)
+        ? backgroundRegion(islandLayout.hover, settings.background)
         : undefined;
       if (background) regions.unshift(background);
       const result = glass.setRegions(
@@ -190,7 +260,7 @@ function applySettings(): void {
     }
   }
   console.log(
-    `SETTINGS 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 材质=${settings.material} 背景=${settings.background ?? "透明"} 岛窗口=${win.width}x${win.height}`,
+    `SETTINGS 模块=${layout.length} 静态=${rest.label}(${rest.width}x${rest.height}) 面板=${settings.cols}列x${settings.rows}行(${panel.width}x${panel.height}) 透明度=${Math.round(settings.alpha * 100)}% 材质=${settings.material} 背景=${settings.background ?? "透明"} 岛窗口=${win.width}x${win.height}`,
   );
 }
 
@@ -211,7 +281,13 @@ function overlayOptions(
     // island-placement 包测出来的关键选项：没有它，macOS 会把窗口推到菜单栏下方
     enableLargerThanScreen: true,
     type: "panel",
-    webPreferences: { preload: PRELOAD, backgroundThrottling: false },
+    // sandbox 关掉是因为 preload 要引用 grid.ts 里的摆放规则；
+    // 正式实现应当把页面脚本打包，而不是关沙箱
+    webPreferences: {
+      preload: PRELOAD,
+      backgroundThrottling: false,
+      sandbox: false,
+    },
   };
 }
 
@@ -253,7 +329,7 @@ function createClient(): BrowserWindow {
     show: false,
     titleBarStyle: "hidden",
     trafficLightPosition: { x: 16, y: 16 },
-    webPreferences: { preload: PRELOAD },
+    webPreferences: { preload: PRELOAD, sandbox: false },
   });
   win.on("close", (event) => {
     if (quitting) return;
@@ -377,7 +453,8 @@ function wireIpc(): void {
   ipcMain.on("island:hover", (_event, inside: boolean) => {
     touch();
     islandWin?.setIgnoreMouseEvents(!inside, { forward: true });
-    setExpanded(inside === true);
+    islandHovered = inside === true;
+    syncExpanded();
   });
   ipcMain.on("island:open-app", () => {
     touch();
@@ -402,29 +479,36 @@ function wireIpc(): void {
     console.log(`FRAMES ${JSON.stringify(stats)}`);
   });
   ipcMain.handle("model:get", () => model());
-  ipcMain.on("settings:set", (_event, payload: unknown) => {
+  ipcMain.handle("settings:set", (_event, payload: unknown) => {
     touch();
-    const patch = (payload ?? {}) as Record<string, unknown>;
-    if (isTierId(patch.restId)) settings.restId = patch.restId;
-    if (typeof patch.cols === "number" || typeof patch.rows === "number") {
-      const next = clampGrid(
-        typeof patch.cols === "number" ? patch.cols : settings.cols,
-        typeof patch.rows === "number" ? patch.rows : settings.rows,
-      );
-      settings.cols = next.cols;
-      settings.rows = next.rows;
-    }
-    if (MATERIALS.includes(patch.material as Material)) {
-      settings.material = patch.material as Material;
-    }
-    if (patch.background === null) settings.background = null;
-    if (typeof patch.background === "string" && parseHex(patch.background)) {
-      settings.background = patch.background.toLowerCase();
-    }
-    if (typeof patch.alpha === "number") {
-      settings.alpha = clampAlpha(patch.alpha);
-    }
+    patchSettings((payload ?? {}) as Record<string, unknown>);
     applySettings();
+    saveState();
+    return model();
+  });
+  ipcMain.handle("layout:apply", (_event, payload: unknown) => {
+    touch();
+    layout = validateLayout(payload, settings.cols, settings.rows);
+    applySettings();
+    saveState();
+    return model();
+  });
+  ipcMain.handle("layout:reset", () => {
+    touch();
+    layout = sampleLayout(settings.cols, settings.rows);
+    applySettings();
+    saveState();
+    return model();
+  });
+  ipcMain.on("ui:page", (_event, next: unknown) => {
+    touch();
+    if (next === "layout" || next === "look") page = next;
+  });
+  ipcMain.on("ui:pin", (_event, next: unknown) => {
+    touch();
+    pinned = next === true;
+    applySettings();
+    syncExpanded();
   });
   ipcMain.on("app:quit", () => shutdown());
 }
@@ -467,14 +551,14 @@ async function selftest(dir: string): Promise<void> {
   const shot = (name: string, region: Rect) =>
     capture(path.join(dir, `${name}.png`), region);
   const hoverShot = async (name: string) => {
+    pinned = true;
     applySettings();
-    await delay(200);
-    islandWin?.webContents.send("island:force-hover", true);
-    setExpanded(true);
+    syncExpanded();
     await delay(900);
     await shot(name, top);
-    islandWin?.webContents.send("island:force-hover", false);
-    setExpanded(false);
+    pinned = false;
+    applySettings();
+    syncExpanded();
     await delay(500);
   };
 
@@ -532,9 +616,19 @@ async function selftest(dir: string): Promise<void> {
     width: target.width + 120,
     height: target.y + target.height + 60 - display.bounds.y,
   };
+  // 换成 8×3 的网格，给拖放留出空位；客户端重新读一遍数据
+  settings.cols = 8;
+  settings.rows = 3;
+  layout = sampleLayout(8, 3);
+  applySettings();
+  client?.webContents.reload();
+  await delay(600);
+
   openClient();
   await delay(1500);
   await shot("client-open", whole);
+  await e2e();
+  await shot("client-after-e2e", whole);
   console.log(
     `SELFTEST open state=${state} client=${client?.isVisible()} stage=${stageWin?.isVisible()}`,
   );
@@ -544,6 +638,135 @@ async function selftest(dir: string): Promise<void> {
   console.log(
     `SELFTEST closed state=${state} client=${client?.isVisible()} stage=${stageWin?.isVisible()}`,
   );
+}
+
+/**
+ * 在客户端窗口里模拟真实的鼠标操作，把拖放、添加、删除各走一遍，
+ * 每一步都去核对主进程里的布局是不是变成了预期的样子。
+ */
+async function e2e(): Promise<void> {
+  const wc = client?.webContents;
+  if (!wc) return;
+  const step = GRID.cell + GRID.gap;
+  let failed = 0;
+
+  const rectOf = (selector: string): Promise<Rect | null> =>
+    wc.executeJavaScript(
+      `(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      })()`,
+    ) as Promise<Rect | null>;
+  const center = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  const send = (
+    type: "mouseDown" | "mouseMove" | "mouseUp",
+    at: { x: number; y: number },
+  ) =>
+    wc.sendInputEvent({
+      type,
+      x: Math.round(at.x),
+      y: Math.round(at.y),
+      button: "left",
+      clickCount: 1,
+    });
+  const dragTo = async (
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ) => {
+    send("mouseMove", from);
+    send("mouseDown", from);
+    for (let i = 1; i <= 12; i++) {
+      send("mouseMove", {
+        x: from.x + ((to.x - from.x) * i) / 12,
+        y: from.y + ((to.y - from.y) * i) / 12,
+      });
+      await delay(16);
+    }
+    send("mouseUp", to);
+    await delay(350);
+  };
+  const click = async (at: { x: number; y: number }) => {
+    send("mouseMove", at);
+    send("mouseDown", at);
+    send("mouseUp", at);
+    await delay(350);
+  };
+  const check = (name: string, ok: boolean) => {
+    if (!ok) failed++;
+    console.log(`E2E ${ok ? "通过" : "失败"} ${name}`);
+  };
+  const at = (kind: string) => layout.find((m) => m.kind === kind);
+
+  const gridRect = await rectOf(".ed-grid");
+  const canvas = await rectOf(".ed-canvas");
+  const calendar = await rectOf('.gal-item[data-kind="calendar"] .gal-preview');
+  if (!gridRect || !canvas || !calendar) {
+    console.log("E2E 失败 找不到画布或模块库");
+    return;
+  }
+  const cellCenter = (x: number, y: number) => ({
+    x: gridRect.x + x * step + GRID.cell / 2,
+    y: gridRect.y + y * step + GRID.cell / 2,
+  });
+  const before = layout.length;
+
+  // 1. 从模块库拖一个「日历」到 (5, 2)
+  await dragTo(center(calendar), cellCenter(5, 2));
+  let cal = at("calendar");
+  check(
+    "从模块库拖进网格",
+    layout.length === before + 1 && cal?.x === 5 && cal?.y === 2,
+  );
+
+  // 2. 把它挪到 (7, 2)
+  await dragTo(cellCenter(5, 2), cellCenter(7, 2));
+  cal = at("calendar");
+  check("在网格里拖着换位置", cal?.x === 7 && cal?.y === 2);
+
+  // 3. 往已经有模块的格子上拖：应该弹回去，布局不变
+  await dragTo(cellCenter(7, 2), cellCenter(2, 0));
+  cal = at("calendar");
+  check(
+    "拖到被占的格子上会弹回",
+    layout.length === before + 1 && cal?.x === 7 && cal?.y === 2,
+  );
+
+  // 4. 点模块右上角的叉删除
+  const del = await rectOf(`.ed-mod[data-id="${cal?.id ?? ""}"] .ed-del`);
+  if (del) await click(center(del));
+  check(
+    "点叉删除",
+    del !== null && layout.length === before && !at("calendar"),
+  );
+
+  // 5. 把「通知」拖出画布删除
+  const notify = at("notify");
+  if (notify) {
+    await dragTo(cellCenter(notify.x, notify.y), {
+      x: canvas.x + canvas.width / 2,
+      y: canvas.y + canvas.height + 30,
+    });
+  }
+  check(
+    "拖出画布删除",
+    notify !== undefined && layout.length === before - 1 && !at("notify"),
+  );
+
+  // 6. 点一下模块库里的「只看不动」，放到第一个空位
+  const readonly = await rectOf('.gal-item[data-kind="readonly"] .gal-preview');
+  if (readonly) await click(center(readonly));
+  const added = at("readonly");
+  check(
+    "点模块库添加到第一个空位",
+    added !== undefined &&
+      layout.length === before &&
+      added.x === 2 &&
+      added.y === 2,
+  );
+
+  console.log(`E2E 结束：${failed === 0 ? "全部通过" : `${failed} 项失败`}`);
 }
 
 /** --bench：不截屏，连续开关三次，只看逐帧耗时 */
@@ -572,6 +795,15 @@ async function start(): Promise<void> {
   if (glass) {
     settings.material = "regular";
     settings.alpha = 0.4;
+  }
+  // 自测和基准不读不写存盘，免得被上次手动试用留下的状态影响
+  const scripted =
+    argValue("selftest") !== undefined || process.argv.includes("--bench");
+  if (scripted) {
+    layout = sampleLayout(settings.cols, settings.rows);
+  } else {
+    stateFile = path.join(app.getPath("userData"), "test-client-state.json");
+    loadState();
   }
   wireIpc();
   islandWin = createIslandWindow();

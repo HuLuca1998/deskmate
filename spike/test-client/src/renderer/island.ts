@@ -32,58 +32,13 @@
     islandEl.style.height = `${r.height}px`;
   }
 
-  /** 1×1 的按钮轮流用这几个图标；第二个画成「开着」的样子 */
-  const BUTTONS = [
-    { icon: "moon", label: "勿扰" },
-    { icon: "spark", label: "助理", on: true },
-    { icon: "bell", label: "通知" },
-    { icon: "calendar", label: "日历" },
-    { icon: "eye", label: "只看不动" },
-    { icon: "mail", label: "邮件" },
-  ] as const;
-
-  /**
-   * 占位模块的内容。每种模块占几格由主进程摆好，这里只管画。
-   * 具体做哪些模块、里面放什么都还没定。
-   */
-  function moduleHtml(m: Placement, buttonIndex: number): string {
-    const at = `grid-column:${m.x + 1} / span ${m.w};grid-row:${m.y + 1} / span ${m.h}`;
-    if (m.kind === "button") {
-      const b = BUTTONS[buttonIndex % BUTTONS.length] ?? BUTTONS[0];
-      const on = "on" in b && b.on ? " on" : "";
-      return `<button type="button" class="mod mod-button${on}" style="${at}" title="${b.label}" aria-label="${b.label}">${icon(b.icon)}</button>`;
-    }
-    if (m.kind === "empty") {
-      return `<div class="mod mod-empty" style="${at}"></div>`;
-    }
-    if (m.kind === "pr") {
-      return `<div class="mod mod-pill" style="${at}" title="等我审的 PR">${icon("pr")}<b>2</b></div>`;
-    }
-    if (m.kind === "mail") {
-      return `<div class="mod mod-pill" style="${at}" title="未读邮件">${icon("mail")}<b>5</b></div>`;
-    }
-    if (m.kind === "status") {
-      return `<div class="mod mod-status" style="${at}">
-        <span class="pulse"></span>
-        <span class="status-text">agent 正在改登录页文案</span>
-        <span class="bar"><i></i></span>
-      </div>`;
-    }
-    return `<div class="mod mod-card" style="${at}">
-      <div class="card-title">回复供应商邮件的草稿</div>
-      <div class="card-meta">助理 · 等你点头 · 占位内容</div>
-      <div class="card-actions">
-        ${iconButton("check", "同意", "noop")}
-        ${iconButton("eye", "看全文", "noop")}
-        ${iconButton("close", "不同意", "noop")}
-      </div>
-    </div>`;
-  }
-
-  function panelHtml(modules: Placement[]): string {
-    let buttons = 0;
+  /** 面板里的模块，按用户摆好的布局来画。种类不在模块库里的跳过 */
+  function panelHtml(modules: Placed[], catalog: CatalogEntry[]): string {
     return modules
-      .map((m) => moduleHtml(m, m.kind === "button" ? buttons++ : 0))
+      .map((m) => {
+        const entry = catalog.find((c) => c.kind === m.kind);
+        return entry ? renderModule(entry, `style="${gridArea(m)}"`) : "";
+      })
       .join("");
   }
 
@@ -114,7 +69,7 @@
 
   function update(): void {
     if (!layout) return;
-    const expanded = hovering || forced;
+    const expanded = hovering || forced || layout.pinned;
     islandEl.classList.toggle("hover", expanded);
     place(expanded ? layout.hover : layout.rest);
   }
@@ -158,7 +113,7 @@
       "--panel-bg",
       layout.glass ? "transparent" : (layout.background ?? "transparent"),
     );
-    panel.innerHTML = panelHtml(layout.modules);
+    panel.innerHTML = panelHtml(layout.modules, layout.catalog);
     update();
     islandEl.hidden = false;
   });
