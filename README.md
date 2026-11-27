@@ -32,6 +32,7 @@
 | [docs/product.md](docs/product.md) | 产品设计：已定的决策、核心流程、还没定的问题 |
 | [docs/adr-001-无中心对等架构.md](docs/adr-001-无中心对等架构.md) | 为什么不要服务器，三条通道各管什么 |
 | [docs/adr-002-技术栈.md](docs/adr-002-技术栈.md) | 为什么全栈 TypeScript，哪些待首个 spike 验证 |
+| [docs/adr-003-原生毛玻璃.md](docs/adr-003-原生毛玻璃.md) | 全栈 TypeScript 的一个例外：为什么毛玻璃要用原生代码，边界在哪 |
 | [AGENTS.md](AGENTS.md) | 工程规范（Claude 与 Codex 共用） |
 
 下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：插件的产品部分已定（只随 app 发布、各人可开关），接口 ADR 待写；个人助理与 app 首屏还没定，定了再搭代码骨架。
