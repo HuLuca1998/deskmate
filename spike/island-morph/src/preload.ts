@@ -1,17 +1,19 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 type MainToRenderer =
-  | "layout"
-  | "morph:open"
-  | "morph:reset"
-  | "morph:prepare-close";
+  | "island:layout"
+  | "stage:layout"
+  | "stage:open"
+  | "stage:prepare-close"
+  | "stage:clear";
 
 const api = {
   hover: (inside: boolean) => ipcRenderer.send("island:hover", inside),
   toggle: () => ipcRenderer.send("island:toggle"),
-  opened: () => ipcRenderer.send("morph:opened"),
-  closeReady: () => ipcRenderer.send("morph:close-ready"),
-  closed: () => ipcRenderer.send("morph:closed"),
+  stageOpened: () => ipcRenderer.send("stage:opened"),
+  stageCloseReady: () => ipcRenderer.send("stage:close-ready"),
+  stageClosed: () => ipcRenderer.send("stage:closed"),
+  stageCleared: () => ipcRenderer.send("stage:cleared"),
   quit: () => ipcRenderer.send("app:quit"),
   stats: (stats: unknown) => ipcRenderer.send("morph:stats", stats),
   info: (): Promise<string[]> => ipcRenderer.invoke("info:get"),

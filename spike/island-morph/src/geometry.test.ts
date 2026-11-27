@@ -4,8 +4,8 @@ import {
   clientRect,
   contains,
   islandRect,
+  islandWindowRect,
   menuBarHeight,
-  shiftInto,
   toLocal,
 } from "./geometry";
 
@@ -56,7 +56,9 @@ test("屏幕坐标换成覆盖层内坐标", () => {
   });
 });
 
-test("覆盖层被压到菜单栏下方时，岛挂到它的上沿", () => {
-  const clamped = { x: 0, y: 30, width: 2560, height: 1410 };
-  assert.equal(shiftInto(islandRect(display), clamped).y, 30);
+test("岛窗口只比岛大一圈，远小于屏幕", () => {
+  const win = islandWindowRect(display);
+  assert.deepEqual(win, { x: 1120, y: 0, width: 320, height: 64 });
+  assert.ok(contains(win, islandRect(display)));
+  assert.ok(win.width * win.height < display.bounds.width * 100);
 });

@@ -24,6 +24,21 @@ export function islandRect(d: DisplayInfo, width = 190): Rect {
   };
 }
 
+/**
+ * 岛窗口的位置：按岛悬停长大后的尺寸留出空间，所以比岛宽 130、高 34。
+ * 它是唯一会接收点击的覆盖窗口，必须保持很小。
+ */
+export function islandWindowRect(d: DisplayInfo, width = 190): Rect {
+  const island = islandRect(d, width);
+  const grow = 130;
+  return {
+    x: island.x - grow / 2,
+    y: island.y,
+    width: island.width + grow,
+    height: island.height + 34,
+  };
+}
+
 /** 客户端窗口的默认位置：水平居中，略偏上 */
 export function clientRect(
   d: DisplayInfo,
@@ -51,11 +66,4 @@ export function contains(outer: Rect, inner: Rect): boolean {
     inner.x + inner.width <= outer.x + outer.width &&
     inner.y + inner.height <= outer.y + outer.height
   );
-}
-
-/** 把 r 平移进 outer（覆盖层被系统压到菜单栏下方时，岛跟着挂到菜单栏下沿） */
-export function shiftInto(r: Rect, outer: Rect): Rect {
-  const x = Math.min(Math.max(r.x, outer.x), outer.x + outer.width - r.width);
-  const y = Math.min(Math.max(r.y, outer.y), outer.y + outer.height - r.height);
-  return { ...r, x, y };
 }
