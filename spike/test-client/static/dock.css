@@ -100,21 +100,21 @@
   --dv-tabs-and-actions-container-background-color: transparent;
   --dv-tabs-and-actions-container-height: 38px;
   --dv-tabs-and-actions-container-font-size: 12px;
-  --dv-activegroup-visiblepanel-tab-background-color: var(--h-sub-hover);
+  --dv-activegroup-visiblepanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--h-text);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
   --dv-activegroup-hiddenpanel-tab-color: var(--h-muted);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--h-sub);
+  --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
   --dv-inactivegroup-visiblepanel-tab-color: var(--h-text);
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
   --dv-inactivegroup-hiddenpanel-tab-color: var(--h-muted);
   --dv-tab-divider-color: transparent;
   --dv-separator-border: transparent;
   --dv-paneview-header-border-color: transparent;
-  --dv-tab-border-radius: 10px;
+  --dv-tab-border-radius: 0;
   --dv-border-radius: 16px;
-  --dv-tab-margin-block: 5px;
-  --dv-tab-margin-inline: 3px;
+  --dv-tab-margin-block: 0;
+  --dv-tab-margin-inline: 0;
   --dv-sash-color: transparent;
   --dv-active-sash-color: var(--h-accent);
   --dv-drag-over-background-color: color-mix(in srgb, var(--h-accent) 20%, transparent);
@@ -152,10 +152,27 @@
   padding-left: 84px;
 }
 
+/* 页签和标签栏是一体的：不画成一颗颗圆角按钮，只是栏里的一段文字。
+   亮着的那个用一条贴着栏底的强调色短线标出来。 */
 .dockview-theme-deskmate .dv-tab {
+  margin: 0 !important;
   padding: 0 !important;
-  border-radius: 10px;
-  transition: background-color 0.16s ease;
+  border-radius: 0 !important;
+  background: transparent !important;
+  transition: color 0.16s ease;
+}
+
+.dockview-theme-deskmate .dv-tab:not(:only-child):hover {
+  color: var(--h-text);
+}
+
+.dv-tab.dv-active-tab:not(:only-child) .dtab {
+  box-shadow: inset 0 -2px 0 var(--h-accent);
+}
+
+/* 不是当前操作的那一组，短线退成灰的 */
+.dv-inactive-group .dv-tab.dv-active-tab:not(:only-child) .dtab {
+  box-shadow: inset 0 -2px 0 var(--h-sub-hover);
 }
 
 .dockview-theme-deskmate .dv-tab:focus-within::after,
@@ -293,7 +310,7 @@ body.client .dv-tabs-and-actions-container button {
   align-items: center;
   gap: 6px;
   height: 100%;
-  padding: 0 6px 0 9px;
+  padding: 0 8px 0 11px;
   font-weight: 500;
   white-space: nowrap;
 }
