@@ -1,9 +1,13 @@
 /**
- * 舞台里的假窗口：只画一张和真窗口同色的空底，加三个红绿灯。
- * 真窗口换上来之后，面板再自己入场——所以这里不用把内容照样画一遍。
+ * 舞台里的假窗口：画一张和真窗口同色的轻量骨架（红绿灯 + 侧栏 + 顶栏分隔线）；
+ * 关闭客户端时如果传了快照（snapshot），直接贴上真窗口的最后一帧，缩回灵动岛时不穿帮。
  */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 stage.ts 调用
-function renderClient(root: HTMLElement, model: ClientModel): void {
+function renderClient(
+  root: HTMLElement,
+  model: ClientModel,
+  snapshot?: string,
+): void {
   const { resolveTheme, themeVars } = window.spike.themes;
   const vars = themeVars(
     resolveTheme(model.settings.theme, model.settings.custom),
@@ -11,9 +15,14 @@ function renderClient(root: HTMLElement, model: ClientModel): void {
   const style = Object.entries(vars)
     .map(([name, value]) => `${name}:${value}`)
     .join(";");
+  if (snapshot) {
+    root.innerHTML = `<div class="app fake" style="${style}"><img class="fake-shot" src="${snapshot}" alt="" /></div>`;
+    return;
+  }
   root.innerHTML = `
-    <div class="app fake" style="${style}">
-      <div class="cv-lights"><i></i><i></i><i></i></div>
+    <div class="app fake fake-skel" style="${style}">
+      <div class="fake-side"><div class="cv-lights"><i></i><i></i><i></i></div></div>
+      <div class="fake-main"><div class="fake-bar"></div></div>
     </div>`;
 }
 
@@ -116,13 +125,13 @@ const SETTINGS_TABS: SettingsTab[][] = [
   [
     { id: "general", title: "通用", icon: "settings" },
     { id: "look", title: "外观", icon: "look" },
-    { id: "island", title: "灵动岛", icon: "app" },
+    { id: "island", title: "灵动岛", icon: "island" },
   ],
   [
     { id: "notify", title: "通知", icon: "bell" },
     { id: "plugins", title: "插件", icon: "grid" },
   ],
-  [{ id: "about", title: "关于", icon: "eye" }],
+  [{ id: "about", title: "关于", icon: "info" }],
 ];
 
 /** 某个分类右边的内容。标了「占位」的开关只为看样子，没有接功能 */
@@ -340,6 +349,17 @@ function settingsBody(
   );
 }
 
+/** 设置对话框全局搜索时把所有分类拼在一起，按关键词筛出匹配的项 */
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
+function settingsAllSections(model: ClientModel, menuMode: string): string {
+  return SETTINGS_TABS.flat()
+    .map(
+      (t) =>
+        `<section class="set-sec" data-set-sec="${t.id}"><h3>${t.title}</h3>${settingsBody(model, t.id, menuMode)}</section>`,
+    )
+    .join("");
+}
+
 /**
  * 「设置」对话框：左边分类和搜索，右边一行一项、控件靠右（版式参照用户给的截图）。
  * 放进来的是「定一次、很少再动」的东西；天天要用的（打开哪个面板、摆模块）不放这里。
@@ -366,13 +386,13 @@ function settingsDialog(
       <header class="set-head"><b>设置</b>${iconButton("close", "关闭设置", "settings-close")}</header>
       <div class="set-main">
         <nav class="set-nav">
-          <label class="set-search">${iconByName("search")}<input type="text" id="set-search" placeholder="搜索这一页" aria-label="搜索这一页" /></label>
+          <label class="set-search">${iconByName("search")}<input type="text" id="set-search" placeholder="搜索全部设置" aria-label="搜索全部设置" /></label>
           ${nav}
         </nav>
         <div class="set-body">
           <h2>${current.title}</h2>
           ${settingsBody(model, current.id, menuMode)}
-          <p class="set-empty" hidden>这一页里没有找到。</p>
+          <p class="set-empty" hidden>没有找到匹配的设置项。</p>
         </div>
       </div>
     </div>`;

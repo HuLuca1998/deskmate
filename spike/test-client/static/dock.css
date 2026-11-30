@@ -34,13 +34,19 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--h-r-sm, 8px);
   color: var(--h-muted);
   background: transparent;
   transition:
     background-color 0.16s ease,
     color 0.16s ease,
     transform 0.16s var(--h-ease);
+}
+
+.app button:focus-visible,
+.app [tabindex]:focus-visible {
+  outline: 2px solid var(--h-accent);
+  outline-offset: 2px;
 }
 
 .tb-btn svg {
@@ -159,7 +165,7 @@ body.client .app.modal .menu-top {
 .dockview-theme-deskmate .dv-tab {
   margin: 7px 2px !important;
   padding: 0 !important;
-  border-radius: 8px !important;
+  border-radius: var(--h-r-sm, 8px) !important;
   background: transparent !important;
   transition:
     color 0.16s ease,
@@ -226,7 +232,7 @@ body.client .app.modal .menu-top {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--h-r-sm, 8px);
   color: var(--h-muted);
   background: transparent;
   transition:
@@ -285,6 +291,7 @@ body.client .app.modal .menu-top {
 .dtab-close svg {
   width: 11px;
   height: 11px;
+  stroke-width: 2.15;
 }
 
 .dtab-close {
@@ -317,6 +324,7 @@ body.client .app.modal .menu-top {
 .pane-home {
   position: relative;
   overflow: hidden;
+  background-image: var(--h-panel-glow, none);
 }
 
 .pane-home .home {
@@ -361,6 +369,7 @@ body.client .app.modal .menu-top {
 }
 
 .menu-item {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -368,7 +377,7 @@ body.client .app.modal .menu-top {
   height: 34px;
   padding: 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--h-r-md, 10px);
   font: inherit;
   font-weight: 500;
   text-align: left;
@@ -469,9 +478,28 @@ body.client .menu-top button {
   padding: 0;
 }
 
-.app[data-menu="icons"] .menu-item span,
-.app[data-menu="icons"] .menu-item i {
+.app[data-menu="icons"] .menu-item span {
   display: none;
+}
+
+/* 只有图标那一档仍保留「已打开」的小点和当前激活的左侧短指示条 */
+.app[data-menu="icons"] .menu-item i {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 4px;
+  height: 4px;
+}
+
+.app[data-menu="icons"] .menu-item.active::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -4px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--h-accent);
 }
 
 /* 菜单左下角只有一个「设置」，样子和上面的菜单项一样 */
@@ -551,7 +579,7 @@ body.client .menu-top button {
   z-index: 200;
   display: grid;
   place-items: center;
-  background: rgb(0 0 0 / 0.5);
+  background: var(--h-scrim, rgb(0 0 0 / 0.5));
   animation: set-fade 0.18s ease-out;
 }
 
@@ -561,12 +589,10 @@ body.client .menu-top button {
   width: min(920px, calc(100% - 56px));
   height: min(640px, calc(100% - 56px));
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--h-r-lg, 16px);
   color: var(--h-text);
   background: var(--h-dialog);
-  box-shadow:
-    inset 0 0 0 1px var(--h-line),
-    0 30px 90px rgb(0 0 0 / 0.55);
+  box-shadow: var(--h-dialog-shadow);
   animation: set-pop 0.26s var(--h-pop);
 }
 
@@ -618,12 +644,21 @@ body.client .menu-top button {
   flex: none;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: 31px;
   margin-bottom: 10px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: var(--h-r-md, 9px);
   color: var(--h-muted);
   background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.set-search:focus-within {
+  color: var(--h-text);
+  box-shadow: inset 0 0 0 1.5px var(--h-accent);
 }
 
 .set-search svg {
@@ -668,6 +703,22 @@ body.client .menu-top button {
   margin: 0 0 6px;
   font-size: 15px;
   font-weight: 600;
+}
+
+.set-sec + .set-sec {
+  margin-top: 18px;
+}
+
+.set-sec h3 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--h-accent);
+}
+
+.set-sec[hidden] {
+  display: none;
 }
 
 .set-row {
@@ -718,20 +769,20 @@ body.client .menu-top button {
   color: var(--h-muted);
 }
 
-/* 主题：一排小样，每张是那个主题的窗口缩影 */
+/* 主题：3×3 小样网格（8 内置 + 1 自定义），每张是那个主题的窗口缩影 */
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
 .theme-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   padding: 6px 6px 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--h-r-md, 11px);
   font: inherit;
   font-size: 12px;
   color: var(--h-muted);
@@ -745,6 +796,7 @@ body.client .menu-top button {
 
 .theme-card:hover {
   color: var(--h-text);
+  box-shadow: inset 0 0 0 1px var(--h-sub-hover);
 }
 
 .theme-card:active {
@@ -760,9 +812,9 @@ body.client .menu-top button {
   display: grid;
   grid-template-columns: 26% 1fr;
   gap: 4px;
-  height: 58px;
+  height: 62px;
   padding: 5px;
-  border-radius: 8px;
+  border-radius: var(--h-r-sm, 7px);
 }
 
 .theme-demo i {
@@ -897,11 +949,45 @@ body.client .menu-top button {
 }
 
 .lib-item:active {
-  transform: scale(0.97);
+  cursor: grabbing;
+  transform: scale(0.96);
 }
 
-/* 小样里的东西只是看的，不响应鼠标 */
+.lib-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border-radius: var(--h-r-lg, 14px);
+  background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px var(--h-line);
+  transition:
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.lib-item:hover .lib-card {
+  background: var(--h-sub-hover);
+  box-shadow: inset 0 0 0 1px var(--h-accent-edge);
+}
+
+.lib-island-tag {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: var(--h-accent);
+}
+
+.lib-island-tag svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* 小样用标准 transform 缩放（不用 zoom），边缘和文字更锐利，不响应内部点击 */
 .lib-preview {
+  position: relative;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -909,16 +995,21 @@ body.client .menu-top button {
   display: grid;
   grid-auto-rows: 44px;
   gap: 8px;
+  transform-origin: 0 0;
 }
 
 .lib-name {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--h-text);
 }
 
 .lib-name small {
+  font-family: var(--h-mono);
+  font-size: 10.5px;
   color: var(--h-muted);
 }
 
@@ -938,7 +1029,16 @@ body.client .menu-top button {
 }
 
 .lib-foot span {
+  display: inline-flex;
   flex: 1;
+  align-items: center;
+  gap: 4px;
+}
+
+.lib-foot span svg {
+  width: 13px;
+  height: 13px;
+  color: var(--h-accent);
 }
 
 .lib-foot .icon-btn {
@@ -962,7 +1062,7 @@ body.client .menu-top button {
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   box-shadow: inset 0 -0.5px 0 var(--h-line);
 }
 
@@ -970,12 +1070,12 @@ body.client .menu-top button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px;
-  font-size: 13px;
-  line-height: 1.55;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .msg {
@@ -984,8 +1084,8 @@ body.client .menu-top button {
 
 .msg.me {
   align-self: flex-end;
-  padding: 7px 12px;
-  border-radius: 16px 16px 4px;
+  padding: 6px 11px;
+  border-radius: 14px 14px 4px;
   color: var(--h-accent-ink);
   background: var(--h-accent);
 }
@@ -994,12 +1094,13 @@ body.client .menu-top button {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: 29px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: var(--h-r-md, 10px);
   font-size: 12px;
   color: var(--h-muted);
   background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px var(--h-line);
 }
 
 .tool svg {
@@ -1010,21 +1111,72 @@ body.client .menu-top button {
 
 .tool span {
   flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--h-text);
+}
+
+.tool-file {
+  font-family: var(--h-mono);
+  font-size: 11.5px;
+}
+
+.diff-add {
+  font-style: normal;
+  color: var(--h-ok);
+}
+
+.diff-del {
+  font-style: normal;
+  color: var(--h-danger);
 }
 
 .tool small {
   font-variant-numeric: tabular-nums;
 }
 
+/* 等待主人拍板：Deskmate 最核心的交互，给它明确的视觉辨识度 */
 .ask {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--h-tile);
-  box-shadow: var(--h-edge), var(--h-shadow);
+  gap: 3px;
+  padding: 9px 12px 10px 15px;
+  overflow: hidden;
+  border-radius: var(--h-r-lg, 14px);
+  background: var(--h-hero-tile);
+  box-shadow:
+    inset 0 0 0 1px var(--h-accent-edge),
+    var(--h-shadow);
+  transition: opacity 0.2s ease;
+}
+
+.ask::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 6px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--h-accent);
+}
+
+.ask-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--h-accent);
+}
+
+.ask-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--h-accent);
 }
 
 .ask b {
@@ -1038,13 +1190,24 @@ body.client .menu-top button {
 
 .ask-acts {
   display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .ask-acts .icon-btn:first-child {
   color: var(--h-accent-ink);
   background: var(--h-accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--h-accent) 28%, transparent);
+}
+
+.ask-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--h-ok);
 }
 
 .chat-foot {
@@ -1058,10 +1221,28 @@ body.client .menu-top button {
   border-radius: 999px;
   color: var(--h-muted);
   background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px var(--h-line);
+  transition: box-shadow 0.16s ease;
 }
 
-.chat-foot span {
+.chat-foot:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--h-accent);
+}
+
+.chat-input {
   flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--h-text);
+  background: transparent;
+  user-select: text;
+}
+
+.chat-input::placeholder {
+  color: var(--h-muted);
 }
 
 .chat-foot .icon-btn {
@@ -1074,7 +1255,17 @@ body.client .menu-top button {
 /* 任务 */
 .pane-tasks {
   overflow-y: auto;
-  padding: 6px 14px 12px;
+  padding: 6px 10px 12px;
+}
+
+.task-row {
+  padding: 0 8px;
+  border-radius: var(--h-r-md, 9px);
+  transition: background-color 0.14s ease;
+}
+
+.task-row:hover {
+  background: var(--h-sub);
 }
 
 /* ---------- 滚动条：细、圆、不占地方，鼠标移到那块面板上才显出来 ---------- */
@@ -1105,12 +1296,13 @@ body.client .menu-top button {
   background-color: var(--h-muted);
 }
 
-/* ---------- 拿出来置顶的小窗口：只有一个面板，顶上一条抬头 ---------- */
+/* ---------- 拿出来置顶的小窗口：只有一个面板，顶上一条抬头，带 1px 外框高光边 ---------- */
 
 .app.solo {
   display: flex;
   flex-direction: column;
   padding: 0;
+  box-shadow: inset 0 0 0 1px var(--h-solo-edge);
 }
 
 .solo-head {
@@ -1118,8 +1310,8 @@ body.client .menu-top button {
   flex: none;
   align-items: center;
   gap: 7px;
-  height: 38px;
-  padding: 0 6px 0 12px;
+  height: 42px;
+  padding: 0 8px 0 12px;
   font-size: 13px;
   font-weight: 600;
   box-shadow: inset 0 -1px 0 var(--h-line);
@@ -1130,30 +1322,38 @@ body.client .menu-top button {
   flex: none;
   width: 14px;
   height: 14px;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .solo-head span {
   flex: 1;
 }
 
-/* 一个小图钉，提示这个窗口是置顶的 */
+/* 一个柔和的状态徽标，标明「置顶」而不是可点击的按钮 */
 .solo-pin {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 500;
   color: var(--h-accent);
+  background: var(--h-accent-soft);
 }
 
 .solo-pin svg {
-  width: 14px;
-  height: 14px;
+  width: 11px;
+  height: 11px;
 }
 
 .solo-head .icon-btn {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--h-r-sm, 7px);
   color: var(--h-muted);
   background: transparent;
   -webkit-app-region: no-drag;
@@ -1167,4 +1367,51 @@ body.client .menu-top button {
 .app.solo .pane {
   flex: 1;
   min-height: 0;
+}
+
+/* ---------- 舞台里的假窗口：打开时轻量骨架、关闭时真窗口快照 ---------- */
+
+.app.fake-skel {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 1px;
+  background: var(--h-bg);
+}
+
+.fake-side {
+  background: transparent;
+}
+
+.fake-main {
+  background: var(--h-panel);
+  background-image: var(--h-panel-glow, none);
+}
+
+.fake-bar {
+  height: var(--bar-h);
+  box-shadow: inset 0 -1px 0 var(--h-line);
+}
+
+.fake-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-layer,
+  .set-dialog {
+    animation: none;
+  }
+
+  .tb-btn,
+  .hact-btn,
+  .menu-item,
+  .theme-card,
+  .sw,
+  .sw i,
+  .lib-item {
+    transition: none;
+  }
 }

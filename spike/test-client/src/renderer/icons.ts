@@ -14,6 +14,19 @@ const ICON_PATHS = {
   power: '<path d="M12 4v8"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/>',
   /** 固定展开：图钉 */
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7"/>',
+  /** 已钉住：实心图钉 */
+  pinSolid:
+    '<path d="M9 4h6l-1 6 3 3H7l3-3-1-6z" fill="currentColor"/><path d="M12 13v7"/>',
+  /** 发送：向上的箭矢 */
+  send: '<path d="M12 18.5V6M6.5 11.5 12 6l5.5 5.5"/>',
+  /** 关于：圆圈信息 */
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8.2h.01"/>',
+  /** 灵动岛：屏幕顶部的胶囊 */
+  island:
+    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8.5 5h7v2.4a1.6 1.6 0 0 1-1.6 1.6h-3.8a1.6 1.6 0 0 1-1.6-1.6V5z" fill="currentColor"/>',
+  /** 组件库：四格加一格突出 */
+  widgets:
+    '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><path d="M16.75 13.5v6.5M13.5 16.75h6.5"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
   /** 恢复默认 */
   reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M5 5v4h4"/>',

@@ -84,6 +84,10 @@ export interface IslandLayout {
   pinned: boolean;
   /** 客户端的首页正在编辑：岛上每个模块多一个删除，并等着接拖过来的组件 */
   editing: boolean;
+  /** 跟随当前主题的几样点缀色，让灵动岛和客户端色相呼应 */
+  accent?: string;
+  ok?: string;
+  danger?: string;
 }
 
 /** 一次形变：岛和客户端窗口在舞台窗口内的位置 */
@@ -91,4 +95,6 @@ export interface Morph {
   island: Rect;
   target: Rect;
   model: ClientModel;
+  /** 关闭客户端时抓取的窗口最后一帧快照，避免内容一帧闪没 */
+  snapshot?: string;
 }

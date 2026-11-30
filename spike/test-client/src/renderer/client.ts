@@ -43,7 +43,12 @@
   let scene = 0;
   /** 首页上摆了哪些组件、各在哪一格。存在窗口自己的本地存储里 */
   const HOME_KEY = "deskmate-test-home-v2";
+  const HOME_PIN_KEY = "deskmate-test-home-pins-v1";
   let homeLayout: Placed[] = sceneLayout(0);
+  /** 用户钉住的组件编号：AI 切换首页场景时这些组件纹丝不动（product.md 第 39 条） */
+  const pinnedHome = new Set<string>();
+  const reducedMotion = () =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** 首页是不是在编辑状态 */
   let homeEditing = false;
   /** 组件库现在看的是哪一类 */
@@ -104,7 +109,7 @@
     const el = panes.get(id);
     if (!el || !model) return;
     if (id === "home") {
-      el.innerHTML = homePage(homeLayout, scene, homeEditing);
+      el.innerHTML = homePage(homeLayout, scene, homeEditing, pinnedHome);
       el.classList.toggle("editing", homeEditing);
       homeObserver.observe(el);
       fitHome();
@@ -155,10 +160,13 @@
     body.scrollTop = 0;
     const search = settingsLayer.querySelector<HTMLInputElement>("#set-search");
     if (search) search.value = "";
-    body.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 140,
-      easing: "ease-out",
-    });
+    delete body.dataset.searching;
+    if (!reducedMotion()) {
+      body.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 140,
+        easing: "ease-out",
+      });
+    }
   }
 
   function openSettings(): void {
@@ -177,6 +185,10 @@
     if (!layer) return;
     settingsLayer = undefined;
     app?.classList.remove("modal");
+    if (reducedMotion()) {
+      layer.remove();
+      return;
+    }
     layer
       .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 })
       .finished.then(
@@ -293,7 +305,7 @@
           : fullConstraints(),
       );
     };
-    if (!animate) {
+    if (!animate || reducedMotion()) {
       finish();
       return;
     }
@@ -379,7 +391,7 @@
           ${
             id === "library"
               ? iconButton("check", "摆好了", "home-edit")
-              : `<i class="solo-pin" title="固定在所有窗口之上">${iconByName("pin")}</i>${iconButton("collapse", "放回客户端", "dock-back")}`
+              : `<i class="solo-pin" title="固定在所有窗口之上">${iconByName("pinSolid")}<span>置顶</span></i>${iconButton("collapse", "放回客户端", "dock-back")}`
           }
         </header>
         <div class="pane pane-${id}"></div>
@@ -571,6 +583,7 @@
   function saveHome(): void {
     if (model?.scripted) return;
     localStorage.setItem(HOME_KEY, JSON.stringify(homeLayout));
+    localStorage.setItem(HOME_PIN_KEY, JSON.stringify([...pinnedHome]));
   }
 
   function loadHome(): void {
@@ -603,6 +616,50 @@
     } catch {
       // 存坏了就用默认的
     }
+    try {
+      const savedPins = JSON.parse(
+        localStorage.getItem(HOME_PIN_KEY) ?? "null",
+      );
+      pinnedHome.clear();
+      if (Array.isArray(savedPins)) {
+        const validIds = new Set(homeLayout.map((m) => m.id));
+        for (const id of savedPins) {
+          if (typeof id === "string" && validIds.has(id)) pinnedHome.add(id);
+        }
+      }
+    } catch {
+      pinnedHome.clear();
+    }
+  }
+
+  /** 切换某个组件的「钉住」状态（原地更新，不重排整页） */
+  function toggleHomePin(id: string): void {
+    if (!id) return;
+    const pinned = !pinnedHome.has(id);
+    if (pinned) pinnedHome.add(id);
+    else pinnedHome.delete(id);
+    saveHome();
+    const tileEl = panes
+      .get("home")
+      ?.querySelector<HTMLElement>(`.tile[data-id="${id}"]`);
+    if (!tileEl) return;
+    tileEl.classList.toggle("is-pinned", pinned);
+    const btn = tileEl.querySelector<HTMLButtonElement>(".tile-pin");
+    if (btn) {
+      btn.classList.toggle("on", pinned);
+      btn.setAttribute("aria-pressed", String(pinned));
+      btn.innerHTML = iconByName(pinned ? "pinSolid" : "pin");
+      if (!reducedMotion()) {
+        btn.animate(
+          [
+            { transform: "scale(0.76)" },
+            { transform: "scale(1.18)" },
+            { transform: "none" },
+          ],
+          { duration: 240, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.06)" },
+        );
+      }
+    }
   }
 
   /** 首页换成新布局。from 给了的话，那个组件从 from 的位置滑到它的格子里 */
@@ -612,8 +669,13 @@
   ): void {
     const known = new Set(homeLayout.map((m) => m.id));
     homeLayout = next;
+    const validIds = new Set(next.map((m) => m.id));
+    for (const id of [...pinnedHome]) {
+      if (!validIds.has(id)) pinnedHome.delete(id);
+    }
     saveHome();
     fillPane("home");
+    if (reducedMotion()) return;
     const pane = panes.get("home");
     if (!pane) return;
     for (const m of next) {
@@ -644,14 +706,60 @@
   }
 
   /**
-   * 进入、退出编辑。组件库是主进程开的一个单独的窗口；
-   * notify 为假表示这次是主进程通知过来的（比如组件库窗口被关掉了），不用再告诉它。
+   * 进入、退出编辑：原地切换 class 与增删空槽/角标，不重建组件 DOM，
+   * 这样组件能丝滑地从 1.0 微微收紧到 0.962 露出格子缝、退出时再弹性舒展回来。
    */
   function setHomeEditing(on: boolean, notify = true): void {
     if (on === homeEditing) return;
     homeEditing = on;
     if (notify) window.spike.setEditing(on);
-    fillPane("home");
+    const pane = panes.get("home");
+    const grid = pane?.querySelector<HTMLElement>(".home-grid");
+    const tools = pane?.querySelector<HTMLElement>(".home-tools");
+    if (!pane || !grid || !tools) {
+      fillPane("home");
+      return;
+    }
+    pane.classList.toggle("editing", on);
+    grid.classList.toggle("editing", on);
+    tools.classList.toggle("editing", on);
+    const editBtn = tools.querySelector<HTMLButtonElement>(
+      '[data-action="home-edit"]',
+    );
+    if (editBtn) {
+      const label = on
+        ? "摆好了（Esc）"
+        : "编辑首页：摆组件、钉住、从组件库添加";
+      editBtn.title = label;
+      editBtn.setAttribute("aria-label", label);
+      editBtn.innerHTML = iconByName(on ? "check" : "edit");
+    }
+    for (const slot of grid.querySelectorAll(".home-slot")) slot.remove();
+    if (on) {
+      grid.insertAdjacentHTML("afterbegin", homeSlotsHtml(homeLayout));
+    }
+    for (const m of homeLayout) {
+      const el = grid.querySelector<HTMLElement>(`.tile[data-id="${m.id}"]`);
+      const widget = HOME_WIDGETS.find((w) => w.kind === m.kind);
+      if (!el || !widget) continue;
+      for (const old of el.querySelectorAll(
+        ".tile-del, .tile-pin, .tile-pin-mark",
+      )) {
+        old.remove();
+      }
+      const isPinned = pinnedHome.has(m.id);
+      if (on) {
+        el.insertAdjacentHTML(
+          "beforeend",
+          homeTileControls(m, widget.label, isPinned),
+        );
+      } else if (isPinned && !(m.w === 1 && m.h === 1)) {
+        el.insertAdjacentHTML(
+          "beforeend",
+          `<i class="tile-pin-mark" title="已钉住：AI 换场景时不动">${iconByName("pinSolid")}</i>`,
+        );
+      }
+    }
   }
 
   /**
@@ -713,7 +821,21 @@
         return;
       }
       const next = ops.addModule(homeLayout, spec, HOME_COLS, HOME_ROWS, cell);
-      if (next) commitHome(next);
+      const added = next?.find(
+        (m) => !homeLayout.some((old) => old.id === m.id),
+      );
+      if (next && added) {
+        // 算出跨窗口影子松手那一刻在首页里的包围盒，组件直接从松手位置磁吸滑进格子
+        const w = (spec.w * STEP - 8) * homeScale;
+        const h = (spec.h * STEP - 8) * homeScale;
+        const from = new DOMRect(
+          (x as number) - w / 2,
+          (y as number) - h / 2,
+          w,
+          h,
+        );
+        commitHome(next, { id: added.id, from });
+      }
       return;
     }
     if (drop.hidden) drop.style.transition = "none";
@@ -740,6 +862,8 @@
     valid: boolean;
     /** 鼠标是不是拖出了客户端窗口（可能是要放到灵动岛上） */
     outside: boolean;
+    lastX?: number;
+    tilt: number;
   }
   let homeDrag: HomeDrag | undefined;
   const STEP = 52;
@@ -780,6 +904,7 @@
       startY: event.clientY,
       valid: false,
       outside: false,
+      tilt: 0,
     };
     event.preventDefault();
     // 捉住指针：鼠标拖出窗口之后还能继续收到位置（拖到灵动岛要用）
@@ -835,7 +960,17 @@
     }
     const left = event.clientX - d.grabX;
     const top = event.clientY - d.grabY;
-    d.ghost.style.transform = `translate(${left}px, ${top}px) scale(calc(var(--s) * 1.04))`;
+    if (d.lastX !== undefined) {
+      const dx = event.clientX - d.lastX;
+      const targetTilt = Math.max(-2.5, Math.min(2.5, dx * 0.16));
+      d.tilt = d.tilt * 0.6 + targetTilt * 0.4;
+    }
+    d.lastX = event.clientX;
+    const rot =
+      !reducedMotion() && Math.abs(d.tilt) > 0.05
+        ? ` rotate(${d.tilt.toFixed(2)}deg)`
+        : "";
+    d.ghost.style.transform = `translate(${left}px, ${top}px) scale(calc(var(--s) * 1.04))${rot}`;
 
     // 拖出了客户端窗口：把位置告诉主进程，由灵动岛那边显示能不能放
     const outside =
@@ -916,7 +1051,34 @@
     }
   }
 
-  function cleanupHomeDrag(): HomeDrag | undefined {
+  /** 拖到无效位置或取消拖动时，让影子像橡皮筋一样飞回原组件位置再消失 */
+  function bounceGhostBack(ghost: HTMLElement, origin: HTMLElement): void {
+    if (reducedMotion()) {
+      ghost.remove();
+      origin.classList.remove("lifted");
+      return;
+    }
+    const target = origin.getBoundingClientRect();
+    const fromTransform = ghost.style.transform || "none";
+    const toTransform = `translate(${target.left}px, ${target.top}px) scale(var(--s))`;
+    ghost
+      .animate([{ transform: fromTransform }, { transform: toTransform }], {
+        duration: 220,
+        easing: "cubic-bezier(0.2, 0.9, 0.25, 1.08)",
+      })
+      .finished.then(
+        () => {
+          ghost.remove();
+          origin.classList.remove("lifted");
+        },
+        () => {
+          ghost.remove();
+          origin.classList.remove("lifted");
+        },
+      );
+  }
+
+  function cleanupHomeDrag(keepLifted = false): HomeDrag | undefined {
     const d = homeDrag;
     homeDrag = undefined;
     window.removeEventListener("pointermove", moveHomeDrag);
@@ -925,15 +1087,20 @@
     if (d && root.hasPointerCapture(d.pointerId)) {
       root.releasePointerCapture(d.pointerId);
     }
-    d?.origin.classList.remove("lifted");
+    if (!keepLifted) d?.origin.classList.remove("lifted");
     const drop = root.querySelector<HTMLElement>(".home-drop");
     if (drop) drop.hidden = true;
     return d;
   }
 
   function cancelHomeDrag(): void {
-    const d = cleanupHomeDrag();
-    d?.ghost?.remove();
+    const d = cleanupHomeDrag(true);
+    if (d?.ghost && d.source.type === "move" && !d.outside) {
+      bounceGhostBack(d.ghost, d.origin);
+    } else {
+      d?.ghost?.remove();
+      d?.origin.classList.remove("lifted");
+    }
     if (d?.outside) {
       window.spike.islandDrag({
         phase: "end",
@@ -947,13 +1114,17 @@
   }
 
   function endHomeDrag(event: PointerEvent): void {
-    const d = cleanupHomeDrag();
+    const d = cleanupHomeDrag(true);
     if (!d) return;
     const ops = window.spike.grid;
     const from = d.ghost?.getBoundingClientRect();
-    d.ghost?.remove();
+    const releaseOrigin = () => {
+      d.ghost?.remove();
+      d.origin.classList.remove("lifted");
+    };
     // 没挪动：算点击。点组件库里的组件就放到首页的第一个空位
     if (!d.ghost || !from) {
+      releaseOrigin();
       if (d.source.type !== "add") return;
       if (solo === "library") {
         window.spike.islandDrag({
@@ -972,6 +1143,7 @@
     }
     // 在窗口外面松手：交给灵动岛，它那边能放就放
     if (d.outside) {
+      releaseOrigin();
       window.spike.islandDrag({
         phase: "drop",
         kind: d.spec.kind,
@@ -983,6 +1155,7 @@
       return;
     }
     if (!d.target) {
+      releaseOrigin();
       if (d.source.type === "move") {
         commitHome(ops.removeModule(homeLayout, d.source.id));
       }
@@ -990,8 +1163,11 @@
     }
     if (!d.valid) {
       flash(panes.get("home")?.querySelector(".home-grid"));
+      if (d.source.type === "move") bounceGhostBack(d.ghost, d.origin);
+      else releaseOrigin();
       return;
     }
+    releaseOrigin();
     if (d.source.type === "move") {
       const next = ops.moveModule(
         homeLayout,
@@ -1018,8 +1194,8 @@
   root.addEventListener("pointerdown", startHomeDrag);
 
   /**
-   * 换首页的摆法。每一块先记下原来的位置，换完之后从原位置滑到新位置——
-   * 只用 transform，不动尺寸。
+   * 换首页的摆法（模拟 AI 按当前工作状态重排）：
+   * 用户钉住的组件纹丝不动（product.md 第 39 条），其余组件从原位置带轻错峰与呼吸感滑到新位置。
    */
   function nextScene(): void {
     const pane = panes.get("home");
@@ -1029,26 +1205,64 @@
       before.set(el.dataset.key ?? "", el.getBoundingClientRect());
     }
     scene += 1;
-    homeLayout = sceneLayout(scene);
+    const target = sceneLayout(scene);
+    const ops = window.spike.grid;
+    // 先把用户钉住的组件按原位锁死
+    const merged: Placed[] = homeLayout.filter((m) => pinnedHome.has(m.id));
+    const pinnedIds = new Set(merged.map((m) => m.id));
+    for (const item of target) {
+      if (pinnedIds.has(item.id)) continue;
+      if (ops.canPlace(merged, item, item.x, item.y, HOME_COLS, HOME_ROWS)) {
+        merged.push(item);
+      } else {
+        const free = ops.firstFree(merged, item, HOME_COLS, HOME_ROWS);
+        if (free) merged.push({ ...item, x: free.x, y: free.y });
+      }
+    }
+    homeLayout = merged;
     saveHome();
     fillPane("home");
+    if (reducedMotion()) return;
+    let moved = 0;
     for (const el of pane.querySelectorAll<HTMLElement>("[data-key]")) {
       const from = before.get(el.dataset.key ?? "");
-      if (!from) continue;
+      if (!from) {
+        el.animate(
+          [
+            { opacity: 0, transform: "scale(0.9)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.06)" },
+        );
+        continue;
+      }
       const to = el.getBoundingClientRect();
       // 量出来的是放大缩小之后的距离，写回去的位移要换算回没缩放时的尺寸
       const dx = (from.left - to.left) / homeScale;
       const dy = (from.top - to.top) / homeScale;
-      if (dx === 0 && dy === 0) continue;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       el.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
-        { duration: 620, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.04)" },
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          {
+            transform: `translate(${dx * 0.28}px, ${dy * 0.28}px) scale(0.985)`,
+            offset: 0.42,
+          },
+          { transform: "none" },
+        ],
+        {
+          duration: 580,
+          delay: Math.min(moved * 14, 140),
+          easing: "cubic-bezier(0.2, 0.9, 0.25, 1.04)",
+          fill: "backwards",
+        },
       );
+      moved += 1;
     }
     pane
       .querySelector(".home-head")
-      ?.animate([{ opacity: 0.2 }, { opacity: 1 }], {
-        duration: 420,
+      ?.animate([{ opacity: 0.25 }, { opacity: 1 }], {
+        duration: 380,
         easing: "ease-out",
       });
   }
@@ -1404,6 +1618,91 @@
       );
       return;
     }
+    if (name === "home-pin") {
+      toggleHomePin(action?.dataset.id ?? "");
+      return;
+    }
+    if (name === "approve-yes" || name === "approve-no") {
+      const row = action?.closest<HTMLElement>("[data-approve-row]");
+      const card = action?.closest<HTMLElement>(".t-approve");
+      if (!row || !card) return;
+      const finishRow = () => {
+        row.classList.add("dismissed");
+        const left = card.querySelectorAll(
+          "[data-approve-row]:not(.dismissed)",
+        ).length;
+        const chip = card.querySelector<HTMLElement>(".chip");
+        if (chip) chip.textContent = String(left);
+        const done = card.querySelector<HTMLElement>(".approve-done");
+        if (done) done.hidden = left > 0;
+      };
+      if (reducedMotion()) {
+        finishRow();
+      } else {
+        const dir = name === "approve-yes" ? 18 : -18;
+        row
+          .animate(
+            [
+              { opacity: 1, transform: "none" },
+              { opacity: 0, transform: `translateX(${dir}px) scale(0.96)` },
+            ],
+            { duration: 180, easing: "ease-in" },
+          )
+          .finished.then(finishRow, finishRow);
+      }
+      return;
+    }
+    if (name === "approve-reset") {
+      const card = action?.closest<HTMLElement>(".t-approve");
+      if (!card) return;
+      const rows = card.querySelectorAll<HTMLElement>("[data-approve-row]");
+      for (const r of rows) r.classList.remove("dismissed");
+      const chip = card.querySelector<HTMLElement>(".chip");
+      if (chip) chip.textContent = String(rows.length);
+      const done = card.querySelector<HTMLElement>(".approve-done");
+      if (done) done.hidden = true;
+      return;
+    }
+    if (name === "ask-yes" || name === "ask-no") {
+      const card = action?.closest<HTMLElement>("[data-ask-card]");
+      const acts = card?.querySelector<HTMLElement>(".ask-acts");
+      if (!acts) return;
+      const text =
+        name === "ask-yes"
+          ? "已拍板：顺手改注册页同类文案"
+          : "已拍板：只改登录页";
+      acts.innerHTML = `<span class="ask-result">${iconByName("check")}${text}</span>${iconButton("reset", "撤回选择", "ask-reset")}`;
+      return;
+    }
+    if (name === "ask-reset") {
+      const acts = action?.closest<HTMLElement>(".ask-acts");
+      if (!acts) return;
+      acts.innerHTML = `${iconButton("check", "改", "ask-yes")}${iconButton("close", "不改", "ask-no")}`;
+      return;
+    }
+    if (name === "chat-send") {
+      const pane = action?.closest<HTMLElement>(".pane-chat");
+      const input = pane?.querySelector<HTMLInputElement>(".chat-input");
+      const body = pane?.querySelector<HTMLElement>(".chat-body");
+      const text = input?.value.trim() ?? "";
+      if (!input || !body || !text) return;
+      const bubble = document.createElement("div");
+      bubble.className = "msg me";
+      bubble.textContent = text;
+      body.append(bubble);
+      input.value = "";
+      body.scrollTop = body.scrollHeight;
+      if (!reducedMotion()) {
+        bubble.animate(
+          [
+            { opacity: 0, transform: "translateY(6px) scale(0.96)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 200, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.06)" },
+        );
+      }
+      return;
+    }
     if (name === "scene") {
       nextScene();
       return;
@@ -1464,18 +1763,34 @@
       if (empty) empty.hidden = shown > 0;
       return;
     }
-    // 搜索只筛当前这一页：不重画，免得输入框丢焦点
+    // 全局搜索设置：跨全部分类过滤并显示所属分类标题，清空后回到当前分类
     if (event.target.id === "set-search") {
+      const body = settingsLayer?.querySelector<HTMLElement>(".set-body");
+      if (!body) return;
       const query = event.target.value.trim().toLowerCase();
-      let shown = 0;
-      for (const row of root.querySelectorAll<HTMLElement>(
-        ".set-body .set-row",
-      )) {
-        const hit = (row.textContent ?? "").toLowerCase().includes(query);
-        row.hidden = !hit;
-        if (hit) shown += 1;
+      if (!query) {
+        if (body.dataset.searching) {
+          delete body.dataset.searching;
+          renderSettings();
+        }
+        return;
       }
-      const empty = root.querySelector<HTMLElement>(".set-empty");
+      if (!body.dataset.searching) {
+        body.dataset.searching = "1";
+        body.innerHTML = `<h2>搜索结果</h2>${settingsAllSections(model, menuMode)}<p class="set-empty" hidden>没有找到匹配的设置项。</p>`;
+      }
+      let shown = 0;
+      for (const sec of body.querySelectorAll<HTMLElement>(".set-sec")) {
+        let secShown = 0;
+        for (const row of sec.querySelectorAll<HTMLElement>(".set-row")) {
+          const hit = (row.textContent ?? "").toLowerCase().includes(query);
+          row.hidden = !hit;
+          if (hit) secShown += 1;
+        }
+        sec.hidden = secShown === 0;
+        shown += secShown;
+      }
+      const empty = body.querySelector<HTMLElement>(".set-empty");
       if (empty) empty.hidden = shown > 0;
       return;
     }
@@ -1514,7 +1829,27 @@
   });
 
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSettings();
+    if (
+      event.key === "Enter" &&
+      event.target instanceof HTMLInputElement &&
+      event.target.classList.contains("chat-input")
+    ) {
+      event.target
+        .closest(".chat-foot")
+        ?.querySelector<HTMLButtonElement>('[data-action="chat-send"]')
+        ?.click();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+      event.preventDefault();
+      if (settingsLayer) closeSettings();
+      else openSettings();
+      return;
+    }
+    if (event.key === "Escape") {
+      if (settingsLayer) closeSettings();
+      else if (homeEditing) setHomeEditing(false);
+    }
   });
 
   // 主进程通知：编辑结束了（比如组件库窗口被关掉）

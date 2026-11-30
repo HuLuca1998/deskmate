@@ -21,6 +21,8 @@ export interface Theme {
   accent: string;
   ok: string;
   warn: string;
+  /** 危险或拒绝：非法落点、警告操作 */
+  danger: string;
   /** 面板的圆角 */
   radius: number;
   /** 窗口底色上要不要带一点强调色的光晕 */
@@ -48,14 +50,15 @@ export const THEMES: Theme[] = [
     id: "midnight",
     name: "午夜",
     scheme: "dark",
-    bg: "#0c0d10",
-    panel: "#131418",
-    tile: "#191a20",
-    text: "#f1f2f4",
-    muted: "#8b8e97",
+    bg: "#0b0c10",
+    panel: "#121318",
+    tile: "#181a21",
+    text: "#f1f2f5",
+    muted: "#8e929e",
     accent: "#8f97ff",
     ok: "#4fd08b",
     warn: "#f5b94e",
+    danger: "#f87171",
     radius: 16,
     glow: true,
   },
@@ -63,15 +66,32 @@ export const THEMES: Theme[] = [
     id: "paper",
     name: "纸白",
     scheme: "light",
-    bg: "#e9e8e3",
-    panel: "#f6f5f2",
+    bg: "#e9e7e1",
+    panel: "#f6f5f1",
     tile: "#ffffff",
-    text: "#1b1b1d",
-    muted: "#66666c",
+    text: "#1a1a1c",
+    muted: "#636267",
     accent: "#3d5afe",
     ok: "#1fa965",
-    warn: "#e39a13",
+    warn: "#d98a0b",
+    danger: "#dc2626",
     radius: 16,
+  },
+  {
+    id: "mist",
+    name: "晨雾",
+    scheme: "light",
+    bg: "#e3e8f0",
+    panel: "#f3f6fa",
+    tile: "#ffffff",
+    text: "#131826",
+    muted: "#576074",
+    accent: "#4f46e5",
+    ok: "#16a34a",
+    warn: "#d97706",
+    danger: "#dc2626",
+    radius: 16,
+    glow: true,
   },
   {
     id: "vscode",
@@ -85,6 +105,7 @@ export const THEMES: Theme[] = [
     accent: "#3794ff",
     ok: "#89d185",
     warn: "#cca700",
+    danger: "#f14c4c",
     radius: 6,
   },
   {
@@ -99,6 +120,7 @@ export const THEMES: Theme[] = [
     accent: "#3574f0",
     ok: "#5fad65",
     warn: "#f2c55c",
+    danger: "#f75464",
     radius: 8,
   },
   {
@@ -113,6 +135,7 @@ export const THEMES: Theme[] = [
     accent: "#5865f2",
     ok: "#23a55a",
     warn: "#f0b232",
+    danger: "#f23f42",
     radius: 12,
   },
   {
@@ -127,21 +150,24 @@ export const THEMES: Theme[] = [
     accent: "#88c0d0",
     ok: "#a3be8c",
     warn: "#ebcb8b",
+    danger: "#bf616a",
     radius: 14,
   },
   {
     id: "forest",
     name: "松林",
     scheme: "dark",
-    bg: "#0f1512",
-    panel: "#151d19",
-    tile: "#1c2621",
+    bg: "#0e1512",
+    panel: "#141d18",
+    tile: "#1b2620",
     text: "#e6efe9",
-    muted: "#86988d",
+    muted: "#879a8e",
     accent: "#5fd6a0",
     ok: "#7bd88f",
     warn: "#e6c15a",
+    danger: "#e87070",
     radius: 18,
+    glow: true,
   },
 ];
 
@@ -226,6 +252,7 @@ export function customTheme(custom: CustomTheme): Theme {
     accent: custom.accent,
     ok: dark ? "#4fd08b" : "#1fa965",
     warn: dark ? "#f5b94e" : "#e39a13",
+    danger: dark ? "#f87171" : "#dc2626",
     radius: custom.radius,
   };
 }
@@ -242,34 +269,62 @@ export function themeVars(theme: Theme): Record<string, string> {
   const ink = dark ? "255 255 255" : "0 0 0";
   const a = (alpha: number) => `rgb(${ink} / ${alpha})`;
   const glow = theme.glow
-    ? `radial-gradient(900px 520px at 10% -12%, color-mix(in srgb, ${theme.accent} 17%, transparent), transparent 62%), `
+    ? `radial-gradient(900px 520px at 10% -12%, color-mix(in srgb, ${theme.accent} ${dark ? 17 : 12}%, transparent), transparent 62%), `
     : "";
+  const panelGlow = theme.glow
+    ? `radial-gradient(720px 420px at 14% -6%, color-mix(in srgb, ${theme.accent} ${dark ? 9 : 7}%, transparent), transparent 66%)`
+    : "none";
+  const rLg = Math.max(8, Math.min(18, theme.radius));
+  const rMd = Math.max(5, Math.min(12, Math.round(theme.radius * 0.65)));
+  const rSm = Math.max(4, Math.min(8, Math.round(theme.radius * 0.45)));
+  const tileR = Math.min(22, theme.radius + 6);
+  const slotR = Math.max(6, Math.min(14, Math.round(tileR * 0.58)));
   return {
     "color-scheme": theme.scheme,
     "--h-bg": `${glow}${theme.bg}`,
+    "--h-panel-glow": panelGlow,
     "--h-text": theme.text,
     "--h-muted": theme.muted,
     "--h-panel": theme.panel,
-    "--h-panel-edge": `inset 0 0 0 1px ${a(dark ? 0.055 : 0.05)}`,
+    "--h-panel-edge": `inset 0 0 0 1px ${a(dark ? 0.06 : 0.05)}`,
     "--h-dialog": theme.panel,
+    "--h-scrim": dark ? "rgb(0 0 0 / 0.56)" : "rgb(15 23 42 / 0.24)",
+    "--h-dialog-shadow": dark
+      ? `inset 0 0 0 1px ${a(0.09)}, 0 32px 96px rgb(0 0 0 / 0.62)`
+      : `inset 0 0 0 1px ${a(0.07)}, 0 20px 60px rgb(15 23 42 / 0.16), 0 4px 14px rgb(15 23 42 / 0.08)`,
+    "--h-solo-edge": a(dark ? 0.14 : 0.12),
     "--h-tile": theme.tile,
+    "--h-hero-tile": `linear-gradient(168deg, color-mix(in srgb, ${theme.accent} ${dark ? 11 : 7}%, ${theme.tile}) 0%, ${theme.tile} 58%)`,
     "--h-edge": dark
-      ? `inset 0 0 0 1px ${a(0.055)}, inset 0 1px 0 ${a(0.05)}`
-      : `inset 0 0 0 1px ${a(0.045)}`,
+      ? `inset 0 0 0 1px ${a(0.06)}, inset 0 1px 0 ${a(0.06)}`
+      : `inset 0 0 0 1px ${a(0.055)}, inset 0 1px 0 rgb(255 255 255 / 0.85)`,
     "--h-shadow": dark
-      ? "0 14px 34px rgb(0 0 0 / 0.3)"
-      : "0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px rgb(0 0 0 / 0.055)",
+      ? "0 1px 1px rgb(0 0 0 / 0.24), 0 10px 26px rgb(0 0 0 / 0.26)"
+      : "0 1px 2px rgb(15 23 42 / 0.05), 0 6px 18px rgb(15 23 42 / 0.055)",
+    "--h-shadow-hover": dark
+      ? "0 4px 12px rgb(0 0 0 / 0.28), 0 16px 36px rgb(0 0 0 / 0.36)"
+      : "0 2px 6px rgb(15 23 42 / 0.06), 0 12px 28px rgb(15 23 42 / 0.09)",
     "--h-sub": a(dark ? 0.065 : 0.05),
     "--h-sub-hover": a(dark ? 0.13 : 0.1),
-    "--h-line": a(dark ? 0.07 : 0.07),
+    "--h-line": a(dark ? 0.075 : 0.075),
     "--h-ring": theme.tile,
     "--h-accent": theme.accent,
+    "--h-accent-soft": `color-mix(in srgb, ${theme.accent} ${dark ? 15 : 11}%, transparent)`,
+    "--h-accent-edge": `color-mix(in srgb, ${theme.accent} ${dark ? 38 : 30}%, transparent)`,
     // 压在强调色上的字和图标：强调色亮就用深的，暗就用白的
     "--h-accent-ink": isLight(theme.accent) ? "#0d0f1a" : "#ffffff",
     "--h-ok": theme.ok,
     "--h-warn": theme.warn,
+    "--h-danger": theme.danger,
+    "--h-danger-soft": `color-mix(in srgb, ${theme.danger} 15%, transparent)`,
     "--h-radius": `${theme.radius}px`,
-    "--h-tile-radius": `${Math.min(22, theme.radius + 6)}px`,
+    "--h-r-lg": `${rLg}px`,
+    "--h-r-md": `${rMd}px`,
+    "--h-r-sm": `${rSm}px`,
+    "--h-tile-radius": `${tileR}px`,
+    "--h-slot-radius": `${slotR}px`,
+    "--h-mono":
+      'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, monospace',
     // 布局编辑器那几页沿用的老变量
     "--text": theme.text,
     "--muted": theme.muted,

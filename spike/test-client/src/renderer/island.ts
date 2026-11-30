@@ -34,7 +34,8 @@
 
   /**
    * 面板里的模块，按用户摆好的布局来画。种类不在模块库里的跳过。
-   * 客户端的首页在编辑时，每个模块左上角多一个删除，另外备一个「放在这里」的框。
+   * 每个模块带 --mi 序号用于展开时轻微错峰（22ms）。
+   * 客户端的首页在编辑时，每个模块左上角多一个删除，另外备一个可滑动的「放在这里」框。
    */
   function panelHtml(
     modules: Placed[],
@@ -44,13 +45,15 @@
     rows: number,
   ): string {
     const html = modules
-      .map((m) => {
+      .map((m, index) => {
         const entry = catalog.find((c) => c.kind === m.kind);
         if (!entry) return "";
         const del = editing
           ? `<button type="button" class="isl-del" style="${gridArea(m)}" data-del="${escapeHtml(m.id)}" title="拿掉" aria-label="拿掉 ${escapeHtml(entry.label)}">${iconByName("minus")}</button>`
           : "";
-        return renderModule(entry, `style="${gridArea(m)}"`) + del;
+        return (
+          renderModule(entry, `style="${gridArea(m)};--mi:${index}"`) + del
+        );
       })
       .join("");
     // 编辑时空着的格子画成虚线框，和首页上一样：一眼看出哪里能放
@@ -75,7 +78,7 @@
 
   /**
    * 客户端那边拖着一个组件到了岛上。x、y 是鼠标在岛窗口里的位置，
-   * 组件以鼠标为中心来对格子；能放就显示一个框，松手时放进去。
+   * 组件以鼠标为中心来对格子；落点框用 transform 在格子间滑行而非跳变。
    */
   function onDrag(payload: unknown): void {
     if (!layout || typeof payload !== "object" || payload === null) return;
@@ -97,14 +100,15 @@
     const rect = panel.getBoundingClientRect();
     const { cell, gap, pad, cols, rows } = layout.grid;
     const step = cell + gap;
-    // 面板占多高按格数来算：下面几行空着的时候，页面里量出来的高度只到最后一个模块
+    const gridW = cols * step - gap;
+    // panel 居中排网格，算出第 0 列相对 panel 左边缘的偏移
+    const leftOffset = (rect.width - gridW) / 2;
     const bottom = rect.top + pad + rows * step;
     const near =
       x >= rect.left - 24 &&
       x <= rect.right + 24 &&
       y >= rect.top - 40 &&
       y <= bottom + 40;
-    // 这个组件岛上不收，或者鼠标根本不在岛附近
     if (!entry || !near) {
       refuse();
       return;
@@ -112,7 +116,7 @@
     const width = entry.w * step - gap;
     const height = entry.h * step - gap;
     const raw = window.spike.grid.cellAt(
-      x - rect.left - pad - width / 2 + cell / 2,
+      x - rect.left - leftOffset - width / 2 + cell / 2,
       y - rect.top - pad - height / 2 + cell / 2,
     );
     const at = {
@@ -136,9 +140,15 @@
       window.spike.islandDrop(entry.kind, at);
       return;
     }
+    // 第一次出现时直接到位，之后在格子之间用 transform 丝滑滑过去
+    if (drop.hidden) drop.style.transition = "none";
+    else drop.style.removeProperty("transition");
     drop.hidden = false;
     drop.classList.toggle("bad", !valid);
-    drop.style.cssText = gridArea({ ...at, w: entry.w, h: entry.h });
+    drop.style.width = `${width}px`;
+    drop.style.height = `${height}px`;
+    drop.style.borderRadius = entry.w === 1 && entry.h === 1 ? "50%" : "22px";
+    drop.style.transform = `translate(${leftOffset + at.x * step}px, ${pad + at.y * step}px)`;
   }
 
   /** 动画期间逐帧记录间隔，量出有没有掉帧 */
@@ -205,6 +215,9 @@
     root.setProperty("--gap", `${layout.grid.gap}px`);
     root.setProperty("--pad", `${layout.grid.pad}px`);
     root.setProperty("--cols", String(layout.grid.cols));
+    if (layout.accent) root.setProperty("--island-accent", layout.accent);
+    if (layout.ok) root.setProperty("--island-ok", layout.ok);
+    if (layout.danger) root.setProperty("--island-danger", layout.danger);
     islandEl.classList.toggle("glass", layout.glass);
     islandEl.classList.toggle("light-bg", layout.lightBackground);
     // 垫了原生玻璃时背景由原生层画（它要在玻璃下面），网页层就不画了
@@ -225,11 +238,17 @@
   });
 
   window.spike.on("island:drag", onDrag);
-  // 编辑时点模块左上角的减号：从岛上拿掉
+  // 编辑时点模块左上角的减号：从岛上拿掉；平时点 1×1 按钮可以切换亮灭演示
   panel.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     const del = event.target.closest<HTMLElement>("[data-del]");
-    if (del?.dataset.del) window.spike.islandRemove(del.dataset.del);
+    if (del?.dataset.del) {
+      window.spike.islandRemove(del.dataset.del);
+      return;
+    }
+    if (layout?.editing) return;
+    const btn = event.target.closest<HTMLElement>(".mod-button");
+    if (btn) btn.classList.toggle("on");
   });
 
   // 自测用：没有真鼠标，由主进程直接让岛展开

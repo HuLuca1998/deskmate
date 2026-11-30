@@ -24,6 +24,9 @@
   --pad: 12px;
   --cols: 6;
   --panel-bg: transparent;
+  --island-accent: #8f97ff;
+  --island-ok: #4fd08b;
+  --island-danger: #f87171;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -146,28 +149,22 @@ button {
   border-radius: 0 0 var(--rest-r) var(--rest-r);
 }
 
-/* 顶部两侧的内凹圆角，让它看起来是从屏幕上沿「流」下来的 */
-#island-bar::before,
-#island-bar::after {
-  content: "";
+/* 顶部两侧的内凹圆角：用精确 SVG 曲线画，高分屏无锯齿、无亚像素缝 */
+.notch-ear {
   position: absolute;
   top: 0;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
+  color: #000;
+  pointer-events: none;
 }
 
-#island-bar::before {
-  left: -10px;
-  background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
+.notch-ear.left {
+  left: -12px;
 }
 
-#island-bar::after {
-  right: -10px;
-  background: radial-gradient(
-    circle at 100% 100%,
-    transparent 9.5px,
-    #000 10px
-  );
+.notch-ear.right {
+  right: -12px;
 }
 
 .island-head {
@@ -186,8 +183,8 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 6px rgb(74 222 128 / 0.7);
+  background: var(--island-ok);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--island-ok) 75%, transparent);
 }
 
 .count {
@@ -277,17 +274,18 @@ button {
     0 6px 16px rgb(0 0 0 / 0.22);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   opacity: 0;
-  transform: scale(0.86);
+  /* 较克制的缩放幅 + 微位移，和底层原生玻璃的 180ms 淡入贴合，避免「皮肉分离」 */
+  transform: scale(0.93) translateY(-4px);
   transition:
-    opacity 0.14s ease,
-    transform 0.26s var(--spring),
+    opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1.06),
     background-color 0.12s ease;
 }
 
 #island.hover .mod {
   opacity: 1;
   transform: none;
-  transition-delay: 0.08s;
+  transition-delay: calc(0.04s + var(--mi, 0) * 20ms);
 }
 
 .mod svg {
@@ -402,8 +400,8 @@ button {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #60a5fa;
-  box-shadow: 0 0 8px rgb(96 165 250 / 0.8);
+  background: var(--island-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--island-accent) 80%, transparent);
 }
 
 .status-text {
@@ -1002,16 +1000,26 @@ body.client .cv-nav {
   animation: isl-slot-in 0.24s ease backwards;
 }
 
-/* 从组件库拖过来的组件会放在这里 */
+/* 从组件库拖过来的组件会放在这里：用 transform 在格子间滑动，不再跳变 */
 .isl-drop {
-  border: 1.5px dashed rgb(255 255 255 / 0.85);
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: 2px dashed var(--island-accent);
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.14);
+  background: color-mix(in srgb, var(--island-accent) 22%, transparent);
+  pointer-events: none;
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .isl-drop.bad {
-  border-color: #ff6b6b;
-  background: rgb(255 107 107 / 0.16);
+  border-color: var(--island-danger);
+  background: color-mix(in srgb, var(--island-danger) 22%, transparent);
+}
+
+.isl-drop[hidden] {
+  display: none;
 }
 
 /* 每个模块左上角的减号：拿掉 */
@@ -1045,4 +1053,20 @@ body.client .cv-nav {
 
 #panel.refused {
   animation: refused 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #island,
+  #panel-bg,
+  #island-actions,
+  .mod,
+  .isl-drop,
+  .icon-btn {
+    transition: none !important;
+  }
+
+  .isl-slot,
+  #panel.refused {
+    animation: none !important;
+  }
 }

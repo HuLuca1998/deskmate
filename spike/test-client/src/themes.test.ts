@@ -31,6 +31,7 @@ test("每个主题的颜色都是合法的十六进制色", () => {
       "accent",
       "ok",
       "warn",
+      "danger",
     ] as const) {
       assert.ok(parseHex(theme[key]), `${theme.id}.${key}`);
     }
@@ -114,6 +115,22 @@ test("每个主题的正文和次要小字，对面板底和组件底的对比�
       }
     }
   }
+});
+
+test("圆角变量按主题的 radius 同步推导，危险色与浅深遮罩区分清晰", () => {
+  const sharp = themeVars(resolveTheme("vscode", DEFAULT_CUSTOM));
+  const soft = themeVars(resolveTheme("forest", DEFAULT_CUSTOM));
+  const light = themeVars(resolveTheme("paper", DEFAULT_CUSTOM));
+  assert.ok(
+    Number.parseInt(sharp["--h-r-md"] ?? "0", 10) <
+      Number.parseInt(soft["--h-r-md"] ?? "0", 10),
+  );
+  assert.ok(
+    Number.parseInt(sharp["--h-slot-radius"] ?? "0", 10) <
+      Number.parseInt(soft["--h-slot-radius"] ?? "0", 10),
+  );
+  assert.ok(parseHex(sharp["--h-danger"] ?? ""));
+  assert.notEqual(sharp["--h-scrim"], light["--h-scrim"]);
 });
 
 test("对比度：黑白是 21，同色是 1", () => {

@@ -256,6 +256,7 @@ function applySettings(): void {
   islandWin.setBounds(win);
   // 网格改小了的话，先把放不下的模块挪一挪
   layout = refit(layout, settings.cols, settings.rows);
+  const activeTheme = resolveTheme(settings.theme, settings.custom);
   const islandLayout: IslandLayout = {
     rest: rectInWindow(win, rest),
     hover: rectInWindow(win, panel),
@@ -269,6 +270,9 @@ function applySettings(): void {
     background: settings.background,
     lightBackground:
       settings.background !== null && isLight(settings.background),
+    accent: activeTheme.accent,
+    ok: activeTheme.ok,
+    danger: activeTheme.danger,
   };
   islandWin.webContents.send("island:layout", islandLayout);
   if (glass) {
@@ -375,7 +379,7 @@ function createClient(): BrowserWindow {
   win.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    closeClient();
+    void closeClient();
   });
   win.on("closed", () => {
     client = undefined;
@@ -594,11 +598,12 @@ function forceSettle(): void {
   hideStage();
 }
 
-function morph(target: Rect): Morph {
+function morph(target: Rect, snapshot?: string): Morph {
   return {
     island: toLocal(islandOnScreen(), stageBounds),
     target: toLocal(target, stageBounds),
     model: model(),
+    snapshot,
   };
 }
 
@@ -628,12 +633,12 @@ async function finishOpen(): Promise<void> {
   client.setBounds(pendingTarget);
   client.show();
   state = "open";
-  // 等真窗口画出第一帧，再撤掉舞台上的假窗口，避免露底
-  await delay(90);
+  // 等真窗口画出第一帧，再撤掉舞台上的假窗口，避免露底，同时与面板入场无缝衔接
+  await delay(55);
   stageWin.webContents.send("stage:clear");
 }
 
-function closeClient(): void {
+async function closeClient(): Promise<void> {
   if (state !== "open" || !stageWin || !client) return;
   const bounds = client.getBounds();
   lastClientBounds = bounds;
@@ -643,8 +648,19 @@ function closeClient(): void {
     return;
   }
   state = "closing";
+  // 抓一帧当前真窗口画面贴到舞台上，关闭收缩时内容不会一帧闪没
+  let snapshot: string | undefined;
+  try {
+    const img = await client.webContents.capturePage();
+    if (!img.isEmpty()) {
+      snapshot = `data:image/jpeg;base64,${img.toJPEG(76).toString("base64")}`;
+    }
+  } catch {
+    snapshot = undefined;
+  }
+  if (state !== "closing" || !stageWin) return;
   showStage();
-  stageWin.webContents.send("stage:prepare-close", morph(bounds));
+  stageWin.webContents.send("stage:prepare-close", morph(bounds, snapshot));
 }
 
 function wireIpc(): void {
@@ -1190,6 +1206,26 @@ async function editCheck(dir: string): Promise<void> {
   await snap(client, path.join(dir, "home-edit.png"));
   await snap(libraryWin, path.join(dir, "library.png"));
   console.log(`EDIT 组件库窗口出现=${libraryWin?.isVisible() === true}`);
+
+  // 钉住「等你点头」，切一次 AI 场景，确认它留在原位不动（product.md 第 39 条）
+  await js(`document.querySelector('.tile-pin[data-id="approve"]')?.click()`);
+  await delay(150);
+  const pinBefore = await js<string>(
+    `document.querySelector('.tile[data-id="approve"]')?.style.gridColumn + '|' + document.querySelector('.tile[data-id="approve"]')?.style.gridRow`,
+  );
+  await js(`document.querySelector('[data-action="scene"]')?.click()`);
+  await delay(650);
+  const pinAfter = await js<string>(
+    `document.querySelector('.tile[data-id="approve"]')?.style.gridColumn + '|' + document.querySelector('.tile[data-id="approve"]')?.style.gridRow`,
+  );
+  console.log(
+    `EDIT 钉住的组件换场景不动=${pinBefore === pinAfter ? "通过" : "没通过"}（${pinBefore} → ${pinAfter}）`,
+  );
+  // 取消钉住并切回默认场景，接着走后面的拿掉与拖放自查
+  await js(`document.querySelector('.tile-pin[data-id="approve"]')?.click()`);
+  await js(`document.querySelector('[data-action="scene"]')?.click()`);
+  await js(`document.querySelector('[data-action="scene"]')?.click()`);
+  await delay(700);
 
   // 拿掉「同事」（6×2），腾出一片空格
   await js(`document.querySelector('.tile-del[data-id="peers"]')?.click()`);

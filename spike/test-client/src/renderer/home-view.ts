@@ -15,6 +15,19 @@ interface Area {
   h: number;
 }
 
+/** 哪些首页组件也支持直接拖到灵动岛上（与主进程 ISLAND_KIND 对齐） */
+const ISLAND_COMPAT = new Set([
+  "t-moon",
+  "t-spark",
+  "t-bell",
+  "t-calendar",
+  "t-eye",
+  "pr",
+  "mail",
+  "agents",
+  "approve",
+]);
+
 /** 入场时一块接一块地出现，i 是出场顺序；key 用来在换场景时认出「同一块」 */
 function tile(
   cls: string,
@@ -33,30 +46,53 @@ function tileHead(iconName: string, title: string, count = ""): string {
 
 function approveTile(area: Area, i: number): string {
   const items = [
-    { icon: "mail", title: "回复供应商的报价邮件", meta: "助理起草 · 邮件" },
-    { icon: "calendar", title: "把周会挪到周四下午三点", meta: "助理 · 日历" },
-    { icon: "pr", title: "合并「登录页报错文案」", meta: "agent 提的 PR" },
+    {
+      id: "a1",
+      icon: "mail",
+      title: "回复供应商的报价邮件",
+      meta: "助理起草 · 邮件",
+    },
+    {
+      id: "a2",
+      icon: "calendar",
+      title: "把周会挪到周四下午三点",
+      meta: "助理 · 日历",
+    },
+    {
+      id: "a3",
+      icon: "pr",
+      title: "合并「登录页报错文案」",
+      meta: "agent 提的 PR",
+    },
   ];
   const rows = items
     .map(
-      (it) => `<div class="row">
+      (it) => `<div class="row" data-approve-row="${it.id}">
         <span class="row-icon">${iconByName(it.icon)}</span>
         <span class="row-text"><b>${it.title}</b><small>${it.meta}</small></span>
-        <span class="row-acts">${iconButton("check", "同意", "noop")}${iconButton("close", "不同意", "noop")}</span>
+        <span class="row-acts">${iconButton("check", "同意", "approve-yes")}${iconButton("close", "不同意", "approve-no")}</span>
       </div>`,
     )
     .join("");
+  const done = `<div class="approve-done" hidden>
+    <span>都处理完了</span>
+    ${iconButton("reset", "恢复演示条目", "approve-reset")}
+  </div>`;
   return tile(
     "t-approve",
     area,
     i,
-    tileHead("check", "等你点头", String(items.length)) + rows,
+    `${tileHead("check", "等你点头", String(items.length))}<div class="approve-list">${rows}</div>${done}`,
   );
 }
 
 function agentsTile(area: Area, i: number): string {
   const runs = [
-    { title: "改登录页的报错文案", meta: "claude · 第 3 步，共 5 步", at: 0.6 },
+    {
+      title: "改登录页的报错文案",
+      meta: "claude · 第 3 步，共 5 步",
+      at: 0.6,
+    },
     { title: "查支付回调偶发超时", meta: "codex · 在读日志", at: 0.25 },
   ];
   const rows = runs
@@ -64,11 +100,19 @@ function agentsTile(area: Area, i: number): string {
       (r) => `<div class="run">
         <i class="pulse-dot"></i>
         <span class="row-text"><b>${r.title}</b><small>${r.meta}</small></span>
-        <span class="meter"><i style="transform:scaleX(${r.at})"></i></span>
+        <span class="run-stat">
+          <span class="meter"><i style="transform:scaleX(${r.at})"></i></span>
+          <em class="mono-num">${Math.round(r.at * 100)}%</em>
+        </span>
       </div>`,
     )
     .join("");
-  return tile("t-agents", area, i, tileHead("spark", "正在进行") + rows);
+  return tile(
+    "t-agents",
+    area,
+    i,
+    tileHead("spark", "正在进行", String(runs.length)) + rows,
+  );
 }
 
 function todayTile(area: Area, i: number, now: Date): string {
@@ -98,18 +142,34 @@ function issuesTile(area: Area, i: number): string {
   const issues = [
     {
       state: "open",
+      id: "web#128",
       title: "登录页的报错文案看不懂",
-      meta: "web#128 · 小林提的",
+      meta: "小林提的",
     },
-    { state: "doing", title: "支付回调偶发超时", meta: "api#342 · agent 在查" },
-    { state: "wait", title: "导出报表缺一列", meta: "web#131 · 在等你答复" },
-    { state: "open", title: "升级构建工具", meta: "infra#57 · 阿哲提的" },
+    {
+      state: "doing",
+      id: "api#342",
+      title: "支付回调偶发超时",
+      meta: "agent 在查",
+    },
+    {
+      state: "wait",
+      id: "web#131",
+      title: "导出报表缺一列",
+      meta: "在等你答复",
+    },
+    {
+      state: "open",
+      id: "infra#57",
+      title: "升级构建工具",
+      meta: "阿哲提的",
+    },
   ];
   const rows = issues
     .map(
       (it) => `<div class="iss">
         <i class="iss-dot ${it.state}"></i>
-        <span class="row-text"><b>${it.title}</b><small>${it.meta}</small></span>
+        <span class="row-text"><b>${it.title}</b><small><code class="iss-id">${it.id}</code> · ${it.meta}</small></span>
       </div>`,
     )
     .join("");
@@ -123,20 +183,20 @@ function issuesTile(area: Area, i: number): string {
 
 function peersTile(area: Area, i: number): string {
   const peers = [
-    { name: "林", cls: "c1" },
-    { name: "哲", cls: "c2" },
-    { name: "M", cls: "c3" },
-    { name: "安", cls: "c4 away" },
-    { name: "周", cls: "off" },
+    { name: "林", tip: "小林 · 在线", cls: "c1" },
+    { name: "哲", tip: "阿哲 · 在线", cls: "c2" },
+    { name: "M", tip: "Mia · 在线", cls: "c3" },
+    { name: "安", tip: "小安 · 忙碌", cls: "c4 away" },
+    { name: "周", tip: "老周 · 离线", cls: "off" },
   ];
   const avatars = peers
-    .map((p) => `<span class="av ${p.cls}">${p.name}</span>`)
+    .map((p) => `<span class="av ${p.cls}" title="${p.tip}">${p.name}</span>`)
     .join("");
   return tile(
     "t-peers",
     area,
     i,
-    `${tileHead("users", "同事")}<div class="avatars">${avatars}<small>3 人在线</small></div>`,
+    `${tileHead("users", "同事")}<div class="avatars">${avatars}<small class="peers-online"><i></i>3 人在线</small></div>`,
   );
 }
 
@@ -164,7 +224,7 @@ function pillTile(
     "t-pill",
     area,
     i,
-    `${iconByName(iconName)}<b>${count}</b><small>${label}</small>`,
+    `<span class="pill-ico">${iconByName(iconName)}</span><b>${count}</b><small>${label}</small>`,
     `pill-${iconName}`,
   );
 }
@@ -320,6 +380,8 @@ const HOME_TOGGLES = ["moon", "spark", "awake", "eye", "bell", "calendar"];
 interface HomeScene {
   label: string;
   note: string;
+  /** 这个场景下 AI 最想突出的主角组件种类 */
+  focus: string;
   spots: Record<string, Spot>;
 }
 
@@ -327,6 +389,7 @@ const HOME_SCENES: HomeScene[] = [
   {
     label: "你在处理待办",
     note: "有 <b>3</b> 件事等你点头，我把它们放在了最前面。",
+    focus: "approve",
     spots: {
       hello: [0, 0],
       approve: [0, 2],
@@ -342,6 +405,7 @@ const HOME_SCENES: HomeScene[] = [
   {
     label: "你在专心干活",
     note: "<b>2</b> 个 agent 正在干活，进度和任务排到了前面。",
+    focus: "agents",
     spots: {
       hello: [0, 0],
       agents: [0, 2],
@@ -357,6 +421,7 @@ const HOME_SCENES: HomeScene[] = [
   {
     label: "马上要开会",
     note: "<b>10:30</b> 有周会，日程和同事排到了前面。",
+    focus: "today",
     spots: {
       hello: [0, 0],
       today: [0, 2],
@@ -417,57 +482,89 @@ function widgetHtml(kind: string): string {
     : "";
 }
 
+/** 编辑态空着的格子 HTML（单独拆出，方便进出编辑时原地增删而不重建组件 DOM） */
+function homeSlotsHtml(layout: Placed[]): string {
+  const taken = (x: number, y: number) =>
+    layout.some((m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h);
+  const slots: string[] = [];
+  for (let y = 0; y < HOME_ROWS; y++) {
+    for (let x = 0; x < HOME_COLS; x++) {
+      if (!taken(x, y)) {
+        slots.push(
+          `<i class="home-slot" style="${gridArea({ x, y, w: 1, h: 1 })}"></i>`,
+        );
+      }
+    }
+  }
+  return slots.join("");
+}
+
+/** 组件在编辑态的角标控件：左上角拿掉，右上角钉住（AI 换场景时不动） */
+function homeTileControls(m: Placed, label: string, pinned: boolean): string {
+  const del = `<button type="button" class="tile-del" data-action="home-del" data-id="${m.id}" title="拿掉" aria-label="拿掉 ${label}">${iconByName("minus")}</button>`;
+  // 1×1 开关太小，只留删除，不挤两个按钮；其余组件都可以钉住
+  if (m.w === 1 && m.h === 1) return del;
+  const pinLabel = pinned
+    ? `取消钉住 ${label}`
+    : `钉住 ${label}（AI 换场景时不动）`;
+  const pin = `<button type="button" class="tile-pin${pinned ? " on" : ""}" data-action="home-pin" data-id="${m.id}" title="${pinLabel}" aria-label="${pinLabel}" aria-pressed="${pinned}">${iconByName(pinned ? "pinSolid" : "pin")}</button>`;
+  return del + pin;
+}
+
 /**
- * 首页。editing 为真时是编辑状态：空着的格子画成虚线框，每个组件左上角多一个删除，
- * 可以拖着换位置，也可以从组件库里拖新的进来。
+ * 首页。editing 为真时是编辑状态：空着的格子画成虚线框，每个组件左上角多一个删除、
+ * 右上角可钉住（用户钉住的组件 AI 不动，product.md 第 39 条）。
  */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
-function homePage(layout: Placed[], sceneIndex = 0, editing = false): string {
+function homePage(
+  layout: Placed[],
+  sceneIndex = 0,
+  editing = false,
+  pinnedIds: ReadonlySet<string> = new Set(),
+): string {
   const scene = homeScene(sceneIndex);
   homeNote = scene.note;
   const tiles = layout
     .map((m, i) => {
       const widget = HOME_WIDGETS.find((w) => w.kind === m.kind);
       if (!widget) return "";
-      // 组件自己画出来的元素上补上「它是布局里的哪一个」
+      const isFocus = m.kind === scene.focus;
+      const isPinned = pinnedIds.has(m.id);
       let html = widget
         .render(m, i)
         .replace(/data-key="[^"]*"/, `data-key="${m.id}" data-id="${m.id}"`);
-      if (editing) {
-        const end = html.lastIndexOf("</");
-        html = `${html.slice(0, end)}<button type="button" class="tile-del" data-action="home-del" data-id="${m.id}" title="拿掉" aria-label="拿掉 ${widget.label}">${iconByName("minus")}</button>${html.slice(end)}`;
+      if (isFocus || isPinned) {
+        const extra = `${isFocus ? " is-focus" : ""}${isPinned ? " is-pinned" : ""}`;
+        html = html.replace('class="tile ', `class="tile${extra} `);
       }
+      const end = html.lastIndexOf("</");
+      let badge = "";
+      if (editing) {
+        badge = homeTileControls(m, widget.label, isPinned);
+      } else if (isPinned && !(m.w === 1 && m.h === 1)) {
+        badge = `<i class="tile-pin-mark" title="已钉住：AI 换场景时不动">${iconByName("pinSolid")}</i>`;
+      }
+      if (badge) html = `${html.slice(0, end)}${badge}${html.slice(end)}`;
       return html;
     })
     .join("");
-  // 空着的格子：只在编辑时画
-  const slots: string[] = [];
-  if (editing) {
-    const taken = (x: number, y: number) =>
-      layout.some(
-        (m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h,
-      );
-    for (let y = 0; y < HOME_ROWS; y++) {
-      for (let x = 0; x < HOME_COLS; x++) {
-        if (!taken(x, y)) {
-          slots.push(
-            `<i class="home-slot" style="${gridArea({ x, y, w: 1, h: 1 })}"></i>`,
-          );
-        }
-      }
-    }
-  }
   const edit = editing
-    ? iconButton("check", "摆好了", "home-edit")
-    : iconButton("edit", "编辑首页：摆组件、从组件库里添加", "home-edit");
+    ? iconButton("check", "摆好了（Esc）", "home-edit")
+    : iconButton("edit", "编辑首页：摆组件、钉住、从组件库添加", "home-edit");
+  const idx = (sceneIndex % HOME_SCENES.length) + 1;
   return `
     <div class="home-tools${editing ? " editing" : ""}">
-      <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
+      <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 根据工作状态重排首页（钉住的组件不动）">
+        <i class="scene-dot"></i>
+        ${iconByName("spark")}
+        <span class="scene-label">${scene.label}</span>
+        <small class="scene-step">${idx}/${HOME_SCENES.length}</small>
+      </button>
       ${edit}
     </div>
     <div class="home">
       <div class="home-grid${editing ? " editing" : ""}">
-        ${slots.join("")}
+        ${editing ? homeSlotsHtml(layout) : ""}
         ${tiles}
         <div class="home-drop" hidden></div>
       </div>
@@ -476,31 +573,46 @@ function homePage(layout: Placed[], sceneIndex = 0, editing = false): string {
 
 /**
  * 组件库面板（版式参照 macOS 控制中心的「编辑控制」）：左边搜索和分类，
- * 右边按分类排着每个组件的小样，拖到首页或灵动岛上，或点一下放到首页的第一个空位。
+ * 右边按分类排着每个组件的小样，用标准 transform 缩放保清晰，并标出哪些支持灵动岛。
  */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
 function libraryPage(group: string): string {
   const groups = [...new Set(HOME_WIDGETS.map((w) => w.group))];
-  const nav = ["全部", ...groups]
-    .map(
-      (g) =>
-        `<button type="button" class="menu-item${g === group ? " active" : ""}" data-lib-group="${g}"><span>${g}</span></button>`,
-    )
+  const navItems = ["全部", "灵动岛", ...groups];
+  const nav = navItems
+    .map((g) => {
+      const ico = g === "灵动岛" ? iconByName("island") : "";
+      return `<button type="button" class="menu-item${g === group ? " active" : ""}" data-lib-group="${g}">${ico}<span>${g}</span></button>`;
+    })
     .join("");
   const cell = 44;
   const gap = 8;
+  const islandOnly = group === "灵动岛";
   const sections = groups
-    .filter((g) => group === "全部" || g === group)
+    .filter((g) => group === "全部" || islandOnly || g === group)
     .map((g) => {
-      const items = HOME_WIDGETS.filter((w) => w.group === g)
+      const list = HOME_WIDGETS.filter(
+        (w) => w.group === g && (!islandOnly || ISLAND_COMPAT.has(w.kind)),
+      );
+      if (list.length === 0) return "";
+      const items = list
         .map((w) => {
           const width = w.w * cell + (w.w - 1) * gap;
           const height = w.h * cell + (w.h - 1) * gap;
-          // 小样按原样画出来再整体缩小；太宽的缩得更多一些
-          const zoom = Math.min(0.5, 230 / width);
-          return `<div class="lib-item" data-kind="${w.kind}" title="拖到首页或灵动岛上；点一下放到首页的第一个空位">
-            <div class="lib-preview" style="zoom:${zoom.toFixed(3)}"><div class="lib-stage" style="grid-template-columns:repeat(${w.w}, ${cell}px);width:${width}px;height:${height}px">${widgetHtml(w.kind)}</div></div>
-            <span class="lib-name">${w.label}<small>${w.w}×${w.h}</small></span>
+          const scale = Math.min(0.48, 224 / width);
+          const sw = Math.round(width * scale);
+          const sh = Math.round(height * scale);
+          const onIsland = ISLAND_COMPAT.has(w.kind);
+          const islandBadge = onIsland
+            ? `<i class="lib-island-tag" title="支持拖到灵动岛">${iconByName("island")}</i>`
+            : "";
+          return `<div class="lib-item" data-kind="${w.kind}" data-island="${onIsland ? "1" : "0"}" title="${onIsland ? "拖到首页或屏幕顶上的灵动岛；点一下放到首页" : "拖到首页；点一下放到首页的第一个空位"}">
+            <div class="lib-card">
+              <div class="lib-preview" style="width:${sw}px;height:${sh}px">
+                <div class="lib-stage" style="grid-template-columns:repeat(${w.w}, ${cell}px);width:${width}px;height:${height}px;transform:scale(${scale.toFixed(4)})">${widgetHtml(w.kind)}</div>
+              </div>
+            </div>
+            <span class="lib-name">${w.label}<small>${w.w}×${w.h}</small>${islandBadge}</span>
           </div>`;
         })
         .join("");
@@ -515,5 +627,5 @@ function libraryPage(group: string): string {
       </nav>
       <div class="lib-body">${sections}<p class="lib-empty" hidden>没有找到。</p></div>
     </div>
-    <footer class="lib-foot"><span>拖到首页的格子里或屏幕顶上的灵动岛；点一下放进首页</span></footer>`;
+    <footer class="lib-foot"><span>带 ${iconByName("island")} 的组件也可直接拖到灵动岛；点一下放到首页</span></footer>`;
 }

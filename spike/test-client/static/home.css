@@ -1,6 +1,6 @@
 /*
  * 模块首页：标题、方格和各种模块，以及入场动画。
- * 颜色全部走 --h-* 这一组变量（定义在 dock.css，每种外观一套）。
+ * 颜色与圆角全部走 --h-* 这一组变量（由 themes.ts 推出）。
  * 动效只动 transform 和 opacity（实测改尺寸的动画会掉帧）。
  */
 
@@ -20,15 +20,16 @@
 
 .home-head h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
 }
 
 .home-head p {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   font-size: 14px;
+  line-height: 1.45;
   color: var(--h-muted);
 }
 
@@ -42,8 +43,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 12px 0 9px;
+  height: 29px;
+  padding: 0 11px 0 10px;
   border: 0;
   border-radius: 999px;
   font: inherit;
@@ -51,19 +52,37 @@
   font-weight: 500;
   color: var(--h-text);
   background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px var(--h-line);
   transition:
     background-color 0.16s ease,
+    box-shadow 0.16s ease,
     transform 0.16s var(--h-ease);
 }
 
+.scene-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--h-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--h-accent) 65%, transparent);
+}
+
 .scene svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   color: var(--h-accent);
+}
+
+.scene-step {
+  margin-left: 2px;
+  font-family: var(--h-mono);
+  font-size: 10.5px;
+  color: var(--h-muted);
 }
 
 .scene:hover {
   background: var(--h-sub-hover);
+  box-shadow: inset 0 0 0 1px var(--h-accent-edge);
 }
 
 .scene:active {
@@ -71,9 +90,10 @@
 }
 
 .home-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(21, 44px);
-  grid-auto-rows: 44px;
+  grid-template-rows: repeat(13, 44px);
   gap: 8px;
 }
 
@@ -91,11 +111,54 @@
   color: var(--h-text);
   background: var(--h-tile);
   box-shadow: var(--h-edge), var(--h-shadow);
-  transition: transform 0.28s var(--h-ease);
+  transition:
+    transform 0.28s var(--h-ease),
+    box-shadow 0.24s ease,
+    opacity 0.2s ease;
 }
 
 .tile:hover {
   transform: translateY(-2px);
+  box-shadow: var(--h-edge), var(--h-shadow-hover);
+}
+
+/* AI 当前场景推到最前的「主角模块」：柔和顶部微光面 + 极细强调高光边 */
+.tile.is-focus {
+  background: var(--h-hero-tile);
+  box-shadow:
+    inset 0 0 0 1px var(--h-accent-edge),
+    inset 0 1px 0 color-mix(in srgb, var(--h-accent) 28%, transparent),
+    var(--h-shadow);
+}
+
+.tile.is-focus:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--h-accent-edge),
+    inset 0 1px 0 color-mix(in srgb, var(--h-accent) 36%, transparent),
+    var(--h-shadow-hover);
+}
+
+/* 非编辑态的已钉住角标：克制提示这个组件 AI 换场景时不会动 */
+.tile-pin-mark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--h-accent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.tile-pin-mark svg {
+  width: 11px;
+  height: 11px;
+}
+
+.tile.is-pinned .tile-head {
+  padding-right: 18px;
 }
 
 .tile-head {
@@ -106,12 +169,18 @@
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--h-muted);
 }
 
 .tile-head svg {
   width: 14px;
   height: 14px;
+  stroke-width: 1.9;
+}
+
+.tile.is-focus .tile-head svg {
+  color: var(--h-accent);
 }
 
 .chip {
@@ -122,6 +191,7 @@
   margin-left: auto;
   padding: 0 6px;
   border-radius: 999px;
+  font-family: var(--h-mono);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -129,7 +199,8 @@
   background: var(--h-sub);
 }
 
-.t-approve .chip {
+.t-approve .chip,
+.tile.is-focus .chip {
   color: var(--h-accent-ink);
   background: var(--h-accent);
 }
@@ -145,14 +216,60 @@
 
 .row {
   height: 60px;
+  transition:
+    opacity 0.22s ease,
+    transform 0.24s var(--h-ease);
+}
+
+.row.dismissed {
+  display: none;
+}
+
+.approve-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 168px;
+  font-size: 13px;
+  color: var(--h-muted);
+}
+
+.approve-done[hidden] {
+  display: none;
 }
 
 .run {
   height: 46px;
 }
 
+.run-stat {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+}
+
+.mono-num {
+  font-family: var(--h-mono);
+  font-style: normal;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--h-muted);
+}
+
 .iss {
   height: 48px;
+}
+
+.iss-id {
+  padding: 1px 4px;
+  border-radius: var(--h-r-sm, 5px);
+  font-family: var(--h-mono);
+  font-size: 10.5px;
+  color: var(--h-text);
+  background: var(--h-sub);
 }
 
 .row + .row,
@@ -167,20 +284,22 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 11px;
+  border-radius: var(--h-r-md, 10px);
+  color: var(--h-text);
   background: var(--h-sub);
+  box-shadow: inset 0 0 0 1px var(--h-line);
 }
 
 .row-icon svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 .row-text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -197,7 +316,7 @@
 }
 
 .row-text small {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--h-muted);
 }
 
@@ -215,12 +334,14 @@
   background: var(--h-sub);
   transition:
     background-color 0.15s ease,
-    transform 0.15s var(--h-ease);
+    transform 0.15s var(--h-ease),
+    box-shadow 0.15s ease;
 }
 
 .tile .icon-btn svg {
   width: 14px;
   height: 14px;
+  stroke-width: 2;
 }
 
 .tile .icon-btn:hover {
@@ -236,10 +357,12 @@
 .row-acts .icon-btn:first-child {
   color: var(--h-accent-ink);
   background: var(--h-accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--h-accent) 30%, transparent);
 }
 
 .row-acts .icon-btn:first-child:hover {
   background: var(--h-accent);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--h-accent) 42%, transparent);
 }
 
 /* 正在跑的 agent：一个呼吸的小点 */
@@ -269,18 +392,22 @@
 /* 进度条：长度用 scaleX 来表示，这样入场时可以只用 transform 把它「长」出来 */
 .meter {
   flex: none;
-  width: 56px;
+  width: 52px;
   height: 4px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--h-sub);
 }
 
 .meter i {
   display: block;
   height: 100%;
-  border-radius: 2px;
-  background: var(--h-accent);
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--h-accent) 82%, var(--h-text)),
+    var(--h-accent)
+  );
   transform-origin: left center;
 }
 
@@ -297,7 +424,7 @@
   font-size: 40px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -310,7 +437,7 @@
 }
 
 .day small {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--h-muted);
 }
@@ -321,7 +448,14 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding-left: 12px;
+  margin: 0 -6px;
+  padding: 0 8px 0 18px;
+  border-radius: var(--h-r-md, 9px);
+  transition: background-color 0.14s ease;
+}
+
+.ev:hover {
+  background: var(--h-sub);
 }
 
 .ev::before {
@@ -329,16 +463,17 @@
   position: absolute;
   top: 10px;
   bottom: 10px;
-  left: 0;
+  left: 6px;
   width: 3px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--tone, var(--h-accent));
 }
 
 .ev time {
   flex: none;
-  width: 36px;
-  font-size: 11px;
+  width: 40px;
+  font-family: var(--h-mono);
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--h-muted);
 }
@@ -372,25 +507,42 @@
 .iss-dot.doing {
   border-color: var(--h-accent);
   background: var(--h-accent);
+  box-shadow: 0 0 0 3px var(--h-accent-soft);
 }
 
 .iss-dot.wait {
   border-color: var(--h-warn);
   background: var(--h-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--h-warn) 18%, transparent);
 }
 
 /* 同事 */
 .avatars {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 36px;
 }
 
-.avatars small {
+.peers-online {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
-  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  white-space: nowrap;
   color: var(--h-muted);
+  background: var(--h-sub);
+}
+
+.peers-online i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--h-ok);
 }
 
 .av {
@@ -404,6 +556,11 @@
   font-weight: 600;
   color: #fff;
   background: var(--h-sub);
+  transition: transform 0.18s var(--h-pop);
+}
+
+.av:hover {
+  transform: translateY(-2px) scale(1.06);
 }
 
 .av::after {
@@ -418,6 +575,7 @@
   box-shadow: 0 0 0 2px var(--h-ring);
 }
 
+/* 同事头像装饰渐变（规范 07-color §2 例外） */
 .av.c1 {
   background: linear-gradient(135deg, #7ea6ff, #5b6cff);
 }
@@ -450,11 +608,11 @@
 /* 今日额度 */
 .q {
   display: grid;
-  grid-template-columns: 42px 1fr 32px;
+  grid-template-columns: 44px 1fr 34px;
   align-items: center;
   gap: 8px;
   height: 20px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--h-muted);
 }
 
@@ -463,6 +621,7 @@
 }
 
 .q b {
+  font-family: var(--h-mono);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -473,18 +632,28 @@
 .t-pill {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 12px 0 8px;
 }
 
-.t-pill svg {
+.pill-ico {
+  display: grid;
   flex: none;
-  width: 17px;
-  height: 17px;
-  color: var(--h-muted);
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--h-text);
+  background: var(--h-sub);
+}
+
+.pill-ico svg {
+  width: 15px;
+  height: 15px;
 }
 
 .t-pill b {
+  font-family: var(--h-mono);
   font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -503,23 +672,28 @@
   padding: 0;
   border-radius: 50%;
   transition:
-    transform 0.28s var(--h-ease),
+    transform 0.24s var(--h-pop),
     background-color 0.2s ease,
-    color 0.2s ease;
+    color 0.2s ease,
+    box-shadow 0.22s ease;
 }
 
 .t-toggle svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
 }
 
 .t-toggle.on {
   color: var(--h-accent-ink);
   background: var(--h-accent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 6px 18px color-mix(in srgb, var(--h-accent) 34%, transparent);
 }
 
 .t-toggle:active {
-  transform: scale(0.9);
+  transform: scale(0.88);
 }
 
 /* 问候那一块也是一个组件，但不画成卡片 */
@@ -531,7 +705,12 @@
   box-shadow: none;
 }
 
-/* ---------- 编辑首页：格子虚线、删除、拖放 ---------- */
+.tile.home-head:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---------- 编辑首页：精致虚线槽、钉住与拿掉、平滑拖放 ---------- */
 
 /* 首页右上角的两个按钮，不跟着首页缩放 */
 .home-tools {
@@ -545,42 +724,53 @@
 }
 
 .home-tools .icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 29px;
+  height: 29px;
 }
 
 /* 编辑时「摆好了」那个按钮用强调色 */
 .home-tools.editing .icon-btn {
   color: var(--h-accent-ink);
   background: var(--h-accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--h-accent) 34%, transparent);
 }
 
-.home-grid {
-  position: relative;
-  grid-template-rows: repeat(13, 44px);
-}
-
-/* 空着的格子：一个虚线框，进入编辑时淡入 */
+/* 空着的格子：柔和低噪虚线框 + 中心微点，进入编辑时淡入 */
 @keyframes slot-in {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.84);
   }
 }
 
 .home-slot {
-  border: 1.5px dashed color-mix(in srgb, var(--h-text) 34%, transparent);
-  border-radius: 12px;
-  animation: slot-in 0.24s var(--h-ease) backwards;
+  position: relative;
+  border: 1px dashed color-mix(in srgb, var(--h-text) 18%, transparent);
+  border-radius: var(--h-slot-radius, 12px);
+  background: color-mix(in srgb, var(--h-text) 1.6%, transparent);
+  animation: slot-in 0.22s var(--h-ease) backwards;
 }
 
-/* 编辑时组件稍微缩一点，露出格子之间的缝；里面的按钮不响应，整块可以抓着拖 */
+.home-slot::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--h-text) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* 编辑时组件微微收紧，露出格子之间的缝；角标骑在卡片外角，不压到标题或角标数字 */
 .home-grid.editing .tile {
+  overflow: visible;
   cursor: grab;
-  transform: scale(0.965);
+  transform: scale(0.962);
 }
 
-.home-grid.editing .tile > *:not(.tile-del) {
+.home-grid.editing .tile > *:not(.tile-del):not(.tile-pin) {
   pointer-events: none;
 }
 
@@ -588,61 +778,95 @@
   transform: scale(0.985);
 }
 
-/* 被抓起来的那个：原地只留一个淡影 */
-.home-grid .tile.lifted {
-  opacity: 0.25;
+.home-grid.editing .tile:active {
+  cursor: grabbing;
+  transform: scale(0.945);
 }
 
-/* 左上角的减号：拿掉这个组件 */
-@keyframes del-in {
+/* 被抓起来的那个：原地留一块柔和虚影槽位 */
+.home-grid .tile.lifted {
+  opacity: 0.22;
+  transform: scale(0.94);
+}
+
+/* 左上角的减号（拿掉）与右上角的图钉（钉住）：骑在卡片外沿，完全不遮挡内部内容 */
+@keyframes badge-in {
   from {
     opacity: 0;
-    transform: scale(0.4);
+    transform: scale(0.45);
   }
 }
 
-.tile-del {
+.tile-del,
+.tile-pin {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: -6px;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
   border-radius: 50%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.32);
+  animation: badge-in 0.22s var(--h-pop) backwards;
+  transition:
+    transform 0.14s var(--h-pop),
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.tile-del {
+  left: -6px;
   color: var(--h-panel);
   background: var(--h-text);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  animation: del-in 0.22s var(--h-pop) backwards;
-  transition: transform 0.14s var(--h-ease);
 }
 
-.tile-del svg {
-  width: 12px;
-  height: 12px;
+.tile-pin {
+  right: -6px;
+  color: var(--h-text);
+  background: var(--h-panel);
+  box-shadow:
+    inset 0 0 0 1px var(--h-line),
+    0 2px 6px rgb(0 0 0 / 0.26);
 }
 
-.tile-del:hover {
-  transform: scale(1.15);
+.tile-pin.on {
+  color: var(--h-accent-ink);
+  background: var(--h-accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--h-accent) 42%, transparent);
 }
 
-.tile-del:active {
+.tile-del svg,
+.tile-pin svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.2;
+}
+
+.tile-del:hover,
+.tile-pin:hover {
+  transform: scale(1.16);
+}
+
+.tile-del:active,
+.tile-pin:active {
   transform: scale(0.88);
 }
 
-/* 1×1 的开关和 2×1 的小条太小，减号骑在左上角外面一点，不挡里面的图标 */
-.t-toggle,
-.home-grid.editing .t-pill {
-  overflow: visible;
-}
-
+/* 1×1 的开关和 2×1 的小条角标略收小一点 */
 .t-toggle .tile-del,
 .t-pill .tile-del {
-  top: -3px;
-  left: -3px;
+  top: -5px;
+  left: -5px;
+  width: 18px;
+  height: 18px;
+}
+
+.t-pill .tile-pin {
+  top: -5px;
+  right: -5px;
   width: 18px;
   height: 18px;
 }
@@ -655,15 +879,17 @@
   z-index: 1;
   border: 2px dashed var(--h-accent);
   border-radius: var(--h-tile-radius, 22px);
-  background: color-mix(in srgb, var(--h-accent) 14%, transparent);
+  background: var(--h-accent-soft);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--h-accent) 18%, transparent);
   pointer-events: none;
   /* 只有位置在动；大小只在换了一个组件时才变，用不着过渡（规范 08-motion §1） */
   transition: transform 0.14s var(--h-ease);
 }
 
 .home-drop.bad {
-  border-color: #ff6b6b;
-  background: rgb(255 107 107 / 0.14);
+  border-color: var(--h-danger);
+  background: var(--h-danger-soft);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--h-danger) 18%, transparent);
 }
 
 .home-drop[hidden] {
@@ -685,7 +911,7 @@
   gap: 8px;
   transform-origin: 0 0;
   pointer-events: none;
-  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.4));
+  filter: drop-shadow(0 20px 34px rgb(0 0 0 / 0.38));
   will-change: transform;
 }
 
@@ -702,12 +928,12 @@
 .home-ghost.far {
   transform-origin: center;
   transition:
-    scale 0.2s cubic-bezier(0.2, 0.9, 0.25, 1.06),
+    scale 0.22s cubic-bezier(0.2, 0.9, 0.25, 1.08),
     opacity 0.16s ease;
 }
 
 .home-ghost.removing {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 /* ---------- 入场动画（窗口露面、换外观、恢复版面时播） ---------- */
@@ -748,23 +974,23 @@
    用 backwards 而不是 both：播完之后不再压着 transform，悬停上浮才生效 */
 /* 面板是贴边排的，入场只淡入，不缩放 */
 .app.enter .dv-groupview {
-  animation: h-fade 0.4s var(--h-ease) backwards;
-  animation-delay: calc(var(--g, 0) * 55ms);
+  animation: h-fade 0.36s var(--h-ease) backwards;
+  animation-delay: calc(var(--g, 0) * 45ms);
 }
 
 .app.enter .tile {
-  animation: h-in 0.52s var(--h-pop) backwards;
-  animation-delay: calc(var(--i) * 26ms + 180ms);
+  animation: h-in 0.48s var(--h-pop) backwards;
+  animation-delay: calc(var(--i) * 24ms + 120ms);
 }
 
 .app.enter .home-head {
-  animation: h-fade 0.42s var(--h-ease) backwards;
-  animation-delay: 0.14s;
+  animation: h-fade 0.38s var(--h-ease) backwards;
+  animation-delay: 0.08s;
 }
 
 .app.enter .meter i {
-  animation: h-grow 0.9s var(--h-ease) backwards;
-  animation-delay: 0.5s;
+  animation: h-grow 0.8s var(--h-ease) backwards;
+  animation-delay: 0.42s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -772,7 +998,16 @@
   .app.enter .tile,
   .app.enter .home-head,
   .app.enter .meter i,
+  .home-slot,
+  .tile-del,
+  .tile-pin,
   .pulse-dot::after {
     animation: none;
+  }
+
+  .tile,
+  .home-drop,
+  .home-ghost.far {
+    transition: none;
   }
 }
