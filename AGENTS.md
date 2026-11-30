@@ -1,6 +1,6 @@
 # AGENTS.md · Deskmate
 
-> 本项目由多个 AI（Claude、Codex 等）协作开发，这是所有 AI 代理的**唯一入口**，开工前必读。
+> 本项目由多个 AI（Claude、Codex、Gemini 等）协作开发，这是所有 AI 代理的**唯一入口**，开工前必读。
 > 这里只放每次都要知道的规则；规范全文在 [docs/rules/](docs/rules/INDEX.md)。
 
 ## 1. 这是什么
@@ -45,8 +45,9 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 **开工三步**：① 读本文件 → ② 读你要改的那个目录的 `AGENTS.md`（没有就往上找）→ ③ 按 [docs/rules/INDEX.md](docs/rules/INDEX.md) 的「什么时候必读」读对应那篇。
 动用户看得见的东西之前，先对一遍 product.md 的「用户明确定下的」。
 
-**两个工具的差别**：Claude 打开某目录下的文件时自动带上那里的 `AGENTS.md`，`.claude/rules/` 按文件类型命中才载；
-**Codex 只读「仓库根 → 当前目录」这一条链**，改哪个目录先 `cat <那个目录>/AGENTS.md`。
+**几个工具的差别**：Claude 打开某目录下的文件时自动带上那里的 `AGENTS.md`，`.claude/rules/` 按文件类型命中才载；
+**Codex、Gemini（Antigravity）只读「仓库根 → 当前目录」这一条链**，改哪个目录先 `cat <那个目录>/AGENTS.md`。
+**同时有别的 AI 在干活时**，各开 worktree、不改同一组文件；审别人的活只看不动（01-workflow §4）。
 
 **收工自检**：
 
@@ -55,7 +56,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 □ 改了界面：存截图看过（一深一浅两个主题）、量过帧、启动给用户了？
 □ 有新的产品决定：写进 product.md 了，带日期和原话？有新的技术决定：写成 ADR 了？
 □ 文档与代码不符的改了并告诉用户？README / INDEX 跟着改了？
-□ 一个提交一个主题？报告里写了没验证的部分和与旧决定的出入？
+□ 一次改了几样就拆成几个提交？做掉的待定项在 product.md 里改了？报告里写了没验证的部分？
 ```
 
 ## 4. 目录地图
