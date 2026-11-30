@@ -159,8 +159,13 @@
     const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")]
       .map((el) => ({ el, rect: el.getBoundingClientRect() }))
       .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
-    groups.forEach(({ el }, index) => {
-      el.toggleAttribute("data-menu", el.querySelector(".pane-menu") !== null);
+    groups.forEach(({ el, rect }, index) => {
+      const menu = el.querySelector(".pane-menu") !== null;
+      el.toggleAttribute("data-menu", menu);
+      // 贴着窗口上沿的那一排：它们的标签栏兼做标题栏，可以拖着挪窗口
+      el.toggleAttribute("data-top", rect.top < 12);
+      // 其中最靠左的那一组（菜单收起后就是它）要给红绿灯和菜单按钮让出位置
+      el.toggleAttribute("data-lead", !menu && rect.top < 12 && rect.left < 12);
       el.style.setProperty("--g", String(index));
     });
   }
@@ -309,15 +314,8 @@
   }
 
   function boot(first: ClientModel): void {
-    // 最上面一条标题栏：整条都能拖着挪窗口，红绿灯旁边是收起、展开菜单的按钮
-    root.innerHTML = `
-      <div class="app">
-        <header class="titlebar">
-          <button type="button" class="tb-btn" data-action="menu-toggle" title="显示或隐藏菜单" aria-label="显示或隐藏菜单">${iconByName("sidebar")}</button>
-          <span class="tb-title">Deskmate</span>
-        </header>
-        <div id="dock"></div>
-      </div>`;
+    // 没有单独的标题栏：贴着窗口上沿的那一排标签栏就是标题栏（见 markGroups 和 dock.css）
+    root.innerHTML = `<div class="app"><div id="dock"></div></div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
     applyTheme();
     const host = root.querySelector<HTMLElement>("#dock");
@@ -327,7 +325,7 @@
       theme: {
         name: "deskmate",
         className: "dockview-theme-deskmate",
-        gap: 8,
+        gap: 1,
         dndOverlayMounting: "absolute",
         dndPanelOverlay: "group",
       },
@@ -346,7 +344,19 @@
           },
         };
       },
-      // 每个分组标签栏的右端都留一个按钮位，只有菜单所在的那组显示：收起菜单
+      // 每个分组标签栏最前面留一个按钮位，只在菜单收起后、最靠左上的那一组显示：展开菜单
+      createPrefixHeaderActionComponent: () => {
+        const element = document.createElement("div");
+        element.className = "hpre";
+        return {
+          element,
+          init: () => {
+            element.innerHTML = `<button type="button" class="tb-btn" data-action="menu-toggle" title="显示菜单" aria-label="显示菜单">${iconByName("sidebar")}</button>`;
+          },
+          dispose: () => {},
+        };
+      },
+      // 每个分组标签栏的右端：拿出去置顶；只有一个面板的组再多一个关闭
       createRightHeaderActionComponent: () => {
         const element = document.createElement("div");
         element.className = "hact";

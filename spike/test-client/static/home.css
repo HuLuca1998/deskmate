@@ -587,8 +587,9 @@
 
 /* 先是各个分组依次出现，再是首页里的模块。
    用 backwards 而不是 both：播完之后不再压着 transform，悬停上浮才生效 */
+/* 面板是贴边排的，入场只淡入，不缩放 */
 .app.enter .dv-groupview {
-  animation: h-in 0.5s var(--h-pop) backwards;
+  animation: h-fade 0.4s var(--h-ease) backwards;
   animation-delay: calc(var(--g, 0) * 55ms);
 }
 

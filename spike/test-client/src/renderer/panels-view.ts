@@ -31,7 +31,9 @@ function menuPanel(
   const items = DOCK_PANELS.filter((p) => p.id !== "menu")
     .map(item)
     .join("");
+  // 最上面一条和别的面板的标签栏一样高：左边空给红绿灯，旁边是收起菜单的按钮
   return `
+    <div class="menu-top"><button type="button" class="tb-btn" data-action="menu-toggle" title="隐藏菜单" aria-label="隐藏菜单">${iconByName("sidebar")}</button></div>
     <div class="menu-list">${items}</div>
     <div class="menu-foot"><button type="button" class="menu-item" data-action="settings" title="设置">${iconByName("settings")}<span>设置</span></button></div>`;
 }

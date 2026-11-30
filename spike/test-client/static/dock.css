@@ -9,38 +9,26 @@
 /* 颜色全部来自主题：页面脚本把主题推出来的 --h-* 变量写在这个元素上（见 themes.ts） */
 .app {
   position: relative;
-  display: flex;
-  flex-direction: column;
   height: 100%;
   color: var(--h-text);
+  /* 面板之间只隔 1 像素，缝里透出来的就是这个底色，看上去是一条细线 */
   background: var(--h-bg);
   --h-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --h-pop: cubic-bezier(0.2, 0.9, 0.25, 1.06);
+  /* 标签栏的高度；贴着窗口上沿的那一排同时就是标题栏 */
+  --bar-h: 44px;
+  /* 这台机器的系统上红绿灯占到离窗口左边 78 左右，再留一点空 */
+  --lights: 86px;
 }
 
-/* 最上面一条标题栏（版式参照用户给的截图）：左边空出红绿灯的位置，
-   接着是收起、展开菜单的按钮和名字。整条都是窗口的拖动区，只有这一条是。 */
-.titlebar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  /* 这台机器的系统上红绿灯占到离窗口左边 78 左右 */
-  padding: 0 12px 0 86px;
+#dock {
+  height: 100%;
 }
 
-body.client .titlebar {
-  -webkit-app-region: drag;
-}
-
-body.client .titlebar button,
-body.client .app.modal .titlebar {
-  -webkit-app-region: no-drag;
-}
-
+/* 标题栏上的小按钮（收起、展开菜单） */
 .tb-btn {
   display: grid;
+  flex: none;
   place-items: center;
   width: 28px;
   height: 28px;
@@ -69,18 +57,6 @@ body.client .app.modal .titlebar {
   transform: scale(0.92);
 }
 
-.tb-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--h-muted);
-}
-
-#dock {
-  flex: 1;
-  min-height: 0;
-  margin: 0 8px 8px;
-}
-
 /* 窗口藏着的时候内容也藏着，露面后再入场 */
 .app.away #dock {
   opacity: 0;
@@ -92,7 +68,7 @@ body.client .app.modal .titlebar {
 .dockview-theme-deskmate {
   --dv-group-view-background-color: var(--h-panel);
   --dv-tabs-and-actions-container-background-color: transparent;
-  --dv-tabs-and-actions-container-height: 38px;
+  --dv-tabs-and-actions-container-height: var(--bar-h);
   --dv-tabs-and-actions-container-font-size: 12px;
   --dv-activegroup-visiblepanel-tab-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--h-text);
@@ -105,8 +81,8 @@ body.client .app.modal .titlebar {
   --dv-tab-divider-color: transparent;
   --dv-separator-border: transparent;
   --dv-paneview-header-border-color: transparent;
-  --dv-tab-border-radius: 0;
-  --dv-border-radius: var(--h-radius, 16px);
+  --dv-tab-border-radius: 8px;
+  --dv-border-radius: 0;
   --dv-tab-margin-block: 0;
   --dv-tab-margin-inline: 0;
   --dv-sash-color: transparent;
@@ -125,53 +101,78 @@ body.client .app.modal .titlebar {
   background: transparent !important;
 }
 
-/* 每个分组是一张圆角的面板 */
+/* 面板贴边排，不是一张张浮着的卡片：没有圆角，没有描边，靠 1 像素的缝分开 */
 .dockview-theme-deskmate .dv-groupview {
   overflow: hidden;
   border: 0 !important;
-  border-radius: var(--h-radius, 16px);
+  border-radius: 0;
   background: var(--h-panel);
-  box-shadow: var(--h-panel-edge);
 }
 
 .dockview-theme-deskmate .dv-tabs-and-actions-container {
-  padding: 0 5px;
+  padding: 0 8px;
   border: 0 !important;
   /* 标签栏和内容之间一条很淡的线 */
   box-shadow: inset 0 -1px 0 var(--h-line);
 }
 
-/* 菜单那一组不要标签栏：菜单紧接在标题栏下面，像一条侧栏 */
+/* 贴着窗口上沿的那一排标签栏兼做标题栏：空白处可以拖着挪窗口。
+   标签和按钮要能点、能拖着重排，排除在外。开着设置时整排都不拖，否则盖在上面的按钮点不到。 */
+body.client .dv-groupview[data-top] .dv-tabs-and-actions-container {
+  -webkit-app-region: drag;
+}
+
+body.client .dv-tab,
+body.client .dv-tabs-and-actions-container button,
+body.client .app.modal .dv-tabs-and-actions-container,
+body.client .app.modal .menu-top {
+  -webkit-app-region: no-drag !important;
+}
+
+/* 菜单那一组不要标签栏，也不铺面板的底色：它是通顶的一条侧栏，直接露出窗口的底 */
+.dockview-theme-deskmate .dv-groupview[data-menu] {
+  background: transparent;
+}
+
 .dv-groupview[data-menu] .dv-tabs-and-actions-container {
   display: none !important;
 }
 
-/* 页签和标签栏是一体的：不画成一颗颗圆角按钮，只是栏里的一段文字。
-   亮着的那个用一条贴着栏底的强调色短线标出来。 */
-.dockview-theme-deskmate .dv-tab {
-  margin: 0 !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  transition: color 0.16s ease;
+/* 标签栏最前面的按钮位：只在菜单收起后、最靠左上的那一组显示「显示菜单」，
+   这一组的标签同时往右让开红绿灯 */
+.hpre {
+  display: none;
+  align-items: center;
+  height: 100%;
+  padding-right: 6px;
 }
 
-.dockview-theme-deskmate .dv-tab:not(:only-child):hover {
+.app.menu-collapsed .dv-groupview[data-lead] .hpre {
+  display: flex;
+}
+
+.app.menu-collapsed .dv-groupview[data-lead] .dv-tabs-and-actions-container {
+  padding-left: var(--lights);
+}
+
+/* 页签：亮着的那个是一个带细边的圆角小块，别的只是文字（照用户给的参考图） */
+.dockview-theme-deskmate .dv-tab {
+  margin: 7px 2px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.dockview-theme-deskmate .dv-tab:hover {
   color: var(--h-text);
 }
 
-.dv-tab.dv-active-tab:not(:only-child) .dtab {
-  box-shadow: inset 0 -2px 0 var(--h-accent);
-}
-
-/* 不是当前操作的那一组，短线退成灰的 */
-.dv-inactive-group .dv-tab.dv-active-tab:not(:only-child) .dtab {
-  box-shadow: inset 0 -2px 0 var(--h-sub-hover);
-}
-
-.dockview-theme-deskmate .dv-tab:focus-within::after,
-.dockview-theme-deskmate .dv-tab:focus::after {
-  outline: 0 !important;
+.dockview-theme-deskmate .dv-tab.dv-active-tab {
+  background: var(--h-sub) !important;
+  box-shadow: inset 0 0 0 1px var(--h-line);
 }
 
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
@@ -209,20 +210,13 @@ body.client .app.modal .titlebar {
   height: 13px;
 }
 
-/* 组里只有一个面板时，那一格不是页签，只是这块面板的标题：不要底色，关闭挪到右端。
-   并列多个面板时才画成页签。（前身 acpp 的做法，用户用惯了。） */
-.dockview-theme-deskmate .dv-tab:only-child {
-  background: transparent !important;
-}
-
+/* 组里只有一个面板时，页签上的叉收起来，关闭由标签栏右端的按钮接手 */
 .dv-tab:only-child .dtab-close {
   display: none;
 }
 
 .dv-tab:only-child .dtab {
-  padding-left: 9px;
-  font-size: 13px;
-  font-weight: 600;
+  padding-right: 11px;
 }
 
 .hact-btn {
@@ -350,7 +344,7 @@ body.client .app.modal .titlebar {
 .pane-menu {
   display: flex;
   flex-direction: column;
-  padding: 8px 8px 10px;
+  padding: 0 8px 10px;
 }
 
 .menu-list {
@@ -426,6 +420,24 @@ body.client .app.modal .titlebar {
 .menu-item.active {
   color: var(--h-text);
   background: var(--h-sub-hover);
+}
+
+/* 菜单最上面一条：和别的面板的标签栏一样高，左边空给红绿灯，也能拖着挪窗口 */
+.menu-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--bar-h);
+  margin: 0 -8px 4px;
+  padding-left: var(--lights);
+}
+
+body.client .menu-top {
+  -webkit-app-region: drag;
+}
+
+body.client .menu-top button {
+  -webkit-app-region: no-drag;
 }
 
 /* 菜单收起、展开时内容跟着淡出淡入 */
