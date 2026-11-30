@@ -345,7 +345,7 @@ function createClient(): BrowserWindow {
     ...clientRect(display),
     show: false,
     titleBarStyle: "hidden",
-    trafficLightPosition: { x: 18, y: 20 },
+    trafficLightPosition: { x: 18, y: 15 },
     // 客户端不用玻璃态（用户 2026-11-30 定）。底色先铺成深色，免得页面画出来之前闪一下白
     backgroundColor: resolveTheme(settings.theme, settings.custom).bg,
     webPreferences: { preload: PRELOAD, sandbox: false },
@@ -892,7 +892,7 @@ async function shellShots(dir: string): Promise<void> {
   await delay(700);
   await snap(client, path.join(dir, "menu-collapsed.png"));
   await client?.webContents.executeJavaScript(
-    `document.querySelector('.menu-expand')?.click()`,
+    `document.querySelector('[data-action="menu-toggle"]')?.click()`,
   );
   await delay(700);
   // 打开设置，截一张，再关上

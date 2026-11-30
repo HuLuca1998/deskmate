@@ -9,30 +9,76 @@
 /* 颜色全部来自主题：页面脚本把主题推出来的 --h-* 变量写在这个元素上（见 themes.ts） */
 .app {
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  padding: 8px;
   color: var(--h-text);
   background: var(--h-bg);
   --h-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --h-pop: cubic-bezier(0.2, 0.9, 0.25, 1.06);
 }
 
-#dock {
-  height: 100%;
+/* 最上面一条标题栏（版式参照用户给的截图）：左边空出红绿灯的位置，
+   接着是收起、展开菜单的按钮和名字。整条都是窗口的拖动区，只有这一条是。 */
+.titlebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  /* 这台机器的系统上红绿灯占到离窗口左边 78 左右 */
+  padding: 0 12px 0 86px;
 }
 
-/* 面板上方到窗口边还有 8 的留白。这一条不属于任何标签栏，单独做成拖动区，
-   不然鼠标按在窗口最顶上拖不动，只有再往下一点的标签栏才拖得动 */
-.drag-top {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 8px;
-}
-
-body.client .drag-top {
+body.client .titlebar {
   -webkit-app-region: drag;
+}
+
+body.client .titlebar button,
+body.client .app.modal .titlebar {
+  -webkit-app-region: no-drag;
+}
+
+.tb-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--h-muted);
+  background: transparent;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s var(--h-ease);
+}
+
+.tb-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tb-btn:hover {
+  color: var(--h-text);
+  background: var(--h-sub);
+}
+
+.tb-btn:active {
+  transform: scale(0.92);
+}
+
+.tb-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--h-muted);
+}
+
+#dock {
+  flex: 1;
+  min-height: 0;
+  margin: 0 8px 8px;
 }
 
 /* 窗口藏着的时候内容也藏着，露面后再入场 */
@@ -40,10 +86,6 @@ body.client .drag-top {
   opacity: 0;
 }
 
-/* 舞台里的假窗口：只有底色 */
-.app.fake {
-  padding: 0;
-}
 
 /* ---------- dockview 的皮肤 ---------- */
 
@@ -99,9 +141,9 @@ body.client .drag-top {
   box-shadow: inset 0 -1px 0 var(--h-line);
 }
 
-/* 贴着窗口左上角的那一组，给红绿灯让出位置 */
-.dockview-theme-deskmate .dv-groupview[data-lead] .dv-tabs-and-actions-container {
-  padding-left: var(--lead-pad, 80px);
+/* 菜单那一组不要标签栏：菜单紧接在标题栏下面，像一条侧栏 */
+.dv-groupview[data-menu] .dv-tabs-and-actions-container {
+  display: none !important;
 }
 
 /* 页签和标签栏是一体的：不画成一颗颗圆角按钮，只是栏里的一段文字。
@@ -132,17 +174,6 @@ body.client .drag-top {
   outline: 0 !important;
 }
 
-/* 标签栏兼做窗口的拖动区；标签本身和按钮要能点、能拖着重排，排除在外。
-   只给真窗口，舞台里没有 dockview。 */
-body.client .dv-tabs-and-actions-container {
-  -webkit-app-region: drag;
-}
-
-body.client .dv-tab,
-body.client .dv-tabs-and-actions-container button {
-  -webkit-app-region: no-drag;
-}
-
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
 .dockview-theme-deskmate .dv-sash {
   transition: background-color 0.18s ease 0.12s;
@@ -160,9 +191,7 @@ body.client .dv-tabs-and-actions-container button {
   padding-right: 2px;
 }
 
-.hact-menu,
-.hact-close,
-.dv-groupview[data-menu] .hact-float {
+.hact-close {
   display: none !important;
 }
 
@@ -171,8 +200,7 @@ body.client .dv-tabs-and-actions-container button {
   height: 14px;
 }
 
-.dv-groupview[data-menu] .hact-menu,
-.dv-groupview:not([data-menu]) .dv-tabs-and-actions-container:has(.dv-tab:only-child) .hact-close {
+.dv-tabs-and-actions-container:has(.dv-tab:only-child) .hact-close {
   display: grid !important;
 }
 
@@ -225,41 +253,6 @@ body.client .dv-tabs-and-actions-container button {
 
 .hact-btn:active {
   transform: scale(0.9);
-}
-
-/* 菜单的标签只是个拖动把手，不画成页签的样子；鼠标到标签栏上才显出来 */
-.dockview-theme-deskmate .dv-tab:has(.dtab-grip) {
-  background: transparent !important;
-}
-
-.dtab-grip {
-  padding: 0 4px;
-  color: var(--h-muted);
-  cursor: grab;
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-
-.dtab-grip svg {
-  width: 16px;
-  height: 16px;
-  opacity: 1;
-}
-
-.dv-tabs-and-actions-container:hover .dtab-grip {
-  opacity: 0.8;
-}
-
-/* 菜单那一组只有一个把手，用不着「还有几个页签没显示」的那个小角标 */
-.dv-groupview[data-menu] .dv-tabs-overflow-dropdown-default,
-.dv-groupview[data-menu] .dv-tabs-overflow-dropdown-root {
-  display: none !important;
-}
-
-/* 菜单收起后只剩一条图标：标签栏里只留红绿灯 */
-.app.menu-collapsed .dv-groupview[data-menu] .hact-menu,
-.app.menu-collapsed .dv-groupview[data-menu] .dv-tab {
-  display: none;
 }
 
 /* 标签：图标、名字、关闭的叉 */
@@ -435,56 +428,13 @@ body.client .dv-tabs-and-actions-container button {
   background: var(--h-sub-hover);
 }
 
-/* 收起时最上面的「展开」 */
-.menu-expand {
-  display: none;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 34px;
-  margin-bottom: 6px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  color: var(--h-muted);
-  background: transparent;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.menu-expand svg {
-  width: 16px;
-  height: 16px;
-}
-
-.menu-expand:hover {
-  color: var(--h-text);
-  background: var(--h-sub);
-}
-
-.app.menu-collapsed .menu-expand {
-  display: grid;
+/* 菜单收起、展开时内容跟着淡出淡入 */
+.pane-menu {
+  transition: opacity 0.16s ease;
 }
 
 .app.menu-collapsed .pane-menu {
-  align-items: center;
-  padding: 8px 0 10px;
-}
-
-.app.menu-collapsed .menu-list {
-  align-items: center;
-}
-
-.app.menu-collapsed .menu-item {
-  justify-content: center;
-  width: 44px;
-  padding: 0;
-}
-
-.app.menu-collapsed .menu-item span,
-.app.menu-collapsed .menu-item i {
-  display: none;
+  opacity: 0;
 }
 
 /* 菜单左下角只有一个「设置」，样子和上面的菜单项一样 */
@@ -493,10 +443,6 @@ body.client .dv-tabs-and-actions-container button {
   flex: none;
   flex-direction: column;
   padding-top: 8px;
-}
-
-.app.menu-collapsed .menu-foot {
-  align-items: center;
 }
 
 .seg {
@@ -566,11 +512,6 @@ body.client .dv-tabs-and-actions-container button {
   place-items: center;
   background: rgb(0 0 0 / 0.5);
   animation: set-fade 0.18s ease-out;
-}
-
-/* 开着设置时，底下的标签栏不再当窗口的拖动区，否则盖在它上面的按钮点不到 */
-body.client .app.modal .dv-tabs-and-actions-container {
-  -webkit-app-region: no-drag;
 }
 
 .set-dialog {

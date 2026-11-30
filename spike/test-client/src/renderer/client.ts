@@ -43,16 +43,8 @@
   let scene = 0;
   let saveTimer: number | undefined;
   let enterTimer: number | undefined;
-  /**
-   * 窗口左上角红绿灯的右边缘离窗口左边多远。这台机器的系统（macOS 27）上
-   * 红绿灯比老系统的大，实测占到 78 左右；再留一点空。
-   */
-  const LIGHTS_END = 88;
-  /**
-   * 菜单收成只剩图标的一条时的宽度：要把红绿灯整个装在这一条里，
-   * 不能让它们骑到旁边的面板上（窗口边到面板有 8 的留白，所以是 88 - 8）。
-   */
-  const MENU_RAIL = 80;
+  /** 菜单展开时最窄能拖到多窄 */
+  const MENU_MIN = 150;
   const MENU_KEY = "deskmate-test-menu-collapsed";
   let menuCollapsed = false;
   /** 菜单展开时的宽度，收起前记下来，展开时回到这个宽度 */
@@ -161,21 +153,13 @@
 
   /**
    * 每次版面变动后给各个分组做记号：
-   * 贴着窗口左上角的那组要给红绿灯让出位置；--g 是入场的先后顺序（从左到右、从上到下）。
+   * 哪一组装着菜单；--g 是入场的先后顺序（从左到右、从上到下）。
    */
   function markGroups(): void {
     const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")]
       .map((el) => ({ el, rect: el.getBoundingClientRect() }))
       .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
-    groups.forEach(({ el, rect }, index) => {
-      // 顶上一排里，左边缘落在红绿灯底下的分组，标签都往右让开红绿灯
-      const lead = rect.top < 30 && rect.left < LIGHTS_END;
-      el.toggleAttribute("data-lead", lead);
-      if (lead) {
-        el.style.setProperty("--lead-pad", `${LIGHTS_END - rect.left}px`);
-      } else {
-        el.style.removeProperty("--lead-pad");
-      }
+    groups.forEach(({ el }, index) => {
       el.toggleAttribute("data-menu", el.querySelector(".pane-menu") !== null);
       el.style.setProperty("--g", String(index));
     });
@@ -215,24 +199,40 @@
   }
 
   /**
-   * 收起、展开菜单。宽度是版面属性，没法只用 transform 来做，
-   * 所以逐帧改分栏的宽度，并把每一帧的耗时量出来（控制台的 FRAMES menu 那一行）。
+   * 收起、展开菜单（标题栏上红绿灯旁边那个按钮）。收起是整个收掉，不留一条图标——
+   * 参照用户给的截图。宽度是版面属性，没法只用 transform 来做，所以逐帧改分栏的宽度，
+   * 并把每一帧的耗时量出来（控制台的 FRAMES menu 那一行）。
    */
   function toggleMenu(animate = true): void {
     const panel = dock?.getPanel("menu");
     if (!panel || !app || menuAnimating) return;
-    const from = panel.api.width;
-    if (!menuCollapsed) menuWidth = Math.max(from, 150);
-    menuCollapsed = !menuCollapsed;
-    const to = menuCollapsed ? MENU_RAIL : menuWidth;
+    const group = panel.group.api;
+    const collapsing = !menuCollapsed;
+    if (collapsing) menuWidth = Math.max(panel.api.width, MENU_MIN);
+    menuCollapsed = collapsing;
     app.classList.toggle("menu-collapsed", menuCollapsed);
     localStorage.setItem(MENU_KEY, menuCollapsed ? "1" : "");
-    fillPane("menu");
+    const from = collapsing ? panel.api.width : 1;
+    const to = collapsing ? 1 : menuWidth;
+    // 动画期间允许它窄到没有；展开完再恢复最小宽度
+    group.setConstraints({ minimumWidth: 0 });
+    const finish = () => {
+      if (collapsing) {
+        group.setVisible(false);
+        return;
+      }
+      panel.api.setSize({ width: menuWidth });
+      group.setConstraints({ minimumWidth: MENU_MIN });
+    };
+    if (!collapsing) {
+      group.setVisible(true);
+      panel.api.setSize({ width: from });
+    }
     if (!animate) {
-      panel.api.setSize({ width: to });
+      finish();
       return;
     }
-    const duration = 280;
+    const duration = 260;
     const start = performance.now();
     const deltas: number[] = [];
     let last = start;
@@ -249,6 +249,7 @@
         return;
       }
       menuAnimating = false;
+      finish();
       const sorted = [...deltas].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
       window.spike.stats({
@@ -308,8 +309,15 @@
   }
 
   function boot(first: ClientModel): void {
-    // drag-top：窗口最顶上那一条留白，也要能拖着挪窗口
-    root.innerHTML = `<div class="app"><div class="drag-top"></div><div id="dock"></div></div>`;
+    // 最上面一条标题栏：整条都能拖着挪窗口，红绿灯旁边是收起、展开菜单的按钮
+    root.innerHTML = `
+      <div class="app">
+        <header class="titlebar">
+          <button type="button" class="tb-btn" data-action="menu-toggle" title="显示或隐藏菜单" aria-label="显示或隐藏菜单">${iconByName("sidebar")}</button>
+          <span class="tb-title">Deskmate</span>
+        </header>
+        <div id="dock"></div>
+      </div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
     applyTheme();
     const host = root.querySelector<HTMLElement>("#dock");
@@ -348,7 +356,7 @@
             // 两个按钮都先放上，谁显示由样式按分组的情况来定：
             // 菜单所在的组显示「收起菜单」；只有一个面板的组显示「关闭」
             const float = `<button type="button" class="hact-btn hact-float" title="拿出来，置顶在桌面" aria-label="拿出来，置顶在桌面">${iconByName("pin")}</button>`;
-            element.innerHTML = `${float}<button type="button" class="hact-btn hact-menu" data-action="menu-toggle" title="收起菜单" aria-label="收起菜单">${iconByName("sidebar")}</button><button type="button" class="hact-btn hact-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
+            element.innerHTML = `${float}<button type="button" class="hact-btn hact-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
             // 把这一组当前亮着的面板拿出去置顶；它在客户端里的位置先空出来
             element
               .querySelector(".hact-float")
@@ -414,11 +422,12 @@
     if (!restored) defaultDock(api);
     api.getPanel(first.page)?.api.setActive();
     if (first.page === "settings") openSettings();
-    // 菜单可以收到只剩一条图标那么窄
-    api.getPanel("menu")?.group.api.setConstraints({ minimumWidth: MENU_RAIL });
-    if (!first.scripted && localStorage.getItem(MENU_KEY) === "1") {
-      toggleMenu(false);
-    }
+    const menuGroup = api.getPanel("menu")?.group.api;
+    menuGroup?.setConstraints({ minimumWidth: MENU_MIN });
+    // 上次收起了菜单：这次打开时也收着。存下来的版面里它可能已经是藏着的，所以直接按标记来摆
+    menuCollapsed = !first.scripted && localStorage.getItem(MENU_KEY) === "1";
+    app.classList.toggle("menu-collapsed", menuCollapsed);
+    menuGroup?.setVisible(!menuCollapsed);
 
     const changed = () => {
       requestAnimationFrame(markGroups);
@@ -814,11 +823,13 @@
       return;
     }
     if (name === "reset-dock") {
-      if (menuCollapsed) toggleMenu(false);
       if (dock) defaultDock(dock);
+      menuCollapsed = false;
+      app?.classList.remove("menu-collapsed");
+      localStorage.setItem(MENU_KEY, "");
       dock
         ?.getPanel("menu")
-        ?.group.api.setConstraints({ minimumWidth: MENU_RAIL });
+        ?.group.api.setConstraints({ minimumWidth: MENU_MIN });
       playEnter();
       return;
     }

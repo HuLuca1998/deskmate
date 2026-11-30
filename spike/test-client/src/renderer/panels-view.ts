@@ -32,7 +32,6 @@ function menuPanel(
     .map(item)
     .join("");
   return `
-    <button type="button" class="menu-expand" data-action="menu-toggle" title="展开菜单" aria-label="展开菜单">${iconByName("sidebar")}</button>
     <div class="menu-list">${items}</div>
     <div class="menu-foot"><button type="button" class="menu-item" data-action="settings" title="设置">${iconByName("settings")}<span>设置</span></button></div>`;
 }
