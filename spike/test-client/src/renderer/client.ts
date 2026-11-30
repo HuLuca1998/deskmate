@@ -76,10 +76,35 @@
   let settingsLayer: HTMLElement | undefined;
   let settingsTab = "general";
 
-  /** 设置开着的时候按数据重画一遍 */
-  function renderSettings(): void {
+  /**
+   * 设置开着的时候按数据重画。对话框本身只在打开时建一次，之后只换右边的内容、
+   * 改左边哪一项亮着——整个重建的话，对话框的入场动画每次都会重播，看着就是在抖。
+   */
+  function renderSettings(tabChanged = false): void {
     if (!settingsLayer || !model) return;
-    settingsLayer.innerHTML = settingsDialog(model, settingsTab);
+    const html = settingsDialog(model, settingsTab);
+    const body = settingsLayer.querySelector<HTMLElement>(".set-body");
+    if (!body) {
+      settingsLayer.innerHTML = html;
+      return;
+    }
+    const fresh = document.createElement("div");
+    fresh.innerHTML = html;
+    body.innerHTML = fresh.querySelector(".set-body")?.innerHTML ?? "";
+    for (const item of settingsLayer.querySelectorAll<HTMLElement>(
+      "[data-set-tab]",
+    )) {
+      item.classList.toggle("active", item.dataset.setTab === settingsTab);
+    }
+    if (!tabChanged) return;
+    // 换了一页：回到顶上，清掉上一页的搜索，内容淡入（只动透明度，不动位置）
+    body.scrollTop = 0;
+    const search = settingsLayer.querySelector<HTMLInputElement>("#set-search");
+    if (search) search.value = "";
+    body.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 140,
+      easing: "ease-out",
+    });
   }
 
   function openSettings(): void {
@@ -664,8 +689,10 @@
     }
     const setTab = event.target.closest<HTMLElement>("[data-set-tab]");
     if (setTab) {
-      settingsTab = setTab.dataset.setTab ?? "general";
-      renderSettings();
+      const next = setTab.dataset.setTab ?? "general";
+      if (next === settingsTab) return;
+      settingsTab = next;
+      renderSettings(true);
       return;
     }
     const opener = event.target.closest<HTMLElement>("[data-open]");
