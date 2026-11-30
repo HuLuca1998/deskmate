@@ -16,41 +16,25 @@ const DOCK_PANELS: DockPanelMeta[] = [
   { id: "chat", title: "会话", icon: "chat" },
   { id: "tasks", title: "任务", icon: "issue" },
   { id: "layout", title: "布局", icon: "grid" },
-  { id: "look", title: "外观", icon: "look" },
 ];
 
-/** 菜单面板：点一项就打开（或切到）那个面板；底下是外观版本和窗口动作 */
+/** 菜单面板：点一项就打开（或切到）那个面板；左下角是「设置」 */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
 function menuPanel(
-  model: ClientModel,
   open: ReadonlySet<string>,
   active: string | undefined,
 ): string {
-  const style = model.settings.homeStyle;
+  const item = (p: DockPanelMeta) => {
+    const cls = `${open.has(p.id) ? " open" : ""}${active === p.id ? " active" : ""}`;
+    return `<button type="button" class="menu-item${cls}" data-open="${p.id}" title="${p.title}">${iconByName(p.icon)}<span>${p.title}</span><i></i></button>`;
+  };
   const items = DOCK_PANELS.filter((p) => p.id !== "menu")
-    .map((p) => {
-      const cls = `${open.has(p.id) ? " open" : ""}${active === p.id ? " active" : ""}`;
-      return `<button type="button" class="menu-item${cls}" data-open="${p.id}" title="${p.title}">${iconByName(p.icon)}<span>${p.title}</span><i></i></button>`;
-    })
+    .map(item)
     .join("");
-  const pick = (id: HomeStyle, name: string, label: string) =>
-    `<button type="button" class="${style === id ? "selected" : ""}" data-style-pick="${id}" title="${label}" aria-label="${label}" aria-pressed="${style === id}">${iconByName(name)}</button>`;
-  const pin = model.pinned ? " active" : "";
   return `
     <button type="button" class="menu-expand" data-action="menu-toggle" title="展开菜单" aria-label="展开菜单">${iconByName("sidebar")}</button>
     <div class="menu-list">${items}</div>
-    <div class="menu-foot">
-      <div class="seg" role="group" aria-label="外观">
-        ${pick("dark", "moon", "深色")}
-        ${pick("light", "awake", "浅色")}
-      </div>
-      <div class="menu-acts">
-        <span class="pin-wrap${pin}">${iconButton("pin", model.pinned ? "取消固定，小岛恢复悬停才展开" : "固定展开小岛", "pin")}</span>
-        ${iconButton("reset", "恢复默认版面", "reset-dock")}
-        ${iconButton("collapse", "收回灵动岛", "collapse")}
-        ${iconButton("power", "退出测试", "quit")}
-      </div>
-    </div>`;
+    <div class="menu-foot"><button type="button" class="menu-item" data-action="settings" title="设置">${iconByName("settings")}<span>设置</span></button></div>`;
 }
 
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用

@@ -46,6 +46,10 @@ const ICON_PATHS = {
     '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9 5v14"/>',
   /** 拖动把手：六个点 */
   grip: '<path d="M9 6.5h.01M15 6.5h.01M9 12h.01M15 12h.01M9 17.5h.01M15 17.5h.01"/>',
+  /** 设置：三条滑杆 */
+  settings:
+    '<path d="M4.5 7h8M16.5 7h3M4.5 12h3M11.5 12h8M4.5 17h9M17.5 17h2"/><circle cx="14.5" cy="7" r="2"/><circle cx="9.5" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/>',
   pr: '<circle cx="6.5" cy="6" r="2.2"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M6.5 8.2v7.6M17.5 15.8V10a3 3 0 0 0-3-3h-2"/><path d="M13.7 4.8 11.5 7l2.2 2.2"/>',
 } as const;
 

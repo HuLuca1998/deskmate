@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseHex } from "./grid";
+import {
+  CUSTOM_ID,
+  customTheme,
+  DEFAULT_CUSTOM,
+  isThemeId,
+  mix,
+  patchCustom,
+  resolveTheme,
+  THEMES,
+  themeVars,
+} from "./themes";
+
+test("内置主题不少于五个，名字和编号都不重复", () => {
+  assert.ok(THEMES.length >= 5);
+  assert.equal(new Set(THEMES.map((t) => t.id)).size, THEMES.length);
+  assert.equal(new Set(THEMES.map((t) => t.name)).size, THEMES.length);
+});
+
+test("每个主题的颜色都是合法的十六进制色", () => {
+  for (const theme of THEMES) {
+    for (const key of [
+      "bg",
+      "panel",
+      "tile",
+      "text",
+      "muted",
+      "accent",
+      "ok",
+      "warn",
+    ] as const) {
+      assert.ok(parseHex(theme[key]), `${theme.id}.${key}`);
+    }
+  }
+});
+
+test("每个主题推出来的样式变量是同一套", () => {
+  const keys = Object.keys(themeVars(THEMES[0] as (typeof THEMES)[number]));
+  for (const theme of [...THEMES, customTheme(DEFAULT_CUSTOM)]) {
+    assert.deepEqual(Object.keys(themeVars(theme)), keys);
+  }
+});
+
+test("认得内置主题和自定义，不认别的", () => {
+  assert.ok(isThemeId("vscode"));
+  assert.ok(isThemeId(CUSTOM_ID));
+  assert.ok(!isThemeId("nope"));
+  assert.ok(!isThemeId(3));
+});
+
+test("找不到的主题退回第一个；自定义用用户调的颜色", () => {
+  assert.equal(resolveTheme("nope", DEFAULT_CUSTOM).id, THEMES[0]?.id);
+  const custom = resolveTheme(CUSTOM_ID, {
+    ...DEFAULT_CUSTOM,
+    accent: "#ff0000",
+  });
+  assert.equal(custom.accent, "#ff0000");
+});
+
+test("自定义主题只收检查过的值", () => {
+  const next = patchCustom(DEFAULT_CUSTOM, {
+    scheme: "light",
+    bg: "#ABCDEF",
+    panel: "red",
+    accent: 5,
+    radius: 99,
+  });
+  assert.equal(next.scheme, "light");
+  assert.equal(next.bg, "#abcdef");
+  assert.equal(next.panel, DEFAULT_CUSTOM.panel);
+  assert.equal(next.accent, DEFAULT_CUSTOM.accent);
+  assert.equal(next.radius, 22);
+  assert.deepEqual(patchCustom(DEFAULT_CUSTOM, "x"), DEFAULT_CUSTOM);
+});
+
+test("强调色亮的时候，压在上面的字用深色", () => {
+  const light = themeVars(
+    resolveTheme(CUSTOM_ID, { ...DEFAULT_CUSTOM, accent: "#ffee88" }),
+  );
+  const dark = themeVars(
+    resolveTheme(CUSTOM_ID, { ...DEFAULT_CUSTOM, accent: "#2233aa" }),
+  );
+  assert.equal(light["--h-accent-ink"], "#0d0f1a");
+  assert.equal(dark["--h-accent-ink"], "#ffffff");
+});
+
+test("混色：一半黑一半白是中灰", () => {
+  assert.equal(mix("#000000", "#ffffff", 0.5), "#808080");
+  assert.equal(mix("#123456", "#ffffff", 0), "#123456");
+});

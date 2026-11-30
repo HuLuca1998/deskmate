@@ -27,7 +27,6 @@ import {
 } from "./grid";
 import type {
   ClientModel,
-  HomeStyle,
   IslandLayout,
   Material,
   Morph,
@@ -46,6 +45,14 @@ import {
   type Tier,
   type TierId,
 } from "./sizes";
+import {
+  CUSTOM_ID,
+  DEFAULT_CUSTOM,
+  isThemeId,
+  patchCustom,
+  resolveTheme,
+  THEMES,
+} from "./themes";
 
 /**
  * 三个窗口：
@@ -88,10 +95,10 @@ const settings: Settings = {
   alpha: 0.7,
   material: "web",
   background: null,
-  homeStyle: "dark",
+  theme: "midnight",
+  custom: { ...DEFAULT_CUSTOM },
 };
 const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
-const HOME_STYLES: HomeStyle[] = ["dark", "light"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
 let glass: typeof GlassNative | undefined;
 let glassNote = "";
@@ -176,8 +183,9 @@ function patchSettings(patch: Record<string, unknown>): void {
   if (typeof patch.alpha === "number") {
     settings.alpha = clampAlpha(patch.alpha);
   }
-  if (HOME_STYLES.includes(patch.homeStyle as HomeStyle)) {
-    settings.homeStyle = patch.homeStyle as HomeStyle;
+  if (isThemeId(patch.theme)) settings.theme = patch.theme;
+  if (patch.custom !== undefined) {
+    settings.custom = patchCustom(settings.custom, patch.custom);
   }
 }
 
@@ -339,7 +347,7 @@ function createClient(): BrowserWindow {
     titleBarStyle: "hidden",
     trafficLightPosition: { x: 18, y: 20 },
     // 客户端不用玻璃态（用户 2026-11-30 定）。底色先铺成深色，免得页面画出来之前闪一下白
-    backgroundColor: "#0c0d10",
+    backgroundColor: resolveTheme(settings.theme, settings.custom).bg,
     webPreferences: { preload: PRELOAD, sandbox: false },
   });
   win.on("close", (event) => {
@@ -365,7 +373,6 @@ const FLOAT_SIZES: Record<string, Size> = {
   chat: { width: 380, height: 540 },
   tasks: { width: 360, height: 380 },
   layout: { width: 860, height: 600 },
-  look: { width: 860, height: 640 },
 };
 
 /**
@@ -392,7 +399,7 @@ function floatPanel(id: string): BrowserWindow | undefined {
     frame: false,
     alwaysOnTop: true,
     fullscreenable: false,
-    backgroundColor: "#0c0d10",
+    backgroundColor: resolveTheme(settings.theme, settings.custom).bg,
     webPreferences: { preload: PRELOAD, sandbox: false },
   });
   win.setAlwaysOnTop(true, "floating");
@@ -566,7 +573,9 @@ function wireIpc(): void {
   });
   ipcMain.on("ui:page", (_event, next: unknown) => {
     touch();
-    if (next === "home" || next === "layout" || next === "look") page = next;
+    if (next === "home" || next === "layout" || next === "settings") {
+      page = next;
+    }
   });
   ipcMain.on("panel:float", (_event, id: unknown) => {
     touch();
@@ -841,34 +850,39 @@ async function e2e(): Promise<void> {
 }
 
 /**
+ * 把一个窗口自己的画面存成图片。不截屏幕：窗口被别的程序挡住时照样截得到，
+ * 也不会把用户屏幕上别的东西截进来。
+ */
+async function snap(
+  win: BrowserWindow | undefined,
+  file: string,
+): Promise<void> {
+  if (!win || win.isDestroyed()) return;
+  const image = await win.webContents.capturePage();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, image.toPNG());
+}
+
+/**
  * --shots=<目录>：只截客户端外壳。三个版本各截一张首页、一张布局页，
  * 截的是窗口实际所在的位置，十几秒跑完，改了样式就用它自查。
  * 跑完客户端停在布局页、深色、开着的状态。
  */
 async function shellShots(dir: string): Promise<void> {
   page = "home";
-  settings.homeStyle = "dark";
+  settings.theme = "midnight";
   client?.webContents.reload();
   await delay(600);
   openClient();
   await delay(1500);
-  const bounds = client?.getBounds() ?? clientRect(display);
-  const region: Rect = {
-    x: bounds.x - 40,
-    y: bounds.y - 40,
-    width: bounds.width + 80,
-    height: bounds.height + 80,
-  };
-  for (const next of ["home", "layout"] as const) {
-    for (const style of HOME_STYLES) {
-      settings.homeStyle = style;
-      page = next;
-      client?.webContents.reload();
-      await delay(900);
-      await capture(path.join(dir, `${next}-${style}.png`), region);
-    }
+  // 每个主题截一张首页，再截一张自定义主题
+  for (const id of [...THEMES.map((t) => t.id), CUSTOM_ID]) {
+    settings.theme = id;
+    client?.webContents.reload();
+    await delay(900);
+    await snap(client, path.join(dir, `theme-${id}.png`));
   }
-  settings.homeStyle = "dark";
+  settings.theme = "midnight";
   page = "home";
   client?.webContents.reload();
   await delay(900);
@@ -876,25 +890,34 @@ async function shellShots(dir: string): Promise<void> {
   const toggle = `document.querySelector('[data-action="menu-toggle"]')?.click()`;
   await client?.webContents.executeJavaScript(toggle);
   await delay(700);
-  await capture(path.join(dir, "menu-collapsed.png"), region);
+  await snap(client, path.join(dir, "menu-collapsed.png"));
   await client?.webContents.executeJavaScript(
     `document.querySelector('.menu-expand')?.click()`,
   );
   await delay(700);
+  // 打开设置，截一张，再关上
+  await client?.webContents.executeJavaScript(
+    `document.querySelector('[data-action="settings"]')?.click()`,
+  );
+  await delay(600);
+  await snap(client, path.join(dir, "settings.png"));
+  await client?.webContents.executeJavaScript(
+    `document.querySelector('[data-set-tab="look"]')?.click()`,
+  );
+  await delay(300);
+  await snap(client, path.join(dir, "settings-look.png"));
+  await client?.webContents.executeJavaScript(
+    `document.querySelector('[data-action="settings-close"]')?.click()`,
+  );
+  await delay(300);
   // 把任务面板拿出来置顶，截一张，再放回去
   const float = floatPanel("tasks");
   await delay(1200);
   if (float) {
-    const b = float.getBounds();
     console.log(
       `FLOAT 自查 置顶=${float.isAlwaysOnTop()} 可见=${float.isVisible()}`,
     );
-    await capture(path.join(dir, "float-tasks.png"), {
-      x: b.x - 30,
-      y: b.y - 30,
-      width: b.width + 60,
-      height: b.height + 60,
-    });
+    await snap(float, path.join(dir, "float-tasks.png"));
     float.close();
     await delay(300);
   }

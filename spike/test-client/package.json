@@ -13,6 +13,6 @@
     "prestart": "npm --prefix ../glass-native run build",
     "start": "npm run build && electron .",
     "typecheck": "tsc -p . --noEmit",
-    "test": "npm run build && node --test dist/geometry.test.js dist/sizes.test.js dist/grid.test.js dist/modules.test.js"
+    "test": "npm run build && node --test dist/geometry.test.js dist/sizes.test.js dist/grid.test.js dist/modules.test.js dist/themes.test.js"
   }
 }

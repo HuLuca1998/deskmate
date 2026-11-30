@@ -8,6 +8,13 @@ import {
   removeModule,
 } from "./grid";
 import type { ClientModel, Page, Settings } from "./model";
+import {
+  CUSTOM_ID,
+  RADIUS_RANGE,
+  resolveTheme,
+  THEMES,
+  themeVars,
+} from "./themes";
 
 type MainToRenderer =
   | "island:layout"
@@ -45,6 +52,14 @@ const api = {
    * 所以把同一份纯函数直接给页面用——规则只有 grid.ts 这一处。
    */
   grid: { canPlace, firstFree, addModule, moveModule, removeModule, cellAt },
+  /** 主题：内置主题的表，和「由几样颜色推出全部样式变量」的函数 */
+  themes: {
+    list: THEMES,
+    customId: CUSTOM_ID,
+    radius: RADIUS_RANGE,
+    resolveTheme,
+    themeVars,
+  },
   // 通用
   stats: (stats: unknown) => ipcRenderer.send("frames:stats", stats),
   on: (channel: MainToRenderer, fn: (payload: unknown) => void) => {

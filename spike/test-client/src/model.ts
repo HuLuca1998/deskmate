@@ -2,6 +2,7 @@ import type { Rect } from "./geometry";
 import type { Placed } from "./grid";
 import type { CatalogEntry } from "./modules";
 import type { Size, Tier, TierId } from "./sizes";
+import type { CustomTheme } from "./themes";
 
 /**
  * 模块的材质：
@@ -12,14 +13,8 @@ import type { Size, Tier, TierId } from "./sizes";
  */
 export type Material = "web" | "regular" | "clear" | "blur";
 
-/** 客户端里的三页：模块首页，摆模块的「布局」，调观感的「外观」 */
-export type Page = "home" | "layout" | "look";
-
-/**
- * 客户端的外观。用户看过后定了客户端不用玻璃态，所以两种都是不透明的：
- * dark —— 深色，light —— 浅色
- */
-export type HomeStyle = "dark" | "light";
+/** 打开客户端时可以先亮出的面板：首页、摆模块的「布局」、「设置」 */
+export type Page = "home" | "layout" | "settings";
 
 /** 可以在测试客户端里现场调的几样 */
 export interface Settings {
@@ -33,8 +28,10 @@ export interface Settings {
   material: Material;
   /** 展开面板的背景：null 是透明，否则是 "#rrggbb" */
   background: string | null;
-  /** 客户端外壳用哪个版本 */
-  homeStyle: HomeStyle;
+  /** 客户端用哪个主题：内置主题的编号，或 "custom" */
+  theme: string;
+  /** 自定义主题里用户调的那几样 */
+  custom: CustomTheme;
 }
 
 export interface GridInfo {

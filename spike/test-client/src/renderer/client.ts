@@ -34,7 +34,7 @@
     "dockview-core"
   ] as DockviewCore;
   /** 用户摆好的版面存在这里，重启后还在 */
-  const DOCK_KEY = "deskmate-test-dock-v1";
+  const DOCK_KEY = "deskmate-test-dock-v2";
   let dock: DockviewApi | undefined;
   let app: HTMLElement | undefined;
   /** 每个面板装内容的那个元素 */
@@ -56,20 +56,64 @@
     if (!el || !model) return;
     if (id === "home") el.innerHTML = homePage(scene);
     else if (id === "layout") el.innerHTML = layoutPage(model);
-    else if (id === "look") el.innerHTML = lookPage(model);
     else if (id === "chat") el.innerHTML = chatPage();
     else if (id === "tasks") el.innerHTML = tasksPage();
     else if (id === "menu") {
       const open = new Set(dock?.panels.map((panel) => panel.id) ?? []);
-      el.innerHTML = menuPanel(model, open, dock?.activePanel?.id);
+      el.innerHTML = menuPanel(open, dock?.activePanel?.id);
     }
   }
 
   /** 数据变了：重画跟着数据走的那几个面板。首页、会话、任务是占位内容，不用动 */
   function render(): void {
     fillPane("layout");
-    fillPane("look");
     fillPane("menu");
+    renderSettings();
+  }
+
+  // ---------- 设置：盖在整个窗口上的一个对话框 ----------
+
+  let settingsLayer: HTMLElement | undefined;
+  let settingsTab = "general";
+
+  /** 设置开着的时候按数据重画一遍 */
+  function renderSettings(): void {
+    if (!settingsLayer || !model) return;
+    settingsLayer.innerHTML = settingsDialog(model, settingsTab);
+  }
+
+  function openSettings(): void {
+    if (!app || !model || settingsLayer) return;
+    const layer = document.createElement("div");
+    layer.className = "set-layer";
+    app.append(layer);
+    // 标签栏是窗口的拖动区，盖在它上面的东西点不到；开着设置时先把拖动区关掉
+    app.classList.add("modal");
+    settingsLayer = layer;
+    renderSettings();
+  }
+
+  function closeSettings(): void {
+    const layer = settingsLayer;
+    if (!layer) return;
+    settingsLayer = undefined;
+    app?.classList.remove("modal");
+    layer
+      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130 })
+      .finished.then(
+        () => layer.remove(),
+        () => layer.remove(),
+      );
+  }
+
+  /** 把当前主题的样式变量写到最外层元素上 */
+  function applyTheme(): void {
+    if (!app || !model) return;
+    const { resolveTheme, themeVars } = window.spike.themes;
+    const theme = resolveTheme(model.settings.theme, model.settings.custom);
+    for (const [name, value] of Object.entries(themeVars(theme))) {
+      app.style.setProperty(name, value);
+    }
   }
 
   /** 让面板和模块一块接一块地入场 */
@@ -121,15 +165,13 @@
       position: { referencePanel: "chat", direction: "below" },
       initialHeight: 250,
     });
-    for (const id of ["layout", "look"]) {
-      api.addPanel({
-        id,
-        component: id,
-        title: id === "layout" ? "布局" : "外观",
-        position: { referencePanel: "home", direction: "within" },
-        inactive: true,
-      });
-    }
+    api.addPanel({
+      id: "layout",
+      component: "layout",
+      title: "布局",
+      position: { referencePanel: "home", direction: "within" },
+      inactive: true,
+    });
   }
 
   /**
@@ -206,10 +248,10 @@
   const solo = new URLSearchParams(location.search).get("solo");
 
   /** 置顶小窗口：不用 dockview，只画一个面板，顶上一条可以拖着挪窗口的抬头 */
-  function bootSolo(first: ClientModel, id: string): void {
+  function bootSolo(id: string): void {
     const meta = DOCK_PANELS.find((p) => p.id === id);
     root.innerHTML = `
-      <div class="app solo enter" data-style="${first.settings.homeStyle}">
+      <div class="app solo enter">
         <header class="solo-head">
           ${iconByName(meta?.icon ?? "grid")}<span>${meta?.title ?? ""}</span>
           <i class="solo-pin" title="固定在所有窗口之上">${iconByName("pin")}</i>
@@ -218,6 +260,7 @@
         <div class="pane pane-${id}"></div>
       </div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
+    applyTheme();
     const pane = root.querySelector<HTMLElement>(".pane");
     if (!pane) return;
     panes.set(id, pane);
@@ -225,8 +268,9 @@
   }
 
   function boot(first: ClientModel): void {
-    root.innerHTML = `<div class="app" data-style="${first.settings.homeStyle}"><div id="dock"></div></div>`;
+    root.innerHTML = `<div class="app"><div id="dock"></div></div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
+    applyTheme();
     const host = root.querySelector<HTMLElement>("#dock");
     if (!app || !host) return;
 
@@ -328,6 +372,7 @@
     }
     if (!restored) defaultDock(api);
     api.getPanel(first.page)?.api.setActive();
+    if (first.page === "settings") openSettings();
     // 菜单可以收到只剩一条图标那么窄
     api.getPanel("menu")?.group.api.setConstraints({ minimumWidth: MENU_RAIL });
     if (!first.scripted && localStorage.getItem(MENU_KEY) === "1") {
@@ -401,7 +446,7 @@
     const first = model === undefined;
     model = next;
     if (first) {
-      if (solo) bootSolo(next, solo);
+      if (solo) bootSolo(solo);
       else boot(next);
       return;
     }
@@ -612,21 +657,46 @@
   root.addEventListener("click", (event) => {
     if (!model || !(event.target instanceof Element)) return;
 
+    // 点设置外面的暗处就关掉
+    if (event.target === settingsLayer) {
+      closeSettings();
+      return;
+    }
+    const setTab = event.target.closest<HTMLElement>("[data-set-tab]");
+    if (setTab) {
+      settingsTab = setTab.dataset.setTab ?? "general";
+      renderSettings();
+      return;
+    }
     const opener = event.target.closest<HTMLElement>("[data-open]");
     if (opener) {
       openPanel(opener.dataset.open ?? "");
       return;
     }
-    const pick = event.target.closest<HTMLElement>("[data-style-pick]");
-    if (pick) {
-      const id = pick.dataset.stylePick;
-      if (id !== "dark" && id !== "light") return;
-      if (id === model.settings.homeStyle) return;
-      model.settings.homeStyle = id;
-      if (app) app.dataset.style = id;
-      fillPane("menu");
-      playEnter();
-      window.spike.setSettings({ homeStyle: id });
+    const themePick = event.target.closest<HTMLElement>("[data-theme-pick]");
+    if (themePick) {
+      const id = themePick.dataset.themePick ?? "";
+      if (id === model.settings.theme) return;
+      model.settings.theme = id;
+      applyTheme();
+      renderSettings();
+      window.spike.setSettings({ theme: id });
+      return;
+    }
+    const ctScheme = event.target.closest<HTMLElement>("[data-ct-scheme]");
+    if (ctScheme) {
+      const scheme = ctScheme.dataset.ctScheme === "light" ? "light" : "dark";
+      model.settings.custom.scheme = scheme;
+      applyTheme();
+      renderSettings();
+      window.spike.setSettings({ custom: model.settings.custom });
+      return;
+    }
+    // 设置里占位的开关：只在页面上拨动
+    const demo = event.target.closest<HTMLElement>(".sw[data-demo]");
+    if (demo) {
+      const on = demo.classList.toggle("on");
+      demo.setAttribute("aria-checked", String(on));
       return;
     }
     // 首页上的开关：只在页面上亮灭，占位用，不接任何功能
@@ -680,6 +750,14 @@
       window.spike.resetLayout().then(accept);
       return;
     }
+    if (name === "settings") {
+      openSettings();
+      return;
+    }
+    if (name === "settings-close") {
+      closeSettings();
+      return;
+    }
     if (name === "dock-back") {
       if (solo) window.spike.dockPanel(solo);
       return;
@@ -728,6 +806,42 @@
   // 拖滑块、拖取色器时只改读数，不重画整页，免得控件丢焦点
   root.addEventListener("input", (event) => {
     if (!model || !(event.target instanceof HTMLInputElement)) return;
+    // 搜索只筛当前这一页：不重画，免得输入框丢焦点
+    if (event.target.id === "set-search") {
+      const query = event.target.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of root.querySelectorAll<HTMLElement>(
+        ".set-body .set-row",
+      )) {
+        const hit = (row.textContent ?? "").toLowerCase().includes(query);
+        row.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      const empty = root.querySelector<HTMLElement>(".set-empty");
+      if (empty) empty.hidden = shown > 0;
+      return;
+    }
+    // 自定义主题：拖着调的时候界面立刻跟着变，不重画设置，免得控件丢焦点
+    const ctKey = { "ct-accent": "accent", "ct-bg": "bg", "ct-panel": "panel" }[
+      event.target.id
+    ] as "accent" | "bg" | "panel" | undefined;
+    if (ctKey || event.target.id === "ct-radius") {
+      const custom = model.settings.custom;
+      if (ctKey) {
+        custom[ctKey] = event.target.value;
+        event.target.parentElement?.style.setProperty(
+          "background",
+          event.target.value,
+        );
+      } else {
+        custom.radius = Number(event.target.value);
+        const out = document.getElementById("ct-radius-out");
+        if (out) out.textContent = event.target.value;
+      }
+      applyTheme();
+      window.spike.setSettings({ custom });
+      return;
+    }
     if (event.target.id === "background") {
       model.settings.background = event.target.value;
       window.spike.setSettings({ background: event.target.value });
@@ -739,6 +853,10 @@
     const out = document.getElementById("alpha-out");
     if (out) out.textContent = `${percent}%`;
     window.spike.setSettings({ alpha: percent / 100 });
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSettings();
   });
 
   // 置顶的小窗口关掉了：把那个面板放回客户端里

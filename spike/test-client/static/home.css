@@ -85,7 +85,7 @@
   padding: 13px 14px;
   overflow: hidden;
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--h-tile-radius, 22px);
   font: inherit;
   text-align: left;
   color: var(--h-text);
