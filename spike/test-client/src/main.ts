@@ -104,6 +104,8 @@ let islandExpanded = false;
 /** 用户摆好的模块 */
 let layout: Placed[] = [];
 let page: Page = "home";
+/** 自测、截图、基准这类脚本在跑 */
+let scripted = false;
 /** 设置和布局存在这里，重启后还在。在用户数据目录里，不进仓库 */
 let stateFile = "";
 
@@ -212,6 +214,7 @@ function model(): ClientModel {
     layout,
     catalog: CATALOG,
     page,
+    scripted,
     pinned,
     info: infoLines,
   };
@@ -334,7 +337,7 @@ function createClient(): BrowserWindow {
     ...clientRect(display),
     show: false,
     titleBarStyle: "hidden",
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: { x: 18, y: 20 },
     // 整窗垫一层系统毛玻璃。哪一版让它透出来、透出多少，由页面的底色决定
     vibrancy: "under-window",
     visualEffectState: "active",
@@ -839,7 +842,7 @@ async function start(): Promise<void> {
     settings.alpha = 0.4;
   }
   // 自测和基准不读不写存盘，免得被上次手动试用留下的状态影响
-  const scripted =
+  scripted =
     argValue("selftest") !== undefined ||
     argValue("shots") !== undefined ||
     process.argv.includes("--bench");

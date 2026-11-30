@@ -28,19 +28,263 @@
     return value === "s" || value === "m" || value === "l";
   }
 
-  /** 上一次画的是哪一页、哪个版本。变了才播入场动画，第一次不播 */
-  let shown = "";
+  // ---------- 停靠布局：整个窗口就是一个 dockview，所有内容都是里面的面板 ----------
 
+  const dv = (window as unknown as Record<string, DockviewCore>)[
+    "dockview-core"
+  ] as DockviewCore;
+  /** 用户摆好的版面存在这里，重启后还在 */
+  const DOCK_KEY = "deskmate-test-dock-v1";
+  let dock: DockviewApi | undefined;
+  let app: HTMLElement | undefined;
+  /** 每个面板装内容的那个元素 */
+  const panes = new Map<string, HTMLElement>();
+  /** 首页现在是哪一种摆法（模拟 AI 换首页） */
+  let scene = 0;
+  let saveTimer: number | undefined;
+  let enterTimer: number | undefined;
+
+  function fillPane(id: string): void {
+    const el = panes.get(id);
+    if (!el || !model) return;
+    if (id === "home") el.innerHTML = homePage(scene);
+    else if (id === "layout") el.innerHTML = layoutPage(model);
+    else if (id === "look") el.innerHTML = lookPage(model);
+    else if (id === "chat") el.innerHTML = chatPage();
+    else if (id === "tasks") el.innerHTML = tasksPage();
+    else if (id === "menu") {
+      const open = new Set(dock?.panels.map((panel) => panel.id) ?? []);
+      el.innerHTML = menuPanel(model, open, dock?.activePanel?.id);
+    }
+  }
+
+  /** 数据变了：重画跟着数据走的那几个面板。首页、会话、任务是占位内容，不用动 */
   function render(): void {
-    if (!model) return;
-    const key = `${model.page}:${model.settings.homeStyle}`;
-    renderClient(root, model, shown !== "" && shown !== key);
-    shown = key;
+    fillPane("layout");
+    fillPane("look");
+    fillPane("menu");
+  }
+
+  /** 让面板和模块一块接一块地入场 */
+  function playEnter(): void {
+    if (!app) return;
+    app.classList.remove("enter");
+    void app.offsetWidth;
+    app.classList.add("enter");
+    window.clearTimeout(enterTimer);
+    enterTimer = window.setTimeout(() => app?.classList.remove("enter"), 1500);
+  }
+
+  /**
+   * 每次版面变动后给各个分组做记号：
+   * 贴着窗口左上角的那组要给红绿灯让出位置；--g 是入场的先后顺序（从左到右、从上到下）。
+   */
+  function markGroups(): void {
+    const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")]
+      .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+      .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
+    groups.forEach(({ el, rect }, index) => {
+      el.toggleAttribute("data-lead", rect.left < 60 && rect.top < 30);
+      el.style.setProperty("--g", String(index));
+    });
+  }
+
+  function defaultDock(api: DockviewApi): void {
+    api.clear();
+    api.addPanel({ id: "home", component: "home", title: "首页" });
+    api.addPanel({
+      id: "menu",
+      component: "menu",
+      title: "菜单",
+      position: { referencePanel: "home", direction: "left" },
+      initialWidth: 188,
+    });
+    api.addPanel({
+      id: "chat",
+      component: "chat",
+      title: "会话",
+      position: { referencePanel: "home", direction: "right" },
+      initialWidth: 330,
+    });
+    api.addPanel({
+      id: "tasks",
+      component: "tasks",
+      title: "任务",
+      position: { referencePanel: "chat", direction: "below" },
+      initialHeight: 300,
+    });
+    for (const id of ["layout", "look"]) {
+      api.addPanel({
+        id,
+        component: id,
+        title: id === "layout" ? "布局" : "外观",
+        position: { referencePanel: "home", direction: "within" },
+        inactive: true,
+      });
+    }
+  }
+
+  /** 打开一个面板；已经开着就切过去 */
+  function openPanel(id: string): void {
+    if (!dock) return;
+    const existing = dock.getPanel(id);
+    if (existing) {
+      existing.api.setActive();
+      return;
+    }
+    const meta = DOCK_PANELS.find((p) => p.id === id);
+    if (!meta) return;
+    // 放进现有的内容分组里，和别的面板叠成标签页；一个都不剩时就单独成组
+    const anchor = dock.panels.find((panel) => panel.id !== "menu");
+    dock.addPanel({
+      id,
+      component: id,
+      title: meta.title,
+      position: anchor
+        ? { referencePanel: anchor.id, direction: "within" }
+        : undefined,
+    });
+  }
+
+  function boot(first: ClientModel): void {
+    root.innerHTML = `<div class="app" data-style="${first.settings.homeStyle}"><div id="dock"></div></div>`;
+    app = root.querySelector<HTMLElement>(".app") ?? undefined;
+    const host = root.querySelector<HTMLElement>("#dock");
+    if (!app || !host) return;
+
+    const api = dv.createDockview(host, {
+      theme: {
+        name: "deskmate",
+        className: "dockview-theme-deskmate",
+        gap: 8,
+        dndOverlayMounting: "absolute",
+        dndPanelOverlay: "group",
+      },
+      defaultTabComponent: "tab",
+      createComponent: (options) => {
+        const element = document.createElement("div");
+        element.className = `pane pane-${options.name}`;
+        return {
+          element,
+          init: () => {
+            panes.set(options.id, element);
+            fillPane(options.id);
+          },
+          dispose: () => {
+            panes.delete(options.id);
+          },
+        };
+      },
+      // 标签：图标加名字，菜单之外的都带一个关闭的叉
+      createTabComponent: (options) => {
+        const element = document.createElement("div");
+        element.className = "dtab";
+        return {
+          element,
+          init: (params) => {
+            const meta = DOCK_PANELS.find((p) => p.id === options.id);
+            const close =
+              options.id === "menu"
+                ? ""
+                : `<button type="button" class="dtab-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
+            element.innerHTML = `${iconByName(meta?.icon ?? "grid")}<span>${escapeHtml(params.title)}</span>${close}`;
+            element
+              .querySelector(".dtab-close")
+              ?.addEventListener("click", (event) => {
+                event.stopPropagation();
+                params.api.close();
+              });
+          },
+        };
+      },
+    });
+    dock = api;
+
+    let restored = false;
+    if (!first.scripted) {
+      try {
+        const saved = localStorage.getItem(DOCK_KEY);
+        if (saved) {
+          api.fromJSON(JSON.parse(saved));
+          restored = api.panels.length > 0;
+        }
+      } catch {
+        restored = false;
+      }
+    }
+    if (!restored) defaultDock(api);
+    api.getPanel(first.page)?.api.setActive();
+
+    const changed = () => {
+      requestAnimationFrame(markGroups);
+      fillPane("menu");
+      if (first.scripted) return;
+      window.clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => {
+        localStorage.setItem(DOCK_KEY, JSON.stringify(api.toJSON()));
+      }, 300);
+    };
+    api.onDidLayoutChange(changed);
+    api.onDidActivePanelChange(() => fillPane("menu"));
+    window.addEventListener("resize", () => requestAnimationFrame(markGroups));
+    requestAnimationFrame(markGroups);
+    fillPane("menu");
+
+    // 窗口藏着的时候把内容藏起来；一露面，面板再一块接一块地入场。
+    // 这样从灵动岛长出来的空窗口和真窗口的第一帧是同一个样子。
+    const sync = () => {
+      if (document.visibilityState === "hidden") {
+        app?.classList.add("away");
+        return;
+      }
+      app?.classList.remove("away");
+      playEnter();
+    };
+    document.addEventListener("visibilitychange", sync);
+    if (document.visibilityState === "hidden") app.classList.add("away");
+  }
+
+  /**
+   * 换首页的摆法。每一块先记下原来的位置，换完之后从原位置滑到新位置——
+   * 只用 transform，不动尺寸。
+   */
+  function nextScene(): void {
+    const pane = panes.get("home");
+    if (!pane) return;
+    const before = new Map<string, DOMRect>();
+    for (const el of pane.querySelectorAll<HTMLElement>("[data-key]")) {
+      before.set(el.dataset.key ?? "", el.getBoundingClientRect());
+    }
+    scene += 1;
+    fillPane("home");
+    for (const el of pane.querySelectorAll<HTMLElement>("[data-key]")) {
+      const from = before.get(el.dataset.key ?? "");
+      if (!from) continue;
+      const to = el.getBoundingClientRect();
+      const dx = from.left - to.left;
+      const dy = from.top - to.top;
+      if (dx === 0 && dy === 0) continue;
+      el.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        { duration: 620, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.04)" },
+      );
+    }
+    pane
+      .querySelector(".home-head")
+      ?.animate([{ opacity: 0.2 }, { opacity: 1 }], {
+        duration: 420,
+        easing: "ease-out",
+      });
   }
 
   /** 主进程回来的才是准的：收下并重画 */
   function accept(next: ClientModel): void {
+    const first = model === undefined;
     model = next;
+    if (first) {
+      boot(next);
+      return;
+    }
     if (!drag) render();
   }
 
@@ -248,14 +492,9 @@
   root.addEventListener("click", (event) => {
     if (!model || !(event.target instanceof Element)) return;
 
-    const nav = event.target.closest<HTMLElement>(".nav-item");
-    if (nav) {
-      const page = nav.dataset.page;
-      if (page !== "home" && page !== "layout" && page !== "look") return;
-      if (page === model.page) return;
-      model.page = page;
-      window.spike.setPage(page);
-      render();
+    const opener = event.target.closest<HTMLElement>("[data-open]");
+    if (opener) {
+      openPanel(opener.dataset.open ?? "");
       return;
     }
     const pick = event.target.closest<HTMLElement>("[data-style-pick]");
@@ -264,8 +503,9 @@
       if (id !== "glass" && id !== "dark" && id !== "split") return;
       if (id === model.settings.homeStyle) return;
       model.settings.homeStyle = id;
-      render();
-      // 不等主进程回话再重画一遍，那样会把正在播的入场动画打断
+      if (app) app.dataset.style = id;
+      fillPane("menu");
+      playEnter();
       window.spike.setSettings({ homeStyle: id });
       return;
     }
@@ -318,6 +558,15 @@
     }
     if (name === "reset") {
       window.spike.resetLayout().then(accept);
+      return;
+    }
+    if (name === "scene") {
+      nextScene();
+      return;
+    }
+    if (name === "reset-dock") {
+      if (dock) defaultDock(dock);
+      playEnter();
       return;
     }
     if (name === "pin") {

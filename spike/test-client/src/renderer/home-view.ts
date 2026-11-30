@@ -13,9 +13,15 @@ interface Area {
   h: number;
 }
 
-/** 入场时一块接一块地出现，i 是出场顺序 */
-function tile(cls: string, area: Area, i: number, inner: string): string {
-  return `<section class="tile ${cls}" style="${gridArea(area)};--i:${i}">${inner}</section>`;
+/** 入场时一块接一块地出现，i 是出场顺序；key 用来在换场景时认出「同一块」 */
+function tile(
+  cls: string,
+  area: Area,
+  i: number,
+  inner: string,
+  key = cls,
+): string {
+  return `<section class="tile ${cls}" data-key="${key}" style="${gridArea(area)};--i:${i}">${inner}</section>`;
 }
 
 function tileHead(iconName: string, title: string, count = ""): string {
@@ -157,6 +163,7 @@ function pillTile(
     area,
     i,
     `${iconByName(iconName)}<b>${count}</b><small>${label}</small>`,
+    `pill-${iconName}`,
   );
 }
 
@@ -167,11 +174,73 @@ function toggleTile(
   label: string,
   on: boolean,
 ): string {
-  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" style="${gridArea(area)};--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
+  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" data-key="toggle-${iconName}" style="${gridArea(area)};--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client-view.ts 调用
-function homePage(): string {
+type Spot = [x: number, y: number];
+
+/**
+ * 首页的几种摆法。正式的设想是 AI 根据主人当下在做什么，自己决定首页放哪些模块、
+ * 怎么摆；这里用三套写死的摆法来模拟，点首页右上角那一条就换下一套。
+ */
+interface HomeScene {
+  label: string;
+  note: string;
+  approve: Spot;
+  agents: Spot;
+  today: Spot;
+  issues: Spot;
+  peers: Spot;
+  pills: Spot;
+  quota: Spot;
+  toggles: Spot;
+}
+
+const HOME_SCENES: HomeScene[] = [
+  {
+    label: "你在处理待办",
+    note: "有 <b>3</b> 件事等你点头，我把它们放在了最前面。",
+    approve: [0, 0],
+    peers: [0, 5],
+    toggles: [0, 7],
+    agents: [6, 0],
+    issues: [6, 3],
+    today: [12, 0],
+    pills: [12, 5],
+    quota: [12, 6],
+  },
+  {
+    label: "你在专心干活",
+    note: "<b>2</b> 个 agent 正在干活，进度和任务排到了前面。",
+    agents: [0, 0],
+    issues: [0, 3],
+    approve: [6, 0],
+    peers: [6, 5],
+    toggles: [6, 7],
+    today: [12, 0],
+    pills: [12, 5],
+    quota: [12, 6],
+  },
+  {
+    label: "马上要开会",
+    note: "<b>10:30</b> 有周会，日程和同事排到了前面。",
+    today: [0, 0],
+    pills: [0, 5],
+    quota: [0, 6],
+    peers: [4, 0],
+    approve: [4, 2],
+    toggles: [4, 7],
+    agents: [10, 0],
+    issues: [10, 3],
+  },
+];
+
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
+function homePage(sceneIndex = 0): string {
+  const scene =
+    HOME_SCENES[sceneIndex % HOME_SCENES.length] ??
+    (HOME_SCENES[0] as HomeScene);
+  const at = ([x, y]: Spot, w: number, h: number): Area => ({ x, y, w, h });
   const now = new Date();
   const hour = now.getHours();
   const hello =
@@ -184,7 +253,8 @@ function homePage(): string {
           : hour < 18
             ? "下午好"
             : "晚上好";
-  const week = "日一二三四五六".charAt(now.getDay());
+  const [tx, ty] = scene.toggles;
+  const [px, py] = scene.pills;
   const toggles = [
     { icon: "moon", label: "勿扰", on: false },
     { icon: "spark", label: "助理", on: true },
@@ -194,7 +264,13 @@ function homePage(): string {
     { icon: "calendar", label: "日历", on: false },
   ]
     .map((t, n) =>
-      toggleTile({ x: n, y: 7, w: 1, h: 1 }, 7 + n, t.icon, t.label, t.on),
+      toggleTile(
+        { x: tx + n, y: ty, w: 1, h: 1 },
+        7 + n,
+        t.icon,
+        t.label,
+        t.on,
+      ),
     )
     .join("");
 
@@ -203,19 +279,19 @@ function homePage(): string {
       <header class="home-head">
         <div>
           <h1>${hello}</h1>
-          <p>有 <b>3</b> 件事等你点头，<b>2</b> 个 agent 正在干活。</p>
+          <p>${scene.note}</p>
         </div>
-        <span class="home-date">${now.getMonth() + 1} 月 ${now.getDate()} 日 · 周${week}</span>
+        <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
       </header>
       <div class="home-grid">
-        ${approveTile({ x: 0, y: 0, w: 6, h: 5 }, 0)}
-        ${agentsTile({ x: 6, y: 0, w: 6, h: 3 }, 1)}
-        ${todayTile({ x: 12, y: 0, w: 4, h: 5 }, 2, now)}
-        ${issuesTile({ x: 6, y: 3, w: 6, h: 5 }, 3)}
-        ${peersTile({ x: 0, y: 5, w: 6, h: 2 }, 4)}
-        ${pillTile({ x: 12, y: 5, w: 2, h: 1 }, 5, "pr", "2", "待审")}
-        ${pillTile({ x: 14, y: 5, w: 2, h: 1 }, 5, "mail", "5", "未读")}
-        ${quotaTile({ x: 12, y: 6, w: 4, h: 2 }, 6)}
+        ${approveTile(at(scene.approve, 6, 5), 0)}
+        ${agentsTile(at(scene.agents, 6, 3), 1)}
+        ${todayTile(at(scene.today, 4, 5), 2, now)}
+        ${issuesTile(at(scene.issues, 6, 5), 3)}
+        ${peersTile(at(scene.peers, 6, 2), 4)}
+        ${pillTile({ x: px, y: py, w: 2, h: 1 }, 5, "pr", "2", "待审")}
+        ${pillTile({ x: px + 2, y: py, w: 2, h: 1 }, 5, "mail", "5", "未读")}
+        ${quotaTile(at(scene.quota, 4, 2), 6)}
         ${toggles}
       </div>
     </div>`;

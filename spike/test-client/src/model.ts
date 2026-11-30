@@ -16,10 +16,10 @@ export type Material = "web" | "regular" | "clear" | "blur";
 export type Page = "home" | "layout" | "look";
 
 /**
- * 客户端外壳的几个版本，做出来给用户比着挑：
- * glass —— 整窗毛玻璃，左边一条窄图标栏
- * dark  —— 深色实底，导航是底部浮着的一条
- * split —— 玻璃侧栏带文字，内容区是一块浅色面板
+ * 客户端的几种外观，做出来给用户比着挑：
+ * glass —— 通透：整窗毛玻璃，面板是半透明的
+ * dark  —— 深色：不透明的深色底
+ * split —— 浅色：毛玻璃窗口上放浅色面板
  */
 export type HomeStyle = "glass" | "dark" | "split";
 
@@ -62,7 +62,10 @@ export interface ClientModel {
   layout: Placed[];
   /** 模块库：可以往面板里放的全部模块 */
   catalog: CatalogEntry[];
+  /** 打开时先亮出哪个面板 */
   page: Page;
+  /** 自测、截图这类脚本在跑：不读不写存下来的版面，从默认版面开始 */
+  scripted: boolean;
   /** 岛是不是被固定成展开的样子（方便边摆边看） */
   pinned: boolean;
   info: string[];

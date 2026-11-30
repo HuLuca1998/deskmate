@@ -1,421 +1,8 @@
 /*
- * 客户端外壳的三个版本，和模块首页。
- *
- * 三个版本共用同一份 HTML，只靠 .cv 上的 data-style 换样子：
- *   glass —— 整窗毛玻璃，左边一条窄图标栏
- *   dark  —— 深色实底，导航是底部浮着的一条
- *   split —— 玻璃侧栏带文字，内容区是一块浅色面板
- *
- * 颜色全部走 --h-* 这一组变量，每个版本只改变量，不改规则。
+ * 模块首页：标题、方格和各种模块，以及入场动画。
+ * 颜色全部走 --h-* 这一组变量（定义在 dock.css，每种外观一套）。
  * 动效只动 transform 和 opacity（实测改尺寸的动画会掉帧）。
  */
-
-/* 窗口背后垫着系统毛玻璃，页面自己不铺底色，由各版本决定透出多少 */
-body.client {
-  background: transparent;
-}
-
-.cv {
-  position: relative;
-  color: var(--text);
-  --h-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --h-pop: cubic-bezier(0.2, 0.9, 0.25, 1.06);
-}
-
-/* ---------- 第 1 版：通透 ---------- */
-
-.cv[data-style="glass"] {
-  grid-template-columns: 64px minmax(0, 1fr);
-  background: linear-gradient(180deg, rgb(22 22 28 / 0.3), rgb(12 12 16 / 0.48));
-
-  --h-text: rgb(255 255 255 / 0.94);
-  --h-muted: rgb(255 255 255 / 0.56);
-  --h-tile: rgb(255 255 255 / 0.075);
-  --h-edge: inset 0 0 0 0.5px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.08);
-  --h-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
-  --h-sub: rgb(255 255 255 / 0.09);
-  --h-sub-hover: rgb(255 255 255 / 0.18);
-  --h-line: rgb(255 255 255 / 0.08);
-  --h-ring: rgb(40 40 46 / 0.9);
-  --h-accent: #8fb6ff;
-  --h-accent-ink: #0b1a33;
-  --h-ok: #62d893;
-  --h-warn: #ffc65c;
-
-  --text: var(--h-text);
-  --muted: var(--h-muted);
-  --card-bg: rgb(255 255 255 / 0.07);
-  --side-bg: transparent;
-  --line: rgb(255 255 255 / 0.1);
-  --bar: rgb(255 255 255 / 0.14);
-  --accent: var(--h-accent);
-  --accent-bg: rgb(143 182 255 / 0.16);
-}
-
-/* ---------- 第 2 版：深色 ---------- */
-
-.cv[data-style="dark"] {
-  grid-template-columns: minmax(0, 1fr);
-  background:
-    radial-gradient(900px 520px at 10% -12%, rgb(112 124 255 / 0.17), transparent 62%),
-    radial-gradient(760px 520px at 104% 112%, rgb(60 200 172 / 0.1), transparent 60%),
-    #0c0d10;
-
-  --h-text: #f1f2f4;
-  --h-muted: #8b8e97;
-  --h-tile: linear-gradient(180deg, #1a1b21, #141519);
-  --h-edge: inset 0 0 0 1px rgb(255 255 255 / 0.055), inset 0 1px 0 rgb(255 255 255 / 0.05);
-  --h-shadow: 0 14px 34px rgb(0 0 0 / 0.36);
-  --h-sub: rgb(255 255 255 / 0.065);
-  --h-sub-hover: rgb(255 255 255 / 0.13);
-  --h-line: rgb(255 255 255 / 0.06);
-  --h-ring: #17181c;
-  --h-accent: #8f97ff;
-  --h-accent-ink: #0d0f2b;
-  --h-ok: #4fd08b;
-  --h-warn: #f5b94e;
-
-  --text: var(--h-text);
-  --muted: var(--h-muted);
-  --card-bg: #17181c;
-  --side-bg: transparent;
-  --line: rgb(255 255 255 / 0.07);
-  --bar: #2a2c33;
-  --accent: var(--h-accent);
-  --accent-bg: rgb(143 151 255 / 0.14);
-}
-
-/* ---------- 第 3 版：分栏 ---------- */
-
-.cv[data-style="split"] {
-  grid-template-columns: 212px minmax(0, 1fr);
-  background: rgb(18 18 22 / 0.36);
-  --side-bg: transparent;
-}
-
-.cv[data-style="split"] .cv-side {
-  --h-text: rgb(255 255 255 / 0.94);
-  --h-muted: rgb(255 255 255 / 0.56);
-  --h-sub: rgb(255 255 255 / 0.09);
-  --h-sub-hover: rgb(255 255 255 / 0.16);
-  --h-accent: #a9bcff;
-  --h-ok: #62d893;
-  --text: var(--h-text);
-  --muted: var(--h-muted);
-  --line: rgb(255 255 255 / 0.1);
-  color: var(--h-text);
-}
-
-.cv[data-style="split"] .cv-main {
-  color-scheme: light;
-  margin: 8px 8px 8px 0;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #f3f2ee;
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.32),
-    0 10px 30px rgb(0 0 0 / 0.22);
-
-  --h-text: #1b1b1d;
-  --h-muted: #77777d;
-  --h-tile: #ffffff;
-  --h-edge: inset 0 0 0 1px rgb(0 0 0 / 0.045);
-  --h-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px rgb(0 0 0 / 0.055);
-  --h-sub: rgb(0 0 0 / 0.05);
-  --h-sub-hover: rgb(0 0 0 / 0.1);
-  --h-line: rgb(0 0 0 / 0.06);
-  --h-ring: #ffffff;
-  --h-accent: #3d5afe;
-  --h-accent-ink: #ffffff;
-  --h-ok: #1fa965;
-  --h-warn: #e39a13;
-
-  --text: var(--h-text);
-  --muted: var(--h-muted);
-  --card-bg: #ffffff;
-  --line: rgb(0 0 0 / 0.09);
-  --bar: #dedcd5;
-  --accent: var(--h-accent);
-  --accent-bg: rgb(61 90 254 / 0.09);
-  color: var(--h-text);
-}
-
-/* ---------- 导航：三个版本三种摆法 ---------- */
-
-.cv[data-style] .cv-side {
-  border-right: 0;
-}
-
-.cv[data-style] .nav-item {
-  color: var(--h-text);
-  transition:
-    background-color 0.16s ease,
-    transform 0.16s var(--h-ease);
-}
-
-.cv[data-style] .nav-item svg {
-  color: var(--h-muted);
-  transition: color 0.16s ease;
-}
-
-.cv[data-style] .nav-item:hover {
-  background: var(--h-sub);
-}
-
-.cv[data-style] .nav-item:active {
-  transform: scale(0.94);
-}
-
-.cv[data-style] .nav-item.selected {
-  background: var(--h-sub-hover);
-}
-
-.cv[data-style] .nav-item.selected svg {
-  color: var(--h-text);
-}
-
-.nav-item.soon {
-  opacity: 0.36;
-}
-
-.cv[data-style] .nav-item.soon:hover {
-  background: transparent;
-}
-
-.side-recents {
-  display: none;
-}
-
-/* 通透、深色：只有图标 */
-.cv[data-style="glass"] .nav-item,
-.cv[data-style="dark"] .nav-item {
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 13px;
-}
-
-.cv[data-style="glass"] .nav-item span,
-.cv[data-style="dark"] .nav-item span {
-  display: none;
-}
-
-.cv[data-style="glass"] .nav-item svg,
-.cv[data-style="dark"] .nav-item svg {
-  width: 19px;
-  height: 19px;
-}
-
-.cv[data-style="glass"] .cv-nav {
-  align-items: center;
-  gap: 6px;
-  padding: 10px 0;
-}
-
-/* 深色：侧栏摊成一层不接鼠标的透明罩子，里面的导航浮到窗口底部正中 */
-.cv[data-style="dark"] .cv-side {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  -webkit-app-region: no-drag;
-}
-
-.cv[data-style="dark"] .cv-nav {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  flex-direction: row;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 22px;
-  background: rgb(27 28 34 / 0.92);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.07),
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 16px 44px rgb(0 0 0 / 0.55);
-  pointer-events: auto;
-}
-
-.cv[data-style="dark"] .nav-item {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
-}
-
-.cv[data-style="dark"] .nav-item.selected svg {
-  color: var(--h-accent);
-}
-
-.cv[data-style="dark"] .nav-item.selected::after {
-  content: "";
-  position: absolute;
-  bottom: 5px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--h-accent);
-}
-
-/* 分栏：图标带文字，下面多一段最近的会话 */
-.cv[data-style="split"] .cv-nav {
-  gap: 2px;
-  padding: 6px 12px;
-}
-
-.cv[data-style="split"] .nav-item {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 9px;
-  font-weight: 500;
-}
-
-.cv[data-style="split"] .side-recents {
-  display: block;
-  padding: 18px 12px 0;
-}
-
-.side-label {
-  padding: 0 10px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--h-muted);
-}
-
-.side-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 9px;
-  color: var(--h-text);
-  opacity: 0.86;
-}
-
-.side-row:hover {
-  background: var(--h-sub);
-}
-
-.side-row i {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--h-muted);
-  opacity: 0.5;
-}
-
-.side-row i.live {
-  background: var(--h-ok);
-  opacity: 1;
-}
-
-.side-row span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* ---------- 右上角：版本切换和窗口动作 ---------- */
-
-.cv[data-style] .cv-actions {
-  align-items: center;
-}
-
-.cv[data-style] .cv-actions .icon-btn {
-  border: 0;
-  border-radius: 50%;
-  color: var(--h-text);
-  background: var(--h-sub);
-}
-
-.cv[data-style] .cv-actions .icon-btn:hover {
-  background: var(--h-sub-hover);
-}
-
-.seg {
-  display: flex;
-  gap: 2px;
-  margin-right: 6px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--h-sub);
-}
-
-.seg button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  color: var(--h-muted);
-  background: transparent;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.16s var(--h-ease);
-}
-
-.seg button svg {
-  width: 16px;
-  height: 16px;
-}
-
-.seg button:hover {
-  color: var(--h-text);
-}
-
-.seg button:active {
-  transform: scale(0.92);
-}
-
-.seg button.selected {
-  color: var(--h-text);
-  background: var(--h-sub-hover);
-}
-
-.cv[data-style="dark"] .cv-main {
-  padding-top: 40px;
-}
-
-.cv[data-style="dark"]:not([data-page="home"]) .cv-body {
-  padding-bottom: 96px;
-}
-
-.cv[data-style="split"] .cv-main {
-  padding-top: 20px;
-}
-
-/* ---------- 模块首页 ---------- */
-
-.cv[data-page="home"] .cv-main {
-  padding-top: 14px;
-}
-
-.cv[data-page="home"] .cv-top {
-  padding: 0 18px;
-}
-
-.cv[data-page="home"] .cv-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0 30px;
-  overflow: hidden;
-}
-
-/* 深色那一版要给底部的导航让出位置 */
-.cv[data-style="dark"][data-page="home"] .cv-body {
-  padding-bottom: 88px;
-}
 
 .home {
   flex: none;
@@ -450,11 +37,37 @@ body.client {
   color: var(--h-text);
 }
 
-.home-date {
-  padding-bottom: 2px;
+/* AI 觉得主人现在在做什么。点一下模拟它换一种首页 */
+.scene {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--h-muted);
+  font-weight: 500;
+  color: var(--h-text);
+  background: var(--h-sub);
+  transition:
+    background-color 0.16s ease,
+    transform 0.16s var(--h-ease);
+}
+
+.scene svg {
+  width: 14px;
+  height: 14px;
+  color: var(--h-accent);
+}
+
+.scene:hover {
+  background: var(--h-sub-hover);
+}
+
+.scene:active {
+  transform: scale(0.95);
 }
 
 .home-grid {
@@ -909,7 +522,7 @@ body.client {
   transform: scale(0.9);
 }
 
-/* ---------- 入场动画（只在换页、换版本时播） ---------- */
+/* ---------- 入场动画（窗口露面、换外观、恢复版面时播） ---------- */
 
 @keyframes h-in {
   from {
@@ -943,30 +556,33 @@ body.client {
   }
 }
 
-/* 用 backwards 而不是 both：播完之后不再压着 transform，悬停上浮才生效 */
-.cv.enter .tile {
+/* 先是各个分组依次出现，再是首页里的模块。
+   用 backwards 而不是 both：播完之后不再压着 transform，悬停上浮才生效 */
+.app.enter .dv-groupview {
+  animation: h-in 0.5s var(--h-pop) backwards;
+  animation-delay: calc(var(--g, 0) * 55ms);
+}
+
+.app.enter .tile {
   animation: h-in 0.52s var(--h-pop) backwards;
-  animation-delay: calc(var(--i) * 26ms + 40ms);
+  animation-delay: calc(var(--i) * 26ms + 180ms);
 }
 
-.cv.enter .home-head {
+.app.enter .home-head {
   animation: h-fade 0.42s var(--h-ease) backwards;
+  animation-delay: 0.14s;
 }
 
-.cv.enter .meter i {
+.app.enter .meter i {
   animation: h-grow 0.9s var(--h-ease) backwards;
-  animation-delay: 0.36s;
-}
-
-.cv.enter:not([data-page="home"]) .cv-body > * {
-  animation: h-fade 0.32s var(--h-ease) backwards;
+  animation-delay: 0.5s;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cv.enter .tile,
-  .cv.enter .home-head,
-  .cv.enter .meter i,
-  .cv.enter .cv-body > *,
+  .app.enter .dv-groupview,
+  .app.enter .tile,
+  .app.enter .home-head,
+  .app.enter .meter i,
   .pulse-dot::after {
     animation: none;
   }
