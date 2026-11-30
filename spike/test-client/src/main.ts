@@ -392,6 +392,8 @@ let libraryWin: BrowserWindow | undefined;
 /** 拖组件时画影子的那一层：盖满整屏、透明、永远点击穿透，只在拖的时候显示 */
 let dragWin: BrowserWindow | undefined;
 let dragHide: NodeJS.Timeout | undefined;
+/** 首页在客户端窗口里的位置和当前的倍数，由客户端报上来 */
+let homeGeom: (Rect & { scale: number }) | undefined;
 
 /**
  * 画影子的那一层。它盖满整屏，所以必须守住那条硬约束（见 adr-002）：
@@ -705,6 +707,13 @@ function wireIpc(): void {
       page = next;
     }
   });
+  ipcMain.on("home:geom", (_event, geom: unknown) => {
+    if (typeof geom !== "object" || geom === null) return;
+    const g = geom as Record<string, unknown>;
+    const nums = [g.x, g.y, g.width, g.height, g.scale];
+    if (!nums.every((n) => typeof n === "number" && Number.isFinite(n))) return;
+    homeGeom = geom as Rect & { scale: number };
+  });
   ipcMain.on("home:editing", (_event, on: unknown) => {
     touch();
     setEditing(on === true);
@@ -727,9 +736,33 @@ function wireIpc(): void {
     if (d.overlay === true) {
       const ghost = ensureDragWin();
       if (live && !ghost.isVisible()) ghost.showInactive();
+      // 影子现在在谁上面，就变成谁那里的大小和样子：
+      // 岛上是岛上那种小模块；首页上是首页当时的倍数；别处是原始大小
+      let over: "island" | "home" | "free" = "free";
+      let scale = 1;
+      if (overIsland) {
+        over = "island";
+      } else if (homeGeom && client?.isVisible()) {
+        const origin = client.getContentBounds();
+        const home = {
+          x: origin.x + homeGeom.x,
+          y: origin.y + homeGeom.y,
+          width: homeGeom.width,
+          height: homeGeom.height,
+        };
+        if (contains(home, point)) {
+          over = "home";
+          scale = homeGeom.scale;
+        }
+      }
       ghost.webContents.send("drag:ghost", {
         phase: d.phase,
         kind: d.kind,
+        over,
+        scale,
+        // 岛上对应的那种模块；岛上不收这个组件的话是空
+        island:
+          CATALOG.find((c) => c.kind === ISLAND_KIND[d.kind as string]) ?? null,
         x: d.x - display.bounds.x,
         y: d.y - display.bounds.y,
         theme: settings.theme,
@@ -1161,13 +1194,16 @@ async function editCheck(dir: string): Promise<void> {
   // 拿掉「同事」（6×2），腾出一片空格
   await js(`document.querySelector('.tile-del[data-id="peers"]')?.click()`);
   await delay(300);
-  // 「今日额度」是 4×2：让它的左上角落在第一个空格上，鼠标就得在它的正中
+  // 「今日额度」是 4×2：放到「同事」原来的位置（第 3 列、第 9 行），鼠标就得在它的正中
   const spot = await js<{ x: number; y: number } | null>(`(() => {
-    const slot = document.querySelector('.pane-home .home-slot');
-    if (!slot) return null;
-    const b = slot.getBoundingClientRect();
-    const scale = b.width / 44;
-    return { x: b.left + (4 * 52 - 8) * scale / 2, y: b.top + (2 * 52 - 8) * scale / 2 };
+    const grid = document.querySelector('.pane-home .home-grid');
+    if (!grid || !document.querySelector('.pane-home .home-slot')) return null;
+    const b = grid.getBoundingClientRect();
+    const scale = b.width / grid.offsetWidth;
+    return {
+      x: b.left + (2 * 52 + (4 * 52 - 8) / 2) * scale,
+      y: b.top + (8 * 52 + (2 * 52 - 8) / 2) * scale,
+    };
   })()`);
   const count = () =>
     js<number>(

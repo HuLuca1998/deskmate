@@ -4,7 +4,7 @@
  * 这里的内容全是占位的假数据，只为了看版面、质感和动效——
  * 具体做哪些模块、每个模块里放什么还没定。
  *
- * 整页直接分成格子（16 列 × 10 行，问候那一块也占格子），按 1×1 = 44、间距 8 来排；
+ * 整页直接分成格子（21 列 × 13 行，问候那一块也占格子），按 1×1 = 44、间距 8 来排；
  * 排好之后整页随面板的大小等比放大缩小（见 client.ts 的 fitHome），所以格子实际多大由面板决定。
  */
 
@@ -182,8 +182,10 @@ function toggleTile(
 type Spot = [x: number, y: number];
 
 /** 首页的格数。排版按 1×1 = 44、间距 8 来排，实际多大由面板决定（等比缩放） */
-const HOME_COLS = 16;
-const HOME_ROWS = 10;
+const HOME_COLS = 21;
+const HOME_ROWS = 13;
+/** 格数比默认摆法用到的 16×10 多三成（用户定的）。默认摆法往里收一点，四周空出来的格子留给用户自己加组件 */
+const HOME_INSET: Spot = [2, 1];
 
 /** 问候那一块里的第二行字，跟着当前的场景变 */
 let homeNote = "";
@@ -382,7 +384,15 @@ function sceneLayout(index: number): Placed[] {
   const layout: Placed[] = [];
   const put = (kind: string, x: number, y: number) => {
     const widget = HOME_WIDGETS.find((w) => w.kind === kind);
-    if (widget) layout.push({ id: kind, kind, w: widget.w, h: widget.h, x, y });
+    if (!widget) return;
+    layout.push({
+      id: kind,
+      kind,
+      w: widget.w,
+      h: widget.h,
+      x: x + HOME_INSET[0],
+      y: y + HOME_INSET[1],
+    });
   };
   for (const [name, [x, y]] of Object.entries(spots)) {
     if (name === "toggles") {

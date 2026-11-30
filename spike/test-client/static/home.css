@@ -6,7 +6,7 @@
 
 .home {
   flex: none;
-  width: 824px;
+  width: 1084px;
   color: var(--h-text);
 }
 
@@ -72,7 +72,7 @@
 
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(16, 44px);
+  grid-template-columns: repeat(21, 44px);
   grid-auto-rows: 44px;
   gap: 8px;
 }
@@ -557,7 +557,7 @@
 
 .home-grid {
   position: relative;
-  grid-template-rows: repeat(10, 44px);
+  grid-template-rows: repeat(13, 44px);
 }
 
 /* 空着的格子：一个虚线框，进入编辑时淡入 */
@@ -569,7 +569,7 @@
 }
 
 .home-slot {
-  border: 1.5px dashed var(--h-sub-hover);
+  border: 1.5px dashed color-mix(in srgb, var(--h-text) 34%, transparent);
   border-radius: 12px;
   animation: slot-in 0.24s var(--h-ease) backwards;
 }
@@ -699,8 +699,13 @@
   pointer-events: none;
 }
 
+/* 位置（transform）跟着鼠标立刻变；大小（scale）和透明度换的时候过渡一下，
+   所以影子进出首页、灵动岛时是「长大、缩小」，不是突然换一个尺寸 */
 .home-ghost.far {
   transform-origin: center;
+  transition:
+    scale 0.2s cubic-bezier(0.2, 0.9, 0.25, 1.06),
+    opacity 0.16s ease;
 }
 
 .home-ghost.removing {

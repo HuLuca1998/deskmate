@@ -42,7 +42,7 @@
   /** 首页现在是哪一种摆法（模拟 AI 换首页） */
   let scene = 0;
   /** 首页上摆了哪些组件、各在哪一格。存在窗口自己的本地存储里 */
-  const HOME_KEY = "deskmate-test-home-v1";
+  const HOME_KEY = "deskmate-test-home-v2";
   let homeLayout: Placed[] = sceneLayout(0);
   /** 首页是不是在编辑状态 */
   let homeEditing = false;
@@ -71,6 +71,14 @@
     );
     homeScale = Math.min(HOME_MAX_SCALE, Math.max(0.2, fit));
     home.style.transform = `translate(-50%, -50%) scale(${homeScale})`;
+    const rect = pane.getBoundingClientRect();
+    window.spike.homeGeom({
+      x: rect.left,
+      y: rect.top,
+      width: rect.width,
+      height: rect.height,
+      scale: homeScale,
+    });
   }
   const homeObserver = new ResizeObserver(() => fitHome());
   let saveTimer: number | undefined;

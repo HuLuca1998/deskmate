@@ -62,6 +62,14 @@ const api = {
     /** 要不要在盖满整屏的那一层上画一个跟着鼠标的影子 */
     overlay?: boolean;
   }) => ipcRenderer.send("island:drag", drag),
+  /** 首页在客户端窗口里的位置和当前的倍数：影子拖到首页上时要变成这个大小 */
+  homeGeom: (geom: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    scale: number;
+  }) => ipcRenderer.send("home:geom", geom),
   /** 灵动岛那边：把拖过来的组件放到某一格；拿掉一个模块 */
   islandDrop: (kind: string, cell: { x: number; y: number }) =>
     ipcRenderer.send("island:drop", kind, cell),
