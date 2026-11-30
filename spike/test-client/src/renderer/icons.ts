@@ -56,6 +56,8 @@ const ICON_PATHS = {
   menuIcons:
     '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8 5v14"/>',
   menuHidden: '<rect x="3.5" y="5" width="17" height="14" rx="3"/>',
+  /** 编辑：一支笔 */
+  edit: '<path d="M5 19l1-4L16.5 4.5l3 3L9 18l-4 1z"/><path d="M14.5 6.5l3 3"/>',
   pr: '<circle cx="6.5" cy="6" r="2.2"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M6.5 8.2v7.6M17.5 15.8V10a3 3 0 0 0-3-3h-2"/><path d="M13.7 4.8 11.5 7l2.2 2.2"/>',
 } as const;
 

@@ -985,3 +985,50 @@ body.client .cv-nav {
   font-size: 10px;
   color: rgb(255 255 255 / 0.5);
 }
+
+/* ---------- 岛：客户端首页在编辑时 ---------- */
+
+/* 从组件库拖过来的组件会放在这里 */
+.isl-drop {
+  border: 1.5px dashed rgb(255 255 255 / 0.85);
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.isl-drop.bad {
+  border-color: #ff6b6b;
+  background: rgb(255 107 107 / 0.16);
+}
+
+/* 每个模块左上角的减号：拿掉 */
+.isl-del {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  align-self: start;
+  justify-self: start;
+  width: 18px;
+  height: 18px;
+  margin: -5px 0 0 -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #111;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  pointer-events: auto;
+  transition: transform 0.14s ease;
+}
+
+.isl-del svg {
+  width: 11px;
+  height: 11px;
+}
+
+.isl-del:active {
+  transform: scale(0.88);
+}
+
+#panel.refused {
+  animation: refused 0.3s ease;
+}

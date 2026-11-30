@@ -176,82 +176,20 @@ function toggleTile(
   label: string,
   on: boolean,
 ): string {
-  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" data-key="toggle-${iconName}" style="${gridArea(area)};--w:1;--h:1;--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
+  return `<div role="button" tabindex="0" class="tile t-toggle${on ? " on" : ""}" data-key="toggle-${iconName}" style="${gridArea(area)};--w:1;--h:1;--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</div>`;
 }
 
 type Spot = [x: number, y: number];
 
-/**
- * 首页的几种摆法。正式的设想是 AI 根据主人当下在做什么，自己决定首页放哪些模块、
- * 怎么摆；这里用三套写死的摆法来模拟，点首页右上角那一条就换下一套。
- */
-interface HomeScene {
-  label: string;
-  note: string;
-  approve: Spot;
-  agents: Spot;
-  today: Spot;
-  issues: Spot;
-  peers: Spot;
-  pills: Spot;
-  quota: Spot;
-  toggles: Spot;
-}
+/** 首页的格数。排版按 1×1 = 44、间距 8 来排，实际多大由面板决定（等比缩放） */
+const HOME_COLS = 16;
+const HOME_ROWS = 10;
 
-const HOME_SCENES: HomeScene[] = [
-  {
-    label: "你在处理待办",
-    note: "有 <b>3</b> 件事等你点头，我把它们放在了最前面。",
-    approve: [0, 0],
-    peers: [0, 5],
-    toggles: [0, 7],
-    agents: [6, 0],
-    issues: [6, 3],
-    today: [12, 0],
-    pills: [12, 5],
-    quota: [12, 6],
-  },
-  {
-    label: "你在专心干活",
-    note: "<b>2</b> 个 agent 正在干活，进度和任务排到了前面。",
-    agents: [0, 0],
-    issues: [0, 3],
-    approve: [6, 0],
-    peers: [6, 5],
-    toggles: [6, 7],
-    today: [12, 0],
-    pills: [12, 5],
-    quota: [12, 6],
-  },
-  {
-    label: "马上要开会",
-    note: "<b>10:30</b> 有周会，日程和同事排到了前面。",
-    today: [0, 0],
-    pills: [0, 5],
-    quota: [0, 6],
-    peers: [4, 0],
-    approve: [4, 2],
-    toggles: [4, 7],
-    agents: [10, 0],
-    issues: [10, 3],
-  },
-];
+/** 问候那一块里的第二行字，跟着当前的场景变 */
+let homeNote = "";
 
-// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
-function homePage(sceneIndex = 0): string {
-  const scene =
-    HOME_SCENES[sceneIndex % HOME_SCENES.length] ??
-    (HOME_SCENES[0] as HomeScene);
-  // 最上面两行留给问候那一块，别的模块整体往下挪两行
-  const HEAD_ROWS = 2;
-  const at = ([x, y]: Spot, w: number, h: number): Area => ({
-    x,
-    y: y + HEAD_ROWS,
-    w,
-    h,
-  });
-  const now = new Date();
-  const hour = now.getHours();
+function helloTile(area: Area, i: number): string {
+  const hour = new Date().getHours();
   const hello =
     hour < 5
       ? "夜深了"
@@ -262,46 +200,310 @@ function homePage(sceneIndex = 0): string {
           : hour < 18
             ? "下午好"
             : "晚上好";
-  const [tx, ty] = scene.toggles;
-  const [px, py] = scene.pills;
-  const toggles = [
+  return `<header class="tile home-head" data-key="hello" style="${gridArea(area)};--i:${i}"><div><h1>${hello}</h1><p>${homeNote}</p></div></header>`;
+}
+
+/** 组件库里的一个组件：叫什么、归哪一类、占几格、怎么画 */
+interface HomeWidget {
+  kind: string;
+  label: string;
+  group: string;
+  w: number;
+  h: number;
+  render(area: Area, i: number): string;
+}
+
+/**
+ * 组件库。正式的设想是这张表由各个插件提供；这里是写死的占位组件。
+ * 同一个库既能往首页放，也能往灵动岛放（灵动岛上只收其中一部分，见主进程里的对照表）。
+ */
+const HOME_WIDGETS: HomeWidget[] = [
+  {
+    kind: "hello",
+    label: "问候",
+    group: "助理",
+    w: 16,
+    h: 2,
+    render: helloTile,
+  },
+  {
+    kind: "approve",
+    label: "等你点头",
+    group: "助理",
+    w: 6,
+    h: 5,
+    render: approveTile,
+  },
+  {
+    kind: "agents",
+    label: "正在进行",
+    group: "Agent",
+    w: 6,
+    h: 3,
+    render: agentsTile,
+  },
+  {
+    kind: "quota",
+    label: "今日额度",
+    group: "Agent",
+    w: 4,
+    h: 2,
+    render: quotaTile,
+  },
+  {
+    kind: "issues",
+    label: "指派给我",
+    group: "任务",
+    w: 6,
+    h: 5,
+    render: issuesTile,
+  },
+  {
+    kind: "pr",
+    label: "待审的 PR",
+    group: "任务",
+    w: 2,
+    h: 1,
+    render: (a, i) => pillTile(a, i, "pr", "2", "待审"),
+  },
+  {
+    kind: "today",
+    label: "今天",
+    group: "日程",
+    w: 4,
+    h: 5,
+    render: (a, i) => todayTile(a, i, new Date()),
+  },
+  {
+    kind: "mail",
+    label: "未读邮件",
+    group: "日程",
+    w: 2,
+    h: 1,
+    render: (a, i) => pillTile(a, i, "mail", "5", "未读"),
+  },
+  {
+    kind: "peers",
+    label: "同事",
+    group: "同事",
+    w: 6,
+    h: 2,
+    render: peersTile,
+  },
+  ...[
     { icon: "moon", label: "勿扰", on: false },
     { icon: "spark", label: "助理", on: true },
     { icon: "awake", label: "保持在线", on: true },
     { icon: "eye", label: "只看不动", on: false },
     { icon: "bell", label: "通知", on: true },
     { icon: "calendar", label: "日历", on: false },
-  ]
-    .map((t, n) =>
-      toggleTile(
-        { x: tx + n, y: ty + HEAD_ROWS, w: 1, h: 1 },
-        7 + n,
-        t.icon,
-        t.label,
-        t.on,
-      ),
-    )
-    .join("");
+  ].map(
+    (t): HomeWidget => ({
+      kind: `t-${t.icon}`,
+      label: t.label,
+      group: "开关",
+      w: 1,
+      h: 1,
+      render: (a, i) => toggleTile(a, i, t.icon, t.label, t.on),
+    }),
+  ),
+];
 
+const HOME_TOGGLES = ["moon", "spark", "awake", "eye", "bell", "calendar"];
+
+/**
+ * 首页的几种摆法。正式的设想是 AI 根据主人当下在做什么，自己决定首页放哪些组件、
+ * 怎么摆；这里用三套写死的摆法来模拟，点首页右上角那一条就换下一套。
+ */
+interface HomeScene {
+  label: string;
+  note: string;
+  spots: Record<string, Spot>;
+}
+
+const HOME_SCENES: HomeScene[] = [
+  {
+    label: "你在处理待办",
+    note: "有 <b>3</b> 件事等你点头，我把它们放在了最前面。",
+    spots: {
+      hello: [0, 0],
+      approve: [0, 2],
+      peers: [0, 7],
+      toggles: [0, 9],
+      agents: [6, 2],
+      issues: [6, 5],
+      today: [12, 2],
+      pills: [12, 7],
+      quota: [12, 8],
+    },
+  },
+  {
+    label: "你在专心干活",
+    note: "<b>2</b> 个 agent 正在干活，进度和任务排到了前面。",
+    spots: {
+      hello: [0, 0],
+      agents: [0, 2],
+      issues: [0, 5],
+      approve: [6, 2],
+      peers: [6, 7],
+      toggles: [6, 9],
+      today: [12, 2],
+      pills: [12, 7],
+      quota: [12, 8],
+    },
+  },
+  {
+    label: "马上要开会",
+    note: "<b>10:30</b> 有周会，日程和同事排到了前面。",
+    spots: {
+      hello: [0, 0],
+      today: [0, 2],
+      pills: [0, 7],
+      quota: [0, 8],
+      peers: [4, 2],
+      approve: [4, 4],
+      toggles: [4, 9],
+      agents: [10, 2],
+      issues: [10, 5],
+    },
+  },
+];
+
+function homeScene(index: number): HomeScene {
+  return (
+    HOME_SCENES[index % HOME_SCENES.length] ?? (HOME_SCENES[0] as HomeScene)
+  );
+}
+
+/** 某一套摆法对应的布局：每个组件放在哪一格 */
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
+function sceneLayout(index: number): Placed[] {
+  const { spots } = homeScene(index);
+  const layout: Placed[] = [];
+  const put = (kind: string, x: number, y: number) => {
+    const widget = HOME_WIDGETS.find((w) => w.kind === kind);
+    if (widget) layout.push({ id: kind, kind, w: widget.w, h: widget.h, x, y });
+  };
+  for (const [name, [x, y]] of Object.entries(spots)) {
+    if (name === "toggles") {
+      HOME_TOGGLES.forEach((icon, n) => {
+        put(`t-${icon}`, x + n, y);
+      });
+    } else if (name === "pills") {
+      put("pr", x, y);
+      put("mail", x + 2, y);
+    } else {
+      put(name, x, y);
+    }
+  }
+  return layout;
+}
+
+/** 画一个组件，不带位置：组件库的小样和拖动时跟着鼠标的影子用 */
+function widgetHtml(kind: string): string {
+  const widget = HOME_WIDGETS.find((w) => w.kind === kind);
+  return widget
+    ? widget.render({ x: 0, y: 0, w: widget.w, h: widget.h }, 0)
+    : "";
+}
+
+/**
+ * 首页。editing 为真时是编辑状态：空着的格子画成虚线框，每个组件左上角多一个删除，
+ * 可以拖着换位置，也可以从组件库里拖新的进来。
+ */
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
+function homePage(layout: Placed[], sceneIndex = 0, editing = false): string {
+  const scene = homeScene(sceneIndex);
+  homeNote = scene.note;
+  const tiles = layout
+    .map((m, i) => {
+      const widget = HOME_WIDGETS.find((w) => w.kind === m.kind);
+      if (!widget) return "";
+      // 组件自己画出来的元素上补上「它是布局里的哪一个」
+      let html = widget
+        .render(m, i)
+        .replace(/data-key="[^"]*"/, `data-key="${m.id}" data-id="${m.id}"`);
+      if (editing) {
+        const end = html.lastIndexOf("</");
+        html = `${html.slice(0, end)}<button type="button" class="tile-del" data-action="home-del" data-id="${m.id}" title="拿掉" aria-label="拿掉 ${widget.label}">${iconByName("minus")}</button>${html.slice(end)}`;
+      }
+      return html;
+    })
+    .join("");
+  // 空着的格子：只在编辑时画
+  const slots: string[] = [];
+  if (editing) {
+    const taken = (x: number, y: number) =>
+      layout.some(
+        (m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h,
+      );
+    for (let y = 0; y < HOME_ROWS; y++) {
+      for (let x = 0; x < HOME_COLS; x++) {
+        if (!taken(x, y)) {
+          slots.push(
+            `<i class="home-slot" style="${gridArea({ x, y, w: 1, h: 1 })}"></i>`,
+          );
+        }
+      }
+    }
+  }
+  const edit = editing
+    ? iconButton("check", "摆好了", "home-edit")
+    : iconButton("edit", "编辑首页：摆组件、从组件库里添加", "home-edit");
   return `
+    <div class="home-tools${editing ? " editing" : ""}">
+      <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
+      ${edit}
+    </div>
     <div class="home">
-      <div class="home-grid">
-        <header class="home-head" style="${gridArea({ x: 0, y: 0, w: 16, h: HEAD_ROWS })}">
-          <div>
-            <h1>${hello}</h1>
-            <p>${scene.note}</p>
-          </div>
-          <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
-        </header>
-        ${approveTile(at(scene.approve, 6, 5), 0)}
-        ${agentsTile(at(scene.agents, 6, 3), 1)}
-        ${todayTile(at(scene.today, 4, 5), 2, now)}
-        ${issuesTile(at(scene.issues, 6, 5), 3)}
-        ${peersTile(at(scene.peers, 6, 2), 4)}
-        ${pillTile({ x: px, y: py + HEAD_ROWS, w: 2, h: 1 }, 5, "pr", "2", "待审")}
-        ${pillTile({ x: px + 2, y: py + HEAD_ROWS, w: 2, h: 1 }, 5, "mail", "5", "未读")}
-        ${quotaTile(at(scene.quota, 4, 2), 6)}
-        ${toggles}
+      <div class="home-grid${editing ? " editing" : ""}">
+        ${slots.join("")}
+        ${tiles}
+        <div class="home-drop" hidden></div>
       </div>
     </div>`;
+}
+
+/**
+ * 组件库面板（版式参照 macOS 控制中心的「编辑控制」）：左边搜索和分类，
+ * 右边按分类排着每个组件的小样，拖到首页或灵动岛上，或点一下放到首页的第一个空位。
+ */
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
+function libraryPage(group: string): string {
+  const groups = [...new Set(HOME_WIDGETS.map((w) => w.group))];
+  const nav = ["全部", ...groups]
+    .map(
+      (g) =>
+        `<button type="button" class="menu-item${g === group ? " active" : ""}" data-lib-group="${g}"><span>${g}</span></button>`,
+    )
+    .join("");
+  const cell = 44;
+  const gap = 8;
+  const sections = groups
+    .filter((g) => group === "全部" || g === group)
+    .map((g) => {
+      const items = HOME_WIDGETS.filter((w) => w.group === g)
+        .map((w) => {
+          const width = w.w * cell + (w.w - 1) * gap;
+          const height = w.h * cell + (w.h - 1) * gap;
+          // 小样按原样画出来再整体缩小；太宽的缩得更多一些
+          const zoom = Math.min(0.5, 230 / width);
+          return `<div class="lib-item" data-kind="${w.kind}" title="拖到首页或灵动岛上；点一下放到首页的第一个空位">
+            <div class="lib-preview" style="zoom:${zoom.toFixed(3)}"><div class="lib-stage" style="grid-template-columns:repeat(${w.w}, ${cell}px);width:${width}px;height:${height}px">${widgetHtml(w.kind)}</div></div>
+            <span class="lib-name">${w.label}<small>${w.w}×${w.h}</small></span>
+          </div>`;
+        })
+        .join("");
+      return `<section class="lib-sec"><h3>${g}</h3><div class="lib-items">${items}</div></section>`;
+    })
+    .join("");
+  return `
+    <div class="lib-main">
+      <nav class="lib-nav">
+        <label class="set-search">${iconByName("search")}<input type="text" id="lib-search" placeholder="搜索组件" aria-label="搜索组件" /></label>
+        ${nav}
+      </nav>
+      <div class="lib-body">${sections}<p class="lib-empty" hidden>没有找到。</p></div>
+    </div>
+    <footer class="lib-foot"><span>把组件拖到首页的格子里，或拖到屏幕顶上的灵动岛</span>${iconButton("check", "摆好了", "home-edit")}</footer>`;
 }

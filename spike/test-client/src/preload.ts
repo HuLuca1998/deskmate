@@ -22,7 +22,8 @@ type MainToRenderer =
   | "stage:open"
   | "stage:prepare-close"
   | "stage:clear"
-  | "panel:docked";
+  | "panel:docked"
+  | "island:drag";
 
 const api = {
   // 岛
@@ -44,6 +45,19 @@ const api = {
   setPage: (page: Page) => ipcRenderer.send("ui:page", page),
   setPinned: (pinned: boolean) => ipcRenderer.send("ui:pin", pinned),
   quit: () => ipcRenderer.send("app:quit"),
+  /** 首页进入、退出编辑：编辑期间灵动岛保持展开，等着接拖过来的组件 */
+  setEditing: (on: boolean) => ipcRenderer.send("home:editing", on),
+  /** 拖着组件出了客户端窗口：把屏幕上的位置告诉主进程，由它转给灵动岛 */
+  islandDrag: (drag: {
+    phase: "move" | "drop" | "end";
+    kind: string;
+    x: number;
+    y: number;
+  }) => ipcRenderer.send("island:drag", drag),
+  /** 灵动岛那边：把拖过来的组件放到某一格；拿掉一个模块 */
+  islandDrop: (kind: string, cell: { x: number; y: number }) =>
+    ipcRenderer.send("island:drop", kind, cell),
+  islandRemove: (id: string) => ipcRenderer.send("island:remove", id),
   /** 把一个面板拿出来变成置顶的小窗口；dockPanel 是放回去 */
   floatPanel: (id: string) => ipcRenderer.send("panel:float", id),
   dockPanel: (id: string) => ipcRenderer.send("panel:dock", id),

@@ -41,6 +41,13 @@
   const panes = new Map<string, HTMLElement>();
   /** 首页现在是哪一种摆法（模拟 AI 换首页） */
   let scene = 0;
+  /** 首页上摆了哪些组件、各在哪一格。存在窗口自己的本地存储里 */
+  const HOME_KEY = "deskmate-test-home-v1";
+  let homeLayout: Placed[] = sceneLayout(0);
+  /** 首页是不是在编辑状态 */
+  let homeEditing = false;
+  /** 组件库现在看的是哪一类 */
+  let libGroup = "全部";
   /** 首页现在被放大或缩小到了多少倍 */
   let homeScale = 1;
   /** 首页最多放大到多少倍，免得在很大的面板里字大得离谱 */
@@ -89,12 +96,14 @@
     const el = panes.get(id);
     if (!el || !model) return;
     if (id === "home") {
-      el.innerHTML = homePage(scene);
+      el.innerHTML = homePage(homeLayout, scene, homeEditing);
+      el.classList.toggle("editing", homeEditing);
       homeObserver.observe(el);
       fitHome();
     } else if (id === "layout") el.innerHTML = layoutPage(model);
     else if (id === "chat") el.innerHTML = chatPage();
     else if (id === "tasks") el.innerHTML = tasksPage();
+    else if (id === "library") el.innerHTML = libraryPage(libGroup);
     else if (id === "menu") {
       const open = new Set(dock?.panels.map((panel) => panel.id) ?? []);
       el.innerHTML = menuPanel(open, dock?.activePanel?.id);
@@ -238,13 +247,6 @@
       position: { referencePanel: "chat", direction: "below" },
       initialHeight: 250,
     });
-    api.addPanel({
-      id: "layout",
-      component: "layout",
-      title: "布局",
-      position: { referencePanel: "home", direction: "within" },
-      inactive: true,
-    });
   }
 
   /**
@@ -380,6 +382,7 @@
   }
 
   function boot(first: ClientModel): void {
+    loadHome();
     // 没有单独的标题栏：贴着窗口上沿的那一排标签栏就是标题栏（见 markGroups 和 dock.css）
     root.innerHTML = `<div class="app"><div id="dock"></div></div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
@@ -496,6 +499,17 @@
       }
     }
     if (!restored) defaultDock(api);
+    // 「布局」面板（在客户端里摆灵动岛的模块）不再出现在菜单里，只有自测脚本会点名要它
+    if (first.page === "layout" && !api.getPanel("layout")) {
+      api.addPanel({
+        id: "layout",
+        component: "layout",
+        title: "布局",
+        position: { referencePanel: "home", direction: "within" },
+      });
+    }
+    // 上次没关编辑就退出了：组件库面板不留着
+    api.getPanel("library")?.api.close();
     api.getPanel(first.page)?.api.setActive();
     if (first.page === "settings") openSettings();
     // 菜单上次停在哪一档，这次打开时还是那一档
@@ -517,6 +531,10 @@
     };
     api.onDidLayoutChange(changed);
     api.onDidActivePanelChange(() => fillPane("menu"));
+    // 把组件库面板直接关掉，也算退出编辑
+    api.onDidRemovePanel((panel) => {
+      if (panel.id === "library" && homeEditing) setHomeEditing(false);
+    });
     window.addEventListener("resize", () => {
       requestAnimationFrame(markGroups);
       // 窗口变窄了，菜单的上限跟着变小；已经超出的会被收回来
@@ -541,6 +559,358 @@
     if (document.visibilityState === "hidden") app.classList.add("away");
   }
 
+  // ---------- 首页的编辑：摆组件、从组件库里拖进来、拖到灵动岛 ----------
+
+  function saveHome(): void {
+    if (model?.scripted) return;
+    localStorage.setItem(HOME_KEY, JSON.stringify(homeLayout));
+  }
+
+  function loadHome(): void {
+    if (model?.scripted) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(HOME_KEY) ?? "null");
+      if (!Array.isArray(saved)) return;
+      // 一个一个按规矩放回去：种类不认识的、出界的、和前面重叠的都丢掉
+      let next: Placed[] = [];
+      for (const item of saved as Placed[]) {
+        const widget = HOME_WIDGETS.find((w) => w.kind === item?.kind);
+        if (!widget || typeof item.id !== "string") continue;
+        if (next.some((m) => m.id === item.id)) continue;
+        const spec = { kind: widget.kind, w: widget.w, h: widget.h };
+        if (
+          !window.spike.grid.canPlace(
+            next,
+            spec,
+            item.x,
+            item.y,
+            HOME_COLS,
+            HOME_ROWS,
+          )
+        ) {
+          continue;
+        }
+        next = [...next, { ...spec, id: item.id, x: item.x, y: item.y }];
+      }
+      homeLayout = next;
+    } catch {
+      // 存坏了就用默认的
+    }
+  }
+
+  /** 首页换成新布局。from 给了的话，那个组件从 from 的位置滑到它的格子里 */
+  function commitHome(
+    next: Placed[],
+    settle?: { id: string; from: DOMRect },
+  ): void {
+    const known = new Set(homeLayout.map((m) => m.id));
+    homeLayout = next;
+    saveHome();
+    fillPane("home");
+    const pane = panes.get("home");
+    if (!pane) return;
+    for (const m of next) {
+      const el = pane.querySelector<HTMLElement>(`[data-id="${m.id}"]`);
+      if (!el) continue;
+      if (settle?.id === m.id) {
+        const to = el.getBoundingClientRect();
+        const dx = (settle.from.left - to.left) / homeScale;
+        const dy = (settle.from.top - to.top) / homeScale;
+        el.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px) scale(1.04)` },
+            { transform: "none" },
+          ],
+          { duration: 300, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.1)" },
+        );
+      } else if (!known.has(m.id)) {
+        // 新放进来的：弹出来
+        el.animate(
+          [
+            { opacity: 0, transform: "scale(0.86)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 280, easing: "cubic-bezier(0.2, 0.9, 0.25, 1.1)" },
+        );
+      }
+    }
+  }
+
+  /** 进入、退出编辑。进入时在首页右边打开组件库，退出时关掉 */
+  function setHomeEditing(on: boolean): void {
+    if (on === homeEditing) return;
+    homeEditing = on;
+    window.spike.setEditing(on);
+    fillPane("home");
+    if (!dock) return;
+    const library = dock.getPanel("library");
+    if (on && !library) {
+      // 组件库开在首页右边。它要的地方从首页那里让，别的面板原来多宽还是多宽
+      const widths = dock.panels
+        .filter((panel) => panel.id !== "home")
+        .map((panel) => ({ panel, width: panel.api.width }));
+      dock.addPanel({
+        id: "library",
+        component: "library",
+        title: "组件库",
+        position: dock.getPanel("home")
+          ? { referencePanel: "home", direction: "right" }
+          : undefined,
+        initialWidth: 400,
+      });
+      for (const { panel, width } of widths) panel.api.setSize({ width });
+      dock.getPanel("library")?.api.setSize({ width: 400 });
+    }
+    if (!on) library?.api.close();
+  }
+
+  interface HomeDrag {
+    source: { type: "move"; id: string } | { type: "add"; kind: string };
+    spec: { kind: string; w: number; h: number };
+    origin: HTMLElement;
+    pointerId: number;
+    ghost?: HTMLElement;
+    /** 鼠标抓在影子的哪个位置（屏幕上的像素） */
+    grabX: number;
+    grabY: number;
+    startX: number;
+    startY: number;
+    target?: Cell;
+    valid: boolean;
+    /** 鼠标是不是拖出了客户端窗口（可能是要放到灵动岛上） */
+    outside: boolean;
+  }
+  let homeDrag: HomeDrag | undefined;
+  const STEP = 52;
+
+  function startHomeDrag(event: PointerEvent): void {
+    if (!homeEditing || event.button !== 0) return;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-action]")) return;
+    const placed = event.target.closest<HTMLElement>(".pane-home [data-id]");
+    const fromLibrary = event.target.closest<HTMLElement>(".lib-item");
+    const origin = placed ?? fromLibrary;
+    if (!origin) return;
+    const kind = placed
+      ? homeLayout.find((m) => m.id === placed.dataset.id)?.kind
+      : fromLibrary?.dataset.kind;
+    const widget = HOME_WIDGETS.find((w) => w.kind === kind);
+    if (!widget) return;
+    const rect = (
+      placed ??
+      origin.querySelector(".lib-stage") ??
+      origin
+    ).getBoundingClientRect();
+    // 影子在屏幕上有多大：按首页现在的倍数来
+    const width = (widget.w * STEP - 8) * homeScale;
+    const height = (widget.h * STEP - 8) * homeScale;
+    homeDrag = {
+      source: placed
+        ? { type: "move", id: placed.dataset.id ?? "" }
+        : { type: "add", kind: widget.kind },
+      spec: { kind: widget.kind, w: widget.w, h: widget.h },
+      origin,
+      pointerId: event.pointerId,
+      // 抓在组件的什么比例位置，影子上也在同样的比例位置
+      grabX: ((event.clientX - rect.left) / rect.width) * width,
+      grabY: ((event.clientY - rect.top) / rect.height) * height,
+      startX: event.clientX,
+      startY: event.clientY,
+      valid: false,
+      outside: false,
+    };
+    event.preventDefault();
+    // 捉住指针：鼠标拖出窗口之后还能继续收到位置（拖到灵动岛要用）
+    try {
+      root.setPointerCapture(event.pointerId);
+    } catch {
+      // 捉不住也不要紧，只是拖出窗口后收不到位置
+    }
+    window.addEventListener("pointermove", moveHomeDrag);
+    window.addEventListener("pointerup", endHomeDrag);
+    window.addEventListener("pointercancel", cancelHomeDrag);
+  }
+
+  function makeHomeGhost(d: HomeDrag): HTMLElement {
+    const ghost = document.createElement("div");
+    ghost.className = "home-ghost";
+    ghost.style.gridTemplateColumns = `repeat(${d.spec.w}, 44px)`;
+    ghost.style.width = `${d.spec.w * STEP - 8}px`;
+    ghost.style.height = `${d.spec.h * STEP - 8}px`;
+    ghost.style.setProperty("--s", String(homeScale));
+    ghost.innerHTML = widgetHtml(d.spec.kind);
+    app?.append(ghost);
+    if (d.source.type === "move") d.origin.classList.add("lifted");
+    return ghost;
+  }
+
+  function moveHomeDrag(event: PointerEvent): void {
+    const d = homeDrag;
+    const pane = panes.get("home");
+    const grid = pane?.querySelector<HTMLElement>(".home-grid");
+    if (!d) return;
+    if (!d.ghost) {
+      const far =
+        Math.hypot(event.clientX - d.startX, event.clientY - d.startY) >= 4;
+      if (!far) return;
+      d.ghost = makeHomeGhost(d);
+    }
+    const left = event.clientX - d.grabX;
+    const top = event.clientY - d.grabY;
+    d.ghost.style.transform = `translate(${left}px, ${top}px) scale(calc(var(--s) * 1.04))`;
+
+    // 拖出了客户端窗口：把位置告诉主进程，由灵动岛那边显示能不能放
+    const outside =
+      event.clientX < 0 ||
+      event.clientY < 0 ||
+      event.clientX > window.innerWidth ||
+      event.clientY > window.innerHeight;
+    if (outside) {
+      window.spike.islandDrag({
+        phase: "move",
+        kind: d.spec.kind,
+        x: event.screenX,
+        y: event.screenY,
+      });
+    } else if (d.outside) {
+      window.spike.islandDrag({ phase: "end", kind: d.spec.kind, x: 0, y: 0 });
+    }
+    d.outside = outside;
+
+    const drop = grid?.querySelector<HTMLElement>(".home-drop");
+    const paneRect = pane?.getBoundingClientRect();
+    const inside =
+      !outside &&
+      grid !== undefined &&
+      grid !== null &&
+      paneRect !== undefined &&
+      event.clientX >= paneRect.left &&
+      event.clientX <= paneRect.right &&
+      event.clientY >= paneRect.top &&
+      event.clientY <= paneRect.bottom;
+    if (!inside || !grid) {
+      d.target = undefined;
+      d.valid = false;
+      if (drop) drop.hidden = true;
+      // 把已经摆着的组件拖出首页就是拿掉
+      d.ghost.classList.toggle("removing", d.source.type === "move");
+      return;
+    }
+    d.ghost.classList.remove("removing");
+    // 影子左上角那一格的中心落在哪一格，就对到哪一格；靠近边缘时自动贴边
+    const gridRect = grid.getBoundingClientRect();
+    const raw = window.spike.grid.cellAt(
+      (left - gridRect.left) / homeScale + 22,
+      (top - gridRect.top) / homeScale + 22,
+    );
+    const cell = {
+      x: Math.min(Math.max(raw.x, 0), HOME_COLS - d.spec.w),
+      y: Math.min(Math.max(raw.y, 0), HOME_ROWS - d.spec.h),
+    };
+    d.target = cell;
+    d.valid = window.spike.grid.canPlace(
+      homeLayout,
+      d.spec,
+      cell.x,
+      cell.y,
+      HOME_COLS,
+      HOME_ROWS,
+      d.source.type === "move" ? d.source.id : undefined,
+    );
+    if (drop) {
+      // 第一次出现时直接到位，之后在格子之间滑过去
+      if (drop.hidden) drop.style.transition = "none";
+      else drop.style.removeProperty("transition");
+      drop.hidden = false;
+      drop.classList.toggle("bad", !d.valid);
+      drop.style.width = `${d.spec.w * STEP - 8}px`;
+      drop.style.height = `${d.spec.h * STEP - 8}px`;
+      drop.style.transform = `translate(${cell.x * STEP}px, ${cell.y * STEP}px)`;
+    }
+  }
+
+  function cleanupHomeDrag(): HomeDrag | undefined {
+    const d = homeDrag;
+    homeDrag = undefined;
+    window.removeEventListener("pointermove", moveHomeDrag);
+    window.removeEventListener("pointerup", endHomeDrag);
+    window.removeEventListener("pointercancel", cancelHomeDrag);
+    if (d && root.hasPointerCapture(d.pointerId)) {
+      root.releasePointerCapture(d.pointerId);
+    }
+    d?.origin.classList.remove("lifted");
+    const drop = root.querySelector<HTMLElement>(".home-drop");
+    if (drop) drop.hidden = true;
+    return d;
+  }
+
+  function cancelHomeDrag(): void {
+    const d = cleanupHomeDrag();
+    d?.ghost?.remove();
+    if (d?.outside) {
+      window.spike.islandDrag({ phase: "end", kind: d.spec.kind, x: 0, y: 0 });
+    }
+  }
+
+  function endHomeDrag(event: PointerEvent): void {
+    const d = cleanupHomeDrag();
+    if (!d) return;
+    const ops = window.spike.grid;
+    const from = d.ghost?.getBoundingClientRect();
+    d.ghost?.remove();
+    // 没挪动：算点击。点组件库里的组件就放到首页的第一个空位
+    if (!d.ghost || !from) {
+      if (d.source.type !== "add") return;
+      const next = ops.addModule(homeLayout, d.spec, HOME_COLS, HOME_ROWS);
+      if (next) commitHome(next);
+      else flash(d.origin);
+      return;
+    }
+    // 在窗口外面松手：交给灵动岛，它那边能放就放
+    if (d.outside) {
+      window.spike.islandDrag({
+        phase: "drop",
+        kind: d.spec.kind,
+        x: event.screenX,
+        y: event.screenY,
+      });
+      return;
+    }
+    if (!d.target) {
+      if (d.source.type === "move") {
+        commitHome(ops.removeModule(homeLayout, d.source.id));
+      }
+      return;
+    }
+    if (!d.valid) {
+      flash(panes.get("home")?.querySelector(".home-grid"));
+      return;
+    }
+    if (d.source.type === "move") {
+      const next = ops.moveModule(
+        homeLayout,
+        d.source.id,
+        d.target.x,
+        d.target.y,
+        HOME_COLS,
+        HOME_ROWS,
+      );
+      if (next) commitHome(next, { id: d.source.id, from });
+      return;
+    }
+    const next = ops.addModule(
+      homeLayout,
+      d.spec,
+      HOME_COLS,
+      HOME_ROWS,
+      d.target,
+    );
+    const added = next?.find((m) => !homeLayout.some((old) => old.id === m.id));
+    if (next && added) commitHome(next, { id: added.id, from });
+  }
+
+  root.addEventListener("pointerdown", startHomeDrag);
+
   /**
    * 换首页的摆法。每一块先记下原来的位置，换完之后从原位置滑到新位置——
    * 只用 transform，不动尺寸。
@@ -553,6 +923,8 @@
       before.set(el.dataset.key ?? "", el.getBoundingClientRect());
     }
     scene += 1;
+    homeLayout = sceneLayout(scene);
+    saveHome();
     fillPane("home");
     for (const el of pane.querySelectorAll<HTMLElement>("[data-key]")) {
       const from = before.get(el.dataset.key ?? "");
@@ -810,6 +1182,12 @@
       if (next) setMenuMode(next);
       return;
     }
+    const libTab = event.target.closest<HTMLElement>("[data-lib-group]");
+    if (libTab) {
+      libGroup = libTab.dataset.libGroup ?? "全部";
+      fillPane("library");
+      return;
+    }
     const opener = event.target.closest<HTMLElement>("[data-open]");
     if (opener) {
       openPanel(opener.dataset.open ?? "");
@@ -843,7 +1221,7 @@
     }
     // 首页上的开关：只在页面上亮灭，占位用，不接任何功能
     const toggle = event.target.closest<HTMLElement>(".t-toggle");
-    if (toggle) {
+    if (toggle && !homeEditing && !toggle.closest(".lib-item")) {
       const on = toggle.classList.toggle("on");
       toggle.setAttribute("aria-pressed", String(on));
       return;
@@ -908,6 +1286,16 @@
       cycleMenu();
       return;
     }
+    if (name === "home-edit") {
+      setHomeEditing(!homeEditing);
+      return;
+    }
+    if (name === "home-del") {
+      commitHome(
+        window.spike.grid.removeModule(homeLayout, action?.dataset.id ?? ""),
+      );
+      return;
+    }
     if (name === "scene") {
       nextScene();
       return;
@@ -949,6 +1337,25 @@
   // 拖滑块、拖取色器时只改读数，不重画整页，免得控件丢焦点
   root.addEventListener("input", (event) => {
     if (!model || !(event.target instanceof HTMLInputElement)) return;
+    // 组件库的搜索：按名字筛，整类都没有的话那一类的标题也藏起来
+    if (event.target.id === "lib-search") {
+      const query = event.target.value.trim().toLowerCase();
+      let shown = 0;
+      for (const sec of root.querySelectorAll<HTMLElement>(".lib-sec")) {
+        let any = false;
+        for (const item of sec.querySelectorAll<HTMLElement>(".lib-item")) {
+          const name = item.querySelector(".lib-name")?.textContent ?? "";
+          const hit = name.toLowerCase().includes(query);
+          item.hidden = !hit;
+          if (hit) any = true;
+        }
+        sec.hidden = !any;
+        if (any) shown += 1;
+      }
+      const empty = root.querySelector<HTMLElement>(".lib-empty");
+      if (empty) empty.hidden = shown > 0;
+      return;
+    }
     // 搜索只筛当前这一页：不重画，免得输入框丢焦点
     if (event.target.id === "set-search") {
       const query = event.target.value.trim().toLowerCase();

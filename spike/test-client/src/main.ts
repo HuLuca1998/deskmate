@@ -13,6 +13,7 @@ import {
   toScreen,
 } from "./geometry";
 import {
+  addModule,
   backgroundRegion,
   clampGrid,
   GRID,
@@ -24,6 +25,7 @@ import {
   parseHex,
   type Region,
   refit,
+  removeModule,
 } from "./grid";
 import type {
   ClientModel,
@@ -113,6 +115,25 @@ let layout: Placed[] = [];
 let page: Page = "home";
 /** 自测、截图、基准这类脚本在跑 */
 let scripted = false;
+/** 客户端的首页正在编辑：岛保持展开、接收鼠标，等着接拖过来的组件 */
+let islandEditing = false;
+/** 进入编辑之前岛是不是固定展开的，退出编辑时恢复 */
+let pinnedBeforeEdit = false;
+/**
+ * 组件库里的组件放到岛上时对应岛上的哪种模块。岛上的格子少、模块小，
+ * 所以只收一部分，而且同一个组件在岛上是更小的样子（不在表里的拖过来会被拒绝）。
+ */
+const ISLAND_KIND: Record<string, string> = {
+  "t-moon": "dnd",
+  "t-spark": "assistant",
+  "t-bell": "notify",
+  "t-calendar": "calendar",
+  "t-eye": "readonly",
+  pr: "pr",
+  mail: "mail",
+  agents: "status",
+  approve: "todo",
+};
 /** 设置和布局存在这里，重启后还在。在用户数据目录里，不进仓库 */
 let stateFile = "";
 
@@ -243,6 +264,7 @@ function applySettings(): void {
     modules: layout,
     catalog: CATALOG,
     pinned,
+    editing: islandEditing,
     glass: glass !== undefined && settings.material !== "web",
     background: settings.background,
     lightBackground:
@@ -523,7 +545,10 @@ function closeClient(): void {
 function wireIpc(): void {
   ipcMain.on("island:hover", (_event, inside: boolean) => {
     touch();
-    islandWin?.setIgnoreMouseEvents(!inside, { forward: true });
+    // 编辑期间岛一直接收鼠标（删除按钮要能点）；平时只有鼠标在岛上才接收
+    islandWin?.setIgnoreMouseEvents(islandEditing ? false : !inside, {
+      forward: true,
+    });
     islandHovered = inside === true;
     syncExpanded();
   });
@@ -576,6 +601,55 @@ function wireIpc(): void {
     if (next === "home" || next === "layout" || next === "settings") {
       page = next;
     }
+  });
+  ipcMain.on("home:editing", (_event, on: unknown) => {
+    touch();
+    const next = on === true;
+    if (next === islandEditing) return;
+    if (next) pinnedBeforeEdit = pinned;
+    islandEditing = next;
+    pinned = next ? true : pinnedBeforeEdit;
+    islandWin?.setIgnoreMouseEvents(next ? false : !islandHovered, {
+      forward: true,
+    });
+    applySettings();
+    syncExpanded();
+  });
+  // 客户端里拖着组件出了窗口：把屏幕上的位置换成岛窗口里的位置，转给岛
+  ipcMain.on("island:drag", (_event, drag: unknown) => {
+    touch();
+    if (!islandWin || typeof drag !== "object" || drag === null) return;
+    const d = drag as Record<string, unknown>;
+    if (typeof d.x !== "number" || typeof d.y !== "number") return;
+    const bounds = islandWin.getBounds();
+    islandWin.webContents.send("island:drag", {
+      phase: d.phase,
+      kind: typeof d.kind === "string" ? (ISLAND_KIND[d.kind] ?? null) : null,
+      x: d.x - bounds.x,
+      y: d.y - bounds.y,
+    });
+  });
+  ipcMain.on("island:drop", (_event, kind: unknown, cell: unknown) => {
+    touch();
+    const entry = CATALOG.find((c) => c.kind === kind);
+    if (!entry || typeof cell !== "object" || cell === null) return;
+    const { x, y } = cell as Record<string, unknown>;
+    if (typeof x !== "number" || typeof y !== "number") return;
+    const next = addModule(layout, entry, settings.cols, settings.rows, {
+      x,
+      y,
+    });
+    if (!next) return;
+    layout = next;
+    applySettings();
+    saveState();
+  });
+  ipcMain.on("island:remove", (_event, id: unknown) => {
+    touch();
+    if (typeof id !== "string") return;
+    layout = removeModule(layout, id);
+    applySettings();
+    saveState();
   });
   ipcMain.on("panel:float", (_event, id: unknown) => {
     touch();
@@ -912,6 +986,7 @@ async function shellShots(dir: string): Promise<void> {
     `document.querySelector('[data-action="settings-close"]')?.click()`,
   );
   await delay(300);
+  await editCheck(dir);
   // 把任务面板拿出来置顶，截一张，再放回去
   const float = floatPanel("tasks");
   await delay(1200);
@@ -926,6 +1001,121 @@ async function shellShots(dir: string): Promise<void> {
   page = "layout";
   client?.webContents.reload();
   await delay(700);
+}
+
+/**
+ * 首页编辑的自查：进入编辑，拿掉一个组件腾出空位，用模拟的真鼠标从组件库拖一个进去；
+ * 再走一遍「拖到灵动岛」的那条通路。每一步都核对结果，打在 EDIT 开头的那几行。
+ */
+async function editCheck(dir: string): Promise<void> {
+  const wc = client?.webContents;
+  if (!wc) return;
+  const js = <T>(code: string): Promise<T> => wc.executeJavaScript(code);
+  await js(`document.querySelector('[data-action="home-edit"]')?.click()`);
+  await delay(700);
+  await snap(client, path.join(dir, "home-edit.png"));
+  const library = await js<boolean>(
+    `document.querySelector('.pane-library .lib-item') !== null`,
+  );
+  console.log(`EDIT 组件库出现=${library}`);
+
+  // 拿掉「同事」（6×2），腾出一片空格
+  await js(`document.querySelector('.tile-del[data-id="peers"]')?.click()`);
+  await delay(300);
+  const plan = await js<{
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+  } | null>(`(() => {
+    const item = document.querySelector('.lib-item[data-kind="quota"] .lib-stage');
+    const slot = document.querySelector('.pane-home .home-slot');
+    if (!item || !slot) return null;
+    const a = item.getBoundingClientRect();
+    const b = slot.getBoundingClientRect();
+    const scale = b.width / 44;
+    // 「今日额度」是 4×2：让它的左上角落在第一个空格上，鼠标就得在它的正中
+    return {
+      from: { x: a.left + a.width / 2, y: a.top + a.height / 2 },
+      to: { x: b.left + (4 * 52 - 8) * scale / 2, y: b.top + (2 * 52 - 8) * scale / 2 },
+    };
+  })()`);
+  if (plan) {
+    const before = await js<number>(
+      `document.querySelectorAll('.pane-home .tile[data-id^="quota"]').length`,
+    );
+    const at = (p: { x: number; y: number }) => ({
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+    });
+    wc.sendInputEvent({
+      type: "mouseDown",
+      ...at(plan.from),
+      button: "left",
+      clickCount: 1,
+    });
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12;
+      wc.sendInputEvent({
+        type: "mouseMove",
+        x: Math.round(plan.from.x + (plan.to.x - plan.from.x) * t),
+        y: Math.round(plan.from.y + (plan.to.y - plan.from.y) * t),
+        button: "left",
+      });
+      await delay(20);
+    }
+    await delay(200);
+    await snap(client, path.join(dir, "home-edit-dragging.png"));
+    wc.sendInputEvent({
+      type: "mouseUp",
+      ...at(plan.to),
+      button: "left",
+      clickCount: 1,
+    });
+    await delay(500);
+    const after = await js<number>(
+      `document.querySelectorAll('.pane-home .tile[data-id^="quota"]').length`,
+    );
+    console.log(
+      `EDIT 从组件库拖进首页=${after === before + 1 ? "通过" : "没通过"}（${before}→${after}）`,
+    );
+  } else {
+    console.log("EDIT 从组件库拖进首页=没找到组件或空格");
+  }
+  await snap(client, path.join(dir, "home-edit-after.png"));
+
+  // 拖到灵动岛：岛上多给两行空位，然后在岛的第 4 行第 1 格那里「松手」
+  settings.rows = 4;
+  applySettings();
+  await delay(500);
+  const bounds = islandWin?.getBounds();
+  if (bounds) {
+    const before = layout.length;
+    const { rest, panel } = current();
+    const x = bounds.x + bounds.width / 2 - panel.width / 2 + GRID.pad + 22;
+    const y =
+      bounds.y + rest.height + GRID.pad + 3 * (GRID.cell + GRID.gap) + 22;
+    await js(
+      `window.spike.islandDrag({ phase: "move", kind: "t-moon", x: ${x}, y: ${y} })`,
+    );
+    await delay(200);
+    await js(
+      `window.spike.islandDrag({ phase: "drop", kind: "t-moon", x: ${x}, y: ${y} })`,
+    );
+    await delay(400);
+    console.log(
+      `EDIT 放到灵动岛=${layout.length === before + 1 ? "通过" : "没通过"}（${before}→${layout.length}）`,
+    );
+    // 岛上不收的组件（今天的日程）应该被拒绝
+    await js(
+      `window.spike.islandDrag({ phase: "drop", kind: "today", x: ${x + 52}, y: ${y} })`,
+    );
+    await delay(300);
+    console.log(
+      `EDIT 岛上不收的组件被拒绝=${layout.length === before + 1 ? "通过" : "没通过"}`,
+    );
+    await snap(islandWin, path.join(dir, "island-edit.png"));
+  }
+  await js(`document.querySelector('[data-action="home-edit"]')?.click()`);
+  await delay(400);
 }
 
 /** --bench：不截屏，连续开关三次，只看逐帧耗时 */

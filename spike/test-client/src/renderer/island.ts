@@ -32,14 +32,94 @@
     islandEl.style.height = `${r.height}px`;
   }
 
-  /** 面板里的模块，按用户摆好的布局来画。种类不在模块库里的跳过 */
-  function panelHtml(modules: Placed[], catalog: CatalogEntry[]): string {
-    return modules
+  /**
+   * 面板里的模块，按用户摆好的布局来画。种类不在模块库里的跳过。
+   * 客户端的首页在编辑时，每个模块左上角多一个删除，另外备一个「放在这里」的框。
+   */
+  function panelHtml(
+    modules: Placed[],
+    catalog: CatalogEntry[],
+    editing: boolean,
+  ): string {
+    const html = modules
       .map((m) => {
         const entry = catalog.find((c) => c.kind === m.kind);
-        return entry ? renderModule(entry, `style="${gridArea(m)}"`) : "";
+        if (!entry) return "";
+        const del = editing
+          ? `<button type="button" class="isl-del" style="${gridArea(m)}" data-del="${escapeHtml(m.id)}" title="拿掉" aria-label="拿掉 ${escapeHtml(entry.label)}">${iconByName("minus")}</button>`
+          : "";
+        return renderModule(entry, `style="${gridArea(m)}"`) + del;
       })
       .join("");
+    return `${html}<div class="isl-drop" hidden></div>`;
+  }
+
+  /**
+   * 客户端那边拖着一个组件到了岛上。x、y 是鼠标在岛窗口里的位置，
+   * 组件以鼠标为中心来对格子；能放就显示一个框，松手时放进去。
+   */
+  function onDrag(payload: unknown): void {
+    if (!layout || typeof payload !== "object" || payload === null) return;
+    const { phase, kind, x, y } = payload as Record<string, unknown>;
+    const drop = panel.querySelector<HTMLElement>(".isl-drop");
+    if (!drop) return;
+    const refuse = () => {
+      drop.hidden = true;
+      if (phase !== "drop") return;
+      panel.classList.remove("refused");
+      void panel.offsetWidth;
+      panel.classList.add("refused");
+    };
+    if (phase === "end" || typeof x !== "number" || typeof y !== "number") {
+      drop.hidden = true;
+      return;
+    }
+    const entry = layout.catalog.find((c) => c.kind === kind);
+    const rect = panel.getBoundingClientRect();
+    const { cell, gap, pad, cols, rows } = layout.grid;
+    const step = cell + gap;
+    // 面板占多高按格数来算：下面几行空着的时候，页面里量出来的高度只到最后一个模块
+    const bottom = rect.top + pad + rows * step;
+    const near =
+      x >= rect.left - 24 &&
+      x <= rect.right + 24 &&
+      y >= rect.top - 40 &&
+      y <= bottom + 40;
+    // 这个组件岛上不收，或者鼠标根本不在岛附近
+    if (!entry || !near) {
+      refuse();
+      return;
+    }
+    const width = entry.w * step - gap;
+    const height = entry.h * step - gap;
+    const raw = window.spike.grid.cellAt(
+      x - rect.left - pad - width / 2 + cell / 2,
+      y - rect.top - pad - height / 2 + cell / 2,
+    );
+    const at = {
+      x: Math.min(Math.max(raw.x, 0), Math.max(cols - entry.w, 0)),
+      y: Math.min(Math.max(raw.y, 0), Math.max(rows - entry.h, 0)),
+    };
+    const valid = window.spike.grid.canPlace(
+      layout.modules,
+      entry,
+      at.x,
+      at.y,
+      cols,
+      rows,
+    );
+    if (phase === "drop") {
+      if (!valid) {
+        refuse();
+        return;
+      }
+      drop.hidden = true;
+      window.spike.islandDrop(entry.kind, at);
+      return;
+    }
+    drop.hidden = false;
+    drop.classList.toggle("bad", !valid);
+    drop.style.cssText = gridArea({ ...at, w: entry.w, h: entry.h });
   }
 
   /** 动画期间逐帧记录间隔，量出有没有掉帧 */
@@ -113,9 +193,22 @@
       "--panel-bg",
       layout.glass ? "transparent" : (layout.background ?? "transparent"),
     );
-    panel.innerHTML = panelHtml(layout.modules, layout.catalog);
+    panel.innerHTML = panelHtml(
+      layout.modules,
+      layout.catalog,
+      layout.editing === true,
+    );
+    islandEl.classList.toggle("editing", layout.editing === true);
     update();
     islandEl.hidden = false;
+  });
+
+  window.spike.on("island:drag", onDrag);
+  // 编辑时点模块左上角的减号：从岛上拿掉
+  panel.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const del = event.target.closest<HTMLElement>("[data-del]");
+    if (del?.dataset.del) window.spike.islandRemove(del.dataset.del);
   });
 
   // 自测用：没有真鼠标，由主进程直接让岛展开

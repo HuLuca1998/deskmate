@@ -522,6 +522,179 @@
   transform: scale(0.9);
 }
 
+/* 问候那一块也是一个组件，但不画成卡片 */
+.tile.home-head {
+  overflow: visible;
+  padding: 0 4px 10px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- 编辑首页：格子虚线、删除、拖放 ---------- */
+
+/* 首页右上角的两个按钮，不跟着首页缩放 */
+.home-tools {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-tools .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+/* 编辑时「摆好了」那个按钮用强调色 */
+.home-tools.editing .icon-btn {
+  color: var(--h-accent-ink);
+  background: var(--h-accent);
+}
+
+.home-grid {
+  position: relative;
+  grid-template-rows: repeat(10, 44px);
+}
+
+/* 空着的格子：一个虚线框，进入编辑时淡入 */
+@keyframes slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.home-slot {
+  border: 1.5px dashed var(--h-sub-hover);
+  border-radius: 12px;
+  animation: slot-in 0.24s var(--h-ease) backwards;
+}
+
+/* 编辑时组件稍微缩一点，露出格子之间的缝；里面的按钮不响应，整块可以抓着拖 */
+.home-grid.editing .tile {
+  cursor: grab;
+  transform: scale(0.965);
+}
+
+.home-grid.editing .tile > *:not(.tile-del) {
+  pointer-events: none;
+}
+
+.home-grid.editing .tile:hover {
+  transform: scale(0.985);
+}
+
+/* 被抓起来的那个：原地只留一个淡影 */
+.home-grid .tile.lifted {
+  opacity: 0.25;
+}
+
+/* 左上角的减号：拿掉这个组件 */
+@keyframes del-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.tile-del {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--h-panel);
+  background: var(--h-text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  animation: del-in 0.22s var(--h-pop) backwards;
+  transition: transform 0.14s var(--h-ease);
+}
+
+.tile-del svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tile-del:hover {
+  transform: scale(1.15);
+}
+
+.tile-del:active {
+  transform: scale(0.88);
+}
+
+/* 1×1 的开关和 2×1 的小条太小，减号骑在左上角外面一点，不挡里面的图标 */
+.t-toggle,
+.home-grid.editing .t-pill {
+  overflow: visible;
+}
+
+.t-toggle .tile-del,
+.t-pill .tile-del {
+  top: -3px;
+  left: -3px;
+  width: 18px;
+  height: 18px;
+}
+
+/* 「放在这里」的框：在格子之间滑动，不是跳过去 */
+.home-drop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border: 2px dashed var(--h-accent);
+  border-radius: var(--h-tile-radius, 22px);
+  background: color-mix(in srgb, var(--h-accent) 14%, transparent);
+  pointer-events: none;
+  transition:
+    transform 0.14s var(--h-ease),
+    width 0.14s var(--h-ease),
+    height 0.14s var(--h-ease);
+}
+
+.home-drop.bad {
+  border-color: #ff6b6b;
+  background: rgb(255 107 107 / 0.14);
+}
+
+.home-drop[hidden] {
+  display: none;
+}
+
+.home-grid.refused {
+  animation: refused 0.3s ease;
+}
+
+/* 跟着鼠标走的影子：按首页现在的倍数画，略大一点，带阴影 */
+.home-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 400;
+  display: grid;
+  grid-auto-rows: 44px;
+  gap: 8px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.4));
+  will-change: transform;
+}
+
+.home-ghost.removing {
+  opacity: 0.45;
+}
+
 /* ---------- 入场动画（窗口露面、换外观、恢复版面时播） ---------- */
 
 @keyframes h-in {

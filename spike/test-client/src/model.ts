@@ -82,6 +82,8 @@ export interface IslandLayout {
   lightBackground: boolean;
   /** 固定展开：鼠标不在上面也保持展开 */
   pinned: boolean;
+  /** 客户端的首页正在编辑：岛上每个模块多一个删除，并等着接拖过来的组件 */
+  editing: boolean;
 }
 
 /** 一次形变：岛和客户端窗口在舞台窗口内的位置 */

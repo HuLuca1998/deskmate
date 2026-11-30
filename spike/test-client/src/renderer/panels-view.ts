@@ -16,6 +16,7 @@ const DOCK_PANELS: DockPanelMeta[] = [
   { id: "chat", title: "会话", icon: "chat" },
   { id: "tasks", title: "任务", icon: "issue" },
   { id: "layout", title: "布局", icon: "grid" },
+  { id: "library", title: "组件库", icon: "grid" },
 ];
 
 /** 菜单面板：点一项就打开（或切到）那个面板；左下角是「设置」 */
@@ -28,7 +29,9 @@ function menuPanel(
     const cls = `${open.has(p.id) ? " open" : ""}${active === p.id ? " active" : ""}`;
     return `<button type="button" class="menu-item${cls}" data-open="${p.id}" title="${p.title}">${iconByName(p.icon)}<span>${p.title}</span><i></i></button>`;
   };
-  const items = DOCK_PANELS.filter((p) => p.id !== "menu")
+  // 菜单面板自己、组件库（进入编辑时才出现）、布局（现在直接往灵动岛上拖，不在这里摆了）不列出来
+  const hidden = ["menu", "library", "layout"];
+  const items = DOCK_PANELS.filter((p) => !hidden.includes(p.id))
     .map(item)
     .join("");
   // 最上面一条和别的面板的标签栏一样高：左边空给红绿灯，旁边是收起菜单的按钮
