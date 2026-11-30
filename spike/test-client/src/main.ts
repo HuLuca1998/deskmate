@@ -903,6 +903,9 @@ async function start(): Promise<void> {
     return;
   }
 
+  // --open：启动后直接把客户端打开，不用先去点灵动岛
+  if (process.argv.includes("--open")) setTimeout(openClient, 600);
+
   idleSeconds = Number(argValue("idle-seconds") ?? DEFAULT_IDLE_SECONDS);
   if (idleSeconds > 0) {
     console.log(`连续 ${idleSeconds} 秒没有操作会自动退出`);
