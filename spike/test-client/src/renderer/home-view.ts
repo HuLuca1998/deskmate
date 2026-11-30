@@ -505,5 +505,5 @@ function libraryPage(group: string): string {
       </nav>
       <div class="lib-body">${sections}<p class="lib-empty" hidden>没有找到。</p></div>
     </div>
-    <footer class="lib-foot"><span>把组件拖到首页的格子里，或拖到屏幕顶上的灵动岛</span>${iconButton("check", "摆好了", "home-edit")}</footer>`;
+    <footer class="lib-foot"><span>拖到首页的格子里或屏幕顶上的灵动岛；点一下放进首页</span></footer>`;
 }

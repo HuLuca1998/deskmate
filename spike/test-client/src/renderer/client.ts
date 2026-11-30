@@ -368,8 +368,11 @@
       <div class="app solo enter">
         <header class="solo-head">
           ${iconByName(meta?.icon ?? "grid")}<span>${meta?.title ?? ""}</span>
-          <i class="solo-pin" title="固定在所有窗口之上">${iconByName("pin")}</i>
-          ${iconButton("collapse", "放回客户端", "dock-back")}
+          ${
+            id === "library"
+              ? iconButton("check", "摆好了", "home-edit")
+              : `<i class="solo-pin" title="固定在所有窗口之上">${iconByName("pin")}</i>${iconButton("collapse", "放回客户端", "dock-back")}`
+          }
         </header>
         <div class="pane pane-${id}"></div>
       </div>`;
@@ -531,10 +534,6 @@
     };
     api.onDidLayoutChange(changed);
     api.onDidActivePanelChange(() => fillPane("menu"));
-    // 把组件库面板直接关掉，也算退出编辑
-    api.onDidRemovePanel((panel) => {
-      if (panel.id === "library" && homeEditing) setHomeEditing(false);
-    });
     window.addEventListener("resize", () => {
       requestAnimationFrame(markGroups);
       // 窗口变窄了，菜单的上限跟着变小；已经超出的会被收回来
@@ -636,32 +635,86 @@
     }
   }
 
-  /** 进入、退出编辑。进入时在首页右边打开组件库，退出时关掉 */
-  function setHomeEditing(on: boolean): void {
+  /**
+   * 进入、退出编辑。组件库是主进程开的一个单独的窗口；
+   * notify 为假表示这次是主进程通知过来的（比如组件库窗口被关掉了），不用再告诉它。
+   */
+  function setHomeEditing(on: boolean, notify = true): void {
     if (on === homeEditing) return;
     homeEditing = on;
-    window.spike.setEditing(on);
+    if (notify) window.spike.setEditing(on);
     fillPane("home");
-    if (!dock) return;
-    const library = dock.getPanel("library");
-    if (on && !library) {
-      // 组件库开在首页右边。它要的地方从首页那里让，别的面板原来多宽还是多宽
-      const widths = dock.panels
-        .filter((panel) => panel.id !== "home")
-        .map((panel) => ({ panel, width: panel.api.width }));
-      dock.addPanel({
-        id: "library",
-        component: "library",
-        title: "组件库",
-        position: dock.getPanel("home")
-          ? { referencePanel: "home", direction: "right" }
-          : undefined,
-        initialWidth: 400,
-      });
-      for (const { panel, width } of widths) panel.api.setSize({ width });
-      dock.getPanel("library")?.api.setSize({ width: 400 });
+  }
+
+  /**
+   * 从组件库窗口拖过来的组件到了首页上。x、y 是鼠标在这个窗口里的位置，
+   * 组件以鼠标为中心来对格子；能放就显示一个框，松手时放进去。
+   */
+  function onLibraryDrag(payload: unknown): void {
+    if (!homeEditing || typeof payload !== "object" || payload === null) return;
+    const { phase, kind, x, y } = payload as Record<string, unknown>;
+    const widget = HOME_WIDGETS.find((w) => w.kind === kind);
+    const pane = panes.get("home");
+    const grid = pane?.querySelector<HTMLElement>(".home-grid");
+    const drop = grid?.querySelector<HTMLElement>(".home-drop");
+    if (!widget || !pane || !grid || !drop) return;
+    const spec = { kind: widget.kind, w: widget.w, h: widget.h };
+    const ops = window.spike.grid;
+    // 在组件库里点了一下：放到第一个空位
+    if (phase === "click") {
+      const next = ops.addModule(homeLayout, spec, HOME_COLS, HOME_ROWS);
+      if (next) commitHome(next);
+      else flash(grid);
+      return;
     }
-    if (!on) library?.api.close();
+    const paneRect = pane.getBoundingClientRect();
+    const inside =
+      typeof x === "number" &&
+      typeof y === "number" &&
+      x >= paneRect.left &&
+      x <= paneRect.right &&
+      y >= paneRect.top &&
+      y <= paneRect.bottom;
+    if (phase === "end" || !inside) {
+      drop.hidden = true;
+      return;
+    }
+    const gridRect = grid.getBoundingClientRect();
+    const raw = ops.cellAt(
+      ((x as number) - gridRect.left) / homeScale -
+        (spec.w * STEP - 8) / 2 +
+        22,
+      ((y as number) - gridRect.top) / homeScale - (spec.h * STEP - 8) / 2 + 22,
+    );
+    const cell = {
+      x: Math.min(Math.max(raw.x, 0), HOME_COLS - spec.w),
+      y: Math.min(Math.max(raw.y, 0), HOME_ROWS - spec.h),
+    };
+    const valid = ops.canPlace(
+      homeLayout,
+      spec,
+      cell.x,
+      cell.y,
+      HOME_COLS,
+      HOME_ROWS,
+    );
+    if (phase === "drop") {
+      drop.hidden = true;
+      if (!valid) {
+        flash(grid);
+        return;
+      }
+      const next = ops.addModule(homeLayout, spec, HOME_COLS, HOME_ROWS, cell);
+      if (next) commitHome(next);
+      return;
+    }
+    if (drop.hidden) drop.style.transition = "none";
+    else drop.style.removeProperty("transition");
+    drop.hidden = false;
+    drop.classList.toggle("bad", !valid);
+    drop.style.width = `${spec.w * STEP - 8}px`;
+    drop.style.height = `${spec.h * STEP - 8}px`;
+    drop.style.transform = `translate(${cell.x * STEP}px, ${cell.y * STEP}px)`;
   }
 
   interface HomeDrag {
@@ -684,7 +737,8 @@
   const STEP = 52;
 
   function startHomeDrag(event: PointerEvent): void {
-    if (!homeEditing || event.button !== 0) return;
+    // 组件库窗口里随时可以拖；客户端里要先进入编辑
+    if ((!homeEditing && solo !== "library") || event.button !== 0) return;
     if (!(event.target instanceof Element)) return;
     if (event.target.closest("[data-action]")) return;
     const placed = event.target.closest<HTMLElement>(".pane-home [data-id]");
@@ -734,6 +788,8 @@
   function makeHomeGhost(d: HomeDrag): HTMLElement {
     const ghost = document.createElement("div");
     ghost.className = "home-ghost";
+    // 组件库窗口里不画影子（影子在整屏那一层上），留一个空壳只为了标记「已经开始拖了」
+    if (solo === "library") return ghost;
     ghost.style.gridTemplateColumns = `repeat(${d.spec.w}, 44px)`;
     ghost.style.width = `${d.spec.w * STEP - 8}px`;
     ghost.style.height = `${d.spec.h * STEP - 8}px`;
@@ -755,6 +811,20 @@
       if (!far) return;
       d.ghost = makeHomeGhost(d);
     }
+    // 从组件库窗口往外拖：这个窗口里什么都不画，影子画在盖满整屏的那一层上，
+    // 位置交给主进程，由它转给首页和灵动岛
+    if (solo === "library") {
+      d.outside = true;
+      window.spike.islandDrag({
+        phase: "move",
+        kind: d.spec.kind,
+        x: event.screenX,
+        y: event.screenY,
+        from: "library",
+        overlay: true,
+      });
+      return;
+    }
     const left = event.clientX - d.grabX;
     const top = event.clientY - d.grabY;
     d.ghost.style.transform = `translate(${left}px, ${top}px) scale(calc(var(--s) * 1.04))`;
@@ -771,9 +841,18 @@
         kind: d.spec.kind,
         x: event.screenX,
         y: event.screenY,
+        from: "home",
+        overlay: true,
       });
     } else if (d.outside) {
-      window.spike.islandDrag({ phase: "end", kind: d.spec.kind, x: 0, y: 0 });
+      window.spike.islandDrag({
+        phase: "end",
+        kind: d.spec.kind,
+        x: 0,
+        y: 0,
+        from: "home",
+        overlay: true,
+      });
     }
     d.outside = outside;
 
@@ -848,7 +927,14 @@
     const d = cleanupHomeDrag();
     d?.ghost?.remove();
     if (d?.outside) {
-      window.spike.islandDrag({ phase: "end", kind: d.spec.kind, x: 0, y: 0 });
+      window.spike.islandDrag({
+        phase: "end",
+        kind: d.spec.kind,
+        x: 0,
+        y: 0,
+        from: solo === "library" ? "library" : "home",
+        overlay: true,
+      });
     }
   }
 
@@ -861,6 +947,16 @@
     // 没挪动：算点击。点组件库里的组件就放到首页的第一个空位
     if (!d.ghost || !from) {
       if (d.source.type !== "add") return;
+      if (solo === "library") {
+        window.spike.islandDrag({
+          phase: "click",
+          kind: d.spec.kind,
+          x: 0,
+          y: 0,
+          from: "library",
+        });
+        return;
+      }
       const next = ops.addModule(homeLayout, d.spec, HOME_COLS, HOME_ROWS);
       if (next) commitHome(next);
       else flash(d.origin);
@@ -873,6 +969,8 @@
         kind: d.spec.kind,
         x: event.screenX,
         y: event.screenY,
+        from: solo === "library" ? "library" : "home",
+        overlay: true,
       });
       return;
     }
@@ -1287,7 +1385,9 @@
       return;
     }
     if (name === "home-edit") {
-      setHomeEditing(!homeEditing);
+      // 组件库窗口里的「摆好了」：告诉主进程退出编辑，它会关掉这个窗口
+      if (solo) window.spike.setEditing(false);
+      else setHomeEditing(!homeEditing);
       return;
     }
     if (name === "home-del") {
@@ -1408,6 +1508,10 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeSettings();
   });
+
+  // 主进程通知：编辑结束了（比如组件库窗口被关掉）
+  window.spike.on("home:editing", (on) => setHomeEditing(on === true, false));
+  window.spike.on("home:drag", onLibraryDrag);
 
   // 置顶的小窗口关掉了：把那个面板放回客户端里
   window.spike.on("panel:docked", (id) => {

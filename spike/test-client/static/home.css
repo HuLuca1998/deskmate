@@ -691,6 +691,18 @@
   will-change: transform;
 }
 
+/* 画在整屏那一层上的影子：窗口本身透明，这一层不铺底色 */
+.ghost-layer {
+  position: fixed;
+  inset: 0;
+  background: none !important;
+  pointer-events: none;
+}
+
+.home-ghost.far {
+  transform-origin: center;
+}
+
 .home-ghost.removing {
   opacity: 0.45;
 }

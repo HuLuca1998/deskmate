@@ -387,6 +387,102 @@ function createClient(): BrowserWindow {
  * 退出测试程序。不用 app.quit()：它只是「请每个窗口关闭」，实测客户端窗口关掉了、
  * 岛窗口却留在屏幕上，再点岛上的按钮就会去操作一个已销毁的窗口而报错。
  */
+/** 组件库：编辑首页时出现的一个单独的小窗口 */
+let libraryWin: BrowserWindow | undefined;
+/** 拖组件时画影子的那一层：盖满整屏、透明、永远点击穿透，只在拖的时候显示 */
+let dragWin: BrowserWindow | undefined;
+let dragHide: NodeJS.Timeout | undefined;
+
+/**
+ * 画影子的那一层。它盖满整屏，所以必须守住那条硬约束（见 adr-002）：
+ * 永远点击穿透，从不切换成接收点击；不能获得焦点；用完就藏。
+ */
+function ensureDragWin(): BrowserWindow {
+  if (dragWin && !dragWin.isDestroyed()) return dragWin;
+  const win = new BrowserWindow({
+    ...display.bounds,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    focusable: false,
+    resizable: false,
+    skipTaskbar: true,
+    enableLargerThanScreen: true,
+    webPreferences: { preload: PRELOAD, sandbox: false },
+  });
+  win.setIgnoreMouseEvents(true);
+  win.setAlwaysOnTop(true, "pop-up-menu");
+  win.loadFile(path.join(STATIC, "drag.html"));
+  dragWin = win;
+  return win;
+}
+
+/** 打开组件库窗口：贴着客户端窗口的右边，放不下就靠屏幕右边 */
+function openLibrary(): void {
+  if (libraryWin && !libraryWin.isDestroyed()) {
+    libraryWin.show();
+    return;
+  }
+  const size = { width: 470, height: 640 };
+  const area = display.workArea;
+  const beside = client?.getBounds();
+  const x = Math.min(
+    beside ? beside.x + beside.width + 12 : area.x + area.width,
+    area.x + area.width - size.width - 12,
+  );
+  const win = new BrowserWindow({
+    x,
+    y: Math.max(beside?.y ?? area.y + 60, area.y + 12),
+    ...size,
+    minWidth: 400,
+    minHeight: 360,
+    show: false,
+    frame: false,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    backgroundColor: resolveTheme(settings.theme, settings.custom).bg,
+    webPreferences: { preload: PRELOAD, sandbox: false },
+  });
+  win.setAlwaysOnTop(true, "floating");
+  libraryWin = win;
+  win.once("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    libraryWin = undefined;
+    // 直接把组件库窗口关掉，也算摆好了
+    if (!quitting && islandEditing) setEditing(false);
+  });
+  win.loadFile(path.join(STATIC, "client.html"), {
+    query: { solo: "library" },
+  });
+}
+
+/**
+ * 进入、退出「编辑首页」。编辑期间：组件库窗口开着；灵动岛保持展开并接收鼠标，
+ * 等着接拖过来的组件；画影子的那一层提前备好。
+ */
+function setEditing(next: boolean): void {
+  if (next === islandEditing) return;
+  if (next) pinnedBeforeEdit = pinned;
+  islandEditing = next;
+  pinned = next ? true : pinnedBeforeEdit;
+  islandWin?.setIgnoreMouseEvents(next ? false : !islandHovered, {
+    forward: true,
+  });
+  if (next) {
+    openLibrary();
+    ensureDragWin();
+  } else {
+    libraryWin?.close();
+    dragWin?.hide();
+  }
+  if (client && !client.isDestroyed()) {
+    client.webContents.send("home:editing", next);
+  }
+  applySettings();
+  syncExpanded();
+}
+
 /** 拿出来单独置顶的面板：面板的名字 → 它的窗口 */
 const floats = new Map<string, BrowserWindow>();
 /** 各个面板拿出来时窗口的大小 */
@@ -443,7 +539,14 @@ function shutdown(): void {
   quitting = true;
   clearTimeout(watchdog);
   clearTimeout(idleTimer);
-  for (const win of [stageWin, islandWin, client, ...floats.values()]) {
+  for (const win of [
+    stageWin,
+    islandWin,
+    client,
+    libraryWin,
+    dragWin,
+    ...floats.values(),
+  ]) {
     if (win && !win.isDestroyed()) win.destroy();
   }
   app.exit(0);
@@ -604,30 +707,63 @@ function wireIpc(): void {
   });
   ipcMain.on("home:editing", (_event, on: unknown) => {
     touch();
-    const next = on === true;
-    if (next === islandEditing) return;
-    if (next) pinnedBeforeEdit = pinned;
-    islandEditing = next;
-    pinned = next ? true : pinnedBeforeEdit;
-    islandWin?.setIgnoreMouseEvents(next ? false : !islandHovered, {
-      forward: true,
-    });
-    applySettings();
-    syncExpanded();
+    setEditing(on === true);
   });
-  // 客户端里拖着组件出了窗口：把屏幕上的位置换成岛窗口里的位置，转给岛
+  // 有人拖着一个组件（从组件库窗口，或从客户端的首页拖出了窗口）。
+  // x、y 是屏幕上的位置：换算之后分别转给影子那一层、灵动岛和客户端的首页。
   ipcMain.on("island:drag", (_event, drag: unknown) => {
     touch();
-    if (!islandWin || typeof drag !== "object" || drag === null) return;
+    if (typeof drag !== "object" || drag === null) return;
     const d = drag as Record<string, unknown>;
     if (typeof d.x !== "number" || typeof d.y !== "number") return;
-    const bounds = islandWin.getBounds();
-    islandWin.webContents.send("island:drag", {
-      phase: d.phase,
-      kind: typeof d.kind === "string" ? (ISLAND_KIND[d.kind] ?? null) : null,
-      x: d.x - bounds.x,
-      y: d.y - bounds.y,
-    });
+    if (typeof d.kind !== "string" || typeof d.phase !== "string") return;
+    const point = { x: d.x, y: d.y, width: 0, height: 0 };
+    const islandBounds = islandWin?.getBounds();
+    const overIsland =
+      islandBounds !== undefined && contains(islandBounds, point);
+    const live = d.phase === "move" || d.phase === "drop";
+
+    // 影子：画在盖满整屏、永远点击穿透的那一层上，所以跨窗口拖的时候它一直跟着鼠标
+    if (d.overlay === true) {
+      const ghost = ensureDragWin();
+      if (live && !ghost.isVisible()) ghost.showInactive();
+      ghost.webContents.send("drag:ghost", {
+        phase: d.phase,
+        kind: d.kind,
+        x: d.x - display.bounds.x,
+        y: d.y - display.bounds.y,
+        theme: settings.theme,
+        custom: settings.custom,
+      });
+      clearTimeout(dragHide);
+      // 松手之后留一小会儿给影子播完收尾；拖着不动超过十秒也收掉，免得它留在屏幕上
+      dragHide = setTimeout(
+        () => {
+          if (!ghost.isDestroyed()) ghost.hide();
+        },
+        live && d.phase === "move" ? 10_000 : 220,
+      );
+    }
+
+    // 灵动岛：鼠标在它上面才算数，不在就让它把「放在这里」的框收起来
+    if (islandWin && islandBounds) {
+      islandWin.webContents.send("island:drag", {
+        phase: live && !overIsland ? "end" : d.phase,
+        kind: ISLAND_KIND[d.kind] ?? null,
+        x: d.x - islandBounds.x,
+        y: d.y - islandBounds.y,
+      });
+    }
+    // 客户端的首页：只管从组件库窗口拖过来的；岛盖在上面时让给岛
+    if (d.from === "library" && client && !client.isDestroyed()) {
+      const bounds = client.getContentBounds();
+      client.webContents.send("home:drag", {
+        phase: live && overIsland ? "end" : d.phase,
+        kind: d.kind,
+        x: d.x - bounds.x,
+        y: d.y - bounds.y,
+      });
+    }
   });
   ipcMain.on("island:drop", (_event, kind: unknown, cell: unknown) => {
     touch();
@@ -1004,81 +1140,56 @@ async function shellShots(dir: string): Promise<void> {
 }
 
 /**
- * 首页编辑的自查：进入编辑，拿掉一个组件腾出空位，用模拟的真鼠标从组件库拖一个进去；
- * 再走一遍「拖到灵动岛」的那条通路。每一步都核对结果，打在 EDIT 开头的那几行。
+ * 首页编辑的自查：进入编辑，看组件库窗口有没有出来；拿掉一个组件腾出空位，
+ * 再走一遍「从组件库拖到首页」「拖到灵动岛」「岛上不收的被拒绝」这三条通路
+ * （和真鼠标拖的时候走的是同一组消息，只是位置由这里直接给）。结果打在 EDIT 开头的那几行。
  */
 async function editCheck(dir: string): Promise<void> {
   const wc = client?.webContents;
-  if (!wc) return;
+  if (!wc || !client) return;
   const js = <T>(code: string): Promise<T> => wc.executeJavaScript(code);
+  const drag = (phase: string, kind: string, x: number, y: number) =>
+    js(
+      `window.spike.islandDrag({ phase: "${phase}", kind: "${kind}", x: ${Math.round(x)}, y: ${Math.round(y)}, from: "library", overlay: true })`,
+    );
   await js(`document.querySelector('[data-action="home-edit"]')?.click()`);
-  await delay(700);
+  await delay(1200);
   await snap(client, path.join(dir, "home-edit.png"));
-  const library = await js<boolean>(
-    `document.querySelector('.pane-library .lib-item') !== null`,
-  );
-  console.log(`EDIT 组件库出现=${library}`);
+  await snap(libraryWin, path.join(dir, "library.png"));
+  console.log(`EDIT 组件库窗口出现=${libraryWin?.isVisible() === true}`);
 
   // 拿掉「同事」（6×2），腾出一片空格
   await js(`document.querySelector('.tile-del[data-id="peers"]')?.click()`);
   await delay(300);
-  const plan = await js<{
-    from: { x: number; y: number };
-    to: { x: number; y: number };
-  } | null>(`(() => {
-    const item = document.querySelector('.lib-item[data-kind="quota"] .lib-stage');
+  // 「今日额度」是 4×2：让它的左上角落在第一个空格上，鼠标就得在它的正中
+  const spot = await js<{ x: number; y: number } | null>(`(() => {
     const slot = document.querySelector('.pane-home .home-slot');
-    if (!item || !slot) return null;
-    const a = item.getBoundingClientRect();
+    if (!slot) return null;
     const b = slot.getBoundingClientRect();
     const scale = b.width / 44;
-    // 「今日额度」是 4×2：让它的左上角落在第一个空格上，鼠标就得在它的正中
-    return {
-      from: { x: a.left + a.width / 2, y: a.top + a.height / 2 },
-      to: { x: b.left + (4 * 52 - 8) * scale / 2, y: b.top + (2 * 52 - 8) * scale / 2 },
-    };
+    return { x: b.left + (4 * 52 - 8) * scale / 2, y: b.top + (2 * 52 - 8) * scale / 2 };
   })()`);
-  if (plan) {
-    const before = await js<number>(
+  const count = () =>
+    js<number>(
       `document.querySelectorAll('.pane-home .tile[data-id^="quota"]').length`,
     );
-    const at = (p: { x: number; y: number }) => ({
-      x: Math.round(p.x),
-      y: Math.round(p.y),
-    });
-    wc.sendInputEvent({
-      type: "mouseDown",
-      ...at(plan.from),
-      button: "left",
-      clickCount: 1,
-    });
-    for (let i = 1; i <= 12; i++) {
-      const t = i / 12;
-      wc.sendInputEvent({
-        type: "mouseMove",
-        x: Math.round(plan.from.x + (plan.to.x - plan.from.x) * t),
-        y: Math.round(plan.from.y + (plan.to.y - plan.from.y) * t),
-        button: "left",
-      });
-      await delay(20);
-    }
-    await delay(200);
+  if (spot) {
+    const origin = client.getContentBounds();
+    const before = await count();
+    await drag("move", "quota", origin.x + spot.x - 60, origin.y + spot.y - 40);
+    await delay(120);
+    await drag("move", "quota", origin.x + spot.x, origin.y + spot.y);
+    await delay(300);
     await snap(client, path.join(dir, "home-edit-dragging.png"));
-    wc.sendInputEvent({
-      type: "mouseUp",
-      ...at(plan.to),
-      button: "left",
-      clickCount: 1,
-    });
+    await snap(dragWin, path.join(dir, "ghost.png"));
+    await drag("drop", "quota", origin.x + spot.x, origin.y + spot.y);
     await delay(500);
-    const after = await js<number>(
-      `document.querySelectorAll('.pane-home .tile[data-id^="quota"]').length`,
-    );
+    const after = await count();
     console.log(
-      `EDIT 从组件库拖进首页=${after === before + 1 ? "通过" : "没通过"}（${before}→${after}）`,
+      `EDIT 从组件库拖到首页=${after === before + 1 ? "通过" : "没通过"}（${before}→${after}）`,
     );
   } else {
-    console.log("EDIT 从组件库拖进首页=没找到组件或空格");
+    console.log("EDIT 从组件库拖到首页=没找到空格");
   }
   await snap(client, path.join(dir, "home-edit-after.png"));
 
@@ -1093,21 +1204,16 @@ async function editCheck(dir: string): Promise<void> {
     const x = bounds.x + bounds.width / 2 - panel.width / 2 + GRID.pad + 22;
     const y =
       bounds.y + rest.height + GRID.pad + 3 * (GRID.cell + GRID.gap) + 22;
-    await js(
-      `window.spike.islandDrag({ phase: "move", kind: "t-moon", x: ${x}, y: ${y} })`,
-    );
-    await delay(200);
-    await js(
-      `window.spike.islandDrag({ phase: "drop", kind: "t-moon", x: ${x}, y: ${y} })`,
-    );
+    await drag("move", "t-moon", x, y);
+    await delay(250);
+    await snap(islandWin, path.join(dir, "island-edit-dragging.png"));
+    await drag("drop", "t-moon", x, y);
     await delay(400);
     console.log(
       `EDIT 放到灵动岛=${layout.length === before + 1 ? "通过" : "没通过"}（${before}→${layout.length}）`,
     );
     // 岛上不收的组件（今天的日程）应该被拒绝
-    await js(
-      `window.spike.islandDrag({ phase: "drop", kind: "today", x: ${x + 52}, y: ${y} })`,
-    );
+    await drag("drop", "today", x + 52, y);
     await delay(300);
     console.log(
       `EDIT 岛上不收的组件被拒绝=${layout.length === before + 1 ? "通过" : "没通过"}`,
@@ -1115,7 +1221,10 @@ async function editCheck(dir: string): Promise<void> {
     await snap(islandWin, path.join(dir, "island-edit.png"));
   }
   await js(`document.querySelector('[data-action="home-edit"]')?.click()`);
-  await delay(400);
+  await delay(500);
+  console.log(
+    `EDIT 退出编辑后组件库窗口关了=${libraryWin === undefined}，影子层藏了=${dragWin?.isVisible() !== true}`,
+  );
 }
 
 /** --bench：不截屏，连续开关三次，只看逐帧耗时 */

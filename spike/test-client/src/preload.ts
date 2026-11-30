@@ -23,7 +23,10 @@ type MainToRenderer =
   | "stage:prepare-close"
   | "stage:clear"
   | "panel:docked"
-  | "island:drag";
+  | "island:drag"
+  | "home:drag"
+  | "home:editing"
+  | "drag:ghost";
 
 const api = {
   // 岛
@@ -49,10 +52,15 @@ const api = {
   setEditing: (on: boolean) => ipcRenderer.send("home:editing", on),
   /** 拖着组件出了客户端窗口：把屏幕上的位置告诉主进程，由它转给灵动岛 */
   islandDrag: (drag: {
-    phase: "move" | "drop" | "end";
+    /** click：在组件库里点了一下没有拖，放到首页的第一个空位 */
+    phase: "move" | "drop" | "end" | "click";
     kind: string;
     x: number;
     y: number;
+    /** 从哪里拖出来的：组件库窗口，还是客户端的首页 */
+    from?: "library" | "home";
+    /** 要不要在盖满整屏的那一层上画一个跟着鼠标的影子 */
+    overlay?: boolean;
   }) => ipcRenderer.send("island:drag", drag),
   /** 灵动岛那边：把拖过来的组件放到某一格；拿掉一个模块 */
   islandDrop: (kind: string, cell: { x: number; y: number }) =>
