@@ -138,8 +138,8 @@ body.client .app.modal .menu-top {
   display: none !important;
 }
 
-/* 标签栏最前面的按钮位：只在菜单收起后、最靠左上的那一组显示「显示菜单」，
-   这一组的标签同时往右让开红绿灯 */
+/* 左边缘落在红绿灯底下的那一组（菜单变窄或消失后才会有）：
+   标签往右让开红绿灯，最前面显示切换菜单的按钮 */
 .hpre {
   display: none;
   align-items: center;
@@ -147,12 +147,12 @@ body.client .app.modal .menu-top {
   padding-right: 6px;
 }
 
-.app.menu-collapsed .dv-groupview[data-lead] .hpre {
+.dv-groupview[data-lead] .hpre {
   display: flex;
 }
 
-.app.menu-collapsed .dv-groupview[data-lead] .dv-tabs-and-actions-container {
-  padding-left: var(--lights);
+.dv-groupview[data-lead] .dv-tabs-and-actions-container {
+  padding-left: var(--lead-pad, 0);
 }
 
 /* 页签：亮着的那个是一个带细边的圆角小块，别的只是文字（照用户给的参考图） */
@@ -440,13 +440,34 @@ body.client .menu-top button {
   -webkit-app-region: no-drag;
 }
 
-/* 菜单收起、展开时内容跟着淡出淡入 */
+/* 菜单的三档：图标加文字（默认）、只有图标、消失 */
 .pane-menu {
   transition: opacity 0.16s ease;
 }
 
-.app.menu-collapsed .pane-menu {
+.app[data-menu="hidden"] .pane-menu {
   opacity: 0;
+}
+
+/* 只有图标：一条窄栏。最上面那一段在红绿灯底下，按钮放不下，挪到旁边那组面板的标签前面 */
+.app[data-menu="icons"] .menu-top .tb-btn {
+  display: none;
+}
+
+.app[data-menu="icons"] .menu-list,
+.app[data-menu="icons"] .menu-foot {
+  align-items: center;
+}
+
+.app[data-menu="icons"] .menu-item {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.app[data-menu="icons"] .menu-item span,
+.app[data-menu="icons"] .menu-item i {
+  display: none;
 }
 
 /* 菜单左下角只有一个「设置」，样子和上面的菜单项一样 */
@@ -465,6 +486,10 @@ body.client .menu-top button {
   padding: 3px;
   border-radius: 999px;
   background: var(--h-sub);
+}
+
+.seg.wide {
+  width: 132px;
 }
 
 .seg button {

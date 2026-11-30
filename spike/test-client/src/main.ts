@@ -886,14 +886,16 @@ async function shellShots(dir: string): Promise<void> {
   page = "home";
   client?.webContents.reload();
   await delay(900);
-  // 菜单收起一次、展开一次，各截一张；折叠动画的帧耗时会打在 FRAMES menu 那一行
+  // 菜单的三档轮一遍：只有图标、消失，各截一张，再回到图标加文字。
+  // 每次切换的帧耗时会打在 FRAMES menu 那一行
   const toggle = `document.querySelector('[data-action="menu-toggle"]')?.click()`;
   await client?.webContents.executeJavaScript(toggle);
   await delay(700);
-  await snap(client, path.join(dir, "menu-collapsed.png"));
-  await client?.webContents.executeJavaScript(
-    `document.querySelector('[data-action="menu-toggle"]')?.click()`,
-  );
+  await snap(client, path.join(dir, "menu-icons.png"));
+  await client?.webContents.executeJavaScript(toggle);
+  await delay(700);
+  await snap(client, path.join(dir, "menu-hidden.png"));
+  await client?.webContents.executeJavaScript(toggle);
   await delay(700);
   // 打开设置，截一张，再关上
   await client?.webContents.executeJavaScript(

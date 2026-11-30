@@ -126,7 +126,11 @@ const SETTINGS_TABS: SettingsTab[][] = [
 ];
 
 /** 某个分类右边的内容。标了「占位」的开关只为看样子，没有接功能 */
-function settingsBody(model: ClientModel, tab: string): string {
+function settingsBody(
+  model: ClientModel,
+  tab: string,
+  menuMode: string,
+): string {
   const { settings } = model;
   if (tab === "look") {
     const { list, customId, radius, resolveTheme } = window.spike.themes;
@@ -175,7 +179,15 @@ function settingsBody(model: ClientModel, tab: string): string {
             `<div class="alpha"><input type="range" id="ct-radius" min="${radius.min}" max="${radius.max}" step="1" value="${custom.radius}" aria-label="圆角" /><output id="ct-radius-out">${custom.radius}</output></div>`,
           )
         : "";
+    const menuPick = (id: string, name: string, label: string) =>
+      `<button type="button" class="${menuMode === id ? "selected" : ""}" data-menu-mode="${id}" title="${label}" aria-label="${label}" aria-pressed="${menuMode === id}">${iconByName(name)}</button>`;
+    const menuRow = settingRow(
+      "菜单",
+      "三档：图标加文字、只有图标、隐藏。窗口左上角的按钮也可以轮着切换。",
+      `<div class="seg wide" role="group" aria-label="菜单">${menuPick("full", "menuFull", "图标加文字")}${menuPick("icons", "menuIcons", "只有图标")}${menuPick("hidden", "menuHidden", "隐藏")}</div>`,
+    );
     return (
+      menuRow +
       settingBlock(
         "主题",
         "选一套配色；最后一个是自定义，选中后可以自己调。",
@@ -333,7 +345,11 @@ function settingsBody(model: ClientModel, tab: string): string {
  * 放进来的是「定一次、很少再动」的东西；天天要用的（打开哪个面板、摆模块）不放这里。
  */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client.ts 调用
-function settingsDialog(model: ClientModel, tab: string): string {
+function settingsDialog(
+  model: ClientModel,
+  tab: string,
+  menuMode: string,
+): string {
   const all = SETTINGS_TABS.flat();
   const current = all.find((t) => t.id === tab) ?? (all[0] as SettingsTab);
   const nav = SETTINGS_TABS.map(
@@ -355,7 +371,7 @@ function settingsDialog(model: ClientModel, tab: string): string {
         </nav>
         <div class="set-body">
           <h2>${current.title}</h2>
-          ${settingsBody(model, current.id)}
+          ${settingsBody(model, current.id, menuMode)}
           <p class="set-empty" hidden>这一页里没有找到。</p>
         </div>
       </div>

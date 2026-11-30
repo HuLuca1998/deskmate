@@ -43,11 +43,20 @@
   let scene = 0;
   let saveTimer: number | undefined;
   let enterTimer: number | undefined;
-  /** 菜单展开时最窄能拖到多窄 */
+  /** 菜单的三档：图标加文字、只有图标、消失 */
+  type MenuMode = "full" | "icons" | "hidden";
+  const MENU_MODES: MenuMode[] = ["full", "icons", "hidden"];
+  /** 图标加文字那一档最窄能拖到多窄 */
   const MENU_MIN = 150;
-  const MENU_KEY = "deskmate-test-menu-collapsed";
-  let menuCollapsed = false;
-  /** 菜单展开时的宽度，收起前记下来，展开时回到这个宽度 */
+  /** 图标加文字那一档最宽能拖到窗口宽度的多少（用户定的：20%） */
+  const MENU_MAX_SHARE = 0.2;
+  /** 只有图标那一档的宽度 */
+  const MENU_RAIL = 60;
+  /** 窗口左上角红绿灯的右边缘离窗口左边多远（这台机器的系统上实测 78 左右），再留一点空 */
+  const LIGHTS_END = 86;
+  const MENU_KEY = "deskmate-test-menu-mode";
+  let menuMode: MenuMode = "full";
+  /** 图标加文字那一档的宽度，离开这一档前记下来，回来时用 */
   let menuWidth = 188;
   let menuAnimating = false;
 
@@ -82,7 +91,7 @@
    */
   function renderSettings(tabChanged = false): void {
     if (!settingsLayer || !model) return;
-    const html = settingsDialog(model, settingsTab);
+    const html = settingsDialog(model, settingsTab, menuMode);
     const body = settingsLayer.querySelector<HTMLElement>(".set-body");
     if (!body) {
       settingsLayer.innerHTML = html;
@@ -164,8 +173,15 @@
       el.toggleAttribute("data-menu", menu);
       // 贴着窗口上沿的那一排：它们的标签栏兼做标题栏，可以拖着挪窗口
       el.toggleAttribute("data-top", rect.top < 12);
-      // 其中最靠左的那一组（菜单收起后就是它）要给红绿灯和菜单按钮让出位置
-      el.toggleAttribute("data-lead", !menu && rect.top < 12 && rect.left < 12);
+      // 其中左边缘落在红绿灯底下的那一组（菜单变窄或消失后才会有）：
+      // 标签往右让开红绿灯，并在最前面显示切换菜单的按钮
+      const lead = !menu && rect.top < 12 && rect.left < LIGHTS_END;
+      el.toggleAttribute("data-lead", lead);
+      if (lead) {
+        el.style.setProperty("--lead-pad", `${LIGHTS_END - rect.left}px`);
+      } else {
+        el.style.removeProperty("--lead-pad");
+      }
       el.style.setProperty("--g", String(index));
     });
   }
@@ -204,35 +220,41 @@
   }
 
   /**
-   * 收起、展开菜单（标题栏上红绿灯旁边那个按钮）。收起是整个收掉，不留一条图标——
-   * 参照用户给的截图。宽度是版面属性，没法只用 transform 来做，所以逐帧改分栏的宽度，
-   * 并把每一帧的耗时量出来（控制台的 FRAMES menu 那一行）。
+   * 把菜单换到三档里的某一档。宽度是版面属性，没法只用 transform 来做，
+   * 所以逐帧改分栏的宽度，并把每一帧的耗时量出来（控制台的 FRAMES menu 那一行）。
    */
-  function toggleMenu(animate = true): void {
+  function setMenuMode(next: MenuMode, animate = true): void {
     const panel = dock?.getPanel("menu");
-    if (!panel || !app || menuAnimating) return;
+    if (!panel || !app || menuAnimating || next === menuMode) return;
     const group = panel.group.api;
-    const collapsing = !menuCollapsed;
-    if (collapsing) menuWidth = Math.max(panel.api.width, MENU_MIN);
-    menuCollapsed = collapsing;
-    app.classList.toggle("menu-collapsed", menuCollapsed);
-    localStorage.setItem(MENU_KEY, menuCollapsed ? "1" : "");
-    const from = collapsing ? panel.api.width : 1;
-    const to = collapsing ? 1 : menuWidth;
-    // 动画期间允许它窄到没有；展开完再恢复最小宽度
-    group.setConstraints({ minimumWidth: 0 });
+    const previous = menuMode;
+    if (previous === "full") menuWidth = Math.max(panel.api.width, MENU_MIN);
+    menuMode = next;
+    app.dataset.menu = next;
+    localStorage.setItem(MENU_KEY, next);
+    renderSettings();
+    // 动画期间放开宽度限制，到位之后再按这一档的规矩收紧
+    group.setConstraints({ minimumWidth: 0, maximumWidth: 2000 });
+    if (previous === "hidden") {
+      group.setVisible(true);
+      panel.api.setSize({ width: 1 });
+    }
+    const from = previous === "hidden" ? 1 : panel.api.width;
+    if (next === "full") menuWidth = Math.min(menuWidth, menuMax());
+    const to = next === "full" ? menuWidth : next === "icons" ? MENU_RAIL : 1;
     const finish = () => {
-      if (collapsing) {
+      if (next === "hidden") {
         group.setVisible(false);
         return;
       }
-      panel.api.setSize({ width: menuWidth });
-      group.setConstraints({ minimumWidth: MENU_MIN });
+      panel.api.setSize({ width: to });
+      // 只有图标那一档宽度是定死的；图标加文字那一档可以拖宽，但不能比最小宽度窄
+      group.setConstraints(
+        next === "icons"
+          ? { minimumWidth: MENU_RAIL, maximumWidth: MENU_RAIL }
+          : fullConstraints(),
+      );
     };
-    if (!collapsing) {
-      group.setVisible(true);
-      panel.api.setSize({ width: from });
-    }
     if (!animate) {
       finish();
       return;
@@ -266,6 +288,22 @@
       });
     };
     requestAnimationFrame(tick);
+  }
+
+  /** 图标加文字那一档现在最宽能到多少：窗口宽度的 20%，但不会比最小宽度还小 */
+  function menuMax(): number {
+    return Math.max(MENU_MIN, Math.round(window.innerWidth * MENU_MAX_SHARE));
+  }
+
+  /** 图标加文字那一档的宽度限制：可以拖着改，但在最小宽度和窗口的 20% 之间 */
+  function fullConstraints(): { minimumWidth: number; maximumWidth: number } {
+    return { minimumWidth: MENU_MIN, maximumWidth: menuMax() };
+  }
+
+  /** 左上角那个按钮：三档轮着换——图标加文字 → 只有图标 → 消失 → 图标加文字 */
+  function cycleMenu(): void {
+    const index = MENU_MODES.indexOf(menuMode);
+    setMenuMode(MENU_MODES[(index + 1) % MENU_MODES.length] ?? "full");
   }
 
   /** 打开一个面板；已经开着就切过去 */
@@ -351,7 +389,7 @@
         return {
           element,
           init: () => {
-            element.innerHTML = `<button type="button" class="tb-btn" data-action="menu-toggle" title="显示菜单" aria-label="显示菜单">${iconByName("sidebar")}</button>`;
+            element.innerHTML = `<button type="button" class="tb-btn" data-action="menu-toggle" title="切换菜单：图标加文字、只有图标、隐藏" aria-label="切换菜单">${iconByName("sidebar")}</button>`;
           },
           dispose: () => {},
         };
@@ -432,12 +470,13 @@
     if (!restored) defaultDock(api);
     api.getPanel(first.page)?.api.setActive();
     if (first.page === "settings") openSettings();
-    const menuGroup = api.getPanel("menu")?.group.api;
-    menuGroup?.setConstraints({ minimumWidth: MENU_MIN });
-    // 上次收起了菜单：这次打开时也收着。存下来的版面里它可能已经是藏着的，所以直接按标记来摆
-    menuCollapsed = !first.scripted && localStorage.getItem(MENU_KEY) === "1";
-    app.classList.toggle("menu-collapsed", menuCollapsed);
-    menuGroup?.setVisible(!menuCollapsed);
+    // 菜单上次停在哪一档，这次打开时还是那一档
+    const saved = first.scripted ? null : localStorage.getItem(MENU_KEY);
+    app.dataset.menu = "full";
+    api.getPanel("menu")?.group.api.setConstraints(fullConstraints());
+    api.getPanel("menu")?.group.api.setVisible(true);
+    const wanted = MENU_MODES.find((m) => m === saved);
+    if (wanted) setMenuMode(wanted, false);
 
     const changed = () => {
       requestAnimationFrame(markGroups);
@@ -450,7 +489,13 @@
     };
     api.onDidLayoutChange(changed);
     api.onDidActivePanelChange(() => fillPane("menu"));
-    window.addEventListener("resize", () => requestAnimationFrame(markGroups));
+    window.addEventListener("resize", () => {
+      requestAnimationFrame(markGroups);
+      // 窗口变窄了，菜单的上限跟着变小；已经超出的会被收回来
+      if (menuMode === "full" && !menuAnimating) {
+        api.getPanel("menu")?.group.api.setConstraints(fullConstraints());
+      }
+    });
     requestAnimationFrame(markGroups);
     fillPane("menu");
 
@@ -730,6 +775,12 @@
       renderSettings(true);
       return;
     }
+    const menuPick = event.target.closest<HTMLElement>("[data-menu-mode]");
+    if (menuPick) {
+      const next = MENU_MODES.find((m) => m === menuPick.dataset.menuMode);
+      if (next) setMenuMode(next);
+      return;
+    }
     const opener = event.target.closest<HTMLElement>("[data-open]");
     if (opener) {
       openPanel(opener.dataset.open ?? "");
@@ -825,7 +876,7 @@
       return;
     }
     if (name === "menu-toggle") {
-      toggleMenu();
+      cycleMenu();
       return;
     }
     if (name === "scene") {
@@ -834,12 +885,11 @@
     }
     if (name === "reset-dock") {
       if (dock) defaultDock(dock);
-      menuCollapsed = false;
-      app?.classList.remove("menu-collapsed");
-      localStorage.setItem(MENU_KEY, "");
-      dock
-        ?.getPanel("menu")
-        ?.group.api.setConstraints({ minimumWidth: MENU_MIN });
+      menuMode = "full";
+      if (app) app.dataset.menu = "full";
+      localStorage.setItem(MENU_KEY, "full");
+      dock?.getPanel("menu")?.group.api.setConstraints(fullConstraints());
+      renderSettings();
       playEnter();
       return;
     }
