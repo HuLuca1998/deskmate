@@ -27,6 +27,7 @@ import {
 } from "./grid";
 import type {
   ClientModel,
+  HomeStyle,
   IslandLayout,
   Material,
   Morph,
@@ -87,8 +88,10 @@ const settings: Settings = {
   alpha: 0.7,
   material: "web",
   background: null,
+  homeStyle: "glass",
 };
 const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
+const HOME_STYLES: HomeStyle[] = ["glass", "dark", "split"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
 let glass: typeof GlassNative | undefined;
 let glassNote = "";
@@ -100,7 +103,7 @@ let pinned = false;
 let islandExpanded = false;
 /** 用户摆好的模块 */
 let layout: Placed[] = [];
-let page: Page = "layout";
+let page: Page = "home";
 /** 设置和布局存在这里，重启后还在。在用户数据目录里，不进仓库 */
 let stateFile = "";
 
@@ -170,6 +173,9 @@ function patchSettings(patch: Record<string, unknown>): void {
   }
   if (typeof patch.alpha === "number") {
     settings.alpha = clampAlpha(patch.alpha);
+  }
+  if (HOME_STYLES.includes(patch.homeStyle as HomeStyle)) {
+    settings.homeStyle = patch.homeStyle as HomeStyle;
   }
 }
 
@@ -329,6 +335,10 @@ function createClient(): BrowserWindow {
     show: false,
     titleBarStyle: "hidden",
     trafficLightPosition: { x: 16, y: 16 },
+    // 整窗垫一层系统毛玻璃。哪一版让它透出来、透出多少，由页面的底色决定
+    vibrancy: "under-window",
+    visualEffectState: "active",
+    backgroundColor: "#00000000",
     webPreferences: { preload: PRELOAD, sandbox: false },
   });
   win.on("close", (event) => {
@@ -502,7 +512,7 @@ function wireIpc(): void {
   });
   ipcMain.on("ui:page", (_event, next: unknown) => {
     touch();
-    if (next === "layout" || next === "look") page = next;
+    if (next === "home" || next === "layout" || next === "look") page = next;
   });
   ipcMain.on("ui:pin", (_event, next: unknown) => {
     touch();
@@ -624,8 +634,7 @@ async function selftest(dir: string): Promise<void> {
   client?.webContents.reload();
   await delay(600);
 
-  openClient();
-  await delay(1500);
+  await shellShots(dir);
   await shot("client-open", whole);
   await e2e();
   await shot("client-after-e2e", whole);
@@ -769,6 +778,39 @@ async function e2e(): Promise<void> {
   console.log(`E2E 结束：${failed === 0 ? "全部通过" : `${failed} 项失败`}`);
 }
 
+/**
+ * --shots=<目录>：只截客户端外壳。三个版本各截一张首页、一张布局页，
+ * 截的是窗口实际所在的位置，十几秒跑完，改了样式就用它自查。
+ * 跑完客户端停在布局页、第 1 版、开着的状态。
+ */
+async function shellShots(dir: string): Promise<void> {
+  page = "home";
+  settings.homeStyle = "glass";
+  client?.webContents.reload();
+  await delay(600);
+  openClient();
+  await delay(1500);
+  const bounds = client?.getBounds() ?? clientRect(display);
+  const region: Rect = {
+    x: bounds.x - 40,
+    y: bounds.y - 40,
+    width: bounds.width + 80,
+    height: bounds.height + 80,
+  };
+  for (const next of ["home", "layout"] as const) {
+    for (const style of HOME_STYLES) {
+      settings.homeStyle = style;
+      page = next;
+      client?.webContents.reload();
+      await delay(900);
+      await capture(path.join(dir, `${next}-${style}.png`), region);
+    }
+  }
+  settings.homeStyle = "glass";
+  client?.webContents.reload();
+  await delay(700);
+}
+
 /** --bench：不截屏，连续开关三次，只看逐帧耗时 */
 async function bench(): Promise<void> {
   const primary = screen.getPrimaryDisplay();
@@ -798,7 +840,9 @@ async function start(): Promise<void> {
   }
   // 自测和基准不读不写存盘，免得被上次手动试用留下的状态影响
   const scripted =
-    argValue("selftest") !== undefined || process.argv.includes("--bench");
+    argValue("selftest") !== undefined ||
+    argValue("shots") !== undefined ||
+    process.argv.includes("--bench");
   if (scripted) {
     layout = sampleLayout(settings.cols, settings.rows);
   } else {
@@ -840,6 +884,13 @@ async function start(): Promise<void> {
   if (dir) {
     await delay(400);
     await selftest(path.resolve(dir));
+    shutdown();
+    return;
+  }
+  const shotsDir = argValue("shots");
+  if (shotsDir) {
+    await delay(400);
+    await shellShots(path.resolve(shotsDir));
     shutdown();
     return;
   }

@@ -1,0 +1,222 @@
+/**
+ * 模块首页：客户端打开后的第一屏。
+ *
+ * 这里的内容全是占位的假数据，只为了看版面、质感和动效——
+ * 具体做哪些模块、每个模块里放什么还没定。版面照正式的规矩来：
+ * 16 列 × 8 行的方格，1×1 是 44×44，间距 8。
+ */
+
+interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 入场时一块接一块地出现，i 是出场顺序 */
+function tile(cls: string, area: Area, i: number, inner: string): string {
+  return `<section class="tile ${cls}" style="${gridArea(area)};--i:${i}">${inner}</section>`;
+}
+
+function tileHead(iconName: string, title: string, count = ""): string {
+  const chip = count ? `<b class="chip">${count}</b>` : "";
+  return `<header class="tile-head">${iconByName(iconName)}<span>${title}</span>${chip}</header>`;
+}
+
+function approveTile(area: Area, i: number): string {
+  const items = [
+    { icon: "mail", title: "回复供应商的报价邮件", meta: "助理起草 · 邮件" },
+    { icon: "calendar", title: "把周会挪到周四下午三点", meta: "助理 · 日历" },
+    { icon: "pr", title: "合并「登录页报错文案」", meta: "agent 提的 PR" },
+  ];
+  const rows = items
+    .map(
+      (it) => `<div class="row">
+        <span class="row-icon">${iconByName(it.icon)}</span>
+        <span class="row-text"><b>${it.title}</b><small>${it.meta}</small></span>
+        <span class="row-acts">${iconButton("check", "同意", "noop")}${iconButton("close", "不同意", "noop")}</span>
+      </div>`,
+    )
+    .join("");
+  return tile(
+    "t-approve",
+    area,
+    i,
+    tileHead("check", "等你点头", String(items.length)) + rows,
+  );
+}
+
+function agentsTile(area: Area, i: number): string {
+  const runs = [
+    { title: "改登录页的报错文案", meta: "claude · 第 3 步，共 5 步", at: 0.6 },
+    { title: "查支付回调偶发超时", meta: "codex · 在读日志", at: 0.25 },
+  ];
+  const rows = runs
+    .map(
+      (r) => `<div class="run">
+        <i class="pulse-dot"></i>
+        <span class="row-text"><b>${r.title}</b><small>${r.meta}</small></span>
+        <span class="meter"><i style="transform:scaleX(${r.at})"></i></span>
+      </div>`,
+    )
+    .join("");
+  return tile("t-agents", area, i, tileHead("spark", "正在进行") + rows);
+}
+
+function todayTile(area: Area, i: number, now: Date): string {
+  const week = "日一二三四五六".charAt(now.getDay());
+  const events = [
+    { time: "10:30", title: "周会", tone: "a" },
+    { time: "14:00", title: "和供应商通话", tone: "b" },
+    { time: "16:30", title: "代码评审", tone: "c" },
+  ];
+  const rows = events
+    .map(
+      (e) =>
+        `<div class="ev tone-${e.tone}"><time>${e.time}</time><span>${e.title}</span></div>`,
+    )
+    .join("");
+  return tile(
+    "t-today",
+    area,
+    i,
+    `${tileHead("calendar", "今天")}
+    <div class="day"><b>${now.getDate()}</b><span>周${week}<small>${now.getMonth() + 1} 月</small></span></div>
+    ${rows}`,
+  );
+}
+
+function issuesTile(area: Area, i: number): string {
+  const issues = [
+    {
+      state: "open",
+      title: "登录页的报错文案看不懂",
+      meta: "web#128 · 小林提的",
+    },
+    { state: "doing", title: "支付回调偶发超时", meta: "api#342 · agent 在查" },
+    { state: "wait", title: "导出报表缺一列", meta: "web#131 · 在等你答复" },
+    { state: "open", title: "升级构建工具", meta: "infra#57 · 阿哲提的" },
+  ];
+  const rows = issues
+    .map(
+      (it) => `<div class="iss">
+        <i class="iss-dot ${it.state}"></i>
+        <span class="row-text"><b>${it.title}</b><small>${it.meta}</small></span>
+      </div>`,
+    )
+    .join("");
+  return tile(
+    "t-issues",
+    area,
+    i,
+    tileHead("issue", "指派给我", String(issues.length)) + rows,
+  );
+}
+
+function peersTile(area: Area, i: number): string {
+  const peers = [
+    { name: "林", cls: "c1" },
+    { name: "哲", cls: "c2" },
+    { name: "M", cls: "c3" },
+    { name: "安", cls: "c4 away" },
+    { name: "周", cls: "off" },
+  ];
+  const avatars = peers
+    .map((p) => `<span class="av ${p.cls}">${p.name}</span>`)
+    .join("");
+  return tile(
+    "t-peers",
+    area,
+    i,
+    `${tileHead("users", "同事")}<div class="avatars">${avatars}<small>3 人在线</small></div>`,
+  );
+}
+
+function quotaTile(area: Area, i: number): string {
+  const rows = [
+    { name: "claude", at: 0.62 },
+    { name: "codex", at: 0.28 },
+  ]
+    .map(
+      (q) =>
+        `<div class="q"><span>${q.name}</span><span class="meter"><i style="transform:scaleX(${q.at})"></i></span><b>${Math.round(q.at * 100)}%</b></div>`,
+    )
+    .join("");
+  return tile("t-quota", area, i, tileHead("gauge", "今日额度") + rows);
+}
+
+function pillTile(
+  area: Area,
+  i: number,
+  iconName: string,
+  count: string,
+  label: string,
+): string {
+  return tile(
+    "t-pill",
+    area,
+    i,
+    `${iconByName(iconName)}<b>${count}</b><small>${label}</small>`,
+  );
+}
+
+function toggleTile(
+  area: Area,
+  i: number,
+  iconName: string,
+  label: string,
+  on: boolean,
+): string {
+  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" style="${gridArea(area)};--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
+}
+
+// biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 client-view.ts 调用
+function homePage(): string {
+  const now = new Date();
+  const hour = now.getHours();
+  const hello =
+    hour < 5
+      ? "夜深了"
+      : hour < 11
+        ? "早上好"
+        : hour < 13
+          ? "中午好"
+          : hour < 18
+            ? "下午好"
+            : "晚上好";
+  const week = "日一二三四五六".charAt(now.getDay());
+  const toggles = [
+    { icon: "moon", label: "勿扰", on: false },
+    { icon: "spark", label: "助理", on: true },
+    { icon: "awake", label: "保持在线", on: true },
+    { icon: "eye", label: "只看不动", on: false },
+    { icon: "bell", label: "通知", on: true },
+    { icon: "calendar", label: "日历", on: false },
+  ]
+    .map((t, n) =>
+      toggleTile({ x: n, y: 7, w: 1, h: 1 }, 7 + n, t.icon, t.label, t.on),
+    )
+    .join("");
+
+  return `
+    <div class="home">
+      <header class="home-head">
+        <div>
+          <h1>${hello}</h1>
+          <p>有 <b>3</b> 件事等你点头，<b>2</b> 个 agent 正在干活。</p>
+        </div>
+        <span class="home-date">${now.getMonth() + 1} 月 ${now.getDate()} 日 · 周${week}</span>
+      </header>
+      <div class="home-grid">
+        ${approveTile({ x: 0, y: 0, w: 6, h: 5 }, 0)}
+        ${agentsTile({ x: 6, y: 0, w: 6, h: 3 }, 1)}
+        ${todayTile({ x: 12, y: 0, w: 4, h: 5 }, 2, now)}
+        ${issuesTile({ x: 6, y: 3, w: 6, h: 5 }, 3)}
+        ${peersTile({ x: 0, y: 5, w: 6, h: 2 }, 4)}
+        ${pillTile({ x: 12, y: 5, w: 2, h: 1 }, 5, "pr", "2", "待审")}
+        ${pillTile({ x: 14, y: 5, w: 2, h: 1 }, 5, "mail", "5", "未读")}
+        ${quotaTile({ x: 12, y: 6, w: 4, h: 2 }, 6)}
+        ${toggles}
+      </div>
+    </div>`;
+}

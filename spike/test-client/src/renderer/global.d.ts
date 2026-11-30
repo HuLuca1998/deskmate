@@ -3,6 +3,7 @@ type ClientModel = import("../model").ClientModel;
 type IslandLayout = import("../model").IslandLayout;
 type Morph = import("../model").Morph;
 type Page = import("../model").Page;
+type HomeStyle = import("../model").HomeStyle;
 type TierId = import("../sizes").TierId;
 type Placed = import("../grid").Placed;
 type Cell = import("../grid").Cell;

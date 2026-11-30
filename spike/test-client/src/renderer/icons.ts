@@ -30,6 +30,24 @@ const ICON_PATHS = {
   calendar:
     '<rect x="4" y="5.5" width="16" height="14" rx="2.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.8"/><path d="M4.5 8l7.5 5.5L19.5 8"/>',
+  home: '<path d="M4.5 11.2 12 4.5l7.5 6.7"/><path d="M6.5 10v9.5h11V10"/>',
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-6.5l-4 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/>',
+  list: '<path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+  users:
+    '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 6.2a3.2 3.2 0 0 1 0 5.6M17 14.2a5.5 5.5 0 0 1 3.5 4.8"/>',
+  issue:
+    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+  gauge: '<path d="M4.5 16a7.5 7.5 0 1 1 15 0"/><path d="M12 16l3.5-5"/>',
+  /** 保持在线：太阳 */
+  awake:
+    '<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/>',
+  /** 外壳的三个版本，各画成它自己的版面 */
+  vGlass:
+    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8 5v14"/>',
+  vDark:
+    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9 15.5h6"/>',
+  vSplit:
+    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10.5 5v14"/><path d="M6 9h2M6 12h2"/>',
   pr: '<circle cx="6.5" cy="6" r="2.2"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M6.5 8.2v7.6M17.5 15.8V10a3 3 0 0 0-3-3h-2"/><path d="M13.7 4.8 11.5 7l2.2 2.2"/>',
 } as const;
 

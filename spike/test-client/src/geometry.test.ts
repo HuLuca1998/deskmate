@@ -10,7 +10,8 @@ const display = {
 test("客户端窗口落在工作区内", () => {
   const r = clientRect(display);
   assert.ok(contains(display.workArea, r));
-  assert.equal(r.x, 800);
+  // 水平居中
+  assert.equal(r.x, (display.workArea.width - r.width) / 2);
 });
 
 test("客户端窗口不超过小屏幕的工作区", () => {

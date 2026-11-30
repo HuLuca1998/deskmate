@@ -3,34 +3,72 @@
  * 这样形变动画的最后一帧和真窗口的第一帧画的是同一份东西。
  */
 // biome-ignore lint/correctness/noUnusedVariables: 全局函数，由 stage.ts 与 client.ts 调用
-function renderClient(root: HTMLElement, model: ClientModel): void {
-  const page = model.page === "look" ? lookPage(model) : layoutPage(model);
+function renderClient(
+  root: HTMLElement,
+  model: ClientModel,
+  /** 换页、换版本时为真：内容一块接一块地入场 */
+  enter = false,
+): void {
+  const { page } = model;
+  const style = model.settings.homeStyle;
+  const body =
+    page === "home"
+      ? homePage()
+      : page === "look"
+        ? lookPage(model)
+        : layoutPage(model);
   const nav = (id: Page, name: string, label: string) =>
-    `<button type="button" class="nav-item${model.page === id ? " selected" : ""}" data-page="${id}">${iconFor(name)}<span>${label}</span></button>`;
+    `<button type="button" class="nav-item${page === id ? " selected" : ""}" data-page="${id}" title="${label}" aria-label="${label}">${iconFor(name)}<span>${label}</span></button>`;
+  // 还没做的页面：先占个位置，看导航摆满时的样子
+  const soon = (name: string, label: string) =>
+    `<span class="nav-item soon" title="${label}（这一页还没做）">${iconFor(name)}<span>${label}</span></span>`;
+  const pick = (id: HomeStyle, name: string, label: string) =>
+    `<button type="button" class="${style === id ? "selected" : ""}" data-style-pick="${id}" title="${label}" aria-label="${label}" aria-pressed="${style === id}">${iconFor(name)}</button>`;
   const pin = model.pinned ? " active" : "";
+  const title =
+    page === "home"
+      ? ""
+      : `<h1>${page === "look" ? "外观" : "布局"}</h1>
+         <p class="cv-sub">${page === "look" ? "调灵动岛的观感，改动立刻生效" : "把模块拖进网格，摆成你想要的样子"}</p>`;
+  const pinButton =
+    page === "home"
+      ? ""
+      : `<span class="pin-wrap${pin}">${iconButton("pin", model.pinned ? "取消固定，小岛恢复悬停才展开" : "固定展开小岛，边摆边看", "pin")}</span>`;
 
   root.innerHTML = `
-    <div class="cv">
+    <div class="cv${enter ? " enter" : ""}" data-style="${style}" data-page="${page}">
       <aside class="cv-side">
         <div class="cv-lights"><i></i><i></i><i></i></div>
         <nav class="cv-nav">
+          ${nav("home", "home", "首页")}
+          ${soon("chat", "会话")}
+          ${soon("list", "任务")}
           ${nav("layout", "grid", "布局")}
           ${nav("look", "look", "外观")}
         </nav>
+        <div class="side-recents">
+          <div class="side-label">最近的会话</div>
+          <div class="side-row"><i class="live"></i><span>改登录页的报错文案</span></div>
+          <div class="side-row"><i class="live"></i><span>查支付回调偶发超时</span></div>
+          <div class="side-row"><i></i><span>整理上周的会议记录</span></div>
+          <div class="side-row"><i></i><span>回答小林关于导出的提问</span></div>
+        </div>
       </aside>
       <main class="cv-main">
         <header class="cv-top">
-          <div>
-            <h1>Deskmate 测试客户端</h1>
-            <p class="cv-sub">${model.page === "look" ? "调灵动岛的观感，改动立刻生效" : "把模块拖进网格，摆成你想要的样子"}</p>
-          </div>
+          <div>${title}</div>
           <div class="cv-actions">
-            <span class="pin-wrap${pin}">${iconButton("pin", model.pinned ? "取消固定，小岛恢复悬停才展开" : "固定展开小岛，边摆边看", "pin")}</span>
+            <div class="seg" role="group" aria-label="界面版本">
+              ${pick("glass", "vGlass", "第 1 版：通透，整窗毛玻璃")}
+              ${pick("dark", "vDark", "第 2 版：深色，导航在底部")}
+              ${pick("split", "vSplit", "第 3 版：分栏，浅色内容区")}
+            </div>
+            ${pinButton}
             ${iconButton("collapse", "收回灵动岛", "collapse")}
             ${iconButton("power", "退出测试", "quit")}
           </div>
         </header>
-        <div class="cv-body">${page}</div>
+        <div class="cv-body">${body}</div>
       </main>
     </div>`;
 }

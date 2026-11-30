@@ -12,8 +12,16 @@ import type { Size, Tier, TierId } from "./sizes";
  */
 export type Material = "web" | "regular" | "clear" | "blur";
 
-/** 客户端里的两页：摆模块的「布局」和调观感的「外观」 */
-export type Page = "layout" | "look";
+/** 客户端里的三页：模块首页，摆模块的「布局」，调观感的「外观」 */
+export type Page = "home" | "layout" | "look";
+
+/**
+ * 客户端外壳的几个版本，做出来给用户比着挑：
+ * glass —— 整窗毛玻璃，左边一条窄图标栏
+ * dark  —— 深色实底，导航是底部浮着的一条
+ * split —— 玻璃侧栏带文字，内容区是一块浅色面板
+ */
+export type HomeStyle = "glass" | "dark" | "split";
 
 /** 可以在测试客户端里现场调的几样 */
 export interface Settings {
@@ -27,6 +35,8 @@ export interface Settings {
   material: Material;
   /** 展开面板的背景：null 是透明，否则是 "#rrggbb" */
   background: string | null;
+  /** 客户端外壳用哪个版本 */
+  homeStyle: HomeStyle;
 }
 
 export interface GridInfo {

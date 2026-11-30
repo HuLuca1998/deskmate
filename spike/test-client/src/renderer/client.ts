@@ -28,8 +28,14 @@
     return value === "s" || value === "m" || value === "l";
   }
 
+  /** 上一次画的是哪一页、哪个版本。变了才播入场动画，第一次不播 */
+  let shown = "";
+
   function render(): void {
-    if (model) renderClient(root, model);
+    if (!model) return;
+    const key = `${model.page}:${model.settings.homeStyle}`;
+    renderClient(root, model, shown !== "" && shown !== key);
+    shown = key;
   }
 
   /** 主进程回来的才是准的：收下并重画 */
@@ -245,10 +251,29 @@
     const nav = event.target.closest<HTMLElement>(".nav-item");
     if (nav) {
       const page = nav.dataset.page;
-      if (page !== "layout" && page !== "look") return;
+      if (page !== "home" && page !== "layout" && page !== "look") return;
+      if (page === model.page) return;
       model.page = page;
       window.spike.setPage(page);
       render();
+      return;
+    }
+    const pick = event.target.closest<HTMLElement>("[data-style-pick]");
+    if (pick) {
+      const id = pick.dataset.stylePick;
+      if (id !== "glass" && id !== "dark" && id !== "split") return;
+      if (id === model.settings.homeStyle) return;
+      model.settings.homeStyle = id;
+      render();
+      // 不等主进程回话再重画一遍，那样会把正在播的入场动画打断
+      window.spike.setSettings({ homeStyle: id });
+      return;
+    }
+    // 首页上的开关：只在页面上亮灭，占位用，不接任何功能
+    const toggle = event.target.closest<HTMLElement>(".t-toggle");
+    if (toggle) {
+      const on = toggle.classList.toggle("on");
+      toggle.setAttribute("aria-pressed", String(on));
       return;
     }
     const swatch = event.target.closest<HTMLElement>("button.swatch");
