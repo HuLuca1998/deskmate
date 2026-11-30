@@ -40,6 +40,8 @@
     modules: Placed[],
     catalog: CatalogEntry[],
     editing: boolean,
+    cols: number,
+    rows: number,
   ): string {
     const html = modules
       .map((m) => {
@@ -51,7 +53,24 @@
         return renderModule(entry, `style="${gridArea(m)}"`) + del;
       })
       .join("");
-    return `${html}<div class="isl-drop" hidden></div>`;
+    // 编辑时空着的格子画成虚线框，和首页上一样：一眼看出哪里能放
+    const slots: string[] = [];
+    if (editing) {
+      const taken = (x: number, y: number) =>
+        modules.some(
+          (m) => x >= m.x && x < m.x + m.w && y >= m.y && y < m.y + m.h,
+        );
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (!taken(x, y)) {
+            slots.push(
+              `<i class="isl-slot" style="${gridArea({ x, y, w: 1, h: 1 })}"></i>`,
+            );
+          }
+        }
+      }
+    }
+    return `${slots.join("")}${html}<div class="isl-drop" hidden></div>`;
   }
 
   /**
@@ -197,6 +216,8 @@
       layout.modules,
       layout.catalog,
       layout.editing === true,
+      layout.grid.cols,
+      layout.grid.rows,
     );
     islandEl.classList.toggle("editing", layout.editing === true);
     update();

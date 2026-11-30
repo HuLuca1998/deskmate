@@ -988,6 +988,20 @@ body.client .cv-nav {
 
 /* ---------- 岛：客户端首页在编辑时 ---------- */
 
+/* 空着的格子：虚线框，进入编辑时淡入 */
+@keyframes isl-slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.isl-slot {
+  border: 1.5px dashed rgb(255 255 255 / 0.42);
+  border-radius: 14px;
+  animation: isl-slot-in 0.24s ease backwards;
+}
+
 /* 从组件库拖过来的组件会放在这里 */
 .isl-drop {
   border: 1.5px dashed rgb(255 255 255 / 0.85);

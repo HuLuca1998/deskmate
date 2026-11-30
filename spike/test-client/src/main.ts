@@ -1243,6 +1243,15 @@ async function editCheck(dir: string): Promise<void> {
     await drag("move", "t-moon", x, y);
     await delay(250);
     await snap(islandWin, path.join(dir, "island-edit-dragging.png"));
+    // 岛窗口是透明的，截下来透明的地方是白的，白色的虚线看不出来，所以直接数
+    const slots = await islandWin?.webContents.executeJavaScript(
+      `document.querySelectorAll('#panel .isl-slot').length`,
+    );
+    const free =
+      settings.cols * settings.rows - layout.reduce((n, m) => n + m.w * m.h, 0);
+    console.log(
+      `EDIT 岛上虚线格子=${slots}（空格 ${free} 个）${slots === free ? " 通过" : " 没通过"}`,
+    );
     await drag("drop", "t-moon", x, y);
     await delay(400);
     console.log(
