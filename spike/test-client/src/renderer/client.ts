@@ -308,7 +308,8 @@
   }
 
   function boot(first: ClientModel): void {
-    root.innerHTML = `<div class="app"><div id="dock"></div></div>`;
+    // drag-top：窗口最顶上那一条留白，也要能拖着挪窗口
+    root.innerHTML = `<div class="app"><div class="drag-top"></div><div id="dock"></div></div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
     applyTheme();
     const host = root.querySelector<HTMLElement>("#dock");

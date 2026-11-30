@@ -21,6 +21,20 @@
   height: 100%;
 }
 
+/* 面板上方到窗口边还有 8 的留白。这一条不属于任何标签栏，单独做成拖动区，
+   不然鼠标按在窗口最顶上拖不动，只有再往下一点的标签栏才拖得动 */
+.drag-top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 8px;
+}
+
+body.client .drag-top {
+  -webkit-app-region: drag;
+}
+
 /* 窗口藏着的时候内容也藏着，露面后再入场 */
 .app.away #dock {
   opacity: 0;
