@@ -36,7 +36,7 @@
 | [docs/adr-004-插件接口.md](docs/adr-004-插件接口.md) | 插件是什么、拿得到什么、插件之间怎么协作、模块怎么提供 |
 | [AGENTS.md](AGENTS.md) | 工程规范（Claude 与 Codex 共用） |
 
-下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：插件接口已定（adr-004，其中几条待首个 spike 验证）；个人助理还剩合盖期间怎么办没定；app 首屏的形态和模块化已定，客户端版面、视觉风格等还没定。
+下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：「动工前必须定」的三条都已有结论：插件接口（adr-004，其中几条待首个 spike 验证）、个人助理、app 第一眼看到什么。剩下的是不卡动工的细节，以及 adr-002 与 adr-004 里列的待验证项。
 
 ## 前身
 
