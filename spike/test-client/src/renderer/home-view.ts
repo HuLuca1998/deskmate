@@ -2,8 +2,10 @@
  * 模块首页：客户端打开后的第一屏。
  *
  * 这里的内容全是占位的假数据，只为了看版面、质感和动效——
- * 具体做哪些模块、每个模块里放什么还没定。版面照正式的规矩来：
- * 16 列 × 8 行的方格，1×1 是 44×44，间距 8。
+ * 具体做哪些模块、每个模块里放什么还没定。
+ *
+ * 整页直接分成格子（16 列 × 10 行，问候那一块也占格子），按 1×1 = 44、间距 8 来排；
+ * 排好之后整页随面板的大小等比放大缩小（见 client.ts 的 fitHome），所以格子实际多大由面板决定。
  */
 
 interface Area {
@@ -240,7 +242,14 @@ function homePage(sceneIndex = 0): string {
   const scene =
     HOME_SCENES[sceneIndex % HOME_SCENES.length] ??
     (HOME_SCENES[0] as HomeScene);
-  const at = ([x, y]: Spot, w: number, h: number): Area => ({ x, y, w, h });
+  // 最上面两行留给问候那一块，别的模块整体往下挪两行
+  const HEAD_ROWS = 2;
+  const at = ([x, y]: Spot, w: number, h: number): Area => ({
+    x,
+    y: y + HEAD_ROWS,
+    w,
+    h,
+  });
   const now = new Date();
   const hour = now.getHours();
   const hello =
@@ -265,7 +274,7 @@ function homePage(sceneIndex = 0): string {
   ]
     .map((t, n) =>
       toggleTile(
-        { x: tx + n, y: ty, w: 1, h: 1 },
+        { x: tx + n, y: ty + HEAD_ROWS, w: 1, h: 1 },
         7 + n,
         t.icon,
         t.label,
@@ -276,21 +285,21 @@ function homePage(sceneIndex = 0): string {
 
   return `
     <div class="home">
-      <header class="home-head">
-        <div>
-          <h1>${hello}</h1>
-          <p>${scene.note}</p>
-        </div>
-        <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
-      </header>
       <div class="home-grid">
+        <header class="home-head" style="${gridArea({ x: 0, y: 0, w: 16, h: HEAD_ROWS })}">
+          <div>
+            <h1>${hello}</h1>
+            <p>${scene.note}</p>
+          </div>
+          <button type="button" class="scene" data-action="scene" title="演示：点一下，模拟 AI 换一种首页">${iconByName("spark")}<span>${scene.label}</span></button>
+        </header>
         ${approveTile(at(scene.approve, 6, 5), 0)}
         ${agentsTile(at(scene.agents, 6, 3), 1)}
         ${todayTile(at(scene.today, 4, 5), 2, now)}
         ${issuesTile(at(scene.issues, 6, 5), 3)}
         ${peersTile(at(scene.peers, 6, 2), 4)}
-        ${pillTile({ x: px, y: py, w: 2, h: 1 }, 5, "pr", "2", "待审")}
-        ${pillTile({ x: px + 2, y: py, w: 2, h: 1 }, 5, "mail", "5", "未读")}
+        ${pillTile({ x: px, y: py + HEAD_ROWS, w: 2, h: 1 }, 5, "pr", "2", "待审")}
+        ${pillTile({ x: px + 2, y: py + HEAD_ROWS, w: 2, h: 1 }, 5, "mail", "5", "未读")}
         ${quotaTile(at(scene.quota, 4, 2), 6)}
         ${toggles}
       </div>

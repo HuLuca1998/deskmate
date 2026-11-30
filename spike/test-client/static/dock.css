@@ -313,15 +313,19 @@ body.client .app.modal .menu-top {
   color: var(--h-text);
 }
 
-/* 首页：放得下就居中，放不下就滚动 */
+/* 首页：整页是一张固定格数的方格，放在面板正中，随面板等比放大缩小（倍数由 fitHome 写进 transform） */
 .pane-home {
-  display: flex;
-  overflow: auto;
-  padding: 24px 20px;
+  position: relative;
+  overflow: hidden;
 }
 
 .pane-home .home {
-  margin: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  will-change: transform;
 }
 
 .pane-layout {

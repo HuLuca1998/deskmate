@@ -41,6 +41,31 @@
   const panes = new Map<string, HTMLElement>();
   /** 首页现在是哪一种摆法（模拟 AI 换首页） */
   let scene = 0;
+  /** 首页现在被放大或缩小到了多少倍 */
+  let homeScale = 1;
+  /** 首页最多放大到多少倍，免得在很大的面板里字大得离谱 */
+  const HOME_MAX_SCALE = 2;
+
+  /**
+   * 首页整页是一张固定格数的方格，随面板的大小等比放大缩小：
+   * 宽和高哪个先顶到边就按哪个算。只改 transform，拖着改面板大小时不重排。
+   */
+  function fitHome(): void {
+    const pane = panes.get("home");
+    const home = pane?.querySelector<HTMLElement>(".home");
+    if (!pane || !home) return;
+    const margin = 28;
+    const width = home.offsetWidth;
+    const height = home.offsetHeight;
+    if (!width || !height) return;
+    const fit = Math.min(
+      (pane.clientWidth - margin * 2) / width,
+      (pane.clientHeight - margin * 2) / height,
+    );
+    homeScale = Math.min(HOME_MAX_SCALE, Math.max(0.2, fit));
+    home.style.transform = `translate(-50%, -50%) scale(${homeScale})`;
+  }
+  const homeObserver = new ResizeObserver(() => fitHome());
   let saveTimer: number | undefined;
   let enterTimer: number | undefined;
   /** 菜单的三档：图标加文字、只有图标、消失 */
@@ -63,8 +88,11 @@
   function fillPane(id: string): void {
     const el = panes.get(id);
     if (!el || !model) return;
-    if (id === "home") el.innerHTML = homePage(scene);
-    else if (id === "layout") el.innerHTML = layoutPage(model);
+    if (id === "home") {
+      el.innerHTML = homePage(scene);
+      homeObserver.observe(el);
+      fitHome();
+    } else if (id === "layout") el.innerHTML = layoutPage(model);
     else if (id === "chat") el.innerHTML = chatPage();
     else if (id === "tasks") el.innerHTML = tasksPage();
     else if (id === "menu") {
@@ -530,8 +558,9 @@
       const from = before.get(el.dataset.key ?? "");
       if (!from) continue;
       const to = el.getBoundingClientRect();
-      const dx = from.left - to.left;
-      const dy = from.top - to.top;
+      // 量出来的是放大缩小之后的距离，写回去的位移要换算回没缩放时的尺寸
+      const dx = (from.left - to.left) / homeScale;
+      const dy = (from.top - to.top) / homeScale;
       if (dx === 0 && dy === 0) continue;
       el.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],

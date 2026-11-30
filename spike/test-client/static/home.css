@@ -10,12 +10,12 @@
   color: var(--h-text);
 }
 
+/* 问候那一块也占格子：最上面两行，贴着格子的下沿 */
 .home-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 20px;
-  padding: 0 4px;
+  padding: 0 4px 10px;
 }
 
 .home-head h1 {
@@ -520,35 +520,6 @@
 
 .t-toggle:active {
   transform: scale(0.9);
-}
-
-/* ---------- 面板变窄时：模块按自己占的格数自动重排 ---------- */
-
-.pane-home {
-  container-type: inline-size;
-}
-
-@container (max-width: 863px) {
-  .pane-home .home {
-    width: 100%;
-    margin: 0 auto;
-  }
-
-  .home-head {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .home-grid {
-    grid-template-columns: repeat(auto-fill, 44px);
-    grid-auto-flow: dense;
-    justify-content: center;
-  }
-
-  .home-grid .tile {
-    grid-column: span var(--w) !important;
-    grid-row: span var(--h) !important;
-  }
 }
 
 /* ---------- 入场动画（窗口露面、换外观、恢复版面时播） ---------- */
