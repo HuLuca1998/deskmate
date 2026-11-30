@@ -657,10 +657,8 @@
   border-radius: var(--h-tile-radius, 22px);
   background: color-mix(in srgb, var(--h-accent) 14%, transparent);
   pointer-events: none;
-  transition:
-    transform 0.14s var(--h-ease),
-    width 0.14s var(--h-ease),
-    height 0.14s var(--h-ease);
+  /* 只有位置在动；大小只在换了一个组件时才变，用不着过渡（规范 08-motion §1） */
+  transition: transform 0.14s var(--h-ease);
 }
 
 .home-drop.bad {

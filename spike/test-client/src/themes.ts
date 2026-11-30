@@ -67,7 +67,7 @@ export const THEMES: Theme[] = [
     panel: "#f6f5f2",
     tile: "#ffffff",
     text: "#1b1b1d",
-    muted: "#77777d",
+    muted: "#66666c",
     accent: "#3d5afe",
     ok: "#1fa965",
     warn: "#e39a13",
@@ -81,7 +81,7 @@ export const THEMES: Theme[] = [
     panel: "#1f1f1f",
     tile: "#2a2a2b",
     text: "#cccccc",
-    muted: "#8b8b8b",
+    muted: "#a0a0a0",
     accent: "#3794ff",
     ok: "#89d185",
     warn: "#cca700",
@@ -123,7 +123,7 @@ export const THEMES: Theme[] = [
     panel: "#3b4252",
     tile: "#434c5e",
     text: "#eceff4",
-    muted: "#a7b1c2",
+    muted: "#b9c1cf",
     accent: "#88c0d0",
     ok: "#a3be8c",
     warn: "#ebcb8b",
@@ -172,6 +172,23 @@ export function mix(a: string, b: string, amount: number): string {
   return `#${hex}`;
 }
 
+/** 一个颜色的相对亮度（WCAG 的算法） */
+function luminance(color: string): number {
+  const [r, g, b] = (parseHex(color) ?? [0, 0, 0]).map((v) =>
+    v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+  ) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 两个颜色的对比度，1 到 21。正文和次要小字对它们的底色都要 ≥ 4.5（WCAG AA） */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
+    number,
+    number,
+  ];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** 把一份来路不明的自定义主题合进来，每一项都检查过才收 */
 export function patchCustom(current: CustomTheme, patch: unknown): CustomTheme {
   if (typeof patch !== "object" || patch === null) return current;
@@ -205,7 +222,7 @@ export function customTheme(custom: CustomTheme): Theme {
     // 模块比面板亮一档；浅色主题里直接用白
     tile: dark ? mix(custom.panel, "#ffffff", 0.06) : "#ffffff",
     text: dark ? "#f1f2f4" : "#1b1b1d",
-    muted: dark ? "#9a9da6" : "#77777d",
+    muted: dark ? "#9a9da6" : "#66666c",
     accent: custom.accent,
     ok: dark ? "#4fd08b" : "#1fa965",
     warn: dark ? "#f5b94e" : "#e39a13",

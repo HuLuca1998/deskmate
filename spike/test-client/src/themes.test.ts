@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseHex } from "./grid";
 import {
   CUSTOM_ID,
+  contrast,
   customTheme,
   DEFAULT_CUSTOM,
   isThemeId,
@@ -89,4 +90,33 @@ test("强调色亮的时候，压在上面的字用深色", () => {
 test("混色：一半黑一半白是中灰", () => {
   assert.equal(mix("#000000", "#ffffff", 0.5), "#808080");
   assert.equal(mix("#123456", "#ffffff", 0), "#123456");
+});
+
+test("每个主题的正文和次要小字，对面板底和组件底的对比度都 ≥ 4.5", () => {
+  const themes = [
+    ...THEMES,
+    customTheme(DEFAULT_CUSTOM),
+    customTheme({
+      ...DEFAULT_CUSTOM,
+      scheme: "light",
+      bg: "#e9e8e3",
+      panel: "#f6f5f2",
+    }),
+  ];
+  for (const theme of themes) {
+    for (const ink of ["text", "muted"] as const) {
+      for (const ground of ["panel", "tile"] as const) {
+        const ratio = contrast(theme[ink], theme[ground]);
+        assert.ok(
+          ratio >= 4.5,
+          `${theme.id} ${ink}/${ground} = ${ratio.toFixed(2)}`,
+        );
+      }
+    }
+  }
+});
+
+test("对比度：黑白是 21，同色是 1", () => {
+  assert.equal(Math.round(contrast("#000000", "#ffffff")), 21);
+  assert.equal(contrast("#123456", "#123456"), 1);
 });
