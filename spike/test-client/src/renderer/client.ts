@@ -202,6 +202,28 @@
     });
   }
 
+  /** 这个窗口是不是某个被拿出来置顶的面板。是的话地址里带着面板的名字 */
+  const solo = new URLSearchParams(location.search).get("solo");
+
+  /** 置顶小窗口：不用 dockview，只画一个面板，顶上一条可以拖着挪窗口的抬头 */
+  function bootSolo(first: ClientModel, id: string): void {
+    const meta = DOCK_PANELS.find((p) => p.id === id);
+    root.innerHTML = `
+      <div class="app solo enter" data-style="${first.settings.homeStyle}">
+        <header class="solo-head">
+          ${iconByName(meta?.icon ?? "grid")}<span>${meta?.title ?? ""}</span>
+          <i class="solo-pin" title="固定在所有窗口之上">${iconByName("pin")}</i>
+          ${iconButton("collapse", "放回客户端", "dock-back")}
+        </header>
+        <div class="pane pane-${id}"></div>
+      </div>`;
+    app = root.querySelector<HTMLElement>(".app") ?? undefined;
+    const pane = root.querySelector<HTMLElement>(".pane");
+    if (!pane) return;
+    panes.set(id, pane);
+    fillPane(id);
+  }
+
   function boot(first: ClientModel): void {
     root.innerHTML = `<div class="app" data-style="${first.settings.homeStyle}"><div id="dock"></div></div>`;
     app = root.querySelector<HTMLElement>(".app") ?? undefined;
@@ -240,7 +262,17 @@
           init: (params) => {
             // 两个按钮都先放上，谁显示由样式按分组的情况来定：
             // 菜单所在的组显示「收起菜单」；只有一个面板的组显示「关闭」
-            element.innerHTML = `<button type="button" class="hact-btn hact-menu" data-action="menu-toggle" title="收起菜单" aria-label="收起菜单">${iconByName("sidebar")}</button><button type="button" class="hact-btn hact-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
+            const float = `<button type="button" class="hact-btn hact-float" title="拿出来，置顶在桌面" aria-label="拿出来，置顶在桌面">${iconByName("pin")}</button>`;
+            element.innerHTML = `${float}<button type="button" class="hact-btn hact-menu" data-action="menu-toggle" title="收起菜单" aria-label="收起菜单">${iconByName("sidebar")}</button><button type="button" class="hact-btn hact-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
+            // 把这一组当前亮着的面板拿出去置顶；它在客户端里的位置先空出来
+            element
+              .querySelector(".hact-float")
+              ?.addEventListener("click", () => {
+                const panel = params.group.activePanel;
+                if (!panel || panel.id === "menu") return;
+                window.spike.floatPanel(panel.id);
+                panel.api.close();
+              });
             element
               .querySelector(".hact-close")
               ?.addEventListener("click", () => {
@@ -369,7 +401,8 @@
     const first = model === undefined;
     model = next;
     if (first) {
-      boot(next);
+      if (solo) bootSolo(next, solo);
+      else boot(next);
       return;
     }
     if (!drag) render();
@@ -647,6 +680,10 @@
       window.spike.resetLayout().then(accept);
       return;
     }
+    if (name === "dock-back") {
+      if (solo) window.spike.dockPanel(solo);
+      return;
+    }
     if (name === "menu-toggle") {
       toggleMenu();
       return;
@@ -702,6 +739,11 @@
     const out = document.getElementById("alpha-out");
     if (out) out.textContent = `${percent}%`;
     window.spike.setSettings({ alpha: percent / 100 });
+  });
+
+  // 置顶的小窗口关掉了：把那个面板放回客户端里
+  window.spike.on("panel:docked", (id) => {
+    if (typeof id === "string") openPanel(id);
   });
 
   window.spike.model().then(accept);

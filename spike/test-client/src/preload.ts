@@ -14,7 +14,8 @@ type MainToRenderer =
   | "island:force-hover"
   | "stage:open"
   | "stage:prepare-close"
-  | "stage:clear";
+  | "stage:clear"
+  | "panel:docked";
 
 const api = {
   // 岛
@@ -36,6 +37,9 @@ const api = {
   setPage: (page: Page) => ipcRenderer.send("ui:page", page),
   setPinned: (pinned: boolean) => ipcRenderer.send("ui:pin", pinned),
   quit: () => ipcRenderer.send("app:quit"),
+  /** 把一个面板拿出来变成置顶的小窗口；dockPanel 是放回去 */
+  floatPanel: (id: string) => ipcRenderer.send("panel:float", id),
+  dockPanel: (id: string) => ipcRenderer.send("panel:dock", id),
   /**
    * 摆放的规则。拖动时每动一下都要判断「这里能不能放」，来回问主进程太慢，
    * 所以把同一份纯函数直接给页面用——规则只有 grid.ts 这一处。

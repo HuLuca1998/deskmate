@@ -357,11 +357,64 @@ function createClient(): BrowserWindow {
  * 退出测试程序。不用 app.quit()：它只是「请每个窗口关闭」，实测客户端窗口关掉了、
  * 岛窗口却留在屏幕上，再点岛上的按钮就会去操作一个已销毁的窗口而报错。
  */
+/** 拿出来单独置顶的面板：面板的名字 → 它的窗口 */
+const floats = new Map<string, BrowserWindow>();
+/** 各个面板拿出来时窗口的大小 */
+const FLOAT_SIZES: Record<string, Size> = {
+  home: { width: 880, height: 600 },
+  chat: { width: 380, height: 540 },
+  tasks: { width: 360, height: 380 },
+  layout: { width: 860, height: 600 },
+  look: { width: 860, height: 640 },
+};
+
+/**
+ * 把一个面板拿出来，变成一个单独的小窗口，固定在所有窗口之上。
+ * 窗口里装的是同一份页面，只画这一个面板；关掉它，面板回到客户端里。
+ */
+function floatPanel(id: string): BrowserWindow | undefined {
+  const size = FLOAT_SIZES[id];
+  if (!size) return undefined;
+  const existing = floats.get(id);
+  if (existing && !existing.isDestroyed()) {
+    existing.focus();
+    return existing;
+  }
+  // 贴着屏幕右上角往里摆，多个窗口错开一点
+  const offset = floats.size * 28;
+  const win = new BrowserWindow({
+    x: display.workArea.x + display.workArea.width - size.width - 24 - offset,
+    y: display.workArea.y + 24 + offset,
+    ...size,
+    minWidth: 280,
+    minHeight: 200,
+    show: false,
+    frame: false,
+    alwaysOnTop: true,
+    fullscreenable: false,
+    backgroundColor: "#0c0d10",
+    webPreferences: { preload: PRELOAD, sandbox: false },
+  });
+  win.setAlwaysOnTop(true, "floating");
+  floats.set(id, win);
+  win.once("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    floats.delete(id);
+    if (quitting) return;
+    if (client && !client.isDestroyed()) {
+      client.webContents.send("panel:docked", id);
+    }
+  });
+  win.loadFile(path.join(STATIC, "client.html"), { query: { solo: id } });
+  console.log(`FLOAT ${id} ${size.width}x${size.height} 置顶`);
+  return win;
+}
+
 function shutdown(): void {
   quitting = true;
   clearTimeout(watchdog);
   clearTimeout(idleTimer);
-  for (const win of [stageWin, islandWin, client]) {
+  for (const win of [stageWin, islandWin, client, ...floats.values()]) {
     if (win && !win.isDestroyed()) win.destroy();
   }
   app.exit(0);
@@ -514,6 +567,14 @@ function wireIpc(): void {
   ipcMain.on("ui:page", (_event, next: unknown) => {
     touch();
     if (next === "home" || next === "layout" || next === "look") page = next;
+  });
+  ipcMain.on("panel:float", (_event, id: unknown) => {
+    touch();
+    if (typeof id === "string") floatPanel(id);
+  });
+  ipcMain.on("panel:dock", (_event, id: unknown) => {
+    touch();
+    if (typeof id === "string") floats.get(id)?.close();
   });
   ipcMain.on("ui:pin", (_event, next: unknown) => {
     touch();
@@ -820,6 +881,23 @@ async function shellShots(dir: string): Promise<void> {
     `document.querySelector('.menu-expand')?.click()`,
   );
   await delay(700);
+  // 把任务面板拿出来置顶，截一张，再放回去
+  const float = floatPanel("tasks");
+  await delay(1200);
+  if (float) {
+    const b = float.getBounds();
+    console.log(
+      `FLOAT 自查 置顶=${float.isAlwaysOnTop()} 可见=${float.isVisible()}`,
+    );
+    await capture(path.join(dir, "float-tasks.png"), {
+      x: b.x - 30,
+      y: b.y - 30,
+      width: b.width + 60,
+      height: b.height + 60,
+    });
+    float.close();
+    await delay(300);
+  }
   page = "layout";
   client?.webContents.reload();
   await delay(700);
