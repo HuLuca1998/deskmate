@@ -87,7 +87,7 @@
 
 /* 贴着窗口左上角的那一组，给红绿灯让出位置 */
 .dockview-theme-deskmate .dv-groupview[data-lead] .dv-tabs-and-actions-container {
-  padding-left: 84px;
+  padding-left: var(--lead-pad, 80px);
 }
 
 /* 页签和标签栏是一体的：不画成一颗颗圆角按钮，只是栏里的一段文字。

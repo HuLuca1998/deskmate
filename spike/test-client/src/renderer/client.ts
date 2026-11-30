@@ -43,8 +43,16 @@
   let scene = 0;
   let saveTimer: number | undefined;
   let enterTimer: number | undefined;
-  /** 菜单收成只剩图标的一条时的宽度：要盖得住窗口左上角的红绿灯 */
-  const MENU_RAIL = 64;
+  /**
+   * 窗口左上角红绿灯的右边缘离窗口左边多远。这台机器的系统（macOS 27）上
+   * 红绿灯比老系统的大，实测占到 78 左右；再留一点空。
+   */
+  const LIGHTS_END = 88;
+  /**
+   * 菜单收成只剩图标的一条时的宽度：要把红绿灯整个装在这一条里，
+   * 不能让它们骑到旁边的面板上（窗口边到面板有 8 的留白，所以是 88 - 8）。
+   */
+  const MENU_RAIL = 80;
   const MENU_KEY = "deskmate-test-menu-collapsed";
   let menuCollapsed = false;
   /** 菜单展开时的宽度，收起前记下来，展开时回到这个宽度 */
@@ -160,7 +168,14 @@
       .map((el) => ({ el, rect: el.getBoundingClientRect() }))
       .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
     groups.forEach(({ el, rect }, index) => {
-      el.toggleAttribute("data-lead", rect.left < 60 && rect.top < 30);
+      // 顶上一排里，左边缘落在红绿灯底下的分组，标签都往右让开红绿灯
+      const lead = rect.top < 30 && rect.left < LIGHTS_END;
+      el.toggleAttribute("data-lead", lead);
+      if (lead) {
+        el.style.setProperty("--lead-pad", `${LIGHTS_END - rect.left}px`);
+      } else {
+        el.style.removeProperty("--lead-pad");
+      }
       el.toggleAttribute("data-menu", el.querySelector(".pane-menu") !== null);
       el.style.setProperty("--g", String(index));
     });
