@@ -88,10 +88,10 @@ const settings: Settings = {
   alpha: 0.7,
   material: "web",
   background: null,
-  homeStyle: "glass",
+  homeStyle: "dark",
 };
 const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
-const HOME_STYLES: HomeStyle[] = ["glass", "dark", "split"];
+const HOME_STYLES: HomeStyle[] = ["dark", "light"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
 let glass: typeof GlassNative | undefined;
 let glassNote = "";
@@ -338,10 +338,8 @@ function createClient(): BrowserWindow {
     show: false,
     titleBarStyle: "hidden",
     trafficLightPosition: { x: 18, y: 20 },
-    // 整窗垫一层系统毛玻璃。哪一版让它透出来、透出多少，由页面的底色决定
-    vibrancy: "under-window",
-    visualEffectState: "active",
-    backgroundColor: "#00000000",
+    // 客户端不用玻璃态（用户 2026-11-30 定）。底色先铺成深色，免得页面画出来之前闪一下白
+    backgroundColor: "#0c0d10",
     webPreferences: { preload: PRELOAD, sandbox: false },
   });
   win.on("close", (event) => {
@@ -784,11 +782,11 @@ async function e2e(): Promise<void> {
 /**
  * --shots=<目录>：只截客户端外壳。三个版本各截一张首页、一张布局页，
  * 截的是窗口实际所在的位置，十几秒跑完，改了样式就用它自查。
- * 跑完客户端停在布局页、第 1 版、开着的状态。
+ * 跑完客户端停在布局页、深色、开着的状态。
  */
 async function shellShots(dir: string): Promise<void> {
   page = "home";
-  settings.homeStyle = "glass";
+  settings.homeStyle = "dark";
   client?.webContents.reload();
   await delay(600);
   openClient();
@@ -809,7 +807,20 @@ async function shellShots(dir: string): Promise<void> {
       await capture(path.join(dir, `${next}-${style}.png`), region);
     }
   }
-  settings.homeStyle = "glass";
+  settings.homeStyle = "dark";
+  page = "home";
+  client?.webContents.reload();
+  await delay(900);
+  // 菜单收起一次、展开一次，各截一张；折叠动画的帧耗时会打在 FRAMES menu 那一行
+  const toggle = `document.querySelector('[data-action="menu-toggle"]')?.click()`;
+  await client?.webContents.executeJavaScript(toggle);
+  await delay(700);
+  await capture(path.join(dir, "menu-collapsed.png"), region);
+  await client?.webContents.executeJavaScript(
+    `document.querySelector('.menu-expand')?.click()`,
+  );
+  await delay(700);
+  page = "layout";
   client?.webContents.reload();
   await delay(700);
 }

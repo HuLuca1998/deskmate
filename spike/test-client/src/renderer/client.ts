@@ -43,6 +43,13 @@
   let scene = 0;
   let saveTimer: number | undefined;
   let enterTimer: number | undefined;
+  /** 菜单收成只剩图标的一条时的宽度：要盖得住窗口左上角的红绿灯 */
+  const MENU_RAIL = 64;
+  const MENU_KEY = "deskmate-test-menu-collapsed";
+  let menuCollapsed = false;
+  /** 菜单展开时的宽度，收起前记下来，展开时回到这个宽度 */
+  let menuWidth = 188;
+  let menuAnimating = false;
 
   function fillPane(id: string): void {
     const el = panes.get(id);
@@ -85,6 +92,7 @@
       .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
     groups.forEach(({ el, rect }, index) => {
       el.toggleAttribute("data-lead", rect.left < 60 && rect.top < 30);
+      el.toggleAttribute("data-menu", el.querySelector(".pane-menu") !== null);
       el.style.setProperty("--g", String(index));
     });
   }
@@ -111,7 +119,7 @@
       component: "tasks",
       title: "任务",
       position: { referencePanel: "chat", direction: "below" },
-      initialHeight: 300,
+      initialHeight: 250,
     });
     for (const id of ["layout", "look"]) {
       api.addPanel({
@@ -122,6 +130,54 @@
         inactive: true,
       });
     }
+  }
+
+  /**
+   * 收起、展开菜单。宽度是版面属性，没法只用 transform 来做，
+   * 所以逐帧改分栏的宽度，并把每一帧的耗时量出来（控制台的 FRAMES menu 那一行）。
+   */
+  function toggleMenu(animate = true): void {
+    const panel = dock?.getPanel("menu");
+    if (!panel || !app || menuAnimating) return;
+    const from = panel.api.width;
+    if (!menuCollapsed) menuWidth = Math.max(from, 150);
+    menuCollapsed = !menuCollapsed;
+    const to = menuCollapsed ? MENU_RAIL : menuWidth;
+    app.classList.toggle("menu-collapsed", menuCollapsed);
+    localStorage.setItem(MENU_KEY, menuCollapsed ? "1" : "");
+    fillPane("menu");
+    if (!animate) {
+      panel.api.setSize({ width: to });
+      return;
+    }
+    const duration = 280;
+    const start = performance.now();
+    const deltas: number[] = [];
+    let last = start;
+    menuAnimating = true;
+    const tick = (now: number) => {
+      deltas.push(now - last);
+      last = now;
+      const t = Math.min((now - start) / duration, 1);
+      // 先快后慢
+      const eased = 1 - (1 - t) ** 3;
+      panel.api.setSize({ width: Math.round(from + (to - from) * eased) });
+      if (t < 1) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      menuAnimating = false;
+      const sorted = [...deltas].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+      window.spike.stats({
+        label: "menu",
+        frames: deltas.length,
+        medianMs: Number(median.toFixed(1)),
+        maxMs: Number((sorted.at(-1) ?? 0).toFixed(1)),
+        slowFrames: deltas.filter((d) => d > median * 1.5).length,
+      });
+    };
+    requestAnimationFrame(tick);
   }
 
   /** 打开一个面板；已经开着就切过去 */
@@ -175,6 +231,25 @@
           },
         };
       },
+      // 每个分组标签栏的右端都留一个按钮位，只有菜单所在的那组显示：收起菜单
+      createRightHeaderActionComponent: () => {
+        const element = document.createElement("div");
+        element.className = "hact";
+        return {
+          element,
+          init: (params) => {
+            // 两个按钮都先放上，谁显示由样式按分组的情况来定：
+            // 菜单所在的组显示「收起菜单」；只有一个面板的组显示「关闭」
+            element.innerHTML = `<button type="button" class="hact-btn hact-menu" data-action="menu-toggle" title="收起菜单" aria-label="收起菜单">${iconByName("sidebar")}</button><button type="button" class="hact-btn hact-close" title="关闭" aria-label="关闭">${iconByName("close")}</button>`;
+            element
+              .querySelector(".hact-close")
+              ?.addEventListener("click", () => {
+                params.group.activePanel?.api.close();
+              });
+          },
+          dispose: () => {},
+        };
+      },
       // 标签：图标加名字，菜单之外的都带一个关闭的叉
       createTabComponent: (options) => {
         const element = document.createElement("div");
@@ -182,6 +257,13 @@
         return {
           element,
           init: (params) => {
+            // 菜单的标签只是一个拖动把手：抓着它可以把菜单挪到别处
+            if (options.id === "menu") {
+              element.className = "dtab dtab-grip";
+              element.title = "拖动可以把菜单挪到别处";
+              element.innerHTML = iconByName("grip");
+              return;
+            }
             const meta = DOCK_PANELS.find((p) => p.id === options.id);
             const close =
               options.id === "menu"
@@ -214,6 +296,11 @@
     }
     if (!restored) defaultDock(api);
     api.getPanel(first.page)?.api.setActive();
+    // 菜单可以收到只剩一条图标那么窄
+    api.getPanel("menu")?.group.api.setConstraints({ minimumWidth: MENU_RAIL });
+    if (!first.scripted && localStorage.getItem(MENU_KEY) === "1") {
+      toggleMenu(false);
+    }
 
     const changed = () => {
       requestAnimationFrame(markGroups);
@@ -500,7 +587,7 @@
     const pick = event.target.closest<HTMLElement>("[data-style-pick]");
     if (pick) {
       const id = pick.dataset.stylePick;
-      if (id !== "glass" && id !== "dark" && id !== "split") return;
+      if (id !== "dark" && id !== "light") return;
       if (id === model.settings.homeStyle) return;
       model.settings.homeStyle = id;
       if (app) app.dataset.style = id;
@@ -560,12 +647,20 @@
       window.spike.resetLayout().then(accept);
       return;
     }
+    if (name === "menu-toggle") {
+      toggleMenu();
+      return;
+    }
     if (name === "scene") {
       nextScene();
       return;
     }
     if (name === "reset-dock") {
+      if (menuCollapsed) toggleMenu(false);
       if (dock) defaultDock(dock);
+      dock
+        ?.getPanel("menu")
+        ?.group.api.setConstraints({ minimumWidth: MENU_RAIL });
       playEnter();
       return;
     }

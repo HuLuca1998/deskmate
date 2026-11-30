@@ -30,19 +30,19 @@ function menuPanel(
   const items = DOCK_PANELS.filter((p) => p.id !== "menu")
     .map((p) => {
       const cls = `${open.has(p.id) ? " open" : ""}${active === p.id ? " active" : ""}`;
-      return `<button type="button" class="menu-item${cls}" data-open="${p.id}">${iconByName(p.icon)}<span>${p.title}</span><i></i></button>`;
+      return `<button type="button" class="menu-item${cls}" data-open="${p.id}" title="${p.title}">${iconByName(p.icon)}<span>${p.title}</span><i></i></button>`;
     })
     .join("");
   const pick = (id: HomeStyle, name: string, label: string) =>
     `<button type="button" class="${style === id ? "selected" : ""}" data-style-pick="${id}" title="${label}" aria-label="${label}" aria-pressed="${style === id}">${iconByName(name)}</button>`;
   const pin = model.pinned ? " active" : "";
   return `
+    <button type="button" class="menu-expand" data-action="menu-toggle" title="展开菜单" aria-label="展开菜单">${iconByName("sidebar")}</button>
     <div class="menu-list">${items}</div>
     <div class="menu-foot">
       <div class="seg" role="group" aria-label="外观">
-        ${pick("glass", "vGlass", "通透")}
-        ${pick("dark", "vDark", "深色")}
-        ${pick("split", "vSplit", "浅色")}
+        ${pick("dark", "moon", "深色")}
+        ${pick("light", "awake", "浅色")}
       </div>
       <div class="menu-acts">
         <span class="pin-wrap${pin}">${iconButton("pin", model.pinned ? "取消固定，小岛恢复悬停才展开" : "固定展开小岛", "pin")}</span>

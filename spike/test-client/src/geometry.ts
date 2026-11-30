@@ -13,7 +13,7 @@ export interface DisplayInfo {
 /** 客户端窗口的默认位置：水平居中，略偏上 */
 export function clientRect(
   d: DisplayInfo,
-  size = { width: 1440, height: 860 },
+  size = { width: 1440, height: 700 },
 ): Rect {
   const width = Math.min(size.width, d.workArea.width - 80);
   const height = Math.min(size.height, d.workArea.height - 80);

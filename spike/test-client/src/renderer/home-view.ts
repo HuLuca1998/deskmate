@@ -21,7 +21,7 @@ function tile(
   inner: string,
   key = cls,
 ): string {
-  return `<section class="tile ${cls}" data-key="${key}" style="${gridArea(area)};--i:${i}">${inner}</section>`;
+  return `<section class="tile ${cls}" data-key="${key}" style="${gridArea(area)};--w:${area.w};--h:${area.h};--i:${i}">${inner}</section>`;
 }
 
 function tileHead(iconName: string, title: string, count = ""): string {
@@ -174,7 +174,7 @@ function toggleTile(
   label: string,
   on: boolean,
 ): string {
-  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" data-key="toggle-${iconName}" style="${gridArea(area)};--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
+  return `<button type="button" class="tile t-toggle${on ? " on" : ""}" data-key="toggle-${iconName}" style="${gridArea(area)};--w:1;--h:1;--i:${i}" title="${label}" aria-label="${label}" aria-pressed="${on}">${iconByName(iconName)}</button>`;
 }
 
 type Spot = [x: number, y: number];

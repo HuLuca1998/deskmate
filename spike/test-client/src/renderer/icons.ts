@@ -41,13 +41,11 @@ const ICON_PATHS = {
   /** 保持在线：太阳 */
   awake:
     '<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/>',
-  /** 外壳的三个版本，各画成它自己的版面 */
-  vGlass:
-    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8 5v14"/>',
-  vDark:
-    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9 15.5h6"/>',
-  vSplit:
-    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10.5 5v14"/><path d="M6 9h2M6 12h2"/>',
+  /** 收起、展开菜单：一个带侧栏的窗口 */
+  sidebar:
+    '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9 5v14"/>',
+  /** 拖动把手：六个点 */
+  grip: '<path d="M9 6.5h.01M15 6.5h.01M9 12h.01M15 12h.01M9 17.5h.01M15 17.5h.01"/>',
   pr: '<circle cx="6.5" cy="6" r="2.2"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="17.5" cy="18" r="2.2"/><path d="M6.5 8.2v7.6M17.5 15.8V10a3 3 0 0 0-3-3h-2"/><path d="M13.7 4.8 11.5 7l2.2 2.2"/>',
 } as const;
 

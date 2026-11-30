@@ -16,12 +16,10 @@ export type Material = "web" | "regular" | "clear" | "blur";
 export type Page = "home" | "layout" | "look";
 
 /**
- * 客户端的几种外观，做出来给用户比着挑：
- * glass —— 通透：整窗毛玻璃，面板是半透明的
- * dark  —— 深色：不透明的深色底
- * split —— 浅色：毛玻璃窗口上放浅色面板
+ * 客户端的外观。用户看过后定了客户端不用玻璃态，所以两种都是不透明的：
+ * dark —— 深色，light —— 浅色
  */
-export type HomeStyle = "glass" | "dark" | "split";
+export type HomeStyle = "dark" | "light";
 
 /** 可以在测试客户端里现场调的几样 */
 export interface Settings {

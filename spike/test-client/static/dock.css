@@ -1,15 +1,10 @@
 /*
  * 整个客户端窗口是一个 dockview：菜单、首页、会话、任务、布局、外观都是里面的面板，
  * 可以拖动、分栏、叠成标签页。这个文件管三件事：
- *   1. 三种外观各自的一套颜色（--h-*）
+ *   1. 深色、浅色两种外观各自的一套颜色（--h-*）。客户端不用玻璃态，都是不透明的
  *   2. dockview 的皮肤（把它自带的 --dv-* 变量接到 --h-* 上）
  *   3. 菜单、会话、任务这几个面板的内容
  */
-
-/* 窗口背后垫着系统毛玻璃，页面自己不铺底色，由各种外观决定透出多少 */
-body.client {
-  background: transparent;
-}
 
 .app {
   position: relative;
@@ -32,36 +27,6 @@ body.client {
 /* 舞台里的假窗口：只有底色 */
 .app.fake {
   padding: 0;
-}
-
-/* ---------- 通透 ---------- */
-
-.app[data-style="glass"] {
-  background: linear-gradient(180deg, rgb(22 22 28 / 0.3), rgb(12 12 16 / 0.48));
-
-  --h-text: rgb(255 255 255 / 0.94);
-  --h-muted: rgb(255 255 255 / 0.56);
-  --h-panel: rgb(255 255 255 / 0.04);
-  --h-panel-edge: inset 0 0 0 0.5px rgb(255 255 255 / 0.13);
-  --h-tile: rgb(255 255 255 / 0.075);
-  --h-edge: inset 0 0 0 0.5px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.08);
-  --h-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
-  --h-sub: rgb(255 255 255 / 0.09);
-  --h-sub-hover: rgb(255 255 255 / 0.18);
-  --h-line: rgb(255 255 255 / 0.08);
-  --h-ring: rgb(40 40 46 / 0.9);
-  --h-accent: #8fb6ff;
-  --h-accent-ink: #0b1a33;
-  --h-ok: #62d893;
-  --h-warn: #ffc65c;
-
-  --text: var(--h-text);
-  --muted: var(--h-muted);
-  --card-bg: rgb(255 255 255 / 0.07);
-  --line: rgb(255 255 255 / 0.1);
-  --bar: rgb(255 255 255 / 0.14);
-  --accent: var(--h-accent);
-  --accent-bg: rgb(143 182 255 / 0.16);
 }
 
 /* ---------- 深色 ---------- */
@@ -97,16 +62,16 @@ body.client {
   --accent-bg: rgb(143 151 255 / 0.14);
 }
 
-/* ---------- 浅色：毛玻璃窗口上放浅色面板 ---------- */
+/* ---------- 浅色 ---------- */
 
-.app[data-style="split"] {
+.app[data-style="light"] {
   color-scheme: light;
-  background: rgb(18 18 22 / 0.36);
+  background: #e9e8e3;
 
   --h-text: #1b1b1d;
   --h-muted: #77777d;
-  --h-panel: #f3f2ee;
-  --h-panel-edge: 0 0 0 0.5px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.16);
+  --h-panel: #f6f5f2;
+  --h-panel-edge: inset 0 0 0 1px rgb(0 0 0 / 0.05);
   --h-tile: #ffffff;
   --h-edge: inset 0 0 0 1px rgb(0 0 0 / 0.045);
   --h-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 22px rgb(0 0 0 / 0.055);
@@ -178,11 +143,13 @@ body.client {
 .dockview-theme-deskmate .dv-tabs-and-actions-container {
   padding: 0 5px;
   border: 0 !important;
+  /* 标签栏和内容之间一条很淡的线 */
+  box-shadow: inset 0 -1px 0 var(--h-line);
 }
 
 /* 贴着窗口左上角的那一组，给红绿灯让出位置 */
 .dockview-theme-deskmate .dv-groupview[data-lead] .dv-tabs-and-actions-container {
-  padding-left: 78px;
+  padding-left: 84px;
 }
 
 .dockview-theme-deskmate .dv-tab {
@@ -207,7 +174,114 @@ body.client .dv-tabs-and-actions-container button {
   -webkit-app-region: no-drag;
 }
 
-/* 标签：图标、名字、悬停才出现的叉 */
+/* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
+.dockview-theme-deskmate .dv-sash {
+  transition: background-color 0.18s ease 0.12s;
+}
+
+.dockview-theme-deskmate .dv-sash:hover {
+  background-color: color-mix(in srgb, var(--h-accent) 55%, transparent);
+}
+
+/* 标签栏右端的按钮位。菜单所在的组显示「收起菜单」，只有一个面板的组显示「关闭」 */
+.hact {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-right: 2px;
+}
+
+.hact-menu,
+.hact-close {
+  display: none !important;
+}
+
+.dv-groupview[data-menu] .hact-menu,
+.dv-groupview:not([data-menu]) .dv-tabs-and-actions-container:has(.dv-tab:only-child) .hact-close {
+  display: grid !important;
+}
+
+.hact-close svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 组里只有一个面板时，那一格不是页签，只是这块面板的标题：不要底色，关闭挪到右端。
+   并列多个面板时才画成页签。（前身 acpp 的做法，用户用惯了。） */
+.dockview-theme-deskmate .dv-tab:only-child {
+  background: transparent !important;
+}
+
+.dv-tab:only-child .dtab-close {
+  display: none;
+}
+
+.dv-tab:only-child .dtab {
+  padding-left: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hact-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  color: var(--h-muted);
+  background: transparent;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s var(--h-ease);
+}
+
+.hact-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hact-btn:hover {
+  color: var(--h-text);
+  background: var(--h-sub);
+}
+
+.hact-btn:active {
+  transform: scale(0.9);
+}
+
+/* 菜单的标签只是个拖动把手，不画成页签的样子；鼠标到标签栏上才显出来 */
+.dockview-theme-deskmate .dv-tab:has(.dtab-grip) {
+  background: transparent !important;
+}
+
+.dtab-grip {
+  padding: 0 4px;
+  color: var(--h-muted);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.dtab-grip svg {
+  width: 16px;
+  height: 16px;
+  opacity: 1;
+}
+
+.dv-tabs-and-actions-container:hover .dtab-grip {
+  opacity: 0.8;
+}
+
+/* 菜单收起后只剩一条图标：标签栏里只留红绿灯 */
+.app.menu-collapsed .dv-groupview[data-menu] .hact-menu,
+.app.menu-collapsed .dv-groupview[data-menu] .dv-tab {
+  display: none;
+}
+
+/* 标签：图标、名字、关闭的叉 */
 .dtab {
   display: flex;
   align-items: center;
@@ -235,7 +309,6 @@ body.client .dv-tabs-and-actions-container button {
   border-radius: 6px;
   color: inherit;
   background: transparent;
-  opacity: 0;
   transition:
     opacity 0.14s ease,
     background-color 0.14s ease;
@@ -246,9 +319,13 @@ body.client .dv-tabs-and-actions-container button {
   height: 11px;
 }
 
+.dtab-close {
+  opacity: 0.32;
+}
+
 .dv-tab:hover .dtab-close,
 .dv-active-tab .dtab-close {
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 .dtab-close:hover {
@@ -272,7 +349,7 @@ body.client .dv-tabs-and-actions-container button {
 .pane-home {
   display: flex;
   overflow: auto;
-  padding: 12px 20px 24px;
+  padding: 24px 20px;
 }
 
 .pane-home .home {
@@ -282,7 +359,7 @@ body.client .dv-tabs-and-actions-container button {
 .pane-layout,
 .pane-look {
   overflow-y: auto;
-  padding: 0 24px 24px;
+  padding: 4px 24px 24px;
 }
 
 .pane .icon-btn {
@@ -300,7 +377,7 @@ body.client .dv-tabs-and-actions-container button {
 .pane-menu {
   display: flex;
   flex-direction: column;
-  padding: 4px 8px 10px;
+  padding: 8px 8px 10px;
 }
 
 .menu-list {
@@ -378,6 +455,64 @@ body.client .dv-tabs-and-actions-container button {
   background: var(--h-sub-hover);
 }
 
+/* 收起时最上面的「展开」 */
+.menu-expand {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--h-muted);
+  background: transparent;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.menu-expand svg {
+  width: 16px;
+  height: 16px;
+}
+
+.menu-expand:hover {
+  color: var(--h-text);
+  background: var(--h-sub);
+}
+
+.app.menu-collapsed .menu-expand {
+  display: grid;
+}
+
+.app.menu-collapsed .pane-menu {
+  align-items: center;
+  padding: 8px 0 10px;
+}
+
+.app.menu-collapsed .menu-list {
+  align-items: center;
+}
+
+.app.menu-collapsed .menu-item {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.app.menu-collapsed .menu-item span,
+.app.menu-collapsed .menu-item i,
+.app.menu-collapsed .seg {
+  display: none;
+}
+
+.app.menu-collapsed .menu-acts {
+  flex-direction: column;
+  gap: 6px;
+}
+
 .menu-foot {
   display: flex;
   flex: none;
@@ -444,7 +579,7 @@ body.client .dv-tabs-and-actions-container button {
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px 10px;
+  padding: 10px 14px;
   box-shadow: inset 0 -0.5px 0 var(--h-line);
 }
 
@@ -556,5 +691,33 @@ body.client .dv-tabs-and-actions-container button {
 /* 任务 */
 .pane-tasks {
   overflow-y: auto;
-  padding: 2px 14px 12px;
+  padding: 6px 14px 12px;
+}
+
+/* ---------- 滚动条：细、圆、不占地方，鼠标移到那块面板上才显出来 ---------- */
+
+.app ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app ::-webkit-scrollbar-track,
+.app ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 四周留一圈透明的边，看上去只有 4px 粗 */
+.app ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: transparent;
+  background-clip: content-box;
+}
+
+.app :hover::-webkit-scrollbar-thumb {
+  background-color: var(--h-sub-hover);
+}
+
+.app ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--h-muted);
 }
