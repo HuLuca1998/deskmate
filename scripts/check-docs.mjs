@@ -4,7 +4,7 @@
  *
  *   1. 根 AGENTS.md ≤ 120 行、≤ 10 KB；目录级 AGENTS.md ≤ 120 行
  *   2. 目录级 CLAUDE.md 只有一行 @AGENTS.md；根 CLAUDE.md 第一行是 @AGENTS.md；两者成对出现
- *   3. Markdown 里的相对链接指向的文件都在
+ *   3. Markdown 里的相对链接指向的文件都在，且不出仓库（仓库外的资料写成纯文字出处）
  *   4. docs/rules/INDEX.md 列出了 docs/rules/ 下的每一篇
  *   5. .claude/rules/*.md 都有 paths 头
  *
@@ -64,6 +64,11 @@ for (const f of files.filter((name) => name.endsWith(".md"))) {
     const target = decodeURIComponent(raw.split("#")[0] ?? "");
     if (!target) continue;
     const resolved = path.normalize(path.join(path.dirname(f), target));
+    // 指向仓库外的链接换一台机器、换一个检出位置就断了
+    if (resolved.startsWith("..")) {
+      fail(f, `链接 ${raw} 指向仓库外，改成纯文字出处`);
+      continue;
+    }
     if (!fs.existsSync(path.join(ROOT, resolved))) {
       fail(f, `链接指向的 ${raw} 不存在`);
     }
