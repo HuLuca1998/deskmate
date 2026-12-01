@@ -25,7 +25,7 @@ Electron 主进程、preload、React 界面。构建方式和为什么这么选�
 - **preload 不能 import 自己的文件**（沙箱）。加频道：先在 `ipc/contract.ts` 的 `Channel` 加名字，再在 preload 和 `main/ipc.ts` 各写一遍，收的一端在 `ipc/checks.ts` 加检查和测试。
 - **主进程的设置为准**：页面改设置先按本地算的画，主进程合并、存盘后广播回来的那份再覆盖（`settings/use-settings.ts`）。
 - **dockview 画的面板拿不到 App 的 props**，从 `shell/shell-context.ts` 的 context 取。
-- **分组的记号**（菜单那组、贴顶那排、让开红绿灯的那组）由 `shell/mark-groups.ts` 在版面变动后打，样式按记号走；版面变了却没重打记号，标签栏就会画错。
+- **分组的记号**（菜单那组、贴顶那排、让开顶部栏固定按钮的那组）由 `shell/mark-groups.ts` 在版面变动后打，样式按记号走；版面变了却没重打记号，标签栏就会画错；菜单换档时每一帧只用 `shiftLeads` 按菜单宽度写让位，不量位置。
 - 首页组件只按格子排版，字号留白按 44 的基准写在 `styles/home.css`，用 `--w`、`--h` 调；缩放由 `home-panel.tsx` 统一做。
 - 新的组件先在 `home/widgets.ts` 的 `WidgetView` 里有对应的样子；组件只交数据，不带画界面的代码（adr-004 §8）。
 - 存盘文件名带版本号（`settings-v1.json`），改了形状就升版本，不兼容旧的。
