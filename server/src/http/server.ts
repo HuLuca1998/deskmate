@@ -10,6 +10,7 @@ import {
 } from "../contract/api/errors.ts";
 import { formatSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
+import { attachEventSocket } from "./event-socket.ts";
 import type { EventHub } from "./events-hub.ts";
 import type { Router } from "./router.ts";
 
@@ -53,7 +54,7 @@ function sendError(
 }
 
 /** 只认本机：Host 是 127.0.0.1 或 localhost 加我们的端口 */
-function hostAllowed(host: string | undefined, port: number): boolean {
+export function hostAllowed(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 }
 
@@ -137,6 +138,15 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
       if (!res.headersSent) sendError(res, ERRORS.internal, {}, traceId);
       else res.end();
     });
+  });
+
+  // 推送的 WebSocket（窗口都走它，不占 Chromium 对同一主机的 6 条 HTTP 连接）
+  attachEventSocket(server, {
+    token: opts.token,
+    events: opts.events,
+    pingMs: opts.pingMs,
+    hostAllowed: (host) =>
+      hostAllowed(host, (server.address() as AddressInfo | null)?.port ?? 0),
   });
 
   async function handle(

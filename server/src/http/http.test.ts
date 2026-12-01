@@ -387,9 +387,9 @@ test("摆法和编辑：存了推 placements.changed；外形不对 40001；进�
   );
 });
 
-test("路由表里的每一条都挂上了（推送流由 server 自己接）", () => {
+test("路由表里的每一条都挂上了（两条推送由 server 自己接）", () => {
   for (const [name, route] of Object.entries(ROUTES)) {
-    if (name === "eventsStream") continue;
+    if (name === "eventsStream" || name === "eventsSocket") continue;
     assert.ok("handler" in router.match(route.method, route.path), name);
   }
 });

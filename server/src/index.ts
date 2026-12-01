@@ -405,6 +405,7 @@ async function start(): Promise<void> {
         islandLayout: () => island.getLayout(),
         permissions,
         plugins,
+        streams: () => events.streams,
         only: argValue("only"),
       },
       path.resolve(shotsDir),

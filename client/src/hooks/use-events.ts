@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { parseSse, type ServerEvent } from "../../../server/src/contract/api/events.ts";
+import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
@@ -36,8 +36,8 @@ const BACKOFF = [1_000, 2_000, 5_000];
 const SILENCE_MS = 40_000;
 
 /**
- * 收推送（docs/rules/15-api.md §6）：连上 /api/v1/events/stream，事件到了写缓存或交给外壳；
- * 断了按 Last-Event-ID 续上，补不上（reset）就把缓存整个作废重取。不轮询。
+ * 收推送（docs/rules/15-api.md §6）：连上 /api/v1/events/socket（WebSocket），事件到了写缓存或交给外壳；
+ * 断了按收到的最后一个序号续上（?since=），补不上（reset）就把缓存整个作废重取。不轮询。
  */
 export function useEvents(handlers: UiHandlers): StreamStatus {
   const queryClient = useQueryClient();
@@ -51,7 +51,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
     let stopped = false;
     let lastSeq = 0;
     let attempt = 0;
-    let controller: AbortController | undefined;
 
     const dispatch = (event: ServerEvent) => {
       if (event.seq > 0) lastSeq = event.seq;
@@ -126,38 +125,50 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
       }
     };
 
-    const connect = async () => {
-      while (!stopped) {
-        controller = new AbortController();
+    let socket: WebSocket | undefined;
+    /** 连一次：开着就一直收，断了（或太久没消息）就 resolve，外面按间隔重连 */
+    const once = (base: string, token: string) =>
+      new Promise<void>((resolve) => {
+        const since = lastSeq > 0 ? `?since=${lastSeq}` : "";
+        // WebSocket 不占 Chromium 对同一主机的 6 条 HTTP 连接（每个窗口挂一条 SSE 时，开到第 6 个窗口整个 app 卡住，
+        // 2026-12-01 审查实测）。令牌放子协议里，不进地址（server/src/http/event-socket.ts）
+        const ws = new WebSocket(`${base.replace(/^http/, "ws")}${ROUTES.eventsSocket.path}${since}`, [
+          "deskmate",
+          token,
+        ]);
+        socket = ws;
         let silence: ReturnType<typeof setTimeout> | undefined;
         const watch = () => {
           clearTimeout(silence);
-          silence = setTimeout(() => controller?.abort(), SILENCE_MS);
+          silence = setTimeout(() => ws.close(), SILENCE_MS);
         };
-        try {
-          const { base, token } = await getEndpoint();
-          const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-          if (lastSeq > 0) headers["Last-Event-ID"] = String(lastSeq);
-          // EventSource 带不了令牌，用 fetch 读流（live-relay 也这么做）
-          const response = await fetch(`${base}${ROUTES.eventsStream.path}`, { headers, signal: controller.signal });
-          if (!response.ok || !response.body) throw new Error(`stream HTTP ${response.status}`);
+        ws.onopen = () => {
           setStatus("open");
           attempt = 0;
           watch();
-          const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-          let buffer = "";
-          for (;;) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            watch();
-            const parsed = parseSse(buffer + value);
-            buffer = parsed.rest;
-            for (const event of parsed.events) dispatch(event);
+        };
+        ws.onmessage = (message) => {
+          watch();
+          try {
+            const event = readEvent(JSON.parse(String(message.data)));
+            if (event) dispatch(event);
+          } catch {
+            // 坏的一条丢掉
           }
-        } catch {
-          // 断了、超时了、app 还没起来：下面按间隔重连
-        } finally {
+        };
+        ws.onclose = () => {
           clearTimeout(silence);
+          resolve();
+        };
+        ws.onerror = () => ws.close();
+      });
+    const connect = async () => {
+      while (!stopped) {
+        try {
+          const { base, token } = await getEndpoint();
+          await once(base, token);
+        } catch {
+          // app 还没起来：下面按间隔重连
         }
         if (stopped) return;
         setStatus("closed");
@@ -167,7 +178,7 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
     void connect();
     return () => {
       stopped = true;
-      controller?.abort();
+      socket?.close();
     };
   }, [queryClient]);
 

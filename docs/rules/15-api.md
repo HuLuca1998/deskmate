@@ -10,7 +10,8 @@
 | 什么 | 怎么走 |
 | --- | --- |
 | 请求、回复 | server 起的 HTTP 服务：只听 `127.0.0.1`，端口每次启动随机分配 |
-| 推送（server → 界面、命令行） | 同一个服务上的 SSE：`GET /api/v1/events/stream` |
+| 推送（server → 窗口） | 同一个服务上的 WebSocket：`GET /api/v1/events/socket`，令牌放在子协议里（`["deskmate", <令牌>]`） |
+| 推送（server → 命令行、curl） | 同一个服务上的 SSE：`GET /api/v1/events/stream`，事件格式和 WebSocket 那条一样 |
 | 界面怎么找到它 | preload 交出地址和令牌（`window.deskmate.getEndpoint()`）。这是 Electron 跨进程消息**唯一**剩下的用处 |
 | 命令行怎么找到它 | 用户数据目录里的 `runtime.json`（端口、令牌、进程号），只有本人可读（0600），app 退出时删掉 |
 | 外来插件怎么调 | 不走这个 HTTP 服务。插件的页面请求自己来源下的 `deskmate-plugin://<id>/__api/v1/...`，由协议处理函数转给同一套 service；按主机名认插件，不发令牌（[adr-009](../adr-009-外来插件与热安装.md) 补记） |
@@ -98,6 +99,10 @@ HTTP 状态和 `code` 一致（`code` 的前三位就是状态码），成功是
   data: {"seq":42,"type":"settings.changed","at":"2026-12-01T08:00:00.000Z","payload":{…}}
   ```
 
+- **窗口一律走 WebSocket，不走 SSE**：Chromium 对同一主机最多 6 条 HTTP 连接，每个窗口挂一条 SSE 时开到第 6 个窗口，
+  普通请求排不上队、整个 app 卡死（2026-12-01 审查实测 4～15 秒超时）。WebSocket 不占那 6 条。
+  WebSocket 的鉴权和 HTTP 一样：Host 只认本机；带 Origin 的只认 app 自己的页面（`file://`）；令牌在子协议里，不进地址和日志。
+  每条消息是一个事件的 JSON（`{seq,type,at,payload}`）；续传用查询串 `since`。
 - 类型写成 `<模块>.<发生了什么>`：`settings.changed`、`update.changed`、`ui.openSettings`……类型表只有一处：`contract/api/events.ts`，每种都有收的一端的检查。
 - 连上先发一条 `ping`，之后每 15 秒一条，命令行和界面都靠它判断连接是否还活着。
 - **断线续传**：重连时带 `Last-Event-ID`（或查询串 `since`），server 补发之后的事件；只留最近 200 条，落后太多就先发一条 `reset`，界面收到后把所有缓存作废重取。

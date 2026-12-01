@@ -46,6 +46,8 @@ export async function runShots(
     islandLayout?(): IslandLayout;
     permissions?: PermissionService;
     plugins?: PluginService;
+    /** 现在开着几条推送连接 */
+    streams?(): number;
     /** 只跑其中一段：motion、edit */
     only?: string;
   },
@@ -78,6 +80,49 @@ export async function runShots(
     hub.patch(DARK);
     await wait(800);
     await runEditCheck(win, { ui, placements: services.placements }, dir);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=windows：开满窗口（客户端、岛、舞台、影子层、组件库、固定的小窗），在页面里真发请求量耗时。
+  // 每个窗口挂一条 SSE 时开到第 6 个窗口就卡死（审查实测 4～15 秒超时），换成 WebSocket 后应当都是几毫秒
+  if (services.only === "windows") {
+    const { BrowserWindow: BW } = await import("electron");
+    ui.setEditing(true);
+    services.pins.pin("home");
+    await wait(3000);
+    const timing = `(async () => {
+      const e = await window.deskmate.getEndpoint();
+      const h = { Authorization: "Bearer " + e.token };
+      const out = [];
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now();
+        const r = await fetch(e.base + "/api/v1/settings/getSettings", { headers: h });
+        await r.text();
+        out.push(Math.round(performance.now() - t0));
+      }
+      const t1 = performance.now();
+      const p = await fetch(e.base + "/api/v1/settings/updateSettings", { method: "PUT", headers: { ...h, "Content-Type": "application/json" }, body: "{}" });
+      await p.text();
+      out.push(Math.round(performance.now() - t1));
+      return out.join(",");
+    })()`;
+    const windows = BW.getAllWindows().filter((w) => !w.isDestroyed());
+    console.log(
+      `WINDOWS open: ${windows.length}, push connections: ${services.streams?.() ?? "?"}`,
+    );
+    for (const w of windows) {
+      const view =
+        new URL(w.webContents.getURL()).searchParams.get("view") ??
+        (new URL(w.webContents.getURL()).searchParams.get("pin")
+          ? "pin"
+          : "client");
+      if (!["client", "library", "pin"].includes(view)) continue;
+      console.log(
+        `WINDOWS ${view}: getSettings x5 + updateSettings ms = ${await w.webContents.executeJavaScript(timing)}`,
+      );
+    }
+    ui.setEditing(false);
     console.log("SHOTS_DONE");
     return;
   }

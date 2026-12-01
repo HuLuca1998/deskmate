@@ -57,6 +57,8 @@ export const ROUTES = {
   pluginsCloseDesktop: route("POST", "/api/v1/plugins/closeDesktopCard"),
   pluginsListWidgetViews: route("GET", "/api/v1/plugins/listWidgetViews"),
   eventsStream: route("GET", "/api/v1/events/stream"),
+  /** 推送的 WebSocket：窗口都走它（SSE 那条留给命令行），见 docs/rules/15-api.md §6 */
+  eventsSocket: route("GET", "/api/v1/events/socket"),
 } as const satisfies Record<string, RouteDef>;
 
 export type RouteName = keyof typeof ROUTES;
@@ -65,7 +67,7 @@ export const PATH_PATTERN = /^\/api\/v1\/([a-z][a-zA-Z]*)\/([a-z][a-zA-Z]*)$/;
 
 /** 动作名开头的动词决定方法：get/list → GET，update/save → PUT，delete → DELETE，别的 POST */
 export function methodForAction(action: string): Method {
-  if (/^(get|list|stream)/.test(action) || action === "stream") return "GET";
+  if (/^(get|list|stream|socket)/.test(action)) return "GET";
   if (/^(update|save)/.test(action)) return "PUT";
   if (/^delete/.test(action)) return "DELETE";
   return "POST";
