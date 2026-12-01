@@ -17,6 +17,7 @@ Deskmate 由多个 AI 协作开发，这里是全部规范。**别开工前通�
 | 10 | [10-docs.md](10-docs.md) | 三个事实源、product.md 与 ADR、文档不符当次改、AGENTS/CLAUDE 的写法 | 写文档、发现文档不符时 |
 | 11 | [11-assets.md](11-assets.md) | 吉祥物是骨架 + 动作 + 皮肤、皮肤的约定、各处尺寸、app 图标与菜单栏图标、界面图标网格、导出 | 改宠物、加皮肤、改图标前；步骤见 skill `design-pet` |
 | 12 | [12-ai-tools.md](12-ai-tools.md) | skill 放 `.agents/skills` 软链给 Claude、钩子一份两家登记、命令放行清单两边同一批 | 建 skill、加钩子、改 `.claude/` `.codex/` 前 |
+| 15 | [15-api.md](15-api.md) | 本机 HTTP + SSE 推送、路径 `/api/v1/<模块>/<动词><实体>`、信封 `{code,msg,params,data,traceId}`、一张错误码表、server 三层、界面一个请求出口、命令行 | 加接口、改回复、加推送事件、写命令行前 |
 
 **规范本身怎么改**：与代码不符时先判断谁错，改完在回复里告诉用户（[10-docs](10-docs.md) §4）；
 被纠正过的事先写进对应的那一篇，确实跨篇、每次都要知道的才进根 `AGENTS.md` 的表（[01-workflow](01-workflow.md) §7）。
