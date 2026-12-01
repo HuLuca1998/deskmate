@@ -81,7 +81,7 @@ npm start                                        # 编好并打开客户端，�
 npm start -- --shots=<临时目录>                   # 自查：几个主题、菜单三档、设置、窄宽尺寸各存一张窗口画面，打出 FRAMES
 ```
 
-测试客户端（`spike/`）有自己的依赖和命令，见 [spike/AGENTS.md](spike/AGENTS.md)：`npm --prefix spike run verify`、`npm --prefix spike run start -w test-client -- --open --idle-seconds=1800`。
+测试客户端 2026-12-01 起在不进 git 的 `tmp/spike`（只在本机，adr-007），有自己的依赖和命令，说明在 `tmp/spike/AGENTS.md`：`npm --prefix tmp/spike run verify`、`npm --prefix tmp/spike run start -w test-client -- --open --idle-seconds=1800`。
 Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑；先停掉还在跑的旧进程。
 
 ## 6. 去哪儿找

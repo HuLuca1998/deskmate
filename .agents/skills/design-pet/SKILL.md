@@ -10,7 +10,7 @@ Codex、Gemini 没有 skill 机制，直接读这份文件照做。
 
 ## 0. 开工前
 
-1. 读 11-assets §1–§3、[design/AGENTS.md](../../../design/AGENTS.md)、[product.md](../../../docs/product.md) 第 54、55 条。
+1. 读 11-assets §1–§3、`tmp/design/AGENTS.md`（2026-12-01 起设计资源在不进 git 的 `tmp/design`，见 adr-007）、[product.md](../../../docs/product.md) 第 54、55 条。
 2. 打开 `design/pet/skins/mochi.js`（默认的团子）和 `fluff.js`（带耳朵、围巾的例子），新皮肤照它们的结构写。
 3. 起预览服务器（仓库根）：`python3 -m http.server 8765 --bind 127.0.0.1`，打开 `http://127.0.0.1:8765/design/preview.html`。
 

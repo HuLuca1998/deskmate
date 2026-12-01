@@ -42,25 +42,16 @@ class PreToolUse(unittest.TestCase):
         r = run("pre-tool-use", payload)
         self.assertEqual(r.returncode, 0, r.stderr)
 
-    def test_generated_icons_blocked_with_how_to(self):
-        r = self.blocked({"tool_input": {"file_path": str(ROOT / "design/icons/out/Deskmate.icns")}})
-        self.assertIn("export.cjs", r.stderr)
-
-    def test_generated_skin_blocked(self):
-        self.blocked({"tool_input": {"file_path": str(ROOT / "design/pet/skins/furkid.js")}})
-
-    def test_build_output_blocked(self):
-        self.blocked({"tool_input": {"file_path": str(ROOT / "spike/test-client/dist/main.js")}})
-
     def test_app_build_output_blocked(self):
-        self.blocked({"tool_input": {"file_path": str(ROOT / "app/dist/node/main/index.js")}})
+        r = self.blocked({"tool_input": {"file_path": str(ROOT / "app/dist/node/main/index.js")}})
+        self.assertIn("app/src", r.stderr)
         self.blocked({"tool_input": {"file_path": str(ROOT / "build/Deskmate.app/Contents/Info.plist")}})
 
     def test_relative_path_resolves_against_event_cwd(self):
-        self.blocked({"cwd": str(ROOT / "design"), "tool_input": {"file_path": "icons/out/a.png"}})
+        self.blocked({"cwd": str(ROOT / "app"), "tool_input": {"file_path": "dist/renderer/index.html"}})
 
     def test_codex_patch_text_is_checked(self):
-        patch = "*** Begin Patch\n*** Update File: design/pet/skins/furkid.js\n@@\n-a\n+b\n*** End Patch\n"
+        patch = "*** Begin Patch\n*** Update File: app/dist/node/main/index.js\n@@\n-a\n+b\n*** End Patch\n"
         self.blocked({"cwd": str(ROOT), "tool_input": {"command": ["apply_patch", patch]}}, env_root=False)
         self.blocked({"cwd": str(ROOT), "tool_input": {"input": patch}}, env_root=False)
 
@@ -68,8 +59,6 @@ class PreToolUse(unittest.TestCase):
         self.blocked({"tool_input": {"file_path": str(main_checkout().parent / "acpp/README.md")}})
 
     def test_normal_source_allowed(self):
-        self.allowed({"tool_input": {"file_path": str(ROOT / "design/pet/skins/mochi.js")}})
-        self.allowed({"tool_input": {"file_path": str(ROOT / "spike/test-client/src/main.ts")}})
         self.allowed({"tool_input": {"file_path": str(ROOT / "app/src/main/index.ts")}})
 
     def test_garbage_input_allowed(self):
@@ -79,18 +68,6 @@ class PreToolUse(unittest.TestCase):
 
 
 class PostToolUse(unittest.TestCase):
-    def test_spike_ts_gets_formatted(self):
-        if not (ROOT / "spike/node_modules/.bin/biome").exists():
-            self.skipTest("spike 还没 npm install")
-        f = ROOT / "spike/test-client/src/__guard_probe.ts"
-        try:
-            f.write_text("export const   x =   [1,2,3]\n")
-            r = run("post-tool-use", {"tool_input": {"file_path": str(f)}})
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(f.read_text(), "export const x = [1, 2, 3];\n")
-        finally:
-            f.unlink(missing_ok=True)
-
     def test_app_ts_gets_formatted_by_root_biome(self):
         if not (ROOT / "node_modules/.bin/biome").exists():
             self.skipTest("仓库根还没 npm install")
@@ -102,8 +79,10 @@ class PostToolUse(unittest.TestCase):
         finally:
             f.unlink(missing_ok=True)
 
-    def test_files_outside_spike_untouched(self):
-        f = ROOT / "design/__guard_probe.js"
+    def test_tmp_untouched(self):
+        # tmp/ 不进 git（测试客户端、设计草稿，adr-007），钩子不替它格式化
+        (ROOT / "tmp").mkdir(exist_ok=True)
+        f = ROOT / "tmp/__guard_probe.ts"
         try:
             f.write_text("const   x =   1\n")
             run("post-tool-use", {"tool_input": {"file_path": str(f)}})

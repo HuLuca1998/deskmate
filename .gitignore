@@ -17,3 +17,6 @@ out/
 *.log
 .idea/
 .vscode/
+
+# 不进 git 的本地东西：测试客户端 spike、设计资源草稿 design 等（adr-007）
+tmp/

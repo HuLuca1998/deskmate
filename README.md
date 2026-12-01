@@ -65,7 +65,7 @@ scripts/release-macos.sh [版本号]                                 # 构建 �
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
 | [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
-| [design/](design/AGENTS.md) | 设计资源：吉祥物（六种状态、可换皮肤）、app 图标、菜单栏图标，`design/preview.html` 一页看全 |
+| `tmp/design`（不进 git，adr-007） | 设计资源：吉祥物（六种状态、可换皮肤）、app 图标、菜单栏图标，`design/preview.html` 一页看全 |
 | [docs/rules/](docs/rules/INDEX.md) | 规范全文：工作流程、提交、代码、内核与插件、Electron、界面、色彩、动效、测试、文档 |
 
 下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：「动工前必须定」的三条都已有结论：插件接口（adr-004，其中几条待首个 spike 验证）、个人助理、app 第一眼看到什么。剩下的是不卡动工的细节，以及 adr-002 与 adr-004 里列的待验证项。

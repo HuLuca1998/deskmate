@@ -1,6 +1,6 @@
 # 11 · 设计资源：吉祥物、图标
 
-源文件都在 `design/`，打开 `design/preview.html` 能一页看全（要经本地服务器打开，见 [design/AGENTS.md](../../design/AGENTS.md)）。
+源文件在 `tmp/design/`：2026-12-01 起不进 git，只在本机（adr-007）。打开 `tmp/design/preview.html` 能一页看全（要经本地服务器打开，见 `tmp/design/AGENTS.md`）。下文的 `design/…` 路径都指 `tmp/design/…`。
 颜色规矩见 [07-color.md](07-color.md)，动效规矩见 [08-motion.md](08-motion.md)，这篇只写资源本身的标准。
 
 ---
