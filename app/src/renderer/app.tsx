@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -9,6 +10,9 @@ import { readUiCommand } from "../ipc/checks.ts";
 import type { Settings } from "../settings/settings.ts";
 import { resolveTheme } from "../theme/themes.ts";
 import { themeVars } from "../theme/vars.ts";
+import { DEMO_LAYOUT, registerDemoWidgets } from "./home/demo-widgets.ts";
+import { HOME_GRID } from "./home/grid.ts";
+import { WidgetRegistry } from "./home/widgets.ts";
 import { useSettings } from "./settings/use-settings.ts";
 import { type DockControls, DockShell } from "./shell/dock.tsx";
 import { nextMenuMode } from "./shell/menu.ts";
@@ -37,6 +41,12 @@ export function App({ initial, savedDock }: AppProps) {
   const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+
+  const registry = useMemo(() => {
+    const r = new WidgetRegistry(HOME_GRID);
+    registerDemoWidgets(r);
+    return r;
+  }, []);
 
   /** 面板和组件一块接一块地入场：只在窗口露面、换主题、恢复默认版面时播 */
   const playEnter = useCallback(() => {
@@ -104,6 +114,8 @@ export function App({ initial, savedDock }: AppProps) {
       patch({ menu: { mode: nextMenuMode(settings.menu.mode) } }),
     openSettings: () =>
       setSettingsTab((tab) => tab ?? SECTIONS[0]?.id ?? "look"),
+    registry,
+    homeLayout: DEMO_LAYOUT,
   };
 
   const modal = settingsTab !== undefined;

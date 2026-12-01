@@ -1,5 +1,7 @@
 import { createContext, useContext } from "react";
 import type { MenuMode } from "../../settings/settings.ts";
+import type { HomeItem } from "../home/grid.ts";
+import type { WidgetRegistry } from "../home/widgets.ts";
 
 /**
  * dockview 画的面板拿不到 App 的 props，需要的东西从这里取。
@@ -9,6 +11,8 @@ export interface ShellContext {
   menuMode: MenuMode;
   toggleMenu(): void;
   openSettings(): void;
+  registry: WidgetRegistry;
+  homeLayout: readonly HomeItem[];
 }
 
 export const Shell = createContext<ShellContext | null>(null);

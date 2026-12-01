@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../ipc/checks.ts";
 import type { Settings } from "../../settings/settings.ts";
+import { HomePanel } from "../home/home-panel.tsx";
 import { PanelTab, PrefixActions, RightActions } from "./headers.tsx";
 import { markGroups } from "./mark-groups.ts";
 import {
@@ -19,7 +20,8 @@ import { MENU_PANEL, PANEL_IDS } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
 function HomeContent(_props: IDockviewPanelProps) {
-  return <div className="pane pane-home" />;
+  const shell = useShell();
+  return <HomePanel registry={shell.registry} layout={shell.homeLayout} />;
 }
 
 const COMPONENTS = { menu: MenuPanel, home: HomeContent };

@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  fitScale,
+  HOME_GRID,
+  type HomeItem,
+  pageSize,
+  placeItems,
+} from "./grid.ts";
+
+const page = pageSize(HOME_GRID);
+
+test("整页按 21×13、44、8 排出来是 1084×668", () => {
+  assert.deepEqual(page, { width: 1084, height: 668 });
+});
+
+test("等比缩放：宽和高哪个先顶到边按哪个算", () => {
+  // 面板很宽：按高算
+  assert.equal(fitScale({ width: 3000, height: 668 + 56 }, page), 1);
+  // 面板很高：按宽算
+  assert.equal(fitScale({ width: 542 + 56, height: 3000 }, page), 0.5);
+});
+
+test("等比缩放：夹在最小和最大倍数之间", () => {
+  assert.equal(fitScale({ width: 99999, height: 99999 }, page), 2);
+  assert.equal(fitScale({ width: 60, height: 60 }, page), 0.2);
+  assert.equal(fitScale({ width: 0, height: 0 }, page), 0.2);
+});
+
+const sizes = (widget: string) =>
+  widget === "clock"
+    ? [
+        { w: 4, h: 3 },
+        { w: 2, h: 1 },
+      ]
+    : undefined;
+const item = (over: Partial<HomeItem>): HomeItem => ({
+  key: "a",
+  widget: "clock",
+  x: 0,
+  y: 0,
+  w: 4,
+  h: 3,
+  ...over,
+});
+
+test("摆法：好的照收", () => {
+  const good = [item({}), item({ key: "b", x: 4, w: 2, h: 1 })];
+  assert.deepEqual(placeItems(good, sizes, HOME_GRID), good);
+});
+
+test("摆法：不认识的组件、不支持的尺寸、编号重复的丢掉", () => {
+  // 每一项编号不同、位置互不重叠，只因为它自己那一条毛病被丢掉
+  const raw = [
+    item({ key: "unknown", widget: "nope", x: 0 }),
+    item({ key: "odd-size", x: 5, w: 3, h: 3 }),
+    item({ key: "a", x: 10 }),
+    item({ key: "a", x: 15 }),
+    null,
+    "clock",
+    { ...item({ key: "string-x" }), x: "1" },
+  ];
+  assert.deepEqual(
+    placeItems(raw, sizes, HOME_GRID).map((p) => `${p.key}@${p.x}`),
+    ["a@10"],
+  );
+});
+
+test("摆法：出界的丢掉，正好贴边的收下", () => {
+  const raw = [
+    item({ key: "edge", x: 17, y: 10 }),
+    item({ key: "right", x: 18, y: 0 }),
+    item({ key: "below", x: 0, y: 11 }),
+    item({ key: "neg", x: -1, y: 5 }),
+    item({ key: "frac", x: 0.5, y: 5 }),
+  ];
+  assert.deepEqual(
+    placeItems(raw, sizes, HOME_GRID).map((p) => p.key),
+    ["edge"],
+  );
+});
+
+test("摆法：只能放到空格子上，和前面重叠的丢掉，挨着的不算重叠", () => {
+  const raw = [
+    item({ key: "a" }),
+    item({ key: "overlap", x: 3, y: 2, w: 2, h: 1 }),
+    item({ key: "beside", x: 4, y: 0, w: 2, h: 1 }),
+    item({ key: "under", x: 0, y: 3, w: 2, h: 1 }),
+  ];
+  assert.deepEqual(
+    placeItems(raw, sizes, HOME_GRID).map((p) => p.key),
+    ["a", "beside", "under"],
+  );
+});
