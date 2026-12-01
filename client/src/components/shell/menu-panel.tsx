@@ -1,10 +1,17 @@
 import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { markGroups } from "./mark-groups.ts";
 import { OwnerMenu } from "./owner-menu.tsx";
-import { CONTENT_PANELS, MENU_PANEL, panelMeta, panelTitleKey } from "./panels.ts";
+import {
+  CONTENT_PANELS,
+  getPluginPanels,
+  MENU_PANEL,
+  panelMeta,
+  panelTitleKey,
+  subscribePluginPanels,
+} from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
@@ -19,7 +26,8 @@ export function openPanel(api: DockviewApi, id: string): void {
   const anchor = api.panels.find((panel) => panel.id !== MENU_PANEL);
   api.addPanel({
     id,
-    component: id,
+    // 插件的菜单项都是同一种面板（plugins/plugin-panel.tsx），按面板名去取是哪个插件的哪一页
+    component: meta.plugin ? "plugin" : id,
     title: id,
     position: anchor
       ? { referencePanel: anchor.id, direction: "within" }
@@ -51,6 +59,8 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   const [state, setState] = useState(() => readState(containerApi));
   const ref = useRef<HTMLDivElement>(null);
   const compact = shell.settings.menu.mode !== "full";
+  // 开着的插件的菜单项排在自带的面板后面（adr-009 §5）
+  const plugins = useSyncExternalStore(subscribePluginPanels, getPluginPanels);
 
   // 菜单的内容是 dockview 建好分组之后才画进去的：画好了再做一次记号，不然第一眼菜单那组还带着标签栏
   useLayoutEffect(() => {
@@ -83,7 +93,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
       )}
     >
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
-        {CONTENT_PANELS.map((p) => {
+        {[...CONTENT_PANELS, ...plugins.list].map((p) => {
           const open = state.open.has(p.id);
           const active = state.active === p.id;
           const title = t(panelTitleKey(p.id));

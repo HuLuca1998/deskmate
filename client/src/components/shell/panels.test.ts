@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Puzzle } from "lucide-react";
+import { getPluginPanels, panelMeta, setPluginPanels, subscribePluginPanels } from "./panels.ts";
+
+test("插件面板表：没取到插件列表前是 loaded=false；填进来后能按名字认出，订着的会被通知", () => {
+  assert.equal(getPluginPanels().loaded, false);
+  assert.equal(panelMeta("pluginHelloMain"), undefined);
+  let told = 0;
+  const off = subscribePluginPanels(() => told++);
+  setPluginPanels([
+    { id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "deskmate-plugin://hello/index.html" } },
+  ]);
+  assert.equal(told, 1);
+  assert.equal(getPluginPanels().loaded, true);
+  assert.equal(panelMeta("pluginHelloMain")?.plugin?.id, "hello");
+  assert.equal(panelMeta("home")?.id, "home", "自带的面板照样认");
+  setPluginPanels([
+    { id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "deskmate-plugin://hello/index.html" } },
+  ]);
+  assert.equal(told, 1, "一样的再填一次不通知");
+  setPluginPanels([]);
+  assert.equal(told, 2);
+  assert.equal(panelMeta("pluginHelloMain"), undefined, "插件没了就认不出");
+  off();
+  setPluginPanels([{ id: "pluginOtherMain", icon: Puzzle }]);
+  assert.equal(told, 2, "停订之后不再通知");
+});

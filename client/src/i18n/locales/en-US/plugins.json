@@ -1,0 +1,8 @@
+{
+  "frame": {
+    "from": "From plugin “{{name}}”"
+  },
+  "panel": {
+    "gone": "This plugin has been turned off or removed."
+  }
+}

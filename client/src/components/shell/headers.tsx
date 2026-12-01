@@ -1,8 +1,9 @@
 import type { IDockviewHeaderActionsProps, IDockviewPanelHeaderProps } from "dockview-react";
 import { Pin, X } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "../../i18n/use-t.ts";
-import { MENU_PANEL, panelMeta, panelTitleKey } from "./panels.ts";
+import { getPluginPanels, MENU_PANEL, panelMeta, panelTitleKey, subscribePluginPanels } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
 /**
@@ -11,6 +12,8 @@ import { useShell } from "./shell-context.ts";
  */
 export function PanelTab({ api }: IDockviewPanelHeaderProps) {
   const { t } = useT();
+  // 插件面板的图标和名字随插件列表到来（重启后先恢复版面、后取到插件列表）：列表变了重画一次
+  useSyncExternalStore(subscribePluginPanels, getPluginPanels);
   const meta = panelMeta(api.id);
   const title = t(panelTitleKey(api.id));
   const Icon = meta?.icon;

@@ -2,6 +2,7 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import enCommon from "./locales/en-US/common.json";
 import enMessages from "./locales/en-US/messages.json";
+import enPlugins from "./locales/en-US/plugins.json";
 import enSettings from "./locales/en-US/settings.json";
 import enShell from "./locales/en-US/shell.json";
 import enTheme from "./locales/en-US/theme.json";
@@ -9,6 +10,7 @@ import enUpdate from "./locales/en-US/update.json";
 import enWidgets from "./locales/en-US/widgets.json";
 import zhCommon from "./locales/zh-CN/common.json";
 import zhMessages from "./locales/zh-CN/messages.json";
+import zhPlugins from "./locales/zh-CN/plugins.json";
 import zhSettings from "./locales/zh-CN/settings.json";
 import zhShell from "./locales/zh-CN/shell.json";
 import zhTheme from "./locales/zh-CN/theme.json";
@@ -25,6 +27,7 @@ export const resources = {
   "zh-CN": {
     common: zhCommon,
     messages: zhMessages,
+    plugins: zhPlugins,
     shell: zhShell,
     theme: zhTheme,
     settings: zhSettings,
@@ -34,6 +37,7 @@ export const resources = {
   "en-US": {
     common: enCommon,
     messages: enMessages,
+    plugins: enPlugins,
     shell: enShell,
     theme: enTheme,
     settings: enSettings,
