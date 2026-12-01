@@ -1,8 +1,70 @@
 {
+  "section": "插件",
   "frame": {
     "from": "来自插件「{{name}}」"
   },
   "panel": {
     "gone": "这个插件已经关掉或卸载了。"
+  },
+  "install": {
+    "name": "从地址安装",
+    "note": "填插件的 git 地址（https 或 ssh）或者本机的一个目录，可以再填一个 tag 或分支。先检查，看过名字、来源和要的权限，你点头了才装。",
+    "source": "git 地址或本机路径",
+    "ref": "tag 或分支（可不填）",
+    "check": "检查这个插件",
+    "done": "装好了「{{name}}」。"
+  },
+  "staged": {
+    "source": "来源",
+    "commit": "提交",
+    "hosts": "要连的地址",
+    "noHosts": "不连任何地址",
+    "media": "正在播放",
+    "mediaYes": "要读正在播放的歌、控制播放",
+    "mediaNo": "不要",
+    "added": "新要的",
+    "adds": "会加上",
+    "menu": "{{count}} 个菜单项",
+    "widgets": "{{count}} 个组件",
+    "desktop": "{{count}} 张桌面卡片",
+    "settings": "设置项",
+    "joiner": "、",
+    "moreAsked": "这次更新比原来多要了权限，标黄的是新要的。",
+    "ask": "装不装？",
+    "approve": "同意，装上",
+    "approveUpgrade": "同意，换成新的",
+    "decline": "不装"
+  },
+  "status": {
+    "running": "在跑",
+    "idle": "开着",
+    "disabled": "关着",
+    "error": "出错了",
+    "errorWith": "出错了：{{reason}}",
+    "incompatible": "这一版 Deskmate 用不了它（插件接口版本对不上）"
+  },
+  "enable": {
+    "on": "打开「{{name}}」",
+    "off": "关掉「{{name}}」"
+  },
+  "upgrade": {
+    "check": "检查更新",
+    "latest": "「{{name}}」已经是最新的。",
+    "done": "「{{name}}」换成新的了。"
+  },
+  "remove": {
+    "button": "卸载",
+    "ask": "卸载「{{name}}」？",
+    "keepData": "保留它存的设置和数据（不留就一起删掉）",
+    "cancel": "不卸载",
+    "confirm": "卸载",
+    "done": "卸载了「{{name}}」。"
+  },
+  "field": {
+    "note": "插件「{{name}}」的设置"
+  },
+  "settingsPage": {
+    "name": "更多设置",
+    "off": "插件开着的时候才能打开它自己的设置页。"
   }
 }

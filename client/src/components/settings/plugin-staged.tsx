@@ -1,0 +1,123 @@
+import { Check, Globe, Music, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import { useT } from "../../i18n/use-t.ts";
+
+/** 提交号只露前 7 位，悬停看全的 */
+export const shortCommit = (commit: string) => commit.slice(0, 7);
+
+function Line({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 py-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="m-0 min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * 检查过、等主人点头的插件（docs/adr-009-外来插件与热安装.md §4，product.md「默认采用」的「外来插件」）：
+ * 名字、来源、提交号、要连的地址、要不要「正在播放」。是更新的，多要的权限标出来，要再点一次头。
+ * 清单里的字都是外人写的，只当纯文本放进去。同意是强调色的实心按钮，不同意是次要按钮（06-ui §5）。
+ */
+export function StagedCard({
+  staged,
+  pending,
+  onApprove,
+  onDecline,
+}: {
+  staged: StagedPlugin;
+  pending: boolean;
+  onApprove(): void;
+  onDecline(): void;
+}) {
+  const { t } = useT();
+  const m = staged.manifest;
+  const up = staged.upgrade;
+  const added = (host: string) => up?.addedHosts.includes(host) ?? false;
+  const moreAsked = up ? up.addedHosts.length > 0 || up.addedMedia : false;
+  const contributes = [
+    m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
+    m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
+    m.desktop.length > 0 ? t("plugins:staged.desktop", { count: m.desktop.length }) : "",
+    m.settings.fields.length > 0 || m.settings.page ? t("plugins:staged.settings") : "",
+  ].filter(Boolean);
+  const approve = t(up ? "plugins:staged.approveUpgrade" : "plugins:staged.approve");
+  const decline = t("plugins:staged.decline");
+  return (
+    <div className="flex animate-[dm-pop-in_0.24s_var(--ease-pop)_backwards] flex-col gap-3 rounded-lg bg-card p-3.5 shadow-tile motion-reduce:animate-none">
+      <div className="flex items-baseline gap-2">
+        <b className="truncate text-sm font-semibold">{m.name}</b>
+        <small className="font-mono text-xs text-muted-foreground">v{m.version}</small>
+      </div>
+      <p className="m-0 text-xs leading-[1.45] text-muted-foreground">{m.description}</p>
+      {up && moreAsked ? (
+        <p className="m-0 rounded-md bg-warn/12 px-2.5 py-1.5 text-xs text-warn">{t("plugins:staged.moreAsked")}</p>
+      ) : null}
+      <dl className="m-0 text-xs">
+        <Line label={t("plugins:staged.source")}>
+          <span className="font-mono">{staged.source}</span>
+          {staged.ref ? <span className="ml-1.5 font-mono text-muted-foreground">@{staged.ref}</span> : null}
+        </Line>
+        <Line label={t("plugins:staged.commit")}>
+          {up ? (
+            <span className="font-mono" title={`${up.from} → ${staged.commit}`}>
+              {shortCommit(up.from)} → {shortCommit(staged.commit)}
+            </span>
+          ) : (
+            <span className="font-mono" title={staged.commit}>
+              {shortCommit(staged.commit)}
+            </span>
+          )}
+        </Line>
+        <Line label={t("plugins:staged.hosts")}>
+          {m.permissions.hosts.length === 0 ? (
+            <span className="text-muted-foreground">{t("plugins:staged.noHosts")}</span>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {m.permissions.hosts.map((host) => (
+                <li key={host} className={cn("flex items-center gap-1.5 font-mono", added(host) && "text-warn")}>
+                  <Globe className="size-3 shrink-0 opacity-70" aria-hidden />
+                  <span className="truncate">{host}</span>
+                  {added(host) ? <small className="font-sans">{t("plugins:staged.added")}</small> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Line>
+        <Line label={t("plugins:staged.media")}>
+          {m.permissions.media ? (
+            <span className={cn("flex items-center gap-1.5", up?.addedMedia && "text-warn")}>
+              <Music className="size-3 shrink-0 opacity-70" aria-hidden />
+              {t("plugins:staged.mediaYes")}
+              {up?.addedMedia ? <small>{t("plugins:staged.added")}</small> : null}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{t("plugins:staged.mediaNo")}</span>
+          )}
+        </Line>
+        {contributes.length > 0 ? (
+          <Line label={t("plugins:staged.adds")}>{contributes.join(t("plugins:staged.joiner"))}</Line>
+        ) : null}
+      </dl>
+      <div className="flex items-center justify-end gap-2">
+        <small className="mr-auto text-xs text-muted-foreground">{t("plugins:staged.ask")}</small>
+        <Button
+          variant="secondary"
+          size="icon"
+          title={decline}
+          aria-label={decline}
+          disabled={pending}
+          onClick={onDecline}
+        >
+          <X />
+        </Button>
+        <Button size="icon" title={approve} aria-label={approve} disabled={pending} onClick={onApprove}>
+          <Check />
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,8 +1,70 @@
 {
+  "section": "Plugins",
   "frame": {
     "from": "From plugin “{{name}}”"
   },
   "panel": {
     "gone": "This plugin has been turned off or removed."
+  },
+  "install": {
+    "name": "Install from address",
+    "note": "A git URL (https or ssh) or a local folder, optionally with a tag or branch. It is checked first; nothing is installed until you have seen its name, source and permissions and said yes.",
+    "source": "Git URL or local path",
+    "ref": "Tag or branch (optional)",
+    "check": "Check this plugin",
+    "done": "Installed “{{name}}”."
+  },
+  "staged": {
+    "source": "Source",
+    "commit": "Commit",
+    "hosts": "Connects to",
+    "noHosts": "Nothing",
+    "media": "Now playing",
+    "mediaYes": "Reads what is playing and controls playback",
+    "mediaNo": "No",
+    "added": "new",
+    "adds": "Adds",
+    "menu": "menu items: {{count}}",
+    "widgets": "widgets: {{count}}",
+    "desktop": "desktop cards: {{count}}",
+    "settings": "settings",
+    "joiner": ", ",
+    "moreAsked": "This update asks for more than before; the new permissions are highlighted.",
+    "ask": "Install it?",
+    "approve": "Yes, install",
+    "approveUpgrade": "Yes, update",
+    "decline": "Don't install"
+  },
+  "status": {
+    "running": "Running",
+    "idle": "On",
+    "disabled": "Off",
+    "error": "Failed",
+    "errorWith": "Failed: {{reason}}",
+    "incompatible": "Not usable with this Deskmate (plugin API version mismatch)"
+  },
+  "enable": {
+    "on": "Turn on “{{name}}”",
+    "off": "Turn off “{{name}}”"
+  },
+  "upgrade": {
+    "check": "Check for updates",
+    "latest": "“{{name}}” is up to date.",
+    "done": "“{{name}}” is updated."
+  },
+  "remove": {
+    "button": "Remove",
+    "ask": "Remove “{{name}}”?",
+    "keepData": "Keep its settings and data (otherwise they are deleted too)",
+    "cancel": "Keep it",
+    "confirm": "Remove",
+    "done": "Removed “{{name}}”."
+  },
+  "field": {
+    "note": "Setting of plugin “{{name}}”"
+  },
+  "settingsPage": {
+    "name": "More settings",
+    "off": "The plugin's own settings page is available while the plugin is on."
   }
 }

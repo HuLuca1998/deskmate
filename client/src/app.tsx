@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
 import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
 import { LOOK_SECTION } from "./components/settings/look-section.tsx";
 import { PERMISSIONS_SECTION } from "./components/settings/permissions-section.tsx";
+import { usePluginsSection } from "./components/settings/plugins-section.tsx";
 import { SettingsDialog } from "./components/settings/settings-dialog.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
@@ -22,6 +24,8 @@ import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
 const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, PERMISSIONS_SECTION, ABOUT_SECTION];
+/** 设置的分类：固定的几类，加上按插件列表现拼的「插件」（插在 ABOUT 前面，见下面的 useMemo） */
+const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, ABOUT_SECTION];
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;
@@ -50,6 +54,12 @@ export function App({ initial, savedDock }: AppProps) {
   const [needed, setNeeded] = useState<PermissionId | undefined>(undefined);
   const closeNeeded = useCallback(() => setNeeded(undefined), []);
   const lastTab = useRef(SECTIONS[0]?.id ?? "look");
+  // 「插件」一类随插件装卸变（components/settings/plugins-section.tsx），放在「关于与更新」前面
+  const pluginsSection = usePluginsSection();
+  const sections = useMemo(
+    () => [...SECTIONS.filter((s) => s !== ABOUT_SECTION), pluginsSection, ABOUT_SECTION],
+    [pluginsSection],
+  );
   const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const home = useHomeWidgets();
@@ -121,7 +131,7 @@ export function App({ initial, savedDock }: AppProps) {
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <SettingsDialog
           open={settingsTab !== undefined}
-          sections={SECTIONS}
+          sections={sections}
           env={{
             settings,
             patch,
