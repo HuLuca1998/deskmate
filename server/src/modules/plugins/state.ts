@@ -75,6 +75,19 @@ export class PluginState {
     return record(this.dataAll[id]) ?? {};
   }
 
+  /**
+   * 只改一个键（插件接口 1.1）：后台和几个页面同时存各自的东西时，整份存会互相盖掉；
+   * 按键改，每次只动自己那一个键。value 为 null 是删掉这个键
+   */
+  patchData(id: string, key: string, value: unknown): void {
+    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(key))
+      throw new ApiError(ERRORS.invalid, { field: "key" });
+    const next = { ...this.data(id) };
+    if (value === null) delete next[key];
+    else next[key] = value;
+    this.saveData(id, next);
+  }
+
   saveData(id: string, value: unknown): void {
     const r = record(value);
     if (!r) throw new ApiError(ERRORS.invalid, { field: "data" });

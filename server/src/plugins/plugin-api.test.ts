@@ -367,3 +367,27 @@ test("正在播放：没声明 media 的插件读不到、控制不了", async (
   );
   assert.equal(await codeOf(ctl), 40302);
 });
+
+test("数据按键读写：只动一个键，别的键不变；null 删掉", async () => {
+  const d = deps();
+  const call = (action: string, body: unknown) =>
+    handlePluginApi(post(action, body), "lyrics", d);
+  await call("saveData", { data: { lyrics: { a: 1 }, offsets: { a: 0 } } });
+  await call("patchData", { key: "offsets", value: { a: 200 } });
+  assert.deepEqual(d.state.data("lyrics"), {
+    lyrics: { a: 1 },
+    offsets: { a: 200 },
+  });
+  const one = await handlePluginApi(
+    new Request("deskmate-plugin://lyrics/__api/v1/getData?key=offsets"),
+    "lyrics",
+    d,
+  );
+  assert.deepEqual(((await one.json()) as { data: unknown }).data, { a: 200 });
+  await call("patchData", { key: "lyrics", value: null });
+  assert.deepEqual(d.state.data("lyrics"), { offsets: { a: 200 } });
+  assert.equal(
+    await codeOf(await call("patchData", { key: "../x", value: 1 })),
+    40001,
+  );
+});

@@ -5,7 +5,8 @@
  */
 
 /** 现在这一版插件接口 */
-export const PLUGIN_API_VERSION = "1.0.0";
+/** 1.1.0（2026-12-01）：数据按键读写（ctx.data.read / write） */
+export const PLUGIN_API_VERSION = "1.1.0";
 
 type Triple = [number, number, number];
 

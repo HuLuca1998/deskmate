@@ -70,6 +70,10 @@ export interface PluginContext {
   data: {
     get(): Promise<Record<string, unknown>>;
     save(value: Record<string, unknown>): Promise<void>;
+    /** 只读一个键（插件接口 1.1）；没有是 null */
+    read(key: string): Promise<unknown>;
+    /** 只改一个键，别的键不动；几个页面和后台同时存也不会互相盖掉（插件接口 1.1）。null 是删掉 */
+    write(key: string, value: unknown): Promise<void>;
   };
   /** 代发 http：只能发清单里声明过的地址，不受跨域限制（adr-009 §3） */
   http: {
@@ -235,6 +239,10 @@ export async function connect(): Promise<PluginContext> {
       get: async () => (await call("getData")) as Record<string, unknown>,
       save: async (value) => {
         await call("saveData", { data: value });
+      },
+      read: async (key) => call(`getData?key=${encodeURIComponent(key)}`),
+      write: async (key, value) => {
+        await call("patchData", { key, value });
       },
     },
     http: {
