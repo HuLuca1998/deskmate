@@ -66,6 +66,12 @@ export function parseArgs(argv: readonly string[]): Parsed {
       return call("updateGetState");
     case "update check":
       return call("updateCheck");
+    case "update apply":
+      return call("updateApply");
+    case "update pause":
+      return call("updatePause");
+    case "update discard":
+      return call("updateDiscard");
     case "open settings":
       return call("uiOpenSettings", rest[0] ? { tab: rest[0] } : {});
     case "pins list":
@@ -89,7 +95,8 @@ export const HELP = `deskmate <resource> <action> [args] [--json]
   status                         is the app running, which version, whose machine
   settings get                   current settings
   settings set a.b=value [...]   change settings, e.g. settings set appearance.mode=dark
-  update state | update check    update status / check now
+  update state | check           update status / check now
+  update apply | pause | discard download and install / pause / drop the download
   open settings [tab]            ask the app to open settings (look / about)
   pins list | pins pin <panel> | pins unpin <panel>
                                  pin a panel to the desktop as a small window, or bring it back

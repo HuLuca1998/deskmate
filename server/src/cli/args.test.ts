@@ -29,6 +29,16 @@ test("资源 + 动作 → 调哪个接口；--json 在哪都认", () => {
     body: { panel: "home" },
   });
   assert.equal(parseArgs(["pins", "pin"]).command.kind, "help");
+  assert.deepEqual(parseArgs(["update", "apply"]).command, {
+    kind: "call",
+    route: "updateApply",
+    body: undefined,
+  });
+  assert.deepEqual(parseArgs(["update", "pause"]).command, {
+    kind: "call",
+    route: "updatePause",
+    body: undefined,
+  });
   assert.equal(parseArgs(["events"]).command.kind, "events");
   assert.equal(parseArgs([]).command.kind, "help");
   assert.equal(parseArgs(["rm", "-rf"]).command.kind, "help");
