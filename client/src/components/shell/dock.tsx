@@ -9,12 +9,17 @@ import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel } from "./menu-panel.tsx";
 import { MENU_PANEL, PANEL_IDS } from "./panels.ts";
+import { PinGate } from "./pinned-placeholder.tsx";
 import { useShell } from "./shell-context.ts";
 import "./dockview.css";
 
 function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
-  return <HomePanel registry={shell.registry} layout={shell.homeLayout} />;
+  return (
+    <PinGate id="home">
+      <HomePanel registry={shell.registry} layout={shell.homeLayout} />
+    </PinGate>
+  );
 }
 
 const COMPONENTS = { menu: MenuPanel, home: HomeContent };

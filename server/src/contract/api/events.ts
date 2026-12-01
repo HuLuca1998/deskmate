@@ -8,6 +8,7 @@ export const EVENT_TYPES = [
   "ui.openSettings",
   "ui.closeSettings",
   "ui.resetDock",
+  "pins.changed",
   "reset",
   "ping",
 ] as const;

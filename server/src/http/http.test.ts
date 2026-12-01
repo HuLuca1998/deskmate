@@ -10,6 +10,7 @@ import { ROUTES } from "../contract/api/routes.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
+import { PinService } from "../modules/pins/service.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
@@ -27,6 +28,18 @@ let port = 0;
 let server: http.Server;
 const events = new EventHub();
 const frames: string[] = [];
+/** 假的小窗口：记下开了哪些，关的时候照真的那样回调 */
+const opened = new Map<string, () => void>();
+const focused: string[] = [];
+const pins = new PinService(events, {
+  open: (panel, onGone) => opened.set(panel, onGone),
+  close: (panel) => {
+    const gone = opened.get(panel);
+    opened.delete(panel);
+    gone?.();
+  },
+  focus: (panel) => focused.push(panel),
+});
 const router = mountAll({
   app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
   settings: new SettingsService(
@@ -37,6 +50,7 @@ const router = mountAll({
   dock: new DockService(new JsonFile(undefined, "d.json")),
   diag: new DiagService((line) => frames.push(line)),
   ui: new UiService(events),
+  pins,
   update: new Updater({
     currentVersion: "9.9.9",
     build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },
@@ -183,6 +197,40 @@ test("版面和帧耗时：外形不对 40001 并指出字段；好的收下", a
     0,
   );
   assert.match(frames.at(-1) ?? "", /^FRAMES /);
+});
+
+test("固定到桌面：开小窗口、再点叫到前面、放回去，每次变了推 pins.changed", async () => {
+  const seen: ServerEvent[] = [];
+  const off = events.subscribe((e) => seen.push(e));
+  const post = async (route: keyof typeof ROUTES, body: unknown) =>
+    env(await call("POST", ROUTES[route].path, { body: JSON.stringify(body) }));
+  const pinned = await post("pinsPin", { panel: "home" });
+  assert.deepEqual(pinned?.data, { panels: ["home"] });
+  assert.ok(opened.has("home"));
+  assert.deepEqual((await post("pinsPin", { panel: "home" }))?.data, {
+    panels: ["home"],
+  });
+  assert.deepEqual(focused, ["home"]);
+  assert.deepEqual(env(await call("GET", ROUTES.pinsList.path))?.data, {
+    panels: ["home"],
+  });
+  assert.deepEqual((await post("pinsUnpin", { panel: "home" }))?.data, {
+    panels: [],
+  });
+  assert.equal(opened.size, 0);
+  off();
+  assert.deepEqual(
+    seen.filter((e) => e.type === "pins.changed").map((e) => e.payload),
+    [{ panels: ["home"] }, { panels: [] }],
+  );
+  const bad = await post("pinsPin", { panel: "../etc" });
+  assert.deepEqual([bad?.code, bad?.params], [40001, { field: "panel" }]);
+});
+
+test("固定到桌面：主人直接关掉小窗口，也算放回去", () => {
+  pins.pin("chat");
+  opened.get("chat")?.();
+  assert.deepEqual(pins.list(), { panels: [] });
 });
 
 test("路由表里的每一条都挂上了（推送流由 server 自己接）", () => {

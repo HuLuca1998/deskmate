@@ -7,4 +7,5 @@ export const qk = {
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,
+  pins: ["pins"] as const,
 };

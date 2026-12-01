@@ -18,6 +18,17 @@ test("资源 + 动作 → 调哪个接口；--json 在哪都认", () => {
     route: "uiOpenSettings",
     body: { tab: "about" },
   });
+  assert.deepEqual(parseArgs(["pins", "pin", "home"]).command, {
+    kind: "call",
+    route: "pinsPin",
+    body: { panel: "home" },
+  });
+  assert.deepEqual(parseArgs(["pins", "unpin", "home"]).command, {
+    kind: "call",
+    route: "pinsUnpin",
+    body: { panel: "home" },
+  });
+  assert.equal(parseArgs(["pins", "pin"]).command.kind, "help");
   assert.equal(parseArgs(["events"]).command.kind, "events");
   assert.equal(parseArgs([]).command.kind, "help");
   assert.equal(parseArgs(["rm", "-rf"]).command.kind, "help");

@@ -68,6 +68,13 @@ export function parseArgs(argv: readonly string[]): Parsed {
       return call("updateCheck");
     case "open settings":
       return call("uiOpenSettings", rest[0] ? { tab: rest[0] } : {});
+    case "pins list":
+      return call("pinsList");
+    case "pins pin":
+    case "pins unpin":
+      return rest[0]
+        ? call(action === "pin" ? "pinsPin" : "pinsUnpin", { panel: rest[0] })
+        : { command: { kind: "help" }, json };
     case "events":
       return { command: { kind: "events" }, json };
     case "routes":
@@ -84,6 +91,8 @@ export const HELP = `deskmate <resource> <action> [args] [--json]
   settings set a.b=value [...]   change settings, e.g. settings set appearance.mode=dark
   update state | update check    update status / check now
   open settings [tab]            ask the app to open settings (look / about)
+  pins list | pins pin <panel> | pins unpin <panel>
+                                 pin a panel to the desktop as a small window, or bring it back
   events                         follow the push stream, Ctrl-C to stop
   routes                         list every API route
 

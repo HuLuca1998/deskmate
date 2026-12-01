@@ -1,0 +1,48 @@
+import { AppWindow, Pin, PinOff } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { useT } from "../../i18n/use-t.ts";
+import { panelTitleKey } from "./panels.ts";
+import { useShell } from "./shell-context.ts";
+
+/**
+ * 面板固定在桌面上时，它在客户端里的位置留着（product.md 第 59 条）：
+ * 显示「固定在桌面上」，放回来就回到原处。两个按钮：把小窗口叫到前面、放回客户端。
+ */
+export function PinGate({ id, children }: { id: string; children: ReactNode }) {
+  const { t } = useT();
+  const { pins } = useShell();
+  if (!pins.pinned.includes(id)) return children;
+  const name = t(panelTitleKey(id));
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 bg-background px-6 text-center [background-image:var(--panel-glow)]">
+      <div className="grid size-12 place-items-center rounded-full bg-secondary text-primary">
+        <Pin className="size-5" fill="currentColor" />
+      </div>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t("shell:pin.placeholder", { name })}</p>
+        <p className="max-w-72 text-xs text-muted-foreground">{t("shell:pin.placeholderHint")}</p>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="icon"
+          title={t("shell:pin.show")}
+          aria-label={t("shell:pin.show")}
+          onClick={() => pins.pin(id)}
+        >
+          <AppWindow />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          title={t("shell:pin.unpin")}
+          aria-label={t("shell:pin.unpin")}
+          onClick={() => pins.unpin(id)}
+        >
+          <PinOff />
+        </Button>
+      </div>
+    </div>
+  );
+}

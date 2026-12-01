@@ -1,7 +1,10 @@
 {
   "toggleMenu": "切换菜单：图标加文字、只有图标、隐藏",
   "panels": "面板",
-  "panel": { "home": "首页", "menu": "菜单" },
+  "panel": {
+    "home": "首页",
+    "menu": "菜单"
+  },
   "closePanel": "关闭{{name}}",
   "owner": {
     "menu": "主人菜单",
@@ -13,5 +16,13 @@
     "disconnected": "没连上",
     "mode": "明暗",
     "palette": "主题方案"
+  },
+  "pin": {
+    "pin": "固定到桌面",
+    "unpin": "放回客户端",
+    "show": "显示小窗口",
+    "placeholder": "{{name}}固定在桌面上",
+    "placeholderHint": "关掉小窗口，或点下面的按钮，它就回到这里。",
+    "missing": "这个面板现在打不开。"
   }
 }

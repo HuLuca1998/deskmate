@@ -11,6 +11,7 @@ import { menuLabels } from "./i18n/app-menu.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
+import { PinService } from "./modules/pins/service.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
@@ -24,6 +25,7 @@ import {
   createClientWindow,
   windowBackground,
 } from "./windows/client-window.ts";
+import { pinWindows } from "./windows/pin-window.ts";
 
 /**
  * 主进程入口。现在只有一个客户端窗口；灵动岛、菜单栏形态、内核与插件都还没有。
@@ -51,6 +53,7 @@ if (shotsDir) {
 }
 
 let client: BrowserWindow | undefined;
+let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
@@ -71,17 +74,20 @@ function shutdown(): void {
   updater?.stop();
   stopServer?.();
   removeRuntime(runtimeFile);
+  for (const win of pinned?.all() ?? []) win.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
 }
 
+/** 窗口底色跟着主题：页面画出来之前、拖动改大小时露出来的就是它 */
+let syncBackgrounds = (): void => {};
+
 async function start(): Promise<void> {
   const events = new EventHub();
   const settings = new SettingsService(settingsFile, events, (next) => {
     applyColorMode(next);
-    if (client && !client.isDestroyed())
-      client.setBackgroundColor(windowBackground(next));
+    syncBackgrounds();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
   updater = new Updater({
@@ -95,6 +101,14 @@ async function start(): Promise<void> {
     quit: shutdown,
   });
   const ui = new UiService(events);
+  pinned = pinWindows(() => windowBackground(settings.get()));
+  const pins = new PinService(events, pinned);
+  syncBackgrounds = () => {
+    const color = windowBackground(settings.get());
+    for (const win of [client, ...(pinned?.all() ?? [])]) {
+      if (win && !win.isDestroyed()) win.setBackgroundColor(color);
+    }
+  };
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -104,6 +118,7 @@ async function start(): Promise<void> {
     dock: new DockService(dockFile),
     diag: new DiagService((line) => console.log(line)),
     ui,
+    pins,
     update: updater,
   });
 
@@ -147,10 +162,7 @@ async function start(): Promise<void> {
   // 先定明暗再开窗口：窗口底色要按它取
   applyColorMode(settings.get());
   // 系统外观变了（跟随系统时）：窗口底色跟着换
-  nativeTheme.on("updated", () => {
-    if (client && !client.isDestroyed())
-      client.setBackgroundColor(windowBackground(settings.get()));
-  });
+  nativeTheme.on("updated", syncBackgrounds);
   client = createClientWindow(settings.get());
   // 现在只有这一个窗口，关掉它就是退出；有了灵动岛之后改成收回岛上
   client.on("closed", () => {
@@ -171,7 +183,11 @@ async function start(): Promise<void> {
   }
 
   if (shotsDir) {
-    await runShots(client, { settings, ui }, path.resolve(shotsDir));
+    await runShots(
+      client,
+      { settings, ui, pins, pinned },
+      path.resolve(shotsDir),
+    );
     shutdown();
     return;
   }

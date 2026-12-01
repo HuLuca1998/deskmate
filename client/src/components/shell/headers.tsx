@@ -1,12 +1,13 @@
 import type { IDockviewHeaderActionsProps, IDockviewPanelHeaderProps } from "dockview-react";
-import { X } from "lucide-react";
+import { Pin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "../../i18n/use-t.ts";
-import { panelMeta, panelTitleKey } from "./panels.ts";
+import { MENU_PANEL, panelMeta, panelTitleKey } from "./panels.ts";
+import { useShell } from "./shell-context.ts";
 
 /**
- * 标签：图标、名字、关闭的叉。组里只有一个面板时它是标题、不是页签，叉收起来，
- * 关闭交给标签栏右端那一个按钮——同时只露一处（docs/rules/06-ui.md §4）。切换由 dockview.css 按结构做。
+ * 标签：图标、名字、关闭的叉。组里只有一个面板时它是标题、不是页签，叉收起来、也不能关
+ * （用户 2026-12-01：「单个页面不需要有关闭」）。切换由 dockview.css 按结构做。
  */
 export function PanelTab({ api }: IDockviewPanelHeaderProps) {
   const { t } = useT();
@@ -36,21 +37,29 @@ export function PanelTab({ api }: IDockviewPanelHeaderProps) {
   );
 }
 
-/** 标签栏右端：组里只有一个面板时显示「关闭」 */
+/**
+ * 标签栏右端：图钉，把这一组亮着的面板固定到桌面、成为置顶的小窗口；固定着的再点就放回来（product.md 第 59 条）。
+ * 不放「关闭」：只有一个面板的组，那个面板就是这一块地方本身，用户定了不要关（2026-12-01）。
+ */
 export function RightActions({ activePanel }: IDockviewHeaderActionsProps) {
   const { t } = useT();
-  const title = activePanel ? t(panelTitleKey(activePanel.id)) : "";
+  const { pins } = useShell();
+  if (!activePanel || activePanel.id === MENU_PANEL) return null;
+  const id = activePanel.id;
+  const on = pins.pinned.includes(id);
+  const label = t(on ? "shell:pin.unpin" : "shell:pin.pin");
   return (
     <div className="dm-actions flex h-full items-center pr-0.5">
       <Button
         variant="ghost"
         size="icon-sm"
-        className="dm-actions-close text-muted-foreground"
-        title={t("common:close")}
-        aria-label={t("shell:closePanel", { name: title })}
-        onClick={() => activePanel?.api.close()}
+        className={on ? "text-primary" : "text-muted-foreground"}
+        aria-pressed={on}
+        title={label}
+        aria-label={label}
+        onClick={() => (on ? pins.unpin(id) : pins.pin(id))}
       >
-        <X />
+        <Pin fill={on ? "currentColor" : "none"} />
       </Button>
     </div>
   );

@@ -24,6 +24,9 @@ export const ROUTES = {
   updateApply: route("POST", "/api/v1/update/applyUpdate"),
   updatePause: route("POST", "/api/v1/update/pauseUpdate"),
   updateDiscard: route("POST", "/api/v1/update/discardUpdate"),
+  pinsList: route("GET", "/api/v1/pins/listPins"),
+  pinsPin: route("POST", "/api/v1/pins/pinPanel"),
+  pinsUnpin: route("POST", "/api/v1/pins/unpinPanel"),
   eventsStream: route("GET", "/api/v1/events/stream"),
 } as const satisfies Record<string, RouteDef>;
 

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { MenuMode } from "../contract/settings.ts";
+import type { PinService } from "../modules/pins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 
@@ -26,7 +27,12 @@ const MENU_MODES: MenuMode[] = ["icons", "hidden", "full"];
 
 export async function runShots(
   win: BrowserWindow,
-  services: { settings: SettingsService; ui: UiService },
+  services: {
+    settings: SettingsService;
+    ui: UiService;
+    pins: PinService;
+    pinned: { get(panel: string): BrowserWindow | undefined };
+  },
   dir: string,
 ): Promise<void> {
   const hub = services.settings;
@@ -44,8 +50,8 @@ export async function runShots(
   win.showInactive();
   await wait(1200);
 
-  const shot = async (name: string) => {
-    const image = await win.webContents.capturePage();
+  const shot = async (name: string, from: BrowserWindow = win) => {
+    const image = await from.webContents.capturePage();
     const file = path.join(dir, `${name}.png`);
     fs.writeFileSync(file, image.toPNG());
     console.log(`SHOT ${file}`);
@@ -101,6 +107,21 @@ export async function runShots(
   await shot("settings-custom");
   ui.closeSettings();
   await wait(400);
+
+  // 固定到桌面：首页拿出去成小窗口，客户端里留着「固定在桌面上」；一深一浅各一张，再放回来
+  for (const mode of ["dark", "light"] as const) {
+    hub.patch({ appearance: { palette: "graphite", mode } });
+    services.pins.pin("home");
+    await wait(1500);
+    const pinWin = services.pinned.get("home");
+    if (pinWin) await shot(`pin-window-${mode}`, pinWin);
+    await shot(`pin-client-${mode}`);
+    services.pins.unpin("home");
+    await wait(600);
+  }
+  console.log(
+    `PIN still pinned after unpin: ${JSON.stringify(services.pins.list().panels)}`,
+  );
 
   hub.patch(DARK);
   for (const [label, width, height] of [

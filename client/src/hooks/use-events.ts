@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { parseSse, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { readPins } from "../../../server/src/contract/pins.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { getEndpoint } from "../lib/http.ts";
@@ -50,6 +51,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (state) queryClient.setQueryData(qk.update, state);
           break;
         }
+        case "pins.changed":
+          queryClient.setQueryData(qk.pins, readPins(event.payload));
+          break;
         case "ui.openSettings":
           ui.current.openSettings(typeof payload?.tab === "string" ? payload.tab : undefined);
           break;

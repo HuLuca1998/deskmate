@@ -125,16 +125,7 @@
   background-color: color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
-/* 标签栏右端的按钮位：只有一个面板的组显示「关闭」 */
-.dm-actions-close {
-  display: none !important;
-}
-
-.dv-tabs-and-actions-container:has(.dv-tab:only-child) .dm-actions-close {
-  display: grid !important;
-}
-
-/* 组里只有一个面板时，页签上的叉收起来，关闭由标签栏右端的按钮接手 */
+/* 组里只有一个面板时，页签上的叉收起来：那一块就是这个面板，不能关（用户 2026-12-01 定） */
 .dv-tab:only-child .dm-tab-close {
   display: none;
 }

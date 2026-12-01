@@ -1,7 +1,10 @@
 {
   "toggleMenu": "Toggle menu: icons with labels, icons only, hidden",
   "panels": "Panels",
-  "panel": { "home": "Home", "menu": "Menu" },
+  "panel": {
+    "home": "Home",
+    "menu": "Menu"
+  },
   "closePanel": "Close {{name}}",
   "owner": {
     "menu": "Owner menu",
@@ -13,5 +16,13 @@
     "disconnected": "Not connected",
     "mode": "Mode",
     "palette": "Theme"
+  },
+  "pin": {
+    "pin": "Pin to desktop",
+    "unpin": "Back to the client",
+    "show": "Show the window",
+    "placeholder": "{{name}} is pinned to the desktop",
+    "placeholderHint": "Close the small window or use the button below to bring it back here.",
+    "missing": "This panel cannot be shown right now."
   }
 }
