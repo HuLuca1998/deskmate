@@ -1,27 +1,35 @@
-import { app, Menu } from "electron";
+import { Menu } from "electron";
+import type { MenuLabels } from "../i18n/app-menu.ts";
 
 /**
  * macOS 顶上的应用菜单。按系统的习惯：「设置…」是 ⌘,（docs/rules/06-ui.md §5），
- * 编辑菜单留着，不然输入框里 ⌘C ⌘V 不灵。
+ * 编辑菜单留着，不然输入框里 ⌘C ⌘V 不灵。语言变了就重建一次（index.ts）。
  */
-export function installAppMenu(openSettings: () => void): void {
+export function installAppMenu(
+  labels: MenuLabels,
+  openSettings: () => void,
+): void {
   const menu = Menu.buildFromTemplate([
     {
-      label: app.name,
+      label: "Deskmate",
       submenu: [
-        { role: "about", label: "关于 Deskmate" },
+        { role: "about", label: labels.about },
         { type: "separator" },
-        { label: "设置…", accelerator: "CmdOrCtrl+,", click: openSettings },
+        {
+          label: labels.settings,
+          accelerator: "CmdOrCtrl+,",
+          click: openSettings,
+        },
         { type: "separator" },
-        { role: "hide", label: "隐藏 Deskmate" },
-        { role: "hideOthers", label: "隐藏其他" },
-        { role: "unhide", label: "全部显示" },
+        { role: "hide", label: labels.hide },
+        { role: "hideOthers", label: labels.hideOthers },
+        { role: "unhide", label: labels.unhide },
         { type: "separator" },
-        { role: "quit", label: "退出 Deskmate" },
+        { role: "quit", label: labels.quit },
       ],
     },
-    { role: "editMenu", label: "编辑" },
-    { role: "windowMenu", label: "窗口" },
+    { role: "editMenu", label: labels.edit },
+    { role: "windowMenu", label: labels.window },
   ]);
   Menu.setApplicationMenu(menu);
 }

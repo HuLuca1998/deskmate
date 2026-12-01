@@ -1,4 +1,4 @@
-import type { FrameStats } from "../../../server/src/contract/ipc.ts";
+import type { FrameStats } from "../../../server/src/contract/checks.ts";
 
 /**
  * 量帧（docs/rules/08-motion.md §2）：动画期间每一帧记下间隔，结束时交给主进程打成

@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 
 /**
  * 装新版：解包、查形状、原地替换 .app、退出后拉起新版（照 acpp 的做法，见 docs/adr-006-版本与更新.md）。
@@ -22,14 +23,14 @@ export async function unpack(zip: string, dir: string): Promise<string> {
   fs.mkdirSync(dir, { recursive: true });
   await run("/usr/bin/ditto", ["-xk", zip, dir]);
   const name = fs.readdirSync(dir).find((n) => n.endsWith(".app"));
-  if (!name) throw new Error("下载包里没有 .app");
+  if (!name) throw new ApiError(ERRORS.updateBadBundle);
   const bundle = path.join(dir, name);
   const pkg = path.join(bundle, "Contents/Resources/app/package.json");
   if (
     !fs.existsSync(path.join(bundle, "Contents/MacOS")) ||
     !fs.existsSync(pkg)
   ) {
-    throw new Error(`下载包里的 ${name} 缺东西，不装`);
+    throw new ApiError(ERRORS.updateBadBundle);
   }
   return bundle;
 }
@@ -44,7 +45,9 @@ export async function replace(fresh: string, bundle: string): Promise<void> {
   } catch (err) {
     fs.rmSync(bundle, { recursive: true, force: true });
     fs.renameSync(old, bundle);
-    throw err;
+    throw new ApiError(ERRORS.updateReplace, {
+      detail: err instanceof Error ? err.message : String(err),
+    });
   }
   fs.rmSync(old, { recursive: true, force: true });
 }

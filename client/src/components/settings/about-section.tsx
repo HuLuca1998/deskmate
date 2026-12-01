@@ -1,6 +1,6 @@
 import { Download, Info, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { UpdateState } from "../../../../server/src/contract/update-state.ts";
+import type { Msg, UpdateState } from "../../../../server/src/contract/update-state.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
@@ -22,6 +22,11 @@ function when(iso: string, locale: string): string {
   }).format(new Date(iso));
 }
 
+/** server 交来的一句话（键 + 参数），按 messages 模块翻 */
+function message(m: Msg | null, t: Translate): string {
+  return m ? t(`messages:${m.key}`, m.params) : "";
+}
+
 /** 检查那一行的说明：现在是什么情况 */
 function checkNote(s: UpdateState | undefined, t: Translate, locale: string): string {
   if (!s) return t("update:check.loading");
@@ -29,7 +34,8 @@ function checkNote(s: UpdateState | undefined, t: Translate, locale: string): st
   if (!info.repo) return t("update:check.unconfigured");
   if (info.checking) return t("update:check.checking");
   const last = info.checkedAt ? ` ${t("update:check.lastChecked", { when: when(info.checkedAt, locale) })}` : "";
-  if (info.checkError) return t("update:check.failed", { error: info.checkError }) + last;
+  if (info.checkError)
+    return t("update:check.failed", { error: t(`messages:${info.checkError.key}`, info.checkError.params) }) + last;
   if (!info.checkedAt) return t("update:check.idle", { repo: info.repo });
   if (info.hasUpdate) return t("update:check.available", { version: info.latestVersion }) + last;
   return t("update:check.latest") + last;
@@ -39,13 +45,14 @@ function checkNote(s: UpdateState | undefined, t: Translate, locale: string): st
 function applyNote(s: UpdateState, t: Translate): string {
   const { info, progress: p } = s;
   if (!info.canApply) return t("update:apply.dev");
-  if (p.phase === "failed") return t("update:apply.failed", { error: p.error ?? "" });
+  if (p.phase === "failed")
+    return t("update:apply.failed", { error: p.error ? t(`messages:${p.error.key}`, p.error.params) : "" });
   if (p.phase === "downloading" || p.phase === "paused") {
     const size = p.total > 0 ? `${mb(p.downloaded)} / ${mb(p.total)}` : mb(p.downloaded);
     const speed = p.phase === "downloading" && p.speed > 0 ? ` · ${mb(p.speed)}/s` : "";
-    return `${p.message} ${size}${speed}`;
+    return `${message(p.message, t)} ${size}${speed}`;
   }
-  if (p.phase !== "idle") return p.message;
+  if (p.phase !== "idle") return message(p.message, t);
   return t("update:apply.ready", { version: info.latestVersion });
 }
 

@@ -1,0 +1,21 @@
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { Handler } from "../../http/router.ts";
+import type { UiService } from "./service.ts";
+
+/** 打开设置：可以交 { tab } 指定停在哪个分类（不太长的字母串） */
+export const uiApi = (service: UiService) => ({
+  openSettings: (({ body }) => {
+    const tab =
+      typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>).tab
+        : undefined;
+    if (
+      tab !== undefined &&
+      (typeof tab !== "string" || !/^[a-z][a-zA-Z]{0,31}$/.test(tab))
+    ) {
+      throw new ApiError(ERRORS.invalid, { field: "tab" });
+    }
+    service.openSettings(tab);
+    return null;
+  }) satisfies Handler,
+});

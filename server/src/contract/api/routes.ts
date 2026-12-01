@@ -1,0 +1,40 @@
+/**
+ * 路由表：唯一出处（docs/rules/15-api.md §2）。server 挂处理函数、界面和命令行发请求，都从这里取。
+ * 路径 /api/v1/<模块>/<动词><实体>；方法跟着动词走（methodForAction），测试拦着对不上的。
+ */
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+export interface RouteDef {
+  method: Method;
+  path: string;
+}
+
+const route = (method: Method, path: string): RouteDef => ({ method, path });
+
+export const ROUTES = {
+  appGetInfo: route("GET", "/api/v1/app/getInfo"),
+  settingsGet: route("GET", "/api/v1/settings/getSettings"),
+  settingsUpdate: route("PUT", "/api/v1/settings/updateSettings"),
+  dockGet: route("GET", "/api/v1/dock/getLayout"),
+  dockSave: route("PUT", "/api/v1/dock/saveLayout"),
+  diagReportFrames: route("POST", "/api/v1/diag/reportFrames"),
+  uiOpenSettings: route("POST", "/api/v1/ui/openSettings"),
+  updateGetState: route("GET", "/api/v1/update/getState"),
+  updateCheck: route("POST", "/api/v1/update/checkUpdate"),
+  updateApply: route("POST", "/api/v1/update/applyUpdate"),
+  updatePause: route("POST", "/api/v1/update/pauseUpdate"),
+  updateDiscard: route("POST", "/api/v1/update/discardUpdate"),
+  eventsStream: route("GET", "/api/v1/events/stream"),
+} as const satisfies Record<string, RouteDef>;
+
+export type RouteName = keyof typeof ROUTES;
+
+export const PATH_PATTERN = /^\/api\/v1\/([a-z][a-zA-Z]*)\/([a-z][a-zA-Z]*)$/;
+
+/** 动作名开头的动词决定方法：get/list → GET，update/save → PUT，delete → DELETE，别的 POST */
+export function methodForAction(action: string): Method {
+  if (/^(get|list|stream)/.test(action) || action === "stream") return "GET";
+  if (/^(update|save)/.test(action)) return "PUT";
+  if (/^delete/.test(action)) return "DELETE";
+  return "POST";
+}

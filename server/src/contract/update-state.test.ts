@@ -24,6 +24,18 @@ const good: UpdateState = {
 
 test("更新状态：好的照收", () => {
   assert.deepEqual(readUpdateState(good), good);
+  const withMsg = {
+    ...good,
+    info: {
+      ...good.info,
+      checkError: { key: "err.update.github", params: { status: 502 } },
+    },
+    progress: {
+      ...good.progress,
+      message: { key: "update.progress.downloading", params: {} },
+    },
+  };
+  assert.deepEqual(readUpdateState(withMsg), withMsg);
 });
 
 test("更新状态：有一项不对就整份不收", () => {

@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { BrowserWindow } from "electron";
-import type { UiCommand } from "../contract/ipc.ts";
 import type { MenuMode } from "../contract/settings.ts";
-import type { SettingsHub } from "../ipc/settings-ipc.ts";
+import type { SettingsService } from "../modules/settings/service.ts";
+import type { UiService } from "../modules/ui/service.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -26,10 +26,11 @@ const MENU_MODES: MenuMode[] = ["icons", "hidden", "full"];
 
 export async function runShots(
   win: BrowserWindow,
-  hub: SettingsHub,
-  send: (command: UiCommand) => void,
+  services: { settings: SettingsService; ui: UiService },
   dir: string,
 ): Promise<void> {
+  const hub = services.settings;
+  const ui = services.ui;
   fs.mkdirSync(dir, { recursive: true });
   // 页面里的警告和报错也打到终端上（PAGE 开头），自查时页面出错一眼能看到
   win.webContents.on("console-message", (event) => {
@@ -78,27 +79,27 @@ export async function runShots(
   for (const mode of ["dark", "light"] as const) {
     const theme = `graphite-${mode}`;
     hub.patch({ appearance: { palette: "graphite", mode } });
-    send({ type: "open-settings", tab: "look" });
+    ui.openSettings("look");
     await wait(800);
     await shot(`settings-look-${theme}`);
-    send({ type: "close-settings" });
+    ui.closeSettings();
     await wait(400);
   }
 
-  send({ type: "open-settings", tab: "about" });
+  ui.openSettings("about");
   await wait(800);
   await shot("settings-about");
-  send({ type: "close-settings" });
+  ui.closeSettings();
   await wait(400);
 
   hub.patch({
     appearance: { palette: "custom", mode: "light" },
     custom: { accent: "#0a84ff" },
   });
-  send({ type: "open-settings", tab: "look" });
+  ui.openSettings("look");
   await wait(800);
   await shot("settings-custom");
-  send({ type: "close-settings" });
+  ui.closeSettings();
   await wait(400);
 
   hub.patch(DARK);

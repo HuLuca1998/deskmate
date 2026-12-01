@@ -11,8 +11,9 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/components/settings/` | 设置对话框和各个分类 |
 | `src/panels/<面板>/` | 每个 dockview 面板一个目录（现在只有首页） |
 | `src/widgets/` | 组件登记处、组件格；`widgets/<组件>/` 每个组件一个目录，只交数据 |
-| `src/hooks/` | 跨组件用的 React hook（设置、更新） |
-| `src/lib/` | 和界面无关的小工具：主题变量推导、量帧、减少动态效果 |
+| `src/api/<模块>.ts` | 每个模块的接口调用，对着 server 的路由表写 |
+| `src/hooks/` | 跨组件用的 React hook：`useEvents` 收推送、`useAction` 写操作、设置、更新 |
+| `src/lib/` | 和界面无关的小工具：`http.ts` 唯一的请求出口、`query-keys.ts` 缓存键、主题变量推导、量帧 |
 | `src/types/` | 全局类型（`window.deskmate`） |
 
 ## 坑
@@ -21,3 +22,4 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 - 纯逻辑（有测试的 `.ts`）用相对引用并带 `.ts` 后缀，测试直接用 Node 跑。
 - 编译产物在仓库根的 `build/client/`。
 - dockview 画的面板拿不到 App 的 props，从 `components/shell/shell-context.ts` 取。
+- 数据一律经 react-query 取；组件里不直接 `fetch`，写操作用 `useAction`（docs/rules/15-api.md §8）。

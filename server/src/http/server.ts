@@ -1,0 +1,196 @@
+import { randomBytes } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { fail, ok } from "../contract/api/envelope.ts";
+import {
+  ApiError,
+  ERRORS,
+  type ErrorDef,
+  httpStatus,
+} from "../contract/api/errors.ts";
+import { formatSse } from "../contract/api/events.ts";
+import { ROUTES } from "../contract/api/routes.ts";
+import type { EventHub } from "./events-hub.ts";
+import type { Router } from "./router.ts";
+
+/**
+ * 本机的 HTTP 服务（docs/rules/15-api.md、adr-008）：只听 127.0.0.1，要令牌，查 Host，不回 CORS 头。
+ * 请求体是 JSON，上限 1 MB；回复一律是信封；推送走 /api/v1/events/stream（SSE）。
+ */
+
+export const BODY_LIMIT = 1024 * 1024;
+const MAX_STREAMS = 8;
+
+export interface ApiServerOptions {
+  token: string;
+  router: Router;
+  events: EventHub;
+  /** 心跳间隔，测试里调短 */
+  pingMs?: number;
+  log?(line: string): void;
+}
+
+export const newToken = () => randomBytes(24).toString("base64url");
+const newTraceId = () => randomBytes(6).toString("base64url");
+
+function send(res: http.ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(text),
+    "Cache-Control": "no-store",
+  });
+  res.end(text);
+}
+
+function sendError(
+  res: http.ServerResponse,
+  error: ErrorDef,
+  params: Record<string, string | number>,
+  traceId: string,
+) {
+  send(res, httpStatus(error.code), fail(error, params, traceId));
+}
+
+/** 只认本机：Host 是 127.0.0.1 或 localhost 加我们的端口 */
+function hostAllowed(host: string | undefined, port: number): boolean {
+  return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+}
+
+function readBody(req: http.IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > BODY_LIMIT) {
+        reject(new ApiError(ERRORS.tooLarge));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+/** 推送流：先补发（或 reset），再发一条 ping，之后实时转发、定时心跳 */
+function openStream(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  opts: ApiServerOptions,
+  traceId: string,
+) {
+  if (opts.events.streams >= MAX_STREAMS) {
+    sendError(res, ERRORS.tooManyStreams, {}, traceId);
+    return;
+  }
+  const header = req.headers["last-event-id"];
+  const lastRaw =
+    (Array.isArray(header) ? header[0] : header) ??
+    url.searchParams.get("since");
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-store",
+    Connection: "keep-alive",
+  });
+  const write = (event: Parameters<typeof formatSse>[0]) =>
+    res.write(formatSse(event));
+  const unsubscribe = opts.events.subscribe(write);
+  if (lastRaw !== null && lastRaw !== undefined && /^\d+$/.test(lastRaw)) {
+    const missed = opts.events.since(Number(lastRaw));
+    if (missed === "reset")
+      write({
+        seq: 0,
+        type: "reset",
+        at: new Date().toISOString(),
+        payload: null,
+      });
+    else for (const event of missed) write(event);
+  }
+  write({ seq: 0, type: "ping", at: new Date().toISOString(), payload: null });
+  const timer = setInterval(
+    () =>
+      write({
+        seq: 0,
+        type: "ping",
+        at: new Date().toISOString(),
+        payload: null,
+      }),
+    opts.pingMs ?? 15_000,
+  );
+  req.on("close", () => {
+    clearInterval(timer);
+    unsubscribe();
+  });
+}
+
+export function createApiServer(opts: ApiServerOptions): http.Server {
+  const server = http.createServer((req, res) => {
+    const traceId = newTraceId();
+    void handle(req, res, traceId).catch((err: unknown) => {
+      opts.log?.(
+        `API ${traceId} ${err instanceof Error ? err.stack : String(err)}`,
+      );
+      if (!res.headersSent) sendError(res, ERRORS.internal, {}, traceId);
+      else res.end();
+    });
+  });
+
+  async function handle(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    traceId: string,
+  ) {
+    const port = (server.address() as AddressInfo | null)?.port ?? 0;
+    if (!hostAllowed(req.headers.host, port))
+      return sendError(res, ERRORS.forbidden, {}, traceId);
+    if (req.headers.authorization !== `Bearer ${opts.token}`)
+      return sendError(res, ERRORS.unauthorized, {}, traceId);
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const method = req.method ?? "GET";
+    if (
+      method === ROUTES.eventsStream.method &&
+      url.pathname === ROUTES.eventsStream.path
+    ) {
+      return openStream(req, res, url, opts, traceId);
+    }
+    const found = opts.router.match(method, url.pathname);
+    if ("error" in found) return sendError(res, found.error, {}, traceId);
+    let body: unknown = null;
+    try {
+      const text = method === "GET" ? "" : await readBody(req);
+      body = text ? JSON.parse(text) : null;
+    } catch (err) {
+      return err instanceof ApiError
+        ? sendError(res, err.def, err.params, traceId)
+        : sendError(res, ERRORS.badJson, {}, traceId);
+    }
+    try {
+      const data = await found.handler({
+        body,
+        query: url.searchParams,
+        traceId,
+      });
+      send(res, 200, ok(data ?? null, traceId));
+    } catch (err) {
+      if (err instanceof ApiError)
+        return sendError(res, err.def, err.params, traceId);
+      throw err;
+    }
+  }
+
+  return server;
+}
+
+/** 在 127.0.0.1 的随机端口上开起来，回端口号 */
+export function listen(server: http.Server, port = 0): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () =>
+      resolve((server.address() as AddressInfo).port),
+    );
+  });
+}

@@ -1,5 +1,6 @@
 import type { DockviewApi } from "dockview-react";
 import { MENU_WIDTH, type MenuMode } from "../../../../server/src/contract/settings.ts";
+import { reportFrames } from "../../api/diag.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MENU_RAIL, menuMax, menuWidthFor } from "./menu.ts";
@@ -95,7 +96,7 @@ export function switchMenu(
       return;
     }
     finish();
-    window.deskmate.reportFrames(meter.finish());
+    reportFrames(meter.finish());
   };
   requestAnimationFrame(tick);
 }

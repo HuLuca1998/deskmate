@@ -79,7 +79,7 @@ function options(
     backoffMs: 10,
     signal: new AbortController().signal,
     onProgress: () => {},
-    onNote: (m) => notes.push(m),
+    onReconnect: (m) => notes.push(m),
     notes,
     ...over,
   };
@@ -121,7 +121,7 @@ test("停滞按看门狗断开，再接着下", { timeout: 5000 }, async () => {
   s.close();
   assert.deepEqual(fs.readFileSync(part), BODY);
   assert.equal(s.ranges[1], "bytes=2000-");
-  assert.match(opts.notes[0] ?? "", /没有收到数据/);
+  assert.match(opts.notes[0] ?? "", /err\.update\.stalled/);
 });
 
 test("连续几次一点进展都没有才放弃", { timeout: 5000 }, async () => {
@@ -129,7 +129,7 @@ test("连续几次一点进展都没有才放弃", { timeout: 5000 }, async () =
   const part = tmp();
   await assert.rejects(
     download(s.url, part, options({ maxRetries: 2 })),
-    /没有收到数据/,
+    /err\.update\.stalled/,
   );
   s.close();
   assert.equal(s.ranges.length, 2);

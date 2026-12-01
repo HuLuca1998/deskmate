@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { AppInfo } from "../../../../server/src/contract/ipc.ts";
+import type { AppInfo } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import type { HomeItem } from "../../panels/home/grid.ts";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
@@ -16,6 +16,8 @@ export interface ShellContext {
   openSettings(tab?: string): void;
   /** 主人是谁、哪一版；还没取到是 undefined */
   appInfo: AppInfo | undefined;
+  /** 推送流连着没有：左下角显示「已连接」还是「没连上」 */
+  connected: boolean;
   registry: WidgetRegistry;
   homeLayout: readonly HomeItem[];
 }

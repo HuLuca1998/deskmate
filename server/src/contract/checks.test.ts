@@ -3,10 +3,10 @@ import { test } from "node:test";
 import {
   DOCK_MAX_BYTES,
   readAppInfo,
+  readEndpoint,
   readFrameStats,
   readSavedDock,
-  readUiCommand,
-} from "./ipc-checks.ts";
+} from "./checks.ts";
 
 const stats = {
   label: "menu",
@@ -26,21 +26,6 @@ test("帧耗时：好的收下，缺项、越界、标签乱写的丢掉", () =>
   assert.equal(readFrameStats({ ...stats, waitMs: undefined }), undefined);
   assert.equal(readFrameStats(null), undefined);
   assert.equal(readFrameStats([stats]), undefined);
-});
-
-test("主进程的指令：只认那几种", () => {
-  assert.deepEqual(readUiCommand({ type: "open-settings" }), {
-    type: "open-settings",
-  });
-  assert.deepEqual(readUiCommand({ type: "open-settings", tab: "look" }), {
-    type: "open-settings",
-    tab: "look",
-  });
-  assert.deepEqual(readUiCommand({ type: "reset-dock", extra: 1 }), {
-    type: "reset-dock",
-  });
-  assert.equal(readUiCommand({ type: "rm -rf" }), undefined);
-  assert.equal(readUiCommand("open-settings"), undefined);
 });
 
 test("存下来的版面：外形对、面板都认识才收", () => {
@@ -73,4 +58,22 @@ test("主人和版本：两项都是字符串才收", () => {
     undefined,
   );
   assert.equal(readAppInfo(null), undefined);
+});
+
+test("地址和令牌：只认本机 http 和像样的令牌", () => {
+  const token = "x".repeat(32);
+  assert.deepEqual(readEndpoint({ base: "http://127.0.0.1:54321", token }), {
+    base: "http://127.0.0.1:54321",
+    token,
+  });
+  assert.equal(readEndpoint({ base: "http://evil.com:80", token }), undefined);
+  assert.equal(
+    readEndpoint({ base: "http://127.0.0.1:54321/x", token }),
+    undefined,
+  );
+  assert.equal(
+    readEndpoint({ base: "http://127.0.0.1:54321", token: "short" }),
+    undefined,
+  );
+  assert.equal(readEndpoint(null), undefined);
 });

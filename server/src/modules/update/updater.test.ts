@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import type { UpdateState } from "../contract/update-state.ts";
+import type { UpdateState } from "../../contract/update-state.ts";
 import { Updater, type UpdaterDeps } from "./updater.ts";
 
 /**
@@ -146,7 +146,8 @@ test("仓库还没发过版：说清楚，不崩", async () => {
     build: { repo: "o/r", apiBase: s.api, packaged: true },
   }).check();
   s.close();
-  assert.match(state.info.checkError ?? "", /还没有发布任何版本/);
+  assert.equal(state.info.checkError?.key, "err.update.noReleases");
+  assert.deepEqual(state.info.checkError?.params, { repo: "o/r" });
   assert.equal(state.info.hasUpdate, false);
 });
 
@@ -161,7 +162,7 @@ test("开发态只提示不安装", async () => {
   const state = u.apply();
   assert.equal(state.info.canApply, false);
   assert.equal(state.progress.phase, "failed");
-  assert.match(state.progress.error ?? "", /开发版/);
+  assert.equal(state.progress.error?.key, "err.update.devBuild");
 });
 
 test("一键更新：下载、解包、替换 .app，然后退出并拉起新版", async () => {
@@ -249,7 +250,7 @@ test("下载包形状不对：不装，旧的 .app 原封不动", async () => {
   }
   s.close();
   assert.equal(u.state().progress.phase, "failed");
-  assert.match(u.state().progress.error ?? "", /缺东西/);
+  assert.equal(u.state().progress.error?.key, "err.update.badBundle");
   const pkg = JSON.parse(
     fs.readFileSync(
       path.join(bundle, "Contents/Resources/app/package.json"),

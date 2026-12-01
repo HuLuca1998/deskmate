@@ -1,32 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
-import { readUpdateState, type UpdateState } from "../../../server/src/contract/update-state.ts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { UpdateState } from "../../../server/src/contract/update-state.ts";
+import { applyUpdate, checkUpdate, discardUpdate, getUpdateState, pauseUpdate } from "../api/update.ts";
 import type { UpdateControls } from "../components/settings/sections.ts";
+import { qk } from "../lib/query-keys.ts";
+import { useAction } from "./use-action.ts";
 
 /**
- * 更新的状态只在主进程里算（docs/adr-006-版本与更新.md）。页面先取一份，之后等它推；
- * 每次叫它做事也拿回最新的一份。收到的都过一遍 readUpdateState，坏的丢掉。
+ * 更新的状态只在 server 里算（adr-006）。先取一份，之后靠推送 update.changed 写进缓存；
+ * 叫它做事走 useAction，回来的最新状态也写进缓存。
  */
 export function useUpdate(): UpdateControls {
-  const [state, setState] = useState<UpdateState | undefined>(undefined);
-  const accept = useCallback((raw: unknown) => {
-    const next = readUpdateState(raw);
-    if (next) setState(next);
-  }, []);
-
-  useEffect(() => {
-    void window.deskmate.update.get().then(accept);
-    return window.deskmate.update.onChange(accept);
-  }, [accept]);
-
-  const api = window.deskmate.update;
-  const call = (run: () => Promise<unknown>) => () => {
-    run().then(accept, (err: unknown) => console.error("update call failed", err));
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: qk.update, queryFn: getUpdateState, staleTime: Number.POSITIVE_INFINITY });
+  const store = (state: UpdateState | undefined) => {
+    if (state) queryClient.setQueryData(qk.update, state);
   };
+  const check = useAction(checkUpdate);
+  const apply = useAction(applyUpdate);
+  const pause = useAction(pauseUpdate);
+  const discard = useAction(discardUpdate);
   return {
-    state,
-    check: call(api.check),
-    apply: call(api.apply),
-    pause: call(api.pause),
-    discard: call(api.discard),
+    state: data,
+    check: () => void check.run().then(store),
+    apply: () => void apply.run().then(store),
+    pause: () => void pause.run().then(store),
+    discard: () => void discard.run().then(store),
   };
 }

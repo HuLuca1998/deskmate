@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ApiError, ERRORS, type ErrorDef } from "../../contract/api/errors.ts";
 import {
   IDLE_PROGRESS,
+  type Msg,
+  msg,
   type UpdateInfo,
   type UpdateProgress,
   type UpdateState,
-} from "../contract/update-state.ts";
+} from "../../contract/update-state.ts";
 import type { BuildInfo } from "./build-info.ts";
 import { download } from "./download.ts";
 import { relaunchAfterExit, replace, unpack } from "./install.ts";
@@ -38,8 +41,16 @@ export interface UpdaterDeps {
 
 const DAY = 24 * 60 * 60 * 1000;
 const STALL_MS = 90_000;
-const PAUSE = new Error("已暂停");
-const DISCARD = new Error("已放弃");
+const PAUSE = new Error("update paused");
+const DISCARD = new Error("update discarded");
+
+/** 出错 → 给人看的一句：ApiError 带着码和参数；别的异常归到 fallback，原文只当参数（进日志） */
+function toMsg(err: unknown, fallback: ErrorDef): Msg {
+  if (err instanceof ApiError) return msg(err.def.key, err.params);
+  return msg(fallback.key, {
+    detail: err instanceof Error ? err.message : String(err),
+  });
+}
 
 export class Updater {
   private readonly deps: UpdaterDeps;
@@ -108,8 +119,9 @@ export class Updater {
         },
       );
       if (response.status === 404)
-        throw new Error(`仓库 ${repo} 还没有发布任何版本`);
-      if (!response.ok) throw new Error(`GitHub 回了 HTTP ${response.status}`);
+        throw new ApiError(ERRORS.updateNoReleases, { repo });
+      if (!response.ok)
+        throw new ApiError(ERRORS.updateGithub, { status: response.status });
       this.releases = readReleases(await response.json());
       const latest = this.releases[0];
       const { pending, more } = pendingNotes(
@@ -121,13 +133,11 @@ export class Updater {
         hasUpdate: pending.length > 0,
         pending,
         pendingMore: more,
-        checkError: latest ? null : `仓库 ${repo} 还没有发布任何版本`,
+        checkError: latest ? null : msg(ERRORS.updateNoReleases.key, { repo }),
       });
       this.notePausedPart();
     } catch (err) {
-      this.setInfo({
-        checkError: err instanceof Error ? err.message : String(err),
-      });
+      this.setInfo({ checkError: toMsg(err, ERRORS.updateNetwork) });
     } finally {
       this.setInfo({ checking: false, checkedAt: new Date().toISOString() });
     }
@@ -140,14 +150,17 @@ export class Updater {
     if (busy.includes(this.progress.phase)) return this.state();
     const target = this.target();
     const bundle = this.deps.bundle;
-    if (!bundle) return this.fail(null, "开发版只提示有新版，不安装");
+    if (!bundle) return this.fail(null, msg(ERRORS.updateDevBuild.key));
     if (!target || !this.deps.cacheDir)
-      return this.fail(null, "没有可以装的新版本");
+      return this.fail(null, msg(ERRORS.updateNoTarget.key));
     const asset = pickAsset(target, this.deps.arch);
     if (!asset)
       return this.fail(
         target.version,
-        `${target.version} 没有适合这台机器（${this.deps.arch}）的下载包`,
+        msg(ERRORS.updateNoAsset.key, {
+          version: target.version,
+          arch: this.deps.arch,
+        }),
       );
     const part = this.partPath(target.version);
     this.cleanOtherParts(part);
@@ -160,7 +173,7 @@ export class Updater {
       downloaded: sizeOf(part),
       total: asset.size,
       speed: 0,
-      message: "正在下载……",
+      message: msg("update.progress.downloading"),
       error: null,
     });
     void this.run(asset.url, part, bundle, job);
@@ -193,15 +206,26 @@ export class Updater {
         backoffMs: 3_000,
         signal: job.signal,
         onProgress: (downloaded, total) => this.onBytes(downloaded, total),
-        onNote: (message) => this.setProgress({ message }),
+        onReconnect: () =>
+          this.setProgress({ message: msg("update.progress.reconnecting") }),
       });
-      this.setProgress({ phase: "unpacking", message: "正在解包……", speed: 0 });
+      this.setProgress({
+        phase: "unpacking",
+        message: msg("update.progress.unpacking"),
+        speed: 0,
+      });
       const fresh = await unpack(part, `${part}.unpacked`);
-      this.setProgress({ phase: "installing", message: "正在替换……" });
+      this.setProgress({
+        phase: "installing",
+        message: msg("update.progress.installing"),
+      });
       await replace(fresh, bundle);
       fs.rmSync(`${part}.unpacked`, { recursive: true, force: true });
       fs.rmSync(part, { force: true });
-      this.setProgress({ phase: "restarting", message: "装好了，正在重启……" });
+      this.setProgress({
+        phase: "restarting",
+        message: msg("update.progress.restarting"),
+      });
       (this.deps.relaunch ?? ((b) => relaunchAfterExit(b, process.pid)))(
         bundle,
       );
@@ -211,15 +235,12 @@ export class Updater {
       if (job.signal.reason === PAUSE) {
         this.setProgress({
           phase: "paused",
-          message: "已暂停，再点一次接着下",
+          message: msg("update.progress.paused"),
           speed: 0,
         });
         return;
       }
-      this.fail(
-        this.progress.version,
-        err instanceof Error ? err.message : String(err),
-      );
+      this.fail(this.progress.version, toMsg(err, ERRORS.updateDownload));
     }
   }
 
@@ -251,7 +272,7 @@ export class Updater {
       version: target.version,
       downloaded: size,
       total,
-      message: "上次没下完，再点一次接着下",
+      message: msg("update.progress.leftover"),
     });
   }
 
@@ -278,18 +299,18 @@ export class Updater {
       downloaded,
       total,
       speed,
-      message: "正在下载……",
+      message: msg("update.progress.downloading"),
     };
     if (now - this.lastEmit >= 250 || downloaded === total) this.emit();
   }
 
-  private fail(version: string | null, error: string): UpdateState {
+  private fail(version: string | null, error: Msg): UpdateState {
     this.setProgress({
       ...IDLE_PROGRESS,
       phase: "failed",
       version,
       error,
-      message: "",
+      message: null,
     });
     return this.state();
   }

@@ -1,0 +1,51 @@
+{
+  "traceId": "Trace ID {{id}}",
+  "err": {
+    "request": {
+      "badJson": "The request is not valid JSON.",
+      "tooLarge": "The request is too large (over 1 MB)."
+    },
+    "validation": {
+      "invalid": "\"{{field}}\" is missing or wrong."
+    },
+    "auth": {
+      "token": "Wrong token; cannot talk to the local service.",
+      "host": "Only local requests are accepted."
+    },
+    "route": {
+      "notFound": "No such endpoint.",
+      "method": "This endpoint does not take that method."
+    },
+    "events": {
+      "tooMany": "Too many event streams are open."
+    },
+    "internal": "Something went wrong inside Deskmate.",
+    "network": {
+      "offline": "Cannot reach the local Deskmate service. Is the app running?",
+      "timeout": "The local service did not answer in time."
+    },
+    "update": {
+      "devBuild": "Development builds only announce updates; install a packaged build to update in one click.",
+      "noTarget": "No newer version to install; check for updates first.",
+      "noAsset": "{{version}} has no download for this Mac ({{arch}}).",
+      "noReleases": "The release repository {{repo}} has no published versions.",
+      "github": "GitHub returned an error (HTTP {{status}}).",
+      "network": "Cannot reach the release server: {{detail}}",
+      "download": "Download failed: {{detail}}",
+      "stalled": "No data for {{seconds}} seconds; resuming…",
+      "badBundle": "The download is not a complete Deskmate.app; not installed.",
+      "replace": "Could not replace the installed app: {{detail}}"
+    }
+  },
+  "update": {
+    "progress": {
+      "downloading": "Downloading…",
+      "reconnecting": "Connection dropped; resuming…",
+      "unpacking": "Unpacking…",
+      "installing": "Replacing…",
+      "restarting": "Installed; restarting…",
+      "paused": "Paused; click again to resume",
+      "leftover": "A previous download is unfinished; click to resume"
+    }
+  }
+}

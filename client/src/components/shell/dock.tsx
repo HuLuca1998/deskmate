@@ -1,7 +1,8 @@
 import { type DockviewApi, DockviewReact, type DockviewReadyEvent, type IDockviewPanelProps } from "dockview-react";
 import { useCallback, useEffect, useRef } from "react";
-import { readSavedDock } from "../../../../server/src/contract/ipc-checks.ts";
+import { readSavedDock } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
+import { saveLayout } from "../../api/dock.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { PanelTab, RightActions } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
@@ -122,7 +123,7 @@ export function DockShell(props: DockShellProps) {
           });
         }
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => window.deskmate.saveDock(api.toJSON()), 300);
+        saveTimer = setTimeout(() => void saveLayout(api.toJSON()).catch(() => {}), 300);
       });
       // 主人拖着分隔缝改了菜单的宽度：松手时记下来，下次回到这一档还是这么宽。
       // 只认手拖的：窗口变窄时菜单被上限（20%）压窄，那不是主人想要的宽度，不记

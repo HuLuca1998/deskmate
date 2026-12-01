@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { readUiCommand } from "../../server/src/contract/ipc-checks.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { resolveTheme, type Scheme } from "../../server/src/contract/theme/themes.ts";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
@@ -11,6 +10,7 @@ import { nextMenuMode } from "./components/shell/menu.ts";
 import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { useAppInfo } from "./hooks/use-app-info.ts";
+import { useEvents } from "./hooks/use-events.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
 import { resolveLocale } from "./i18n/language.ts";
@@ -119,18 +119,12 @@ export function App({ initial, savedDock }: AppProps) {
     setSettingsTab(tab ?? lastTab.current);
   }, []);
 
-  // 主进程叫做的事：应用菜单里的「设置…」（⌘,）、自查脚本
-  useEffect(
-    () =>
-      window.deskmate.onCommand((raw) => {
-        const command = readUiCommand(raw);
-        if (!command) return;
-        if (command.type === "open-settings") openSettings(command.tab);
-        else if (command.type === "close-settings") setSettingsTab(undefined);
-        else controls.current?.reset();
-      }),
-    [openSettings],
-  );
+  // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
+  const stream = useEvents({
+    openSettings,
+    closeSettings: () => setSettingsTab(undefined),
+    resetDock: () => controls.current?.reset(),
+  });
 
   const shell: ShellContext = {
     settings,
@@ -138,6 +132,7 @@ export function App({ initial, savedDock }: AppProps) {
     toggleMenu: () => patch({ menu: { mode: nextMenuMode(settings.menu.mode) } }),
     openSettings,
     appInfo,
+    connected: stream === "open",
     registry,
     homeLayout: DEMO_LAYOUT,
   };

@@ -1,4 +1,4 @@
-import { MAX_PENDING, type ReleaseNote } from "../contract/update-state.ts";
+import { MAX_PENDING, type ReleaseNote } from "../../contract/update-state.ts";
 
 /**
  * GitHub Releases 的整理：版本比较、待更新的每一版、挑哪个下载包。全是纯函数。

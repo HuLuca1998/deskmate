@@ -1,8 +1,30 @@
-import type { AppInfo, FrameStats, UiCommand } from "./ipc.ts";
+/** 一段动画每一帧的耗时（docs/rules/08-motion.md §2），界面量完交给 server 打出来 */
+export interface FrameStats {
+  label: string;
+  frames: number;
+  medianMs: number;
+  maxMs: number;
+  slowFrames: number;
+  /** 从动作到第一帧等了多久 */
+  waitMs: number;
+}
+
+/** 这台电脑和这一版 app 的基本情况：左下角的主人菜单用 */
+export interface AppInfo {
+  /** 主人：这台电脑的使用者（macOS 的用户名） */
+  owner: string;
+  version: string;
+}
+
+/** 本机 HTTP 服务在哪、令牌是什么：preload 交给界面（docs/rules/15-api.md §1） */
+export interface Endpoint {
+  base: string;
+  token: string;
+}
 
 /**
- * 跨进程收到的东西逐项检查（docs/rules/05-electron.md §3）：类型、范围、认不认识，
- * 查过才收，坏的丢掉不报错。两头共用这一份。
+ * 接口收到的东西逐项检查（docs/rules/05-electron.md §3、15-api.md §3）：类型、范围、认不认识，
+ * 查过才收，坏的丢掉。server、界面、命令行共用这一份。
  */
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -41,21 +63,6 @@ export function readFrameStats(raw: unknown): FrameStats | undefined {
     return undefined;
   }
   return { label: r.label, frames, medianMs, maxMs, slowFrames, waitMs };
-}
-
-/** 主进程叫页面做的事 */
-export function readUiCommand(raw: unknown): UiCommand | undefined {
-  const r = record(raw);
-  if (!r) return undefined;
-  if (r.type === "open-settings") {
-    return typeof r.tab === "string"
-      ? { type: "open-settings", tab: r.tab }
-      : { type: "open-settings" };
-  }
-  if (r.type === "close-settings" || r.type === "reset-dock") {
-    return { type: r.type };
-  }
-  return undefined;
 }
 
 /** 存下来的版面最多多大：一个正常的版面只有几 KB，远超这个数说明不对劲 */
@@ -97,4 +104,18 @@ export function readAppInfo(raw: unknown): AppInfo | undefined {
   return ok(r.owner) && ok(r.version)
     ? { owner: r.owner, version: r.version }
     : undefined;
+}
+
+/** preload 交来的地址和令牌：地址只认本机 http，令牌是不太长的字符串 */
+export function readEndpoint(raw: unknown): Endpoint | undefined {
+  const r = record(raw);
+  if (!r || typeof r.base !== "string" || typeof r.token !== "string")
+    return undefined;
+  if (
+    !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(r.base) ||
+    r.token.length < 16 ||
+    r.token.length > 200
+  )
+    return undefined;
+  return { base: r.base, token: r.token };
 }

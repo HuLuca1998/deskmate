@@ -1,0 +1,37 @@
+import { mountApp } from "../modules/app/router.ts";
+import type { AppService } from "../modules/app/service.ts";
+import { mountDiag } from "../modules/diag/router.ts";
+import type { DiagService } from "../modules/diag/service.ts";
+import { mountDock } from "../modules/dock/router.ts";
+import type { DockService } from "../modules/dock/service.ts";
+import { mountSettings } from "../modules/settings/router.ts";
+import type { SettingsService } from "../modules/settings/service.ts";
+import { mountUi } from "../modules/ui/router.ts";
+import type { UiService } from "../modules/ui/service.ts";
+import { mountUpdate } from "../modules/update/router.ts";
+import type { Updater } from "../modules/update/updater.ts";
+import { Router } from "./router.ts";
+
+/**
+ * 唯一的装配点（docs/rules/15-api.md §7）：每个模块在这里登记一次。
+ * 没登记就不生效——不做目录扫描，漏登记由 http 测试里「路由表每一条都挂上了」那条拦。
+ */
+export interface Services {
+  app: AppService;
+  settings: SettingsService;
+  dock: DockService;
+  diag: DiagService;
+  ui: UiService;
+  update: Updater;
+}
+
+export function mountAll(services: Services): Router {
+  const router = new Router();
+  mountApp(router, services.app);
+  mountSettings(router, services.settings);
+  mountDock(router, services.dock);
+  mountDiag(router, services.diag);
+  mountUi(router, services.ui);
+  mountUpdate(router, services.update);
+  return router;
+}

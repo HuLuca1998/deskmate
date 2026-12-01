@@ -1,0 +1,152 @@
+/**
+ * 错误码表：唯一出处（docs/rules/15-api.md §5）。
+ * 码的前三位 = HTTP 状态，后两位在同一状态下编号；码不复用、不改义，作废的留着不删。
+ * key 是词条的键（界面按它翻译，中英两份都要有），hint 是给命令行和 AI 看的英文说明。
+ */
+export interface ErrorDef {
+  code: number;
+  key: string;
+  hint: string;
+}
+
+const def = (code: number, key: string, hint: string): ErrorDef => ({
+  code,
+  key,
+  hint,
+});
+
+export const ERRORS = {
+  badJson: def(
+    40000,
+    "err.request.badJson",
+    "The request body is not valid JSON.",
+  ),
+  invalid: def(
+    40001,
+    "err.validation.invalid",
+    "A field is missing or has a wrong value; see params.field.",
+  ),
+  unauthorized: def(
+    40100,
+    "err.auth.token",
+    "Missing or wrong token; the CLI reads it from runtime.json.",
+  ),
+  forbidden: def(
+    40300,
+    "err.auth.host",
+    "Only requests to 127.0.0.1 or localhost are accepted.",
+  ),
+  notFound: def(
+    40400,
+    "err.route.notFound",
+    "No such endpoint; run `deskmate routes` to list them.",
+  ),
+  methodNotAllowed: def(
+    40500,
+    "err.route.method",
+    "Wrong HTTP method for this endpoint.",
+  ),
+  updateDevBuild: def(
+    40900,
+    "err.update.devBuild",
+    "Development builds only announce updates; install a packaged build.",
+  ),
+  updateNoTarget: def(
+    40901,
+    "err.update.noTarget",
+    "There is no newer version to install; check for updates first.",
+  ),
+  updateNoAsset: def(
+    40902,
+    "err.update.noAsset",
+    "The release has no download for this machine (params.arch).",
+  ),
+  tooLarge: def(
+    41300,
+    "err.request.tooLarge",
+    "The request body is over 1 MB.",
+  ),
+  tooManyStreams: def(
+    42900,
+    "err.events.tooMany",
+    "Too many event streams are open.",
+  ),
+  internal: def(
+    50000,
+    "err.internal",
+    "Something went wrong inside Deskmate; look up the traceId in the log.",
+  ),
+  /** 界面、命令行这一头连不上本机服务（server 自己不会回这两个） */
+  offline: def(
+    50300,
+    "err.network.offline",
+    "Cannot reach the local Deskmate service; is the app running?",
+  ),
+  timeout: def(
+    50400,
+    "err.network.timeout",
+    "The local Deskmate service did not answer in time.",
+  ),
+  updateNoReleases: def(
+    50201,
+    "err.update.noReleases",
+    "The release repository has no published versions (params.repo).",
+  ),
+  updateGithub: def(
+    50202,
+    "err.update.github",
+    "GitHub answered with an error (params.status).",
+  ),
+  updateNetwork: def(
+    50203,
+    "err.update.network",
+    "Could not reach the release server (params.detail).",
+  ),
+  updateDownload: def(
+    50204,
+    "err.update.download",
+    "The download failed (params.detail).",
+  ),
+  updateStalled: def(
+    50205,
+    "err.update.stalled",
+    "No bytes arrived for too long (params.seconds); it will resume.",
+  ),
+  updateBadBundle: def(
+    50206,
+    "err.update.badBundle",
+    "The downloaded package is not a complete Deskmate.app.",
+  ),
+  updateReplace: def(
+    50207,
+    "err.update.replace",
+    "Could not replace the installed app (params.detail).",
+  ),
+} as const satisfies Record<string, ErrorDef>;
+
+export type ErrorName = keyof typeof ERRORS;
+
+/** 码对应的 HTTP 状态：前三位 */
+export function httpStatus(code: number): number {
+  return code === 0 ? 200 : Math.floor(code / 100);
+}
+
+/**
+ * 接口和业务层抛的错：带码和参数，不带句子。接口层把它包成信封；
+ * 别的异常一律当 50000，细节只进日志（15-api §5）。
+ */
+export class ApiError extends Error {
+  readonly def: ErrorDef;
+  readonly params: Record<string, string | number>;
+
+  constructor(def: ErrorDef, params: Record<string, string | number> = {}) {
+    super(def.key);
+    this.def = def;
+    this.params = params;
+  }
+}
+
+/** 给人看的一句：界面按 key 翻译，这里给命令行和日志用 hint */
+export function describe(code: number): ErrorDef | undefined {
+  return Object.values(ERRORS).find((e) => e.code === code);
+}

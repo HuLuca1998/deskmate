@@ -1,0 +1,261 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { readEnvelope } from "../contract/api/envelope.ts";
+import { parseSse, type ServerEvent } from "../contract/api/events.ts";
+import { ROUTES } from "../contract/api/routes.ts";
+import { AppService } from "../modules/app/service.ts";
+import { DiagService } from "../modules/diag/service.ts";
+import { DockService } from "../modules/dock/service.ts";
+import { SettingsService } from "../modules/settings/service.ts";
+import { UiService } from "../modules/ui/service.ts";
+import { Updater } from "../modules/update/updater.ts";
+import { JsonFile } from "../store/json-file.ts";
+import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
+import { mountAll } from "./mount.ts";
+import { BODY_LIMIT, createApiServer, listen } from "./server.ts";
+
+/**
+ * 起一个真的本机服务，按 docs/rules/15-api.md 把鉴权、信封、错误码、推送都真调一遍。
+ * 用的是真的 service（设置、版面……），存盘落在临时目录。
+ */
+const TOKEN = "t".repeat(32);
+let port = 0;
+let server: http.Server;
+const events = new EventHub();
+const frames: string[] = [];
+const router = mountAll({
+  app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
+  settings: new SettingsService(
+    new JsonFile(fs.mkdtempSync(path.join(os.tmpdir(), "api-")), "s.json"),
+    events,
+    () => {},
+  ),
+  dock: new DockService(new JsonFile(undefined, "d.json")),
+  diag: new DiagService((line) => frames.push(line)),
+  ui: new UiService(events),
+  update: new Updater({
+    currentVersion: "9.9.9",
+    build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },
+    cacheDir: undefined,
+    bundle: null,
+    arch: "arm64",
+    onChange: (state) => events.publish("update.changed", state),
+    quit: () => {},
+  }),
+});
+
+before(async () => {
+  server = createApiServer({ token: TOKEN, router, events, pingMs: 200 });
+  port = await listen(server);
+});
+after(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+/** 用 node:http 发：fetch 不让改 Host，测 Host 检查得自己发 */
+function call(
+  method: string,
+  url: string,
+  opts: { body?: string; headers?: Record<string, string> } = {},
+): Promise<{ status: number; json: unknown }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port,
+        method,
+        path: url,
+        headers: {
+          Host: `127.0.0.1:${port}`,
+          Authorization: `Bearer ${TOKEN}`,
+          ...opts.headers,
+        },
+      },
+      (res) => {
+        let text = "";
+        res.on("data", (c) => {
+          text += c;
+        });
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            json: text ? JSON.parse(text) : null,
+          }),
+        );
+      },
+    );
+    req.on("error", reject);
+    if (opts.body !== undefined) req.write(opts.body);
+    req.end();
+  });
+}
+
+const env = (r: { json: unknown }) => readEnvelope(r.json);
+
+test("没带令牌、令牌不对：401 + 40100", async () => {
+  const r = await call("GET", ROUTES.settingsGet.path, {
+    headers: { Authorization: "Bearer nope" },
+  });
+  assert.equal(r.status, 401);
+  assert.equal(env(r)?.code, 40100);
+  assert.equal(env(r)?.msg, "err.auth.token");
+});
+
+test("Host 不是本机：403 + 40300（挡 DNS rebinding）", async () => {
+  const r = await call("GET", ROUTES.settingsGet.path, {
+    headers: { Host: `evil.example:${port}` },
+  });
+  assert.equal(r.status, 403);
+  assert.equal(env(r)?.code, 40300);
+});
+
+test("没有这个接口 404，方法不对 405", async () => {
+  assert.equal(env(await call("GET", "/api/v1/nope/getNope"))?.code, 40400);
+  const r = await call("POST", ROUTES.settingsGet.path);
+  assert.equal(r.status, 405);
+  assert.equal(env(r)?.code, 40500);
+});
+
+test("成功：信封 code 0，带 data 和 traceId", async () => {
+  const r = await call("GET", ROUTES.appGetInfo.path);
+  assert.equal(r.status, 200);
+  const e = env(r);
+  assert.equal(e?.code, 0);
+  assert.equal(e?.msg, "ok");
+  assert.deepEqual(e?.data, { owner: "tester", version: "9.9.9" });
+  assert.ok((e?.traceId.length ?? 0) >= 6);
+});
+
+test("改设置：不是 JSON 40000，不是对象 40001，好的生效并推 settings.changed", async () => {
+  const put = (body: string) =>
+    call("PUT", ROUTES.settingsUpdate.path, { body });
+  assert.equal(env(await put("{oops"))?.code, 40000);
+  const notObject = env(await put("[1]"));
+  assert.equal(notObject?.code, 40001);
+  assert.deepEqual(notObject?.params, { field: "body" });
+  const seen: ServerEvent[] = [];
+  const off = events.subscribe((e) => seen.push(e));
+  const ok = env(await put(JSON.stringify({ appearance: { mode: "dark" } })));
+  off();
+  assert.equal(ok?.code, 0);
+  assert.equal(
+    (ok?.data as { appearance?: { mode?: string } } | undefined)?.appearance
+      ?.mode,
+    "dark",
+  );
+  assert.equal(seen[0]?.type, "settings.changed");
+});
+
+test("请求体超过 1 MB：413 + 41300", async () => {
+  const r = await call("PUT", ROUTES.settingsUpdate.path, {
+    body: `"${"x".repeat(BODY_LIMIT + 10)}"`,
+  }).catch(() => null);
+  // 超过上限时 server 可能直接断开连接；没断开的话必须是 41300
+  if (r) assert.equal(env(r)?.code, 41300);
+});
+
+test("版面和帧耗时：外形不对 40001 并指出字段；好的收下", async () => {
+  const bad = env(
+    await call("PUT", ROUTES.dockSave.path, {
+      body: JSON.stringify({ grid: 1 }),
+    }),
+  );
+  assert.deepEqual([bad?.code, bad?.params], [40001, { field: "layout" }]);
+  const stats = {
+    label: "menu",
+    frames: 20,
+    medianMs: 13.3,
+    maxMs: 14,
+    slowFrames: 0,
+    waitMs: 0,
+  };
+  assert.equal(
+    env(
+      await call("POST", ROUTES.diagReportFrames.path, {
+        body: JSON.stringify(stats),
+      }),
+    )?.code,
+    0,
+  );
+  assert.match(frames.at(-1) ?? "", /^FRAMES /);
+});
+
+test("路由表里的每一条都挂上了（推送流由 server 自己接）", () => {
+  for (const [name, route] of Object.entries(ROUTES)) {
+    if (name === "eventsStream") continue;
+    assert.ok("handler" in router.match(route.method, route.path), name);
+  }
+});
+
+/** 开一条推送流，收到 n 条事件（不算 ping）或超时就停 */
+async function stream(
+  headers: Record<string, string> = {},
+  want = 1,
+  query = "",
+): Promise<ServerEvent[]> {
+  const controller = new AbortController();
+  const res = await fetch(
+    `http://127.0.0.1:${port}${ROUTES.eventsStream.path}${query}`,
+    {
+      headers: { Authorization: `Bearer ${TOKEN}`, ...headers },
+      signal: controller.signal,
+    },
+  );
+  assert.equal(res.status, 200);
+  const got: ServerEvent[] = [];
+  let buffer = "";
+  const timer = setTimeout(() => controller.abort(), 2_000);
+  try {
+    for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+      const parsed = parseSse(buffer + Buffer.from(chunk).toString("utf8"));
+      buffer = parsed.rest;
+      got.push(...parsed.events);
+      if (got.filter((e) => e.type !== "ping").length >= want) break;
+    }
+  } catch {
+    // 超时被掐断：返回收到的
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+  return got;
+}
+
+test("推送：连上先收到 ping，之后实时收到发出的事件", async () => {
+  const pending = stream({}, 1);
+  await new Promise((r) => setTimeout(r, 100));
+  events.publish("ui.openSettings", { tab: "about" });
+  const got = await pending;
+  assert.equal(got[0]?.type, "ping");
+  const ev = got.find((e) => e.type === "ui.openSettings");
+  assert.deepEqual(ev?.payload, { tab: "about" });
+});
+
+test("推送：带 Last-Event-ID 重连，补发之后的事件", async () => {
+  const a = events.publish("ui.resetDock");
+  events.publish("ui.closeSettings");
+  const got = await stream({ "Last-Event-ID": String(a.seq) }, 1);
+  assert.deepEqual(
+    got.filter((e) => e.type !== "ping").map((e) => e.type),
+    ["ui.closeSettings"],
+  );
+});
+
+test("推送：落后太多补不上，先发 reset", async () => {
+  for (let i = 0; i < REPLAY_WINDOW + 5; i++) events.publish("ui.resetDock");
+  const got = await stream({}, 1, "?since=1");
+  assert.equal(got.find((e) => e.type !== "ping")?.type, "reset");
+});
+
+test("推送：没带令牌连不上", async () => {
+  const res = await fetch(
+    `http://127.0.0.1:${port}${ROUTES.eventsStream.path}`,
+  );
+  assert.equal(res.status, 401);
+  assert.equal(readEnvelope(await res.json())?.code, 40100);
+});

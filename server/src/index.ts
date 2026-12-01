@@ -1,14 +1,23 @@
 import os from "node:os";
 import path from "node:path";
-import { app, type BrowserWindow, nativeTheme } from "electron";
-import type { Channel, UiCommand } from "./contract/ipc.ts";
-import { wireIpc } from "./ipc/settings-ipc.ts";
+import { app, type BrowserWindow, ipcMain, nativeTheme } from "electron";
+import type { Endpoint } from "./contract/checks.ts";
+import type { Channel } from "./contract/ipc.ts";
+import { EventHub } from "./http/events-hub.ts";
+import { mountAll } from "./http/mount.ts";
+import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
+import { createApiServer, listen, newToken } from "./http/server.ts";
+import { menuLabels } from "./i18n/app-menu.ts";
+import { AppService } from "./modules/app/service.ts";
+import { DiagService } from "./modules/diag/service.ts";
+import { DockService } from "./modules/dock/service.ts";
+import { SettingsService } from "./modules/settings/service.ts";
+import { UiService } from "./modules/ui/service.ts";
+import { readBuildInfo } from "./modules/update/build-info.ts";
+import { bundleOf } from "./modules/update/install.ts";
+import { Updater } from "./modules/update/updater.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { JsonFile } from "./store/json-file.ts";
-import { readBuildInfo } from "./update/build-info.ts";
-import { bundleOf } from "./update/install.ts";
-import { sendUpdateState, wireUpdateIpc } from "./update/ipc.ts";
-import { Updater } from "./update/updater.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
 import {
   applyColorMode,
@@ -18,12 +27,13 @@ import {
 
 /**
  * 主进程入口。现在只有一个客户端窗口；灵动岛、菜单栏形态、内核与插件都还没有。
+ * 界面和命令行都经本机 HTTP 服务和推送流跟这里说话（docs/rules/15-api.md、adr-008）；
+ * Electron 跨进程消息只剩一条：把服务的地址和令牌交给 preload。
  *
  * 运行参数：
  *   --shots=<目录>  自查：换主题、菜单三档、设置、窄宽两种尺寸，各存一张窗口画面后退出。
  *                   不读不写主人的存盘，用一个临时的用户数据目录。
- *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，
- *                   把「下载 → 替换 .app → 重启」整条走一遍，见 docs/adr-006-版本与更新.md）。
+ *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
 function argValue(name: string): string | undefined {
@@ -42,20 +52,16 @@ if (shotsDir) {
 
 let client: BrowserWindow | undefined;
 let updater: Updater | undefined;
+let runtimeFile: string | undefined;
+let stopServer: (() => void) | undefined;
 let quitting = false;
 const dataDir = shotsDir ? undefined : app.getPath("userData");
 const settingsFile = new JsonFile(dataDir, "settings-v2.json");
 const dockFile = new JsonFile(dataDir, "dock-v1.json");
 
-function send(command: UiCommand): void {
-  const channel: Channel = "ui:command";
-  if (client && !client.isDestroyed())
-    client.webContents.send(channel, command);
-}
-
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
- * 有窗口会留下来（docs/rules/05-electron.md §6）。先把存盘写掉，再逐个销毁窗口。
+ * 有窗口会留下来（docs/rules/05-electron.md §6）。先把存盘写掉、关服务、删 runtime.json，再逐个销毁窗口。
  */
 function shutdown(): void {
   if (quitting) return;
@@ -63,26 +69,19 @@ function shutdown(): void {
   settingsFile.flush();
   dockFile.flush();
   updater?.stop();
+  stopServer?.();
+  removeRuntime(runtimeFile);
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
 }
 
 async function start(): Promise<void> {
-  const hub = wireIpc({
-    settingsFile,
-    dockFile,
-    windows: () => (client ? [client] : []),
-    appInfo: () => ({
-      owner: os.userInfo().username,
-      version: app.getVersion(),
-    }),
-    onSettings: (settings) => {
-      applyColorMode(settings);
-      if (client && !client.isDestroyed()) {
-        client.setBackgroundColor(windowBackground(settings));
-      }
-    },
+  const events = new EventHub();
+  const settings = new SettingsService(settingsFile, events, (next) => {
+    applyColorMode(next);
+    if (client && !client.isDestroyed())
+      client.setBackgroundColor(windowBackground(next));
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
   updater = new Updater({
@@ -92,24 +91,67 @@ async function start(): Promise<void> {
     // 开发态跑的是 node_modules 里的 Electron.app，那不是我们的包：只认打包脚本打出来的
     bundle: build.packaged ? bundleOf(process.execPath) : null,
     arch: process.arch,
-    onChange: (state) => sendUpdateState(client ? [client] : [], state),
+    onChange: (state) => events.publish("update.changed", state),
     quit: shutdown,
   });
-  wireUpdateIpc(updater);
-  installAppMenu(() => {
-    client?.show();
-    send({ type: "open-settings" });
+  const ui = new UiService(events);
+  const router = mountAll({
+    app: new AppService(() => ({
+      owner: os.userInfo().username,
+      version: app.getVersion(),
+    })),
+    settings,
+    dock: new DockService(dockFile),
+    diag: new DiagService((line) => console.log(line)),
+    ui,
+    update: updater,
+  });
+
+  // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌
+  const token = newToken();
+  const server = createApiServer({
+    token,
+    router,
+    events,
+    log: (line) => console.error(line),
+  });
+  const port = await listen(server);
+  stopServer = () => server.close();
+  const endpoint: Endpoint = { base: `http://127.0.0.1:${port}`, token };
+  if (dataDir)
+    runtimeFile = writeRuntime(dataDir, {
+      port,
+      token,
+      pid: process.pid,
+      version: app.getVersion(),
+    });
+  const channel: Channel = "app:endpoint";
+  ipcMain.handle(channel, () => endpoint);
+
+  // 应用菜单：语言变了就按新语言重建
+  let menuLanguage = "";
+  const syncMenu = () => {
+    const language = settings.get().language;
+    if (language === menuLanguage) return;
+    menuLanguage = language;
+    installAppMenu(menuLabels(language, app.getLocale()), () => {
+      client?.show();
+      ui.openSettings();
+    });
+  };
+  syncMenu();
+  events.subscribe((event) => {
+    if (event.type === "settings.changed") syncMenu();
   });
 
   // 先定明暗再开窗口：窗口底色要按它取
-  applyColorMode(hub.get());
+  applyColorMode(settings.get());
   // 系统外观变了（跟随系统时）：窗口底色跟着换
   nativeTheme.on("updated", () => {
-    if (client && !client.isDestroyed()) {
-      client.setBackgroundColor(windowBackground(hub.get()));
-    }
+    if (client && !client.isDestroyed())
+      client.setBackgroundColor(windowBackground(settings.get()));
   });
-  client = createClientWindow(hub.get());
+  client = createClientWindow(settings.get());
   // 现在只有这一个窗口，关掉它就是退出；有了灵动岛之后改成收回岛上
   client.on("closed", () => {
     client = undefined;
@@ -123,12 +165,13 @@ async function start(): Promise<void> {
     void u.check().then(() => {
       const state = u.apply();
       console.log(
-        `UPDATE ${state.progress.phase} ${state.progress.error ?? ""}`,
+        `UPDATE ${state.progress.phase} ${state.progress.error?.key ?? ""}`,
       );
     });
   }
+
   if (shotsDir) {
-    await runShots(client, hub, send, path.resolve(shotsDir));
+    await runShots(client, { settings, ui }, path.resolve(shotsDir));
     shutdown();
     return;
   }

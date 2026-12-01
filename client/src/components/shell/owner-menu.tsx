@@ -44,9 +44,8 @@ function Swatch({ palette }: { palette: string }) {
  */
 export function OwnerMenu({ compact }: { compact: boolean }) {
   const { t } = useT();
-  const { settings, patch, openSettings, appInfo } = useShell();
+  const { settings, patch, openSettings, appInfo, connected } = useShell();
   const owner = appInfo?.owner ?? "…";
-  const connected = appInfo !== undefined;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

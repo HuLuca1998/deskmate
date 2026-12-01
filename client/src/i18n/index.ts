@@ -1,12 +1,14 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import enCommon from "./locales/en-US/common.json";
+import enMessages from "./locales/en-US/messages.json";
 import enSettings from "./locales/en-US/settings.json";
 import enShell from "./locales/en-US/shell.json";
 import enTheme from "./locales/en-US/theme.json";
 import enUpdate from "./locales/en-US/update.json";
 import enWidgets from "./locales/en-US/widgets.json";
 import zhCommon from "./locales/zh-CN/common.json";
+import zhMessages from "./locales/zh-CN/messages.json";
 import zhSettings from "./locales/zh-CN/settings.json";
 import zhShell from "./locales/zh-CN/shell.json";
 import zhTheme from "./locales/zh-CN/theme.json";
@@ -16,11 +18,13 @@ import zhWidgets from "./locales/zh-CN/widgets.json";
 /**
  * 多语言（docs/rules/14-i18n.md）：词条按模块分文件，中英两份同时写，键一一对上（make check 守）。
  * 组件里只写键：t("settings:title")，冒号前是模块（文件名）。
+ * server 发来的话（错误码的 msg、更新进度）都在 messages 模块里，用 t(`messages:${键}`, 参数) 翻。
  * 加一个模块：两种语言各加一个 json，在这里两处登记。
  */
 export const resources = {
   "zh-CN": {
     common: zhCommon,
+    messages: zhMessages,
     shell: zhShell,
     theme: zhTheme,
     settings: zhSettings,
@@ -29,6 +33,7 @@ export const resources = {
   },
   "en-US": {
     common: enCommon,
+    messages: enMessages,
     shell: enShell,
     theme: enTheme,
     settings: enSettings,

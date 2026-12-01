@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 
 /**
  * 可续传的下载（docs/adr-006-版本与更新.md §1）：半成品落在磁盘上，断了按 Range 接着下。
@@ -13,14 +14,27 @@ export interface DownloadOptions {
   /** 暂停、放弃都靠它 */
   signal: AbortSignal;
   onProgress(downloaded: number, total: number): void;
-  /** 给人看的一句话（断线续传中……） */
-  onNote(message: string): void;
+  /** 断了、正在接着下（界面显示 update.progress.reconnecting） */
+  onReconnect(why: string): void;
 }
 
 /** 服务端明确拒绝（404、403……），重试也没用 */
-export class HttpStatusError extends Error {}
+export class HttpStatusError extends ApiError {
+  constructor(status: number) {
+    super(ERRORS.updateDownload, { detail: `HTTP ${status}` });
+  }
+}
 
-class StallError extends Error {}
+/** 连续 stallMs 没有新字节：看门狗掐断这一段 */
+class StallError extends ApiError {
+  constructor(seconds: number) {
+    super(ERRORS.updateStalled, { seconds });
+  }
+}
+
+/** 这一段没下好、下一轮接着下的情况；detail 只进日志和参数，不是给人看的句子 */
+const retry = (detail: string) =>
+  new ApiError(ERRORS.updateDownload, { detail });
 
 function sizeOf(file: string): number {
   try {
@@ -55,10 +69,7 @@ async function downloadRange(
   const watch = () => {
     clearTimeout(stall);
     stall = setTimeout(
-      () =>
-        controller.abort(
-          new StallError(`连续 ${opts.stallMs / 1000} 秒没有收到数据`),
-        ),
+      () => controller.abort(new StallError(opts.stallMs / 1000)),
       opts.stallMs,
     );
   };
@@ -78,7 +89,7 @@ async function downloadRange(
       if (!match || Number(match[1]) !== offset) {
         // 续传的位置对不上：半截作废，下一轮从头来
         fs.rmSync(part, { force: true });
-        throw new Error("续传位置对不上，从头重下");
+        throw retry("resume offset mismatch, restarting");
       }
       start = offset;
       total = Number(match[2]);
@@ -87,11 +98,11 @@ async function downloadRange(
       total = Number(response.headers.get("content-length") ?? 0);
     } else if (response.status === 416) {
       fs.rmSync(part, { force: true });
-      throw new Error("半成品和服务器上的对不上，从头重下");
+      throw retry("partial file does not match the server, restarting");
     } else {
-      throw new HttpStatusError(`下载被拒绝：HTTP ${response.status}`);
+      throw new HttpStatusError(response.status);
     }
-    if (!response.body) throw new Error("服务器没有回内容");
+    if (!response.body) throw retry("empty response body");
     const out = fs.createWriteStream(part, { flags: start > 0 ? "a" : "w" });
     let downloaded = start;
     try {
@@ -109,10 +120,10 @@ async function downloadRange(
     if (total > 0 && sizeOf(part) > total) {
       // 比说好的还长：半成品已经不可信，扔掉从头来（不扔的话每轮都「有进展」，会一直重试下去）
       fs.rmSync(part, { force: true });
-      throw new Error("下下来的比服务器说的还长，从头重下");
+      throw retry("got more bytes than announced, restarting");
     }
     if (total > 0 && sizeOf(part) !== total) {
-      throw new Error(`没下完：${sizeOf(part)} / ${total} 字节`);
+      throw retry(`incomplete: ${sizeOf(part)} / ${total} bytes`);
     }
   } catch (err) {
     // 被看门狗掐断的，换成人话
@@ -141,8 +152,7 @@ export async function download(
       // 这一轮下到了新字节就不算失败：慢而不停的链路允许无限次断线续传
       idle = sizeOf(part) > before ? 0 : idle + 1;
       if (idle >= opts.maxRetries) throw err;
-      const why = err instanceof Error ? err.message : String(err);
-      opts.onNote(`连接断了（${why}），接着下……`);
+      opts.onReconnect(err instanceof Error ? err.message : String(err));
       await wait(opts.backoffMs, opts.signal);
     }
   }

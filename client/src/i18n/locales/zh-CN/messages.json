@@ -1,0 +1,51 @@
+{
+  "traceId": "追踪号 {{id}}",
+  "err": {
+    "request": {
+      "badJson": "请求的内容不是合法的 JSON。",
+      "tooLarge": "请求太大了（超过 1 MB）。"
+    },
+    "validation": {
+      "invalid": "「{{field}}」不对或缺了。"
+    },
+    "auth": {
+      "token": "令牌不对，连不上本机服务。",
+      "host": "只接受本机发来的请求。"
+    },
+    "route": {
+      "notFound": "没有这个接口。",
+      "method": "这个接口不收这种方法。"
+    },
+    "events": {
+      "tooMany": "推送连接太多了。"
+    },
+    "internal": "Deskmate 内部出错了。",
+    "network": {
+      "offline": "连不上本机的 Deskmate 服务，app 开着吗？",
+      "timeout": "本机服务没在规定时间里回话。"
+    },
+    "update": {
+      "devBuild": "开发版只提示有新版，不安装；装好的正式版才能一键更新。",
+      "noTarget": "没有可以装的新版本，先检查一下更新。",
+      "noAsset": "{{version}} 没有适合这台电脑（{{arch}}）的下载包。",
+      "noReleases": "发布仓库 {{repo}} 还没有发布任何版本。",
+      "github": "GitHub 回了错误（HTTP {{status}}）。",
+      "network": "连不上发布服务器：{{detail}}",
+      "download": "下载失败：{{detail}}",
+      "stalled": "连续 {{seconds}} 秒没收到数据，接着下……",
+      "badBundle": "下载下来的不是完整的 Deskmate.app，没有装。",
+      "replace": "替换不了现在装着的 app：{{detail}}"
+    }
+  },
+  "update": {
+    "progress": {
+      "downloading": "正在下载……",
+      "reconnecting": "连接断了，接着下……",
+      "unpacking": "正在解包……",
+      "installing": "正在替换……",
+      "restarting": "装好了，正在重启……",
+      "paused": "已暂停，再点一次接着下",
+      "leftover": "上次没下完，再点一次接着下"
+    }
+  }
+}

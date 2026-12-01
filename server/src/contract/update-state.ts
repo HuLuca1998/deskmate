@@ -11,6 +11,15 @@ export interface ReleaseNote {
   url: string;
 }
 
+/**
+ * 给人看的一句话：词条的键加参数，server 不翻译（docs/rules/15-api.md §4）。
+ * 键的写法 update.progress.<名> 或 err.update.<名>（errors.ts）。
+ */
+export interface Msg {
+  key: string;
+  params: Record<string, string | number>;
+}
+
 /** 检查的结果 */
 export interface UpdateInfo {
   currentVersion: string;
@@ -23,7 +32,7 @@ export interface UpdateInfo {
   /** 更早的还有几版没列出来 */
   pendingMore: number;
   checkedAt: string | null;
-  checkError: string | null;
+  checkError: Msg | null;
   /** 是从 .app 里跑的，能一键更新；开发态只提示不安装 */
   canApply: boolean;
   checking: boolean;
@@ -51,8 +60,9 @@ export interface UpdateProgress {
   /** 最近几秒的平均速度，字节/秒 */
   speed: number;
   /** 给人看的一句话（断线续传中……） */
-  message: string;
-  error: string | null;
+  /** 进行到哪一步，给人看的一句 */
+  message: Msg | null;
+  error: Msg | null;
 }
 
 export interface UpdateState {
@@ -68,7 +78,7 @@ export const IDLE_PROGRESS: UpdateProgress = {
   downloaded: 0,
   total: 0,
   speed: 0,
-  message: "",
+  message: null,
   error: null,
 };
 
@@ -81,6 +91,27 @@ const strOrNull = (v: unknown, max = 2_000): string | null | undefined =>
   v === null ? null : str(v, max);
 const count = (v: unknown): number | undefined =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
+
+/** 一句话（键 + 参数）：键不太长，参数只收字符串和数字 */
+function msgOrNull(v: unknown): Msg | null | undefined {
+  if (v === null) return null;
+  if (!isRaw(v)) return undefined;
+  const key = str(v.key, 200);
+  if (key === undefined || !isRaw(v.params)) return undefined;
+  const params: Record<string, string | number> = {};
+  for (const [k, value] of Object.entries(v.params)) {
+    if (typeof value === "string") params[k] = value.slice(0, 2_000);
+    else if (typeof value === "number" && Number.isFinite(value))
+      params[k] = value;
+  }
+  return { key, params };
+}
+
+/** 拼一句话 */
+export const msg = (
+  key: string,
+  params: Record<string, string | number> = {},
+): Msg => ({ key, params });
 
 function readNote(raw: unknown): ReleaseNote | undefined {
   if (!isRaw(raw)) return undefined;
@@ -103,7 +134,7 @@ function readInfo(raw: unknown): UpdateInfo | undefined {
     hasUpdate: raw.hasUpdate,
     pendingMore: count(raw.pendingMore),
     checkedAt: strOrNull(raw.checkedAt, 64),
-    checkError: strOrNull(raw.checkError),
+    checkError: msgOrNull(raw.checkError),
     canApply: raw.canApply,
     checking: raw.checking,
   };
@@ -142,8 +173,8 @@ function readProgress(raw: unknown): UpdateProgress | undefined {
   const downloaded = count(raw.downloaded);
   const total = count(raw.total);
   const speed = count(raw.speed);
-  const message = str(raw.message, 2_000);
-  const error = strOrNull(raw.error);
+  const message = msgOrNull(raw.message);
+  const error = msgOrNull(raw.error);
   if (
     phase === undefined ||
     version === undefined ||
