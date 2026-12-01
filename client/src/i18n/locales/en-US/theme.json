@@ -1,0 +1,18 @@
+{
+  "mode": { "light": "Light", "dark": "Dark", "system": "Match system" },
+  "palette": {
+    "graphite": "Graphite",
+    "mist": "Mist",
+    "forest": "Forest",
+    "aurora": "Aurora",
+    "vscode": "VS Code style",
+    "goland": "GoLand style",
+    "discord": "Discord style",
+    "custom": "Custom"
+  },
+  "language": {
+    "zh-CN": "简体中文",
+    "en-US": "English",
+    "system": "Match system"
+  }
+}

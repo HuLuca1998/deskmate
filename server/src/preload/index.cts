@@ -31,6 +31,7 @@ function listen(
 }
 
 const api: DeskmateApi = {
+  getAppInfo: () => invoke("app:info"),
   getSettings: () => invoke("settings:get"),
   patchSettings: (patch) => invoke("settings:patch", patch),
   onSettings: (listener) => listen("settings:changed", listener),

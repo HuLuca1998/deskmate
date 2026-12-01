@@ -1,3 +1,5 @@
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 /**
@@ -6,6 +8,9 @@ import { defineConfig } from "vite";
  */
 export default defineConfig({
   base: "./",
+  plugins: [tailwindcss()],
+  // @/ 指 src/（shadcn 的约定，adr-007）；纯逻辑的 .ts 照旧用相对引用，测试要用 Node 直接跑
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   build: {
     outDir: "../build/client",
     emptyOutDir: true,

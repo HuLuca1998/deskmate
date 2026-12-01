@@ -1,8 +1,4 @@
-import {
-  MENU_MODES,
-  MENU_WIDTH,
-  type MenuMode,
-} from "../../../../server/src/contract/settings.ts";
+import { MENU_MODES, MENU_WIDTH, type MenuMode } from "../../../../server/src/contract/settings.ts";
 
 /**
  * 菜单三档的尺寸规矩（product.md 第 46 条）：
@@ -30,11 +26,7 @@ export function menuMax(windowWidth: number): number {
 }
 
 /** 某一档在当前窗口宽度下该多宽。hidden 是 0 */
-export function menuWidthFor(
-  mode: MenuMode,
-  savedWidth: number,
-  windowWidth: number,
-): number {
+export function menuWidthFor(mode: MenuMode, savedWidth: number, windowWidth: number): number {
   if (mode === "hidden") return 0;
   if (mode === "icons") return MENU_RAIL;
   return Math.min(menuMax(windowWidth), Math.max(MENU_WIDTH.min, savedWidth));

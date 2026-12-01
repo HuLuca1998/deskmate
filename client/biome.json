@@ -1,11 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!!**/node_modules", "!**/*.md"]
+    "includes": ["**", "!!**/node_modules", "!**/*.md", "!!src/components/ui"]
   },
   "formatter": {
     "indentStyle": "space",
-    "indentWidth": 2
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "css": {
+    "parser": { "tailwindDirectives": true }
   },
   "overrides": [
     {
@@ -13,7 +17,7 @@
       "linter": { "rules": { "style": { "noDescendingSpecificity": "off" } } }
     },
     {
-      "includes": ["src/styles/dock.css"],
+      "includes": ["src/components/shell/dockview.css"],
       "linter": { "rules": { "complexity": { "noImportantStyles": "off" } } }
     }
   ]

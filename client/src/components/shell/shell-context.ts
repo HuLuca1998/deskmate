@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
-import type { MenuMode } from "../../../../server/src/contract/settings.ts";
+import type { AppInfo } from "../../../../server/src/contract/ipc.ts";
+import type { Settings } from "../../../../server/src/contract/settings.ts";
 import type { HomeItem } from "../../panels/home/grid.ts";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 
@@ -8,9 +9,13 @@ import type { WidgetRegistry } from "../../widgets/registry.ts";
  * dockview-react 用 portal 把面板画在同一棵 React 树里，所以 context 能传过去。
  */
 export interface ShellContext {
-  menuMode: MenuMode;
+  settings: Settings;
+  patch(patch: unknown): void;
   toggleMenu(): void;
-  openSettings(): void;
+  /** 打开设置；给了分类就停在那一页 */
+  openSettings(tab?: string): void;
+  /** 主人是谁、哪一版；还没取到是 undefined */
+  appInfo: AppInfo | undefined;
   registry: WidgetRegistry;
   homeLayout: readonly HomeItem[];
 }
@@ -19,6 +24,6 @@ export const Shell = createContext<ShellContext | null>(null);
 
 export function useShell(): ShellContext {
   const shell = useContext(Shell);
-  if (!shell) throw new Error("面板画在了外壳外面");
+  if (!shell) throw new Error("useShell() called outside <Shell.Provider>");
   return shell;
 }

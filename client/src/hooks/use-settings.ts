@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  patchSettings,
-  readSettings,
-  type Settings,
-} from "../../../server/src/contract/settings.ts";
+import { patchSettings, readSettings, type Settings } from "../../../server/src/contract/settings.ts";
 
 /**
  * 页面里的设置。改的时候先按本地算的画（手感），同时交给主进程；
@@ -31,7 +27,7 @@ export function useSettings(initial: Settings): {
       latest.current = local;
       setSettings(local);
       window.deskmate.patchSettings(raw).then(accept, (err: unknown) => {
-        console.error("设置没存上", err);
+        console.error("settings were not saved", err);
       });
     },
     [accept],

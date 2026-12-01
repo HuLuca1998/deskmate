@@ -1,172 +1,252 @@
+import { Monitor, Moon, Palette, PanelLeft, PanelLeftClose, PanelLeftOpen, RotateCcw, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
 import {
+  type ColorMode,
+  LANGUAGES,
+  type Language,
   MENU_WIDTH,
   type MenuMode,
 } from "../../../../server/src/contract/settings.ts";
 import {
-  CUSTOM_BASES,
   CUSTOM_ID,
+  PALETTES,
   RADIUS_RANGE,
   resolveTheme,
-  THEMES,
   type Theme,
 } from "../../../../server/src/contract/theme/themes.ts";
-import { IconButton } from "../icons/icons.tsx";
-import { ColorField, RangeField, Segmented } from "./controls.tsx";
+import { useT } from "../../i18n/use-t.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
+import { Segmented } from "./segmented.tsx";
 
-/** 一张主题小样：窗口底、两块面板、一块组件、一道强调色。颜色就是那个主题自己的数据 */
-function ThemeCard(props: { theme: Theme; selected: boolean; onPick(): void }) {
-  const { theme } = props;
+/** 一张方案小样：窗口底、两块面板、一块组件、一道强调色。颜色就是那个方案在当前明暗下自己的数据 */
+function PaletteCard({ theme, selected, onPick }: { theme: Theme; selected: boolean; onPick(): void }) {
+  const { t } = useT();
   return (
     <button
       type="button"
-      className={props.selected ? "theme-card selected" : "theme-card"}
-      aria-pressed={props.selected}
-      onClick={props.onPick}
+      aria-pressed={selected}
+      onClick={onPick}
+      className={cn(
+        "flex flex-col gap-1.5 rounded-lg p-1.5 pb-2 text-left text-xs text-muted-foreground ring-1 ring-border transition-[box-shadow,color,transform] duration-150 outline-none hover:text-foreground hover:ring-accent focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+        selected && "text-foreground ring-2 ring-primary hover:ring-primary",
+      )}
     >
-      <span className="theme-demo" style={{ background: theme.bg }}>
-        <i style={{ background: theme.panel }} />
-        <i style={{ background: theme.panel }}>
-          <u style={{ background: theme.tile }} />
-          <u style={{ background: theme.accent }} />
+      <span className="grid h-[62px] grid-cols-[26%_1fr] gap-1 rounded-md p-[5px]" style={{ background: theme.bg }}>
+        <i className="rounded-sm" style={{ background: theme.panel }} />
+        <i className="flex flex-col gap-1 rounded-sm p-[5px]" style={{ background: theme.panel }}>
+          <u className="block h-3 rounded-[3px]" style={{ background: theme.tile }} />
+          <u className="block h-1 w-[46%] rounded-[3px]" style={{ background: theme.accent }} />
         </i>
       </span>
-      <span className="theme-name">{theme.name}</span>
+      <span className="px-0.5">{t(`theme:palette.${theme.id}`)}</span>
     </button>
   );
 }
 
-const isCustom = (env: SettingsEnv) => env.settings.theme === CUSTOM_ID;
-const custom = (env: SettingsEnv) => env.settings.custom;
-const setCustom = (env: SettingsEnv, patch: Record<string, unknown>) =>
-  env.patch({ custom: patch });
+/** 选颜色：一个圆色块，系统的取色器盖满整个圆、看不见 */
+function ColorField(props: { label: string; value: string; onChange(value: string): void }) {
+  return (
+    <label
+      title={props.label}
+      aria-label={props.label}
+      className="relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
+      style={{ background: props.value }}
+    >
+      <input
+        type="color"
+        className="absolute inset-0 size-full opacity-0"
+        value={props.value}
+        onChange={(event) => props.onChange(event.currentTarget.value)}
+      />
+    </label>
+  );
+}
 
-const MENU_OPTIONS = [
-  { value: "full", icon: "menuFull", label: "图标加文字" },
-  { value: "icons", icon: "menuIcons", label: "只有图标" },
-  { value: "hidden", icon: "menuHidden", label: "隐藏" },
-] as const;
+const isCustom = (env: SettingsEnv) => env.settings.appearance.palette === CUSTOM_ID;
+const bases = (env: SettingsEnv) => env.settings.custom[env.scheme];
+/** 改自定义方案的窗口底或面板底：只改当前明暗那一套 */
+const setBase = (env: SettingsEnv, key: "bg" | "panel", value: string) =>
+  env.patch({ custom: { [env.scheme]: { [key]: value } } });
+
+function ModeControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  const icons = { light: <Sun />, dark: <Moon />, system: <Monitor /> };
+  return (
+    <Segmented<ColorMode>
+      label={t("settings:mode.name")}
+      value={env.settings.appearance.mode}
+      options={(["light", "dark", "system"] as const).map((mode) => ({
+        value: mode,
+        label: t(`theme:mode.${mode}`),
+        icon: icons[mode],
+      }))}
+      onChange={(mode) => env.patch({ appearance: { mode } })}
+    />
+  );
+}
+
+function LanguageControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  return (
+    <Segmented<Language>
+      label={t("settings:language.name")}
+      value={env.settings.language}
+      options={LANGUAGES.map((language) => ({
+        value: language,
+        label: t(`theme:language.${language}`),
+      }))}
+      onChange={(language) => env.patch({ language })}
+    />
+  );
+}
+
+function MenuControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  const icons = {
+    full: <PanelLeftOpen />,
+    icons: <PanelLeft />,
+    hidden: <PanelLeftClose />,
+  };
+  return (
+    <Segmented<MenuMode>
+      label={t("settings:menu.name")}
+      value={env.settings.menu.mode}
+      options={(["full", "icons", "hidden"] as const).map((mode) => ({
+        value: mode,
+        label: t(`settings:menu.${mode}`),
+        icon: icons[mode],
+      }))}
+      onChange={(mode) => env.patch({ menu: { mode } })}
+    />
+  );
+}
+
+function Translated({ k, children }: { k: string; children(label: string): React.ReactNode }) {
+  const { t } = useT();
+  return <>{children(t(k))}</>;
+}
 
 const ITEMS: SettingItem[] = [
   {
-    id: "theme",
-    name: "主题",
-    note: "选一套配色；最后一个是自定义，选中后可以自己调。",
+    id: "mode",
+    name: "settings:mode.name",
+    note: "settings:mode.note",
+    control: (env) => <ModeControl env={env} />,
+  },
+  {
+    id: "palette",
+    name: "settings:palette.name",
+    note: "settings:palette.note",
     block: true,
     control: (env) => (
-      <div className="theme-grid">
-        {[...THEMES, resolveTheme(CUSTOM_ID, env.settings.custom)].map(
-          (theme) => (
-            <ThemeCard
-              key={theme.id}
-              theme={theme}
-              selected={env.settings.theme === theme.id}
-              onPick={() => env.patch({ theme: theme.id })}
-            />
-          ),
-        )}
+      <div className="grid grid-cols-4 gap-2.5">
+        {[...PALETTES.map((p) => p.id), CUSTOM_ID].map((id) => (
+          <PaletteCard
+            key={id}
+            theme={resolveTheme(id, env.scheme, env.settings.custom)}
+            selected={env.settings.appearance.palette === id}
+            onPick={() => env.patch({ appearance: { palette: id } })}
+          />
+        ))}
       </div>
     ),
   },
   {
-    id: "custom-scheme",
-    name: "深色还是浅色",
-    note: "自定义主题：决定文字和分隔线用亮的还是暗的；换了之后窗口底和面板底也换成相配的一套。",
-    visible: isCustom,
-    control: (env) => (
-      <Segmented
-        label="深色还是浅色"
-        value={custom(env).scheme}
-        options={[
-          { value: "dark", icon: "moon", label: "深色" },
-          { value: "light", icon: "sun", label: "浅色" },
-        ]}
-        onChange={(scheme) =>
-          setCustom(env, { scheme, ...CUSTOM_BASES[scheme] })
-        }
-      />
-    ),
-  },
-  {
     id: "custom-accent",
-    name: "强调色",
-    note: "自定义主题：选中、进度和主要动作的颜色。",
+    name: "settings:customAccent.name",
+    note: "settings:customAccent.note",
     visible: isCustom,
     control: (env) => (
-      <ColorField
-        label="强调色"
-        value={custom(env).accent}
-        onChange={(accent) => setCustom(env, { accent })}
-      />
+      <Translated k="settings:customAccent.name">
+        {(label) => (
+          <ColorField
+            label={label}
+            value={env.settings.custom.accent}
+            onChange={(accent) => env.patch({ custom: { accent } })}
+          />
+        )}
+      </Translated>
     ),
   },
   {
     id: "custom-bg",
-    name: "窗口底色",
-    note: "自定义主题：面板之间的缝里透出来的颜色。",
+    name: "settings:customBg.name",
+    note: "settings:customBg.note",
     visible: isCustom,
     control: (env) => (
-      <ColorField
-        label="窗口底色"
-        value={custom(env).bg}
-        onChange={(bg) => setCustom(env, { bg })}
-      />
+      <Translated k="settings:customBg.name">
+        {(label) => <ColorField label={label} value={bases(env).bg} onChange={(v) => setBase(env, "bg", v)} />}
+      </Translated>
     ),
   },
   {
     id: "custom-panel",
-    name: "面板底色",
-    note: "自定义主题：每个面板自己的颜色。",
+    name: "settings:customPanel.name",
+    note: "settings:customPanel.note",
     visible: isCustom,
     control: (env) => (
-      <ColorField
-        label="面板底色"
-        value={custom(env).panel}
-        onChange={(panel) => setCustom(env, { panel })}
-      />
+      <Translated k="settings:customPanel.name">
+        {(label) => <ColorField label={label} value={bases(env).panel} onChange={(v) => setBase(env, "panel", v)} />}
+      </Translated>
     ),
   },
   {
     id: "custom-radius",
-    name: "圆角",
-    note: "自定义主题：面板和组件的角有多圆。",
+    name: "settings:customRadius.name",
+    note: "settings:customRadius.note",
     visible: isCustom,
     control: (env) => (
-      <RangeField
-        label="圆角"
-        value={custom(env).radius}
-        min={RADIUS_RANGE.min}
-        max={RADIUS_RANGE.max}
-        onChange={(radius) => setCustom(env, { radius })}
-      />
+      <Translated k="settings:customRadius.name">
+        {(label) => (
+          <div className="flex w-60 items-center gap-3.5">
+            <Slider
+              aria-label={label}
+              min={RADIUS_RANGE.min}
+              max={RADIUS_RANGE.max}
+              step={1}
+              value={[env.settings.custom.radius]}
+              onValueChange={(v) => env.patch({ custom: { radius: Array.isArray(v) ? v[0] : v } })}
+            />
+            <output className="w-8 text-right font-mono tabular-nums">{env.settings.custom.radius}</output>
+          </div>
+        )}
+      </Translated>
     ),
+  },
+  {
+    id: "language",
+    name: "settings:language.name",
+    note: "settings:language.note",
+    control: (env) => <LanguageControl env={env} />,
   },
   {
     id: "menu",
-    name: "菜单",
-    note: `三档：图标加文字、只有图标、隐藏。窗口左上角的按钮也能轮着切换；图标加文字那一档可以拖宽，最宽占窗口的 20%（至少 ${MENU_WIDTH.min}）。`,
-    control: (env) => (
-      <Segmented<MenuMode>
-        label="菜单"
-        value={env.settings.menu.mode}
-        options={MENU_OPTIONS}
-        onChange={(mode) => env.patch({ menu: { mode } })}
-      />
-    ),
+    name: "settings:menu.name",
+    note: "settings:menu.note",
+    noteParams: { min: MENU_WIDTH.min },
+    control: (env) => <MenuControl env={env} />,
   },
   {
     id: "reset-dock",
-    name: "恢复默认版面",
-    note: "把所有面板摆回刚装好时的样子。",
+    name: "settings:resetDock.name",
+    note: "settings:resetDock.note",
     control: (env) => (
-      <IconButton icon="reset" label="恢复默认版面" onClick={env.resetDock} />
+      <Translated k="settings:resetDock.name">
+        {(label) => (
+          <Button variant="secondary" size="icon" title={label} aria-label={label} onClick={env.resetDock}>
+            <RotateCcw />
+          </Button>
+        )}
+      </Translated>
     ),
   },
 ];
 
 export const LOOK_SECTION: SettingsSection = {
   id: "look",
-  title: "外观",
-  icon: "look",
+  title: "settings:section.look",
+  icon: <Palette />,
   items: ITEMS,
 };

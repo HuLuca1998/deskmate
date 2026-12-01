@@ -1,0 +1,33 @@
+{
+  "version": { "name": "Version", "note": "The version you are running." },
+  "check": {
+    "name": "Check for updates",
+    "note": "Look for a newer release; this also runs once a day.",
+    "action": "Check for updates",
+    "loading": "Loading…",
+    "unconfigured": "No release address: this build was not packaged for release, so there is nowhere to check.",
+    "checking": "Checking…",
+    "lastChecked": "Last checked: {{when}}.",
+    "failed": "Check failed: {{error}}.",
+    "idle": "Releases from {{repo}}, checked daily.",
+    "available": "Version {{version}} is available.",
+    "latest": "You are up to date."
+  },
+  "notes": {
+    "name": "Release notes",
+    "note": "What changed in each version between yours and the latest.",
+    "empty": "(No notes for this version)",
+    "more": "{{count}} older versions not shown."
+  },
+  "apply": {
+    "name": "Update and restart",
+    "note": "Download, replace and restart; the download can pause and resumes after a drop.",
+    "dev": "Development builds only announce updates; install a packaged build to update in one click.",
+    "failed": "Not installed: {{error}}. Try again; downloaded parts will be reused.",
+    "ready": "Download {{version}}, replace this version and restart.",
+    "action": "Update and restart",
+    "pause": "Pause download",
+    "resume": "Resume download",
+    "discard": "Discard this update"
+  }
+}

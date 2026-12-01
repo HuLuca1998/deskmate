@@ -1,67 +1,111 @@
-import { type CSSProperties, useEffect, useState } from "react";
-import type { HomeItem } from "../panels/home/grid.ts";
-import type { WidgetSpec, WidgetView } from "./registry.ts";
+import { Component, type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { useT } from "../i18n/use-t.ts";
+import type { CellSize, HomeItem } from "../panels/home/grid.ts";
+import type { WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
 
 /**
- * 把组件交来的数据画出来。组件只按格子排版：字号、留白都按 44 的基准写在 home.css 里，
- * 用 --w、--h（占几格）来调，缩放由外层统一做。
+ * 一个组件格：把组件交来的数据画出来（adr-004 §8：组件只交数据，界面层来画）。
+ * 只按格子排版：字号、留白按 1×1 = 44 的基准写，用 --w、--h（占几格）调，缩放由首页统一做。
+ * 每一格包一层出错兜底：一个组件出错只坏它自己那一格，不连累别的（docs/rules/13-client.md）。
  */
 
-function useView(spec: WidgetSpec, item: HomeItem): WidgetView {
-  const [view, setView] = useState(() => spec.view(item));
+function useView(spec: WidgetSpec, size: CellSize): WidgetView {
+  const { t, locale } = useT();
+  const ctx: WidgetContext = { locale, t };
+  const [view, setView] = useState(() => spec.view(size, ctx));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ctx 每次渲染都是新的；换语言时 locale 变，已在依赖里
   useEffect(() => {
-    // 内容变了只换文字，不重建这一块：重建会让入场动画重播，看着就是在抖
-    setView(spec.view(item));
-    return spec.subscribe?.(() => setView(spec.view(item)));
-  }, [spec, item]);
+    // 内容变了只换文字，不重建这一格：重建会让入场动画重播，看着就是在抖
+    setView(spec.view(size, ctx));
+    return spec.subscribe?.(() => setView(spec.view(size, ctx)));
+  }, [spec, size, locale]);
   return view;
 }
 
 function Body({ view }: { view: WidgetView }) {
   if (view.shape === "heading") {
     return (
-      <div className="w-heading">
-        <h1>{view.title}</h1>
-        {view.note ? <p>{view.note}</p> : null}
+      <div>
+        <h1 className="m-0 text-[32px] leading-[1.12] font-bold tracking-[-0.028em]">{view.title}</h1>
+        {view.note ? <p className="mt-[7px] mb-0 text-sm text-muted-foreground">{view.note}</p> : null}
       </div>
     );
   }
   return (
-    <div className="w-figure">
-      <b>{view.value}</b>
-      {view.caption ? <small>{view.caption}</small> : null}
+    <div className="flex h-full flex-col justify-end gap-1 in-data-[short]:justify-center">
+      <b className="font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums [font-size:calc(min(var(--w)*11px,var(--h)*19px))]">
+        {view.value}
+      </b>
+      {view.caption ? <small className="text-xs text-muted-foreground">{view.caption}</small> : null}
     </div>
   );
 }
 
-interface TileProps {
-  spec: WidgetSpec;
-  item: HomeItem;
-  /** 入场的先后顺序 */
-  order: number;
+function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
+  const { t } = useT();
+  const view = useView(spec, item);
+  const demo =
+    spec.demo && item.h > 1 ? (
+      <Badge variant="secondary" title={t("common:demoHint")} className="pointer-events-none">
+        {t("common:demo")}
+      </Badge>
+    ) : null;
+  if (view.shape === "heading") {
+    // 问候这种一行大字：不画卡片底，直接坐在格子上，演示标记跟在字后面
+    return (
+      <div className="flex h-full items-end gap-3.5 px-1 pb-2.5">
+        <Body view={view} />
+        <span className="mb-1.5">{demo}</span>
+      </div>
+    );
+  }
+  return (
+    <Card
+      data-short={item.h === 1 ? "" : undefined}
+      className="relative h-full gap-0 rounded-tile border-0 px-3.5 py-3 shadow-tile ring-0 transition-[transform,box-shadow] duration-300 ease-out-soft hover:-translate-y-0.5 hover:shadow-tile-hover"
+    >
+      <Body view={view} />
+      {demo ? <span className="absolute top-2.5 right-2.5">{demo}</span> : null}
+    </Card>
+  );
 }
 
-export function WidgetTile({ spec, item, order }: TileProps) {
-  const view = useView(spec, item);
+/** 出错兜底：组件的 view() 抛错时，只把这一格换成一句「出错了」 */
+class TileBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+export function WidgetTile({ spec, item, order }: { spec: WidgetSpec; item: HomeItem; order: number }) {
+  const { t } = useT();
   const style = {
     gridColumn: `${item.x + 1} / span ${item.w}`,
     gridRow: `${item.y + 1} / span ${item.h}`,
     "--w": item.w,
     "--h": item.h,
-    "--i": order,
+    "--enter-i": order,
   } as CSSProperties;
   return (
-    <section
-      className={`tile shape-${view.shape}${item.h === 1 ? " short" : ""}`}
-      style={style}
-      aria-label={spec.name}
-    >
-      <Body view={view} />
-      {spec.demo && item.h > 1 ? (
-        <span className="tile-demo" title="演示组件，和业务无关">
-          演示
-        </span>
-      ) : null}
+    <section data-enter-tile="" aria-label={t(spec.name)} className={cn("min-w-0")} style={style}>
+      <TileBoundary
+        fallback={
+          <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
+            {t("common:widgetFailed")}
+          </Card>
+        }
+      >
+        <TileView spec={spec} item={item} />
+      </TileBoundary>
     </section>
   );
 }

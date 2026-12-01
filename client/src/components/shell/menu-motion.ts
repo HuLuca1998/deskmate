@@ -1,8 +1,5 @@
 import type { DockviewApi } from "dockview-react";
-import {
-  MENU_WIDTH,
-  type MenuMode,
-} from "../../../../server/src/contract/settings.ts";
+import { MENU_WIDTH, type MenuMode } from "../../../../server/src/contract/settings.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MENU_RAIL, menuMax, menuWidthFor } from "./menu.ts";
@@ -20,11 +17,7 @@ const DURATION = 260;
  * 按比例分给每一栏，窗口一拉宽菜单也跟着变宽。窗口停下来之后调 applyMenuConstraints 放开。
  * 窗口的 resize 事件在 dockview 重排（ResizeObserver）之前到，所以钉在这里来得及。
  */
-export function holdMenuWidth(
-  api: DockviewApi,
-  mode: MenuMode,
-  savedWidth: number,
-): void {
+export function holdMenuWidth(api: DockviewApi, mode: MenuMode, savedWidth: number): void {
   const group = api.getPanel(MENU_PANEL)?.group;
   if (!group || mode === "hidden") return;
   const width = menuWidthFor(mode, savedWidth, window.innerWidth);

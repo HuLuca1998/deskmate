@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  readUpdateState,
-  type UpdateState,
-} from "../../../server/src/contract/update-state.ts";
+import { readUpdateState, type UpdateState } from "../../../server/src/contract/update-state.ts";
 import type { UpdateControls } from "../components/settings/sections.ts";
 
 /**
@@ -23,7 +20,7 @@ export function useUpdate(): UpdateControls {
 
   const api = window.deskmate.update;
   const call = (run: () => Promise<unknown>) => () => {
-    run().then(accept, (err: unknown) => console.error("更新出错", err));
+    run().then(accept, (err: unknown) => console.error("update call failed", err));
   };
   return {
     state,

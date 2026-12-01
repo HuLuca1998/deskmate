@@ -13,6 +13,7 @@ export type Channel =
   | "dock:save"
   | "diag:frames"
   | "ui:command"
+  | "app:info"
   | "update:get"
   | "update:check"
   | "update:apply"
@@ -37,7 +38,16 @@ export interface FrameStats {
   waitMs: number;
 }
 
+/** 这台电脑和这一版 app 的基本情况：左下角的主人菜单用 */
+export interface AppInfo {
+  /** 主人：这台电脑的使用者（macOS 的用户名） */
+  owner: string;
+  version: string;
+}
+
 export interface DeskmateApi {
+  /** 主人是谁、app 是哪一版 */
+  getAppInfo(): Promise<unknown>;
   /** 现在的设置。主进程的为准 */
   getSettings(): Promise<unknown>;
   /** 改设置：交一份改动，拿回主进程检查、合并、存盘之后的整份设置 */

@@ -1,0 +1,13 @@
+{
+  "greeting": {
+    "name": "问候",
+    "description": "按时间打个招呼。演示组件。",
+    "night": "夜深了",
+    "morning": "早上好",
+    "noon": "中午好",
+    "afternoon": "下午好",
+    "evening": "晚上好",
+    "note": "这是正式骨架的演示首页：组件只按格子摆，整页跟着面板等比放大缩小。"
+  },
+  "clock": { "name": "时钟", "description": "现在几点、今天几号。演示组件。" }
+}

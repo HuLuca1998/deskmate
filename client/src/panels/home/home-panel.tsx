@@ -1,13 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
-import {
-  fitScale,
-  HOME_GRID,
-  type HomeItem,
-  pageSize,
-  placeItems,
-} from "./grid.ts";
+import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
 
 interface HomePanelProps {
   registry: WidgetRegistry;
@@ -24,20 +18,14 @@ const PAGE = pageSize(HOME_GRID);
 export function HomePanel({ registry, layout }: HomePanelProps) {
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
-  const items = useMemo(
-    () => placeItems(layout, registry.sizesOf, HOME_GRID),
-    [layout, registry],
-  );
+  const items = useMemo(() => placeItems(layout, registry.sizesOf, HOME_GRID), [layout, registry]);
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const page = pageRef.current;
     if (!pane || !page) return;
     const fit = () => {
-      const scale = fitScale(
-        { width: pane.clientWidth, height: pane.clientHeight },
-        PAGE,
-      );
+      const scale = fitScale({ width: pane.clientWidth, height: pane.clientHeight }, PAGE);
       page.style.transform = `translate(-50%, -50%) scale(${scale})`;
       page.dataset.scale = scale.toFixed(3);
     };
@@ -48,23 +36,29 @@ export function HomePanel({ registry, layout }: HomePanelProps) {
   }, []);
 
   return (
-    <div className="pane pane-home" ref={paneRef}>
+    <div
+      className="relative h-full overflow-hidden bg-background text-foreground [background-image:var(--panel-glow)]"
+      ref={paneRef}
+    >
+      {/* 整页按 44 的格子排好，放在面板正中；缩放写在 transform 上（上面的 fit），只动 transform */}
       <div
-        className="home"
+        className="absolute top-1/2 left-1/2 origin-center will-change-transform"
         ref={pageRef}
-        style={{ width: PAGE.width, height: PAGE.height }}
+        // 位置和缩放都只写在 transform 上（fit 里）：别再加 Tailwind 的 -translate-*，
+        // 它用的是独立的 translate 属性，会和这里的 translate 叠加，整页就跑出面板了
+        style={{ width: PAGE.width, height: PAGE.height, transform: "translate(-50%, -50%)" }}
       >
-        <div className="home-grid">
+        <div
+          className="grid h-full"
+          style={{
+            gridTemplateColumns: `repeat(${HOME_GRID.cols}, ${HOME_GRID.cell}px)`,
+            gridTemplateRows: `repeat(${HOME_GRID.rows}, ${HOME_GRID.cell}px)`,
+            gap: HOME_GRID.gap,
+          }}
+        >
           {items.map((item, order) => {
             const spec = registry.get(item.widget);
-            return spec ? (
-              <WidgetTile
-                key={item.key}
-                spec={spec}
-                item={item}
-                order={order}
-              />
-            ) : null;
+            return spec ? <WidgetTile key={item.key} spec={spec} item={item} order={order} /> : null;
           })}
         </div>
       </div>

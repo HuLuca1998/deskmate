@@ -1,23 +1,15 @@
-import {
-  type DockviewApi,
-  DockviewReact,
-  type DockviewReadyEvent,
-  type IDockviewPanelProps,
-} from "dockview-react";
+import { type DockviewApi, DockviewReact, type DockviewReadyEvent, type IDockviewPanelProps } from "dockview-react";
 import { useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../../../server/src/contract/ipc-checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { PanelTab, RightActions } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
-import {
-  applyMenuConstraints,
-  holdMenuWidth,
-  switchMenu,
-} from "./menu-motion.ts";
+import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel } from "./menu-panel.tsx";
 import { MENU_PANEL, PANEL_IDS } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
+import "./dockview.css";
 
 function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
@@ -29,11 +21,11 @@ const COMPONENTS = { menu: MenuPanel, home: HomeContent };
 /** 刚装好时的版面：菜单在左边通顶，首页占其余 */
 export function defaultDock(api: DockviewApi): void {
   api.clear();
-  api.addPanel({ id: "home", component: "home", title: "首页" });
+  api.addPanel({ id: "home", component: "home", title: "home" });
   api.addPanel({
     id: MENU_PANEL,
     component: MENU_PANEL,
-    title: "菜单",
+    title: "menu",
     position: { referencePanel: "home", direction: "left" },
     initialWidth: 188,
   });
@@ -101,9 +93,7 @@ export function DockShell(props: DockShellProps) {
       let restored = false;
       if (saved) {
         try {
-          api.fromJSON(
-            saved as unknown as Parameters<DockviewApi["fromJSON"]>[0],
-          );
+          api.fromJSON(saved as unknown as Parameters<DockviewApi["fromJSON"]>[0]);
           restored = api.getPanel(MENU_PANEL) !== undefined;
         } catch {
           // 存下来的版面 dockview 读不了：退回默认版面
@@ -116,7 +106,7 @@ export function DockShell(props: DockShellProps) {
         api.addPanel({
           id: "home",
           component: "home",
-          title: "首页",
+          title: "home",
           position: { referencePanel: MENU_PANEL, direction: "right" },
         });
       }
@@ -132,19 +122,14 @@ export function DockShell(props: DockShellProps) {
           });
         }
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(
-          () => window.deskmate.saveDock(api.toJSON()),
-          300,
-        );
+        saveTimer = setTimeout(() => window.deskmate.saveDock(api.toJSON()), 300);
       });
       // 主人拖着分隔缝改了菜单的宽度：松手时记下来，下次回到这一档还是这么宽。
       // 只认手拖的：窗口变窄时菜单被上限（20%）压窄，那不是主人想要的宽度，不记
       let sashDrag = false;
       const host = hostRef.current;
       host?.addEventListener("pointerdown", (event) => {
-        sashDrag =
-          event.target instanceof Element &&
-          event.target.closest(".dv-sash") !== null;
+        sashDrag = event.target instanceof Element && event.target.closest(".dv-sash") !== null;
       });
       window.addEventListener("pointerup", () => {
         if (!sashDrag) return;
@@ -227,7 +212,7 @@ export function DockShell(props: DockShellProps) {
   }, [controls, settle]);
 
   return (
-    <div className="dock" ref={hostRef}>
+    <div data-dock="" className="relative z-[1] h-full" ref={hostRef}>
       <DockviewReact
         components={COMPONENTS}
         defaultTabComponent={PanelTab}

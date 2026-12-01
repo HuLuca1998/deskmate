@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { app, type BrowserWindow } from "electron";
+import { app, type BrowserWindow, nativeTheme } from "electron";
 import type { Channel, UiCommand } from "./contract/ipc.ts";
 import { wireIpc } from "./ipc/settings-ipc.ts";
 import { runShots } from "./selfcheck/shots.ts";
@@ -11,6 +11,7 @@ import { sendUpdateState, wireUpdateIpc } from "./update/ipc.ts";
 import { Updater } from "./update/updater.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
 import {
+  applyColorMode,
   createClientWindow,
   windowBackground,
 } from "./windows/client-window.ts";
@@ -43,7 +44,7 @@ let client: BrowserWindow | undefined;
 let updater: Updater | undefined;
 let quitting = false;
 const dataDir = shotsDir ? undefined : app.getPath("userData");
-const settingsFile = new JsonFile(dataDir, "settings-v1.json");
+const settingsFile = new JsonFile(dataDir, "settings-v2.json");
 const dockFile = new JsonFile(dataDir, "dock-v1.json");
 
 function send(command: UiCommand): void {
@@ -72,7 +73,12 @@ async function start(): Promise<void> {
     settingsFile,
     dockFile,
     windows: () => (client ? [client] : []),
+    appInfo: () => ({
+      owner: os.userInfo().username,
+      version: app.getVersion(),
+    }),
     onSettings: (settings) => {
+      applyColorMode(settings);
       if (client && !client.isDestroyed()) {
         client.setBackgroundColor(windowBackground(settings));
       }
@@ -95,6 +101,14 @@ async function start(): Promise<void> {
     send({ type: "open-settings" });
   });
 
+  // 先定明暗再开窗口：窗口底色要按它取
+  applyColorMode(hub.get());
+  // 系统外观变了（跟随系统时）：窗口底色跟着换
+  nativeTheme.on("updated", () => {
+    if (client && !client.isDestroyed()) {
+      client.setBackgroundColor(windowBackground(hub.get()));
+    }
+  });
   client = createClientWindow(hub.get());
   // 现在只有这一个窗口，关掉它就是退出；有了灵动岛之后改成收回岛上
   client.on("closed", () => {

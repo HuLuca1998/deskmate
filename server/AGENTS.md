@@ -22,7 +22,7 @@
 - preload 在沙箱里，不能 import 自己的文件：频道名写死，类型由 `contract/ipc.ts` 的 `Channel` 管。加频道要改三处：`contract/ipc.ts`、preload、`ipc/`；收的一端在 `contract/ipc-checks.ts` 加检查和测试。
 - 编译产物在仓库根的 `build/server/`；界面在 `build/client/`，窗口按「编好的主进程文件」的相对位置找它们，打进 `.app` 后相对位置不变。
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
-- 存盘文件名带版本号（`settings-v1.json`），改了形状就升版本。
+- 存盘文件名带版本号（`settings-v2.json`），改了形状就升版本。
 - 更新的测试起本地 HTTP 服务、用 `ditto`，只在 macOS 上跑得了。
 
 ## 命令（在仓库根跑）

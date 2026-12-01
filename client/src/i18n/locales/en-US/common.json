@@ -1,0 +1,6 @@
+{
+  "close": "Close",
+  "demo": "Demo",
+  "demoHint": "A demo widget, not tied to any feature",
+  "widgetFailed": "This widget failed"
+}

@@ -33,10 +33,7 @@ export function pageSize(grid: GridSpec): Size {
 /** 整页该放大缩小到多少倍：宽和高哪个先顶到边按哪个算，夹在最小、最大之间 */
 export function fitScale(pane: Size, page: Size, fit = HOME_FIT): number {
   if (page.width <= 0 || page.height <= 0) return 1;
-  const scale = Math.min(
-    (pane.width - fit.margin * 2) / page.width,
-    (pane.height - fit.margin * 2) / page.height,
-  );
+  const scale = Math.min((pane.width - fit.margin * 2) / page.width, (pane.height - fit.margin * 2) / page.height);
   if (!Number.isFinite(scale)) return 1;
   return Math.min(fit.max, Math.max(fit.min, scale));
 }
@@ -57,17 +54,11 @@ export interface HomeItem extends CellSize {
 }
 
 function isCount(value: unknown, min: number, max: number): value is number {
-  return (
-    Number.isInteger(value) &&
-    (value as number) >= min &&
-    (value as number) <= max
-  );
+  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
 function overlaps(a: HomeItem, b: HomeItem): boolean {
-  return (
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-  );
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 /**
@@ -90,10 +81,7 @@ export function placeItems(
     const sizes = sizesOf(widget);
     if (!sizes?.some((s) => s.w === r.w && s.h === r.h)) continue;
     if (!isCount(r.w, 1, grid.cols) || !isCount(r.h, 1, grid.rows)) continue;
-    if (
-      !isCount(r.x, 0, grid.cols - r.w) ||
-      !isCount(r.y, 0, grid.rows - r.h)
-    ) {
+    if (!isCount(r.x, 0, grid.cols - r.w) || !isCount(r.y, 0, grid.rows - r.h)) {
       continue;
     }
     const item: HomeItem = { key, widget, x: r.x, y: r.y, w: r.w, h: r.h };

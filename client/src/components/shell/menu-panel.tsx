@@ -1,8 +1,10 @@
 import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "../icons/icons.tsx";
+import { cn } from "@/lib/utils";
+import { useT } from "../../i18n/use-t.ts";
 import { markGroups } from "./mark-groups.ts";
-import { CONTENT_PANELS, MENU_PANEL, panelMeta } from "./panels.ts";
+import { OwnerMenu } from "./owner-menu.tsx";
+import { CONTENT_PANELS, MENU_PANEL, panelMeta, panelTitleKey } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
@@ -18,7 +20,7 @@ export function openPanel(api: DockviewApi, id: string): void {
   api.addPanel({
     id,
     component: id,
-    title: meta.title,
+    title: id,
     position: anchor
       ? { referencePanel: anchor.id, direction: "within" }
       : { referencePanel: MENU_PANEL, direction: "right" },
@@ -38,17 +40,21 @@ function readState(api: DockviewApi): MenuState {
 }
 
 /**
- * 菜单：一条侧栏，从顶部栏下面开始（product.md 第 46、56 条）。面板列表在上，左下角是设置（第 43 条）。
- * 切换菜单的按钮不在这里，固定在顶部栏最左边（app.tsx），菜单换档时它不挪。
+ * 菜单：一条侧栏，从顶部栏下面开始（product.md 第 46、56 条）。面板列表在上，左下角是主人菜单
+ * （设置、外观、语言都从那里进，用户 2026-12-01 给的参考图）。
+ * 切换菜单的按钮不在这里，固定在顶部栏最左边（top-bar.tsx），菜单换档时它不挪。
+ * 只有图标那一档只露图标；隐藏那一档整组藏起来（menu-motion.ts）。
  */
 export function MenuPanel({ containerApi }: IDockviewPanelProps) {
+  const { t } = useT();
   const shell = useShell();
   const [state, setState] = useState(() => readState(containerApi));
   const ref = useRef<HTMLDivElement>(null);
+  const compact = shell.settings.menu.mode !== "full";
 
   // 菜单的内容是 dockview 建好分组之后才画进去的：画好了再做一次记号，不然第一眼菜单那组还带着标签栏
   useLayoutEffect(() => {
-    const host = ref.current?.closest<HTMLElement>(".dock");
+    const host = ref.current?.closest<HTMLElement>("[data-dock]");
     if (host) markGroups(host);
   }, []);
 
@@ -66,39 +72,53 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   }, [containerApi]);
 
   return (
-    <div className="pane pane-menu" ref={ref}>
-      <nav className="menu-list" aria-label="面板">
+    <div
+      ref={ref}
+      data-menu-pane=""
+      // 从顶部栏下面开始：上面留出顶部栏的高度（44），透出后面那一整条顶部栏
+      className={cn(
+        "mt-11 flex h-[calc(100%-2.75rem)] flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-150",
+        shell.settings.menu.mode === "hidden" && "opacity-0",
+        compact && "items-center",
+      )}
+    >
+      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
         {CONTENT_PANELS.map((p) => {
           const open = state.open.has(p.id);
           const active = state.active === p.id;
+          const title = t(panelTitleKey(p.id));
+          const Icon = p.icon;
           return (
             <button
               key={p.id}
               type="button"
-              className={`menu-item${open ? " open" : ""}${active ? " active" : ""}`}
-              title={p.title}
-              aria-label={p.title}
+              title={title}
+              aria-label={title}
               aria-current={active ? "page" : undefined}
               onClick={() => openPanel(containerApi, p.id)}
+              className={cn(
+                "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                open && "text-sidebar-foreground",
+                active && "bg-sidebar-accent text-sidebar-foreground",
+                compact && "w-11 justify-center px-0",
+              )}
             >
-              <Icon name={p.icon} />
-              <span>{p.title}</span>
-              <i />
+              <Icon className="size-4 shrink-0" />
+              {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
+              {/* 开着的面板后面一个小点 */}
+              <i
+                className={cn(
+                  "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
+                  open && "opacity-100",
+                  compact && "absolute top-[7px] right-[7px] size-1",
+                )}
+              />
             </button>
           );
         })}
       </nav>
-      <div className="menu-foot">
-        <button
-          type="button"
-          className="menu-item"
-          title="设置（⌘,）"
-          aria-label="设置"
-          onClick={shell.openSettings}
-        >
-          <Icon name="settings" />
-          <span>设置</span>
-        </button>
+      <div className={cn("w-full pt-2", compact && "flex justify-center")}>
+        <OwnerMenu compact={compact} />
       </div>
     </div>
   );

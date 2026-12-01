@@ -34,11 +34,7 @@ export class FrameMeter {
 }
 
 /** 一串帧间隔的统计，纯函数，测试直接喂数 */
-export function frameStats(
-  label: string,
-  deltas: readonly number[],
-  waitMs = 0,
-): FrameStats {
+export function frameStats(label: string, deltas: readonly number[], waitMs = 0): FrameStats {
   const sorted = [...deltas].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
   const round = (n: number) => Number(n.toFixed(1));

@@ -15,19 +15,25 @@ export type WidgetView =
   /** 一个醒目的数，比如时间 */
   | { shape: "figure"; value: string; caption?: string };
 
+/** 界面层交给组件的：当前语言，和翻译用的函数 */
+export interface WidgetContext {
+  locale: string;
+  t(key: string, params?: Record<string, unknown>): string;
+}
+
 export interface WidgetSpec {
   /** 全局唯一，比如 "demo.clock"；以后插件的组件带插件的前缀 */
   id: string;
-  /** 组件库里显示的名字 */
+  /** 组件库里显示的名字：词条的键（widgets:<名>.name），界面层翻译 */
   name: string;
-  /** 写给 AI 看：显示什么、什么情况下值得放到前面（adr-004 §11） */
+  /** 写给 AI 看：显示什么、什么情况下值得放到前面（adr-004 §11）。词条的键 */
   description: string;
   /** 支持占几格，至少一种 */
   sizes: readonly CellSize[];
   /** 演示用的组件，界面上会标出来 */
   demo?: boolean;
-  /** 在这个尺寸下现在该显示什么 */
-  view(size: CellSize): WidgetView;
+  /** 在这个尺寸下现在该显示什么。文字用 ctx.t 翻好再交（docs/rules/14-i18n.md） */
+  view(size: CellSize, ctx: WidgetContext): WidgetView;
   /** 内容变了就调 notify，界面层重新来取；返回停止的函数 */
   subscribe?(notify: () => void): () => void;
 }
@@ -47,18 +53,13 @@ export class WidgetRegistry {
    * 直接抛错让它在启动时就暴露出来。
    */
   register(spec: WidgetSpec): () => void {
-    if (!ID.test(spec.id)) throw new Error(`组件编号不合规矩：${spec.id}`);
-    if (this.specs.has(spec.id)) throw new Error(`组件编号重复：${spec.id}`);
-    if (spec.sizes.length === 0) throw new Error(`组件没有尺寸：${spec.id}`);
+    if (!ID.test(spec.id)) throw new Error(`widget id is malformed: ${spec.id}`);
+    if (this.specs.has(spec.id)) throw new Error(`widget id is duplicated: ${spec.id}`);
+    if (spec.sizes.length === 0) throw new Error(`widget has no size: ${spec.id}`);
     for (const { w, h } of spec.sizes) {
       const fits =
-        Number.isInteger(w) &&
-        Number.isInteger(h) &&
-        w >= 1 &&
-        h >= 1 &&
-        w <= this.grid.cols &&
-        h <= this.grid.rows;
-      if (!fits) throw new Error(`组件尺寸放不进首页：${spec.id} ${w}×${h}`);
+        Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= this.grid.cols && h <= this.grid.rows;
+      if (!fits) throw new Error(`widget size does not fit the grid: ${spec.id} ${w}x${h}`);
     }
     this.specs.set(spec.id, spec);
     return () => {
@@ -74,6 +75,5 @@ export class WidgetRegistry {
     return [...this.specs.values()];
   }
 
-  sizesOf = (id: string): readonly CellSize[] | undefined =>
-    this.specs.get(id)?.sizes;
+  sizesOf = (id: string): readonly CellSize[] | undefined => this.specs.get(id)?.sizes;
 }

@@ -1,0 +1,17 @@
+{
+  "toggleMenu": "切换菜单：图标加文字、只有图标、隐藏",
+  "panels": "面板",
+  "panel": { "home": "首页", "menu": "菜单" },
+  "closePanel": "关闭{{name}}",
+  "owner": {
+    "menu": "主人菜单",
+    "settings": "设置",
+    "appearance": "外观",
+    "language": "语言",
+    "about": "关于与更新",
+    "connected": "已连接",
+    "disconnected": "没连上",
+    "mode": "明暗",
+    "palette": "主题方案"
+  }
+}

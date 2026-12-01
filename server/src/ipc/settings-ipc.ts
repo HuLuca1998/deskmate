@@ -16,6 +16,8 @@ export interface IpcDeps {
   settingsFile: JsonFile;
   dockFile: JsonFile;
   windows(): BrowserWindow[];
+  /** 主人和版本（app:info） */
+  appInfo(): { owner: string; version: string };
   /** 设置变了之后主进程自己要做的事（比如换窗口底色） */
   onSettings(settings: Settings): void;
 }
@@ -53,6 +55,7 @@ export function wireIpc(deps: IpcDeps): SettingsHub {
     return settings;
   };
 
+  handle("app:info", () => deps.appInfo());
   handle("settings:get", () => settings);
   handle("settings:patch", (raw) => patch(raw));
   handle("dock:get", () => readSavedDock(deps.dockFile.read()));

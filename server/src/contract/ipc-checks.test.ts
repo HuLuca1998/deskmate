@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DOCK_MAX_BYTES,
+  readAppInfo,
   readFrameStats,
   readSavedDock,
   readUiCommand,
@@ -58,4 +59,18 @@ test("存下来的版面：大得离谱的不收", () => {
     panels: { home: {} },
   };
   assert.equal(readSavedDock(huge, ["home"]), null);
+});
+
+test("主人和版本：两项都是字符串才收", () => {
+  assert.deepEqual(readAppInfo({ owner: "luca", version: "0.1.0" }), {
+    owner: "luca",
+    version: "0.1.0",
+  });
+  assert.equal(readAppInfo({ owner: "", version: "0.1.0" }), undefined);
+  assert.equal(readAppInfo({ owner: "luca" }), undefined);
+  assert.equal(
+    readAppInfo({ owner: "x".repeat(300), version: "1" }),
+    undefined,
+  );
+  assert.equal(readAppInfo(null), undefined);
 });

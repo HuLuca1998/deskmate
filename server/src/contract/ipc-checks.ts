@@ -1,4 +1,4 @@
-import type { FrameStats, UiCommand } from "./ipc.ts";
+import type { AppInfo, FrameStats, UiCommand } from "./ipc.ts";
 
 /**
  * 跨进程收到的东西逐项检查（docs/rules/05-electron.md §3）：类型、范围、认不认识，
@@ -86,4 +86,15 @@ export function readSavedDock(
     return null;
   }
   return r;
+}
+
+/** 主进程给的主人和版本：两项都是不太长的字符串才收 */
+export function readAppInfo(raw: unknown): AppInfo | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const ok = (v: unknown): v is string =>
+    typeof v === "string" && v.length > 0 && v.length <= 200;
+  return ok(r.owner) && ok(r.version)
+    ? { owner: r.owner, version: r.version }
+    : undefined;
 }

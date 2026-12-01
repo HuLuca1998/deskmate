@@ -1,0 +1,17 @@
+{
+  "toggleMenu": "Toggle menu: icons with labels, icons only, hidden",
+  "panels": "Panels",
+  "panel": { "home": "Home", "menu": "Menu" },
+  "closePanel": "Close {{name}}",
+  "owner": {
+    "menu": "Owner menu",
+    "settings": "Settings",
+    "appearance": "Appearance",
+    "language": "Language",
+    "about": "About & updates",
+    "connected": "Connected",
+    "disconnected": "Not connected",
+    "mode": "Mode",
+    "palette": "Theme"
+  }
+}

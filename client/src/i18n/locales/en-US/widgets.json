@@ -1,0 +1,16 @@
+{
+  "greeting": {
+    "name": "Greeting",
+    "description": "Says hello by the time of day. A demo widget.",
+    "night": "It's late",
+    "morning": "Good morning",
+    "noon": "Good noon",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "note": "This is the skeleton's demo home: widgets sit on a grid, and the whole page scales with the panel."
+  },
+  "clock": {
+    "name": "Clock",
+    "description": "The time and today's date. A demo widget."
+  }
+}

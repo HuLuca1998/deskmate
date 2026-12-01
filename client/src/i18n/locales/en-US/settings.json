@@ -1,0 +1,45 @@
+{
+  "title": "Settings",
+  "search": "Search all settings",
+  "empty": "No matching settings.",
+  "section": { "look": "Appearance", "about": "About & updates" },
+  "mode": {
+    "name": "Mode",
+    "note": "Light, dark, or follow macOS appearance automatically."
+  },
+  "palette": {
+    "name": "Theme",
+    "note": "Pick a palette; each has a light and a dark variant. The last one is custom and can be tuned."
+  },
+  "language": {
+    "name": "Language",
+    "note": "The interface language; Match system follows macOS."
+  },
+  "customAccent": {
+    "name": "Accent color",
+    "note": "Custom: selection, progress and primary actions."
+  },
+  "customBg": {
+    "name": "Window color",
+    "note": "Custom: the color showing between panels, for the current mode."
+  },
+  "customPanel": {
+    "name": "Panel color",
+    "note": "Custom: each panel's own color, for the current mode."
+  },
+  "customRadius": {
+    "name": "Corner radius",
+    "note": "Custom: how round panels and widgets are."
+  },
+  "menu": {
+    "name": "Menu",
+    "note": "Three modes: icons with labels, icons only, hidden. The top-left button cycles them; the widest mode can be dragged up to 20% of the window (at least {{min}}).",
+    "full": "Icons with labels",
+    "icons": "Icons only",
+    "hidden": "Hidden"
+  },
+  "resetDock": {
+    "name": "Reset layout",
+    "note": "Put every panel back where it was on first install."
+  }
+}

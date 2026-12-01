@@ -1,0 +1,14 @@
+{
+  "mode": { "light": "浅色", "dark": "深色", "system": "跟随系统" },
+  "palette": {
+    "graphite": "石墨",
+    "mist": "晨雾",
+    "forest": "松林",
+    "aurora": "极光",
+    "vscode": "VS Code 风格",
+    "goland": "GoLand 风格",
+    "discord": "Discord 风格",
+    "custom": "自定义"
+  },
+  "language": { "zh-CN": "简体中文", "en-US": "English", "system": "跟随系统" }
+}

@@ -14,8 +14,14 @@ import type { SettingsHub } from "../ipc/settings-ipc.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** 一深一浅两个主题，加上圆角最小、最大的两个，看圆角阶梯 */
-const THEMES = ["midnight", "paper", "vscode", "forest"];
+/** 方案 × 明暗：一深一浅，加上圆角最小、最大的两个，看圆角阶梯 */
+const LOOKS = [
+  ["graphite", "dark"],
+  ["graphite", "light"],
+  ["vscode", "dark"],
+  ["forest", "light"],
+] as const;
+const DARK = { appearance: { palette: "graphite", mode: "dark" } };
 const MENU_MODES: MenuMode[] = ["icons", "hidden", "full"];
 
 export async function runShots(
@@ -25,6 +31,12 @@ export async function runShots(
   dir: string,
 ): Promise<void> {
   fs.mkdirSync(dir, { recursive: true });
+  // 页面里的警告和报错也打到终端上（PAGE 开头），自查时页面出错一眼能看到
+  win.webContents.on("console-message", (event) => {
+    if (event.level === "warning" || event.level === "error") {
+      console.log(`PAGE ${event.level} ${event.message.slice(0, 400)}`);
+    }
+  });
   await new Promise<void>((resolve) => win.once("ready-to-show", resolve));
   win.setSize(1240, 800);
   win.center();
@@ -38,15 +50,16 @@ export async function runShots(
     console.log(`SHOT ${file}`);
   };
 
-  for (const theme of THEMES) {
-    hub.patch({ theme });
+  for (const [palette, mode] of LOOKS) {
+    const theme = `${palette}-${mode}`;
+    hub.patch({ appearance: { palette, mode } });
     await wait(700);
     await shot(`home-${theme}`);
   }
 
   // 先只量帧：三档轮三圈，中间不截图（截屏本身会造成长帧）。
   // 换主题会重播入场动画，等它播完（约 1.5 秒）再开始，免得两段动画叠在一起量
-  hub.patch({ theme: "midnight" });
+  hub.patch(DARK);
   await wait(2000);
   for (let round = 0; round < 3; round++) {
     for (const mode of MENU_MODES) {
@@ -62,8 +75,9 @@ export async function runShots(
     await shot(`menu-${mode}`);
   }
 
-  for (const theme of ["midnight", "paper"]) {
-    hub.patch({ theme });
+  for (const mode of ["dark", "light"] as const) {
+    const theme = `graphite-${mode}`;
+    hub.patch({ appearance: { palette: "graphite", mode } });
     send({ type: "open-settings", tab: "look" });
     await wait(800);
     await shot(`settings-look-${theme}`);
@@ -78,13 +92,8 @@ export async function runShots(
   await wait(400);
 
   hub.patch({
-    theme: "custom",
-    custom: {
-      scheme: "light",
-      bg: "#e9e8e3",
-      panel: "#f6f5f2",
-      accent: "#0a84ff",
-    },
+    appearance: { palette: "custom", mode: "light" },
+    custom: { accent: "#0a84ff" },
   });
   send({ type: "open-settings", tab: "look" });
   await wait(800);
@@ -92,7 +101,7 @@ export async function runShots(
   send({ type: "close-settings" });
   await wait(400);
 
-  hub.patch({ theme: "midnight" });
+  hub.patch(DARK);
   for (const [label, width, height] of [
     ["narrow", 760, 520],
     ["wide", 1800, 1080],

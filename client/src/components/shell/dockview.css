@@ -1,49 +1,23 @@
 /*
- * dockview 的皮肤：把它自带的 --dv-* 变量接到主题的 --h-* 上，并照用户给的参考图改版式
- * （docs/rules/06-ui.md §4）。dockview 自带样式特异性高、加载晚，覆盖要加 !important，
- * 改完用计算样式确认一次。
+ * dockview 的皮肤：把它自带的 --dv-* 变量接到主题变量（shadcn 那一套）上，并照用户给的参考图改版式
+ * （docs/rules/06-ui.md §4）。dockview 自带样式特异性高、加载晚，覆盖要加 !important，改完用计算样式确认一次。
+ * 这是 index.css 之外唯一一份全局样式（adr-007）：dockview 的元素不是我们画的，只能用 CSS 覆盖。
+ * 我们自己的元素（标签、按钮、菜单）样式写在组件的 className 上，这里只放结构性的切换。
  */
 
-.dock {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-}
-
-/* 顶部栏的底：一整条，在版面后面。空白处能拖着挪窗口；标签、按钮在上面，不受影响 */
-.topbar-bg {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: var(--bar-h);
-  background: var(--h-panel);
-  box-shadow: inset 0 -1px 0 var(--h-line);
-  -webkit-app-region: drag;
-}
-
-/* 顶部栏最左边的固定按钮：紧挨着红绿灯，菜单换哪一档都不挪（第 56 条） */
-.topbar-fixed {
-  position: absolute;
-  top: calc((var(--bar-h) - 28px) / 2);
-  left: var(--lights);
-  z-index: 3;
-  -webkit-app-region: no-drag;
-}
-
 .dockview-theme-deskmate {
-  --dv-group-view-background-color: var(--h-panel);
+  --dv-group-view-background-color: var(--background);
   --dv-tabs-and-actions-container-background-color: transparent;
-  --dv-tabs-and-actions-container-height: var(--bar-h);
+  --dv-tabs-and-actions-container-height: 44px;
   --dv-tabs-and-actions-container-font-size: 12px;
   --dv-activegroup-visiblepanel-tab-background-color: transparent;
-  --dv-activegroup-visiblepanel-tab-color: var(--h-text);
+  --dv-activegroup-visiblepanel-tab-color: var(--foreground);
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-  --dv-activegroup-hiddenpanel-tab-color: var(--h-muted);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted-foreground);
   --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
-  --dv-inactivegroup-visiblepanel-tab-color: var(--h-text);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--foreground);
   --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--h-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
   --dv-tab-divider-color: transparent;
   --dv-separator-border: transparent;
   --dv-paneview-header-border-color: transparent;
@@ -51,15 +25,11 @@
   --dv-tab-margin-block: 0;
   --dv-tab-margin-inline: 0;
   --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--h-accent);
-  --dv-drag-over-background-color: color-mix(
-    in srgb,
-    var(--h-accent) 20%,
-    transparent
-  );
-  --dv-drag-over-border-color: var(--h-accent);
-  --dv-icon-hover-background-color: var(--h-sub);
-  --dv-floating-box-shadow: var(--h-dialog-shadow);
+  --dv-active-sash-color: var(--primary);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  --dv-drag-over-border-color: var(--primary);
+  --dv-icon-hover-background-color: var(--secondary);
+  --dv-floating-box-shadow: var(--shadow-dialog);
 }
 
 /* 根上不铺底色：底色归各个分组自己，分组之间的缝透出窗口的底 */
@@ -81,7 +51,7 @@
   padding: 0 8px;
   border: 0 !important;
   /* 标签栏和内容之间一条很淡的线 */
-  box-shadow: inset 0 -1px 0 var(--h-line);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 
 /* 贴着窗口上沿的那一排标签栏兼做标题栏：空白处可以拖着挪窗口。
@@ -92,8 +62,8 @@
 
 .dv-tab,
 .dv-tabs-and-actions-container button,
-.app.modal .dv-tabs-and-actions-container,
-.app.modal .topbar-bg {
+[data-modal] .dv-tabs-and-actions-container,
+[data-modal] .dm-topbar {
   -webkit-app-region: no-drag !important;
 }
 
@@ -104,15 +74,11 @@
 }
 
 .dockview-theme-deskmate .dv-content-container,
-.dockview-theme-deskmate
-  .dv-groupview:not([data-top])
-  .dv-tabs-and-actions-container {
-  background: var(--h-panel);
+.dockview-theme-deskmate .dv-groupview:not([data-top]) .dv-tabs-and-actions-container {
+  background: var(--background);
 }
 
-.dockview-theme-deskmate
-  .dv-groupview[data-top]
-  .dv-tabs-and-actions-container {
+.dockview-theme-deskmate .dv-groupview[data-top] .dv-tabs-and-actions-container {
   box-shadow: none;
 }
 
@@ -134,7 +100,7 @@
 .dockview-theme-deskmate .dv-tab {
   margin: 7px 2px !important;
   padding: 0 !important;
-  border-radius: var(--h-r-sm) !important;
+  border-radius: calc(var(--radius) * 0.6) !important;
   background: transparent !important;
   transition:
     color 0.16s ease,
@@ -142,12 +108,12 @@
 }
 
 .dockview-theme-deskmate .dv-tab:hover {
-  color: var(--h-text);
+  color: var(--foreground);
 }
 
 .dockview-theme-deskmate .dv-tab.dv-active-tab {
-  background: var(--h-sub) !important;
-  box-shadow: inset 0 0 0 1px var(--h-line);
+  background: var(--secondary) !important;
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
@@ -156,120 +122,29 @@
 }
 
 .dockview-theme-deskmate .dv-sash:hover {
-  background-color: color-mix(in srgb, var(--h-accent) 55%, transparent);
+  background-color: color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 /* 标签栏右端的按钮位：只有一个面板的组显示「关闭」 */
-.hact {
-  display: flex;
-  align-items: center;
-  height: 100%;
-  padding-right: 2px;
-}
-
-.hact-close {
+.dm-actions-close {
   display: none !important;
 }
 
-.dv-tabs-and-actions-container:has(.dv-tab:only-child) .hact-close {
+.dv-tabs-and-actions-container:has(.dv-tab:only-child) .dm-actions-close {
   display: grid !important;
 }
 
-.hact-close svg {
-  width: 13px;
-  height: 13px;
-}
-
 /* 组里只有一个面板时，页签上的叉收起来，关闭由标签栏右端的按钮接手 */
-.dv-tab:only-child .dtab-close {
+.dv-tab:only-child .dm-tab-close {
   display: none;
 }
 
-.dv-tab:only-child .dtab {
+.dv-tab:only-child .dm-tab {
   padding-right: 11px;
 }
 
-.hact-btn {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--h-r-sm);
-  color: var(--h-muted);
-  background: transparent;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    transform 0.16s var(--h-ease);
-}
-
-.hact-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.hact-btn:hover {
-  color: var(--h-text);
-  background: var(--h-sub);
-}
-
-.hact-btn:active {
-  transform: scale(0.9);
-}
-
-/* 标签：图标、名字、关闭的叉 */
-.dtab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 100%;
-  padding: 0 8px 0 11px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.dtab svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  opacity: 0.8;
-}
-
-.dtab-close {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--h-r-sm);
-  color: inherit;
-  background: transparent;
-  transition:
-    opacity 0.14s ease,
-    background-color 0.14s ease;
-}
-
-.dtab-close svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2.15;
-}
-
-.dtab-close {
-  opacity: 0.32;
-}
-
-.dv-tab:hover .dtab-close,
-.dv-active-tab .dtab-close {
+.dv-active-tab .dm-tab-close {
   opacity: 0.65;
-}
-
-.dtab-close:hover {
-  background: var(--h-sub-hover);
-  opacity: 1 !important;
 }
 
 /* 组里只有一个面板时，那一格是标题、不是页签：不画页签的圆角小块，字用正文色 */
@@ -277,10 +152,10 @@
 .dockview-theme-deskmate .dv-tab:only-child.dv-active-tab {
   background: transparent !important;
   box-shadow: none;
-  color: var(--h-text);
+  color: var(--foreground);
 }
 
-.dv-tab:only-child .dtab {
+.dv-tab:only-child .dm-tab {
   padding-left: 4px;
   font-weight: 600;
 }
@@ -291,9 +166,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hact-btn,
-  .dtab-close,
+  .dm-actions .dm-btn,
+  .dm-tab-close,
   .dockview-theme-deskmate .dv-tab {
     transition: none;
   }
+}
+
+/* 顶部栏：空白处能拖着挪窗口；最左边的固定按钮不拖（top-bar.tsx） */
+.dm-topbar {
+  -webkit-app-region: drag;
+}
+
+.dm-topbar-fixed {
+  -webkit-app-region: no-drag;
 }

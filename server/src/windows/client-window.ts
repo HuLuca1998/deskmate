@@ -1,5 +1,5 @@
 import path from "node:path";
-import { BrowserWindow, screen } from "electron";
+import { BrowserWindow, nativeTheme, screen } from "electron";
 import type { Settings } from "../contract/settings.ts";
 import { resolveTheme } from "../contract/theme/themes.ts";
 
@@ -14,7 +14,9 @@ const MIN_SIZE = { width: 760, height: 520 };
 
 /** 窗口底色。页面画出来之前看到的是它，所以设成当前主题的窗口底，免得闪一下白 */
 export function windowBackground(settings: Settings): string {
-  return resolveTheme(settings.theme, settings.custom).bg;
+  // 明暗交给系统的 nativeTheme（applyColorMode）；它说现在是深是浅，就取那一套
+  const scheme = nativeTheme.shouldUseDarkColors ? "dark" : "light";
+  return resolveTheme(settings.appearance.palette, scheme, settings.custom).bg;
 }
 
 export function createClientWindow(settings: Settings): BrowserWindow {
@@ -46,4 +48,12 @@ export function createClientWindow(settings: Settings): BrowserWindow {
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   void win.loadFile(path.join(here, "../../client/index.html"));
   return win;
+}
+
+/**
+ * 明暗：浅色 / 深色 / 跟随系统，直接交给 nativeTheme.themeSource。这样红绿灯、滚动条、
+ * 页面里的 prefers-color-scheme 都跟着一起变，「跟随系统」也不用自己盯着系统的设置。
+ */
+export function applyColorMode(settings: Settings): void {
+  nativeTheme.themeSource = settings.appearance.mode;
 }

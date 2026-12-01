@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  fitScale,
-  HOME_GRID,
-  type HomeItem,
-  pageSize,
-  placeItems,
-} from "./grid.ts";
+import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
 
 const page = pageSize(HOME_GRID);
 
