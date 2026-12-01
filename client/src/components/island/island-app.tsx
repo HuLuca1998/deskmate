@@ -105,12 +105,16 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const style = {
     "--island-card": `color-mix(in srgb, var(--card) ${Math.round(island.opacity * 100)}%, transparent)`,
   } as CSSProperties;
+  // 过渡写在行内（每块的先后不一样），Tailwind 的 motion-reduce 类压不过行内：减少动态效果时这里直接给 none
+  const still = reducedMotion();
   const fade = (delay: number): CSSProperties => ({
     opacity: open ? 1 : 0,
-    transform: open ? "none" : "translateY(-8px) scale(0.96)",
-    transition: open
-      ? `opacity 0.24s var(--ease-out-soft) ${delay}ms, transform 0.34s var(--ease-pop) ${delay}ms`
-      : "opacity 0.14s ease-out, transform 0.2s var(--ease-out-soft)",
+    transform: open || still ? "none" : "translateY(-8px) scale(0.96)",
+    transition: still
+      ? "none"
+      : open
+        ? `opacity var(--dur-2) var(--ease-out-soft) ${delay}ms, transform var(--dur-4) var(--ease-pop) ${delay}ms`
+        : "opacity calc(var(--dur-2) * 0.6) ease-in, transform calc(var(--dur-3) * 0.6) ease-in",
   });
   return (
     <div className="fixed inset-0 text-foreground" data-open={open ? "" : undefined} style={style}>
@@ -132,7 +136,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       <IslandHead layout={layout} open={open} />
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         style={{
           left: panel.x + panel.width - rb - 28,
           top: Math.max(0, (h - 28) / 2),

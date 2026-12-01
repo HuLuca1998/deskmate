@@ -181,8 +181,12 @@ export async function runEditCheck(
   services.ui.setEditing(false);
   await wait(600);
   await shot("edit-done");
+  // 组件库窗口退出编辑时是藏起来（下次进编辑不用现建），看它还露不露着
   const libAfter = BW.getAllWindows().some(
-    (w) => !w.isDestroyed() && w.webContents.getURL().includes("view=library"),
+    (w) =>
+      !w.isDestroyed() &&
+      w.isVisible() &&
+      w.webContents.getURL().includes("view=library"),
   );
   console.log(
     `EDIT exit editing: editing=${services.ui.getEditing().editing}, library window open=${libAfter}`,

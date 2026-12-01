@@ -40,10 +40,15 @@ interface MenuState {
   active: string | undefined;
 }
 
-function readState(api: DockviewApi): MenuState {
+/**
+ * 当前项：亮着的那个面板。菜单自己也是一个面板——点了左下角的主人菜单、关掉设置后，亮着的会变成菜单本身，
+ * 这时沿用上一个内容面板，不然菜单里一项都不亮（审查实测：两项的 aria-current 都是 null）
+ */
+function readState(api: DockviewApi, previous?: string): MenuState {
+  const id = api.activePanel?.id;
   return {
     open: new Set(api.panels.map((p) => p.id)),
-    active: api.activePanel?.id,
+    active: id === MENU_PANEL ? previous : id,
   };
 }
 
@@ -69,7 +74,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   }, []);
 
   useEffect(() => {
-    const refresh = () => setState(readState(containerApi));
+    const refresh = () => setState((now) => readState(containerApi, now.active));
     // 只在面板开关、切换时刷新；版面尺寸变化（拖分隔缝、菜单换档的每一帧）不用重画菜单
     const subs = [
       containerApi.onDidAddPanel(refresh),

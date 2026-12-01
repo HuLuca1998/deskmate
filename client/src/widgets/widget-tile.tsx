@@ -1,4 +1,3 @@
-import { Minus } from "lucide-react";
 import { Component, type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -7,6 +6,7 @@ import { useT } from "../i18n/use-t.ts";
 import type { CellSize, HomeItem } from "../panels/home/grid.ts";
 import { PluginPageTile } from "../plugins/plugin-page-tile.tsx";
 import type { WidgetAction, WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
+import { RemoveBadge } from "./remove-badge.tsx";
 import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
 import { LyricsView } from "./views/lyrics-view.tsx";
 import { MediaView } from "./views/media-view.tsx";
@@ -118,7 +118,8 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
   return (
     <Card
       data-short={item.h === 1 ? "" : undefined}
-      className="relative h-full gap-0 rounded-tile border-0 px-3.5 py-3 shadow-tile ring-0 transition-[transform,box-shadow] duration-300 ease-out-soft hover:-translate-y-0.5 hover:shadow-tile-hover"
+      // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
+      className="relative h-full gap-0 rounded-tile border-0 px-3.5 py-3 shadow-tile ring-0 transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100"
     >
       <Body view={view} />
       {demo ? <span className="absolute top-2.5 right-2.5">{demo}</span> : null}
@@ -144,6 +145,8 @@ export interface TileEdit {
   onRemove(): void;
   onGrab(event: React.PointerEvent<HTMLElement>): void;
   lifted: boolean;
+  /** 正在退出编辑：减号淡出、组件松开收紧，播完再卸载 */
+  leaving?: boolean;
 }
 
 export function WidgetTile({
@@ -177,13 +180,15 @@ export function WidgetTile({
       // 收紧用独立的 scale 属性，松手滑落的 transform 动画可以叠在上面
       className={cn(
         "relative min-w-0 transition-[scale,opacity] duration-200 ease-out-soft",
-        edit && "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",
+        edit &&
+          !edit.leaving &&
+          "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",
         edit?.lifted && "scale-[0.94] opacity-[0.22]",
       )}
       style={style}
       onPointerDown={edit?.onGrab}
     >
-      <div className={cn("h-full", edit && "pointer-events-none")}>
+      <div className={cn("h-full", edit && !edit.leaving && "pointer-events-none")}>
         <TileBoundary
           fallback={
             <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
@@ -195,16 +200,7 @@ export function WidgetTile({
         </TileBoundary>
       </div>
       {edit && !edit.lifted ? (
-        <button
-          type="button"
-          className="absolute -top-1.5 -left-1.5 z-10 grid size-[22px] animate-[dm-pop-in_0.22s_var(--ease-pop)_backwards] place-items-center rounded-full bg-foreground text-background shadow-[0_2px_6px_rgb(0_0_0/0.32)] transition-transform duration-150 hover:scale-[1.16] active:scale-[0.88] motion-reduce:animate-none"
-          title={t("shell:home.remove", { name })}
-          aria-label={t("shell:home.remove", { name })}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={edit.onRemove}
-        >
-          <Minus className="size-[11px]" strokeWidth={2.6} />
-        </button>
+        <RemoveBadge label={t("shell:home.remove", { name })} leaving={edit.leaving} onRemove={edit.onRemove} />
       ) : null}
     </section>
   );

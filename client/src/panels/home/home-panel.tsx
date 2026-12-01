@@ -1,9 +1,11 @@
 import { Check, SquarePen } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { FrameMeter } from "../../lib/frames.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MissingTile } from "../../widgets/missing-tile.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
@@ -28,6 +30,8 @@ interface HomePanelProps {
 }
 
 const PAGE = pageSize(HOME_GRID);
+/** 退出编辑的那段淡出播多久（--dur-2 × 0.6 = 120ms，多给一点余量再卸载） */
+const LEAVE_MS = 140;
 
 /**
  * 首页：客户端打开后的第一屏（product.md 第 34 条）。整页是一张 21×13 的方格，
@@ -45,6 +49,40 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   const missing = useMemo(() => placeMissing(layout, items, HOME_GRID), [layout, items]);
   const visible = useMemo(() => [...items, ...missing], [items, missing]);
   const editing = edit?.editing ?? false;
+  // 退出编辑时虚线框、减号先播一段淡出缩小（退场 = 进场 × 0.6），播完再卸载（docs/rules/08-motion.md §3）
+  const [leaving, setLeaving] = useState(false);
+  const wasEditing = useRef(editing);
+  useEffect(() => {
+    const was = wasEditing.current;
+    wasEditing.current = editing;
+    if (!was || editing || reducedMotion()) {
+      setLeaving(false);
+      return;
+    }
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [editing]);
+  const chrome = editing || leaving;
+  // 进出编辑时量帧（docs/rules/08-motion.md §2）：第一次进编辑曾经卡到 146ms（现建组件库窗口）
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    if (reducedMotion()) return;
+    const start = performance.now();
+    const meter = new FrameMeter(editing ? "home-edit-enter" : "home-edit-leave", start);
+    let raf = 0;
+    const loop = (now: number) => {
+      meter.tick(now);
+      if (now - start < 400) raf = requestAnimationFrame(loop);
+      else reportFrames(meter.finish());
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [editing]);
 
   /** 改完的可见项 + 认不出、没画的那些原样留着 */
   const save = (next: readonly HomeItem[]) => {
@@ -57,7 +95,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
     items: visible,
     onMove: (key, to) => save(moveItem(visible, key, to)),
   });
-  const slots = useMemo(() => (editing ? emptyCells(visible, HOME_GRID) : []), [editing, visible]);
+  const slots = useMemo(() => (chrome ? emptyCells(visible, HOME_GRID) : []), [chrome, visible]);
   // 从组件库拖过来的：开始时报一下首页现在的倍数（影子到首页上按它画），松手放得下就加进来
   const drop = useExternalDrop({
     place: "home",
@@ -134,7 +172,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
             gap: HOME_GRID.gap,
           }}
         >
-          {editing ? <Slots cells={slots} /> : null}
+          {chrome ? <Slots cells={slots} leaving={leaving} /> : null}
           {items.map((item, order) => {
             const spec = registry.get(item.widget);
             if (!spec) return null;
@@ -151,13 +189,20 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
                         onGrab: (event) => drag.grab(event, item),
                         lifted: drag.dragging?.key === item.key,
                       }
-                    : undefined
+                    : leaving
+                      ? { onRemove: () => {}, onGrab: () => {}, lifted: false, leaving: true }
+                      : undefined
                 }
               />
             );
           })}
           {missing.map((item) => (
-            <MissingTile key={item.key} item={item} onRemove={editing ? () => remove(item.key) : undefined} />
+            <MissingTile
+              key={item.key}
+              item={item}
+              leaving={leaving}
+              onRemove={chrome ? () => remove(item.key) : undefined}
+            />
           ))}
         </div>
         {drop.incoming ? <DropFrame item={drop.incoming} grid={HOME_GRID} frameRef={drop.frameRef} /> : null}

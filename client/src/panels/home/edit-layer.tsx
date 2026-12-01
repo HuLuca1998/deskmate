@@ -4,15 +4,15 @@ import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import type { Cell } from "./edit-grid.ts";
 import type { GridSpec, HomeItem } from "./grid.ts";
 
-/** 编辑时空着的格子：虚线框、中间一个小点，淡入（product.md 第 48、51 条） */
-export function Slots({ cells }: { cells: readonly Cell[] }) {
+/** 编辑时空着的格子：虚线框、中间一个小点，淡入；退出编辑时（leaving）淡出缩小（product.md 第 48、51 条） */
+export function Slots({ cells, leaving }: { cells: readonly Cell[]; leaving?: boolean }) {
   return (
     <>
       {cells.map(({ x, y }) => (
         <i
           key={`${x}-${y}`}
           aria-hidden
-          className="relative animate-[dm-slot-in_0.22s_var(--ease-out-soft)_backwards] rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20 motion-reduce:animate-none"
+          className={`relative ${leaving ? "animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]" : "animate-[dm-slot-in_var(--dur-2)_var(--ease-out-soft)_backwards]"} rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20 motion-reduce:animate-none`}
           style={{ gridColumn: x + 1, gridRow: y + 1 }}
         />
       ))}
@@ -72,7 +72,7 @@ export function DragLayer({
       <div
         ref={ghostRef}
         aria-hidden
-        className="pointer-events-none absolute top-0 left-0 z-20 grid origin-center drop-shadow-[0_20px_34px_rgb(0_0_0/0.38)]"
+        className="pointer-events-none absolute top-0 left-0 z-20 grid origin-center drop-shadow-[0_20px_34px_var(--lift-shadow)]"
         style={{
           width: size(item.w, grid),
           height: size(item.h, grid),

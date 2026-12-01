@@ -1,11 +1,13 @@
 import type { CSSProperties } from "react";
 import { type IslandLayout, restRadius } from "../../../../server/src/contract/island.ts";
+import { reducedMotion } from "../../lib/reduced-motion.ts";
 
 /** 顶上两角往外翻的内凹圆角：和屏幕上沿接起来，像是从刘海里长出来的 */
 const EAR = 8;
 
-const OPEN = "transform 0.34s var(--ease-pop)";
-const CLOSE = "transform 0.24s var(--ease-out-soft)";
+/** 展开 --dur-4 弹出；收起 --dur-3 移动的曲线（docs/rules/08-motion.md §3） */
+const OPEN = "transform var(--dur-4) var(--ease-pop)";
+const CLOSE = "transform var(--dur-3) var(--ease-move)";
 
 /**
  * 岛顶上那一条黑的（接着刘海）：收起时是岛本身，展开时横着拉到面板那么宽。
@@ -18,7 +20,8 @@ export function IslandHead({ layout, open }: { layout: IslandLayout; open: boole
   const rb = restRadius(h);
   const shift = rest.x - panel.x;
   const middle = panel.width - rb * 2 + 2;
-  const transition = open ? OPEN : CLOSE;
+  // 写在行内的过渡压过 motion-reduce 类：减少动态效果时直接给 none
+  const transition = reducedMotion() ? "none" : open ? OPEN : CLOSE;
   const ear = (side: "left" | "right"): CSSProperties => ({
     width: EAR,
     height: EAR,

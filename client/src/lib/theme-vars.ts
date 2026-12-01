@@ -62,6 +62,11 @@ export function themeVars(theme: Theme): Record<string, string> {
     /** 灵动岛顶上那一条：和刘海、摄像头的外壳一样黑，哪个主题都不变；上面的字和图标用浅的 */
     "--notch": "#000000",
     "--notch-foreground": "#f5f5f7",
+    /** 拿起来的组件（拖动的影子）下面的阴影颜色；减号角标的阴影 */
+    "--lift-shadow": dark ? "rgb(0 0 0 / 0.38)" : "rgb(15 23 42 / 0.24)",
+    "--shadow-badge": dark ? "0 2px 6px rgb(0 0 0 / 0.32)" : "0 2px 6px rgb(15 23 42 / 0.22)",
+    /** 对话框后面的遮罩：深色用黑，浅色用带蓝灰的暗色（纯黑在浅底上发脏，07-color §1） */
+    "--scrim": dark ? "rgb(0 0 0 / 0.45)" : "rgb(15 23 42 / 0.28)",
     "--ok": theme.ok,
     "--warn": theme.warn,
     "--tile-radius": `${tileRadius}px`,

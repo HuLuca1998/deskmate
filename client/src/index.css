@@ -28,6 +28,25 @@
   /* 动效曲线（docs/rules/08-motion.md §3）：先快后慢；最后略冲过一点再回来 */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-pop: cubic-bezier(0.2, 0.9, 0.25, 1.06);
+  /* 位置的移动（缩回岛、关窗）：起步稳、收尾快 */
+  --ease-move: cubic-bezier(0.32, 0, 0.18, 1);
+  /* 真实弹簧采样出来的曲线，略冲过一点再回来：岛长成客户端、首次入场 */
+  --ease-spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.053 24.3%,
+    1.058 27%,
+    1.045 31.8%,
+    1.008 42.3%,
+    0.996 52.8%,
+    1.001 70%,
+    1
+  );
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -214,6 +233,14 @@
   }
 }
 
+/* 退出编辑时减号、空格子的虚线框淡出缩小（退场 = 进场 × 0.6，ease-in） */
+@keyframes dm-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
 @keyframes dm-slot-in {
   from {
     opacity: 0;
@@ -250,4 +277,109 @@
   [data-enter] [data-enter-tile] {
     animation: none;
   }
+}
+
+/*
+ * 动效的五档时长（docs/rules/08-motion.md §3）：全项目只用这五档，写成 duration-(--dur-2) 这样。
+ * 退场 = 进场 × 0.6，曲线用 Tailwind 自带的 ease-in。
+ * 1 悬停、按下 · 2 换内容、淡入 · 3 对话框、下拉、落格、菜单换档、岛收起 · 4 岛展开、缩回岛 · 5 岛长成客户端、首次入场
+ */
+:root {
+  /* 曲线也在这里放一份：@theme inline 只把值内联进 Tailwind 的工具类，不保证输出成页面上的变量，
+     行内 style、WAAPI（舞台现读）要用的是变量 */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.2, 0.9, 0.25, 1.06);
+  --ease-move: cubic-bezier(0.32, 0, 0.18, 1);
+  --ease-spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 12.9%,
+    0.938 16.7%,
+    1.017,
+    1.053 24.3%,
+    1.058 27%,
+    1.045 31.8%,
+    1.008 42.3%,
+    0.996 52.8%,
+    1.001 70%,
+    1
+  );
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 260ms;
+  --dur-4: 340ms;
+  --dur-5: 480ms;
+}
+
+/*
+ * shadcn 生成的弹出层（components/ui/ 不手改）：动效在这里按 08 §3 改，按 data-slot 认。
+ * 写在层外面：比 Tailwind、tw-animate-css 的工具类（都在层里）优先。
+ * 进场 --dur-3 + --ease-pop、从 0.96 放大；退场 0.6 倍、ease-in；提示框用 --dur-2。
+ */
+[data-slot="dialog-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="tooltip-content"] {
+  --tw-enter-scale: 0.96;
+  --tw-exit-scale: 0.96;
+}
+
+[data-slot="dialog-content"][data-open],
+[data-slot="dropdown-menu-content"][data-open],
+[data-slot="dropdown-menu-sub-content"][data-open] {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-pop);
+}
+
+[data-slot="tooltip-content"][data-open],
+[data-slot="tooltip-content"][data-state="delayed-open"],
+[data-slot="dialog-overlay"][data-open] {
+  animation-duration: var(--dur-2);
+  animation-timing-function: var(--ease-out-soft);
+}
+
+[data-slot="dialog-content"][data-closed],
+[data-slot="dropdown-menu-content"][data-closed],
+[data-slot="dropdown-menu-sub-content"][data-closed] {
+  animation-duration: calc(var(--dur-3) * 0.6);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+[data-slot="tooltip-content"][data-closed],
+[data-slot="dialog-overlay"][data-closed] {
+  animation-duration: calc(var(--dur-2) * 0.6);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* 对话框的遮罩：不糊整个窗口（整窗 blur 每帧都要重算），只铺一层主题给的暗色 */
+[data-slot="dialog-overlay"] {
+  background: var(--scrim);
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="tooltip-content"] {
+    animation: none !important;
+  }
+}
+
+/*
+ * shadcn 生成的几样控件用的是 transition-all：收窄到颜色和透明度、位移缩放（08 §1：动画只动 transform、opacity，
+ * 颜色的过渡是悬停反馈，不重排）。生成的文件不手改，在这里按 data-slot 收。
+ */
+[data-slot="button"],
+[data-slot="switch"],
+[data-slot="toggle"] {
+  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+}
+
+/* 滑杆的圆钮：生成的文件里写死了白色，换成主题的颜色 */
+[data-slot="slider-thumb"] {
+  background-color: var(--background);
 }

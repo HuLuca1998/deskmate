@@ -18,6 +18,18 @@ export interface ThemeMessage {
   vars: Record<string, string>;
 }
 
+/** 动效的变量（docs/rules/08-motion.md §3）：插件页面也按这几档动 */
+const MOTION_VARS = [
+  "--dur-1",
+  "--dur-2",
+  "--dur-3",
+  "--dur-4",
+  "--dur-5",
+  "--ease-out-soft",
+  "--ease-pop",
+  "--ease-move",
+];
+
 /** 现在套在 <html> 上的主题变量（hooks/use-look.ts 写的那一套） */
 export function currentTheme(locale: string): ThemeMessage {
   const html = document.documentElement;
@@ -27,6 +39,12 @@ export function currentTheme(locale: string): ThemeMessage {
     const value = html.style.getPropertyValue(name).trim();
     // sdk 不收太长的值（带光晕的窗口底是一长串渐变）：发了也白发
     if (name.startsWith("--") && value.length < 200) vars[name] = value;
+  }
+  // 动效的几档时长、曲线在样式表里（index.css 的 :root），不在行内：照名字读出来一起带过去，插件页面用同名变量
+  const computed = getComputedStyle(html);
+  for (const name of MOTION_VARS) {
+    const value = computed.getPropertyValue(name).trim();
+    if (value && value.length < 200) vars[name] = value;
   }
   return { type: "deskmate:theme", scheme: html.classList.contains("dark") ? "dark" : "light", locale, vars };
 }

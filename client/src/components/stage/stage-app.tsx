@@ -6,6 +6,7 @@ import { reportStep } from "../../api/stage.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
+import { toMs } from "../../lib/css-time.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 
@@ -16,12 +17,15 @@ import { reducedMotion } from "../../lib/reduced-motion.ts";
  * 做法和数值照测试客户端（tmp/spike/test-client 的 stage.ts），用户看过、满意的是这一版动效。
  */
 
-const OPEN_MS = 480;
-const CLOSE_MS = 340;
-/** 打开：真实弹簧采样出来的曲线，略冲过一点再回来 */
-const OPEN_EASING =
-  "linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.053 24.3%, 1.058 27%, 1.045 31.8%, 1.008 42.3%, 0.996 52.8%, 1.001 70%, 1)";
-const CLOSE_EASING = "cubic-bezier(0.32, 0, 0.18, 1)";
+/** 时长、曲线取全局的那几档（index.css 的 --dur-*、--ease-*，docs/rules/08-motion.md §3）；WAAPI 要字面值，现读 */
+const token = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const ms = toMs;
+/** 打开：--dur-5 + 真实弹簧采样出来的曲线（略冲过一点再回来）；关闭：--dur-4 + 移动的曲线 */
+const OPEN_MS = () => ms(token("--dur-5", "480ms"));
+const CLOSE_MS = () => ms(token("--dur-4", "340ms"));
+const OPEN_EASING = () => token("--ease-spring", "ease-out");
+const CLOSE_EASING = () => token("--ease-move", "cubic-bezier(0.32, 0, 0.18, 1)");
 /** 客户端窗口的圆角（macOS 窗口的角，测试客户端里用的值） */
 const WINDOW_RADIUS = 12;
 
@@ -120,10 +124,10 @@ export function StageApp({ initial }: { initial: Settings }) {
       }
       void decoded.then(() =>
         afterPaint(() => {
-          measure("client-open", OPEN_MS);
+          measure("client-open", OPEN_MS());
           const grow = stage.animate([{ transform: shrunk }, { transform: "none" }], {
-            duration: OPEN_MS,
-            easing: OPEN_EASING,
+            duration: OPEN_MS(),
+            easing: OPEN_EASING(),
             fill: "forwards",
           });
           fake.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -154,10 +158,10 @@ export function StageApp({ initial }: { initial: Settings }) {
         reportStep("closeReady");
         // 等真窗口真的藏起来再缩，免得两份画面叠着
         setTimeout(() => {
-          measure("client-close", CLOSE_MS);
+          measure("client-close", CLOSE_MS());
           const shrink = stage.animate([{ transform: "none" }, { transform: shrunk }], {
-            duration: CLOSE_MS,
-            easing: CLOSE_EASING,
+            duration: CLOSE_MS(),
+            easing: CLOSE_EASING(),
             fill: "forwards",
           });
           fake.animate([{ opacity: 1 }, { opacity: 0 }], {

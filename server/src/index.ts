@@ -188,7 +188,10 @@ async function start(): Promise<void> {
     onClosed: () => {
       if (!quitting) ui.setEditing(false);
     },
+    quitting: () => quitting,
   });
+  // 空闲时先把组件库窗口建好藏着：第一次进编辑时不用现建（现建那一帧卡到 146ms）
+  setTimeout(() => library?.prepare(), 2_000);
   ui.onEditing = (editing) => {
     island.setEditing(editing);
     if (editing) library?.open();

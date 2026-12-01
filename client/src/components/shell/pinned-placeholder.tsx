@@ -15,7 +15,7 @@ export function PinGate({ id, children }: { id: string; children: ReactNode }) {
   if (!pins.pinned.includes(id)) return children;
   const name = t(panelTitleKey(id));
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 bg-background px-6 text-center [background-image:var(--panel-glow)]">
+    <div className="flex h-full animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col items-center justify-center gap-4 bg-background px-6 text-center [background-image:var(--panel-glow)] motion-reduce:animate-none">
       <div className="grid size-12 place-items-center rounded-full bg-secondary text-primary">
         <Pin className="size-5" fill="currentColor" />
       </div>

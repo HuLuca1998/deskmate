@@ -50,7 +50,8 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
           <Pin fill="currentColor" />
         </Button>
       </header>
-      <main className="min-h-0 flex-1">
+      {/* 小窗口露出来时内容浮上来（审查第 10 条；--dur-3 弹出，减少动态效果时不播） */}
+      <main className="min-h-0 flex-1 animate-[enter-rise_var(--dur-3)_var(--ease-pop)_backwards] motion-reduce:animate-none">
         {panel === "home" ? (
           <HomePanel registry={home.registry} layout={home.layout} />
         ) : isPluginPanelId(panel) ? (
