@@ -52,7 +52,7 @@ DESKMATE_RELEASE_REPO=<owner/repo> make app                      # 打出 build/
 scripts/release-macos.sh [版本号]                                 # 构建 → zip → tag → GitHub Release；由人发起
 ```
 
-版本号缺省按上个 tag「逢十进位」（0.5.9 → 0.6.0）。发布脚本要求仓库有 GitHub 远端、`gh` 已登录、工作区干净；2026-12-01 时仓库还没有远端，也没发过版。
+版本号缺省按上个 tag「逢十进位」（0.5.9 → 0.6.0）。发布脚本要求仓库有 GitHub 远端、`gh` 已登录、工作区干净。发布仓库是 [HuLuca1998/deskmate](https://github.com/HuLuca1998/deskmate/releases)，2026-12-01 发了第一版 0.1.0（用户让 Claude 发的，用来测发布和一键更新）。
 
 构建方式和选型见 [adr-005](docs/adr-005-正式骨架的构建.md)、[adr-007](docs/adr-007-仓库重组与客户端框架.md)。
 
