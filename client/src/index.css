@@ -365,7 +365,9 @@
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="tooltip-content"] {
-    animation: none !important;
+    /* 不用 !important：这条在层外面，已经压过 Tailwind 的工具类；上面更具体的几条只设时长和曲线，不设动画名，
+       这里把动画名清成 none 就不播了 */
+    animation: none;
   }
 }
 
