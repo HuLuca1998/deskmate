@@ -35,6 +35,7 @@
 | [docs/adr-003-原生毛玻璃.md](docs/adr-003-原生毛玻璃.md) | 全栈 TypeScript 的一个例外：为什么毛玻璃要用原生代码，边界在哪 |
 | [docs/adr-004-插件接口.md](docs/adr-004-插件接口.md) | 插件是什么、拿得到什么、插件之间怎么协作、模块怎么提供 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
+| [design/](design/AGENTS.md) | 设计资源：吉祥物（六种状态、可换皮肤）、app 图标、菜单栏图标，`design/preview.html` 一页看全 |
 | [docs/rules/](docs/rules/INDEX.md) | 规范全文：工作流程、提交、代码、内核与插件、Electron、界面、色彩、动效、测试、文档 |
 
 下一步见 [docs/product.md §待定问题](docs/product.md#待定问题)：「动工前必须定」的三条都已有结论：插件接口（adr-004，其中几条待首个 spike 验证）、个人助理、app 第一眼看到什么。剩下的是不卡动工的细节，以及 adr-002 与 adr-004 里列的待验证项。

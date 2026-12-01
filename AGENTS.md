@@ -65,6 +65,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 
 - `docs/` — `product.md` 产品决定 · `adr-NNN-*.md` 技术决策 · `rules/` 规范全文
 - `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
+- `design/` ✱ — 设计资源的源文件：吉祥物（骨架、动作、皮肤）、app 图标、菜单栏图标、预览页
 - `scripts/` — 仓库级检查脚本（`check-docs.mjs`）
 - `.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
 
