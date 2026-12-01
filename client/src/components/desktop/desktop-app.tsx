@@ -9,6 +9,7 @@ import { useLook } from "../../hooks/use-look.ts";
 import { usePlugins } from "../../hooks/use-plugins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { DUR, EASE, exit } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { isLive } from "../../plugins/plugin-panels.ts";
@@ -46,9 +47,9 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
     if (el && !reducedMotion()) {
       await el
         .animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(4px)" }], {
-          // 退场 = 进场 --dur-2（200ms）× 0.6，曲线 ease-in（08-motion §3）
-          duration: 120,
-          easing: "cubic-bezier(0.4, 0, 1, 1)",
+          // 退场 = 进场 --dur-2 × 0.6，曲线 ease-in（08-motion §3）
+          duration: exit(DUR[2]),
+          easing: EASE.in,
           fill: "forwards",
         })
         .finished.catch(() => {});
