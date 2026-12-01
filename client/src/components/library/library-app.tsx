@@ -70,7 +70,12 @@ export function LibraryApp({ initial }: { initial: Settings }) {
     toast.success(t("shell:library.added", { name: t(spec.name) }));
   };
 
-  const label = (g: Group) => t(g === "all" || g === "island" ? `shell:library.${g}` : `shell:library.group.${g}`);
+  /** 分类的名字：全部、灵动岛、内置的几组走词条；插件那一组用插件自己的名字 */
+  const label = (g: Group) => {
+    if (g === "all" || g === "island") return t(`shell:library.${g}`);
+    const named = specs.find((s) => categoryOf(s) === g && s.groupName)?.groupName;
+    return named ?? t(`shell:library.group.${g}`);
+  };
 
   return (
     <div className="flex h-full flex-col bg-background text-foreground">

@@ -10,5 +10,6 @@ export const qk = {
   pins: ["pins"] as const,
   island: ["island", "layout"] as const,
   editing: ["ui", "editing"] as const,
+  permissions: ["permissions"] as const,
   placements: (place: string) => ["placements", place] as const,
 };

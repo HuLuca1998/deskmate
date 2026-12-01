@@ -5,7 +5,8 @@
   "section": {
     "look": "Appearance",
     "about": "About & updates",
-    "island": "Island"
+    "island": "Island",
+    "permissions": "Permissions"
   },
   "mode": {
     "name": "Mode",
@@ -75,6 +76,38 @@
     "rows": {
       "name": "Rows",
       "note": "Grid rows when open ({{min}}–{{max}})."
+    }
+  },
+  "permissions": {
+    "open": "View in System Settings",
+    "grant": "Grant access",
+    "status": {
+      "granted": "Allowed",
+      "denied": "Not allowed",
+      "notDetermined": "Not asked yet",
+      "restricted": "Blocked by policy",
+      "unknown": "macOS doesn't tell apps; check System Settings"
+    },
+    "accessibility": {
+      "name": "Accessibility",
+      "why": "Lets Deskmate operate other apps and know which window you're in; global shortcuts need it too."
+    },
+    "screen": {
+      "name": "Screen Recording",
+      "why": "Lets the assistant see what's on screen to understand what you're doing, only when you ask it to."
+    },
+    "microphone": {
+      "name": "Microphone",
+      "why": "Needed for voice chat and voice input."
+    },
+    "notifications": {
+      "name": "Notifications",
+      "why": "Lets the assistant reach you in system notifications when it needs you or finishes something."
+    },
+    "dialog": {
+      "title": "Deskmate needs {{name}} access",
+      "how": "Use the button at the bottom right: macOS will ask you, or take you to System Settings to turn Deskmate on. It takes effect when you come back.",
+      "later": "Not now"
     }
   }
 }

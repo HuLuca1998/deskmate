@@ -4,6 +4,7 @@ import { parseSse, type ServerEvent } from "../../../server/src/contract/api/eve
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
+import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
 import { readPlace, readPlacements } from "../../../server/src/contract/placements.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
@@ -22,6 +23,8 @@ export interface UiHandlers {
   resetDock(): void;
   /** 舞台页面才接：客户端开、关的形变（contract/stage.ts） */
   stage?(type: "stage.open" | "stage.close" | "stage.clear", payload: unknown): void;
+  /** 客户端窗口才接：功能要用的系统权限没开，弹申请窗 */
+  permissionNeeded?(id: PermissionId): void;
 }
 
 /** 重连的间隔：1、2、5 秒，之后一直 5 秒 */
@@ -72,6 +75,14 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "island.changed": {
           const layout = readIslandLayout(event.payload);
           if (layout) queryClient.setQueryData(qk.island, layout);
+          break;
+        }
+        case "permissions.changed":
+          queryClient.setQueryData(qk.permissions, readPermissions(event.payload));
+          break;
+        case "permissions.needed": {
+          const id = readPermissionId(payload?.id);
+          if (id) ui.current.permissionNeeded?.(id);
           break;
         }
         case "drag.changed": {

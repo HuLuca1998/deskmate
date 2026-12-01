@@ -55,8 +55,13 @@ export interface WidgetContext {
 export interface WidgetSpec {
   /** 全局唯一，比如 "demo.clock"；以后插件的组件带插件的前缀 */
   id: string;
-  /** 组件库里显示的名字：词条的键（widgets:<名>.name），界面层翻译 */
+  /** 组件库里显示的名字：词条的键（widgets:<名>.name），界面层翻译；插件的组件直接是插件给的字 */
   name: string;
+  /**
+   * 组件库里这一组的显示名（直接是字，不是词条键）：插件登记组件时填插件清单里的 name。
+   * 不填的组（system、demo）用词条 shell:library.group.<前缀>。
+   */
+  groupName?: string;
   /** 写给 AI 看：显示什么、什么情况下值得放到前面（adr-004 §11）。词条的键 */
   description: string;
   /** 支持占几格，至少一种 */

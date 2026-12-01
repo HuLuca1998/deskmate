@@ -5,7 +5,8 @@
   "section": {
     "look": "外观",
     "about": "关于与更新",
-    "island": "灵动岛"
+    "island": "灵动岛",
+    "permissions": "权限"
   },
   "mode": {
     "name": "明暗",
@@ -75,6 +76,38 @@
     "rows": {
       "name": "行数",
       "note": "展开后有几行格子（{{min}}～{{max}}）。"
+    }
+  },
+  "permissions": {
+    "open": "在系统设置里查看",
+    "grant": "去授权",
+    "status": {
+      "granted": "已允许",
+      "denied": "没允许",
+      "notDetermined": "还没问过",
+      "restricted": "被管理策略禁用",
+      "unknown": "系统不告诉 app，去系统设置看"
+    },
+    "accessibility": {
+      "name": "辅助功能",
+      "why": "让 Deskmate 能操作别的 app、知道你现在在用哪个窗口；以后的全局快捷键也要它。"
+    },
+    "screen": {
+      "name": "屏幕录制",
+      "why": "让助理能看屏幕上的内容，弄明白你在做什么。只在你让它看的时候用。"
+    },
+    "microphone": {
+      "name": "麦克风",
+      "why": "语音对话、语音输入要用。"
+    },
+    "notifications": {
+      "name": "通知",
+      "why": "助理有事找你、做完了事时，在系统通知里提醒你。"
+    },
+    "dialog": {
+      "title": "Deskmate 需要「{{name}}」权限",
+      "how": "点右下角去授权：系统会问你一次，或者带你到系统设置里打开 Deskmate 的开关；回到这里就会生效。",
+      "later": "以后再说"
     }
   }
 }
