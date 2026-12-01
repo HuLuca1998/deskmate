@@ -1,0 +1,158 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { readUiCommand } from "../ipc/checks.ts";
+import type { Settings } from "../settings/settings.ts";
+import { resolveTheme } from "../theme/themes.ts";
+import { themeVars } from "../theme/vars.ts";
+import { DEMO_LAYOUT, registerDemoWidgets } from "./home/demo-widgets.ts";
+import { HOME_GRID } from "./home/grid.ts";
+import { WidgetRegistry } from "./home/widgets.ts";
+import { ABOUT_SECTION } from "./settings/about-section.tsx";
+import { LOOK_SECTION } from "./settings/look-section.tsx";
+import { SettingsDialog } from "./settings/settings-dialog.tsx";
+import { useSettings } from "./settings/use-settings.ts";
+import { useUpdate } from "./settings/use-update.ts";
+import { type DockControls, DockShell } from "./shell/dock.tsx";
+import { nextMenuMode } from "./shell/menu.ts";
+import { Shell, type ShellContext } from "./shell/shell-context.ts";
+
+const SECTIONS = [LOOK_SECTION, ABOUT_SECTION];
+
+/** 入场动画放多久之后把记号摘掉（最长那一串播完） */
+const ENTER_MS = 1500;
+
+interface AppProps {
+  initial: Settings;
+  savedDock: unknown;
+}
+
+/**
+ * 客户端窗口的页面。颜色全部来自主题：themeVars 推出来的 --h-* 变量写在 .app 上，
+ * 样式里只用这些变量（docs/rules/07-color.md）。
+ */
+export function App({ initial, savedDock }: AppProps) {
+  const { settings, patch } = useSettings(initial);
+  const update = useUpdate();
+  const appRef = useRef<HTMLDivElement>(null);
+  const controls = useRef<DockControls | undefined>(undefined);
+  /** 设置对话框停在哪个分类；undefined 是没开 */
+  const [settingsTab, setSettingsTab] = useState<string | undefined>(undefined);
+  const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+
+  const registry = useMemo(() => {
+    const r = new WidgetRegistry(HOME_GRID);
+    registerDemoWidgets(r);
+    return r;
+  }, []);
+
+  /** 面板和组件一块接一块地入场：只在窗口露面、换主题、恢复默认版面时播 */
+  const playEnter = useCallback(() => {
+    const app = appRef.current;
+    if (!app) return;
+    app.classList.remove("enter");
+    void app.offsetWidth;
+    app.classList.add("enter");
+    clearTimeout(enterTimer.current);
+    enterTimer.current = setTimeout(
+      () => app.classList.remove("enter"),
+      ENTER_MS,
+    );
+  }, []);
+
+  const lastTheme = useRef(settings.theme);
+  useLayoutEffect(() => {
+    const app = appRef.current;
+    if (!app) return;
+    const theme = resolveTheme(settings.theme, settings.custom);
+    for (const [name, value] of Object.entries(themeVars(theme))) {
+      app.style.setProperty(name, value);
+    }
+    // 换了一个主题才重播入场；拖着调自定义主题的颜色时不播，不然每动一下都在抖
+    if (lastTheme.current !== settings.theme) {
+      lastTheme.current = settings.theme;
+      playEnter();
+    }
+  }, [settings.theme, settings.custom, playEnter]);
+
+  // 窗口藏着的时候内容也藏着；一露面，面板再一块接一块地入场
+  useEffect(() => {
+    const app = appRef.current;
+    if (!app) return;
+    const sync = () => {
+      if (document.visibilityState === "hidden") {
+        app.classList.add("away");
+        return;
+      }
+      app.classList.remove("away");
+      playEnter();
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [playEnter]);
+
+  // 主进程叫做的事：应用菜单里的「设置…」（⌘,）、自查脚本
+  useEffect(
+    () =>
+      window.deskmate.onCommand((raw) => {
+        const command = readUiCommand(raw);
+        if (!command) return;
+        if (command.type === "open-settings") {
+          setSettingsTab(command.tab ?? SECTIONS[0]?.id ?? "look");
+        } else if (command.type === "close-settings") setSettingsTab(undefined);
+        else controls.current?.reset();
+      }),
+    [],
+  );
+
+  const shell: ShellContext = {
+    menuMode: settings.menu.mode,
+    toggleMenu: () =>
+      patch({ menu: { mode: nextMenuMode(settings.menu.mode) } }),
+    openSettings: () =>
+      setSettingsTab((tab) => tab ?? SECTIONS[0]?.id ?? "look"),
+    registry,
+    homeLayout: DEMO_LAYOUT,
+  };
+
+  const modal = settingsTab !== undefined;
+  return (
+    <div
+      ref={appRef}
+      className={modal ? "app modal" : "app"}
+      data-menu={settings.menu.mode}
+    >
+      <Shell.Provider value={shell}>
+        <DockShell
+          settings={settings}
+          savedDock={savedDock}
+          patch={patch}
+          onFresh={playEnter}
+          controls={controls}
+        />
+      </Shell.Provider>
+      {modal ? (
+        <SettingsDialog
+          sections={SECTIONS}
+          env={{
+            settings,
+            patch,
+            resetDock: () => controls.current?.reset(),
+            update,
+          }}
+          tab={settingsTab}
+          onTab={setSettingsTab}
+          onClose={() => setSettingsTab(undefined)}
+        />
+      ) : null}
+    </div>
+  );
+}

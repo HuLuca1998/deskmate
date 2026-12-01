@@ -55,7 +55,7 @@
 
 | 改了什么 | 至少要做什么 |
 | --- | --- |
-| 任意改动 | `npm --prefix spike run verify` 全绿（骨架落地后换成根目录的一键验证） |
+| 任意改动 | `npm run verify` 全绿（仓库根）；改了 `spike/` 的再跑 `npm --prefix spike run verify` |
 | 纯函数、规则、数据校验 | 上面 + 新测试，跑两轮（[09-testing.md](09-testing.md)） |
 | 界面、交互、动效 | 上面 + 存截图自己看 + 量帧（[08-motion.md](08-motion.md)）+ 启动给用户试 |
 | 窗口、进程、覆盖层 | 上面 + 对照 [05-electron.md](05-electron.md) §2 的硬约束逐条过 |
@@ -63,7 +63,8 @@
 **改完界面，提交之后主动把客户端启动起来让用户试**，不用等用户开口（用户原话：「以后都这样，修改后启动客户端让我验证」）：
 
 ```bash
-npm --prefix spike run start -w test-client -- --open --idle-seconds=1800
+npm start                                                                   # 正式客户端
+npm --prefix spike run start -w test-client -- --open --idle-seconds=1800   # 测试客户端
 ```
 
 Electron 在 AI 工具的命令沙箱里起不来，要在普通终端（或工具提供的终端面板）里跑；先停掉还在跑的旧进程。

@@ -2,7 +2,7 @@
 
 ## 1. 一个主题是一小组颜色 ★
 
-主题定义在一个文件里（测试客户端的 `src/themes.ts`）。一个主题只填这几样：
+主题定义在一处（正式代码在 `app/src/theme/`：`themes.ts` 主题表、`vars.ts` 推导、`color.ts` 对比度；测试客户端是 `spike/test-client/src/themes.ts`）。一个主题只填这几样：
 
 | 字段 | 管什么 |
 | --- | --- |

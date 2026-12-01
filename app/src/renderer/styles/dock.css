@@ -1,0 +1,270 @@
+/*
+ * dockview 的皮肤：把它自带的 --dv-* 变量接到主题的 --h-* 上，并照用户给的参考图改版式
+ * （docs/rules/06-ui.md §4）。dockview 自带样式特异性高、加载晚，覆盖要加 !important，
+ * 改完用计算样式确认一次。
+ */
+
+.dock {
+  height: 100%;
+}
+
+.dockview-theme-deskmate {
+  --dv-group-view-background-color: var(--h-panel);
+  --dv-tabs-and-actions-container-background-color: transparent;
+  --dv-tabs-and-actions-container-height: var(--bar-h);
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-activegroup-visiblepanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--h-text);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-hiddenpanel-tab-color: var(--h-muted);
+  --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-color: var(--h-text);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--h-muted);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: transparent;
+  --dv-paneview-header-border-color: transparent;
+  --dv-border-radius: 0;
+  --dv-tab-margin-block: 0;
+  --dv-tab-margin-inline: 0;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--h-accent);
+  --dv-drag-over-background-color: color-mix(
+    in srgb,
+    var(--h-accent) 20%,
+    transparent
+  );
+  --dv-drag-over-border-color: var(--h-accent);
+  --dv-icon-hover-background-color: var(--h-sub);
+  --dv-floating-box-shadow: var(--h-dialog-shadow);
+}
+
+/* 根上不铺底色：底色归各个分组自己，分组之间的缝透出窗口的底 */
+.dockview-theme-deskmate.dv-dockview,
+.dockview-theme-deskmate .dv-dockview,
+.dockview-theme-deskmate .dv-grid-view,
+.dockview-theme-deskmate .dv-branch-node {
+  background: transparent !important;
+}
+
+/* 面板贴边排，不是一张张浮着的卡片：没有圆角，没有描边，靠 1 像素的缝分开 */
+.dockview-theme-deskmate .dv-groupview {
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 0;
+  background: var(--h-panel);
+}
+
+.dockview-theme-deskmate .dv-tabs-and-actions-container {
+  padding: 0 8px;
+  border: 0 !important;
+  /* 标签栏和内容之间一条很淡的线 */
+  box-shadow: inset 0 -1px 0 var(--h-line);
+}
+
+/* 贴着窗口上沿的那一排标签栏兼做标题栏：空白处可以拖着挪窗口。
+   标签和按钮要能点、能拖着重排，排除在外。开着设置时整排都不拖，否则盖在上面的按钮点不到。 */
+.dv-groupview[data-top] .dv-tabs-and-actions-container {
+  -webkit-app-region: drag;
+}
+
+.dv-tab,
+.dv-tabs-and-actions-container button,
+.app.modal .dv-tabs-and-actions-container,
+.app.modal .menu-top {
+  -webkit-app-region: no-drag !important;
+}
+
+/* 菜单那一组不要标签栏，也不铺面板的底色：它是通顶的一条侧栏，直接露出窗口的底 */
+.dockview-theme-deskmate .dv-groupview[data-menu] {
+  background: transparent;
+}
+
+.dv-groupview[data-menu] .dv-tabs-and-actions-container {
+  display: none !important;
+}
+
+/* 左边缘落在红绿灯底下的那一组（菜单变窄或消失后才会有）：
+   标签往右让开红绿灯，最前面显示切换菜单的按钮 */
+.hpre {
+  display: none;
+  align-items: center;
+  height: 100%;
+  padding-right: 6px;
+}
+
+.dv-groupview[data-lead] .hpre {
+  display: flex;
+}
+
+.dv-groupview[data-lead] .dv-tabs-and-actions-container {
+  padding-left: var(--lead-pad, 0);
+}
+
+/* 页签：亮着的那个是一个带细边的圆角小块，别的只是文字（照用户给的参考图） */
+.dockview-theme-deskmate .dv-tab {
+  margin: 7px 2px !important;
+  padding: 0 !important;
+  border-radius: var(--h-r-sm) !important;
+  background: transparent !important;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.dockview-theme-deskmate .dv-tab:hover {
+  color: var(--h-text);
+}
+
+.dockview-theme-deskmate .dv-tab.dv-active-tab {
+  background: var(--h-sub) !important;
+  box-shadow: inset 0 0 0 1px var(--h-line);
+}
+
+/* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
+.dockview-theme-deskmate .dv-sash {
+  transition: background-color 0.18s ease 0.12s;
+}
+
+.dockview-theme-deskmate .dv-sash:hover {
+  background-color: color-mix(in srgb, var(--h-accent) 55%, transparent);
+}
+
+/* 标签栏右端的按钮位：只有一个面板的组显示「关闭」 */
+.hact {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-right: 2px;
+}
+
+.hact-close {
+  display: none !important;
+}
+
+.dv-tabs-and-actions-container:has(.dv-tab:only-child) .hact-close {
+  display: grid !important;
+}
+
+.hact-close svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 组里只有一个面板时，页签上的叉收起来，关闭由标签栏右端的按钮接手 */
+.dv-tab:only-child .dtab-close {
+  display: none;
+}
+
+.dv-tab:only-child .dtab {
+  padding-right: 11px;
+}
+
+.hact-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--h-r-sm);
+  color: var(--h-muted);
+  background: transparent;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s var(--h-ease);
+}
+
+.hact-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hact-btn:hover {
+  color: var(--h-text);
+  background: var(--h-sub);
+}
+
+.hact-btn:active {
+  transform: scale(0.9);
+}
+
+/* 标签：图标、名字、关闭的叉 */
+.dtab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 8px 0 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dtab svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+
+.dtab-close {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--h-r-sm);
+  color: inherit;
+  background: transparent;
+  transition:
+    opacity 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.dtab-close svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.15;
+}
+
+.dtab-close {
+  opacity: 0.32;
+}
+
+.dv-tab:hover .dtab-close,
+.dv-active-tab .dtab-close {
+  opacity: 0.65;
+}
+
+.dtab-close:hover {
+  background: var(--h-sub-hover);
+  opacity: 1 !important;
+}
+
+/* 组里只有一个面板时，那一格是标题、不是页签：不画页签的圆角小块，字用正文色 */
+.dockview-theme-deskmate .dv-tab:only-child,
+.dockview-theme-deskmate .dv-tab:only-child.dv-active-tab {
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--h-text);
+}
+
+.dv-tab:only-child .dtab {
+  padding-left: 4px;
+  font-weight: 600;
+}
+
+/* 菜单那一组的标签栏不显示，dockview 给它留的拖动把手也用不上 */
+.dv-groupview[data-menu] .dv-content-container {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hact-btn,
+  .dtab-close,
+  .dockview-theme-deskmate .dv-tab {
+    transition: none;
+  }
+}

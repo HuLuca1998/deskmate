@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# 用途：把 app/ 打成 macOS 的 Deskmate.app（见 docs/adr-006-版本与更新.md §4）。
+#       复制 node_modules 里的 Electron.app 改名，把编好的 app/dist、一份只含运行所需字段的
+#       package.json 和 build-info.json（发布仓库）放进 Contents/Resources/app，改 Info.plist，ad-hoc 签名。
+#       主进程只用 Electron 和 Node 自带的模块，页面的依赖已打进 Vite 的包，所以不需要 node_modules。
+# 用法：scripts/build-macos-app.sh
+#       APP_VERSION  版本号，缺省取 app/package.json
+#       APP_OUT      产物目录，缺省 build/app
+#       DESKMATE_RELEASE_REPO  发布仓库 owner/repo，写进 build-info.json；不给就是「未配置发布地址」
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+VERSION="${APP_VERSION:-$(node -p "require('./app/package.json').version")}"
+OUT="${APP_OUT:-$ROOT/build/app}"
+REPO="${DESKMATE_RELEASE_REPO:-}"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号必须形如 0.2.0" >&2; exit 1; }
+
+echo "==> 编译 app（版本 $VERSION）"
+npm run build -w @deskmate/app >/dev/null
+
+BUNDLE="$OUT/Deskmate.app"
+RES="$BUNDLE/Contents/Resources"
+echo "==> 组装 $BUNDLE"
+rm -rf "$BUNDLE"
+mkdir -p "$OUT"
+cp -R "$ROOT/node_modules/electron/dist/Electron.app" "$BUNDLE"
+rm -f "$RES/default_app.asar"
+mkdir -p "$RES/app"
+# 测试文件也被 tsc 编进了 dist，装进 .app 没用，去掉
+rsync -a --exclude '*.test.js' "$ROOT/app/dist/" "$RES/app/dist/"
+
+VERSION="$VERSION" REPO="$REPO" OUTDIR="$RES/app" node -e '
+const fs = require("node:fs");
+const src = require("./app/package.json");
+const out = process.env.OUTDIR;
+fs.writeFileSync(`${out}/package.json`, JSON.stringify({
+  name: src.name, productName: src.productName, version: process.env.VERSION,
+  type: src.type, main: src.main,
+}, null, 2));
+const commit = require("node:child_process").execSync("git rev-parse --short HEAD").toString().trim();
+fs.writeFileSync(`${out}/build-info.json`, JSON.stringify({
+  repo: process.env.REPO || null, commit, builtAt: new Date().toISOString(),
+}, null, 2));
+'
+
+PLIST="$BUNDLE/Contents/Info.plist"
+plutil -replace CFBundleName -string Deskmate "$PLIST"
+plutil -replace CFBundleDisplayName -string Deskmate "$PLIST"
+plutil -replace CFBundleIdentifier -string app.deskmate.desktop "$PLIST"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
+plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
+
+echo "==> ad-hoc 签名"
+codesign --force --deep --sign - "$BUNDLE" >/dev/null 2>&1
+
+echo "完成：$BUNDLE（版本 $VERSION，发布仓库 ${REPO:-未配置}）"

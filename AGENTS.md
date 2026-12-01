@@ -9,7 +9,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 没有中心服务器，每人装同一个 app，彼此对等。全栈 TypeScript + Electron，小内核 + 插件。
 产品设计见 [docs/product.md](docs/product.md)，为什么这么定见 `docs/adr-*`。
 
-**现状：设计阶段，只有一次性验证代码 `spike/`**，正式骨架还没搭。规范里标了「正式代码」的条目从骨架落地起生效。
+**现状：正式骨架刚起步**（2026-12-01）：`app/` 只有客户端窗口、首页（演示组件）和设置，业务一样没做；`spike/` 是一次性验证。规范里标了「正式代码」的条目对 `app/` 已生效。
 
 五条原则，动手前先认：
 
@@ -64,9 +64,10 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 带 ✱ 的目录有自己的 `AGENTS.md`（+ `CLAUDE.md`），改那里的东西就读那里的。
 
 - `docs/` — `product.md` 产品决定 · `adr-NNN-*.md` 技术决策 · `rules/` 规范全文
+- `app/` ✱ — 正式代码：桌面 app（Electron 主进程、preload、React 界面）
 - `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
 - `design/` ✱ — 设计资源的源文件：吉祥物（骨架、动作、皮肤）、app 图标、菜单栏图标、预览页
-- `scripts/` — 仓库级检查脚本（`check-docs.mjs`）
+- `scripts/` — 仓库级脚本：检查（`check-docs.mjs` 文档、`check-size.mjs` 单文件行数）、打包与发布（`build-macos-app.sh`、`release-macos.sh`，发布由用户发起）
 - `.agents/skills/` ✱ — 项目 skill 的实体（清单在它的 `INDEX.md`），`.claude/skills` 软链过来
 - `.claude/hooks/` — 守护钩子，Claude 和 Codex 共用；`.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
 - `.codex/` — Codex 的钩子登记和命令放行清单（[12-ai-tools](docs/rules/12-ai-tools.md)）
@@ -74,14 +75,14 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 ## 5. 命令
 
 ```bash
-npm --prefix spike install                                            # 第一次
-npm --prefix spike run verify                                         # 一键验证：文档检查 + Biome + 编原生模块 + tsc + node:test
-npm --prefix spike run start -w test-client -- --open --idle-seconds=1800   # 启动测试客户端给用户试
-npm --prefix spike run start -w test-client -- --shots=<临时目录>      # 自查：每个主题、编辑、拖放各存一张窗口画面
+npm install                                      # 第一次
+npm run verify                                   # 一键验证：文档检查 + 单文件行数 + Biome + tsc + node:test
+npm start                                        # 编好并打开客户端，给用户试
+npm start -- --shots=<临时目录>                   # 自查：几个主题、菜单三档、设置、窄宽尺寸各存一张窗口画面，打出 FRAMES
 ```
 
-`glass-native` 是 Objective-C++，验证时用 `clang++` 现编，只能在装了 Xcode 命令行工具的 Mac 上跑。
-Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑。正式骨架落地的同一次提交里，把这里换成根目录的一键验证入口。
+测试客户端（`spike/`）有自己的依赖和命令，见 [spike/AGENTS.md](spike/AGENTS.md)：`npm --prefix spike run verify`、`npm --prefix spike run start -w test-client -- --open --idle-seconds=1800`。
+Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑；先停掉还在跑的旧进程。
 
 ## 6. 去哪儿找
 
@@ -90,6 +91,6 @@ Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑。�
 | 规范全文、每条硬规矩由谁守 | [docs/rules/INDEX.md](docs/rules/INDEX.md) |
 | 某件事有没有现成的做法（skill） | [.agents/skills/INDEX.md](.agents/skills/INDEX.md) |
 | 用户定了什么、还有什么没定 | [docs/product.md](docs/product.md) |
-| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 |
+| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 |
 | 怎么跑、现在有什么 | [README.md](README.md) |
 | 前身的经验 | acpp（同级目录，只读）：adapter 协议实测、桌面壳、Discord 实测 |

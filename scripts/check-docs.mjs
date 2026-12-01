@@ -77,7 +77,9 @@ for (const f of files.filter((name) => name.endsWith(".md"))) {
 
 // 4：规范索引不漏列
 const RULES = "docs/rules";
-const index = files.includes(`${RULES}/INDEX.md`) ? read(`${RULES}/INDEX.md`) : "";
+const index = files.includes(`${RULES}/INDEX.md`)
+  ? read(`${RULES}/INDEX.md`)
+  : "";
 for (const f of files.filter((name) => path.dirname(name) === RULES)) {
   const name = path.basename(f);
   if (name !== "INDEX.md" && !index.includes(`(${name})`)) {
@@ -86,7 +88,9 @@ for (const f of files.filter((name) => path.dirname(name) === RULES)) {
 }
 
 // 5：按文件类型载入的规则要有 paths 头
-for (const f of files.filter((name) => /^\.claude\/rules\/.+\.md$/.test(name))) {
+for (const f of files.filter((name) =>
+  /^\.claude\/rules\/.+\.md$/.test(name),
+)) {
   if (!/^---\n(?:[\s\S]*?\n)?paths:\n[\s\S]*?\n---\n/.test(read(f))) {
     fail(f, "开头缺 paths 头，Claude 不知道什么时候载入它");
   }
@@ -97,4 +101,6 @@ if (errors.length > 0) {
   for (const e of errors) console.error(`  ${e}`);
   process.exit(1);
 }
-console.log(`文档检查通过：${agents.length} 份 AGENTS.md，链接、索引、规则头都对得上`);
+console.log(
+  `文档检查通过：${agents.length} 份 AGENTS.md，链接、索引、规则头都对得上`,
+);
