@@ -16,6 +16,7 @@ import { PermissionService } from "../modules/permissions/service.ts";
 import { MediaService } from "../modules/media/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
+import { DesktopCards } from "../modules/plugins/desktop.ts";
 import { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
 import { SettingsService } from "../modules/settings/service.ts";
@@ -140,6 +141,11 @@ const router = mountAll({
     state: pluginState,
   }),
   pluginState,
+  desktop: new DesktopCards(events, {
+    open: () => {},
+    close: () => {},
+    focus: () => {},
+  }),
 });
 
 before(async () => {

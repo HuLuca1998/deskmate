@@ -16,6 +16,7 @@ import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountPlacements } from "../modules/placements/router.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
+import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import { mountPlugins } from "../modules/plugins/router.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
@@ -49,6 +50,7 @@ export interface Services {
   media: MediaService;
   plugins: PluginService;
   pluginState: PluginState;
+  desktop: DesktopCards;
 }
 
 export function mountAll(services: Services): Router {
@@ -66,6 +68,11 @@ export function mountAll(services: Services): Router {
   mountPermissions(router, services.permissions);
   mountUpdate(router, services.update);
   mountMedia(router, services.media);
-  mountPlugins(router, services.plugins, services.pluginState);
+  mountPlugins(
+    router,
+    services.plugins,
+    services.pluginState,
+    services.desktop,
+  );
   return router;
 }

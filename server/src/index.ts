@@ -26,6 +26,7 @@ import { macPermissions } from "./modules/permissions/system.ts";
 import { MediaService } from "./modules/media/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
+import { DesktopCards } from "./modules/plugins/desktop.ts";
 import { PluginService } from "./modules/plugins/service.ts";
 import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
@@ -48,6 +49,7 @@ import {
   createClientWindow,
   windowBackground,
 } from "./windows/client-window.ts";
+import { desktopCardWindows } from "./windows/desktop-card-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { libraryWindow } from "./windows/library-window.ts";
 import { iconFile, installMenubar } from "./windows/menubar.ts";
@@ -99,6 +101,7 @@ let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let plugins: PluginService | undefined;
 let media: MediaService | undefined;
+let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
@@ -125,6 +128,7 @@ function shutdown(): void {
   plugins?.stopAll();
   media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
+  for (const win of cards?.all() ?? []) win.destroy();
   updater?.stop();
   stopServer?.();
   removeRuntime(runtimeFile);
@@ -256,6 +260,8 @@ async function start(): Promise<void> {
     events,
   );
   hosts = pluginHosts((line) => console.error(line));
+  cards = desktopCardWindows();
+  const desktop = new DesktopCards(events, cards);
   plugins = new PluginService({
     root: path.join(dataDir ?? os.tmpdir(), "plugins"),
     records: pluginsFile,
@@ -263,6 +269,7 @@ async function start(): Promise<void> {
     hosts,
     events,
     state: pluginState,
+    desktop,
     log: (line) => console.error(line),
   });
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
@@ -277,7 +284,7 @@ async function start(): Promise<void> {
     mediaBin ? mediaControlTool(mediaBin) : undefined,
   );
   media.start();
-  handlePluginProtocol(plugins, pluginState, media);
+  handlePluginProtocol(plugins, pluginState, media, desktop);
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -297,6 +304,7 @@ async function start(): Promise<void> {
     media,
     plugins,
     pluginState,
+    desktop,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌

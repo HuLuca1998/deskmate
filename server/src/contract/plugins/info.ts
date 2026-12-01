@@ -132,6 +132,20 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
   };
 }
 
+/** 开着的桌面卡片（listDesktopCards 的回复、plugins.desktopChanged 的内容）：「插件.卡片」，坏的丢掉 */
+export function readDesktopCards(raw: unknown): string[] {
+  const list = record(raw)?.cards;
+  if (!Array.isArray(list)) return [];
+  return [
+    ...new Set(
+      list.filter(
+        (k): k is string =>
+          typeof k === "string" && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(k),
+      ),
+    ),
+  ];
+}
+
 /** 组件的完整 id：插件 id.组件 id（client/src/widgets/registry.ts 的规则） */
 export const widgetIdOf = (pluginId: string, widget: string): string =>
   `${pluginId}.${widget}`;

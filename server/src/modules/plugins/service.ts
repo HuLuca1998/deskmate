@@ -33,6 +33,8 @@ export interface PluginServiceDeps {
   hosts: PluginHosts;
   events: EventHub;
   state: PluginState;
+  /** 插件停了时把它的桌面卡片关掉（modules/plugins/desktop.ts） */
+  desktop?: { closePlugin(id: string): void };
   log?: (line: string) => void;
 }
 
@@ -195,7 +197,7 @@ export class PluginService {
     this.staged.delete(token);
     const id = s.manifest.id;
     const old = this.loaded.get(id);
-    if (old) this.d.hosts.stop(id);
+    if (old) this.stopPlugin(id);
     const dest = path.join(this.d.root, id);
     const trash = path.join(this.stagingDir, `${id}-old-${Date.now()}`);
     if (fs.existsSync(dest)) fs.renameSync(dest, trash);
@@ -224,7 +226,7 @@ export class PluginService {
       Object.assign(p, this.load(p.record));
       this.boot(id);
     } else {
-      this.d.hosts.stop(id);
+      this.stopPlugin(id);
       this.d.state.forgetViews(id);
       p.status = "disabled";
       delete p.error;
@@ -237,7 +239,7 @@ export class PluginService {
   /** 卸载：停掉、删代码；keepData 为 false 时连设置和数据一起删（product.md 待定第 14 条，Claude 倾向默认删） */
   remove(id: string, keepData: boolean): unknown {
     this.require(id);
-    this.d.hosts.stop(id);
+    this.stopPlugin(id);
     this.loaded.delete(id);
     fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
     this.d.state.forgetViews(id);
@@ -274,6 +276,12 @@ export class PluginService {
     if (!entry || entry.page)
       throw new ApiError(ERRORS.invalid, { field: "widget" });
     this.d.state.setView(id, widget, view);
+  }
+
+  /** 停掉沙箱进程，关掉它的桌面卡片 */
+  private stopPlugin(id: string): void {
+    this.d.hosts.stop(id);
+    this.d.desktop?.closePlugin(id);
   }
 
   private require(id: string): Loaded {
@@ -315,7 +323,7 @@ export class PluginService {
   fail(id: string, reason: string): void {
     const p = this.loaded.get(id);
     if (!p?.record.enabled || p.status === "error") return;
-    this.d.hosts.stop(id);
+    this.stopPlugin(id);
     p.status = "error";
     p.error = reason.slice(0, 300);
     this.d.state.forgetViews(id);

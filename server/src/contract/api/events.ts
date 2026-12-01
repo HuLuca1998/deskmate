@@ -22,6 +22,7 @@ export const EVENT_TYPES = [
   "plugins.changed",
   "plugins.widgetView",
   "plugins.settingsChanged",
+  "plugins.desktopChanged",
   "reset",
   "ping",
 ] as const;

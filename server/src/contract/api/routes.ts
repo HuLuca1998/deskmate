@@ -52,6 +52,9 @@ export const ROUTES = {
   pluginsDelete: route("DELETE", "/api/v1/plugins/deletePlugin"),
   pluginsGetSettings: route("GET", "/api/v1/plugins/getSettings"),
   pluginsUpdateSettings: route("PUT", "/api/v1/plugins/updateSettings"),
+  pluginsListDesktop: route("GET", "/api/v1/plugins/listDesktopCards"),
+  pluginsOpenDesktop: route("POST", "/api/v1/plugins/openDesktopCard"),
+  pluginsCloseDesktop: route("POST", "/api/v1/plugins/closeDesktopCard"),
   pluginsListWidgetViews: route("GET", "/api/v1/plugins/listWidgetViews"),
   eventsStream: route("GET", "/api/v1/events/stream"),
 } as const satisfies Record<string, RouteDef>;

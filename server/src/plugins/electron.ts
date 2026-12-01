@@ -1,5 +1,6 @@
 import { BrowserWindow, protocol } from "electron";
 import type { MediaService } from "../modules/media/service.ts";
+import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import { servePluginFile, VIRTUAL_PREFIX } from "./files.ts";
@@ -32,6 +33,7 @@ export function handlePluginProtocol(
   service: PluginService,
   state: PluginState,
   media?: MediaService,
+  desktop?: DesktopCards,
 ): void {
   protocol.handle(PLUGIN_SCHEME, async (req) => {
     const url = new URL(req.url);
@@ -43,6 +45,7 @@ export function handlePluginProtocol(
         service,
         state,
         ...(media ? { media } : {}),
+        ...(desktop ? { desktop } : {}),
       });
     return servePluginFile(url, active.manifest, active.dir);
   });

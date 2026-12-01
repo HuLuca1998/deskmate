@@ -2,6 +2,7 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { PLUGIN_ID } from "../../contract/plugins/manifest.ts";
 import { readRef, readSource } from "../../contract/plugins/source.ts";
 import type { Handler } from "../../http/router.ts";
+import type { DesktopCards } from "./desktop.ts";
 import type { PluginService } from "./service.ts";
 import type { PluginState } from "./state.ts";
 
@@ -18,7 +19,18 @@ function idOf(raw: unknown): string {
 }
 
 /** 主人这一侧（客户端、命令行）管插件的接口；插件自己调的在 plugins/plugin-api.ts */
-export const pluginsApi = (service: PluginService, state: PluginState) => ({
+function cardOf(raw: unknown): string {
+  if (typeof raw !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(raw)) {
+    throw new ApiError(ERRORS.invalid, { field: "card" });
+  }
+  return raw;
+}
+
+export const pluginsApi = (
+  service: PluginService,
+  state: PluginState,
+  desktop: DesktopCards,
+) => ({
   listPlugins: (() => service.list()) satisfies Handler,
   inspectPlugin: (async ({ body }) => {
     const source = readSource(field(body, "source"));
@@ -59,4 +71,18 @@ export const pluginsApi = (service: PluginService, state: PluginState) => ({
       field(body, "values"),
     )) satisfies Handler,
   listWidgetViews: (() => state.listViews()) satisfies Handler,
+  listDesktopCards: (() => desktop.list()) satisfies Handler,
+  openDesktopCard: (({ body }) => {
+    const id = idOf(field(body, "id"));
+    return desktop.show(
+      id,
+      cardOf(field(body, "card")),
+      service.active(id)?.manifest,
+    );
+  }) satisfies Handler,
+  closeDesktopCard: (({ body }) =>
+    desktop.hide(
+      idOf(field(body, "id")),
+      cardOf(field(body, "card")),
+    )) satisfies Handler,
 });

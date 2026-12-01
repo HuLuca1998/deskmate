@@ -5,6 +5,7 @@ import { type MediaState, readMediaAction } from "../contract/media.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import type { MediaService } from "../modules/media/service.ts";
+import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
 
@@ -26,6 +27,8 @@ export interface PluginApiDeps {
   state: PluginState;
   /** 正在播放；插件要在清单里声明 media 才拿得到（adr-010 §3） */
   media?: MediaService;
+  /** 插件开关自己的桌面卡片（比如歌词菜单页上的「桌面歌词」按钮） */
+  desktop?: DesktopCards;
   /** 测试里换成假的 */
   fetch?: typeof fetch;
 }
@@ -256,6 +259,17 @@ export async function handlePluginApi(
           typeof r.message === "string" ? r.message : "activate failed",
         );
         return reply(ok(null, traceId), 200);
+      case "openDesktop":
+      case "closeDesktop": {
+        if (typeof r.card !== "string")
+          throw new ApiError(ERRORS.invalid, { field: "card" });
+        if (!deps.desktop) throw new ApiError(ERRORS.notFound);
+        const cards =
+          action === "openDesktop"
+            ? deps.desktop.show(id, r.card, m)
+            : deps.desktop.hide(id, r.card);
+        return reply(ok(cards, traceId), 200);
+      }
       case "controlMedia": {
         const action = readMediaAction(body);
         if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });

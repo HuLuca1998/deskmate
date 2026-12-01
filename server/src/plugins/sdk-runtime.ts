@@ -101,6 +101,11 @@ export interface PluginContext {
     /** 现在大概播到哪（毫秒） */
     positionAt(np: NowPlaying, nowMs?: number): number;
   };
+  /** 开关自己的桌面卡片（清单 contributes.desktop 里声明的） */
+  desktop: {
+    open(card: string): Promise<void>;
+    close(card: string): Promise<void>;
+  };
   /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
   theme(): Theme | undefined;
   onTheme(fn: (theme: Theme) => void): () => void;
@@ -248,6 +253,14 @@ export async function connect(): Promise<PluginContext> {
       positionAt(np, nowMs = Date.now()) {
         const p = np.positionMs + Math.max(0, nowMs - np.atMs) * np.rate;
         return np.durationMs !== undefined ? Math.min(p, np.durationMs) : p;
+      },
+    },
+    desktop: {
+      open: async (card) => {
+        await call("openDesktop", { card });
+      },
+      close: async (card) => {
+        await call("closeDesktop", { card });
       },
     },
     theme: () => theme,

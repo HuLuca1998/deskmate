@@ -288,3 +288,31 @@ test("存盘里记着、目录里的清单却坏了：标成出错，不起", ()
   assert.equal(raw.status, "error");
   assert.deepEqual(s.calls, []);
 });
+
+test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async () => {
+  const closed: string[] = [];
+  const events = new EventHub();
+  const state = new PluginState(
+    new JsonFile(undefined, "s"),
+    new JsonFile(undefined, "d"),
+    events,
+  );
+  const service = new PluginService({
+    root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-")),
+    records: new JsonFile(undefined, "r"),
+    git: systemGit,
+    hosts: { start: () => {}, stop: () => {} },
+    events,
+    state,
+    desktop: { closePlugin: (id) => closed.push(id) },
+  });
+  const repo = makeRepo(manifest, { "dist/main.js": "" });
+  const staged = readStagedPlugin(await service.inspect(repo, undefined));
+  assert.ok(staged);
+  service.install(staged.token);
+  service.setEnabled("lyrics", false);
+  service.setEnabled("lyrics", true);
+  service.fail("lyrics", "boom");
+  service.remove("lyrics", false);
+  assert.deepEqual(closed, ["lyrics", "lyrics", "lyrics"]);
+});
