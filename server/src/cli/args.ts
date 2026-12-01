@@ -81,6 +81,16 @@ export function parseArgs(argv: readonly string[]): Parsed {
       return rest[0]
         ? call(action === "pin" ? "pinsPin" : "pinsUnpin", { panel: rest[0] })
         : { command: { kind: "help" }, json };
+    case "permissions list":
+      return call("permissionsList");
+    case "permissions require":
+    case "permissions request":
+      return rest[0]
+        ? call(
+            action === "require" ? "permissionsRequire" : "permissionsRequest",
+            { id: rest[0] },
+          )
+        : { command: { kind: "help" }, json };
     case "events":
       return { command: { kind: "events" }, json };
     case "routes":
@@ -100,6 +110,8 @@ export const HELP = `deskmate <resource> <action> [args] [--json]
   open settings [tab]            ask the app to open settings (look / about)
   pins list | pins pin <panel> | pins unpin <panel>
                                  pin a panel to the desktop as a small window, or bring it back
+  permissions list | require <id> | request <id>
+                                 system permissions; require pops the request dialog if missing
   events                         follow the push stream, Ctrl-C to stop
   routes                         list every API route
 

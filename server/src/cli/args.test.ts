@@ -39,6 +39,12 @@ test("资源 + 动作 → 调哪个接口；--json 在哪都认", () => {
     route: "updatePause",
     body: undefined,
   });
+  assert.deepEqual(parseArgs(["permissions", "require", "screen"]).command, {
+    kind: "call",
+    route: "permissionsRequire",
+    body: { id: "screen" },
+  });
+  assert.equal(parseArgs(["permissions", "require"]).command.kind, "help");
   assert.equal(parseArgs(["events"]).command.kind, "events");
   assert.equal(parseArgs([]).command.kind, "help");
   assert.equal(parseArgs(["rm", "-rf"]).command.kind, "help");

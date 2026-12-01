@@ -57,6 +57,11 @@ plutil -replace CFBundleDisplayName -string Deskmate "$PLIST"
 plutil -replace CFBundleIdentifier -string app.deskmate.desktop "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
+# 系统问权限时弹框里那句「拿来做什么」：换掉 Electron 自带的英文（product.md 第 62 条）。
+# 屏幕录制、辅助功能没有这样的键，弹框由系统自己写
+plutil -replace NSMicrophoneUsageDescription -string "Deskmate 用麦克风来做语音对话和语音输入。" "$PLIST"
+plutil -replace NSAudioCaptureUsageDescription -string "Deskmate 用它来录下语音对话。" "$PLIST"
+plutil -replace NSCameraUsageDescription -string "Deskmate 现在不用摄像头。" "$PLIST"
 
 echo "==> ad-hoc 签名"
 codesign --force --deep --sign - "$BUNDLE" >/dev/null 2>&1

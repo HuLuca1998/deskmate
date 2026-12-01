@@ -20,6 +20,8 @@ import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
 import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
+import { PermissionService } from "./modules/permissions/service.ts";
+import { macPermissions } from "./modules/permissions/system.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { PluginService } from "./modules/plugins/service.ts";
@@ -63,6 +65,7 @@ import { clientOps, createStageWindow } from "./windows/stage-window.ts";
  *   --only=motion   和 --shots 一起用：只量客户端缩回岛、再长出来（三轮）。
  *   --only=edit     和 --shots 一起用：用真的鼠标事件走一遍首页编辑（拖动、弹回、拿掉）。
  *   --only=drop     和 --shots 一起用：从组件库拖到首页、灵动岛，以及岛放不下时被拒。
+ *   --only=permissions 和 --shots 一起用：设置里的「权限」，和缺权限时的申请弹窗。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
@@ -259,6 +262,9 @@ async function start(): Promise<void> {
     log: (line) => console.error(line),
   });
   handlePluginProtocol(plugins, pluginState);
+  // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
+  const permissions = new PermissionService(events, macPermissions);
+  app.on("browser-window-focus", () => permissions.refresh());
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -273,6 +279,7 @@ async function start(): Promise<void> {
     island,
     motion,
     drag,
+    permissions,
     update: updater,
     plugins,
     pluginState,
@@ -363,6 +370,7 @@ async function start(): Promise<void> {
         motion,
         placements,
         islandLayout: () => island.getLayout(),
+        permissions,
         only: argValue("only"),
       },
       path.resolve(shotsDir),

@@ -12,6 +12,7 @@ import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
+import { PermissionService } from "../modules/permissions/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
 import { PluginService } from "../modules/plugins/service.ts";
@@ -92,6 +93,11 @@ const router = mountAll({
     layer: { show: () => {}, hide: () => {} },
     islandPanel: () => undefined,
     clientBounds: () => undefined,
+  }),
+  permissions: new PermissionService(events, {
+    status: () => "denied",
+    ask: async () => {},
+    openSettings: () => {},
   }),
   motion: new ClientMotion(
     events,

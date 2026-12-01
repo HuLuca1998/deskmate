@@ -16,6 +16,8 @@ export const EVENT_TYPES = [
   "stage.close",
   "stage.clear",
   "drag.changed",
+  "permissions.changed",
+  "permissions.needed",
   "plugins.changed",
   "plugins.widgetView",
   "plugins.settingsChanged",

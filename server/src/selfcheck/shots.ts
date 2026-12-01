@@ -3,6 +3,7 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { IslandLayout } from "../contract/island.ts";
 import type { MenuMode } from "../contract/settings.ts";
+import type { PermissionService } from "../modules/permissions/service.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
@@ -41,6 +42,7 @@ export async function runShots(
     motion: ClientMotion | undefined;
     placements: PlacementService;
     islandLayout?(): IslandLayout;
+    permissions?: PermissionService;
     /** 只跑其中一段：motion、edit */
     only?: string;
   },
@@ -94,6 +96,27 @@ export async function runShots(
     );
     ui.setEditing(false);
     await wait(500);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=permissions：设置里的「权限」一深一浅，再叫一次缺麦克风，存申请弹窗
+  if (services.only === "permissions" && services.permissions) {
+    for (const mode of ["dark", "light"] as const) {
+      hub.patch({ appearance: { palette: "graphite", mode } });
+      ui.openSettings("permissions");
+      await wait(900);
+      await shot(`permissions-${mode}`);
+      ui.closeSettings();
+      await wait(400);
+    }
+    console.log(
+      `PERM list ${JSON.stringify(services.permissions.list().items)}`,
+    );
+    const needed = services.permissions.require("microphone");
+    await wait(900);
+    await shot("permission-dialog");
+    console.log(`PERM require microphone -> granted=${needed.granted}`);
     console.log("SHOTS_DONE");
     return;
   }

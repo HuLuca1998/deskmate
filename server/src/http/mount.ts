@@ -8,6 +8,8 @@ import { mountDrag } from "../modules/drag/router.ts";
 import type { DragService } from "../modules/drag/service.ts";
 import { mountIsland } from "../modules/island/router.ts";
 import type { IslandService } from "../modules/island/service.ts";
+import { mountPermissions } from "../modules/permissions/router.ts";
+import type { PermissionService } from "../modules/permissions/service.ts";
 import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountPlacements } from "../modules/placements/router.ts";
@@ -40,6 +42,7 @@ export interface Services {
   island: IslandService;
   motion: ClientMotion;
   drag: DragService;
+  permissions: PermissionService;
   update: Updater;
   plugins: PluginService;
   pluginState: PluginState;
@@ -57,6 +60,7 @@ export function mountAll(services: Services): Router {
   mountIsland(router, services.island);
   mountStage(router, services.motion);
   mountDrag(router, services.drag);
+  mountPermissions(router, services.permissions);
   mountUpdate(router, services.update);
   mountPlugins(router, services.plugins, services.pluginState);
   return router;
