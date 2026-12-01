@@ -14,7 +14,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
     "check-docs": "node ../scripts/check-docs.mjs",
-    "verify": "npm run check-docs && npm run lint && npm run build -w glass-native && npm run typecheck && npm run test"
+    "verify": "npm run check-docs && npm run test-hooks && npm run lint && npm run build -w glass-native && npm run typecheck && npm run test",
+    "test-hooks": "python3 -I ../.claude/hooks/test_guard.py"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

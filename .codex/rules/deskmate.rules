@@ -1,0 +1,24 @@
+# Codex 的命令放行策略（execpolicy）。和 .claude/settings.json 的 permissions.allow 是同一批命令，只是语法不同。
+# 个人的 always-allow 在 ~/.codex/rules/default.rules，不写进这里。
+#
+# 判据：只放行只读或幂等、且不碰远端的命令。启动 Electron、导出图标、提交、推分支、删分支一律不在此列，每次都该问。
+# 这里是前缀匹配：放行 `git branch` 就等于放行 `git branch -D <x>`，所以 git branch 只放 --show-current。
+
+# 一键验证和它的每一步
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "verify"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "check-docs"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "lint"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "typecheck"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "test"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "test-hooks"], decision="allow")
+prefix_rule(pattern=["npm", "--prefix", "spike", "run", "build", "-w", "test-client"], decision="allow")
+prefix_rule(pattern=["node", "scripts/check-docs.mjs"], decision="allow")
+prefix_rule(pattern=["python3", "-I", ".claude/hooks/test_guard.py"], decision="allow")
+
+# 只读的 git
+prefix_rule(pattern=["git", "status"], decision="allow")
+prefix_rule(pattern=["git", "diff"], decision="allow")
+prefix_rule(pattern=["git", "log"], decision="allow")
+prefix_rule(pattern=["git", "show"], decision="allow")
+prefix_rule(pattern=["git", "branch", "--show-current"], decision="allow")
+prefix_rule(pattern=["git", "worktree", "list"], decision="allow")
