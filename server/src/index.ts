@@ -15,6 +15,7 @@ import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
 import { createApiServer, listen, newToken } from "./http/server.ts";
 import { menuLabels } from "./i18n/app-menu.ts";
+import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
@@ -22,6 +23,7 @@ import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
 import { macPermissions } from "./modules/permissions/system.ts";
+import { MediaService } from "./modules/media/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { PluginService } from "./modules/plugins/service.ts";
@@ -96,6 +98,7 @@ let drag: DragService | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let plugins: PluginService | undefined;
+let media: MediaService | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
@@ -120,6 +123,7 @@ function shutdown(): void {
   pluginsFile.flush();
   pluginState?.flush();
   plugins?.stopAll();
+  media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
   updater?.stop();
   stopServer?.();
@@ -261,10 +265,19 @@ async function start(): Promise<void> {
     state: pluginState,
     log: (line) => console.error(line),
   });
-  handlePluginProtocol(plugins, pluginState);
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
   const permissions = new PermissionService(events, macPermissions);
   app.on("browser-window-focus", () => permissions.refresh());
+  // 正在播放（adr-011）：找不到 media-control 时不可用，app 照常能用；自查不起，免得读到主人在放的歌
+  const mediaBin = shotsDir
+    ? undefined
+    : findMediaControl(process.env, process.resourcesPath);
+  media = new MediaService(
+    events,
+    mediaBin ? mediaControlTool(mediaBin) : undefined,
+  );
+  media.start();
+  handlePluginProtocol(plugins, pluginState, media);
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -281,6 +294,7 @@ async function start(): Promise<void> {
     drag,
     permissions,
     update: updater,
+    media,
     plugins,
     pluginState,
   });

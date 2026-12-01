@@ -45,6 +45,7 @@ make help            # 全部命令
 - **权限**：设置里的「权限」列出辅助功能、屏幕录制、麦克风、通知现在开没开，点一下去授权或打开系统设置那一页；功能要用而没开时弹窗说明。开发态（`make start`）里系统认的是 Electron，不是 Deskmate。命令行 `scripts/deskmate permissions require microphone` 能叫出申请弹窗。
 - **系统组件**（只是样子，标「占位」）：正在播放、勿扰、无线局域网、蓝牙、音量、亮度、打开 App、电池。首页和岛上都摆着一套默认的。
 - **外来插件**（只有 server 一侧，界面还没接）：从任意 git 仓库热安装，装、更新、开关、卸载都不重启。经本机接口 `plugins/inspectPlugin` 拉下来检查清单（`deskmate-plugin.json`），主人点头后 `installPlugin`；检出放在用户数据目录的 `plugins/<id>/`，记录在 `plugins-v1.json`，设置值和插件自己的数据在 `plugin-settings-v1.json`、`plugin-data-v1.json`。有后台代码的插件各跑在一个隐藏的沙箱窗口里，没有 Node；插件经自己来源下的 `deskmate-plugin://<id>/__api/v1/…` 调宿主，只能连清单里声明过的地址。做法见 [adr-009](docs/adr-009-外来插件与热安装.md)。
+- **正在播放**（只有 server 一侧）：经第三方命令行工具 media-control 读系统的 MediaRemote（网易云、QQ 音乐、浏览器里放的都算），本机接口 `media/getNowPlaying`、`media/controlMedia`，变了推 `media.changed`（不带封面，封面在接口回的里）。插件在清单里声明 `permissions.media` 后经 `ctx.media` 拿。media-control 要先 `brew install media-control`，或用环境变量 `DESKMATE_MEDIA_CONTROL` 指到它；找不到时正在播放不可用，别的照常。做法见 [adr-011](docs/adr-011-读正在播放.md)。
 - 关掉客户端窗口是收回灵动岛：窗口缩进岛里，app 还开着；岛上右上角的按钮是开关（藏着就从岛上长出来，在最前面就收回去），点程序坞图标也能叫出来，`⌘Q` 退出。同一时间只开一个，再启动会把已开着的叫到前面。
 - **图标**：程序坞里是彩色的团子图标；菜单栏上是团子的线条图标，点开有「打开 Deskmate」、设置、退出（菜单栏的面板还没做）。源文件和生成见 [11-assets](docs/rules/11-assets.md) §4–§7。
 - 加 `-- --shots=<目录>` 是自查：换几个主题、菜单三档、设置、窄宽两种尺寸各存一张窗口画面并打出菜单换档的帧耗时，跑完自动退出，不读不写上面的存盘。
@@ -75,6 +76,7 @@ scripts/release-macos.sh [版本号]                                 # 构建 �
 | [docs/adr-004-插件接口.md](docs/adr-004-插件接口.md) | 插件是什么、拿得到什么、插件之间怎么协作、模块怎么提供 |
 | [docs/adr-009-外来插件与热安装.md](docs/adr-009-外来插件与热安装.md) | 从任意 git 仓库热安装插件：沙箱进程、清单、安装流程、插件自带的页面、更严的护栏 |
 | [docs/adr-010-歌词插件.md](docs/adr-010-歌词插件.md) | 第一个外来插件：歌词从 Lyrimuse 移植，宿主要补的「正在播放」、歌词样式、透明桌面窗口 |
+| [docs/adr-011-读正在播放.md](docs/adr-011-读正在播放.md) | 为什么用 media-control 读系统的私有接口、找不到时怎么办、还没打进 app 包 |
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
 | [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |

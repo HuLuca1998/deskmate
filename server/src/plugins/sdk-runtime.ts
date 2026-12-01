@@ -43,6 +43,23 @@ export interface Theme {
   vars: Record<string, string>;
 }
 
+/** 正在播放：形状同 server/src/contract/media.ts 的 NowPlaying（这里不能 import，抄一份） */
+export interface NowPlaying {
+  trackKey: string;
+  title: string;
+  artist: string;
+  album?: string;
+  durationMs?: number;
+  /** 在 atMs（Unix 毫秒）那一刻播到 positionMs，按 rate 往后走；用 ctx.media.positionAt 算现在的位置 */
+  positionMs: number;
+  atMs: number;
+  rate: number;
+  playing: boolean;
+  player: string;
+  /** 封面 data URL：只有 now() 回的带，推送来的不带 */
+  artwork?: string;
+}
+
 export interface PluginContext {
   id: string;
   apiVersion: string;
@@ -68,6 +85,21 @@ export interface PluginContext {
   /** 交一个组件现在的样子；null 撤回。样子的种类见界面层的组件样式 */
   widgets: {
     update(widget: string, view: Record<string, unknown> | null): Promise<void>;
+  };
+  /** 正在播放：清单里要声明 permissions.media（adr-010 §3） */
+  media: {
+    /** 现在在放什么，带封面；读不到（没声明权限、这台电脑用不了）时抛 PluginApiError */
+    now(): Promise<NowPlaying | null>;
+    /** 换歌、暂停、拖进度时来一次，不带封面；available 为 false 表示这台电脑读不到 */
+    onChange(
+      fn: (np: NowPlaying | null, available: boolean) => void,
+    ): () => void;
+    control(
+      action: "play" | "pause" | "toggle" | "next" | "previous",
+    ): Promise<void>;
+    seek(positionMs: number): Promise<void>;
+    /** 现在大概播到哪（毫秒） */
+    positionAt(np: NowPlaying, nowMs?: number): number;
   };
   /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
   theme(): Theme | undefined;
@@ -147,6 +179,17 @@ export async function connect(): Promise<PluginContext> {
     for (const fn of settingsFns) fn(values);
   });
 
+  const mediaFns = new Set<
+    (np: NowPlaying | null, available: boolean) => void
+  >();
+  es.addEventListener("media.changed", (e) => {
+    const s = JSON.parse(e.data) as {
+      available: boolean;
+      nowPlaying: NowPlaying | null;
+    };
+    for (const fn of mediaFns) fn(s.nowPlaying, s.available);
+  });
+
   let theme: Theme | undefined;
   const themeFns = new Set<(t: Theme) => void>();
   // 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
@@ -186,6 +229,25 @@ export async function connect(): Promise<PluginContext> {
     widgets: {
       update: async (widget, view) => {
         await call("updateWidget", { widget, view });
+      },
+    },
+    media: {
+      now: async () =>
+        ((await call("getMedia")) as { nowPlaying: NowPlaying | null })
+          .nowPlaying,
+      onChange(fn) {
+        mediaFns.add(fn);
+        return () => mediaFns.delete(fn);
+      },
+      control: async (action) => {
+        await call("controlMedia", { action });
+      },
+      seek: async (positionMs) => {
+        await call("controlMedia", { action: "seek", positionMs });
+      },
+      positionAt(np, nowMs = Date.now()) {
+        const p = np.positionMs + Math.max(0, nowMs - np.atMs) * np.rate;
+        return np.durationMs !== undefined ? Math.min(p, np.durationMs) : p;
       },
     },
     theme: () => theme,

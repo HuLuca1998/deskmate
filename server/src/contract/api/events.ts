@@ -18,6 +18,7 @@ export const EVENT_TYPES = [
   "drag.changed",
   "permissions.changed",
   "permissions.needed",
+  "media.changed",
   "plugins.changed",
   "plugins.widgetView",
   "plugins.settingsChanged",

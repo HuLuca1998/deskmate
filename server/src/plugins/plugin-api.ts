@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { fail, ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS, httpStatus } from "../contract/api/errors.ts";
+import { type MediaState, readMediaAction } from "../contract/media.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
+import type { MediaService } from "../modules/media/service.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
 
@@ -22,6 +24,8 @@ const BODY_MAX_BYTES = 1024 * 1024;
 export interface PluginApiDeps {
   service: PluginService;
   state: PluginState;
+  /** 正在播放；插件要在清单里声明 media 才拿得到（adr-010 §3） */
+  media?: MediaService;
   /** 测试里换成假的 */
   fetch?: typeof fetch;
 }
@@ -124,13 +128,19 @@ async function proxyFetch(
 function eventStream(
   id: string,
   state: PluginState,
+  media: MediaService | undefined,
   signal: AbortSignal,
 ): Response {
   const enc = new TextEncoder();
   let stop = (): void => {};
   const body = new ReadableStream<Uint8Array>({
     start(c) {
-      const send = (e: PluginEvent | { type: "ping" }): void => {
+      const send = (
+        e:
+          | PluginEvent
+          | { type: "ping" }
+          | ({ type: "media.changed" } & MediaState),
+      ): void => {
         c.enqueue(
           enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`),
         );
@@ -138,9 +148,14 @@ function eventStream(
       send({ type: "ping" });
       const timer = setInterval(() => send({ type: "ping" }), 15_000);
       const unsubscribe = state.subscribe(id, send);
+      // 只有声明了 media 的插件才收得到正在播放（调用方已查过，没声明时 media 是 undefined）
+      const unsubscribeMedia = media?.subscribe((s) =>
+        send({ type: "media.changed", ...s }),
+      );
       stop = () => {
         clearInterval(timer);
         unsubscribe();
+        unsubscribeMedia?.();
       };
       signal.addEventListener("abort", () => {
         stop();
@@ -161,6 +176,14 @@ function eventStream(
       "cache-control": "no-cache",
     },
   });
+}
+
+/** 正在播放：插件没声明 media 就不给（adr-010 §3） */
+function mediaOf(m: PluginManifest, deps: PluginApiDeps): MediaService {
+  if (!m.permissions.media)
+    throw new ApiError(ERRORS.pluginPermission, { name: "media" });
+  if (!deps.media) throw new ApiError(ERRORS.mediaUnavailable);
+  return deps.media;
 }
 
 /** 处理一个插件请求；id 是 URL 的主机名，调用方已经确认它装着并且开着 */
@@ -192,7 +215,14 @@ export async function handlePluginApi(
         case "getData":
           return reply(ok(deps.state.data(id), traceId), 200);
         case "events":
-          return eventStream(id, deps.state, req.signal);
+          return eventStream(
+            id,
+            deps.state,
+            m.permissions.media ? deps.media : undefined,
+            req.signal,
+          );
+        case "getMedia":
+          return reply(ok(mediaOf(m, deps).state(), traceId), 200);
       }
       throw new ApiError(ERRORS.notFound);
     }
@@ -226,6 +256,11 @@ export async function handlePluginApi(
           typeof r.message === "string" ? r.message : "activate failed",
         );
         return reply(ok(null, traceId), 200);
+      case "controlMedia": {
+        const action = readMediaAction(body);
+        if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
+        return reply(ok(await mediaOf(m, deps).control(action), traceId), 200);
+      }
       case "fetch":
         return reply(
           ok(await proxyFetch(m, body, deps.fetch ?? fetch), traceId),

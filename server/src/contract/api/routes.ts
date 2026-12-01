@@ -42,6 +42,8 @@ export const ROUTES = {
   permissionsRequest: route("POST", "/api/v1/permissions/requestPermission"),
   permissionsOpenSettings: route("POST", "/api/v1/permissions/openSettings"),
   permissionsRequire: route("POST", "/api/v1/permissions/requirePermission"),
+  mediaGet: route("GET", "/api/v1/media/getNowPlaying"),
+  mediaControl: route("POST", "/api/v1/media/controlMedia"),
   pluginsList: route("GET", "/api/v1/plugins/listPlugins"),
   pluginsInspect: route("POST", "/api/v1/plugins/inspectPlugin"),
   pluginsInstall: route("POST", "/api/v1/plugins/installPlugin"),

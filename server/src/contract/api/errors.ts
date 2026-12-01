@@ -162,6 +162,11 @@ export const ERRORS = {
     "err.plugin.permission",
     "The plugin did not declare this permission (params.name).",
   ),
+  mediaUnavailable: def(
+    50301,
+    "err.media.unavailable",
+    "Now playing is not available on this Mac (media-control missing or not working).",
+  ),
   pluginGit: def(
     50208,
     "err.plugin.git",

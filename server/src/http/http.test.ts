@@ -13,6 +13,7 @@ import { DockService } from "../modules/dock/service.ts";
 import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
+import { MediaService } from "../modules/media/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
 import { PluginService } from "../modules/plugins/service.ts";
@@ -129,6 +130,7 @@ const router = mountAll({
     onChange: (state) => events.publish("update.changed", state),
     quit: () => {},
   }),
+  media: new MediaService(events, undefined),
   plugins: new PluginService({
     root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-")),
     records: new JsonFile(undefined, "pl.json"),

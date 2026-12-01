@@ -46,6 +46,9 @@
       "hostDenied": "插件没有声明过这个地址：{{host}}",
       "permission": "插件没有声明这项权限：{{name}}",
       "git": "拉取插件时 git 出错了：{{detail}}"
+    },
+    "media": {
+      "unavailable": "读不到这台电脑的正在播放（没装 media-control，或者它在这一版 macOS 上用不了）。"
     }
   },
   "update": {

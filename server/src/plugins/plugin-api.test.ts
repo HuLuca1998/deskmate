@@ -261,3 +261,19 @@ test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插�
     404,
   );
 });
+
+test("正在播放：没声明 media 的插件读不到、控制不了", async () => {
+  const d = deps();
+  const get = await handlePluginApi(
+    new Request("deskmate-plugin://lyrics/__api/v1/getMedia"),
+    "lyrics",
+    d,
+  );
+  assert.equal(await codeOf(get), 40302);
+  const ctl = await handlePluginApi(
+    post("controlMedia", { action: "next" }),
+    "lyrics",
+    d,
+  );
+  assert.equal(await codeOf(ctl), 40302);
+});

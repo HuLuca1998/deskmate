@@ -1,4 +1,5 @@
 import { BrowserWindow, protocol } from "electron";
+import type { MediaService } from "../modules/media/service.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import { servePluginFile, VIRTUAL_PREFIX } from "./files.ts";
@@ -30,6 +31,7 @@ export function registerPluginScheme(): void {
 export function handlePluginProtocol(
   service: PluginService,
   state: PluginState,
+  media?: MediaService,
 ): void {
   protocol.handle(PLUGIN_SCHEME, async (req) => {
     const url = new URL(req.url);
@@ -37,7 +39,11 @@ export function handlePluginProtocol(
     const active = service.active(id);
     if (!active) return new Response("not found", { status: 404 });
     if (url.pathname.startsWith(API_PREFIX))
-      return handlePluginApi(req, id, { service, state });
+      return handlePluginApi(req, id, {
+        service,
+        state,
+        ...(media ? { media } : {}),
+      });
     return servePluginFile(url, active.manifest, active.dir);
   });
 }
