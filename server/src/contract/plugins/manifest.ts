@@ -1,0 +1,337 @@
+/**
+ * 插件清单 deskmate-plugin.json（docs/adr-009-外来插件与热安装.md §2）。
+ * 清单来自外人的 git 仓库，当 unknown 逐项检查（硬规矩 4）；不合格就不装，
+ * 并把哪几项不合格列给主人看（errors 里是字段路径，界面层翻译成句子）。
+ */
+import {
+  MAX_FIELDS,
+  readField,
+  readLabel,
+  type SettingsField,
+} from "./settings-fields.ts";
+import { isVersionRange } from "./version.ts";
+
+export const MANIFEST_FILE = "deskmate-plugin.json";
+
+/** 插件 id：小写字母开头，小写字母、数字、连字符 */
+export const PLUGIN_ID = /^[a-z][a-z0-9-]{1,31}$/;
+/** 留给 app 自己的前缀：组件 id 是「插件 id.名字」，这些前缀已经有主（client/src/widgets/registry.ts） */
+export const RESERVED_IDS: readonly string[] = [
+  "system",
+  "demo",
+  "deskmate",
+  "app",
+  "plugin",
+  "plugins",
+];
+
+/** 清单里每一项自己的 id（菜单项、组件、桌面卡片） */
+const ITEM_ID = /^[a-z][a-z0-9-]{0,31}$/;
+/** 仓库里的相对路径：不许 ..、不许绝对路径、不许反斜杠 */
+const REL_PATH =
+  /^(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_][A-Za-z0-9_./-]{0,159}$/;
+/** 能连的地址：只许 http、https、ws、wss，只写到主机和端口，主机可以带一个 *. 通配 */
+const HOST =
+  /^(https?|wss?):\/\/(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/;
+const ICON = /^[a-z][a-z0-9-]{0,31}$/;
+const MAX_ITEMS = 16;
+const MAX_HOSTS = 32;
+/** 组件最多占几格：首页整页是 21 × 13（client/src/panels/home/grid.ts），界面层登记时再按真格子查一遍 */
+const MAX_CELLS = { w: 21, h: 13 };
+/** 桌面卡片的像素范围 */
+const DESKTOP = { minW: 160, maxW: 1200, minH: 80, maxH: 900 };
+
+export type WidgetPlace = "home" | "island";
+
+export interface MenuEntry {
+  id: string;
+  title: string;
+  icon: string;
+  /** ui 目录下的页面 */
+  page: string;
+}
+
+export interface WidgetEntry {
+  id: string;
+  title: string;
+  /** 写给模型看的：显示什么、什么时候值得放到前面（adr-004 §11） */
+  description: string;
+  sizes: { w: number; h: number }[];
+  places: WidgetPlace[];
+  /** 有页面的是页面组件：只能放首页（adr-009 §5） */
+  page?: string;
+}
+
+export interface DesktopEntry {
+  id: string;
+  title: string;
+  page: string;
+  width: number;
+  height: number;
+}
+
+export interface PluginPermissions {
+  /** 能连的地址（CSP connect-src，也是 ctx.http 的地址表） */
+  hosts: string[];
+  /** 读正在播放、控制播放（adr-010 §3） */
+  media: boolean;
+}
+
+export interface PluginManifest {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  /** 要求的插件接口版本 */
+  engine: string;
+  /** 后台代码：仓库里打包好的单个文件；没有就是只有页面的插件 */
+  main?: string;
+  /** 页面所在的目录，菜单页、组件页、桌面卡片、设置页的路径都相对它 */
+  ui: string;
+  permissions: PluginPermissions;
+  menu: MenuEntry[];
+  widgets: WidgetEntry[];
+  desktop: DesktopEntry[];
+  settings: { fields: SettingsField[]; page?: string };
+}
+
+export type ManifestResult =
+  | { ok: true; manifest: PluginManifest }
+  | { ok: false; errors: string[] };
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+const relPath = (v: unknown, ext?: string): string | undefined =>
+  typeof v === "string" && REL_PATH.test(v) && (!ext || v.endsWith(ext))
+    ? v
+    : undefined;
+
+const int = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === "number" && Number.isInteger(v) && v >= min && v <= max
+    ? v
+    : undefined;
+
+/** 一组带 id 的项：逐项读，坏的记下路径；id 重复也算坏 */
+function readList<T extends { id: string }>(
+  raw: unknown,
+  path: string,
+  errors: string[],
+  readItem: (r: Record<string, unknown>) => T | undefined,
+): T[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_ITEMS) {
+    errors.push(path);
+    return [];
+  }
+  const out: T[] = [];
+  raw.forEach((item, i) => {
+    const r = record(item);
+    const got =
+      r && typeof r.id === "string" && ITEM_ID.test(r.id)
+        ? readItem(r)
+        : undefined;
+    if (!got || out.some((x) => x.id === got.id)) errors.push(`${path}.${i}`);
+    else out.push(got);
+  });
+  return out;
+}
+
+function readMenu(r: Record<string, unknown>): MenuEntry | undefined {
+  const title = readLabel(r.title, 24);
+  const page = relPath(r.page, ".html");
+  const icon =
+    typeof r.icon === "string" && ICON.test(r.icon) ? r.icon : "puzzle";
+  return title && page ? { id: r.id as string, title, icon, page } : undefined;
+}
+
+function readWidget(r: Record<string, unknown>): WidgetEntry | undefined {
+  const title = readLabel(r.title, 24);
+  const description = readLabel(r.description, 300);
+  if (!title || !description || !Array.isArray(r.sizes) || r.sizes.length === 0)
+    return undefined;
+  const sizes: { w: number; h: number }[] = [];
+  for (const s of r.sizes) {
+    const w = Array.isArray(s) ? int(s[0], 1, MAX_CELLS.w) : undefined;
+    const h = Array.isArray(s) ? int(s[1], 1, MAX_CELLS.h) : undefined;
+    if (
+      w === undefined ||
+      h === undefined ||
+      sizes.some((x) => x.w === w && x.h === h)
+    )
+      return undefined;
+    sizes.push({ w, h });
+  }
+  let page: string | undefined;
+  if (r.page !== undefined) {
+    page = relPath(r.page, ".html");
+    if (!page) return undefined;
+  }
+  let places: WidgetPlace[] = ["home", "island"];
+  if (r.places !== undefined) {
+    if (!Array.isArray(r.places) || r.places.length === 0) return undefined;
+    if (r.places.some((p) => p !== "home" && p !== "island")) return undefined;
+    places = [...new Set(r.places as WidgetPlace[])];
+  }
+  // 页面组件上不了灵动岛：岛上的玻璃要按格子画，插件的页面画不了（adr-009 §5）
+  if (page) places = places.filter((p) => p === "home");
+  if (places.length === 0) return undefined;
+  return {
+    id: r.id as string,
+    title,
+    description,
+    sizes,
+    places,
+    ...(page ? { page } : {}),
+  };
+}
+
+function readDesktop(r: Record<string, unknown>): DesktopEntry | undefined {
+  const title = readLabel(r.title, 24);
+  const page = relPath(r.page, ".html");
+  const width = int(r.width, DESKTOP.minW, DESKTOP.maxW);
+  const height = int(r.height, DESKTOP.minH, DESKTOP.maxH);
+  return title && page && width && height
+    ? { id: r.id as string, title, page, width, height }
+    : undefined;
+}
+
+function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
+  const r = raw === undefined ? {} : record(raw);
+  if (!r) {
+    errors.push("permissions");
+    return { hosts: [], media: false };
+  }
+  const hosts: string[] = [];
+  if (r.hosts !== undefined) {
+    if (!Array.isArray(r.hosts) || r.hosts.length > MAX_HOSTS)
+      errors.push("permissions.hosts");
+    else
+      r.hosts.forEach((h, i) => {
+        if (typeof h === "string" && HOST.test(h.toLowerCase()))
+          hosts.push(h.toLowerCase());
+        else errors.push(`permissions.hosts.${i}`);
+      });
+  }
+  if (r.media !== undefined && typeof r.media !== "boolean")
+    errors.push("permissions.media");
+  return { hosts: [...new Set(hosts)], media: r.media === true };
+}
+
+function readSettings(
+  raw: unknown,
+  errors: string[],
+): PluginManifest["settings"] {
+  if (raw === undefined) return { fields: [] };
+  const r = record(raw);
+  if (!r) {
+    errors.push("contributes.settings");
+    return { fields: [] };
+  }
+  const fields: SettingsField[] = [];
+  if (r.fields !== undefined) {
+    if (!Array.isArray(r.fields) || r.fields.length > MAX_FIELDS)
+      errors.push("contributes.settings.fields");
+    else
+      r.fields.forEach((f, i) => {
+        const got = readField(f);
+        if (!got || fields.some((x) => x.key === got.key))
+          errors.push(`contributes.settings.fields.${i}`);
+        else fields.push(got);
+      });
+  }
+  let page: string | undefined;
+  if (r.page !== undefined) {
+    page = relPath(r.page, ".html");
+    if (!page) errors.push("contributes.settings.page");
+  }
+  return { fields, ...(page ? { page } : {}) };
+}
+
+/** 读清单：合格的交出规整后的样子，不合格的列出每个坏字段 */
+export function readManifest(raw: unknown): ManifestResult {
+  const r = record(raw);
+  if (!r) return { ok: false, errors: ["manifest"] };
+  const errors: string[] = [];
+  const id =
+    typeof r.id === "string" &&
+    PLUGIN_ID.test(r.id) &&
+    !RESERVED_IDS.includes(r.id)
+      ? r.id
+      : undefined;
+  if (!id) errors.push("id");
+  const name = readLabel(r.name, 32);
+  if (!name) errors.push("name");
+  const description = readLabel(r.description, 200);
+  if (!description) errors.push("description");
+  const version =
+    typeof r.version === "string" &&
+    /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(r.version)
+      ? r.version
+      : undefined;
+  if (!version) errors.push("version");
+  const engines = record(r.engines);
+  const engine =
+    engines &&
+    typeof engines.deskmate === "string" &&
+    isVersionRange(engines.deskmate)
+      ? engines.deskmate
+      : undefined;
+  if (!engine) errors.push("engines.deskmate");
+  let main: string | undefined;
+  if (r.main !== undefined) {
+    main = relPath(r.main, ".js");
+    if (!main) errors.push("main");
+  }
+  const ui = r.ui === undefined ? "" : relPath(r.ui);
+  if (ui === undefined) errors.push("ui");
+  const permissions = readPermissions(r.permissions, errors);
+  const contributes = r.contributes === undefined ? {} : record(r.contributes);
+  if (!contributes) errors.push("contributes");
+  const c = contributes ?? {};
+  const menu = readList(c.menu, "contributes.menu", errors, readMenu);
+  const widgets = readList(
+    c.widgets,
+    "contributes.widgets",
+    errors,
+    readWidget,
+  );
+  const desktop = readList(
+    c.desktop,
+    "contributes.desktop",
+    errors,
+    readDesktop,
+  );
+  const settings = readSettings(c.settings, errors);
+  if (
+    errors.length > 0 ||
+    !id ||
+    !name ||
+    !description ||
+    !version ||
+    !engine ||
+    ui === undefined
+  ) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    manifest: {
+      id,
+      name,
+      description,
+      version,
+      engine,
+      ...(main ? { main } : {}),
+      ui: ui.replace(/\/+$/, ""),
+      permissions,
+      menu,
+      widgets,
+      desktop,
+      settings,
+    },
+  };
+}

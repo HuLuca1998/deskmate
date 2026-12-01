@@ -1,0 +1,56 @@
+/**
+ * 插件接口的版本与插件清单里 engines.deskmate 的比对（docs/adr-009-外来插件与热安装.md §2）。
+ * 对的是「插件接口」的版本，不是 app 的版本：插件接口不兼容地变了才升主版本号。
+ * 只认几种写法，够插件作者用就行，不引 semver 库：`1.2.3`、`^1.2`、`^1.2.3`、`>=1.2.3`、`*`。
+ */
+
+/** 现在这一版插件接口 */
+export const PLUGIN_API_VERSION = "1.0.0";
+
+type Triple = [number, number, number];
+
+function parse(text: string): Triple | undefined {
+  const m = /^(\d{1,4})(?:\.(\d{1,4}))?(?:\.(\d{1,4}))?$/.exec(text);
+  if (!m) return undefined;
+  return [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
+}
+
+function compare(a: Triple, b: Triple): number {
+  for (let i = 0; i < 3; i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** 这个写法认不认识 */
+export function isVersionRange(range: string): boolean {
+  if (range === "*") return true;
+  const body = range.startsWith("^")
+    ? range.slice(1)
+    : range.startsWith(">=")
+      ? range.slice(2)
+      : range;
+  return parse(body) !== undefined;
+}
+
+/**
+ * version 落不落在 range 里。`^` 照 npm 的意思：主版本号相同、不低于给的版本；
+ * 主版本号是 0 时，次版本号也要相同（0.x 期间每个次版本都可能不兼容）。
+ */
+export function satisfiesRange(range: string, version: string): boolean {
+  const v = parse(version);
+  if (!v) return false;
+  if (range === "*") return true;
+  if (range.startsWith(">=")) {
+    const min = parse(range.slice(2));
+    return min !== undefined && compare(v, min) >= 0;
+  }
+  if (range.startsWith("^")) {
+    const min = parse(range.slice(1));
+    if (!min || compare(v, min) < 0 || v[0] !== min[0]) return false;
+    return min[0] !== 0 || v[1] === min[1];
+  }
+  const exact = parse(range);
+  return exact !== undefined && compare(v, exact) === 0;
+}
