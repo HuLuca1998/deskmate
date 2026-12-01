@@ -1,25 +1,28 @@
 # server/ · Node 一侧（Electron 主进程）
 
-**不是中心服务器**（product.md 第 2 条：没有中心服务器）。这里是本机 app 的 Node 那一侧：窗口、跨进程、存盘、更新，以后的内核、插件、系统接入（读播放器之类）也在这里。
+**不是中心服务器**（product.md 第 2 条：没有中心服务器）。这里是本机 app 的 Node 那一侧：窗口、本机接口、存盘、更新，以后的内核、插件、系统接入（读播放器之类）也在这里。
 界面在 `../client/`。为什么这么分见 [adr-007](../docs/adr-007-仓库重组与客户端框架.md)。
 
 ## 目录
 
 | 目录 | 管什么 |
 | --- | --- |
-| `src/index.ts` | 入口：起窗口、接跨进程、退出 |
+| `src/index.ts` | 入口：起本机接口服务、窗口、退出 |
+| `src/http/` | 本机 HTTP 服务：鉴权、信封、推送流、路由；装配点只有 `mount.ts`（docs/rules/15-api.md） |
+| `src/modules/<模块>/` | 每个模块 `router.ts` / `api.ts` / `service.ts` 三层；`update/` 是版本检查与一键更新（adr-006） |
+| `src/cli/` | 命令行 `deskmate`：从 `runtime.json` 找到 app，调同一套接口 |
 | `src/windows/` | 窗口（客户端窗口、应用菜单） |
-| `src/ipc/` | 跨进程消息的主进程一头 |
+| `src/i18n/` | 主进程自己画的文字（应用菜单）；别处只发词条的键 |
 | `src/store/` | 存盘（用户数据目录里的 JSON 文件） |
-| `src/update/` | 版本检查与一键更新（adr-006） |
-| `src/preload/` | 沙箱里的 preload，只交出 `window.deskmate` |
+| `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 自查：存窗口画面、量帧 |
-| `src/contract/` | **和界面共用的约定**：跨进程消息的形状和检查、设置、主题表、更新状态。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
+| `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑
 
 - 相对引用带 `.ts` 后缀，只引类型的写 `import type`；不用 enum、构造函数参数属性（测试直接用 Node 跑 `.ts`，adr-005 §5）。
-- preload 在沙箱里，不能 import 自己的文件：频道名写死，类型由 `contract/ipc.ts` 的 `Channel` 管。加频道要改三处：`contract/ipc.ts`、preload、`ipc/`；收的一端在 `contract/ipc-checks.ts` 加检查和测试。
+- **不加跨进程消息**：唯一的一条是 preload 交出接口地址（`app:endpoint`）。加功能走「加一个接口」（docs/rules/15-api.md §10）。
+- service 不认识 HTTP，出错只抛 `ApiError`（码在 `contract/api/errors.ts`）；给用户看的字只发词条的键（`msg()`），不写句子。
 - 编译产物在仓库根的 `build/server/`；界面在 `build/client/`，窗口按「编好的主进程文件」的相对位置找它们，打进 `.app` 后相对位置不变。
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
 - 存盘文件名带版本号（`settings-v2.json`），改了形状就升版本。
@@ -27,4 +30,4 @@
 
 ## 命令（在仓库根跑）
 
-`make build`、`make start`（加 `ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。
+`make build`、`make start`（加 `ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make cli ARGS="status"`、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。

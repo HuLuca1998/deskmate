@@ -15,7 +15,7 @@
 
 | 目录 | 是什么 |
 | --- | --- |
-| `server/` | Electron 主进程、preload、存盘、更新；`server/src/contract/` 是两边共用的约定，见 [server/AGENTS.md](server/AGENTS.md) |
+| `server/` | Electron 主进程、本机接口服务、命令行、存盘、更新；`server/src/contract/` 是共用的约定，见 [server/AGENTS.md](server/AGENTS.md) |
 | `client/` | 界面：React + Vite，版面是 dockview，见 [client/AGENTS.md](client/AGENTS.md) |
 | `docs/` | 产品决定、ADR、规范 |
 | `scripts/` | 仓库级检查（`scripts/check.mjs` 是清单）、打包、发布 |
@@ -35,8 +35,10 @@ make help            # 全部命令
 - **菜单**是从顶部栏下面开始的侧栏，三档：图标加文字、只有图标、隐藏。左上角的按钮轮着切，设置里也能直接选；图标加文字那一档能拖宽，最宽占窗口的 20%。菜单里现在只有「首页」，左下角是设置。
 - **首页**整页是 21 列 × 13 行的方格，随面板等比放大缩小。组件经「组件登记处」登记，只交数据（占几格、现在显示什么）；现在只有两个演示组件：问候、时钟（两种尺寸），角上标着「演示」。编辑、组件库、拖放、钉住、AI 换摆法都还没做。
 - **设置**（左下角按钮或 `⌘,`）：居中对话框，左边搜索和分类、右边一行一项；`Esc` 关。现在有「外观」：八个内置主题加一个自定义主题、菜单三档、恢复默认版面。
-- **存盘**：设置和版面存在用户数据目录（`~/Library/Application Support/Deskmate/` 下的 `settings-v1.json`、`dock-v1.json`），重启后还在。
+- **存盘**：设置和版面存在用户数据目录（`~/Library/Application Support/Deskmate/` 下的 `settings-v2.json`、`dock-v1.json`），重启后还在。
 - **关于与更新**（设置里）：版本号、检查更新、当前版本到最新版本之间每一版的说明（最多 5 条）、一键「更新并重启」（下载可暂停、断了接着下）。每天自动查一次 GitHub Releases。发布仓库在打包时写进 `.app`，没写就显示「未配置发布地址」；开发态（`make start`）只提示不安装。做法见 [adr-006](docs/adr-006-版本与更新.md)。
+- **本机接口**：界面和命令行都调 server 起的本机 HTTP 服务（只听 127.0.0.1、要令牌），变化经推送流（SSE）实时到界面；左下角的绿点是推送流连着。规范见 [15-api](docs/rules/15-api.md)，为什么见 [adr-008](docs/adr-008-本机通信.md)。
+- **命令行**：app 开着时 `scripts/deskmate status`、`settings get`、`settings set appearance.mode=dark`、`events`、`routes`（或 `make cli ARGS="…"`），加 `--json` 原样输出；要先 `make build`。
 - 关掉窗口就是退出（还没有灵动岛可以收回去）。同一时间只开一个，再启动会把已开着的叫到前面。
 - 加 `-- --shots=<目录>` 是自查：换几个主题、菜单三档、设置、窄宽两种尺寸各存一张窗口画面并打出菜单换档的帧耗时，跑完自动退出，不读不写上面的存盘。
 
