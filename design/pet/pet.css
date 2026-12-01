@@ -685,12 +685,39 @@
 
 /* ---------- 腿：平时藏着，坐到岛的下沿上时垂下来晃 ---------- */
 
+/* 铃铛式的状态灯：出错时不耷拉，只闪 */
+.pet[data-state="error"] .pet-charm {
+  animation: none;
+}
+
 .pet-leg-body {
   fill: var(--pet-body);
 }
 
 .pet-foot {
-  fill: var(--pet-shade-color);
+  fill: var(--pet-paw, var(--pet-shade-color));
+}
+
+/* 毛孩子这类有花色的皮肤用的几种填色：灰色花纹、鼻子、项圈（颜色来自皮肤） */
+.pet-grey {
+  fill: var(--pet-grey, #8b8d92);
+}
+
+.pet-nose {
+  fill: #8a6a6e;
+}
+
+.pet-collar {
+  fill: var(--pet-extra, #3e9f94);
+}
+
+/* 花纹、胡须这类细线：颜色来自皮肤的 colors.line，太小时去掉 */
+.pet-fine {
+  fill: none;
+  stroke: var(--pet-line, var(--pet-ink));
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  opacity: 0.7;
 }
 
 .pet-legs {

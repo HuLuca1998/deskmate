@@ -86,6 +86,8 @@
       ["--pet-extra", c.extra],
       ["--pet-iris", c.iris],
       ["--pet-line", c.line],
+      ["--pet-paw", c.paw],
+      ["--pet-grey", c.grey],
     ];
     return pairs
       .filter(([, v]) => typeof v === "string")
@@ -105,7 +107,19 @@
     const layout = { ...DEFAULT_LAYOUT, ...(skin.layout || {}) };
     const [[lx, ly], [rx, ry]] = layout.eyes;
     const [mx, my] = layout.mouth;
-    const [ax, ay] = layout.antenna;
+    const [ax, ay] = layout.antenna || [20, 9.4];
+    // 状态灯默认长在天线顶上；皮肤给了 layout.light 就不画天线，灯挂在那个位置（比如项圈上的铃铛），画在最前面
+    const light = Array.isArray(layout.light) ? layout.light : null;
+    const antenna = light
+      ? ""
+      : `<g class="pet-antenna">
+        <path class="pet-stalk" d="M${ax} ${ay}V${ay - 4.6}"/>
+        <circle class="pet-halo" cx="${ax}" cy="${ay - 5.8}" r="3.6"/>
+        <circle class="pet-bulb" cx="${ax}" cy="${ay - 5.8}" r="2.05"/>
+      </g>`;
+    const charm = light
+      ? `<g class="pet-antenna pet-charm"><circle class="pet-halo" cx="${light[0]}" cy="${light[1]}" r="3"/><circle class="pet-bulb" cx="${light[0]}" cy="${light[1]}" r="1.6"/><circle class="pet-glint" cx="${light[0] - 0.5}" cy="${light[1] - 0.5}" r="0.42"/></g>`
+      : "";
     const [[hlx, hly], [hrx, hry]] = layout.legs;
     const k = typeof layout.eyeSize === "number" ? layout.eyeSize : 1;
     const iris = Boolean(skin.colors && skin.colors.iris);
@@ -126,11 +140,7 @@
     <g class="pet-squash">
       <g class="pet-legs">${leg(hlx, hly, "l")}${leg(hrx, hry, "r")}</g>
       <g class="pet-back">${skin.back || ""}</g>
-      <g class="pet-antenna">
-        <path class="pet-stalk" d="M${ax} ${ay}V${ay - 4.6}"/>
-        <circle class="pet-halo" cx="${ax}" cy="${ay - 5.8}" r="3.6"/>
-        <circle class="pet-bulb" cx="${ax}" cy="${ay - 5.8}" r="2.05"/>
-      </g>
+      ${antenna}
       <g class="pet-skin">${skin.body}</g>
       <g class="pet-face">
         ${cheeks}
@@ -143,6 +153,7 @@
         <path class="pet-mouth" d="M${mx - 1.3} ${my}q1.3 1 2.6 0"/>
       </g>
       <g class="pet-front">${skin.front || ""}</g>
+      ${charm}
     </g>
   </g>
 </svg>`;
