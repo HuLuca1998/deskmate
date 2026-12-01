@@ -27,6 +27,9 @@ export const ROUTES = {
   pinsList: route("GET", "/api/v1/pins/listPins"),
   pinsPin: route("POST", "/api/v1/pins/pinPanel"),
   pinsUnpin: route("POST", "/api/v1/pins/unpinPanel"),
+  islandGetLayout: route("GET", "/api/v1/island/getLayout"),
+  islandReportHover: route("POST", "/api/v1/island/reportHover"),
+  islandOpenClient: route("POST", "/api/v1/island/openClient"),
   eventsStream: route("GET", "/api/v1/events/stream"),
 } as const satisfies Record<string, RouteDef>;
 

@@ -24,5 +24,8 @@
     "placeholder": "{{name}} is pinned to the desktop",
     "placeholderHint": "Close the small window or use the button below to bring it back here.",
     "missing": "This panel cannot be shown right now."
+  },
+  "island": {
+    "openClient": "Open the client"
   }
 }

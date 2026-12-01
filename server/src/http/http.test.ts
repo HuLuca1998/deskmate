@@ -10,6 +10,7 @@ import { ROUTES } from "../contract/api/routes.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
+import { IslandService } from "../modules/island/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { UiService } from "../modules/ui/service.ts";
@@ -31,6 +32,29 @@ const frames: string[] = [];
 /** 假的小窗口：记下开了哪些，关的时候照真的那样回调 */
 const opened = new Map<string, () => void>();
 const focused: string[] = [];
+/** 假的岛窗口和屏幕：记下挪到哪、接不接收点击 */
+const islandCalls: string[] = [];
+const islandSettings = {
+  size: "m" as const,
+  cols: 8,
+  rows: 3,
+  expanded: false,
+  opacity: 1,
+  background: "clear" as const,
+};
+const island = new IslandService(events, {
+  screen: () => ({
+    bounds: { x: 0, y: 0, width: 1512, height: 982 },
+    workArea: { x: 0, y: 38, width: 1512, height: 944 },
+    internal: true,
+  }),
+  settings: () => islandSettings,
+  window: {
+    setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
+    setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
+  },
+  openClient: () => islandCalls.push("openClient"),
+});
 const pins = new PinService(events, {
   open: (panel, onGone) => opened.set(panel, onGone),
   close: (panel) => {
@@ -51,6 +75,7 @@ const router = mountAll({
   diag: new DiagService((line) => frames.push(line)),
   ui: new UiService(events),
   pins,
+  island,
   update: new Updater({
     currentVersion: "9.9.9",
     build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },
@@ -231,6 +256,43 @@ test("固定到桌面：主人直接关掉小窗口，也算放回去", () => {
   pins.pin("chat");
   opened.get("chat")?.();
   assert.deepEqual(pins.list(), { panels: [] });
+});
+
+test("灵动岛：取摆法、报鼠标进出切穿透、打开客户端；设置变了才推 island.changed", async () => {
+  const layout = env(await call("GET", ROUTES.islandGetLayout.path));
+  assert.equal(layout?.code, 0);
+  assert.equal((layout?.data as { camera?: number } | undefined)?.camera, 188);
+  const post = async (route: keyof typeof ROUTES, body?: unknown) =>
+    env(
+      await call(
+        "POST",
+        ROUTES[route].path,
+        body === undefined ? {} : { body: JSON.stringify(body) },
+      ),
+    );
+  assert.equal((await post("islandReportHover", { inside: true }))?.code, 0);
+  assert.equal((await post("islandReportHover", { inside: false }))?.code, 0);
+  const bad = await post("islandReportHover", { inside: "yes" });
+  assert.deepEqual([bad?.code, bad?.params], [40001, { field: "inside" }]);
+  assert.equal((await post("islandOpenClient"))?.code, 0);
+  assert.deepEqual(islandCalls.slice(-3), [
+    "interactive true",
+    "interactive false",
+    "openClient",
+  ]);
+
+  const seen: ServerEvent[] = [];
+  const off = events.subscribe((e) => seen.push(e));
+  island.sync();
+  islandSettings.cols = 5;
+  island.sync();
+  off();
+  assert.equal(
+    seen.filter((e) => e.type === "island.changed").length,
+    1,
+    "没变不推，变了推一次",
+  );
+  assert.match(islandCalls.at(-1) ?? "", /^bounds /);
 });
 
 test("路由表里的每一条都挂上了（推送流由 server 自己接）", () => {

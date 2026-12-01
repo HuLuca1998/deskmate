@@ -1,3 +1,4 @@
+import { ISLAND_GRID_LIMITS, ISLAND_SIZES, type IslandSize } from "./island.ts";
 import {
   CUSTOM_ID,
   type CustomTheme,
@@ -11,6 +12,7 @@ import {
  * 设置：主人「定一次、很少再动」的东西（docs/rules/06-ui.md §5）。
  * 主进程存盘、界面来改；两边都用这里的函数检查，来路不明的值一项一项查过才收。
  * 形状改了就升存盘文件的版本号（settings-v2.json：主题拆成明暗 × 方案、加了语言）。
+ * 只是多了一组带默认值的字段（灵动岛）不升：旧文件里没有，读回来就是默认值。
  */
 
 /** 菜单的三档：图标加文字、只有图标、隐藏（product.md 第 46 条） */
@@ -28,6 +30,26 @@ export const COLOR_MODES: readonly ColorMode[] = ["light", "dark", "system"];
 export type Language = "zh-CN" | "en-US" | "system";
 export const LANGUAGES: readonly Language[] = ["zh-CN", "en-US", "system"];
 
+/** 灵动岛（product.md 第 24、28、43 条） */
+export interface IslandSettings {
+  /** 收起时的大小档 */
+  size: IslandSize;
+  /** 固定展开：不用悬停也一直展开着 */
+  expanded: boolean;
+  /** 岛上组件的不透明度，30%～100%：再低字就看不清了 */
+  opacity: number;
+  /** 展开面板的背景：透明（组件各自浮在桌面上）或铺一层面板底色 */
+  background: "clear" | "panel";
+  cols: number;
+  rows: number;
+}
+
+export const ISLAND_BACKGROUNDS: readonly IslandSettings["background"][] = [
+  "clear",
+  "panel",
+];
+export const OPACITY = { min: 0.3, max: 1 };
+
 export interface Settings {
   appearance: {
     mode: ColorMode;
@@ -42,6 +64,7 @@ export interface Settings {
     /** 图标加文字那一档上次拖到多宽 */
     width: number;
   };
+  island: IslandSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +73,14 @@ export const DEFAULT_SETTINGS: Settings = {
   custom: DEFAULT_CUSTOM,
   language: "system",
   menu: { mode: "full", width: MENU_WIDTH.initial },
+  island: {
+    size: "m",
+    expanded: false,
+    opacity: 0.92,
+    background: "clear",
+    cols: 8,
+    rows: 3,
+  },
 };
 
 const oneOf =
@@ -60,10 +91,32 @@ const oneOf =
 export const isMenuMode = oneOf(MENU_MODES);
 export const isColorMode = oneOf(COLOR_MODES);
 export const isLanguage = oneOf(LANGUAGES);
+export const isIslandSize = oneOf(ISLAND_SIZES);
+const isIslandBackground = oneOf(ISLAND_BACKGROUNDS);
 
 function clampWidth(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(MENU_WIDTH.max, Math.max(MENU_WIDTH.min, Math.round(value)));
+}
+
+/** 整数、夹在范围里；不是数就不改 */
+function clampInt(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** 不透明度：两位小数、夹在 30%～100% */
+function clampOpacity(value: unknown, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(
+    OPACITY.max,
+    Math.max(OPACITY.min, Math.round(value * 100) / 100),
+  );
 }
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -83,6 +136,7 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
     custom: current.custom,
     language: current.language,
     menu: { ...current.menu },
+    island: { ...current.island },
   };
   const appearance = record(p.appearance);
   if (appearance) {
@@ -97,6 +151,17 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
   if (menu) {
     if (isMenuMode(menu.mode)) next.menu.mode = menu.mode;
     next.menu.width = clampWidth(menu.width, next.menu.width);
+  }
+  const island = record(p.island);
+  if (island) {
+    const n = next.island;
+    if (isIslandSize(island.size)) n.size = island.size;
+    if (typeof island.expanded === "boolean") n.expanded = island.expanded;
+    n.opacity = clampOpacity(island.opacity, n.opacity);
+    if (isIslandBackground(island.background)) n.background = island.background;
+    const g = ISLAND_GRID_LIMITS;
+    n.cols = clampInt(island.cols, g.minCols, g.maxCols, n.cols);
+    n.rows = clampInt(island.rows, g.minRows, g.maxRows, n.rows);
   }
   return next;
 }

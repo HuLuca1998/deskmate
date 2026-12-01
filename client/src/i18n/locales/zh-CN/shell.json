@@ -24,5 +24,8 @@
     "placeholder": "{{name}}固定在桌面上",
     "placeholderHint": "关掉小窗口，或点下面的按钮，它就回到这里。",
     "missing": "这个面板现在打不开。"
+  },
+  "island": {
+    "openClient": "打开客户端"
   }
 }

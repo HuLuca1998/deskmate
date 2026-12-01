@@ -91,3 +91,23 @@ test("改一项不动别的项，也不改原来那份", () => {
   assert.equal(next.language, DEFAULT_SETTINGS.language);
   assert.deepEqual(DEFAULT_SETTINGS, before);
 });
+
+test("灵动岛：档位认识才收，不透明度夹在 30%～100%，格数夹在范围里，旧存盘没有这一组就是默认值", () => {
+  const p = (island: unknown) =>
+    patchSettings(DEFAULT_SETTINGS, { island }).island;
+  assert.equal(p({ size: "l" }).size, "l");
+  assert.equal(p({ size: "xl" }).size, DEFAULT_SETTINGS.island.size);
+  assert.equal(p({ opacity: 0.1 }).opacity, 0.3);
+  assert.equal(p({ opacity: 2 }).opacity, 1);
+  assert.equal(p({ opacity: 0.456 }).opacity, 0.46);
+  assert.equal(p({ cols: 99, rows: 0 }).cols, 10);
+  assert.equal(p({ cols: 99, rows: 0 }).rows, 1);
+  assert.equal(p({ expanded: "yes" }).expanded, false);
+  assert.equal(p({ expanded: true }).expanded, true);
+  assert.equal(p({ background: "panel" }).background, "panel");
+  assert.equal(p({ background: "red" }).background, "clear");
+  assert.deepEqual(
+    readSettings({ menu: { mode: "icons" } }).island,
+    DEFAULT_SETTINGS.island,
+  );
+});

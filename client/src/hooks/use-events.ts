@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { parseSse, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
@@ -54,6 +55,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "pins.changed":
           queryClient.setQueryData(qk.pins, readPins(event.payload));
           break;
+        case "island.changed": {
+          const layout = readIslandLayout(event.payload);
+          if (layout) queryClient.setQueryData(qk.island, layout);
+          break;
+        }
         case "ui.openSettings":
           ui.current.openSettings(typeof payload?.tab === "string" ? payload.tab : undefined);
           break;

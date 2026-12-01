@@ -9,9 +9,10 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/main.tsx` `src/app.tsx` | 入口：取设置和版面、套主题、装外壳 |
 | `src/components/shell/` | 外壳：dockview、顶部栏、菜单 |
 | `src/components/settings/` | 设置对话框和各个分类 |
+| `src/components/island/` | 灵动岛的页面（地址带 `?view=island`）：顶上黑条、鼠标进出、岛上的格子 |
 | `src/components/pin/` | 固定在桌面上的小窗口的页面（地址带 `?pin=<面板>` 时 `main.tsx` 画它） |
 | `src/panels/<面板>/` | 每个 dockview 面板一个目录（现在只有首页） |
-| `src/widgets/` | 组件登记处、组件格；`widgets/<组件>/` 每个组件一个目录，只交数据 |
+| `src/widgets/` | 组件登记处、组件格；`widgets/<组件>/` 每个组件一个目录，只交数据；`system/` 系统组件，`views/` 各种样子的画法 |
 | `src/api/<模块>.ts` | 每个模块的接口调用，对着 server 的路由表写 |
 | `src/hooks/` | 跨组件用的 React hook：`useEvents` 收推送、`useAction` 写操作、设置、更新 |
 | `src/lib/` | 和界面无关的小工具：`http.ts` 唯一的请求出口、`query-keys.ts` 缓存键、主题变量推导、量帧 |

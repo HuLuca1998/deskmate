@@ -2,7 +2,11 @@
   "title": "Settings",
   "search": "Search all settings",
   "empty": "No matching settings.",
-  "section": { "look": "Appearance", "about": "About & updates" },
+  "section": {
+    "look": "Appearance",
+    "about": "About & updates",
+    "island": "Island"
+  },
   "mode": {
     "name": "Mode",
     "note": "Light, dark, or follow macOS appearance automatically."
@@ -41,5 +45,36 @@
   "resetDock": {
     "name": "Reset layout",
     "note": "Put every panel back where it was on first install."
+  },
+  "island": {
+    "expanded": {
+      "name": "Always expanded",
+      "note": "Keep the island open without hovering over it."
+    },
+    "size": {
+      "name": "Size",
+      "note": "Size when collapsed: small hides inside the menu bar, medium matches it, large sticks out a little.",
+      "s": "Small",
+      "m": "Medium",
+      "l": "Large"
+    },
+    "opacity": {
+      "name": "Opacity",
+      "note": "How solid the widgets on the island are, 30%–100%; text stays fully visible."
+    },
+    "background": {
+      "name": "Background when open",
+      "note": "Clear: widgets float on the desktop; Panel: a backdrop behind them.",
+      "clear": "Clear",
+      "panel": "Panel"
+    },
+    "cols": {
+      "name": "Columns",
+      "note": "Grid columns when open ({{min}}–{{max}})."
+    },
+    "rows": {
+      "name": "Rows",
+      "note": "Grid rows when open ({{min}}–{{max}})."
+    }
   }
 }

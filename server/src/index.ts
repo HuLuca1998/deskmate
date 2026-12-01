@@ -1,8 +1,15 @@
 import os from "node:os";
 import path from "node:path";
-import { app, type BrowserWindow, ipcMain, nativeTheme } from "electron";
+import {
+  app,
+  type BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  screen,
+} from "electron";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
+import { islandLayout } from "./contract/island.ts";
 import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
@@ -11,6 +18,7 @@ import { menuLabels } from "./i18n/app-menu.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
+import { IslandService } from "./modules/island/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { UiService } from "./modules/ui/service.ts";
@@ -25,10 +33,12 @@ import {
   createClientWindow,
   windowBackground,
 } from "./windows/client-window.ts";
+import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 
 /**
- * 主进程入口。现在只有一个客户端窗口；灵动岛、菜单栏形态、内核与插件都还没有。
+ * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口；菜单栏形态、内核与插件都还没有。
+ * 关掉客户端窗口是收回灵动岛（app 还开着），退出走 ⌘Q。
  * 界面和命令行都经本机 HTTP 服务和推送流跟这里说话（docs/rules/15-api.md、adr-008）；
  * Electron 跨进程消息只剩一条：把服务的地址和令牌交给 preload。
  *
@@ -53,6 +63,7 @@ if (shotsDir) {
 }
 
 let client: BrowserWindow | undefined;
+let islandWin: BrowserWindow | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let runtimeFile: string | undefined;
@@ -75,6 +86,7 @@ function shutdown(): void {
   stopServer?.();
   removeRuntime(runtimeFile);
   for (const win of pinned?.all() ?? []) win.destroy();
+  if (islandWin && !islandWin.isDestroyed()) islandWin.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
@@ -82,12 +94,23 @@ function shutdown(): void {
 
 /** 窗口底色跟着主题：页面画出来之前、拖动改大小时露出来的就是它 */
 let syncBackgrounds = (): void => {};
+/** 灵动岛的设置变了：重新摆 */
+let syncIsland = (): void => {};
+
+/** 打开客户端：藏着就叫出来 */
+function showClient(): void {
+  if (!client || client.isDestroyed()) return;
+  if (client.isMinimized()) client.restore();
+  client.show();
+  client.focus();
+}
 
 async function start(): Promise<void> {
   const events = new EventHub();
   const settings = new SettingsService(settingsFile, events, (next) => {
     applyColorMode(next);
     syncBackgrounds();
+    syncIsland();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
   updater = new Updater({
@@ -103,6 +126,24 @@ async function start(): Promise<void> {
   const ui = new UiService(events);
   pinned = pinWindows(() => windowBackground(settings.get()));
   const pins = new PinService(events, pinned);
+  const islandSetup = createIslandWindow(
+    islandLayout(primaryScreen(), settings.get().island).window,
+  );
+  islandWin = islandSetup.win;
+  islandWin.on("closed", () => {
+    islandWin = undefined;
+  });
+  const island = new IslandService(events, {
+    screen: primaryScreen,
+    settings: () => settings.get().island,
+    window: islandSetup.control,
+    openClient: () => showClient(),
+  });
+  // 屏幕变了（接显示器、改分辨率、菜单栏自动隐藏）：岛重新摆
+  screen.on("display-metrics-changed", () => island.sync());
+  screen.on("display-added", () => island.sync());
+  screen.on("display-removed", () => island.sync());
+  syncIsland = () => island.sync();
   syncBackgrounds = () => {
     const color = windowBackground(settings.get());
     for (const win of [client, ...(pinned?.all() ?? [])]) {
@@ -119,6 +160,7 @@ async function start(): Promise<void> {
     diag: new DiagService((line) => console.log(line)),
     ui,
     pins,
+    island,
     update: updater,
   });
 
@@ -164,11 +206,17 @@ async function start(): Promise<void> {
   // 系统外观变了（跟随系统时）：窗口底色跟着换
   nativeTheme.on("updated", syncBackgrounds);
   client = createClientWindow(settings.get());
-  // 现在只有这一个窗口，关掉它就是退出；有了灵动岛之后改成收回岛上
+  // 关掉客户端是收回灵动岛：窗口藏起来，app 还开着；退出走 ⌘Q（before-quit）
+  client.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    client?.hide();
+  });
   client.on("closed", () => {
     client = undefined;
-    shutdown();
   });
+  // 点程序坞里的图标：叫出客户端
+  app.on("activate", showClient);
 
   // 打开后先查一次更新（没配置发布地址时什么都不做），之后每天一次
   updater.startDaily();
@@ -185,7 +233,7 @@ async function start(): Promise<void> {
   if (shotsDir) {
     await runShots(
       client,
-      { settings, ui, pins, pinned },
+      { settings, ui, pins, pinned, islandWin },
       path.resolve(shotsDir),
     );
     shutdown();
@@ -198,12 +246,7 @@ if (!shotsDir && !app.requestSingleInstanceLock()) {
   // 已经开着一个了：把那个叫到前面来，这个直接退
   app.exit(0);
 } else {
-  app.on("second-instance", () => {
-    if (!client) return;
-    if (client.isMinimized()) client.restore();
-    client.show();
-    client.focus();
-  });
+  app.on("second-instance", showClient);
   // ⌘Q、Dock 菜单的退出都走同一条路
   app.on("before-quit", (event) => {
     event.preventDefault();

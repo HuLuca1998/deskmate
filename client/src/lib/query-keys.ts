@@ -8,4 +8,5 @@ export const qk = {
   dock: ["dock"] as const,
   update: ["update", "state"] as const,
   pins: ["pins"] as const,
+  island: ["island", "layout"] as const,
 };

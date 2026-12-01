@@ -32,6 +32,7 @@ export async function runShots(
     ui: UiService;
     pins: PinService;
     pinned: { get(panel: string): BrowserWindow | undefined };
+    islandWin: BrowserWindow | undefined;
   },
   dir: string,
 ): Promise<void> {
@@ -122,6 +123,51 @@ export async function runShots(
   console.log(
     `PIN still pinned after unpin: ${JSON.stringify(services.pins.list().panels)}`,
   );
+
+  // 灵动岛：收起、固定展开，一深一浅；再换大档、面板底色看一眼
+  const islandWin = services.islandWin;
+  if (islandWin) {
+    islandWin.webContents.on("console-message", (event) => {
+      if (event.level === "warning" || event.level === "error") {
+        console.log(
+          `PAGE island ${event.level} ${event.message.slice(0, 400)}`,
+        );
+      }
+    });
+    for (const mode of ["dark", "light"] as const) {
+      hub.patch({
+        appearance: { palette: "graphite", mode },
+        island: { expanded: false },
+      });
+      await wait(700);
+      await shot(`island-rest-${mode}`, islandWin);
+      hub.patch({ island: { expanded: true } });
+      await wait(900);
+      await shot(`island-open-${mode}`, islandWin);
+    }
+    hub.patch({
+      island: {
+        size: "l",
+        background: "panel",
+        opacity: 0.6,
+        cols: 6,
+        rows: 2,
+      },
+    });
+    await wait(900);
+    await shot("island-open-panel", islandWin);
+    hub.patch({
+      island: {
+        size: "m",
+        background: "clear",
+        opacity: 0.92,
+        cols: 8,
+        rows: 3,
+        expanded: false,
+      },
+    });
+    await wait(500);
+  }
 
   hub.patch(DARK);
   for (const [label, width, height] of [

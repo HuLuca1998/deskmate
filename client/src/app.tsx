@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
+import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
 import { LOOK_SECTION } from "./components/settings/look-section.tsx";
 import { SettingsDialog } from "./components/settings/settings-dialog.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
@@ -15,7 +16,7 @@ import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
-const SECTIONS = [LOOK_SECTION, ABOUT_SECTION];
+const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, ABOUT_SECTION];
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;

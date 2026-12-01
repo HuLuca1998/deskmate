@@ -4,6 +4,8 @@ import { mountDiag } from "../modules/diag/router.ts";
 import type { DiagService } from "../modules/diag/service.ts";
 import { mountDock } from "../modules/dock/router.ts";
 import type { DockService } from "../modules/dock/service.ts";
+import { mountIsland } from "../modules/island/router.ts";
+import type { IslandService } from "../modules/island/service.ts";
 import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountSettings } from "../modules/settings/router.ts";
@@ -25,6 +27,7 @@ export interface Services {
   diag: DiagService;
   ui: UiService;
   pins: PinService;
+  island: IslandService;
   update: Updater;
 }
 
@@ -36,6 +39,7 @@ export function mountAll(services: Services): Router {
   mountDiag(router, services.diag);
   mountUi(router, services.ui);
   mountPins(router, services.pins);
+  mountIsland(router, services.island);
   mountUpdate(router, services.update);
   return router;
 }

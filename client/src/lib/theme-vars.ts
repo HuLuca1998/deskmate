@@ -59,6 +59,9 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--panel-glow": theme.glow
       ? `radial-gradient(720px 420px at 14% -6%, ${accentMix(dark ? 9 : 7)}, transparent 66%)`
       : "none",
+    /** 灵动岛顶上那一条：和刘海、摄像头的外壳一样黑，哪个主题都不变；上面的字和图标用浅的 */
+    "--notch": "#000000",
+    "--notch-foreground": "#f5f5f7",
     "--ok": theme.ok,
     "--warn": theme.warn,
     "--tile-radius": `${tileRadius}px`,
