@@ -122,6 +122,51 @@ export const ERRORS = {
     "err.update.replace",
     "Could not replace the installed app (params.detail).",
   ),
+  pluginBadSource: def(
+    40002,
+    "err.plugin.badSource",
+    "The plugin source must be an https/ssh git URL or a local path.",
+  ),
+  pluginNotFound: def(
+    40401,
+    "err.plugin.notFound",
+    "No installed plugin has this id (params.id).",
+  ),
+  pluginStageGone: def(
+    40402,
+    "err.plugin.stageGone",
+    "The checked plugin expired; inspect it again before installing.",
+  ),
+  pluginExists: def(
+    40903,
+    "err.plugin.exists",
+    "Another plugin with this id is installed from a different source (params.id).",
+  ),
+  pluginBadManifest: def(
+    42200,
+    "err.plugin.badManifest",
+    "The plugin manifest deskmate-plugin.json is missing or wrong; see params.fields.",
+  ),
+  pluginIncompatible: def(
+    42201,
+    "err.plugin.incompatible",
+    "The plugin needs plugin API params.need, this app has params.have.",
+  ),
+  pluginHostDenied: def(
+    40301,
+    "err.plugin.hostDenied",
+    "The plugin did not declare this host in permissions.hosts (params.host).",
+  ),
+  pluginPermission: def(
+    40302,
+    "err.plugin.permission",
+    "The plugin did not declare this permission (params.name).",
+  ),
+  pluginGit: def(
+    50208,
+    "err.plugin.git",
+    "Git failed while fetching the plugin (params.detail).",
+  ),
 } as const satisfies Record<string, ErrorDef>;
 
 export type ErrorName = keyof typeof ERRORS;

@@ -16,6 +16,9 @@ export const EVENT_TYPES = [
   "stage.close",
   "stage.clear",
   "drag.changed",
+  "plugins.changed",
+  "plugins.widgetView",
+  "plugins.settingsChanged",
   "reset",
   "ping",
 ] as const;

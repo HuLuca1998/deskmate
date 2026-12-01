@@ -1,0 +1,197 @@
+/**
+ * 插件拿到的 ctx（docs/adr-009-外来插件与热安装.md §1、§3）：这个文件编好后由协议原样发给插件页面，
+ * 地址是 deskmate-plugin://<id>/__deskmate/sdk.js。它跑在插件的沙箱页面里，不是主进程：
+ * 不许 import 任何东西，只用网页标准能力（fetch、EventSource、postMessage）。
+ * 插件的宿主页面和自带页面都用它：`const ctx = await connect()`。
+ */
+
+type Values = Record<string, boolean | number | string>;
+
+/** 页面里能用到的几样全局：主进程的类型里没有 DOM，这里只声明用到的 */
+interface PageGlobals {
+  EventSource: new (
+    url: string,
+  ) => {
+    addEventListener(type: string, fn: (e: { data: string }) => void): void;
+    close(): void;
+  };
+  addEventListener?(
+    type: "message",
+    fn: (e: { source: unknown; data: unknown }) => void,
+  ): void;
+  parent?: unknown;
+  document?: {
+    documentElement: {
+      style: { setProperty(k: string, v: string): void };
+      dataset: Record<string, string>;
+    };
+  };
+}
+
+export interface HttpReply {
+  status: number;
+  headers: Record<string, string>;
+  body: string;
+  /** 跟完跳转后的地址 */
+  url: string;
+}
+
+export interface Theme {
+  scheme: "light" | "dark";
+  locale: string;
+  /** 主题变量：--background、--foreground…… 页面应当只用这些来配色 */
+  vars: Record<string, string>;
+}
+
+export interface PluginContext {
+  id: string;
+  apiVersion: string;
+  settings: {
+    get(): Values;
+    onChange(fn: (values: Values) => void): () => void;
+  };
+  data: {
+    get(): Promise<Record<string, unknown>>;
+    save(value: Record<string, unknown>): Promise<void>;
+  };
+  /** 代发 http：只能发清单里声明过的地址，不受跨域限制（adr-009 §3） */
+  http: {
+    fetch(
+      url: string,
+      init?: {
+        method?: string;
+        headers?: Record<string, string>;
+        body?: string;
+      },
+    ): Promise<HttpReply>;
+  };
+  /** 交一个组件现在的样子；null 撤回。样子的种类见界面层的组件样式 */
+  widgets: {
+    update(widget: string, view: Record<string, unknown> | null): Promise<void>;
+  };
+  /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
+  theme(): Theme | undefined;
+  onTheme(fn: (theme: Theme) => void): () => void;
+}
+
+export class PluginApiError extends Error {
+  readonly code: number;
+  readonly params: Record<string, unknown>;
+  constructor(code: number, msg: string, params: Record<string, unknown>) {
+    super(msg);
+    this.code = code;
+    this.params = params;
+  }
+}
+
+async function call(action: string, body?: unknown): Promise<unknown> {
+  const res = await fetch(
+    `/__api/v1/${action}`,
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+  );
+  const env = (await res.json()) as {
+    code: number;
+    msg: string;
+    params?: Record<string, unknown>;
+    data?: unknown;
+  };
+  if (env.code !== 0)
+    throw new PluginApiError(env.code, env.msg, env.params ?? {});
+  return env.data;
+}
+
+function readTheme(raw: unknown): Theme | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (
+    r.type !== "deskmate:theme" ||
+    (r.scheme !== "light" && r.scheme !== "dark")
+  )
+    return undefined;
+  if (
+    typeof r.locale !== "string" ||
+    typeof r.vars !== "object" ||
+    r.vars === null
+  )
+    return undefined;
+  const vars: Record<string, string> = {};
+  for (const [k, v] of Object.entries(r.vars)) {
+    if (
+      /^--[a-z0-9-]{1,40}$/.test(k) &&
+      typeof v === "string" &&
+      v.length < 200
+    )
+      vars[k] = v;
+  }
+  return { scheme: r.scheme, locale: r.locale, vars };
+}
+
+export async function connect(): Promise<PluginContext> {
+  const g = globalThis as unknown as PageGlobals;
+  const info = (await call("getContext")) as {
+    id: string;
+    apiVersion: string;
+    settings: Values;
+  };
+  let values = info.settings;
+  const settingsFns = new Set<(v: Values) => void>();
+  const es = new g.EventSource("/__api/v1/events");
+  es.addEventListener("settings.changed", (e) => {
+    values = (JSON.parse(e.data) as { values: Values }).values;
+    for (const fn of settingsFns) fn(values);
+  });
+
+  let theme: Theme | undefined;
+  const themeFns = new Set<(t: Theme) => void>();
+  // 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
+  g.addEventListener?.("message", (e) => {
+    if (e.source !== g.parent) return;
+    const t = readTheme(e.data);
+    if (!t) return;
+    theme = t;
+    const root = g.document?.documentElement;
+    if (root) {
+      for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
+      root.dataset.scheme = t.scheme;
+    }
+    for (const fn of themeFns) fn(t);
+  });
+
+  return {
+    id: info.id,
+    apiVersion: info.apiVersion,
+    settings: {
+      get: () => values,
+      onChange(fn) {
+        settingsFns.add(fn);
+        return () => settingsFns.delete(fn);
+      },
+    },
+    data: {
+      get: async () => (await call("getData")) as Record<string, unknown>,
+      save: async (value) => {
+        await call("saveData", { data: value });
+      },
+    },
+    http: {
+      fetch: async (url, init = {}) =>
+        (await call("fetch", { url, ...init })) as HttpReply,
+    },
+    widgets: {
+      update: async (widget, view) => {
+        await call("updateWidget", { widget, view });
+      },
+    },
+    theme: () => theme,
+    onTheme(fn) {
+      themeFns.add(fn);
+      return () => themeFns.delete(fn);
+    },
+  };
+}

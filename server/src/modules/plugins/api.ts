@@ -1,0 +1,62 @@
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { PLUGIN_ID } from "../../contract/plugins/manifest.ts";
+import { readRef, readSource } from "../../contract/plugins/source.ts";
+import type { Handler } from "../../http/router.ts";
+import type { PluginService } from "./service.ts";
+import type { PluginState } from "./state.ts";
+
+function field(body: unknown, name: string): unknown {
+  return typeof body === "object" && body !== null && !Array.isArray(body)
+    ? (body as Record<string, unknown>)[name]
+    : undefined;
+}
+
+function idOf(raw: unknown): string {
+  if (typeof raw !== "string" || !PLUGIN_ID.test(raw))
+    throw new ApiError(ERRORS.invalid, { field: "id" });
+  return raw;
+}
+
+/** 主人这一侧（客户端、命令行）管插件的接口；插件自己调的在 plugins/plugin-api.ts */
+export const pluginsApi = (service: PluginService, state: PluginState) => ({
+  listPlugins: (() => service.list()) satisfies Handler,
+  inspectPlugin: (async ({ body }) => {
+    const source = readSource(field(body, "source"));
+    if (!source) throw new ApiError(ERRORS.pluginBadSource);
+    const rawRef = field(body, "ref");
+    const ref =
+      rawRef === undefined || rawRef === "" ? undefined : readRef(rawRef);
+    if (rawRef !== undefined && rawRef !== "" && !ref)
+      throw new ApiError(ERRORS.invalid, { field: "ref" });
+    return service.inspect(source, ref);
+  }) satisfies Handler,
+  installPlugin: (({ body }) => {
+    const token = field(body, "token");
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) {
+      throw new ApiError(ERRORS.invalid, { field: "token" });
+    }
+    return service.install(token);
+  }) satisfies Handler,
+  upgradePlugin: (({ body }) =>
+    service.upgrade(idOf(field(body, "id")))) satisfies Handler,
+  updatePlugin: (({ body }) => {
+    const enabled = field(body, "enabled");
+    if (typeof enabled !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "enabled" });
+    return service.setEnabled(idOf(field(body, "id")), enabled);
+  }) satisfies Handler,
+  deletePlugin: (({ body }) => {
+    const keep = field(body, "keepData");
+    if (keep !== undefined && typeof keep !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "keepData" });
+    return service.remove(idOf(field(body, "id")), keep === true);
+  }) satisfies Handler,
+  getSettings: (({ query }) =>
+    service.settingsOf(idOf(query.get("id")))) satisfies Handler,
+  updateSettings: (({ body }) =>
+    service.updateSettings(
+      idOf(field(body, "id")),
+      field(body, "values"),
+    )) satisfies Handler,
+  listWidgetViews: (() => state.listViews()) satisfies Handler,
+});

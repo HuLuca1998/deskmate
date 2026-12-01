@@ -1,0 +1,90 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  MANIFEST_FILE,
+  type ManifestResult,
+  readManifest,
+} from "../contract/plugins/manifest.ts";
+
+/**
+ * 装在磁盘上的插件：用户数据目录下 plugins/<id>/ 是一份 git 检出，
+ * plugins-v1.json 记着每个插件从哪来、装的哪个提交、开没开（docs/adr-009-外来插件与热安装.md §4）。
+ */
+
+export interface InstalledRecord {
+  id: string;
+  source: string;
+  ref?: string;
+  commit: string;
+  enabled: boolean;
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** 存盘读回来的记录：逐项检查，坏的丢掉，id 重复的只留第一个 */
+export function readRecords(raw: unknown): InstalledRecord[] {
+  const list = record(raw)?.plugins;
+  if (!Array.isArray(list)) return [];
+  const out: InstalledRecord[] = [];
+  for (const item of list) {
+    const r = record(item);
+    if (!r) continue;
+    const ok =
+      typeof r.id === "string" &&
+      /^[a-z][a-z0-9-]{1,31}$/.test(r.id) &&
+      typeof r.source === "string" &&
+      r.source.length > 0 &&
+      typeof r.commit === "string" &&
+      /^[0-9a-f]{40}$/.test(r.commit) &&
+      typeof r.enabled === "boolean" &&
+      (r.ref === undefined || typeof r.ref === "string");
+    if (!ok || out.some((x) => x.id === r.id)) continue;
+    out.push({
+      id: r.id as string,
+      source: r.source as string,
+      ...(typeof r.ref === "string" ? { ref: r.ref } : {}),
+      commit: r.commit as string,
+      enabled: r.enabled as boolean,
+    });
+  }
+  return out;
+}
+
+/** 读一个检出目录里的清单：原样（交给界面再查）和规整后的（自己用）都要 */
+export function loadManifest(dir: string): {
+  raw: unknown;
+  result: ManifestResult;
+} {
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), "utf8"));
+  } catch {
+    // 没有清单或不是 JSON：交给 readManifest 判成不合格
+  }
+  return { raw, result: readManifest(raw) };
+}
+
+/**
+ * 插件目录里的一个文件的真实路径；跳出这个插件目录（.. 或符号链接指到外面）的回 undefined。
+ * 插件仓库是外人的，里面放一个指向 ~/.ssh 的符号链接，页面就能把私钥读走。
+ */
+export function resolveInside(
+  root: string,
+  relative: string,
+): string | undefined {
+  const target = path.resolve(root, `.${path.posix.sep}${relative}`);
+  if (target !== root && !target.startsWith(root + path.sep)) return undefined;
+  try {
+    const real = fs.realpathSync(target);
+    const realRoot = fs.realpathSync(root);
+    return real === realRoot || real.startsWith(realRoot + path.sep)
+      ? real
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}

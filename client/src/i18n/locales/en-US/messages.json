@@ -35,6 +35,17 @@
       "stalled": "No data for {{seconds}} seconds; resuming…",
       "badBundle": "The download is not a complete Deskmate.app; not installed.",
       "replace": "Could not replace the installed app: {{detail}}"
+    },
+    "plugin": {
+      "badSource": "The plugin address must be an https or ssh git URL, or a local folder.",
+      "notFound": "No plugin is installed with this id ({{id}}).",
+      "stageGone": "The checked plugin has expired. Check it again before installing.",
+      "exists": "A plugin with the same id is already installed from somewhere else ({{id}}).",
+      "badManifest": "The plugin's deskmate-plugin.json is missing or wrong: {{fields}}",
+      "incompatible": "This plugin needs plugin API {{need}}; this Deskmate has {{have}}.",
+      "hostDenied": "The plugin did not declare this address: {{host}}",
+      "permission": "The plugin did not declare this permission: {{name}}",
+      "git": "git failed while fetching the plugin: {{detail}}"
     }
   },
   "update": {

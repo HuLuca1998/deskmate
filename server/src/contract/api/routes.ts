@@ -38,6 +38,15 @@ export const ROUTES = {
   stageReportStep: route("POST", "/api/v1/stage/reportStep"),
   dragReport: route("POST", "/api/v1/drag/reportDrag"),
   dragReportScale: route("POST", "/api/v1/drag/reportScale"),
+  pluginsList: route("GET", "/api/v1/plugins/listPlugins"),
+  pluginsInspect: route("POST", "/api/v1/plugins/inspectPlugin"),
+  pluginsInstall: route("POST", "/api/v1/plugins/installPlugin"),
+  pluginsUpgrade: route("POST", "/api/v1/plugins/upgradePlugin"),
+  pluginsUpdate: route("PUT", "/api/v1/plugins/updatePlugin"),
+  pluginsDelete: route("DELETE", "/api/v1/plugins/deletePlugin"),
+  pluginsGetSettings: route("GET", "/api/v1/plugins/getSettings"),
+  pluginsUpdateSettings: route("PUT", "/api/v1/plugins/updateSettings"),
+  pluginsListWidgetViews: route("GET", "/api/v1/plugins/listWidgetViews"),
   eventsStream: route("GET", "/api/v1/events/stream"),
 } as const satisfies Record<string, RouteDef>;
 

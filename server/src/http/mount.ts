@@ -12,6 +12,9 @@ import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountPlacements } from "../modules/placements/router.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
+import { mountPlugins } from "../modules/plugins/router.ts";
+import type { PluginService } from "../modules/plugins/service.ts";
+import type { PluginState } from "../modules/plugins/state.ts";
 import { mountSettings } from "../modules/settings/router.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { mountStage } from "../modules/stage/router.ts";
@@ -38,6 +41,8 @@ export interface Services {
   motion: ClientMotion;
   drag: DragService;
   update: Updater;
+  plugins: PluginService;
+  pluginState: PluginState;
 }
 
 export function mountAll(services: Services): Router {
@@ -53,5 +58,6 @@ export function mountAll(services: Services): Router {
   mountStage(router, services.motion);
   mountDrag(router, services.drag);
   mountUpdate(router, services.update);
+  mountPlugins(router, services.plugins, services.pluginState);
   return router;
 }

@@ -35,6 +35,17 @@
       "stalled": "连续 {{seconds}} 秒没收到数据，接着下……",
       "badBundle": "下载下来的不是完整的 Deskmate.app，没有装。",
       "replace": "替换不了现在装着的 app：{{detail}}"
+    },
+    "plugin": {
+      "badSource": "插件地址要是 https 或 ssh 的 git 地址，或者本机的一个目录。",
+      "notFound": "没有装这个插件（{{id}}）。",
+      "stageGone": "检查过的插件已经过期，请重新检查一次再装。",
+      "exists": "已经从别的地方装了一个同名的插件（{{id}}）。",
+      "badManifest": "插件的 deskmate-plugin.json 缺了或写错了：{{fields}}",
+      "incompatible": "这个插件要插件接口 {{need}}，这一版 Deskmate 是 {{have}}。",
+      "hostDenied": "插件没有声明过这个地址：{{host}}",
+      "permission": "插件没有声明这项权限：{{name}}",
+      "git": "拉取插件时 git 出错了：{{detail}}"
     }
   },
   "update": {

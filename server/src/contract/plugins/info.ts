@@ -1,0 +1,161 @@
+/**
+ * 装好的插件、检查过等主人点头的插件：接口回的、推送带的都是这个形状（docs/adr-009-外来插件与热安装.md §4）。
+ * 清单照插件仓库里的原样交出去，收的一端自己用 readManifest 再查一遍，不信 server 规整过的。
+ */
+import { type PluginManifest, readManifest } from "./manifest.ts";
+
+/**
+ * running：后台代码在跑；idle：没有后台代码，只有页面，也算好的；
+ * disabled：主人关掉了；error：起不来或跑崩了，看 error；incompatible：要的插件接口版本这一版没有
+ */
+export type PluginStatus =
+  | "running"
+  | "idle"
+  | "disabled"
+  | "error"
+  | "incompatible";
+
+const STATUSES: readonly PluginStatus[] = [
+  "running",
+  "idle",
+  "disabled",
+  "error",
+  "incompatible",
+];
+
+export interface PluginInfo {
+  manifest: PluginManifest;
+  /** 从哪个 git 地址装的 */
+  source: string;
+  /** 装的时候指定的 tag 或分支；没指定就是默认分支 */
+  ref?: string;
+  /** 装的是哪个提交：版本以它为准（adr-009「为什么」第 4 条） */
+  commit: string;
+  enabled: boolean;
+  status: PluginStatus;
+  /** 出错时的原因，给人看的英文短句或词条的键 */
+  error?: string;
+}
+
+/** 检查过、还没装的插件：主人看过清单和权限点头后，拿 token 去装 */
+export interface StagedPlugin {
+  token: string;
+  manifest: PluginManifest;
+  source: string;
+  ref?: string;
+  commit: string;
+  /** 是更新已经装着的插件时，比原来多要了哪些权限（要再问主人一次） */
+  upgrade?: { from: string; addedHosts: string[]; addedMedia: boolean };
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+const COMMIT = /^[0-9a-f]{40}$/;
+const text = (v: unknown, max: number): string | undefined =>
+  typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined;
+
+/** 一个装好的插件；清单或别的字段不对就整个丢掉 */
+export function readPluginInfo(raw: unknown): PluginInfo | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const m = readManifest(r.manifest);
+  const source = text(r.source, 500);
+  const commit =
+    typeof r.commit === "string" && COMMIT.test(r.commit)
+      ? r.commit
+      : undefined;
+  const status = STATUSES.find((s) => s === r.status);
+  if (!m.ok || !source || !commit || !status || typeof r.enabled !== "boolean")
+    return undefined;
+  const ref = text(r.ref, 100);
+  const error = text(r.error, 300);
+  return {
+    manifest: m.manifest,
+    source,
+    ...(ref ? { ref } : {}),
+    commit,
+    enabled: r.enabled,
+    status,
+    ...(error ? { error } : {}),
+  };
+}
+
+/** 插件列表（接口的回复、plugins.changed 的内容）：坏的项丢掉，id 重复的只留第一个 */
+export function readPluginList(raw: unknown): PluginInfo[] {
+  const list = record(raw)?.plugins;
+  if (!Array.isArray(list)) return [];
+  const out: PluginInfo[] = [];
+  for (const item of list) {
+    const p = readPluginInfo(item);
+    if (p && !out.some((x) => x.manifest.id === p.manifest.id)) out.push(p);
+  }
+  return out;
+}
+
+export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const m = readManifest(r.manifest);
+  const token =
+    typeof r.token === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(r.token)
+      ? r.token
+      : undefined;
+  const source = text(r.source, 500);
+  const commit =
+    typeof r.commit === "string" && COMMIT.test(r.commit)
+      ? r.commit
+      : undefined;
+  if (!m.ok || !token || !source || !commit) return undefined;
+  const ref = text(r.ref, 100);
+  const u = record(r.upgrade);
+  let upgrade: StagedPlugin["upgrade"];
+  if (u) {
+    const from =
+      typeof u.from === "string" && COMMIT.test(u.from) ? u.from : undefined;
+    const hosts = Array.isArray(u.addedHosts)
+      ? u.addedHosts.filter((h) => typeof h === "string")
+      : undefined;
+    if (!from || !hosts || typeof u.addedMedia !== "boolean") return undefined;
+    upgrade = { from, addedHosts: hosts, addedMedia: u.addedMedia };
+  }
+  return {
+    token,
+    manifest: m.manifest,
+    source,
+    ...(ref ? { ref } : {}),
+    commit,
+    ...(upgrade ? { upgrade } : {}),
+  };
+}
+
+/** 组件的完整 id：插件 id.组件 id（client/src/widgets/registry.ts 的规则） */
+export const widgetIdOf = (pluginId: string, widget: string): string =>
+  `${pluginId}.${widget}`;
+
+/** 一个组件现在该显示什么的上限：插件交来的，太大的不收 */
+export const WIDGET_VIEW_MAX_BYTES = 16 * 1024;
+
+/**
+ * plugins.widgetView 的内容：哪个组件、现在的样子。样子的种类归界面层（registry.ts 的 WidgetView），
+ * 这里只查外形：是对象、有 shape、不太大；界面层画之前再按种类查。view 为 null 表示插件撤回了内容。
+ */
+export function readWidgetViewEvent(
+  raw: unknown,
+): { widget: string; view: Record<string, unknown> | null } | undefined {
+  const r = record(raw);
+  if (
+    !r ||
+    typeof r.widget !== "string" ||
+    !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(r.widget)
+  )
+    return undefined;
+  if (r.view === null) return { widget: r.widget, view: null };
+  const view = record(r.view);
+  if (!view || typeof view.shape !== "string") return undefined;
+  if (JSON.stringify(view).length > WIDGET_VIEW_MAX_BYTES) return undefined;
+  return { widget: r.widget, view };
+}

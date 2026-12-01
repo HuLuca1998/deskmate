@@ -14,6 +14,7 @@
 | `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、组件库、固定到桌面的小窗口、应用菜单、菜单栏图标 |
 | `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
+| `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/store/` | 存盘（用户数据目录里的 JSON 文件） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 自查：存窗口画面、量帧 |

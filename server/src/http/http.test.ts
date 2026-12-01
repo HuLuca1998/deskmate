@@ -14,6 +14,8 @@ import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
+import { PluginService } from "../modules/plugins/service.ts";
+import { PluginState } from "../modules/plugins/state.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { ClientMotion } from "../modules/stage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
@@ -68,6 +70,11 @@ const pins = new PinService(events, {
   },
   focus: (panel) => focused.push(panel),
 });
+const pluginState = new PluginState(
+  new JsonFile(undefined, "ps.json"),
+  new JsonFile(undefined, "pd.json"),
+  events,
+);
 const router = mountAll({
   app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
   settings: new SettingsService(
@@ -116,6 +123,15 @@ const router = mountAll({
     onChange: (state) => events.publish("update.changed", state),
     quit: () => {},
   }),
+  plugins: new PluginService({
+    root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-")),
+    records: new JsonFile(undefined, "pl.json"),
+    git: { clone: () => Promise.reject(new Error("no git in this test")) },
+    hosts: { start: () => {}, stop: () => {} },
+    events,
+    state: pluginState,
+  }),
+  pluginState,
 });
 
 before(async () => {
@@ -430,4 +446,20 @@ test("推送：没带令牌连不上", async () => {
   );
   assert.equal(res.status, 401);
   assert.equal(readEnvelope(await res.json())?.code, 40100);
+});
+
+test("插件：列表真调得通；地址不合格回 40002，没装的回 40401", async () => {
+  const list = await call("GET", ROUTES.pluginsList.path);
+  assert.equal(env(list)?.code, 0);
+  assert.deepEqual(env(list)?.data, { plugins: [] });
+  const bad = await call("POST", ROUTES.pluginsInspect.path, {
+    body: JSON.stringify({ source: "--upload-pack=x" }),
+  });
+  assert.equal(bad.status, 400);
+  assert.equal(env(bad)?.code, 40002);
+  const missing = await call("PUT", ROUTES.pluginsUpdate.path, {
+    body: JSON.stringify({ id: "nope", enabled: false }),
+  });
+  assert.equal(missing.status, 404);
+  assert.equal(env(missing)?.code, 40401);
 });

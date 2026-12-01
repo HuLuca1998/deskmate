@@ -22,12 +22,20 @@ import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
+import { PluginService } from "./modules/plugins/service.ts";
+import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { ClientMotion } from "./modules/stage/service.ts";
 import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
 import { Updater } from "./modules/update/updater.ts";
+import {
+  handlePluginProtocol,
+  pluginHosts,
+  registerPluginScheme,
+} from "./plugins/electron.ts";
+import { systemGit } from "./plugins/git.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
@@ -58,6 +66,9 @@ import { clientOps, createStageWindow } from "./windows/stage-window.ts";
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
+// 插件的协议要在 app ready 之前登记（adr-009 补记）
+registerPluginScheme();
+
 function argValue(name: string): string | undefined {
   const prefix = `--${name}=`;
   return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
@@ -81,6 +92,9 @@ let dragWin: BrowserWindow | undefined;
 let drag: DragService | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
+let plugins: PluginService | undefined;
+let pluginState: PluginState | undefined;
+let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
 let quitting = false;
@@ -88,6 +102,7 @@ const dataDir = shotsDir ? undefined : app.getPath("userData");
 const settingsFile = new JsonFile(dataDir, "settings-v2.json");
 const dockFile = new JsonFile(dataDir, "dock-v1.json");
 const placementsFile = new JsonFile(dataDir, "placements-v1.json");
+const pluginsFile = new JsonFile(dataDir, "plugins-v1.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -99,6 +114,10 @@ function shutdown(): void {
   settingsFile.flush();
   dockFile.flush();
   placementsFile.flush();
+  pluginsFile.flush();
+  pluginState?.flush();
+  plugins?.stopAll();
+  for (const win of hosts?.all() ?? []) win.destroy();
   updater?.stop();
   stopServer?.();
   removeRuntime(runtimeFile);
@@ -223,6 +242,23 @@ async function start(): Promise<void> {
         ? client.getBounds()
         : undefined,
   });
+  // 外来插件（adr-009）：自查不起插件，免得主人装的插件跑进临时目录
+  pluginState = new PluginState(
+    new JsonFile(dataDir, "plugin-settings-v1.json"),
+    new JsonFile(dataDir, "plugin-data-v1.json"),
+    events,
+  );
+  hosts = pluginHosts((line) => console.error(line));
+  plugins = new PluginService({
+    root: path.join(dataDir ?? os.tmpdir(), "plugins"),
+    records: pluginsFile,
+    git: systemGit,
+    hosts,
+    events,
+    state: pluginState,
+    log: (line) => console.error(line),
+  });
+  handlePluginProtocol(plugins, pluginState);
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -238,6 +274,8 @@ async function start(): Promise<void> {
     motion,
     drag,
     update: updater,
+    plugins,
+    pluginState,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌
@@ -298,6 +336,8 @@ async function start(): Promise<void> {
   });
   // 点程序坞里的图标：叫出客户端
   app.on("activate", showClient);
+
+  if (dataDir) plugins.startAll();
 
   // 打开后先查一次更新（没配置发布地址时什么都不做），之后每天一次
   updater.startDaily();

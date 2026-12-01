@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { ApiError } from "../../contract/api/errors.ts";
+import {
+  readPluginList,
+  readStagedPlugin,
+} from "../../contract/plugins/info.ts";
+import { EventHub } from "../../http/events-hub.ts";
+import { systemGit } from "../../plugins/git.ts";
+import { JsonFile } from "../../store/json-file.ts";
+import { PluginService } from "./service.ts";
+import { PluginState } from "./state.ts";
+
+/** 在临时目录里造一个插件仓库，提交一次；返回仓库路径 */
+function makeRepo(
+  manifest: Record<string, unknown>,
+  files: Record<string, string> = {},
+): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-repo-"));
+  fs.writeFileSync(
+    path.join(dir, "deskmate-plugin.json"),
+    JSON.stringify(manifest),
+  );
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  }
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  git("init", "-q", "-b", "main");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@t",
+    "commit",
+    "-q",
+    "-m",
+    "init",
+  );
+  return dir;
+}
+
+function recommit(dir: string, manifest: Record<string, unknown>): void {
+  fs.writeFileSync(
+    path.join(dir, "deskmate-plugin.json"),
+    JSON.stringify(manifest),
+  );
+  execFileSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "next"],
+    { cwd: dir },
+  );
+}
+
+const manifest = {
+  id: "lyrics",
+  name: "歌词",
+  description: "逐字歌词",
+  version: "0.1.0",
+  engines: { deskmate: "^1.0" },
+  main: "dist/main.js",
+  permissions: { hosts: ["https://lrclib.net"] },
+  contributes: {
+    widgets: [
+      { id: "two", title: "两行", description: "两行歌词", sizes: [[4, 2]] },
+    ],
+    settings: {
+      fields: [
+        {
+          key: "offset",
+          type: "number",
+          label: "偏移",
+          default: 0,
+          min: -5,
+          max: 5,
+          step: 0.5,
+        },
+      ],
+    },
+  },
+};
+
+function setup() {
+  const events = new EventHub();
+  const seen: string[] = [];
+  events.subscribe((e) => seen.push(e.type));
+  const calls: string[] = [];
+  const gone = new Map<string, (reason: string) => void>();
+  const state = new PluginState(
+    new JsonFile(undefined, "s"),
+    new JsonFile(undefined, "d"),
+    events,
+  );
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-"));
+  const records = new JsonFile(
+    fs.mkdtempSync(path.join(os.tmpdir(), "plugins-rec-")),
+    "plugins-v1.json",
+  );
+  const service = new PluginService({
+    root,
+    records,
+    git: systemGit,
+    hosts: {
+      start: (id, onGone) => {
+        calls.push(`start ${id}`);
+        gone.set(id, onGone);
+      },
+      stop: (id) => calls.push(`stop ${id}`),
+    },
+    events,
+    state,
+  });
+  return { service, state, root, records, calls, seen, gone };
+}
+
+const codeOf = async (
+  p: Promise<unknown> | (() => unknown),
+): Promise<number | undefined> => {
+  try {
+    await (typeof p === "function" ? p() : p);
+  } catch (err) {
+    return err instanceof ApiError ? err.def.code : -1;
+  }
+  return undefined;
+};
+
+test("装：检查 → 主人点头 → 检出挪到位、起沙箱、推送；列表能被界面读回", async () => {
+  const s = setup();
+  const repo = makeRepo(manifest, {
+    "dist/main.js": "export function activate() {}",
+  });
+  const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(staged, "检查的结果界面读得回来");
+  assert.equal(staged.manifest.id, "lyrics");
+  assert.equal(staged.upgrade, undefined);
+  assert.deepEqual(s.calls, [], "点头之前不起");
+  const list = readPluginList(s.service.install(staged.token));
+  assert.equal(list.length, 1);
+  assert.equal(list[0]?.status, "running");
+  assert.ok(fs.existsSync(path.join(s.root, "lyrics", "dist", "main.js")));
+  assert.ok(
+    !fs.existsSync(path.join(s.root, ".staging", staged.token)),
+    "临时检出挪走了",
+  );
+  assert.deepEqual(s.calls, ["start lyrics"]);
+  assert.ok(s.seen.includes("plugins.changed"));
+  assert.equal(
+    await codeOf(() => s.service.install(staged.token)),
+    40402,
+    "同一个 token 不能装两次",
+  );
+});
+
+test("清单坏了、接口版本对不上、同名不同源：不装，临时检出清掉", async () => {
+  const s = setup();
+  const bad = makeRepo({ ...manifest, id: "system" });
+  assert.equal(await codeOf(s.service.inspect(bad, undefined)), 42200);
+  const old = makeRepo({ ...manifest, engines: { deskmate: "^2.0" } });
+  assert.equal(await codeOf(s.service.inspect(old, undefined)), 42201);
+  assert.deepEqual(
+    fs.readdirSync(path.join(s.root, ".staging")),
+    [],
+    "没留下检出",
+  );
+  const a = makeRepo(manifest, { "dist/main.js": "" });
+  const staged = readStagedPlugin(await s.service.inspect(a, undefined));
+  assert.ok(staged);
+  s.service.install(staged.token);
+  const b = makeRepo(manifest, { "dist/main.js": "" });
+  assert.equal(await codeOf(s.service.inspect(b, undefined)), 40903);
+  assert.equal(
+    await codeOf(s.service.inspect("/no/such/repo", undefined)),
+    50208,
+  );
+});
+
+test("更新：多要的权限列出来；换上新提交后重新起", async () => {
+  const s = setup();
+  const repo = makeRepo(manifest, { "dist/main.js": "" });
+  const first = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(first);
+  s.service.install(first.token);
+  recommit(repo, {
+    ...manifest,
+    permissions: {
+      hosts: ["https://lrclib.net", "https://music.163.com"],
+      media: true,
+    },
+  });
+  const next = readStagedPlugin(await s.service.upgrade("lyrics"));
+  assert.ok(next?.upgrade);
+  assert.deepEqual(next.upgrade.addedHosts, ["https://music.163.com"]);
+  assert.equal(next.upgrade.addedMedia, true);
+  assert.equal(next.upgrade.from, first.commit);
+  const list = readPluginList(s.service.install(next.token));
+  assert.equal(list[0]?.commit, next.commit);
+  assert.notEqual(next.commit, first.commit);
+  assert.deepEqual(s.calls, ["start lyrics", "stop lyrics", "start lyrics"]);
+});
+
+test("开关、崩溃、卸载；重启后按存盘恢复", async () => {
+  const s = setup();
+  const repo = makeRepo(manifest, { "dist/main.js": "" });
+  const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(staged);
+  s.service.install(staged.token);
+  s.service.setWidgetView("lyrics", "two", { shape: "heading", title: "hi" });
+  assert.equal(Object.keys(s.state.listViews().views).length, 1);
+  // 崩了：标成出错，组件内容撤回
+  s.gone.get("lyrics")?.("process gone: crashed");
+  let list = readPluginList(s.service.list());
+  assert.equal(list[0]?.status, "error");
+  assert.deepEqual(s.state.listViews().views, {});
+  assert.equal(s.service.active("lyrics"), undefined, "出错的插件不再发文件");
+  // 关了再开：重新起
+  s.service.setEnabled("lyrics", false);
+  list = readPluginList(s.service.list());
+  assert.equal(list[0]?.status, "disabled");
+  s.service.setEnabled("lyrics", true);
+  assert.equal(readPluginList(s.service.list())[0]?.status, "running");
+  // 重启：另起一个 service 读同一份存盘
+  s.records.flush();
+  const again = new PluginService({
+    root: s.root,
+    records: s.records,
+    git: systemGit,
+    hosts: { start: (id) => s.calls.push(`boot ${id}`), stop: () => {} },
+    events: new EventHub(),
+    state: s.state,
+  });
+  again.startAll();
+  assert.ok(s.calls.includes("boot lyrics"));
+  // 卸载：代码和数据都删掉
+  s.service.updateSettings("lyrics", { offset: 1.5 });
+  s.service.remove("lyrics", false);
+  assert.ok(!fs.existsSync(path.join(s.root, "lyrics")));
+  assert.deepEqual(readPluginList(s.service.list()), []);
+  assert.deepEqual(s.state.settings("lyrics", []), {});
+  assert.equal(await codeOf(() => s.service.remove("lyrics", false)), 40401);
+});
+
+test("组件内容：只收清单里声明过的组件；设置值按设置项检查", async () => {
+  const s = setup();
+  const repo = makeRepo(manifest, { "dist/main.js": "" });
+  const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(staged);
+  s.service.install(staged.token);
+  assert.equal(
+    await codeOf(() =>
+      s.service.setWidgetView("lyrics", "nope", { shape: "x" }),
+    ),
+    40001,
+  );
+  assert.equal(
+    await codeOf(() =>
+      s.service.setWidgetView("lyrics", "two", { title: "no shape" }),
+    ),
+    40001,
+  );
+  assert.equal(
+    await codeOf(() => s.service.updateSettings("lyrics", { offset: 9 })),
+    40001,
+  );
+  assert.deepEqual(s.service.settingsOf("lyrics").values, { offset: 0 });
+});
+
+test("存盘里记着、目录里的清单却坏了：标成出错，不起", () => {
+  const s = setup();
+  fs.mkdirSync(path.join(s.root, "lyrics"));
+  fs.writeFileSync(
+    path.join(s.root, "lyrics", "deskmate-plugin.json"),
+    "{not json",
+  );
+  s.records.write({
+    plugins: [
+      { id: "lyrics", source: "/x", commit: "a".repeat(40), enabled: true },
+    ],
+  });
+  s.records.flush();
+  s.service.startAll();
+  const raw = s.service.list().plugins[0] as Record<string, unknown>;
+  assert.equal(raw.status, "error");
+  assert.deepEqual(s.calls, []);
+});

@@ -1,0 +1,345 @@
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { PluginStatus } from "../../contract/plugins/info.ts";
+import type { PluginManifest } from "../../contract/plugins/manifest.ts";
+import {
+  PLUGIN_API_VERSION,
+  satisfiesRange,
+} from "../../contract/plugins/version.ts";
+import type { EventHub } from "../../http/events-hub.ts";
+import type { GitRunner } from "../../plugins/git.ts";
+import {
+  type InstalledRecord,
+  loadManifest,
+  readRecords,
+} from "../../plugins/installed.ts";
+import type { JsonFile } from "../../store/json-file.ts";
+import type { PluginState } from "./state.ts";
+
+/** 后台代码的沙箱进程怎么起、怎么停：由 plugins/electron.ts 交进来，service 不碰 Electron */
+export interface PluginHosts {
+  /** 起这个插件的沙箱进程；进程没了（崩溃、没响应被关掉）时调 onGone */
+  start(id: string, onGone: (reason: string) => void): void;
+  stop(id: string): void;
+}
+
+export interface PluginServiceDeps {
+  /** 插件检出放在哪：用户数据目录下的 plugins/ */
+  root: string;
+  records: JsonFile;
+  git: GitRunner;
+  hosts: PluginHosts;
+  events: EventHub;
+  state: PluginState;
+  log?: (line: string) => void;
+}
+
+interface Loaded {
+  record: InstalledRecord;
+  raw: unknown;
+  manifest?: PluginManifest;
+  status: PluginStatus;
+  error?: string;
+}
+
+interface Staged {
+  dir: string;
+  raw: unknown;
+  manifest: PluginManifest;
+  source: string;
+  ref?: string;
+  commit: string;
+  at: number;
+}
+
+/** 检查过的插件留多久等主人点头 */
+const STAGE_TTL_MS = 10 * 60_000;
+
+/**
+ * 外来插件的安装、更新、开关、卸载（docs/adr-009-外来插件与热安装.md §4）。全程不重启 app：
+ * 装好就起沙箱进程，推 plugins.changed，界面上的菜单、组件库、设置当场刷新。
+ * 设置值、组件内容、插件自己的数据在 PluginState 里。
+ */
+export class PluginService {
+  private readonly d: PluginServiceDeps;
+  private readonly loaded = new Map<string, Loaded>();
+  private readonly staged = new Map<string, Staged>();
+
+  constructor(deps: PluginServiceDeps) {
+    this.d = deps;
+  }
+
+  private get stagingDir(): string {
+    return path.join(this.d.root, ".staging");
+  }
+
+  /** 启动时：清掉上次没装完的，读记录，把开着的插件都起起来 */
+  startAll(): void {
+    fs.rmSync(this.stagingDir, { recursive: true, force: true });
+    for (const record of readRecords(this.d.records.read())) {
+      this.loaded.set(record.id, this.load(record));
+    }
+    for (const id of this.loaded.keys()) this.boot(id);
+    this.changed();
+  }
+
+  stopAll(): void {
+    for (const id of this.loaded.keys()) this.d.hosts.stop(id);
+  }
+
+  list(): { plugins: unknown[] } {
+    return {
+      plugins: [...this.loaded.values()].map((p) => ({
+        manifest: p.raw,
+        source: p.record.source,
+        ...(p.record.ref ? { ref: p.record.ref } : {}),
+        commit: p.record.commit,
+        enabled: p.record.enabled,
+        status: p.status,
+        ...(p.error ? { error: p.error } : {}),
+      })),
+    };
+  }
+
+  /** 正在用的插件的清单：协议那边按它发文件、拼 CSP；没装、关着、坏的回 undefined */
+  active(id: string): { manifest: PluginManifest; dir: string } | undefined {
+    const p = this.loaded.get(id);
+    if (
+      !p?.manifest ||
+      !p.record.enabled ||
+      p.status === "error" ||
+      p.status === "incompatible"
+    ) {
+      return undefined;
+    }
+    return { manifest: p.manifest, dir: path.join(this.d.root, id) };
+  }
+
+  /** 拉下来检查：清单合格、接口版本对得上才给主人看；还没装 */
+  async inspect(source: string, ref: string | undefined): Promise<unknown> {
+    this.dropExpired();
+    const token = randomBytes(12).toString("base64url");
+    const dir = path.join(this.stagingDir, token);
+    fs.mkdirSync(this.stagingDir, { recursive: true });
+    let commit: string;
+    try {
+      commit = await this.d.git.clone(source, ref, dir);
+    } catch (err) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginGit, {
+        detail: err instanceof Error ? err.message.slice(0, 200) : "",
+      });
+    }
+    const { raw, result } = loadManifest(dir);
+    if (!result.ok) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginBadManifest, {
+        fields: result.errors.join(", ").slice(0, 200),
+      });
+    }
+    const manifest = result.manifest;
+    if (!satisfiesRange(manifest.engine, PLUGIN_API_VERSION)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginIncompatible, {
+        need: manifest.engine,
+        have: PLUGIN_API_VERSION,
+      });
+    }
+    const existing = this.loaded.get(manifest.id);
+    if (existing && existing.record.source !== source) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginExists, { id: manifest.id });
+    }
+    this.staged.set(token, {
+      dir,
+      raw,
+      manifest,
+      source,
+      ...(ref ? { ref } : {}),
+      commit,
+      at: Date.now(),
+    });
+    const upgrade = existing?.manifest
+      ? {
+          from: existing.record.commit,
+          addedHosts: manifest.permissions.hosts.filter(
+            (h) => !existing.manifest?.permissions.hosts.includes(h),
+          ),
+          addedMedia:
+            manifest.permissions.media && !existing.manifest.permissions.media,
+        }
+      : undefined;
+    return {
+      token,
+      manifest: raw,
+      source,
+      ...(ref ? { ref } : {}),
+      commit,
+      ...(upgrade ? { upgrade } : {}),
+    };
+  }
+
+  /** 更新：按原来的地址和 tag/分支再拉一次，同样先给主人看 */
+  upgrade(id: string): Promise<unknown> {
+    const p = this.require(id);
+    return this.inspect(p.record.source, p.record.ref);
+  }
+
+  /** 主人点头了：换上检查过的那份，起沙箱进程。已经装着的就是更新 */
+  install(token: string): unknown {
+    this.dropExpired();
+    const s = this.staged.get(token);
+    if (!s) throw new ApiError(ERRORS.pluginStageGone);
+    this.staged.delete(token);
+    const id = s.manifest.id;
+    const old = this.loaded.get(id);
+    if (old) this.d.hosts.stop(id);
+    const dest = path.join(this.d.root, id);
+    const trash = path.join(this.stagingDir, `${id}-old-${Date.now()}`);
+    if (fs.existsSync(dest)) fs.renameSync(dest, trash);
+    fs.renameSync(s.dir, dest);
+    fs.rmSync(trash, { recursive: true, force: true });
+    const record: InstalledRecord = {
+      id,
+      source: s.source,
+      ...(s.ref ? { ref: s.ref } : {}),
+      commit: s.commit,
+      enabled: old?.record.enabled ?? true,
+    };
+    this.loaded.set(id, this.load(record));
+    this.d.state.forgetViews(id);
+    this.saveRecords();
+    this.boot(id);
+    this.changed();
+    return this.list();
+  }
+
+  setEnabled(id: string, enabled: boolean): unknown {
+    const p = this.require(id);
+    if (p.record.enabled === enabled) return this.list();
+    p.record.enabled = enabled;
+    if (enabled) {
+      Object.assign(p, this.load(p.record));
+      this.boot(id);
+    } else {
+      this.d.hosts.stop(id);
+      this.d.state.forgetViews(id);
+      p.status = "disabled";
+      delete p.error;
+    }
+    this.saveRecords();
+    this.changed();
+    return this.list();
+  }
+
+  /** 卸载：停掉、删代码；keepData 为 false 时连设置和数据一起删（product.md 待定第 14 条，Claude 倾向默认删） */
+  remove(id: string, keepData: boolean): unknown {
+    this.require(id);
+    this.d.hosts.stop(id);
+    this.loaded.delete(id);
+    fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
+    this.d.state.forgetViews(id);
+    if (!keepData) this.d.state.forgetAll(id);
+    this.saveRecords();
+    this.changed();
+    return this.list();
+  }
+
+  /** 设置项和当前值 */
+  settingsOf(id: string): {
+    fields: unknown[];
+    values: Record<string, unknown>;
+  } {
+    const m = this.require(id).manifest;
+    const fields = m?.settings.fields ?? [];
+    return { fields, values: this.d.state.settings(id, fields) };
+  }
+
+  updateSettings(id: string, patch: unknown): unknown {
+    const m = this.require(id).manifest;
+    const values = this.d.state.patchSettings(
+      id,
+      m?.settings.fields ?? [],
+      patch,
+    );
+    return { fields: m?.settings.fields ?? [], values };
+  }
+
+  /** 插件交来一个组件现在的样子：只收清单里声明过的、不是页面组件的 */
+  setWidgetView(id: string, widget: string, view: unknown): void {
+    const m = this.active(id)?.manifest;
+    const entry = m?.widgets.find((w) => w.id === widget);
+    if (!entry || entry.page)
+      throw new ApiError(ERRORS.invalid, { field: "widget" });
+    this.d.state.setView(id, widget, view);
+  }
+
+  private require(id: string): Loaded {
+    const p = this.loaded.get(id);
+    if (!p) throw new ApiError(ERRORS.pluginNotFound, { id });
+    return p;
+  }
+
+  private load(record: InstalledRecord): Loaded {
+    const { raw, result } = loadManifest(path.join(this.d.root, record.id));
+    if (!result.ok || result.manifest.id !== record.id) {
+      return { record, raw, status: "error", error: "err.plugin.badManifest" };
+    }
+    const manifest = result.manifest;
+    if (!satisfiesRange(manifest.engine, PLUGIN_API_VERSION)) {
+      return { record, raw, manifest, status: "incompatible" };
+    }
+    return {
+      record,
+      raw,
+      manifest,
+      status: record.enabled
+        ? manifest.main
+          ? "running"
+          : "idle"
+        : "disabled",
+    };
+  }
+
+  private boot(id: string): void {
+    const p = this.loaded.get(id);
+    if (!p?.manifest?.main || p.status !== "running") return;
+    this.d.hosts.start(id, (reason) => {
+      if (this.loaded.get(id) === p) this.fail(id, reason);
+    });
+  }
+
+  /** 插件起不来或跑崩了：停掉、标成出错、撤回它的组件内容。主人可以关了再开，重新起 */
+  fail(id: string, reason: string): void {
+    const p = this.loaded.get(id);
+    if (!p?.record.enabled || p.status === "error") return;
+    this.d.hosts.stop(id);
+    p.status = "error";
+    p.error = reason.slice(0, 300);
+    this.d.state.forgetViews(id);
+    this.d.log?.(`plugin ${id} stopped: ${reason}`);
+    this.changed();
+  }
+
+  private dropExpired(): void {
+    const now = Date.now();
+    for (const [token, s] of this.staged) {
+      if (now - s.at > STAGE_TTL_MS) {
+        fs.rmSync(s.dir, { recursive: true, force: true });
+        this.staged.delete(token);
+      }
+    }
+  }
+
+  private saveRecords(): void {
+    this.d.records.write({
+      plugins: [...this.loaded.values()].map((p) => p.record),
+    });
+  }
+
+  private changed(): void {
+    this.d.events.publish("plugins.changed", this.list());
+  }
+}
