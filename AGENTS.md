@@ -92,6 +92,6 @@ Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑；�
 | 规范全文、每条硬规矩由谁守 | [docs/rules/INDEX.md](docs/rules/INDEX.md) |
 | 某件事有没有现成的做法（skill） | [.agents/skills/INDEX.md](.agents/skills/INDEX.md) |
 | 用户定了什么、还有什么没定 | [docs/product.md](docs/product.md) |
-| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 · `adr-009` 外来插件与热安装 |
+| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 · `adr-009` 外来插件与热安装 · `adr-010` 歌词插件 |
 | 怎么跑、现在有什么 | [README.md](README.md) |
 | 前身的经验 | acpp（同级目录，只读）：adapter 协议实测、桌面壳、Discord 实测 |
