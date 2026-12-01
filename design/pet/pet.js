@@ -1,0 +1,162 @@
+/**
+ * Deskmate 的宠物：住在灵动岛里的小家伙。
+ *
+ * 宠物 = 共用的骨架和动作 + 可替换的皮肤。
+ *   - 骨架（本文件）：天线和状态灯、四组眼睛、腮红、嘴、头上的感叹号 / 星星 / Z，以及它们的层级和 class 名。
+ *   - 动作（pet.css）：六种状态、被点一下、被注意到，全部按 class 名作用在骨架上。
+ *   - 皮肤（skins/*.js）：只画身体（和耳朵、尾巴这类装饰），给出眼睛、嘴、腮红、天线的位置和配色。
+ * 所以加一款新宠物只要写一个皮肤文件，动作不用重写。约定的全文见 docs/rules/11-assets.md。
+ *
+ * 没有依赖、不用编译，测试客户端和预览页直接用 <script> 引入（先本文件，再皮肤文件）。
+ *
+ * 状态（外层元素的 data-state）：idle 平常 · working 在干活 · waiting 等你点头 ·
+ * done 做完了 · sleeping 睡着了 · error 出错了
+ */
+(() => {
+  /** 画布 40×40 单位，原点左上；身体底边落在 y=33 这条基线上 */
+  const CANVAS = 40;
+
+  const skins = new Map();
+
+  /** 登记一款皮肤；同 id 的后来者覆盖前者 */
+  function register(skin) {
+    if (!skin || typeof skin.id !== "string" || typeof skin.body !== "string") {
+      throw new TypeError("皮肤至少要有 id 和 body");
+    }
+    skins.set(skin.id, skin);
+  }
+
+  /** 皮肤没给的位置用这一套（就是默认的「团子」） */
+  const DEFAULT_LAYOUT = {
+    eyes: [
+      [15.5, 22],
+      [24.5, 22],
+    ],
+    mouth: [20, 26.5],
+    cheeks: [
+      [12.4, 26],
+      [27.6, 26],
+    ],
+    antenna: [20, 9.4],
+  };
+
+  function eye(cx, cy) {
+    return `<g class="pet-eye"><ellipse cx="${cx}" cy="${cy}" rx="1.9" ry="2.6"/><circle class="pet-glint" cx="${cx - 0.6}" cy="${cy - 1}" r="0.62"/></g>`;
+  }
+
+  /** 眯眼笑、闭眼、叉眼，都以眼睛中心为准画 */
+  function happy(cx, cy) {
+    return `<path d="M${cx - 1.9} ${cy + 0.8}q1.9-2.6 3.8 0"/>`;
+  }
+  function closed(cx, cy) {
+    return `<path d="M${cx - 1.9} ${cy + 0.2}q1.9 1.9 3.8 0"/>`;
+  }
+  function cross(cx, cy) {
+    return `<path d="M${cx - 1.3} ${cy - 1.3}l2.6 2.6m0-2.6l-2.6 2.6"/>`;
+  }
+
+  /** 皮肤的配色写成外层元素上的 CSS 变量，主题色（天线灯）不归皮肤管 */
+  function colorStyle(skin) {
+    const c = skin.colors || {};
+    const pairs = [
+      ["--pet-body", c.body],
+      ["--pet-shade-color", c.shade],
+      ["--pet-ink", c.ink],
+      ["--pet-cheek-color", c.cheek],
+    ];
+    return pairs
+      .filter(([, v]) => typeof v === "string")
+      .map(([k, v]) => `${k}:${v}`)
+      .join(";");
+  }
+
+  /**
+   * 画一只宠物。
+   * @param {{ skin?: string, label?: string }} [options]
+   * @returns {string} 一段 SVG；外层套一个带 class="pet"、data-state 和皮肤配色的元素，见 wrap()
+   */
+  function markup(options) {
+    const opts = options || {};
+    const skin = skins.get(opts.skin) || skins.get("mochi") || skins.values().next().value;
+    if (!skin) throw new Error("还没有登记任何皮肤");
+    const layout = { ...DEFAULT_LAYOUT, ...(skin.layout || {}) };
+    const [[lx, ly], [rx, ry]] = layout.eyes;
+    const [mx, my] = layout.mouth;
+    const [ax, ay] = layout.antenna;
+    const label = opts.label || skin.name || "Deskmate";
+    const cheeks = layout.cheeks
+      .map(([x, y]) => `<ellipse class="pet-cheek" cx="${x}" cy="${y}" rx="1.9" ry="1.1"/>`)
+      .join("");
+    return `<svg class="pet-svg" viewBox="0 0 ${CANVAS} ${CANVAS}" role="img" aria-label="${label}">
+  <g class="pet-extras">
+    <g class="pet-alert"><rect x="29.4" y="1.2" width="8.2" height="9.6" rx="4.1"/><path d="M33.5 3.4v3.4"/><circle cx="33.5" cy="8.6" r="0.75"/></g>
+    <g class="pet-sparkles">
+      <path class="pet-spark a" d="M5 9.5l.9-2.1.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9z"/>
+      <path class="pet-spark b" d="M34 14.6l.6-1.4.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6z"/>
+    </g>
+    <g class="pet-zzz"><text class="z a" x="29" y="12">z</text><text class="z b" x="32.5" y="7">z</text></g>
+  </g>
+  <g class="pet-hop">
+    <g class="pet-squash">
+      <g class="pet-back">${skin.back || ""}</g>
+      <g class="pet-antenna">
+        <path class="pet-stalk" d="M${ax} ${ay}V${ay - 4.6}"/>
+        <circle class="pet-halo" cx="${ax}" cy="${ay - 5.8}" r="3.6"/>
+        <circle class="pet-bulb" cx="${ax}" cy="${ay - 5.8}" r="2.05"/>
+      </g>
+      <g class="pet-skin">${skin.body}</g>
+      <g class="pet-face">
+        ${cheeks}
+        <g class="pet-look">
+          <g class="pet-eyes pet-eyes-open">${eye(lx, ly)}${eye(rx, ry)}</g>
+          <g class="pet-eyes pet-eyes-happy">${happy(lx, ly)}${happy(rx, ry)}</g>
+          <g class="pet-eyes pet-eyes-closed">${closed(lx, ly)}${closed(rx, ry)}</g>
+          <g class="pet-eyes pet-eyes-cross">${cross(lx, ly)}${cross(rx, ry)}</g>
+        </g>
+        <path class="pet-mouth" d="M${mx - 1.3} ${my}q1.3 1 2.6 0"/>
+      </g>
+      <g class="pet-front">${skin.front || ""}</g>
+    </g>
+  </g>
+</svg>`;
+  }
+
+  /** 画一只套好外层的宠物，直接塞进页面用 */
+  function wrap(options) {
+    const opts = options || {};
+    const skin = skins.get(opts.skin) || skins.get("mochi");
+    const state = STATES.includes(opts.state) ? opts.state : "idle";
+    const size = typeof opts.size === "number" ? opts.size : 24;
+    // 画出来小于 20px 时脸上的细节看不清，去掉（规范 11-assets §3）
+    const tiny = size < 20 ? " tiny" : "";
+    // 放在浅色底上时身体加一圈很淡的描边，不然白色的身体和底色分不开（规范 11-assets §3）
+    const light = opts.light ? " on-light" : "";
+    const style = [`--pet-size:${size}px`, skin ? colorStyle(skin) : ""]
+      .filter(Boolean)
+      .join(";");
+    return `<span class="pet${tiny}${light}" data-state="${state}" data-skin="${skin ? skin.id : ""}" style="${style}">${markup(opts)}</span>`;
+  }
+
+  /** 所有状态，按演示时轮换的顺序 */
+  const STATES = ["idle", "working", "waiting", "done", "sleeping", "error"];
+
+  /** 每个状态给人看的名字 */
+  const LABELS = {
+    idle: "平常",
+    working: "在干活",
+    waiting: "等你点头",
+    done: "做完了",
+    sleeping: "睡着了",
+    error: "出错了",
+  };
+
+  window.DeskmatePet = {
+    CANVAS,
+    STATES,
+    LABELS,
+    register,
+    markup,
+    wrap,
+    skins: () => [...skins.values()],
+  };
+})();
