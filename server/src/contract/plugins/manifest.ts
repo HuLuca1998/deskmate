@@ -95,6 +95,14 @@ export interface PluginManifest {
   settings: { fields: SettingsField[]; page?: string };
 }
 
+/** 插件页面的地址：清单里的页面路径都相对 ui 目录，主进程按仓库根发文件（plugins/files.ts） */
+export function pageUrl(
+  m: Pick<PluginManifest, "id" | "ui">,
+  page: string,
+): string {
+  return `deskmate-plugin://${m.id}/${m.ui ? `${m.ui}/` : ""}${page}`;
+}
+
 export type ManifestResult =
   | { ok: true; manifest: PluginManifest }
   | { ok: false; errors: string[] };

@@ -241,10 +241,11 @@ test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插�
       dir,
       () => "sdk",
     );
-  assert.equal(get("/index.html").status, 200);
-  assert.ok(get("/index.html").headers.get("content-security-policy"));
+  assert.equal(get("/dist/ui/index.html").status, 200);
+  assert.ok(get("/dist/ui/index.html").headers.get("content-security-policy"));
+  assert.equal(get("/index.html").status, 404, "页面地址要带上 ui 目录");
   assert.equal(get("/dist/main.js").status, 200);
-  assert.equal(get("/key.js").status, 404, "符号链接指到外面");
+  assert.equal(get("/dist/ui/key.js").status, 404, "符号链接指到外面");
   assert.equal(get("/../../secret.txt").status, 404);
   assert.equal(get("/%2e%2e/%2e%2e/secret.txt").status, 404);
   assert.equal(get("/nope.html").status, 404);

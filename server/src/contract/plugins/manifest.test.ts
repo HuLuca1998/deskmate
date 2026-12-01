@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readManifest } from "./manifest.ts";
+import { pageUrl, readManifest } from "./manifest.ts";
 import {
   patchSettingsValues,
   readField,
@@ -70,6 +70,17 @@ const errorsOf = (raw: unknown): string[] => {
   const r = readManifest(raw);
   return r.ok ? [] : r.errors;
 };
+
+test("页面地址：带上 ui 目录；没有 ui 目录时就在仓库根", () => {
+  assert.equal(
+    pageUrl({ id: "lyrics", ui: "dist/ui" }, "index.html"),
+    "deskmate-plugin://lyrics/dist/ui/index.html",
+  );
+  assert.equal(
+    pageUrl({ id: "lyrics", ui: "" }, "a/b.html"),
+    "deskmate-plugin://lyrics/a/b.html",
+  );
+});
 
 test("清单：好的收下并规整", () => {
   const r = readManifest(good);

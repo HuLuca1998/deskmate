@@ -106,7 +106,8 @@ export function readSdk(): string {
 }
 
 /**
- * 发一个文件。页面路径都相对清单里的 ui 目录；后台代码、宿主页面相对仓库根。
+ * 发一个文件。一律相对仓库根：后台代码编出来的几个模块互相 import 时用相对路径就能找到；
+ * 页面的地址由界面拼成「ui 目录/页面」（pageUrl）。插件本来就能读自己仓库里的东西，这样不放宽什么；
  * 跳出插件目录的（.. 或指到外面的符号链接）一律 404。
  */
 export function servePluginFile(
@@ -129,10 +130,7 @@ export function servePluginFile(
   if (pathname === `${VIRTUAL_PREFIX}sdk.js`)
     return respond(sdk(), TYPES[".js"] ?? "", m);
   const relative = pathname.replace(/^\/+/, "");
-  // 后台代码按清单里写的路径（相对仓库根）；别的都在 ui 目录下
-  const inUi = relative !== m.main;
-  const base = inUi && m.ui ? path.join(dir, m.ui) : dir;
-  const file = resolveInside(base, relative);
+  const file = resolveInside(dir, relative);
   const type = TYPES[path.extname(relative).toLowerCase()];
   if (!file || !type || !fs.statSync(file).isFile())
     return respond("not found", "text/plain", m, 404);
