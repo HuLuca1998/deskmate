@@ -42,16 +42,20 @@ class PreToolUse(unittest.TestCase):
         r = run("pre-tool-use", payload)
         self.assertEqual(r.returncode, 0, r.stderr)
 
-    def test_app_build_output_blocked(self):
-        r = self.blocked({"tool_input": {"file_path": str(ROOT / "app/dist/node/main/index.js")}})
-        self.assertIn("app/src", r.stderr)
-        self.blocked({"tool_input": {"file_path": str(ROOT / "build/Deskmate.app/Contents/Info.plist")}})
+    def test_build_output_blocked(self):
+        r = self.blocked({"tool_input": {"file_path": str(ROOT / "build/server/index.js")}})
+        self.assertIn("make build", r.stderr)
+        self.blocked({"tool_input": {"file_path": str(ROOT / "build/app/Deskmate.app/Contents/Info.plist")}})
+
+    def test_shadcn_ui_blocked(self):
+        r = self.blocked({"tool_input": {"file_path": str(ROOT / "client/src/components/ui/button.tsx")}})
+        self.assertIn("shadcn", r.stderr)
 
     def test_relative_path_resolves_against_event_cwd(self):
-        self.blocked({"cwd": str(ROOT / "app"), "tool_input": {"file_path": "dist/renderer/index.html"}})
+        self.blocked({"cwd": str(ROOT / "build"), "tool_input": {"file_path": "client/index.html"}})
 
     def test_codex_patch_text_is_checked(self):
-        patch = "*** Begin Patch\n*** Update File: app/dist/node/main/index.js\n@@\n-a\n+b\n*** End Patch\n"
+        patch = "*** Begin Patch\n*** Update File: build/server/index.js\n@@\n-a\n+b\n*** End Patch\n"
         self.blocked({"cwd": str(ROOT), "tool_input": {"command": ["apply_patch", patch]}}, env_root=False)
         self.blocked({"cwd": str(ROOT), "tool_input": {"input": patch}}, env_root=False)
 
@@ -59,7 +63,8 @@ class PreToolUse(unittest.TestCase):
         self.blocked({"tool_input": {"file_path": str(main_checkout().parent / "acpp/README.md")}})
 
     def test_normal_source_allowed(self):
-        self.allowed({"tool_input": {"file_path": str(ROOT / "app/src/main/index.ts")}})
+        self.allowed({"tool_input": {"file_path": str(ROOT / "server/src/index.ts")}})
+        self.allowed({"tool_input": {"file_path": str(ROOT / "client/src/app.tsx")}})
 
     def test_garbage_input_allowed(self):
         r = subprocess.run([sys.executable, "-I", str(GUARD), "pre-tool-use"], input="not json",
@@ -68,10 +73,10 @@ class PreToolUse(unittest.TestCase):
 
 
 class PostToolUse(unittest.TestCase):
-    def test_app_ts_gets_formatted_by_root_biome(self):
-        if not (ROOT / "node_modules/.bin/biome").exists():
-            self.skipTest("仓库根还没 npm install")
-        f = ROOT / "app/src/__guard_probe.ts"
+    def test_server_ts_gets_formatted_by_its_biome(self):
+        if not (ROOT / "server/node_modules/.bin/biome").exists():
+            self.skipTest("server 还没装依赖（make install）")
+        f = ROOT / "server/src/__guard_probe.ts"
         try:
             f.write_text("export const   y =   {a:1}\n")
             run("post-tool-use", {"tool_input": {"file_path": str(f)}})

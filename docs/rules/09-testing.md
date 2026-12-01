@@ -27,7 +27,7 @@ AI 写的测试最常见的毛病是**写得漂亮但测不出错**：断言恒�
 报告这样写：
 
 ```
-基础：npm --prefix spike run test → 52 passed
+基础：make test → 68 passed
 变异：
   - themes.ts 纸白的次要文字改回 #77777d → 对比度测试 FAILED（paper muted/panel = 4.08）✅
 代码已还原，基础重跑通过。

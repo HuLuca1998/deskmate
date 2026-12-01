@@ -61,7 +61,7 @@ Antigravity 从当前目录往上一直读到仓库根的 `AGENTS.md` 和 `GEMIN
 
 **什么时候给一个目录写 `AGENTS.md`**：判据不是文件数，是「第一次改这里的人不看它会不会做错事」。有独特的约束、有必须知道的坑，就写。
 
-`scripts/check-docs.mjs`（`verify` 第一步）查：长度、`CLAUDE.md` 的写法和成对、相对链接不断也不出仓库、本篇所在目录的 INDEX 不漏列。
+`scripts/check/docs.mjs`（`make check`）查：长度、`CLAUDE.md` 的写法和成对、相对链接不断也不出仓库、本篇所在目录的 INDEX 不漏列。
 
 ---
 

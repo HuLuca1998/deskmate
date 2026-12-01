@@ -59,7 +59,7 @@ description: <一句话做什么> + <什么时候用：用户可能说的原话�
 □ .agents/skills/INDEX.md 的表加一行
 □ 相关目录的 AGENTS.md 里指一下（比如 design/AGENTS.md 指向 design-pet）
 □ ls .claude/skills/<名字>/SKILL.md 看得到（软链正常）
-□ node scripts/check-docs.mjs 通过
+□ make check 通过
 □ 单独提交：docs(skills): 新增 xxx
 ```
 

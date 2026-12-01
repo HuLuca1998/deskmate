@@ -1,0 +1,23 @@
+{
+  "name": "@deskmate/server",
+  "productName": "Deskmate",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Deskmate 的 Node 一侧：Electron 主进程、preload、存盘、更新；contract/ 是和界面共用的约定（adr-007）",
+  "type": "module",
+  "main": "../build/server/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "electron": "^45.5.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -58,7 +58,7 @@ Codex、Gemini 没有 skill 机制，直接读这份文件照做。
 1. **放大看**：预览页第 1 节最后一条「放大看动作」，六种状态和「挥挥手 / 伸懒腰 / 蹦一下 / 东张西望」都点一遍；鼠标放上去看「被注意到」；等它坐到岛边看腿。
 2. **小尺寸**：第 3 节 16–36px，眼睛和剪影还认得出。浏览器面板的截图是缩过的，判断小尺寸看下一步的窗口画面。
 3. **真窗口**：先停掉终端里在跑的测试客户端，再在终端（不是命令沙箱）里跑：
-   `npm --prefix spike run start -w test-client -- --shots=<临时目录>`
+   `npm --prefix tmp/spike run start -w test-client -- --shots=<临时目录>`
    打开 `pet-*.png` 逐张看，终端里 `FRAMES pet-<状态>` 的 p95 要在 16.7ms 以内。
 4. 深浅两种底都看过（预览页第 2 节每款皮肤有深底、浅底各一行）。
 
@@ -66,7 +66,7 @@ Codex、Gemini 没有 skill 机制，直接读这份文件照做。
 
 - **先给大致形象看一眼**（预览页放大），用户点头了再细化动作，别一口气做完再给。
 - 改完提交，然后在终端启动测试客户端给用户试：
-  `npm --prefix spike run start -w test-client -- --open --idle-seconds=1800`
+  `npm --prefix tmp/spike run start -w test-client -- --open --idle-seconds=1800`
 - 回复里写清楚：改了什么样子、加了哪些动作、哪些没验证（比如长时间挂着的耗电）。
 
 ## 5. 收工

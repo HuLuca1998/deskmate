@@ -11,14 +11,24 @@
 
 ## 现状
 
-**正式骨架刚起步（2026-12-01）。** `app/` 是正式代码，现在只有客户端的框架、首页和设置，业务一样没做；`spike/` 是一次性的技术验证。
+**正式骨架刚起步（2026-12-01）。** 仓库按 [adr-007](docs/adr-007-仓库重组与客户端框架.md) 分成两块：`server/` 是 Node 一侧（Electron 主进程，不是中心服务器），`client/` 是界面。现在只有客户端的框架、首页和设置，业务一样没做。
 
-### 客户端（`app/`）
+| 目录 | 是什么 |
+| --- | --- |
+| `server/` | Electron 主进程、preload、存盘、更新；`server/src/contract/` 是两边共用的约定，见 [server/AGENTS.md](server/AGENTS.md) |
+| `client/` | 界面：React + Vite，版面是 dockview，见 [client/AGENTS.md](client/AGENTS.md) |
+| `docs/` | 产品决定、ADR、规范 |
+| `scripts/` | 仓库级检查（`scripts/check.mjs` 是清单）、打包、发布 |
+
+`build/`（编译产物、打包的 .app）、`tmp/`（测试客户端 spike、设计草稿 design 等本机留着参考的）、`node_modules/` 只在本机，不进 git。
+
+### 客户端
 
 ```bash
-npm install          # 第一次
-npm start            # 编好并打开客户端
-npm run verify       # 一键验证：文档检查、单文件行数、Biome、tsc、测试
+make install         # 第一次：装 server 和 client 的依赖
+make start           # 编好并打开客户端
+make verify          # 一键验证：仓库检查、Biome、tsc、测试
+make help            # 全部命令
 ```
 
 - **整个窗口是一个 dockview**：贴着窗口上沿是一整条顶部栏，空白处能拖窗口；红绿灯和切换菜单的按钮固定在最左边，页签从菜单右边开始排、菜单窄了就往左挪（但让开那几个按钮）。面板贴边排、1 像素的缝分开；一组只有一个面板时显示成标题，关闭按钮在标签栏右端。
@@ -26,32 +36,24 @@ npm run verify       # 一键验证：文档检查、单文件行数、Biome、t
 - **首页**整页是 21 列 × 13 行的方格，随面板等比放大缩小。组件经「组件登记处」登记，只交数据（占几格、现在显示什么）；现在只有两个演示组件：问候、时钟（两种尺寸），角上标着「演示」。编辑、组件库、拖放、钉住、AI 换摆法都还没做。
 - **设置**（左下角按钮或 `⌘,`）：居中对话框，左边搜索和分类、右边一行一项；`Esc` 关。现在有「外观」：八个内置主题加一个自定义主题、菜单三档、恢复默认版面。
 - **存盘**：设置和版面存在用户数据目录（`~/Library/Application Support/Deskmate/` 下的 `settings-v1.json`、`dock-v1.json`），重启后还在。
-- **关于与更新**（设置里）：版本号、检查更新、当前版本到最新版本之间每一版的说明（最多 5 条）、一键「更新并重启」（下载可暂停、断了接着下）。每天自动查一次 GitHub Releases。发布仓库在打包时写进 `.app`，没写就显示「未配置发布地址」；开发态（`npm start`）只提示不安装。做法见 [adr-006](docs/adr-006-版本与更新.md)。
+- **关于与更新**（设置里）：版本号、检查更新、当前版本到最新版本之间每一版的说明（最多 5 条）、一键「更新并重启」（下载可暂停、断了接着下）。每天自动查一次 GitHub Releases。发布仓库在打包时写进 `.app`，没写就显示「未配置发布地址」；开发态（`make start`）只提示不安装。做法见 [adr-006](docs/adr-006-版本与更新.md)。
 - 关掉窗口就是退出（还没有灵动岛可以收回去）。同一时间只开一个，再启动会把已开着的叫到前面。
 - 加 `-- --shots=<目录>` 是自查：换几个主题、菜单三档、设置、窄宽两种尺寸各存一张窗口画面并打出菜单换档的帧耗时，跑完自动退出，不读不写上面的存盘。
 
 打包和发布（只在 macOS 上）：
 
 ```bash
-DESKMATE_RELEASE_REPO=<owner/repo> scripts/build-macos-app.sh   # 打出 build/app/Deskmate.app（ad-hoc 签名）
+DESKMATE_RELEASE_REPO=<owner/repo> make app                      # 打出 build/app/Deskmate.app（ad-hoc 签名）
 scripts/release-macos.sh [版本号]                                 # 构建 → zip → tag → GitHub Release；由人发起
 ```
 
 版本号缺省按上个 tag「逢十进位」（0.5.9 → 0.6.0）。发布脚本要求仓库有 GitHub 远端、`gh` 已登录、工作区干净；2026-12-01 时仓库还没有远端，也没发过版。
 
-构建方式和选型见 [adr-005](docs/adr-005-正式骨架的构建.md)，目录说明见 [app/AGENTS.md](app/AGENTS.md)。
+构建方式和选型见 [adr-005](docs/adr-005-正式骨架的构建.md)、[adr-007](docs/adr-007-仓库重组与客户端框架.md)。
 
-### 技术验证
+### 技术验证（只在本机）
 
-`spike/` 下的包验证完结论写回 adr-002，代码不进正式骨架。除 `test-client` 用到 `glass-native` 外，各包互不依赖。
-
-| 包 | 验证什么 | 运行 |
-| --- | --- | --- |
-| `spike/island-placement` | 纯 Electron 窗口能否摆进菜单栏（刘海）那一行 | `npm --prefix spike run start -w island-placement` |
-| `spike/glass-native` | 原生小模块：在窗口的网页层背后按位置垫系统毛玻璃（仅 macOS，需要 Xcode 命令行工具来编译） | 被 `test-client` 使用，不单独运行 |
-| `spike/test-client` | 测试客户端：整个窗口是一个 dockview（菜单、首页、会话、任务、布局、外观都是可拖动停靠的面板），贴着窗口上沿的那排标签栏兼做标题栏，菜单是通顶的侧栏，有三档（图标加文字、只有图标、消失），任何一个面板都可以拿出来变成置顶在桌面的小窗口，菜单左下角打开设置对话框，里面可以换主题（八个内置主题加一个自定义），模块首页（整页分格子、随面板等比缩放，可模拟 AI 换摆法；点编辑后出现单独的组件库窗口，组件可以拖到首页或直接拖到灵动岛），模块的拖放摆放（添加、挪动、删除）、灵动岛的外观规格（收起 3 档、方格面板的列数行数、材质、背景、不透明度）与岛到客户端的形变 | `npm --prefix spike run start -w test-client` |
-
-`spike/` 有自己的依赖，首次运行先 `npm --prefix spike install`。`test-client` 连续 300 秒没有操作会自动退出；摆好的布局和设置存在系统的用户数据目录里，重启后还在。首页、会话、任务面板里的内容全是占位的假数据；面板的版面存在窗口自己的本地存储里。加 `-- --open` 启动后直接打开客户端窗口，加 `-- --idle-seconds=<秒>` 改自动退出的时间（0 为不自动退出）；加 `-- --bench` 可连开三次并打印逐帧耗时；加 `-- --shots=<目录>` 把每个主题的首页、设置对话框、菜单折叠、置顶小窗口各存一张图（存的是窗口自己的画面，不截屏幕），约一分钟跑完；加 `-- --selftest=<目录>` 会自动切各种尺寸截图，并模拟真实鼠标把拖放、添加、删除各走一遍。
+一次性的技术验证和测试客户端 2026-12-01 起在不进 git 的 `tmp/spike`（只在本机才有，adr-007），结论都已写回 adr-002；要跑它看 `tmp/spike/AGENTS.md`。
 
 ### 文档
 

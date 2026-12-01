@@ -4,7 +4,7 @@
 AGENTS.md 写的是建议，钩子才是保证：必须每次都守的用钩子拦，文档只负责解释为什么。
 
     PreToolUse   编辑落在生成物上，或者落在只读的 acpp 仓库里 → exit 2 拒绝，并说清该去哪儿改
-    PostToolUse  刚写完的 TypeScript / JSON / CSS → 用仓库根的 Biome 格式化（tmp/ 不管）
+    PostToolUse  刚写完 server/、client/ 里的 TypeScript / JSON / CSS → 用那个包自己的 Biome 格式化
 
 Claude 和 Codex 的钩子协议同构（stdin 一个 JSON、exit 2 = 阻断、stderr 回给模型），
 但两边的工具名不一样，所以这里不认工具名，只从 payload 里捞文件路径。
@@ -22,20 +22,20 @@ from pathlib import Path
 # 生成物：(匹配相对仓库根的路径, 豁免, 为什么, 该去哪儿改)。
 # 判据统一是「这个文件是别处生成的，手改下次生成就被覆盖」。
 PROTECTED = [
-    (re.compile(r"^app/dist/"), None,
-     "生成物：tsc 和 Vite 的编译结果",
-     "改 app/src/，再 npm start 或 npm run build -w @deskmate/app"),
     (re.compile(r"^build/"), None,
-     "生成物：scripts/build-macos-app.sh 打出来的 .app",
-     "改源码再重新打包；发布由用户发起"),
+     "生成物：编译产物和打包出的 .app 都在 build/（adr-007）",
+     "改 server/src 或 client/src，再 make build；打包用 make app，发布由用户发起"),
+    (re.compile(r"^client/src/components/ui/"), None,
+     "shadcn 生成的基础控件，不手改（adr-007、docs/rules/13-client.md）",
+     "要换样子改主题变量或 client/src/index.css 里的 data-slot 覆盖；要加控件用 npx shadcn@latest add <名字>"),
 ]
 
 # 只读的兄弟仓库：前身项目 acpp 只看不改（AGENTS.md §6）
 READ_ONLY_SIBLINGS = {"acpp": "acpp 是前身项目，只读参考，不改那边的任何文件"}
 
-# 根 biome.json 管的范围：除了 tmp/（不进 git 的测试客户端、设计草稿，adr-007）、.claude/、各处 dist 和 node_modules
-FMT_ROOT = re.compile(r"\.(ts|tsx|json|css)$")
-NOT_ROOT = re.compile(r"^(tmp|\.claude)/|(^|/)(dist|node_modules)/")
+# 格式化：server/ 和 client/ 各用自己包里的 Biome；别处（tmp/、build/、docs/、.claude/）不管
+FMT_EXT = re.compile(r"\.(ts|tsx|cts|json|css)$")
+FMT_PKG = re.compile(r"^(server|client)/(?!node_modules/)(.+)$")
 
 
 def repo_root() -> Path:
@@ -133,8 +133,9 @@ def post_tool_use(payload, root: Path) -> int:
         rel = relative(absolute(raw, base), root)
         if not rel or not (root / rel).is_file():
             continue
-        if FMT_ROOT.search(rel) and not NOT_ROOT.search(rel):
-            biome_format(root, rel)
+        m = FMT_PKG.match(rel)
+        if m and FMT_EXT.search(rel) and not rel.startswith("client/src/components/ui/"):
+            biome_format(root / m.group(1), m.group(2))
     return 0
 
 

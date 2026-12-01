@@ -1,0 +1,246 @@
+import {
+  type DockviewApi,
+  DockviewReact,
+  type DockviewReadyEvent,
+  type IDockviewPanelProps,
+} from "dockview-react";
+import { useCallback, useEffect, useRef } from "react";
+import { readSavedDock } from "../../../../server/src/contract/ipc-checks.ts";
+import type { Settings } from "../../../../server/src/contract/settings.ts";
+import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { PanelTab, RightActions } from "./headers.tsx";
+import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
+import {
+  applyMenuConstraints,
+  holdMenuWidth,
+  switchMenu,
+} from "./menu-motion.ts";
+import { MenuPanel } from "./menu-panel.tsx";
+import { MENU_PANEL, PANEL_IDS } from "./panels.ts";
+import { useShell } from "./shell-context.ts";
+
+function HomeContent(_props: IDockviewPanelProps) {
+  const shell = useShell();
+  return <HomePanel registry={shell.registry} layout={shell.homeLayout} />;
+}
+
+const COMPONENTS = { menu: MenuPanel, home: HomeContent };
+
+/** 刚装好时的版面：菜单在左边通顶，首页占其余 */
+export function defaultDock(api: DockviewApi): void {
+  api.clear();
+  api.addPanel({ id: "home", component: "home", title: "首页" });
+  api.addPanel({
+    id: MENU_PANEL,
+    component: MENU_PANEL,
+    title: "菜单",
+    position: { referencePanel: "home", direction: "left" },
+    initialWidth: 188,
+  });
+}
+
+/** 菜单那一组：别的面板不能拖进去 */
+function lockMenu(api: DockviewApi): void {
+  const group = api.getPanel(MENU_PANEL)?.group;
+  if (group) group.locked = "no-drop-target";
+}
+
+interface DockShellProps {
+  settings: Settings;
+  savedDock: unknown;
+  patch(patch: unknown): void;
+  /** 版面建好、或恢复了默认版面：播一次入场 */
+  onFresh(): void;
+  /** 外面要动版面的地方（恢复默认版面）从这里拿 */
+  controls: { current: DockControls | undefined };
+}
+
+export interface DockControls {
+  /** 把所有面板摆回刚装好时的样子 */
+  reset(): void;
+}
+
+/**
+ * 整个客户端窗口就是一个 dockview（product.md 第 35 条）。
+ * 贴着窗口上沿的那排标签栏兼做标题栏（dock.css）；菜单是其中通顶的一组。
+ */
+export function DockShell(props: DockShellProps) {
+  const { settings, patch, controls } = props;
+  const apiRef = useRef<DockviewApi | undefined>(undefined);
+  const hostRef = useRef<HTMLDivElement>(null);
+  /** 菜单现在停在哪一档、是不是正在换档 */
+  const menuAt = useRef<{
+    mode: Settings["menu"]["mode"] | undefined;
+    busy: boolean;
+  }>({
+    mode: undefined,
+    busy: false,
+  });
+  const latest = useRef(settings);
+  latest.current = settings;
+  const fresh = useRef(props.onFresh);
+  fresh.current = props.onFresh;
+
+  const settle = useCallback((api: DockviewApi) => {
+    const menu = latest.current.menu;
+    menuAt.current = { mode: undefined, busy: true };
+    switchMenu(api, undefined, menu.mode, menu.width, () => {
+      menuAt.current = { mode: menu.mode, busy: false };
+    });
+    lockMenu(api);
+    requestAnimationFrame(() => {
+      if (hostRef.current) markGroups(hostRef.current);
+    });
+  }, []);
+
+  const onReady = useCallback(
+    (event: DockviewReadyEvent) => {
+      const api = event.api;
+      apiRef.current = api;
+      const saved = readSavedDock(props.savedDock, PANEL_IDS);
+      let restored = false;
+      if (saved) {
+        try {
+          api.fromJSON(
+            saved as unknown as Parameters<DockviewApi["fromJSON"]>[0],
+          );
+          restored = api.getPanel(MENU_PANEL) !== undefined;
+        } catch {
+          // 存下来的版面 dockview 读不了：退回默认版面
+          restored = false;
+        }
+      }
+      if (!restored) defaultDock(api);
+      // 打开后第一屏是首页（product.md 第 34 条）：上次关掉了也放回来
+      if (!api.getPanel("home")) {
+        api.addPanel({
+          id: "home",
+          component: "home",
+          title: "首页",
+          position: { referencePanel: MENU_PANEL, direction: "right" },
+        });
+      }
+      api.getPanel("home")?.api.setActive();
+      settle(api);
+
+      let saveTimer: ReturnType<typeof setTimeout> | undefined;
+      api.onDidLayoutChange(() => {
+        // 菜单换档的每一帧都会改版面：播完再统一打记号（switchMenu 的 done 里），不每帧都量一遍
+        if (!menuAt.current.busy) {
+          requestAnimationFrame(() => {
+            if (hostRef.current) markGroups(hostRef.current);
+          });
+        }
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(
+          () => window.deskmate.saveDock(api.toJSON()),
+          300,
+        );
+      });
+      // 主人拖着分隔缝改了菜单的宽度：松手时记下来，下次回到这一档还是这么宽。
+      // 只认手拖的：窗口变窄时菜单被上限（20%）压窄，那不是主人想要的宽度，不记
+      let sashDrag = false;
+      const host = hostRef.current;
+      host?.addEventListener("pointerdown", (event) => {
+        sashDrag =
+          event.target instanceof Element &&
+          event.target.closest(".dv-sash") !== null;
+      });
+      window.addEventListener("pointerup", () => {
+        if (!sashDrag) return;
+        sashDrag = false;
+        const panel = api.getPanel(MENU_PANEL);
+        const at = menuAt.current;
+        if (!panel || at.busy || at.mode !== "full") return;
+        const width = Math.round(panel.api.width);
+        if (width !== latest.current.menu.width) patch({ menu: { width } });
+      });
+    },
+    [patch, props.savedDock, settle],
+  );
+
+  // 设置里的档位变了（左上角按钮、设置对话框、别的窗口）：播一次换档。
+  // 播的时候又点了：等这一次播完，再接着换到最新的那一档，不丢、也不卡在半路
+  const mode = settings.menu.mode;
+  const follow = useCallback(() => {
+    const api = apiRef.current;
+    const at = menuAt.current;
+    const want = latest.current.menu.mode;
+    if (!api || at.busy || at.mode === undefined || at.mode === want) return;
+    at.busy = true;
+    const mark = () => {
+      if (hostRef.current) markGroups(hostRef.current);
+    };
+    // 紧挨着菜单的分组在开始前量一次，之后每一帧只写不读
+    const neighbours = hostRef.current ? menuNeighbours(hostRef.current) : [];
+    switchMenu(
+      api,
+      at.mode,
+      want,
+      latest.current.menu.width,
+      () => {
+        menuAt.current = { mode: want, busy: false };
+        mark();
+        followRef.current();
+      },
+      (width) => shiftLeads(neighbours, width),
+    );
+  }, []);
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  useEffect(() => {
+    if (mode) follow();
+  }, [mode, follow]);
+
+  // 窗口变大小时菜单保持原来的宽度；停下来 250ms 后放开，按新的窗口宽度重算上限（20%）
+  useEffect(() => {
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      const api = apiRef.current;
+      const at = menuAt.current;
+      if (hostRef.current) markGroups(hostRef.current);
+      if (!api || at.busy || !at.mode) return;
+      holdMenuWidth(api, at.mode, latest.current.menu.width);
+      clearTimeout(release);
+      release = setTimeout(() => {
+        const now = menuAt.current;
+        if (!now.busy && now.mode) applyMenuConstraints(api, now.mode);
+      }, 250);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      clearTimeout(release);
+    };
+  }, []);
+
+  useEffect(() => {
+    controls.current = {
+      reset: () => {
+        const api = apiRef.current;
+        if (!api || menuAt.current.busy) return;
+        defaultDock(api);
+        settle(api);
+        fresh.current();
+      },
+    };
+  }, [controls, settle]);
+
+  return (
+    <div className="dock" ref={hostRef}>
+      <DockviewReact
+        components={COMPONENTS}
+        defaultTabComponent={PanelTab}
+        rightHeaderActionsComponent={RightActions}
+        onReady={onReady}
+        theme={{
+          name: "deskmate",
+          className: "dockview-theme-deskmate",
+          gap: 1,
+          dndOverlayMounting: "absolute",
+          dndPanelOverlay: "group",
+        }}
+      />
+    </div>
+  );
+}

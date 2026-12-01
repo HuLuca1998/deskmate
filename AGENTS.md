@@ -9,7 +9,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 没有中心服务器，每人装同一个 app，彼此对等。全栈 TypeScript + Electron，小内核 + 插件。
 产品设计见 [docs/product.md](docs/product.md)，为什么这么定见 `docs/adr-*`。
 
-**现状：正式骨架刚起步**（2026-12-01）：`app/` 只有客户端窗口、首页（演示组件）和设置，业务一样没做；`spike/` 是一次性验证。规范里标了「正式代码」的条目对 `app/` 已生效。
+**现状：正式骨架刚起步**（2026-12-01）：`server/`（Node 一侧，不是中心服务器）和 `client/`（界面）只有客户端窗口、首页（演示组件）和设置，业务一样没做（adr-007）。规范里标了「正式代码」的条目对它们已生效。
 
 五条原则，动手前先认：
 
@@ -64,7 +64,8 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 带 ✱ 的目录有自己的 `AGENTS.md`（+ `CLAUDE.md`），改那里的东西就读那里的。
 
 - `docs/` — `product.md` 产品决定 · `adr-NNN-*.md` 技术决策 · `rules/` 规范全文
-- `app/` ✱ — 正式代码：桌面 app（Electron 主进程、preload、React 界面）
+- `server/` ✱ — Node 一侧：Electron 主进程、preload、存盘、更新；`src/contract/` 是两边共用的约定
+- `client/` ✱ — 界面：React + Vite，版面是 dockview
 - `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
 - `design/` ✱ — 设计资源的源文件：吉祥物（骨架、动作、皮肤）、app 图标、菜单栏图标、预览页
 - `scripts/` — 仓库级脚本：检查（`check-docs.mjs` 文档、`check-size.mjs` 单文件行数）、打包与发布（`build-macos-app.sh`、`release-macos.sh`，发布由用户发起）
@@ -75,10 +76,10 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 ## 5. 命令
 
 ```bash
-npm install                                      # 第一次
-npm run verify                                   # 一键验证：文档检查 + 单文件行数 + Biome + tsc + node:test
-npm start                                        # 编好并打开客户端，给用户试
-npm start -- --shots=<临时目录>                   # 自查：几个主题、菜单三档、设置、窄宽尺寸各存一张窗口画面，打出 FRAMES
+make install                  # 第一次：装 server 和 client 的依赖
+make verify                   # 一键验证：仓库检查（清单在 scripts/check.mjs）+ Biome + tsc + node:test
+make start                    # 编好并打开客户端，给用户试
+make start ARGS=--shots=<目录> # 自查：几个主题、菜单三档、设置、窄宽尺寸各存一张窗口画面，打出 FRAMES
 ```
 
 测试客户端 2026-12-01 起在不进 git 的 `tmp/spike`（只在本机，adr-007），有自己的依赖和命令，说明在 `tmp/spike/AGENTS.md`：`npm --prefix tmp/spike run verify`、`npm --prefix tmp/spike run start -w test-client -- --open --idle-seconds=1800`。
