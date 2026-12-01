@@ -2,11 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { parseSse, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
 import { readPlace, readPlacements } from "../../../server/src/contract/placements.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
+import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 
@@ -70,6 +72,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "island.changed": {
           const layout = readIslandLayout(event.payload);
           if (layout) queryClient.setQueryData(qk.island, layout);
+          break;
+        }
+        case "drag.changed": {
+          const state = readDragState(event.payload);
+          if (state) dragBus.emit(state);
           break;
         }
         case "stage.open":

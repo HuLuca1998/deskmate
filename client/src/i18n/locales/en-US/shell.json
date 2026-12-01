@@ -43,10 +43,10 @@
       "demo": "Demo"
     },
     "empty": "Nothing found.",
-    "pick": "Click to add to Home",
-    "pickIsland": "Click to add to Home; also fits on the island",
+    "pick": "Click to add to Home, or drag it there",
+    "pickIsland": "Click to add to Home, or drag it to Home or the island",
     "full": "Home is full; remove something first",
     "added": "Added to Home: {{name}}",
-    "hint": "Click to add to Home; marked ones also fit on the island"
+    "hint": "Click to add to Home or drag it; marked ones can also go on the island"
   }
 }

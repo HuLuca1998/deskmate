@@ -22,8 +22,33 @@ export function Slots({ cells }: { cells: readonly Cell[] }) {
 
 const size = (n: number, grid: GridSpec) => n * grid.cell + (n - 1) * grid.gap;
 
+/** 「放在这里」的框：在格子之间滑（只动 transform），放不下时变成危险色（data-bad） */
+export function DropFrame({
+  item,
+  grid,
+  frameRef,
+}: {
+  item: HomeItem;
+  grid: GridSpec;
+  frameRef: RefObject<HTMLDivElement | null>;
+}) {
+  const step = grid.cell + grid.gap;
+  return (
+    <div
+      ref={frameRef}
+      aria-hidden
+      className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-150 ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10 motion-reduce:transition-none"
+      style={{
+        width: size(item.w, grid),
+        height: size(item.h, grid),
+        transform: `translate(${item.x * step}px, ${item.y * step}px)`,
+      }}
+    />
+  );
+}
+
 /**
- * 拖着的时候：「放在这里」的框（在格子之间滑，放不下时变成危险色）和跟着鼠标的影子。
+ * 在这一处里拖着换位置时：放置框和跟着鼠标的影子。
  * 两个都摆在 (0,0)，位置只写在 transform 上，由 useTileDrag 每一帧改。
  */
 export function DragLayer({
@@ -40,28 +65,21 @@ export function DragLayer({
   frameRef: RefObject<HTMLDivElement | null>;
 }) {
   const spec = registry.get(item.widget);
-  const box = { width: size(item.w, grid), height: size(item.h, grid) };
+  const step = grid.cell + grid.gap;
   return (
     <>
-      <div
-        ref={frameRef}
-        aria-hidden
-        className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-150 ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10 motion-reduce:transition-none"
-        style={{
-          ...box,
-          transform: `translate(${item.x * (grid.cell + grid.gap)}px, ${item.y * (grid.cell + grid.gap)}px)`,
-        }}
-      />
+      <DropFrame item={item} grid={grid} frameRef={frameRef} />
       <div
         ref={ghostRef}
         aria-hidden
         className="pointer-events-none absolute top-0 left-0 z-20 grid origin-center drop-shadow-[0_20px_34px_rgb(0_0_0/0.38)]"
         style={{
-          ...box,
+          width: size(item.w, grid),
+          height: size(item.h, grid),
           gridTemplateColumns: `repeat(${item.w}, ${grid.cell}px)`,
           gridTemplateRows: `repeat(${item.h}, ${grid.cell}px)`,
           gap: grid.gap,
-          transform: `translate(${item.x * (grid.cell + grid.gap)}px, ${item.y * (grid.cell + grid.gap)}px)`,
+          transform: `translate(${item.x * step}px, ${item.y * step}px)`,
         }}
       >
         {spec ? <WidgetTile spec={spec} item={{ ...item, x: 0, y: 0 }} order={0} /> : null}

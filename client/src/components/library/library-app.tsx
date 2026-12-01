@@ -16,6 +16,7 @@ import { type CellSize, HOME_GRID, placeItems } from "../../panels/home/grid.ts"
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 import { canGoOn, categoryOf, type WidgetSpec } from "../../widgets/registry.ts";
 import { LibraryCard } from "./library-card.tsx";
+import { useLibraryDrag } from "./use-library-drag.ts";
 
 /** 左边的分类：全部、能上岛的、再按组件 id 的前缀 */
 type Group = "all" | "island" | string;
@@ -32,7 +33,7 @@ const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 /**
  * 组件库窗口（product.md 第 48、49 条；server/src/windows/library-window.ts）：进编辑时开。
  * 左边搜索和分类，右边按分类排着每个组件、每种尺寸的活小样；点一下放到首页的第一个空位。
- * 从这里拖到首页、灵动岛还没做（下一步）。右上角「完成」退出编辑，窗口跟着关。
+ * 也能按住拖到首页、灵动岛（use-library-drag.ts，影子画在整屏的影子层上）。右上角「完成」退出编辑，窗口跟着关。
  */
 export function LibraryApp({ initial }: { initial: Settings }) {
   const { t } = useT();
@@ -41,6 +42,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
   useEvents(IGNORE_UI);
   const { setEditing } = useEditing();
   const home = useHomeWidgets();
+  const drag = useLibraryDrag();
   const [group, setGroup] = useState<Group>("all");
   const [query, setQuery] = useState("");
   const specs = useMemo(() => home.registry.list(), [home.registry]);
@@ -56,6 +58,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
 
   /** 放到首页的第一个空位；放不下就说一声 */
   const pick = (spec: WidgetSpec, size: CellSize) => {
+    if (drag.shouldIgnoreClick()) return;
     const items = placeItems(home.layout, home.registry.sizesOf, HOME_GRID);
     const hidden = home.layout.filter((raw) => !items.some((i) => i.key === raw.key));
     const next = addItem(items, spec.id, size, HOME_GRID);
@@ -129,6 +132,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
                           spec={spec}
                           size={size}
                           onPick={() => pick(spec, size)}
+                          onGrab={(event) => drag.begin(event, spec.id, size)}
                         />
                       )),
                     )}

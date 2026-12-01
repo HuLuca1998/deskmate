@@ -6,6 +6,7 @@ import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { reportFrames } from "../../api/diag.ts";
 import { getIslandLayout, toggleClient } from "../../api/island.ts";
 import { useAction } from "../../hooks/use-action.ts";
+import { useEditing } from "../../hooks/use-editing.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { usePlacements } from "../../hooks/use-placements.ts";
@@ -14,7 +15,11 @@ import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { placeItems } from "../../panels/home/grid.ts";
+import { addItem, emptyCells, moveItem, removeItem } from "../../panels/home/edit-grid.ts";
+import { DragLayer, DropFrame, Slots } from "../../panels/home/edit-layer.tsx";
+import { type HomeItem, placeItems } from "../../panels/home/grid.ts";
+import { useExternalDrop } from "../../panels/home/use-external-drop.ts";
+import { useTileDrag } from "../../panels/home/use-tile-drag.ts";
 import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { IslandHead } from "./island-head.tsx";
@@ -51,16 +56,37 @@ function useMeasure(open: boolean): void {
 function Island({ layout, settings }: { layout: IslandLayout; settings: Settings }) {
   const { t } = useT();
   const registry = useIslandWidgets();
-  const { items: layoutItems } = usePlacements("island", ISLAND_LAYOUT);
+  const { items: layoutItems, save: savePlacements } = usePlacements("island", ISLAND_LAYOUT);
   const island = settings.island;
-  const open = useIslandHover(layout, island.expanded);
+  // 编辑时岛一直展开（主进程也让它一直接收点击）：减号能点、组件库能拖过来（product.md 第 49 条）
+  const { editing } = useEditing();
+  const open = useIslandHover(layout, island.expanded || editing);
+  const gridRef = useRef<HTMLDivElement>(null);
   useMeasure(open);
   const toggle = useAction(toggleClient);
   const { cols, rows } = layout;
-  const items = useMemo(
-    () => placeItems(layoutItems, registry.sizesOf, { cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }),
-    [registry, cols, rows, layoutItems],
-  );
+  const grid = useMemo(() => ({ cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }), [cols, rows]);
+  const items = useMemo(() => placeItems(layoutItems, registry.sizesOf, grid), [registry, grid, layoutItems]);
+  /** 改完的可见项 + 认不出的、格子放不下的原样留着（格子调大了还回来） */
+  const save = (next: readonly HomeItem[]) => {
+    const hidden = layoutItems.filter((raw) => !items.some((i) => i.key === raw.key));
+    savePlacements([...next, ...hidden]);
+  };
+  const drag = useTileDrag({ pageRef: gridRef, grid, items, onMove: (key, to) => save(moveItem(items, key, to)) });
+  const drop = useExternalDrop({
+    place: "island",
+    gridRef,
+    grid,
+    items,
+    registry,
+    onDrop: (widget, size, at) => {
+      const next = addItem(items, widget, size, grid, at);
+      if (!next) return undefined;
+      save(next);
+      return next.at(-1)?.key;
+    },
+  });
+  const slots = useMemo(() => (editing ? emptyCells(items, grid) : []), [editing, items, grid]);
   const { rest, panel } = layout;
   const h = rest.height;
   const rb = restRadius(h);
@@ -110,6 +136,8 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         <AppWindow className="size-4" />
       </button>
       <div
+        ref={gridRef}
+        data-scale="1"
         className="absolute grid [--card:var(--island-card)]"
         style={{
           left: panel.x + ISLAND_CELL.pad,
@@ -122,6 +150,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           pointerEvents: open ? "auto" : "none",
         }}
       >
+        {editing ? <Slots cells={slots} /> : null}
         {items.map((item, index) => {
           const spec = registry.get(item.widget);
           if (!spec) return null;
@@ -139,10 +168,33 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
                 ...fade(40 + index * STAGGER_MS),
               }}
             >
-              <WidgetTile spec={spec} item={{ ...item, x: 0, y: 0 }} order={index} />
+              <WidgetTile
+                spec={spec}
+                item={{ ...item, x: 0, y: 0 }}
+                order={index}
+                edit={
+                  editing
+                    ? {
+                        onRemove: () => save(removeItem(items, item.key)),
+                        onGrab: (event) => drag.grab(event, item),
+                        lifted: drag.dragging?.key === item.key,
+                      }
+                    : undefined
+                }
+              />
             </div>
           );
         })}
+        {drop.incoming ? <DropFrame item={drop.incoming} grid={grid} frameRef={drop.frameRef} /> : null}
+        {drag.dragging ? (
+          <DragLayer
+            item={drag.dragging}
+            registry={registry}
+            grid={grid}
+            ghostRef={drag.ghostRef}
+            frameRef={drag.frameRef}
+          />
+        ) : null}
       </div>
     </div>
   );

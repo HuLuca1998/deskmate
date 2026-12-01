@@ -2,13 +2,15 @@ import { Check, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { reportScale } from "../../api/drag.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
-import { emptyCells, moveItem, removeItem } from "./edit-grid.ts";
-import { DragLayer, Slots } from "./edit-layer.tsx";
+import { addItem, emptyCells, moveItem, removeItem } from "./edit-grid.ts";
+import { DragLayer, DropFrame, Slots } from "./edit-layer.tsx";
 import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
+import { useExternalDrop } from "./use-external-drop.ts";
 import { useTileDrag } from "./use-tile-drag.ts";
 
 /** 首页能编辑时交进来的（客户端里有；固定在桌面的小窗口里没有，只看） */
@@ -47,6 +49,21 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   };
   const drag = useTileDrag({ pageRef, grid: HOME_GRID, items, onMove: (key, to) => save(moveItem(items, key, to)) });
   const slots = useMemo(() => (editing ? emptyCells(items, HOME_GRID) : []), [editing, items]);
+  // 从组件库拖过来的：开始时报一下首页现在的倍数（影子到首页上按它画），松手放得下就加进来
+  const drop = useExternalDrop({
+    place: "home",
+    gridRef: pageRef,
+    grid: HOME_GRID,
+    items,
+    registry,
+    onStart: () => reportScale(Number(pageRef.current?.dataset.scale ?? "1")),
+    onDrop: (widget, size, at) => {
+      const next = addItem(items, widget, size, HOME_GRID, at);
+      if (!next) return undefined;
+      save(next);
+      return next.at(-1)?.key;
+    },
+  });
 
   const remove = (key: string) => {
     const tile = pageRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
@@ -131,6 +148,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
             );
           })}
         </div>
+        {drop.incoming ? <DropFrame item={drop.incoming} grid={HOME_GRID} frameRef={drop.frameRef} /> : null}
         {drag.dragging ? (
           <DragLayer
             item={drag.dragging}
