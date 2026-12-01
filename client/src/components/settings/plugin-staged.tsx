@@ -47,7 +47,7 @@ export function StagedCard({
   const approve = t(up ? "plugins:staged.approveUpgrade" : "plugins:staged.approve");
   const decline = t("plugins:staged.decline");
   return (
-    <div className="flex animate-[dm-pop-in_0.24s_var(--ease-pop)_backwards] flex-col gap-3 rounded-lg bg-card p-3.5 shadow-tile motion-reduce:animate-none">
+    <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] flex-col gap-3 rounded-lg bg-card p-3.5 shadow-tile motion-reduce:animate-none">
       <div className="flex items-baseline gap-2">
         <b className="truncate text-sm font-semibold">{m.name}</b>
         <small className="font-mono text-xs text-muted-foreground">v{m.version}</small>
