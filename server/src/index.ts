@@ -35,11 +35,12 @@ import {
   windowBackground,
 } from "./windows/client-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
+import { iconFile, installMenubar } from "./windows/menubar.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 import { clientOps, createStageWindow } from "./windows/stage-window.ts";
 
 /**
- * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口；菜单栏形态、内核与插件都还没有。
+ * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口、菜单栏图标；菜单栏的面板、内核与插件都还没有。
  * 关掉客户端窗口是收回灵动岛（app 还开着），退出走 ⌘Q。
  * 界面和命令行都经本机 HTTP 服务和推送流跟这里说话（docs/rules/15-api.md、adr-008）；
  * Electron 跨进程消息只剩一条：把服务的地址和令牌交给 preload。
@@ -117,6 +118,9 @@ async function start(): Promise<void> {
     syncIsland();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
+  // 打包版的 Dock 图标在 .app 的 Info.plist 里（打包脚本换掉了 Electron 的）；开发态跑的是 Electron.app，这里换上
+  const dockIcon = iconFile("app-icon.png");
+  if (!build.packaged && dockIcon) app.dock?.setIcon(dockIcon);
   updater = new Updater({
     currentVersion: app.getVersion(),
     build,
@@ -217,10 +221,15 @@ async function start(): Promise<void> {
     const language = settings.get().language;
     if (language === menuLanguage) return;
     menuLanguage = language;
-    installAppMenu(menuLabels(language, app.getLocale()), () => {
-      client?.show();
+    const labels = menuLabels(language, app.getLocale());
+    const openSettings = () => {
+      showClient();
       ui.openSettings();
-    });
+    };
+    installAppMenu(labels, openSettings);
+    // 自查不挂菜单栏图标：它跑在临时的用户数据目录里，不该在主人的菜单栏上多出一个团子
+    if (!shotsDir)
+      installMenubar(labels, { openClient: showClient, openSettings });
   };
   syncMenu();
   events.subscribe((event) => {

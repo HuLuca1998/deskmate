@@ -11,8 +11,9 @@
 | `src/http/` | 本机 HTTP 服务：鉴权、信封、推送流、路由；装配点只有 `mount.ts`（docs/rules/15-api.md） |
 | `src/modules/<模块>/` | 每个模块 `router.ts` / `api.ts` / `service.ts` 三层；`update/` 是版本检查与一键更新（adr-006） |
 | `src/cli/` | 命令行 `deskmate`：从 `runtime.json` 找到 app，调同一套接口 |
-| `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、固定到桌面的小窗口、应用菜单 |
-| `src/i18n/` | 主进程自己画的文字（应用菜单）；别处只发词条的键 |
+| `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、固定到桌面的小窗口、应用菜单、菜单栏图标 |
+| `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
+| `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
 | `src/store/` | 存盘（用户数据目录里的 JSON 文件） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 自查：存窗口画面、量帧 |

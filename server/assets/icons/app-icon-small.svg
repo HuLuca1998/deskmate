@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Deskmate</title>
+  <!--
+    Dock 图标的小尺寸版：生成 32 像素及以下时用它（访达列表、Spotlight 里的 16、32），其余尺寸用 app-icon.svg。
+    同一张画，照团子 .tiny 的规矩简化：去掉嘴、腮红、眼睛高光、暗边、岛上的小灯、投影，
+    团子放大、眼睛放大、天线加粗缩短。这些细节在 16 像素下只会变成脏点。改大图时这份要跟着对齐。
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0.2" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#5157b8"/>
+      <stop offset="0.5" stop-color="#2a2c6e"/>
+      <stop offset="1" stop-color="#121331"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="512" cy="560" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9aa2ff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#9aa2ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bulbGlow" cx="512" cy="333" r="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d9dcff" stop-opacity="0.95"/>
+      <stop offset="0.3" stop-color="#a9afff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#a9afff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="islandLit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.55" stop-color="#b9beff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#b9beff" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e7f3"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <path d="M383.4 100L640.6 100C722.2 100 763 100 799.8 112.1L806.9 113.9C854.9 131.3 892.7 169.1 910.1 217.1C924 261 924 301.8 924 383.4L924 640.6C924 722.2 924 763 911.9 799.8L910.1 806.9C892.7 854.9 854.9 892.7 806.9 910.1C763 924 722.2 924 640.6 924L383.4 924C301.8 924 261 924 224.2 911.9L217.1 910.1C169.1 892.7 131.3 854.9 113.9 806.9C100 763 100 722.2 100 640.6L100 383.4C100 301.8 100 261 112.1 224.2L113.9 217.1C131.3 169.1 169.1 131.3 217.1 113.9C261 100 301.8 100 383.4 100Z"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#halo)"/>
+    <!-- 灵动岛：比大图略宽略高，小尺寸下还是一条清楚的黑条 -->
+    <rect x="302" y="146" width="420" height="108" rx="54" fill="#05060d"/>
+    <circle cx="512" cy="333" r="150" fill="url(#bulbGlow)"/>
+    <!-- 团子（放大 19 倍：左上角落在 132,253，底边 → 880） -->
+    <g transform="translate(132 253) scale(19)">
+      <path d="M20 9.4V5.8" stroke="#eceef8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <circle cx="20" cy="4.2" r="2.4" fill="#b4b9ff"/>
+      <path d="M8 22C8 13.2 13.2 9 20 9s12 4.2 12 13v5c0 3.7-2.6 6-6.2 6H14.2C10.6 33 8 30.7 8 27z" fill="#f7f7fc"/>
+      <ellipse cx="15" cy="20.6" rx="2.5" ry="3.3" fill="#17181f"/>
+      <ellipse cx="25" cy="20.6" rx="2.5" ry="3.3" fill="#17181f"/>
+    </g>
+  </g>
+  <!-- 方块内沿一圈极淡的亮边，深色底放在深色程序坞上也分得出边 -->
+  <path d="M383.4 100L640.6 100C722.2 100 763 100 799.8 112.1L806.9 113.9C854.9 131.3 892.7 169.1 910.1 217.1C924 261 924 301.8 924 383.4L924 640.6C924 722.2 924 763 911.9 799.8L910.1 806.9C892.7 854.9 854.9 892.7 806.9 910.1C763 924 722.2 924 640.6 924L383.4 924C301.8 924 261 924 224.2 911.9L217.1 910.1C169.1 892.7 131.3 854.9 113.9 806.9C100 763 100 722.2 100 640.6L100 383.4C100 301.8 100 261 112.1 224.2L113.9 217.1C131.3 169.1 169.1 131.3 217.1 113.9C261 100 301.8 100 383.4 100Z" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="3"/>
+</svg>
