@@ -59,6 +59,13 @@ export function isPrivateAddress(ip: string): boolean {
     const lower = ip.toLowerCase();
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
     if (mapped?.[1]) return isPrivateAddress(mapped[1]);
+    // 同一个映射的十六进制写法 ::ffff:7f00:1（= 127.0.0.1），换成点分再判（Fable 5.2 最后复查）
+    const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(lower);
+    if (hex?.[1] && hex[2]) {
+      const hi = Number.parseInt(hex[1], 16);
+      const lo = Number.parseInt(hex[2], 16);
+      return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
     return (
       lower === "::" ||
       lower === "::1" ||

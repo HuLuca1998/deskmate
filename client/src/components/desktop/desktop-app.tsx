@@ -46,6 +46,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
     if (el && !reducedMotion()) {
       await el
         .animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(4px)" }], {
+          // 退场 = 进场 --dur-2（200ms）× 0.6，曲线 ease-in（08-motion §3）
           duration: 120,
           easing: "cubic-bezier(0.4, 0, 1, 1)",
           fill: "forwards",
@@ -58,14 +59,14 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
     <div ref={box} className="group relative size-full">
       <PluginFrame plugin={plugin} src={pageUrl(info.manifest, entry.page)} title={title} enter="rise" />
       {/* 一圈细边：不接鼠标，只在悬停时淡入 */}
-      <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-200 group-hover:opacity-100" />
-      <div className="absolute inset-x-0 top-0 flex h-[22px] items-center gap-1 pr-0.5 pl-2 opacity-0 transition-opacity duration-200 select-none [-webkit-app-region:drag] group-hover:opacity-100">
+      <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-2) ease-(--ease-out-soft) group-hover:opacity-100 motion-reduce:transition-none" />
+      <div className="absolute inset-x-0 top-0 flex h-[22px] items-center gap-1 pr-0.5 pl-2 opacity-0 transition-opacity duration-(--dur-2) ease-(--ease-out-soft) select-none [-webkit-app-region:drag] group-hover:opacity-100 motion-reduce:transition-none">
         <span className="max-w-[60%] truncate rounded-full bg-background/80 px-1.5 text-[10px] leading-4 text-muted-foreground">
           {name}
         </span>
         <button
           type="button"
-          className="ml-auto grid size-[18px] place-items-center rounded-full bg-background/80 text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [-webkit-app-region:no-drag]"
+          className="ml-auto grid size-[18px] place-items-center rounded-full bg-background/80 text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [-webkit-app-region:no-drag]"
           title={closeLabel}
           aria-label={closeLabel}
           onClick={() => void dismiss()}
