@@ -1176,7 +1176,8 @@ async function shellShots(dir: string): Promise<void> {
     await delay(900);
     await snap(islandWin, path.join(dir, `pet-${n}-${state}.png`));
     // 这个状态下岛窗口 1.5 秒的帧耗时（宠物在走、在做动作），打在 FRAMES pet-<状态> 那一行
-    const frames: unknown = await islandWin?.webContents.executeJavaScript(PET_FRAMES);
+    const frames: unknown =
+      await islandWin?.webContents.executeJavaScript(PET_FRAMES);
     console.log(`FRAMES pet-${state} ${JSON.stringify(frames)}`);
     await islandWin?.webContents.executeJavaScript(
       `document.querySelector('#pet-stage .pet')?.click()`,
