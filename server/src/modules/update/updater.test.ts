@@ -126,6 +126,20 @@ test("查到新版：列出中间每一版的说明", async () => {
   assert.equal(state.info.checking, false);
 });
 
+test("上次更新失败的提示，再查成功后收掉（发布后接口还是旧列表时点了更新）", async () => {
+  let list = ["0.1.0"];
+  const s = await serveReleases((b) => list.map((v) => release(v, b)));
+  const u = updater({ build: { repo: "o/r", apiBase: s.api, packaged: true } });
+  await u.check();
+  assert.equal(u.apply().progress.phase, "failed");
+  list = ["0.1.1", "0.1.0"];
+  const state = await u.check();
+  s.close();
+  assert.equal(state.info.hasUpdate, true);
+  assert.equal(state.progress.phase, "idle");
+  assert.equal(state.progress.error, null);
+});
+
 test("正在查的时候再叫查：等同一次的结果，不另开一次", async () => {
   let hits = 0;
   const s = await serveReleases((b) => {

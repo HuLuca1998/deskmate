@@ -135,6 +135,9 @@ export class Updater {
         pendingMore: more,
         checkError: latest ? null : msg(ERRORS.updateNoReleases.key, { repo }),
       });
+      // 上一次更新失败的提示是旧消息了：这次查成功了就收掉，免得设置里一直挂着
+      // （实测：发布后一分钟内 GitHub 接口还是旧列表，那时点更新会失败；再查到新版时那句失败还留着）
+      if (this.progress.phase === "failed") this.setProgress(IDLE_PROGRESS);
       this.notePausedPart();
     } catch (err) {
       this.setInfo({ checkError: toMsg(err, ERRORS.updateNetwork) });
