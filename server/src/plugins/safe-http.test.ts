@@ -48,7 +48,10 @@ test("内网地址：回环、私网、链路本地、CGNAT、组播、IPv6 本�
   ]) {
     assert.ok(isPrivateAddress(ip), ip);
   }
+  // 198.18.x.x 是代理 fake-ip 模式下的域名地址，放行（safe-http.ts 头注）
   for (const ip of [
+    "198.18.1.231",
+    "198.19.255.1",
     "8.8.8.8",
     "172.32.0.1",
     "100.128.0.1",
