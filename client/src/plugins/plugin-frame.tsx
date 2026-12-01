@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { usePlugins } from "../hooks/use-plugins.ts";
 
 /**
  * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
@@ -29,19 +30,29 @@ export function currentTheme(locale: string): ThemeMessage {
   return { type: "deskmate:theme", scheme: html.classList.contains("dark") ? "dark" : "light", locale, vars };
 }
 
-export function PluginFrame({
-  plugin,
-  src,
-  title,
-  className,
-}: {
+/** 页面加载完后补发主题的时刻（毫秒） */
+const RESEND_MS = [300, 1000, 3000];
+
+interface FrameProps {
   plugin: string;
   /** 页面地址：一律由 contract 的 pageUrl 拼（带上清单的 ui 目录） */
   src: string;
   /** 无障碍的名字：插件名或菜单项名 */
   title: string;
   className?: string;
-}) {
+}
+
+/** 插件的页面。插件更新了地址不变，iframe 不会自己重新加载：按装的提交号换一个新的，跑的就是新代码 */
+export function PluginFrame(props: FrameProps) {
+  const { plugins } = usePlugins();
+  const commit = plugins.find((p) => p.manifest.id === props.plugin)?.commit ?? "";
+  // 地址后面带上提交号：同一个地址再次加载时 Chromium 会给出更新前的那份页面（no-store 也挡不住，
+  // 2026-12-01 实测：更新后重建 iframe 仍是旧页面，换个查询串就是新的）。主进程按路径发文件，不看查询串
+  const versioned = commit ? `${props.src}${props.src.includes("?") ? "&" : "?"}v=${commit.slice(0, 12)}` : props.src;
+  return <Frame key={commit} {...props} src={versioned} />;
+}
+
+function Frame({ plugin, src, title, className }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const { i18n } = useTranslation();
 
@@ -56,14 +67,22 @@ export function PluginFrame({
       // 换主题时 <html> 的变量一次写好几十个，攒到下一帧发一次
       pending = requestAnimationFrame(() => frame.contentWindow?.postMessage(currentTheme(i18n.language), origin));
     };
-    frame.addEventListener("load", post);
+    // 插件的 sdk 要先连上宿主（一次 __api 往返）才开始听消息，刚加载完就发的那一次常常落空；
+    // 加载后再补发几次，主题消息发多少次结果都一样（2026-12-01 实测：设置页的那一次没收到）
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const onLoad = () => {
+      post();
+      for (const ms of RESEND_MS) timers.push(setTimeout(post, ms));
+    };
+    frame.addEventListener("load", onLoad);
     const watch = new MutationObserver(post);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
     i18n.on("languageChanged", post);
     post();
     return () => {
       cancelAnimationFrame(pending);
-      frame.removeEventListener("load", post);
+      for (const t of timers) clearTimeout(t);
+      frame.removeEventListener("load", onLoad);
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
