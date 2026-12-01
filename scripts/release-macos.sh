@@ -30,7 +30,7 @@ if [ -z "$VERSION" ]; then
     MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0
   fi
   VERSION="$MAJOR.$MINOR.$PATCH"
-  echo "==> 没给版本号，按上个 tag（$LAST_TAG）逢十进位：$VERSION"
+  echo "==> 没给版本号，按上个 tag（${LAST_TAG}）逢十进位：$VERSION"
 fi
 TAG="v$VERSION"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号必须形如 0.2.0（不带 v）" >&2; exit 1; }
@@ -71,4 +71,4 @@ gh release create "$TAG" "$ZIP" --title "Deskmate $VERSION" --notes-file "$NOTES
 
 # 产物已经在 Release 上了，本地这份没用；中途失败时 set -e 直接退出，现场留着
 rm -rf "$OUT"
-echo "发布完成：$TAG（$REPO）"
+echo "发布完成：${TAG}（${REPO}）"

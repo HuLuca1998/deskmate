@@ -17,7 +17,7 @@ OUT="${APP_OUT:-$ROOT/build/app}"
 REPO="${DESKMATE_RELEASE_REPO:-}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号必须形如 0.2.0" >&2; exit 1; }
 
-echo "==> 编译 app（版本 $VERSION）"
+echo "==> 编译 app（版本 ${VERSION}）"
 make build >/dev/null
 
 BUNDLE="$OUT/Deskmate.app"
@@ -57,4 +57,4 @@ plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
 echo "==> ad-hoc 签名"
 codesign --force --deep --sign - "$BUNDLE" >/dev/null 2>&1
 
-echo "完成：$BUNDLE（版本 $VERSION，发布仓库 ${REPO:-未配置}）"
+echo "完成：${BUNDLE}（版本 ${VERSION}，发布仓库 ${REPO:-未配置}）"
