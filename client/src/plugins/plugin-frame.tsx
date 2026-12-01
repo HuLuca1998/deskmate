@@ -60,7 +60,10 @@ function Frame({ plugin, src, title, className }: FrameProps) {
     // 只发给这个插件的来源：页面要是被跳到了别处，主题也不往那里发
     const origin = `deskmate-plugin://${plugin}`;
     let pending = 0;
+    /** 页面报过 ready 才发：之前 iframe 里还是空白页（来源是 file://），发了浏览器也会丢掉并报警告 */
+    let ready = false;
     const post = () => {
+      if (!ready) return;
       cancelAnimationFrame(pending);
       // 换主题时 <html> 的变量一次写好几十个，攒到下一帧发一次
       pending = requestAnimationFrame(() => frame.contentWindow?.postMessage(currentTheme(i18n.language), origin));
@@ -70,13 +73,14 @@ function Frame({ plugin, src, title, className }: FrameProps) {
     const onReady = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== origin) return;
       const data = event.data as { type?: unknown } | null;
-      if (data?.type === "deskmate:ready") post();
+      if (data?.type !== "deskmate:ready") return;
+      ready = true;
+      post();
     };
     window.addEventListener("message", onReady);
     const watch = new MutationObserver(post);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
     i18n.on("languageChanged", post);
-    post();
     return () => {
       cancelAnimationFrame(pending);
       window.removeEventListener("message", onReady);

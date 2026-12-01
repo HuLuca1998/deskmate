@@ -152,4 +152,43 @@ export async function runPluginCheck(
     `(() => { const el = document.querySelector('[data-key="${key}"]'); return el ? (el.hasAttribute('data-missing') ? 'missing-tile' : 'live-tile') : 'gone'; })()`,
   );
   console.log(`PLUGIN after enable: ${back} (expect live-tile)`);
+
+  // 插件页面收没收到主题（plugin-frame.tsx 收到 deskmate:ready 再发）：点菜单里的插件项打开它的页面，
+  // 到插件页面里读 sdk 写上的深浅和颜色变量
+  const item: { x: number; y: number } | null =
+    await client.webContents.executeJavaScript(`(() => {
+    const el = [...document.querySelectorAll('[data-menu-pane] button, [data-menu-pane] a')].find((b) => b.textContent.trim() === ${JSON.stringify(staged.manifest.name)});
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  if (!item) {
+    console.log("PLUGIN no menu item for the plugin page");
+    return;
+  }
+  client.webContents.sendInputEvent({
+    type: "mouseDown",
+    x: item.x,
+    y: item.y,
+    button: "left",
+    clickCount: 1,
+  });
+  client.webContents.sendInputEvent({
+    type: "mouseUp",
+    x: item.x,
+    y: item.y,
+    button: "left",
+    clickCount: 1,
+  });
+  await wait(3000);
+  const frame = client.webContents.mainFrame.framesInSubtree.find((f) =>
+    f.url.startsWith(`deskmate-plugin://${id}`),
+  );
+  const got = frame
+    ? await frame.executeJavaScript(
+        "document.documentElement.dataset.scheme + ' ' + getComputedStyle(document.documentElement).getPropertyValue('--background').trim()",
+      )
+    : "no frame";
+  console.log(`PLUGIN page theme: ${got} (expect "dark #…")`);
+  await shot(client, "plugin-page");
 }
