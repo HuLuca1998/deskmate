@@ -13,12 +13,14 @@ import { themeVars } from "../theme/vars.ts";
 import { DEMO_LAYOUT, registerDemoWidgets } from "./home/demo-widgets.ts";
 import { HOME_GRID } from "./home/grid.ts";
 import { WidgetRegistry } from "./home/widgets.ts";
+import { LOOK_SECTION } from "./settings/look-section.tsx";
+import { SettingsDialog } from "./settings/settings-dialog.tsx";
 import { useSettings } from "./settings/use-settings.ts";
 import { type DockControls, DockShell } from "./shell/dock.tsx";
 import { nextMenuMode } from "./shell/menu.ts";
 import { Shell, type ShellContext } from "./shell/shell-context.ts";
 
-const SECTIONS = [{ id: "look" }];
+const SECTIONS = [LOOK_SECTION];
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;
@@ -134,6 +136,19 @@ export function App({ initial, savedDock }: AppProps) {
           controls={controls}
         />
       </Shell.Provider>
+      {modal ? (
+        <SettingsDialog
+          sections={SECTIONS}
+          env={{
+            settings,
+            patch,
+            resetDock: () => controls.current?.reset(),
+          }}
+          tab={settingsTab}
+          onTab={setSettingsTab}
+          onClose={() => setSettingsTab(undefined)}
+        />
+      ) : null}
     </div>
   );
 }
