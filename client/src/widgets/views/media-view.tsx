@@ -59,8 +59,9 @@ function Art({ src, className }: { src: string | undefined; className: string })
 const stop = (event: React.PointerEvent) => event.stopPropagation();
 
 /**
- * 进度条。放着的时候每帧按 atMs、rate 推一次，只改这一根条的 transform（scaleX，08-motion §1），
- * 不重画整格、不每秒 setState。暂停或不知道总长时只算一次。
+ * 进度条：交给 Web Animations 从现在的位置线性推到头，主线程不用每帧去管
+ * （Fable 5.2 第二轮审查：原来每帧 rAF，岛收起、页签被盖住时也照跑，实测 75 次/秒）。
+ * 只动 transform（scaleX，08-motion §1）；暂停、拖进度、换歌（view 变了）时重建。
  */
 function Progress({ view }: { view: Media }) {
   const bar = useRef<HTMLElement>(null);
@@ -68,16 +69,17 @@ function Progress({ view }: { view: Media }) {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const paint = () => {
-      el.style.transform = `scaleX(${progressAt(view, Date.now())})`;
-    };
-    paint();
-    if (!view.playing || view.rate <= 0 || view.durationMs <= 0) return;
-    let frame = requestAnimationFrame(function loop() {
-      paint();
-      frame = requestAnimationFrame(loop);
+    const now = Date.now();
+    const p = progressAt(view, now);
+    el.style.transform = `scaleX(${p})`;
+    if (!view.playing || view.rate <= 0 || view.durationMs <= 0 || p >= 1) return;
+    const remaining = (view.durationMs * (1 - p)) / view.rate;
+    const anim = el.animate([{ transform: `scaleX(${p})` }, { transform: "scaleX(1)" }], {
+      duration: remaining,
+      easing: "linear",
+      fill: "forwards",
     });
-    return () => cancelAnimationFrame(frame);
+    return () => anim.cancel();
   }, [view]);
   return (
     <span className="mt-auto mb-1 h-1 overflow-hidden rounded-full bg-secondary">
