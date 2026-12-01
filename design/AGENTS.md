@@ -1,6 +1,7 @@
 # design/ · 设计资源的源文件
 
 吉祥物、app 图标、菜单栏图标的源文件和导出物。标准和尺寸全文在 [docs/rules/11-assets.md](../docs/rules/11-assets.md)，改之前先读。
+**设计新的宠物形象、改样子或加动作**，照 [.claude/skills/design-pet/SKILL.md](../.claude/skills/design-pet/SKILL.md) 的步骤做（Claude 会自动当成 skill 用，其它 AI 直接读这份文件）。
 
 ## 放什么
 
