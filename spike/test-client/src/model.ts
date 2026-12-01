@@ -32,6 +32,8 @@ export interface Settings {
   theme: string;
   /** 自定义主题里用户调的那几样 */
   custom: CustomTheme;
+  /** 模拟刘海摄像头：没有刘海的屏幕上，在岛正中画一块挡住宠物的黑区 */
+  camera: boolean;
 }
 
 export interface GridInfo {
@@ -84,6 +86,10 @@ export interface IslandLayout {
   pinned: boolean;
   /** 客户端的首页正在编辑：岛上每个模块多一个删除，并等着接拖过来的组件 */
   editing: boolean;
+  /** 岛正中被摄像头挡住的宽度，0 是没有（没刘海、也没开模拟） */
+  camera: number;
+  /** 岛上宠物画多大 */
+  petSize: number;
   /** 跟随当前主题的几样点缀色，让灵动岛和客户端色相呼应 */
   accent?: string;
   ok?: string;

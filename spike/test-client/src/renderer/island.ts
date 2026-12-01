@@ -181,61 +181,55 @@
     const expanded = hovering || forced || layout.pinned;
     islandEl.classList.toggle("hover", expanded);
     place(expanded ? layout.hover : layout.rest);
-    // 鼠标停在岛上：宠物抬头看过来
-    petSlot.querySelector(".pet")?.classList.toggle("noticed", hovering);
+    // 鼠标停在岛上：宠物停下来看着你；岛展开时它站起来收腿
+    layoutPet(expanded);
+    roam?.notice(hovering);
   }
 
-  // ---------- 宠物（演示：还没有真实业务，点一下换一个状态） ----------
+  // ---------- 宠物：整条岛是它的活动范围（design/pet/roam.js） ----------
 
-  const petSlot = document.getElementById("pet-slot") as HTMLSpanElement;
-  const nameEl = document.getElementById("island-name") as HTMLSpanElement;
-  const countEl = document.getElementById("island-count") as HTMLSpanElement;
-  /** 每个状态时岛上显示的字和小数字。正式实现里由内核的事件和「找主人」的请求决定 */
-  const PET_STATUS: Record<string, { text: string; count: string }> = {
-    idle: { text: "Deskmate", count: "" },
-    working: { text: "在干活", count: "2" },
-    waiting: { text: "等你点头", count: "1" },
-    done: { text: "做完了", count: "✓" },
-    sleeping: { text: "勿扰", count: "" },
-    error: { text: "出错了", count: "!" },
-  };
-  let petState = "idle";
-  let petSize = 0;
+  const petStage = document.getElementById("pet-stage") as HTMLDivElement;
+  const cameraZone = document.getElementById("camera-zone") as HTMLDivElement;
+  let roam: PetRoam | undefined;
+  let roamSize = 0;
 
-  /** 宠物的大小按岛高的 0.73 倍算：三档岛 24 / 30 / 36 对应 18 / 22 / 26（11-assets §3） */
-  function drawPet(): void {
+  /** 岛的大小、摄像头、宠物大小变了：重新告诉宠物它能在哪活动 */
+  function layoutPet(expanded: boolean): void {
     const pet = window.DeskmatePet;
-    if (!pet || !layout) return;
-    const size = Math.round(layout.rest.height * 0.73);
-    if (size !== petSize || !petSlot.firstElementChild) {
-      petSize = size;
-      petSlot.innerHTML = pet.wrap({ state: petState, size });
+    if (!pet?.roam || !layout) return;
+    if (!roam || roamSize !== layout.petSize) {
+      const keep = roam?.state ?? "idle";
+      roam?.destroy();
+      roam = pet.roam(petStage, { size: layout.petSize });
+      roamSize = layout.petSize;
+      roam.setState(keep);
     }
-    petSlot
-      .querySelector<HTMLElement>(".pet")
-      ?.setAttribute("data-state", petState);
-    const status = PET_STATUS[petState] ?? { text: "Deskmate", count: "" };
-    nameEl.textContent = status.text;
-    countEl.textContent = status.count;
-    countEl.hidden = status.count === "";
+    const width = expanded ? layout.hover.width : layout.rest.width;
+    const cam = layout.camera;
+    cameraZone.hidden = cam <= 0;
+    document.documentElement.style.setProperty("--camera-w", `${cam}px`);
+    roam.setBounds({
+      width,
+      camera: cam > 0 ? { x: (width - cam) / 2, width: cam } : null,
+      // 岛下沿两头的圆角，加一点余量
+      corner: 16,
+    });
+    roam.setExpanded(expanded);
   }
 
-  petSlot.addEventListener("click", (event) => {
+  // 演示：还没有真实业务，点团子就换下一个状态，并戳它一下
+  petStage.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest(".pet")) {
+      return;
+    }
     event.stopPropagation();
     const pet = window.DeskmatePet;
-    if (!pet) return;
+    if (!roam || !pet) return;
     const states = pet.STATES;
-    petState = states[(states.indexOf(petState) + 1) % states.length] ?? "idle";
-    drawPet();
-    // 被点一下：压扁再弹起
-    const el = petSlot.querySelector<HTMLElement>(".pet");
-    if (!el) return;
-    el.classList.remove("poke");
-    void el.offsetWidth;
-    el.classList.add("poke");
-    el.addEventListener("animationend", () => el.classList.remove("poke"), {
-      once: true,
-    });
+    roam.setState(
+      states[(states.indexOf(roam.state) + 1) % states.length] ?? "idle",
+    );
+    roam.poke();
   });
 
   islandEl.addEventListener("mouseenter", () => {
@@ -288,7 +282,6 @@
       layout.grid.rows,
     );
     islandEl.classList.toggle("editing", layout.editing === true);
-    drawPet();
     update();
     islandEl.hidden = false;
   });

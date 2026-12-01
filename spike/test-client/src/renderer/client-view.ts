@@ -261,6 +261,11 @@ function settingsBody(
         "鼠标不在上面也保持展开，方便边调边看。",
         settingSwitch("固定展开", model.pinned, "pin"),
       ) +
+      settingRow(
+        "模拟摄像头",
+        "没有刘海的屏幕上，在岛正中画一块和刘海一样的黑区，看团子怎么绕着它活动。打开后岛收起时会变宽。",
+        settingSwitch("模拟摄像头", model.settings.camera, "camera-toggle"),
+      ) +
       settingBlock(
         "收起时的尺寸",
         "灵动岛平时在屏幕顶上占多大。",

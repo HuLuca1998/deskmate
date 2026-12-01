@@ -179,37 +179,44 @@ button {
   white-space: nowrap;
 }
 
-/* 宠物：住在岛头部最左边，天线灯接主题色（design/pet，规范 11-assets） */
-#pet-slot {
-  display: inline-flex;
-  margin-left: -2px;
-  cursor: pointer;
+/* 宠物的活动区：整条岛。宠物可以伸出岛的下沿（坐在边上时腿垂下去），所以不裁剪 */
+#pet-stage {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
 }
 
-#pet-slot .pet {
+#pet-stage .pet {
   --pet-accent: var(--island-accent);
   --pet-ok: var(--island-ok);
   --pet-danger: var(--island-danger);
+  cursor: pointer;
 }
 
-.island-head .name {
-  max-width: calc(var(--rest-w) - 70px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* 模拟的刘海摄像头：和岛一样黑，盖在宠物上面，宠物走进去就看不见；正中一个镜头的小点 */
+#camera-zone {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--camera-w, 188px);
+  height: 100%;
+  margin-left: calc(var(--camera-w, 188px) / -2);
+  border-radius: 0 0 10px 10px;
+  background: #000;
+  pointer-events: none;
 }
 
-.count[hidden] {
-  display: none;
-}
-
-.count {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.2);
-  text-align: center;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+#camera-zone::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #2b3450, #0b0d14 70%);
+  box-shadow: 0 0 0 1px #15171f;
 }
 
 /* 顶栏右上角：打开客户端的图标按钮 */

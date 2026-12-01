@@ -99,7 +99,13 @@ const settings: Settings = {
   background: null,
   theme: "midnight",
   custom: { ...DEFAULT_CUSTOM },
+  camera: false,
 };
+/**
+ * 模拟的刘海摄像头有多宽。按 14 英寸 MacBook Pro 的刘海估的，没在真机上量过：
+ * 真机上要读系统给的刘海两侧的可用区域（NSScreen 的 auxiliaryTopLeftArea / RightArea），见 adr-002 第 5 条。
+ */
+const CAMERA_WIDTH = 188;
 const MATERIALS: Material[] = ["web", "regular", "clear", "blur"];
 /** 原生毛玻璃模块。加载不上（比如没编译）时为空，材质只能用网页那一种 */
 let glass: typeof GlassNative | undefined;
@@ -205,6 +211,7 @@ function patchSettings(patch: Record<string, unknown>): void {
     settings.alpha = clampAlpha(patch.alpha);
   }
   if (isThemeId(patch.theme)) settings.theme = patch.theme;
+  if (typeof patch.camera === "boolean") settings.camera = patch.camera;
   if (patch.custom !== undefined) {
     settings.custom = patchCustom(settings.custom, patch.custom);
   }
@@ -214,8 +221,18 @@ function isTierId(value: unknown): value is TierId {
   return TIER_IDS.includes(value as TierId);
 }
 
+/** 岛上宠物的大小：岛高的 0.73 倍（规范 11-assets §3） */
+function petSize(restHeight: number): number {
+  return Math.round(restHeight * 0.73);
+}
+
 function current(): { rest: Tier; panel: Size; win: Rect } {
-  const rest = findTier(restTiers, settings.restId);
+  const tier = findTier(restTiers, settings.restId);
+  // 有摄像头挡着时，岛收起时要比摄像头宽出两翼，宠物才有地方待：每翼至少 3.2 个身位
+  const wing = Math.ceil(petSize(tier.height) * 3.2);
+  const rest = settings.camera
+    ? { ...tier, width: Math.max(tier.width, CAMERA_WIDTH + wing * 2) }
+    : tier;
   // 展开面板顶上那一行和收起时一样高，也不会比收起时更窄
   const panel = panelSize(
     settings.cols,
@@ -270,6 +287,8 @@ function applySettings(): void {
     background: settings.background,
     lightBackground:
       settings.background !== null && isLight(settings.background),
+    camera: settings.camera ? CAMERA_WIDTH : 0,
+    petSize: petSize(rest.height),
     accent: activeTheme.accent,
     ok: activeTheme.ok,
     danger: activeTheme.danger,
@@ -1137,12 +1156,12 @@ async function shellShots(dir: string): Promise<void> {
   // 岛上的宠物：六种状态各点出来存一张（岛窗口是透明的，岛以外的地方会是白的）
   for (let n = 0; n < 6; n++) {
     const state = await islandWin?.webContents.executeJavaScript(
-      `document.querySelector('#pet-slot .pet')?.dataset.state`,
+      `document.querySelector('#pet-stage .pet')?.dataset.state`,
     );
-    await delay(500);
+    await delay(900);
     await snap(islandWin, path.join(dir, `pet-${n}-${state}.png`));
     await islandWin?.webContents.executeJavaScript(
-      `document.getElementById('pet-slot')?.click()`,
+      `document.querySelector('#pet-stage .pet')?.click()`,
     );
   }
   // 每个主题截一张首页，再截一张自定义主题

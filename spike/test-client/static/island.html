@@ -17,11 +17,9 @@
         <svg class="notch-ear right" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M0 0H12C5.2 0 0 5.2 0 12V0Z" fill="currentColor" />
         </svg>
-        <div class="island-head">
-          <span id="pet-slot" title="演示：点一下换一个状态"></span>
-          <span class="name" id="island-name">Deskmate</span>
-          <span class="count" id="island-count" hidden></span>
-        </div>
+        <!-- 收起时整条岛都是宠物的活动范围，不显示名字（product.md 第 55 条） -->
+        <div id="pet-stage" title="演示：点团子换一个状态"></div>
+        <div id="camera-zone" hidden></div>
         <div id="island-actions"></div>
       </div>
       <div id="panel"></div>
@@ -29,6 +27,7 @@
     <script src="../../../design/pet/pet.js"></script>
     <script src="../../../design/pet/skins/mochi.js"></script>
     <script src="../../../design/pet/skins/kitten.js"></script>
+    <script src="../../../design/pet/roam.js"></script>
     <script src="../dist/renderer/icons.js"></script>
     <script src="../dist/renderer/module-view.js"></script>
     <script src="../dist/renderer/island.js"></script>

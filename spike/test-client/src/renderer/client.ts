@@ -1717,6 +1717,12 @@
       playEnter();
       return;
     }
+    if (name === "camera-toggle") {
+      model.settings.camera = !model.settings.camera;
+      renderSettings();
+      window.spike.setSettings({ camera: model.settings.camera });
+      return;
+    }
     if (name === "pin") {
       model.pinned = !model.pinned;
       window.spike.setPinned(model.pinned);

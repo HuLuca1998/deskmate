@@ -12,7 +12,23 @@ type Cell = import("../grid").Cell;
 type CatalogEntry = import("../modules").CatalogEntry;
 
 /** 宠物，定义在 design/pet/pet.js，岛页面用 <script> 引入 */
+/** 宠物在岛上的活动，定义在 design/pet/roam.js */
+interface PetRoam {
+  readonly state: string;
+  setBounds(bounds: {
+    width: number;
+    camera: { x: number; width: number } | null;
+    corner?: number;
+  }): void;
+  setState(state: string): void;
+  setExpanded(on: boolean): void;
+  notice(on: boolean): void;
+  poke(): void;
+  destroy(): void;
+}
+
 interface DeskmatePetApi {
+  roam?(stage: HTMLElement, options: { size: number; skin?: string }): PetRoam;
   STATES: string[];
   LABELS: Record<string, string>;
   wrap(options: {
