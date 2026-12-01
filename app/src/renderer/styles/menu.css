@@ -104,24 +104,24 @@
   opacity: 0;
 }
 
-/* 只有图标：一条窄栏 */
+/* 只有图标：一条窄栏。只管主菜单（.pane-menu 里面）：设置对话框的分类也用 .menu-item，不能跟着变（用户 2026-12-01 截图指出） */
 .app[data-menu="icons"] .menu-list,
 .app[data-menu="icons"] .menu-foot {
   align-items: center;
 }
 
-.app[data-menu="icons"] .menu-item {
+.app[data-menu="icons"] .pane-menu .menu-item {
   justify-content: center;
   width: 44px;
   padding: 0;
 }
 
-.app[data-menu="icons"] .menu-item span {
+.app[data-menu="icons"] .pane-menu .menu-item span {
   display: none;
 }
 
 /* 只有图标那一档仍保留「已打开」的小点和当前激活的左侧短指示条 */
-.app[data-menu="icons"] .menu-item i {
+.app[data-menu="icons"] .pane-menu .menu-item i {
   position: absolute;
   top: 7px;
   right: 7px;
@@ -129,7 +129,7 @@
   height: 4px;
 }
 
-.app[data-menu="icons"] .menu-item.active::before {
+.app[data-menu="icons"] .pane-menu .menu-item.active::before {
   content: "";
   position: absolute;
   top: 8px;
