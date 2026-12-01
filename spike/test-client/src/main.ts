@@ -222,11 +222,11 @@ function isTierId(value: unknown): value is TierId {
 }
 
 /**
- * 岛上宠物画布的大小：岛高的 1.2 倍（规范 11-assets §3）。
- * 身体只占画布的六成（上面留给天线和感叹号），这样身体约等于岛高的七成，天线尖还在岛里。
+ * 岛上宠物画布的大小：岛高的 0.95 倍（规范 11-assets §3）。
+ * 身体只占画布的六成（上面留给天线和感叹号），这样身体不到岛高的六成，上下都留点空。
  */
 function petSize(restHeight: number): number {
-  return Math.round(restHeight * 1.2);
+  return Math.round(restHeight * 0.95);
 }
 
 /** 宠物身体的宽度：画布的六成 */
