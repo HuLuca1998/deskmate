@@ -15,7 +15,7 @@
  * 没有刘海的屏幕（camera 为 null）整条都是活动范围。
  *
  * 只动 transform：位置用外层的 translateX（Web Animations，交给显卡合成），
- * 走路的颠簸、朝向、坐下由 pet.css 的 class 管。系统开了「减少动态效果」时不走动，坐在左翼。
+ * 走路的颠簸、朝向、坐下由 pet-move.css 的 class 管。系统开了「减少动态效果」时不走动，坐在左翼。
  *
  * 用法：
  *   const roam = DeskmatePet.roam(stage, { size: 22 });
@@ -38,7 +38,7 @@
   /** 身体宽占画布的比例：走路速度、两翼宽度都按身体宽算 */
   const BODY = 0.6;
 
-  /** 停下来时随机做的小动作，和每个动作播多久（与 pet.css 里 .act-* 的动画时长一致） */
+  /** 停下来时随机做的小动作，和每个动作播多久（与 pet-limbs.css 里 .act-* 的动画时长一致） */
   const FIDGET_MS = { wave: 1500, stretch: 1600, hop: 620, look: 1800 };
   const FIDGETS = Object.keys(FIDGET_MS);
 
@@ -238,7 +238,7 @@
       later(rand(2200, 4600), stroll);
     }
 
-    /** 做一个一次性的小动作（pet.css 的 .act-*），播完拿掉；走起来就停 */
+    /** 做一个一次性的小动作（pet-limbs.css 的 .act-*），播完拿掉；走起来就停 */
     function act(name) {
       const ms = FIDGET_MS[name];
       if (!ms || pet.classList.contains("walking")) return;

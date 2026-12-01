@@ -51,7 +51,7 @@ Codex、Gemini 没有 skill 机制，直接读这份文件照做。
 
 然后在 `design/preview.html` 和 `spike/test-client/static/island.html` 里各加一行 `<script>`。
 
-动作不用写：`pet.css` 按 class 名作用在骨架上，新皮肤自动有全部状态和小动作。要加**新动作**才改 `pet.css`（只动 transform 和 opacity，两只手共用一套「往外抬多少度」的关键帧）和 `roam.js`（什么时候做）。
+动作不用写：三个样式表（`pet.css` 状态、`pet-move.css` 走路坐岛边、`pet-limbs.css` 手和小动作）按 class 名作用在骨架上，新皮肤自动有全部状态和小动作。要加**新动作**才改对应的那个样式表（只动 transform 和 opacity，两只手共用一套「往外抬多少度」的关键帧）和 `roam.js`（什么时候做）。
 
 ## 3. 自查
 

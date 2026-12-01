@@ -9,7 +9,7 @@
 | 路径 | 是什么 |
 | --- | --- |
 | `pet/pet.js` | 宠物的骨架：天线、眼睛、手、脚、腿、头上的东西，以及 `register` / `markup` / `wrap` |
-| `pet/pet.css` | 宠物的全部动作（六种状态、走路、坐岛边、被点一下、被注意到、停下来的小动作） |
+| `pet/pet.css` · `pet-move.css` · `pet-limbs.css` | 宠物的全部动作，按顺序引入：部件和六种状态 · 走路、坐岛边、被点一下、被注意到 · 手、脚、停下来的小动作 |
 | `pet/roam.js` | 宠物在灵动岛上走到哪、什么时候停、什么时候做小动作 |
 | `pet/skins/` | 皮肤，一款一个文件。`mochi.js` 团子是默认，`kitten.js` 小猫是示例，`fluff.js` 绒绒是原创的毛茸茸款（带垂耳和围巾） |
 | `icons/app-icon.svg` | app 图标的源文件 |
@@ -26,4 +26,4 @@
   第 6 节的界面图标读的是测试客户端的编译结果，没编过就先 `npm --prefix spike run build -w test-client`。
 - 导出要在普通终端里跑 Electron：`spike/node_modules/.bin/electron design/export/export.cjs`。
 - 宠物的动作也守动效规矩：只动 transform 和 opacity，换眼睛靠几组眼睛淡入淡出，不改路径。
-- 加皮肤只加一个 `skins/<id>.js`，并在 `preview.html` 和测试客户端的 `static/island.html` 里各加一行 `<script>`。
+- 引入宠物要三个样式表都引、按上面的顺序。加皮肤只加一个 `skins/<id>.js`，并在 `preview.html` 和测试客户端的 `static/island.html` 里各加一行 `<script>`。
