@@ -2,6 +2,7 @@ import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import {
   type PluginInfo,
+  readDesktopCards,
   readPluginList,
   readStagedPlugin,
   type StagedPlugin,
@@ -69,4 +70,18 @@ export async function listWidgetViews(): Promise<Record<string, unknown>> {
   const views = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).views : undefined;
   if (typeof views !== "object" || views === null || Array.isArray(views)) return {};
   return { ...(views as Record<string, unknown>) };
+}
+
+/** 开着的桌面卡片：「插件.卡片」 */
+export async function listDesktopCards(): Promise<string[]> {
+  return readDesktopCards(await request(ROUTES.pluginsListDesktop));
+}
+
+/** 开一张桌面卡片（已经开着的叫到前面） */
+export async function openDesktopCard(id: string, card: string): Promise<string[]> {
+  return readDesktopCards(await request(ROUTES.pluginsOpenDesktop, { body: { id, card } }));
+}
+
+export async function closeDesktopCard(id: string, card: string): Promise<string[]> {
+  return readDesktopCards(await request(ROUTES.pluginsCloseDesktop, { body: { id, card } }));
 }

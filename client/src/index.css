@@ -157,10 +157,11 @@
     overflow: hidden;
   }
 
-  /* 灵动岛的窗口是透明的：页面也不能有底，深色主题的 color-scheme 默认会给画布铺一层深色 */
+  /* 灵动岛、插件桌面卡片的窗口是透明的：页面也不能有底，深色主题的 color-scheme 默认会给画布铺一层深色 */
   html[data-view="island"],
   html[data-view="stage"],
-  html[data-view="drag"] {
+  html[data-view="drag"],
+  html[data-view="desktop"] {
     background: transparent;
   }
 

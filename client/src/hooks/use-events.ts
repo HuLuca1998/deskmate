@@ -94,6 +94,7 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "plugins.changed":
         case "plugins.widgetView":
         case "plugins.settingsChanged":
+        case "plugins.desktopChanged":
           applyPluginEvent(queryClient, event.type, event.payload);
           break;
         case "stage.open":

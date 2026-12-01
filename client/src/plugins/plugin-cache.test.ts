@@ -56,3 +56,11 @@ test("plugins.settingsChanged：按缓存里的设置项查值；没取过设置
   applyPluginEvent(q, "plugins.settingsChanged", { id: "../x", values: {} });
   assert.equal(q.getQueryData(qk.pluginSettings("../x")), undefined);
 });
+
+test("plugins.desktopChanged：开着的卡片写进缓存，坏的项丢掉", () => {
+  const q = new QueryClient();
+  applyPluginEvent(q, "plugins.desktopChanged", { cards: ["hello.card", "BAD", 3, "hello.card"] });
+  assert.deepEqual(q.getQueryData(qk.desktopCards), ["hello.card"]);
+  applyPluginEvent(q, "plugins.desktopChanged", { cards: [] });
+  assert.deepEqual(q.getQueryData(qk.desktopCards), []);
+});

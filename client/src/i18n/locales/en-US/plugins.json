@@ -66,5 +66,10 @@
   "settingsPage": {
     "name": "More settings",
     "off": "The plugin's own settings page is available while the plugin is on."
+  },
+  "desktop": {
+    "note": "A desktop card from plugin “{{name}}”: a small transparent card on the desktop; hover it to drag or close.",
+    "toggle": "Show “{{name}}” on the desktop",
+    "close": "Close “{{name}}”"
   }
 }

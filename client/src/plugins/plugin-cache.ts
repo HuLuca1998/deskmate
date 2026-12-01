@@ -1,16 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { readPluginList, readWidgetViewEvent } from "../../../server/src/contract/plugins/info.ts";
+import { readDesktopCards, readPluginList, readWidgetViewEvent } from "../../../server/src/contract/plugins/info.ts";
 import { PLUGIN_ID } from "../../../server/src/contract/plugins/manifest.ts";
 import { readSettingsValues } from "../../../server/src/contract/plugins/settings-fields.ts";
 import { qk } from "../lib/query-keys.ts";
 import type { PluginSettings } from "./plugin-settings.ts";
 
-/** 推送里和插件有关的三种：写进缓存。认不出的丢掉 */
+/** 推送里和插件有关的几种：写进缓存。认不出的丢掉 */
 export function applyPluginEvent(
   queryClient: QueryClient,
-  type: "plugins.changed" | "plugins.widgetView" | "plugins.settingsChanged",
+  type: "plugins.changed" | "plugins.widgetView" | "plugins.settingsChanged" | "plugins.desktopChanged",
   payload: unknown,
 ): void {
+  if (type === "plugins.desktopChanged") {
+    queryClient.setQueryData(qk.desktopCards, readDesktopCards(payload));
+    return;
+  }
   if (type === "plugins.changed") {
     queryClient.setQueryData(qk.plugins, readPluginList(payload));
     return;

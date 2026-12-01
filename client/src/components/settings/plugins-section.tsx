@@ -1,8 +1,9 @@
 import { Blocks } from "lucide-react";
 import { useMemo } from "react";
+import { Switch } from "@/components/ui/switch";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
-import { usePlugins } from "../../hooks/use-plugins.ts";
+import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { isLive } from "../../plugins/plugin-panels.ts";
@@ -14,7 +15,7 @@ import type { SettingItem, SettingsSection } from "./sections.ts";
 
 /**
  * 设置里的「插件」（docs/adr-009-外来插件与热安装.md §4、§5）：从地址安装；每个已装的插件一块——
- * 名字、版本、来源、提交号、状态，开关、更新、卸载，下面是它清单里的设置项（按种类自动生成控件），
+ * 名字、版本、来源、提交号、状态，开关、更新、卸载，下面是它清单里的设置项（按种类自动生成控件）、桌面卡片的开关，
  * 有自带设置页的再嵌一块它的页面。插件随时会装、卸，所以这一类是按插件列表现拼的（app.tsx 里接进分类表）。
  */
 
@@ -39,7 +40,23 @@ function SettingsPage({ plugin }: { plugin: PluginInfo }) {
   );
 }
 
-/** 一个插件在设置里的几行：抬头（PluginCard）、每个设置项、自带的设置页 */
+/** 一张桌面卡片开着没有：开就是在桌面上开一个透明的小窗口（adr-010 §5），关就收掉。插件没开着时不能开 */
+function DesktopCardToggle({ plugin, card }: { plugin: PluginInfo; card: string }) {
+  const { t } = useT();
+  const cards = useDesktopCards();
+  const id = plugin.manifest.id;
+  const on = cards.open.includes(`${id}.${card}`);
+  return (
+    <Switch
+      aria-label={t("plugins:desktop.toggle", { name: t(pluginTextKey.desktop(id, card)) })}
+      checked={on}
+      disabled={!isLive(plugin)}
+      onCheckedChange={(next) => cards.set(id, card, next)}
+    />
+  );
+}
+
+/** 一个插件在设置里的几行：抬头（PluginCard）、每个设置项、每张桌面卡片、自带的设置页 */
 function pluginItems(plugin: PluginInfo): SettingItem[] {
   const m = plugin.manifest;
   const items: SettingItem[] = [
@@ -53,11 +70,20 @@ function pluginItems(plugin: PluginInfo): SettingItem[] {
   ];
   for (const field of m.settings.fields) {
     items.push({
-      id: `plugin.${m.id}.${field.key}`,
+      id: `plugin.${m.id}.field.${field.key}`,
       name: pluginTextKey.field(m.id, field.key),
       note: "plugins:field.note",
       noteParams: { name: m.name },
       control: () => <PluginFieldControl plugin={m.id} field={field} />,
+    });
+  }
+  for (const d of m.desktop) {
+    items.push({
+      id: `plugin.${m.id}.desktop.${d.id}`,
+      name: pluginTextKey.desktop(m.id, d.id),
+      note: "plugins:desktop.note",
+      noteParams: { name: m.name },
+      control: () => <DesktopCardToggle plugin={plugin} card={d.id} />,
     });
   }
   if (m.settings.page) {

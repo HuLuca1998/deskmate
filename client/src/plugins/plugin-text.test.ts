@@ -12,6 +12,7 @@ const m = readManifest({
   engines: { deskmate: "^1.0" },
   contributes: {
     menu: [{ id: "main", title: "主页", page: "index.html" }],
+    desktop: [{ id: "card", title: "卡片", page: "card.html", width: 320, height: 160 }],
     widgets: [{ id: "clock", title: "时钟", description: "现在几点", sizes: [[2, 1]] }],
     settings: {
       fields: [
@@ -56,6 +57,7 @@ test("插件的文字逐项登记成词条，两种语言同一份", () => {
     assert.equal(at(s, lng, pluginTextKey.field("hello", "size")), "字号");
     assert.equal(at(s, lng, pluginTextKey.unit("hello", "size")), "px");
     assert.equal(at(s, lng, pluginTextKey.option("hello", "line", "trans")), "译文");
+    assert.equal(at(s, lng, pluginTextKey.desktop("hello", "card")), "卡片");
     assert.equal(at(s, lng, "shell:panel.pluginHelloMain"), "主页", "菜单项登记成面板名");
   }
   assert.ok(pluginTextKey.name("hello").startsWith(`${PLUGIN_TEXT_NS}:`));
