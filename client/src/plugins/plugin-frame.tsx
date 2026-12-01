@@ -5,7 +5,8 @@ import { usePlugins } from "../hooks/use-plugins.ts";
 
 /**
  * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
- * 页面和客户端之间只有 postMessage 一条线：这里只往里发主题（颜色变量、深浅、语言），不收它发来的任何消息。
+ * 页面和客户端之间只有 postMessage 一条线：这里往里发主题（颜色变量、深浅、语言）；
+ * 收的只有一种——这个 iframe 自己、从插件的来源发来的 {type:"deskmate:ready"}（sdk 开始听主题之后发），收到就发一次主题。
  * 外框、插件名由用的地方画（组件格、面板、设置），插件的页面就假装不成 app 自己的界面。
  */
 
@@ -29,9 +30,6 @@ export function currentTheme(locale: string): ThemeMessage {
   }
   return { type: "deskmate:theme", scheme: html.classList.contains("dark") ? "dark" : "light", locale, vars };
 }
-
-/** 页面加载完后补发主题的时刻（毫秒） */
-const RESEND_MS = [300, 1000, 3000];
 
 interface FrameProps {
   plugin: string;
@@ -67,22 +65,21 @@ function Frame({ plugin, src, title, className }: FrameProps) {
       // 换主题时 <html> 的变量一次写好几十个，攒到下一帧发一次
       pending = requestAnimationFrame(() => frame.contentWindow?.postMessage(currentTheme(i18n.language), origin));
     };
-    // 插件的 sdk 要先连上宿主（一次 __api 往返）才开始听消息，刚加载完就发的那一次常常落空；
-    // 加载后再补发几次，主题消息发多少次结果都一样（2026-12-01 实测：设置页的那一次没收到）
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const onLoad = () => {
-      post();
-      for (const ms of RESEND_MS) timers.push(setTimeout(post, ms));
+    // sdk 先挂上听主题的监听，再给父页面发 ready（server/src/plugins/sdk-runtime.ts）：收到 ready 再发，一次就到。
+    // 以前是加载后盲发几次碰运气（2026-12-01 实测：设置页的那一次没收到）
+    const onReady = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow || event.origin !== origin) return;
+      const data = event.data as { type?: unknown } | null;
+      if (data?.type === "deskmate:ready") post();
     };
-    frame.addEventListener("load", onLoad);
+    window.addEventListener("message", onReady);
     const watch = new MutationObserver(post);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
     i18n.on("languageChanged", post);
     post();
     return () => {
       cancelAnimationFrame(pending);
-      for (const t of timers) clearTimeout(t);
-      frame.removeEventListener("load", onLoad);
+      window.removeEventListener("message", onReady);
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
