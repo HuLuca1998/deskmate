@@ -17,11 +17,12 @@ import { qk } from "../../lib/query-keys.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { addItem, emptyCells, moveItem, removeItem } from "../../panels/home/edit-grid.ts";
 import { DragLayer, DropFrame, Slots } from "../../panels/home/edit-layer.tsx";
-import { type HomeItem, placeItems } from "../../panels/home/grid.ts";
+import { type HomeItem, placeItems, placeMissing } from "../../panels/home/grid.ts";
 import { useExternalDrop } from "../../panels/home/use-external-drop.ts";
 import { useTileDrag } from "../../panels/home/use-tile-drag.ts";
 import { usePluginWidgets } from "../../plugins/use-plugin-widgets.ts";
 import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts";
+import { MissingTile } from "../../widgets/missing-tile.tsx";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { IslandHead } from "./island-head.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
@@ -68,26 +69,34 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const { cols, rows } = layout;
   const grid = useMemo(() => ({ cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }), [cols, rows]);
   const items = useMemo(() => placeItems(layoutItems, registry.sizesOf, grid), [registry, grid, layoutItems]);
+  // 认不出的组件（插件停用了）画成「已停用」的淡格子，也占着格子；改摆法时一起算
+  const missing = useMemo(() => placeMissing(layoutItems, items, grid), [layoutItems, items, grid]);
+  const visible = useMemo(() => [...items, ...missing], [items, missing]);
   /** 改完的可见项 + 认不出的、格子放不下的原样留着（格子调大了还回来） */
   const save = (next: readonly HomeItem[]) => {
-    const hidden = layoutItems.filter((raw) => !items.some((i) => i.key === raw.key));
+    const hidden = layoutItems.filter((raw) => !visible.some((i) => i.key === raw.key));
     savePlacements([...next, ...hidden]);
   };
-  const drag = useTileDrag({ pageRef: gridRef, grid, items, onMove: (key, to) => save(moveItem(items, key, to)) });
+  const drag = useTileDrag({
+    pageRef: gridRef,
+    grid,
+    items: visible,
+    onMove: (key, to) => save(moveItem(visible, key, to)),
+  });
   const drop = useExternalDrop({
     place: "island",
     gridRef,
     grid,
-    items,
+    items: visible,
     registry,
     onDrop: (widget, size, at) => {
-      const next = addItem(items, widget, size, grid, at);
+      const next = addItem(visible, widget, size, grid, at);
       if (!next) return undefined;
       save(next);
       return next.at(-1)?.key;
     },
   });
-  const slots = useMemo(() => (editing ? emptyCells(items, grid) : []), [editing, items, grid]);
+  const slots = useMemo(() => (editing ? emptyCells(visible, grid) : []), [editing, visible, grid]);
   const { rest, panel } = layout;
   const h = rest.height;
   const rb = restRadius(h);
@@ -176,7 +185,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
                 edit={
                   editing
                     ? {
-                        onRemove: () => save(removeItem(items, item.key)),
+                        onRemove: () => save(removeItem(visible, item.key)),
                         onGrab: (event) => drag.grab(event, item),
                         lifted: drag.dragging?.key === item.key,
                       }
@@ -186,6 +195,26 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
             </div>
           );
         })}
+        {missing.map((item, index) => (
+          // 和别的组件一样跟着岛展开、收起淡入淡出：收起时不能留在岛下面
+          <div
+            key={item.key}
+            className="grid motion-reduce:transition-none"
+            style={{
+              gridColumn: `${item.x + 1} / span ${item.w}`,
+              gridRow: `${item.y + 1} / span ${item.h}`,
+              gridTemplateColumns: `repeat(${item.w}, ${ISLAND_CELL.cell}px)`,
+              gridTemplateRows: `repeat(${item.h}, ${ISLAND_CELL.cell}px)`,
+              gap: ISLAND_CELL.gap,
+              ...fade(40 + (items.length + index) * STAGGER_MS),
+            }}
+          >
+            <MissingTile
+              item={{ ...item, x: 0, y: 0 }}
+              onRemove={editing ? () => save(removeItem(visible, item.key)) : undefined}
+            />
+          </div>
+        ))}
         {drop.incoming ? <DropFrame item={drop.incoming} grid={grid} frameRef={drop.frameRef} /> : null}
         {drag.dragging ? (
           <DragLayer

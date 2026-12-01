@@ -90,3 +90,23 @@ export function placeItems(
   }
   return placed;
 }
+
+/**
+ * 摆法里认不出的那些（插件被停用、卸掉了）：位置留着（adr-009 §5、product.md 待定第 1 条），
+ * 画成「已停用」的淡格子。出界的、和认得出的或前面的淡格子重叠的不画（但存的时候照样留着）。
+ */
+export function placeMissing(
+  raw: readonly HomeItem[],
+  live: readonly HomeItem[],
+  grid: Pick<GridSpec, "cols" | "rows">,
+): HomeItem[] {
+  const out: HomeItem[] = [];
+  for (const item of raw) {
+    if (live.some((l) => l.key === item.key)) continue;
+    if (!isCount(item.w, 1, grid.cols) || !isCount(item.h, 1, grid.rows)) continue;
+    if (!isCount(item.x, 0, grid.cols - item.w) || !isCount(item.y, 0, grid.rows - item.h)) continue;
+    if ([...live, ...out].some((o) => overlaps(o, item))) continue;
+    out.push(item);
+  }
+  return out;
+}

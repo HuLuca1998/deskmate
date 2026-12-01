@@ -4,5 +4,6 @@
   "demoHint": "A demo widget, not tied to any feature",
   "widgetFailed": "This widget failed",
   "stub": "Placeholder",
-  "stubHint": "Looks only; not connected to the system yet"
+  "stubHint": "Looks only; not connected to the system yet",
+  "disabledWidget": "Disabled: {{name}}"
 }

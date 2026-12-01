@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
+import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems, placeMissing } from "./grid.ts";
 
 const page = pageSize(HOME_GRID);
 
@@ -84,5 +84,21 @@ test("摆法：只能放到空格子上，和前面重叠的丢掉，挨着的�
   assert.deepEqual(
     placeItems(raw, sizes, HOME_GRID).map((p) => p.key),
     ["a", "beside", "under"],
+  );
+});
+
+test("认不出的组件：位置留着画成淡格子；出界、和认得出的重叠、和前面的淡格子重叠的不画", () => {
+  const live = [{ key: "a", widget: "system.media", x: 0, y: 0, w: 4, h: 2 }];
+  const raw = [
+    ...live,
+    { key: "p1", widget: "lyrics.line", x: 4, y: 0, w: 4, h: 1 },
+    { key: "p2", widget: "lyrics.line", x: 2, y: 1, w: 4, h: 1 },
+    { key: "p3", widget: "lyrics.line", x: 20, y: 0, w: 4, h: 1 },
+    { key: "p4", widget: "lyrics.line", x: 5, y: 0, w: 2, h: 1 },
+    { key: "p5", widget: "lyrics.line", x: 4, y: 1, w: 2, h: 1 },
+  ];
+  assert.deepEqual(
+    placeMissing(raw, live, { cols: 21, rows: 13 }).map((i) => i.key),
+    ["p1", "p5"],
   );
 });

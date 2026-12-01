@@ -5,11 +5,12 @@ import { cn } from "@/lib/utils";
 import { reportScale } from "../../api/drag.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
+import { MissingTile } from "../../widgets/missing-tile.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { addItem, emptyCells, moveItem, removeItem } from "./edit-grid.ts";
 import { DragLayer, DropFrame, Slots } from "./edit-layer.tsx";
-import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
+import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems, placeMissing } from "./grid.ts";
 import { useExternalDrop } from "./use-external-drop.ts";
 import { useTileDrag } from "./use-tile-drag.ts";
 
@@ -40,25 +41,33 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => placeItems(layout, registry.sizesOf, HOME_GRID), [layout, registry]);
+  // 认不出的组件（插件停用了）画成「已停用」的淡格子，也占着格子；改摆法时一起算
+  const missing = useMemo(() => placeMissing(layout, items, HOME_GRID), [layout, items]);
+  const visible = useMemo(() => [...items, ...missing], [items, missing]);
   const editing = edit?.editing ?? false;
 
   /** 改完的可见项 + 认不出、没画的那些原样留着 */
   const save = (next: readonly HomeItem[]) => {
-    const hidden = layout.filter((raw) => !items.some((i) => i.key === raw.key));
+    const hidden = layout.filter((raw) => !visible.some((i) => i.key === raw.key));
     edit?.save([...next, ...hidden]);
   };
-  const drag = useTileDrag({ pageRef, grid: HOME_GRID, items, onMove: (key, to) => save(moveItem(items, key, to)) });
-  const slots = useMemo(() => (editing ? emptyCells(items, HOME_GRID) : []), [editing, items]);
+  const drag = useTileDrag({
+    pageRef,
+    grid: HOME_GRID,
+    items: visible,
+    onMove: (key, to) => save(moveItem(visible, key, to)),
+  });
+  const slots = useMemo(() => (editing ? emptyCells(visible, HOME_GRID) : []), [editing, visible]);
   // 从组件库拖过来的：开始时报一下首页现在的倍数（影子到首页上按它画），松手放得下就加进来
   const drop = useExternalDrop({
     place: "home",
     gridRef: pageRef,
     grid: HOME_GRID,
-    items,
+    items: visible,
     registry,
     onStart: () => reportScale(Number(pageRef.current?.dataset.scale ?? "1")),
     onDrop: (widget, size, at) => {
-      const next = addItem(items, widget, size, HOME_GRID, at);
+      const next = addItem(visible, widget, size, HOME_GRID, at);
       if (!next) return undefined;
       save(next);
       return next.at(-1)?.key;
@@ -67,7 +76,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
 
   const remove = (key: string) => {
     const tile = pageRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
-    const done = () => save(removeItem(items, key));
+    const done = () => save(removeItem(visible, key));
     if (!tile || reducedMotion()) return done();
     tile
       .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.8)" }], {
@@ -147,6 +156,9 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
               />
             );
           })}
+          {missing.map((item) => (
+            <MissingTile key={item.key} item={item} onRemove={editing ? () => remove(item.key) : undefined} />
+          ))}
         </div>
         {drop.incoming ? <DropFrame item={drop.incoming} grid={HOME_GRID} frameRef={drop.frameRef} /> : null}
         {drag.dragging ? (
