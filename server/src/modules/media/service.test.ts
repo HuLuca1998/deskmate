@@ -159,3 +159,29 @@ test("推送进程的一行：只认 type 为 data 的", () => {
   assert.equal(parseStreamLine('{"type":"error","payload":{}}'), undefined);
   assert.equal(parseStreamLine("not json"), undefined);
 });
+
+test("封面晚到：没取到就隔一秒再取，最多再试两次", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const f = fakeTool();
+    const { service } = setup(f.tool);
+    service.start();
+    f.push(song("one", "1"));
+    f.gets[0]?.(song("one", "1"));
+    await new Promise((r) => setImmediate(r));
+    mock.timers.tick(1_000);
+    assert.equal(f.gets.length, 2, "第一次没封面，一秒后再取");
+    f.gets[1]?.({
+      ...song("one", "1"),
+      artworkData: "LATE",
+      artworkMimeType: "image/png",
+    });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(
+      service.state().nowPlaying?.artwork,
+      "data:image/png;base64,LATE",
+    );
+  } finally {
+    mock.timers.reset();
+  }
+});

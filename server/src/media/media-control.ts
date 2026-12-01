@@ -93,12 +93,16 @@ export function mediaControlTool(bin: string): MediaTool {
         err = (err + c).slice(-500);
       });
       let stopped = false;
-      child.on("exit", (code, signal) => {
-        if (!stopped) onExit(`exit ${code ?? signal}: ${err.trim()}`);
-      });
-      child.on("error", (e) => {
-        if (!stopped) onExit(e.message);
-      });
+      // error 和 exit 可能都来：只报第一次，免得重起两遍
+      const exited = (reason: string): void => {
+        if (stopped) return;
+        stopped = true;
+        onExit(reason);
+      };
+      child.on("exit", (code, signal) =>
+        exited(`exit ${code ?? signal}: ${err.trim()}`),
+      );
+      child.on("error", (e) => exited(e.message));
       return () => {
         stopped = true;
         child.kill();

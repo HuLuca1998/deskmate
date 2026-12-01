@@ -13,6 +13,8 @@ const RESTART_MS = 5_000;
 const MAX_QUICK_FAILURES = 5;
 /** 起来以后撑过这么久才算「起来了」，失败计数清零 */
 const HEALTHY_AFTER_MS = 30_000;
+/** 封面没到时隔多久再取 */
+const ARTWORK_RETRY_MS = 1_000;
 
 /**
  * 正在播放（product.md 第 58 条、docs/adr-010-歌词插件.md §3、docs/adr-011-读正在播放.md）：
@@ -124,18 +126,31 @@ export class MediaService {
     if (np && trackChanged) void this.fetchArtwork(np.trackKey);
   }
 
-  private async fetchArtwork(key: string): Promise<void> {
+  /**
+   * 换歌后取封面。系统的封面常比歌名晚到，而不带封面的推送流不会为它再通知一次（Fable 审查第 14 条）：
+   * 没取到就隔一会儿再试，最多三次
+   */
+  private async fetchArtwork(key: string, attempt = 0): Promise<void> {
     if (!this.tool) return;
-    this.artwork = { key };
+    if (attempt === 0) this.artwork = { key };
     try {
       const full = fromMediaControl(await this.tool.get(), this.now());
       // 取回来时已经换歌了：这张不是现在这首的，不要
       if (!full || full.trackKey !== key || this.current?.trackKey !== key)
         return;
-      this.artwork = { key, ...(full.artwork ? { data: full.artwork } : {}) };
-      if (full.artwork) this.changed();
+      if (full.artwork) {
+        this.artwork = { key, data: full.artwork };
+        this.changed();
+        return;
+      }
     } catch {
-      // 取不到封面：没有封面照样能用
+      // 这次没取到：下面按次数再试
+    }
+    if (attempt < 2 && !this.stopped && this.current?.trackKey === key) {
+      setTimeout(
+        () => void this.fetchArtwork(key, attempt + 1),
+        ARTWORK_RETRY_MS,
+      );
     }
   }
 
