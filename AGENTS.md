@@ -45,7 +45,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 **开工三步**：① 读本文件 → ② 读你要改的那个目录的 `AGENTS.md`（没有就往上找）→ ③ 按 [docs/rules/INDEX.md](docs/rules/INDEX.md) 的「什么时候必读」读对应那篇。
 动用户看得见的东西之前，先对一遍 product.md 的「用户明确定下的」。
 
-**几个工具的差别**：Claude 打开某目录下的文件时自动带上那里的 `AGENTS.md`，`.claude/rules/` 按文件类型命中才载；
+**几个工具的差别**：Claude 打开某目录下的文件时自动带上那里的 `AGENTS.md`，`.claude/rules/` 按文件类型命中才载；项目 skill Claude 和 Codex 都会自动用，Gemini 按链接读 `SKILL.md`；
 **Codex、Gemini（Antigravity）只读「仓库根 → 当前目录」这一条链**，改哪个目录先 `cat <那个目录>/AGENTS.md`。
 **同时有别的 AI 在干活时**，各开 worktree、不改同一组文件；审别人的活只看不动（01-workflow §4）。
 
@@ -67,7 +67,9 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 - `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
 - `design/` ✱ — 设计资源的源文件：吉祥物（骨架、动作、皮肤）、app 图标、菜单栏图标、预览页
 - `scripts/` — 仓库级检查脚本（`check-docs.mjs`）
-- `.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
+- `.agents/skills/` ✱ — 项目 skill 的实体（清单在它的 `INDEX.md`），`.claude/skills` 软链过来
+- `.claude/hooks/` — 守护钩子，Claude 和 Codex 共用；`.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
+- `.codex/` — Codex 的钩子登记和命令放行清单（[12-ai-tools](docs/rules/12-ai-tools.md)）
 
 ## 5. 命令
 
@@ -86,6 +88,7 @@ Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑。�
 | 要什么 | 去哪儿 |
 | --- | --- |
 | 规范全文、每条硬规矩由谁守 | [docs/rules/INDEX.md](docs/rules/INDEX.md) |
+| 某件事有没有现成的做法（skill） | [.agents/skills/INDEX.md](.agents/skills/INDEX.md) |
 | 用户定了什么、还有什么没定 | [docs/product.md](docs/product.md) |
 | 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 |
 | 怎么跑、现在有什么 | [README.md](README.md) |
