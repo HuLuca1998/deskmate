@@ -21,6 +21,8 @@ export function themeVars(theme: Theme): Record<string, string> {
   return {
     "color-scheme": theme.scheme,
     "--h-bg": `${glow}${theme.bg}`,
+    // 不带光晕的窗口底：菜单这种通顶的整条用它，光晕透出来会成一条上亮下黑的渐变
+    "--h-bg-flat": theme.bg,
     "--h-panel-glow": panelGlow,
     "--h-text": theme.text,
     "--h-muted": theme.muted,

@@ -75,9 +75,10 @@
   -webkit-app-region: no-drag !important;
 }
 
-/* 菜单那一组不要标签栏，也不铺面板的底色：它是通顶的一条侧栏，直接露出窗口的底 */
+/* 菜单那一组不要标签栏，也不铺面板的底色：它是通顶的一条侧栏，用平的窗口底色 */
 .dockview-theme-deskmate .dv-groupview[data-menu] {
-  background: transparent;
+  /* 平的窗口底色：透明的话窗口底上的光晕会透出来，整条菜单成了上亮下黑的渐变（用户 2026-12-01 截图指出） */
+  background: var(--h-bg-flat);
 }
 
 .dv-groupview[data-menu] .dv-tabs-and-actions-container {

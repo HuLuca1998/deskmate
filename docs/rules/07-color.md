@@ -21,6 +21,7 @@
 | 类 | 变量 | 怎么推 |
 | --- | --- | --- |
 | 层次 | `--h-sub` `--h-sub-hover` `--h-line` `--h-edge` | 深色主题叠不同透明度的白，浅色叠黑 |
+| 底 | `--h-bg` `--h-bg-flat` | `--h-bg` 是窗口底，带 `glow` 的主题叠一层光晕；`--h-bg-flat` 是不带光晕的同一个颜色，给通顶的菜单这类整条用，免得光晕透出来成一条渐变 |
 | 强调色的变体 | `--h-accent-soft` `--h-accent-edge` `--h-accent-ink` `--h-danger-soft` | 强调色、危险色和透明混；压在强调色上的字按亮度选深或白 |
 | 阴影 | `--h-shadow` `--h-shadow-hover` `--h-dialog-shadow` `--h-scrim` | 深色用黑；**浅色用带一点蓝灰的暗色**，纯黑的阴影在浅底上发脏 |
 | 圆角阶梯 | `--h-r-lg` `--h-r-md` `--h-r-sm` `--h-tile-radius` `--h-slot-radius` | 都按 `radius` 的比例推并夹在范围内，主题换成方角或圆角时整套一起变 |
