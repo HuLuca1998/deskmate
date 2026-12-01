@@ -1,0 +1,72 @@
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
+import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import {
+  type PluginInfo,
+  readPluginList,
+  readStagedPlugin,
+  type StagedPlugin,
+} from "../../../server/src/contract/plugins/info.ts";
+import type { SettingsValue } from "../../../server/src/contract/plugins/settings-fields.ts";
+import { ApiError, request } from "../lib/http.ts";
+import { type PluginSettings, readPluginSettings } from "../plugins/plugin-settings.ts";
+
+export type { PluginSettings };
+
+/**
+ * 外来插件的接口（docs/adr-009-外来插件与热安装.md §4）：回的都过一遍 contract 的 read*，
+ * 清单是外人写的，server 规整过也不信（硬规矩 4）。
+ */
+
+/** 回复外形不对：当成 server 出错，交给 useAction 统一提示 */
+const broken = () => new ApiError(ERRORS.internal.code, ERRORS.internal.key);
+
+function readStaged(raw: unknown): StagedPlugin {
+  const staged = readStagedPlugin(raw);
+  if (!staged) throw broken();
+  return staged;
+}
+
+export async function listPlugins(): Promise<PluginInfo[]> {
+  return readPluginList(await request(ROUTES.pluginsList));
+}
+
+/** 拉下来检查，还没装：主人看过名字、来源、提交号、权限，点头了再拿 token 去装 */
+export async function inspectPlugin(source: string, ref?: string): Promise<StagedPlugin> {
+  return readStaged(await request(ROUTES.pluginsInspect, { body: { source, ...(ref ? { ref } : {}) } }));
+}
+
+export async function installPlugin(token: string): Promise<PluginInfo[]> {
+  return readPluginList(await request(ROUTES.pluginsInstall, { body: { token } }));
+}
+
+/** 更新：按装的时候的来源再拉一次，回检查结果（带多要的权限）；主人点头了照样走 installPlugin */
+export async function upgradePlugin(id: string): Promise<StagedPlugin> {
+  return readStaged(await request(ROUTES.pluginsUpgrade, { body: { id } }));
+}
+
+export async function setPluginEnabled(id: string, enabled: boolean): Promise<PluginInfo[]> {
+  return readPluginList(await request(ROUTES.pluginsUpdate, { body: { id, enabled } }));
+}
+
+export async function deletePlugin(id: string, keepData: boolean): Promise<PluginInfo[]> {
+  return readPluginList(await request(ROUTES.pluginsDelete, { body: { id, keepData } }));
+}
+
+export async function getPluginSettings(id: string): Promise<PluginSettings> {
+  return readPluginSettings(await request(ROUTES.pluginsGetSettings, { query: { id } }));
+}
+
+export async function updatePluginSettings(id: string, values: Record<string, SettingsValue>): Promise<PluginSettings> {
+  return readPluginSettings(await request(ROUTES.pluginsUpdateSettings, { body: { id, values } }));
+}
+
+/**
+ * 插件组件现在的样子：「插件.组件」→ 原样的对象。这里只查外形（是对象），
+ * 画之前按样式的种类逐项查（widgets/read-view.ts）。
+ */
+export async function listWidgetViews(): Promise<Record<string, unknown>> {
+  const raw = await request(ROUTES.pluginsListWidgetViews);
+  const views = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).views : undefined;
+  if (typeof views !== "object" || views === null || Array.isArray(views)) return {};
+  return { ...(views as Record<string, unknown>) };
+}

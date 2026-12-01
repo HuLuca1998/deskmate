@@ -12,4 +12,8 @@ export const qk = {
   editing: ["ui", "editing"] as const,
   permissions: ["permissions"] as const,
   placements: (place: string) => ["placements", place] as const,
+  /** 外来插件：装了哪些、组件现在的样子、某个插件的设置（作废整块用 ["plugins"]） */
+  plugins: ["plugins", "list"] as const,
+  pluginViews: ["plugins", "views"] as const,
+  pluginSettings: (id: string) => ["plugins", "settings", id] as const,
 };

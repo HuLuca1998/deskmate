@@ -12,6 +12,7 @@ import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
+import { applyPluginEvent } from "../plugins/plugin-cache.ts";
 
 /** 推送流连没连着：左下角主人菜单的连接状态 */
 export type StreamStatus = "connecting" | "open" | "closed";
@@ -90,6 +91,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (state) dragBus.emit(state);
           break;
         }
+        case "plugins.changed":
+        case "plugins.widgetView":
+        case "plugins.settingsChanged":
+          applyPluginEvent(queryClient, event.type, event.payload);
+          break;
         case "stage.open":
         case "stage.close":
         case "stage.clear":
