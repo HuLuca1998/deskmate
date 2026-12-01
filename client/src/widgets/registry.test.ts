@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOME_GRID } from "../panels/home/grid.ts";
-import { WidgetRegistry, type WidgetSpec } from "./registry.ts";
+import { canGoOn, categoryOf, WidgetRegistry, type WidgetSpec } from "./registry.ts";
 
 const spec = (over: Partial<WidgetSpec> = {}): WidgetSpec => ({
   id: "demo.clock",
@@ -52,4 +52,46 @@ test("旧的取消登记不会把后来同名登记的删掉", () => {
   registry.register(spec({ name: "widgets:clock2.name" }));
   off();
   assert.equal(registry.get("demo.clock")?.name, "widgets:clock2.name");
+});
+
+test("登记、撤销都通知；撤销别人登记的同名组件不算", () => {
+  const registry = new WidgetRegistry({ cols: 21, rows: 13, cell: 44, gap: 8 });
+  let n = 0;
+  const off = registry.subscribe(() => n++);
+  const spec = {
+    id: "x.a",
+    name: "",
+    description: "",
+    sizes: [{ w: 1, h: 1 }],
+    view: () => ({ shape: "figure" as const, value: "" }),
+  };
+  const undo = registry.register(spec);
+  assert.equal(n, 1);
+  undo();
+  assert.equal(n, 2);
+  undo();
+  assert.equal(n, 2, "撤第二次没东西可撤，不通知");
+  off();
+  registry.register(spec);
+  assert.equal(n, 2, "停止后不再通知");
+});
+
+test("能不能上岛：组件自己的 places，加上这个尺寸岛上放不放得下；分类按 id 前缀", () => {
+  const base = { name: "", description: "", view: () => ({ shape: "figure" as const, value: "" }) };
+  const wide = { ...base, id: "demo.wide", sizes: [{ w: 16, h: 2 }] };
+  const both = {
+    ...base,
+    id: "system.both",
+    sizes: [
+      { w: 16, h: 2 },
+      { w: 2, h: 1 },
+    ],
+  };
+  const page = { ...base, id: "lyrics.page", sizes: [{ w: 2, h: 1 }], places: ["home"] as const };
+  assert.equal(canGoOn(wide, "island"), false);
+  assert.equal(canGoOn(wide, "home"), true);
+  assert.equal(canGoOn(both, "island"), true, "有一种尺寸放得下就算能上岛");
+  assert.equal(canGoOn(both, "island", { w: 16, h: 2 }), false, "这一种尺寸放不下");
+  assert.equal(canGoOn(page, "island"), false, "页面组件只能放首页");
+  assert.equal(categoryOf(page), "lyrics");
 });

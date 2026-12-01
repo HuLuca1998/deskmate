@@ -9,6 +9,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/main.tsx` `src/app.tsx` | 入口：取设置和版面、套主题、装外壳 |
 | `src/components/shell/` | 外壳：dockview、顶部栏、菜单 |
 | `src/components/settings/` | 设置对话框和各个分类 |
+| `src/components/library/` | 组件库窗口的页面（地址带 `?view=library`）：搜索、分类、活小样，点一下放到首页 |
 | `src/components/island/` | 灵动岛的页面（地址带 `?view=island`）：顶上黑条、鼠标进出、岛上的格子 |
 | `src/components/stage/` | 开关客户端时的形变舞台（地址带 `?view=stage`）：岛长成客户端、客户端缩回岛 |
 | `src/components/pin/` | 固定在桌面上的小窗口的页面（地址带 `?pin=<面板>` 时 `main.tsx` 画它） |

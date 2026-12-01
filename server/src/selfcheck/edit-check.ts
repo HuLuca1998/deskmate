@@ -34,6 +34,7 @@ async function center(
   return win.webContents.executeJavaScript(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)});
     if (!el) return null;
+    el.scrollIntoView({ block: "center" });
     const r = el.getBoundingClientRect();
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   })()`);
@@ -95,6 +96,51 @@ export async function runEditCheck(
   await wait(900);
   await shot("edit-home");
 
+  // 组件库窗口：进编辑时开了；存一张，再真点一下「电池 2×1」，首页应当多一个
+  const { BrowserWindow: BW } = await import("electron");
+  const lib = BW.getAllWindows().find((w) =>
+    w.webContents.getURL().includes("view=library"),
+  );
+  console.log(`EDIT library window open: ${!!lib}`);
+  if (lib) {
+    lib.webContents.on("console-message", (e) => {
+      if (e.level === "warning" || e.level === "error")
+        console.log(`PAGE library ${e.level} ${e.message.slice(0, 300)}`);
+    });
+    await wait(600);
+    const image = await lib.webContents.capturePage();
+    fs.writeFileSync(path.join(dir, "library.png"), image.toPNG());
+    const card = await center(
+      lib,
+      '[data-widget="system.battery"][data-size="2x1"]',
+    );
+    const before = services.placements.get("home")?.length ?? 0;
+    if (card) {
+      lib.webContents.sendInputEvent({
+        type: "mouseDown",
+        x: card.x,
+        y: card.y,
+        button: "left",
+        clickCount: 1,
+      });
+      lib.webContents.sendInputEvent({
+        type: "mouseUp",
+        x: card.x,
+        y: card.y,
+        button: "left",
+        clickCount: 1,
+      });
+    }
+    await wait(700);
+    const added = services.placements
+      .get("home")
+      ?.find((i) => i.key === "battery-1");
+    console.log(
+      `EDIT library click: home items ${before} -> ${services.placements.get("home")?.length}, battery-1 at ${added ? `${added.x},${added.y}` : "missing"}`,
+    );
+    await shot("edit-library-added");
+  }
+
   const wifi = await center(win, '[data-key="wifi"]');
   const target = await cellCenter(win, 18, 6);
   if (wifi) await drag(win, wifi, target, () => shot("edit-dragging"));
@@ -135,5 +181,10 @@ export async function runEditCheck(
   services.ui.setEditing(false);
   await wait(600);
   await shot("edit-done");
-  console.log(`EDIT exit editing: editing=${services.ui.getEditing().editing}`);
+  const libAfter = BW.getAllWindows().some(
+    (w) => !w.isDestroyed() && w.webContents.getURL().includes("view=library"),
+  );
+  console.log(
+    `EDIT exit editing: editing=${services.ui.getEditing().editing}, library window open=${libAfter}`,
+  );
 }

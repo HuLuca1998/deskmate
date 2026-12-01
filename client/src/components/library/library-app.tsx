@@ -1,0 +1,150 @@
+import { Check, Cpu, LayoutGrid, PanelTop, Search, Sparkles } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+import type { Settings } from "../../../../server/src/contract/settings.ts";
+import { useEditing } from "../../hooks/use-editing.ts";
+import { useEvents } from "../../hooks/use-events.ts";
+import { useLook } from "../../hooks/use-look.ts";
+import { useSettings } from "../../hooks/use-settings.ts";
+import { useT } from "../../i18n/use-t.ts";
+import { addItem } from "../../panels/home/edit-grid.ts";
+import { type CellSize, HOME_GRID, placeItems } from "../../panels/home/grid.ts";
+import { useHomeWidgets } from "../../widgets/home-widgets.ts";
+import { canGoOn, categoryOf, type WidgetSpec } from "../../widgets/registry.ts";
+import { LibraryCard } from "./library-card.tsx";
+
+/** 左边的分类：全部、能上岛的、再按组件 id 的前缀 */
+type Group = "all" | "island" | string;
+const ICONS: Record<string, ReactNode> = {
+  all: <LayoutGrid />,
+  island: <PanelTop />,
+  system: <Cpu />,
+  demo: <Sparkles />,
+};
+
+/** 叫界面做事的推送归客户端窗口管，组件库不接 */
+const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
+
+/**
+ * 组件库窗口（product.md 第 48、49 条；server/src/windows/library-window.ts）：进编辑时开。
+ * 左边搜索和分类，右边按分类排着每个组件、每种尺寸的活小样；点一下放到首页的第一个空位。
+ * 从这里拖到首页、灵动岛还没做（下一步）。右上角「完成」退出编辑，窗口跟着关。
+ */
+export function LibraryApp({ initial }: { initial: Settings }) {
+  const { t } = useT();
+  const { settings } = useSettings(initial);
+  useLook(settings);
+  useEvents(IGNORE_UI);
+  const { setEditing } = useEditing();
+  const home = useHomeWidgets();
+  const [group, setGroup] = useState<Group>("all");
+  const [query, setQuery] = useState("");
+  const specs = useMemo(() => home.registry.list(), [home.registry]);
+  const groups = useMemo(() => ["all", "island", ...new Set(specs.map(categoryOf))], [specs]);
+
+  const q = query.trim().toLowerCase();
+  const shown = specs.filter(
+    (s) =>
+      (group === "all" || (group === "island" ? canGoOn(s, "island") : categoryOf(s) === group)) &&
+      (!q || `${t(s.name)} ${t(s.description)} ${s.id}`.toLowerCase().includes(q)),
+  );
+  const sections = [...new Set(shown.map(categoryOf))];
+
+  /** 放到首页的第一个空位；放不下就说一声 */
+  const pick = (spec: WidgetSpec, size: CellSize) => {
+    const items = placeItems(home.layout, home.registry.sizesOf, HOME_GRID);
+    const hidden = home.layout.filter((raw) => !items.some((i) => i.key === raw.key));
+    const next = addItem(items, spec.id, size, HOME_GRID);
+    if (!next) {
+      toast.error(t("shell:library.full"));
+      return;
+    }
+    home.save([...next, ...hidden]);
+    toast.success(t("shell:library.added", { name: t(spec.name) }));
+  };
+
+  const label = (g: Group) => t(g === "all" || g === "island" ? `shell:library.${g}` : `shell:library.group.${g}`);
+
+  return (
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex h-11 shrink-0 items-center gap-2 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
+        <b className="text-[13px] font-semibold">{t("shell:library.title")}</b>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="ml-auto text-primary [-webkit-app-region:no-drag]"
+          title={t("shell:home.done")}
+          aria-label={t("shell:home.done")}
+          onClick={() => setEditing(false)}
+        >
+          <Check />
+        </Button>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <nav className="flex w-[136px] shrink-0 flex-col gap-0.5 p-2 shadow-[inset_-1px_0_0_var(--border)]">
+          <div className="relative mb-1.5">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder={t("shell:library.search")}
+              aria-label={t("shell:library.search")}
+              className="h-7 pl-7 text-xs"
+            />
+          </div>
+          {groups.map((g) => (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={group === g}
+              onClick={() => setGroup(g)}
+              className={cn(
+                "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
+                group === g && "bg-accent font-medium text-foreground",
+              )}
+            >
+              {ICONS[g] ?? <LayoutGrid />}
+              <span className="truncate">{label(g)}</span>
+            </button>
+          ))}
+        </nav>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="flex flex-col gap-4 p-3">
+            {sections.map((section) => (
+              <section key={section} className="flex flex-col gap-1.5">
+                <h3 className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  {label(section)}
+                </h3>
+                <div className="flex flex-wrap gap-1">
+                  {shown
+                    .filter((s) => categoryOf(s) === section)
+                    .flatMap((spec) =>
+                      spec.sizes.map((size) => (
+                        <LibraryCard
+                          key={`${spec.id}-${size.w}x${size.h}`}
+                          spec={spec}
+                          size={size}
+                          onPick={() => pick(spec, size)}
+                        />
+                      )),
+                    )}
+                </div>
+              </section>
+            ))}
+            {sections.length === 0 ? (
+              <p className="py-10 text-center text-xs text-muted-foreground">{t("shell:library.empty")}</p>
+            ) : null}
+          </div>
+        </ScrollArea>
+      </div>
+      <footer className="flex h-8 shrink-0 items-center gap-1.5 px-4 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_var(--border)]">
+        <PanelTop className="size-3" aria-hidden />
+        {t("shell:library.hint")}
+      </footer>
+    </div>
+  );
+}

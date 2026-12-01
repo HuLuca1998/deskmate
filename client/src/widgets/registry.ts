@@ -1,3 +1,4 @@
+import { ISLAND_GRID_LIMITS } from "../../../server/src/contract/island.ts";
 import type { CellSize, GridSpec } from "../panels/home/grid.ts";
 
 /**
@@ -64,6 +65,11 @@ export interface WidgetSpec {
   demo?: boolean;
   /** 样子做好了、还没接上真东西的组件，界面上标「占位」（docs/rules/06-ui.md §5） */
   stub?: boolean;
+  /**
+   * 能放在哪：首页、灵动岛。不写就是两处都行；插件的「页面组件」（沙箱 iframe）只能放首页（adr-009 §5）。
+   * 组件库里拖到不收它的地方会被拒绝。
+   */
+  places?: readonly ("home" | "island")[];
   /** 在这个尺寸下现在该显示什么。文字用 ctx.t 翻好再交（docs/rules/14-i18n.md） */
   view(size: CellSize, ctx: WidgetContext): WidgetView;
   /** 内容变了就调 notify，界面层重新来取；返回停止的函数 */
@@ -76,6 +82,7 @@ const ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
 
 export class WidgetRegistry {
   private readonly specs = new Map<string, WidgetSpec>();
+  private readonly listeners = new Set<() => void>();
   private readonly grid: GridSpec;
 
   constructor(grid: GridSpec) {
@@ -96,9 +103,25 @@ export class WidgetRegistry {
       if (!fits) throw new Error(`widget size does not fit the grid: ${spec.id} ${w}x${h}`);
     }
     this.specs.set(spec.id, spec);
+    this.changed();
     return () => {
-      if (this.specs.get(spec.id) === spec) this.specs.delete(spec.id);
+      if (this.specs.get(spec.id) !== spec) return;
+      this.specs.delete(spec.id);
+      this.changed();
     };
+  }
+
+  /**
+   * 登记、撤销了组件就通知（插件在运行时增减组件，adr-009）：组件库、首页、岛按这个重新取 list()。
+   * 返回停止的函数。
+   */
+  subscribe(notify: () => void): () => void {
+    this.listeners.add(notify);
+    return () => this.listeners.delete(notify);
+  }
+
+  private changed(): void {
+    for (const notify of this.listeners) notify();
   }
 
   get(id: string): WidgetSpec | undefined {
@@ -110,4 +133,20 @@ export class WidgetRegistry {
   }
 
   sizesOf = (id: string): readonly CellSize[] | undefined => this.specs.get(id)?.sizes;
+}
+
+/** 灵动岛上的格子最多多大：设置里列数、行数能调到的最大 */
+const ISLAND_MAX = { w: ISLAND_GRID_LIMITS.maxCols, h: ISLAND_GRID_LIMITS.maxRows };
+
+/** 这个组件（这个尺寸）能不能放到这一处：组件自己说的 places，加上岛上格子放不放得下 */
+export function canGoOn(spec: WidgetSpec, place: "home" | "island", size?: CellSize): boolean {
+  if (spec.places && !spec.places.includes(place)) return false;
+  if (place !== "island") return true;
+  const fits = (s: CellSize) => s.w <= ISLAND_MAX.w && s.h <= ISLAND_MAX.h;
+  return size ? fits(size) : spec.sizes.some(fits);
+}
+
+/** 组件库里的分类：按 id 的前缀（system.、demo.，插件的是插件 id） */
+export function categoryOf(spec: WidgetSpec): string {
+  return spec.id.slice(0, spec.id.indexOf("."));
 }

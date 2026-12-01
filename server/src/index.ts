@@ -36,6 +36,7 @@ import {
   windowBackground,
 } from "./windows/client-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
+import { libraryWindow } from "./windows/library-window.ts";
 import { iconFile, installMenubar } from "./windows/menubar.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 import { clientOps, createStageWindow } from "./windows/stage-window.ts";
@@ -72,6 +73,7 @@ let client: BrowserWindow | undefined;
 let islandWin: BrowserWindow | undefined;
 let stageWin: BrowserWindow | undefined;
 let motion: ClientMotion | undefined;
+let library: ReturnType<typeof libraryWindow> | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let runtimeFile: string | undefined;
@@ -99,6 +101,7 @@ function shutdown(): void {
   motion?.stop();
   if (islandWin && !islandWin.isDestroyed()) islandWin.destroy();
   if (stageWin && !stageWin.isDestroyed()) stageWin.destroy();
+  library?.get()?.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
@@ -137,6 +140,15 @@ async function start(): Promise<void> {
   });
   const ui = new UiService(events);
   const placements = new PlacementService(placementsFile, events);
+  // 进编辑开组件库窗口、退出编辑关掉；直接关掉组件库窗口也算编辑完了（product.md 第 48 条）
+  library = libraryWindow({
+    background: () => windowBackground(settings.get()),
+    beside: () => client,
+    onClosed: () => {
+      if (!quitting) ui.setEditing(false);
+    },
+  });
+  ui.onEditing = (editing) => (editing ? library?.open() : library?.close());
   pinned = pinWindows(() => windowBackground(settings.get()));
   const pins = new PinService(events, pinned);
   const islandSetup = createIslandWindow(
@@ -180,7 +192,7 @@ async function start(): Promise<void> {
   syncIsland = () => island.sync();
   syncBackgrounds = () => {
     const color = windowBackground(settings.get());
-    for (const win of [client, ...(pinned?.all() ?? [])]) {
+    for (const win of [client, library?.get(), ...(pinned?.all() ?? [])]) {
       if (win && !win.isDestroyed()) win.setBackgroundColor(color);
     }
   };

@@ -32,5 +32,21 @@
     "edit": "Edit Home",
     "done": "Done",
     "remove": "Remove {{name}}"
+  },
+  "library": {
+    "title": "Widgets",
+    "search": "Search widgets",
+    "all": "All",
+    "island": "Island",
+    "group": {
+      "system": "System",
+      "demo": "Demo"
+    },
+    "empty": "Nothing found.",
+    "pick": "Click to add to Home",
+    "pickIsland": "Click to add to Home; also fits on the island",
+    "full": "Home is full; remove something first",
+    "added": "Added to Home: {{name}}",
+    "hint": "Click to add to Home; marked ones also fit on the island"
   }
 }

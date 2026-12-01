@@ -6,6 +6,7 @@ import { getLayout } from "./api/dock.ts";
 import { getSettings } from "./api/settings.ts";
 import { App } from "./app.tsx";
 import { IslandApp } from "./components/island/island-app.tsx";
+import { LibraryApp } from "./components/library/library-app.tsx";
 import { PinApp } from "./components/pin/pin-app.tsx";
 import { StageApp } from "./components/stage/stage-app.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
@@ -19,14 +20,15 @@ const queryClient = new QueryClient({
 });
 
 /**
- * 同一份页面装在四种窗口里，按地址分：?view=island 是灵动岛（server/src/windows/island-window.ts），
- * ?view=stage 是开关客户端时的形变舞台（stage-window.ts），
+ * 同一份页面装在五种窗口里，按地址分：?view=island 是灵动岛（server/src/windows/island-window.ts），
+ * ?view=stage 是开关客户端时的形变舞台（stage-window.ts），?view=library 是组件库窗口（library-window.ts），
  * ?pin=<面板> 是固定在桌面上的小窗口（pin-window.ts），什么都不带是客户端
  */
 const query = new URLSearchParams(location.search);
 const view = query.get("view");
 const island = view === "island";
 const stage = view === "stage";
+const library = view === "library";
 const pinned = readPanelId(query.get("pin") ?? undefined);
 if (island || stage) document.documentElement.dataset.view = view ?? "";
 
@@ -34,14 +36,16 @@ if (island || stage) document.documentElement.dataset.view = view ?? "";
 async function boot(): Promise<void> {
   const [settings, dock] = await Promise.all([
     getSettings(),
-    pinned || island || stage ? null : getLayout().catch(() => null),
+    pinned || island || stage || library ? null : getLayout().catch(() => null),
   ]);
   const root = document.getElementById("root");
   if (!root) return;
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        {stage ? (
+        {library ? (
+          <LibraryApp initial={settings} />
+        ) : stage ? (
           <StageApp initial={settings} />
         ) : island ? (
           <IslandApp initial={settings} />
