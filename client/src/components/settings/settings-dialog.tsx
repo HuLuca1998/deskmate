@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
+import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { matches, type SettingItem, type SettingsEnv, type SettingsSection } from "./sections.ts";
 import { SettingRow } from "./setting-row.tsx";
@@ -49,8 +50,8 @@ export function SettingsDialog(props: DialogProps) {
     body.scrollTop = 0;
     if (!reducedMotion()) {
       body.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 140,
-        easing: "ease-out",
+        duration: DUR[2],
+        easing: EASE.outSoft,
       });
     }
   };

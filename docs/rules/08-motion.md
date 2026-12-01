@@ -41,7 +41,8 @@ shadcn 生成的按钮、开关、切换钮原来是 `transition-all`，在 `ind
 ## 3. 时长和曲线 ★
 
 **只用这五档时长、四条曲线**，都是 `client/src/index.css` 里的变量（2026-12-01 审查后从十几种收成这几档）。
-Tailwind 里写 `duration-(--dur-2) ease-(--ease-pop)`；行内 style、WAAPI 里写 `var(--dur-2)` 或现读变量（舞台就是现读）。插件页面经主题消息拿到同名变量。
+Tailwind 里写 `duration-(--dur-2) ease-(--ease-pop)`；行内 style 写 `var(--dur-2)`；WAAPI（`element.animate` 要数字）用 `client/src/lib/motion.ts` 的 `DUR`、`EASE`，
+它的测试读 `index.css` 对着查，两边改了一边会被拦下。插件页面经主题消息拿到同名变量。现读变量的（舞台）注意打包后 `340ms` 会被压成 `.34s`，用 `lib/css-time.ts` 换算。
 
 | 档 | 时长 | 用在哪 | 曲线 |
 | --- | --- | --- | --- |

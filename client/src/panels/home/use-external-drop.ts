@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { DragState } from "../../../../server/src/contract/drag.ts";
 import { dragBus } from "../../lib/drag-bus.ts";
+import { DUR } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { canGoOn, type WidgetRegistry } from "../../widgets/registry.ts";
 import { type Cell, canPlace, cellNear } from "./edit-grid.ts";
@@ -63,7 +64,7 @@ export function useExternalDrop(opts: {
                   { opacity: 1, transform: "none" },
                 ],
                 {
-                  duration: 260,
+                  duration: DUR[3],
                   easing: "cubic-bezier(0.2, 0.9, 0.25, 1.06)",
                 },
               ),

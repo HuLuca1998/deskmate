@@ -37,7 +37,7 @@ export function DropFrame({
     <div
       ref={frameRef}
       aria-hidden
-      className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-150 ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10 motion-reduce:transition-none"
+      className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-(--dur-1) ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10 motion-reduce:transition-none"
       style={{
         width: size(item.w, grid),
         height: size(item.h, grid),

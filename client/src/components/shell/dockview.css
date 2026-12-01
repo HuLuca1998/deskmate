@@ -103,8 +103,8 @@
   border-radius: calc(var(--radius) * 0.6) !important;
   background: transparent !important;
   transition:
-    color 0.16s ease,
-    background-color 0.16s ease;
+    color var(--dur-1) ease,
+    background-color var(--dur-1) ease;
 }
 
 .dockview-theme-deskmate .dv-tab:hover {
@@ -118,7 +118,7 @@
 
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
 .dockview-theme-deskmate .dv-sash {
-  transition: background-color 0.18s ease 0.12s;
+  transition: background-color var(--dur-2) ease 0.12s;
 }
 
 .dockview-theme-deskmate .dv-sash:hover {

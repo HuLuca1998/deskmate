@@ -263,12 +263,12 @@
 }
 
 [data-enter] [data-enter-group] {
-  animation: enter-fade 0.36s var(--ease-out-soft) backwards;
+  animation: enter-fade var(--dur-4) var(--ease-out-soft) backwards;
   animation-delay: calc(var(--enter-i, 0) * 45ms);
 }
 
 [data-enter] [data-enter-tile] {
-  animation: enter-rise 0.48s var(--ease-pop) backwards;
+  animation: enter-rise var(--dur-5) var(--ease-pop) backwards;
   animation-delay: calc(var(--enter-i, 0) * 40ms + 120ms);
 }
 

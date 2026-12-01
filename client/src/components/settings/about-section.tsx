@@ -126,7 +126,7 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
         >
           {/* 进度条只动 transform（docs/rules/08-motion.md §1） */}
           <i
-            className="block h-full origin-left bg-primary transition-transform duration-200 ease-out-soft"
+            className="block h-full origin-left bg-primary transition-transform duration-(--dur-2) ease-out-soft"
             style={{ transform: `scaleX(${ratio})` }}
           />
         </div>

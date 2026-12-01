@@ -8,6 +8,7 @@ import { useLook } from "../../hooks/use-look.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { toMs } from "../../lib/css-time.ts";
 import { FrameMeter } from "../../lib/frames.ts";
+import { DUR } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 
 /**
@@ -131,7 +132,7 @@ export function StageApp({ initial }: { initial: Settings }) {
             fill: "forwards",
           });
           fake.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: 210,
+            duration: DUR[2],
             delay: 85,
             easing: "ease-out",
             fill: "forwards",
@@ -165,7 +166,7 @@ export function StageApp({ initial }: { initial: Settings }) {
             fill: "forwards",
           });
           fake.animate([{ opacity: 1 }, { opacity: 0 }], {
-            duration: 210,
+            duration: DUR[2],
             delay: 45,
             easing: "ease-in",
             fill: "forwards",

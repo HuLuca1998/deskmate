@@ -92,7 +92,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
       data-menu-pane=""
       // 从顶部栏下面开始：上面留出顶部栏的高度（44），透出后面那一整条顶部栏
       className={cn(
-        "mt-11 flex h-[calc(100%-2.75rem)] flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-150",
+        "mt-11 flex h-[calc(100%-2.75rem)] flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
         shell.settings.menu.mode === "hidden" && "opacity-0",
         compact && "items-center",
       )}
@@ -112,7 +112,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
               aria-current={active ? "page" : undefined}
               onClick={() => openPanel(containerApi, p.id)}
               className={cn(
-                "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
                 open && "text-sidebar-foreground",
                 active && "bg-sidebar-accent text-sidebar-foreground",
                 compact && "w-11 justify-center px-0",

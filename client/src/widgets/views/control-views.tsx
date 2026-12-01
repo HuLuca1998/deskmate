@@ -20,7 +20,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
   const circle = (
     <span
       className={cn(
-        "grid size-full place-items-center rounded-full transition-[background-color,color] duration-150",
+        "grid size-full place-items-center rounded-full transition-[background-color,color] duration-(--dur-1)",
         view.on ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-tile",
       )}
     >
@@ -31,7 +31,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
     return (
       <button
         type="button"
-        className="size-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] transition-transform duration-100"
+        className="size-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] transition-transform duration-(--dur-1)"
         title={title}
         aria-label={view.label}
         aria-pressed={view.on}
@@ -45,7 +45,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
   return (
     <button
       type="button"
-      className="flex size-full items-center gap-2 rounded-full bg-card pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] transition-transform duration-100"
+      className="flex size-full items-center gap-2 rounded-full bg-card pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] transition-transform duration-(--dur-1)"
       title={title}
       aria-label={view.label}
       aria-pressed={view.on}

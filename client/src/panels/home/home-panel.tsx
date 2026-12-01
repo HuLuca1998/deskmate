@@ -6,6 +6,7 @@ import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
+import { DUR, exit } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MissingTile } from "../../widgets/missing-tile.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
@@ -118,7 +119,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
     if (!tile || reducedMotion()) return done();
     tile
       .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.8)" }], {
-        duration: 160,
+        duration: exit(DUR[2]),
         easing: "ease-in",
         fill: "forwards",
       })

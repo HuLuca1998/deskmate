@@ -179,7 +179,7 @@ export function WidgetTile({
       // 编辑时微微收紧，露出格子之间的缝；抓起来的那个原地只留淡影（product.md 第 50 条）。
       // 收紧用独立的 scale 属性，松手滑落的 transform 动画可以叠在上面
       className={cn(
-        "relative min-w-0 transition-[scale,opacity] duration-200 ease-out-soft",
+        "relative min-w-0 transition-[scale,opacity] duration-(--dur-2) ease-out-soft",
         edit &&
           !edit.leaving &&
           "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",

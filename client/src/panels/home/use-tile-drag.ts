@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { reportFrames } from "../../api/diag.ts";
 import { FrameMeter } from "../../lib/frames.ts";
+import { DUR } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { type Cell, canPlace, cellNear } from "./edit-grid.ts";
 import type { GridSpec, HomeItem } from "./grid.ts";
@@ -91,7 +92,7 @@ export function useTileDrag(opts: {
         requestAnimationFrame(() => {
           const tile = latest.current.pageRef.current?.querySelector<HTMLElement>(`[data-key="${l.item.key}"]`);
           tile?.animate([{ transform: `translate(${from.x}px, ${from.y}px) scale(1.06)` }, { transform: "none" }], {
-            duration: 300,
+            duration: DUR[3],
             easing: EASE_POP,
           });
         });
@@ -108,7 +109,7 @@ export function useTileDrag(opts: {
             { transform: ghost.style.transform },
             { transform: `translate(${l.item.x * step}px, ${l.item.y * step}px) rotate(0deg) scale(1)` },
           ],
-          { duration: 220, easing: EASE_POP, fill: "forwards" },
+          { duration: DUR[3], easing: EASE_POP, fill: "forwards" },
         )
         .finished.then(
           () => setDragging(undefined),
