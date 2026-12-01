@@ -1147,6 +1147,15 @@ async function snap(
   fs.writeFileSync(file, image.toPNG());
 }
 
+/** 在岛窗口里量 1.5 秒的帧间隔，返回中位数、95 分位、最大值（毫秒） */
+const PET_FRAMES = `new Promise((done) => {
+  const t = []; let last = performance.now(); const end = last + 1500;
+  const tick = (now) => { t.push(now - last); last = now; if (now < end) requestAnimationFrame(tick); else {
+    const a = t.slice(3).sort((x, y) => x - y); const q = (p) => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1);
+    done({ p50: q(0.5), p95: q(0.95), max: q(1) }); } };
+  requestAnimationFrame(tick);
+})`;
+
 /**
  * --shots=<目录>：只截客户端外壳。三个版本各截一张首页、一张布局页，
  * 截的是窗口实际所在的位置，十几秒跑完，改了样式就用它自查。
@@ -1166,6 +1175,9 @@ async function shellShots(dir: string): Promise<void> {
     );
     await delay(900);
     await snap(islandWin, path.join(dir, `pet-${n}-${state}.png`));
+    // 这个状态下岛窗口 1.5 秒的帧耗时（宠物在走、在做动作），打在 FRAMES pet-<状态> 那一行
+    const frames: unknown = await islandWin?.webContents.executeJavaScript(PET_FRAMES);
+    console.log(`FRAMES pet-${state} ${JSON.stringify(frames)}`);
     await islandWin?.webContents.executeJavaScript(
       `document.querySelector('#pet-stage .pet')?.click()`,
     );
