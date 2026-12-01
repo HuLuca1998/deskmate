@@ -71,6 +71,7 @@ scripts/release-macos.sh [版本号]                                 # 构建 �
 | [docs/adr-002-技术栈.md](docs/adr-002-技术栈.md) | 为什么全栈 TypeScript，哪些待首个 spike 验证 |
 | [docs/adr-003-原生毛玻璃.md](docs/adr-003-原生毛玻璃.md) | 全栈 TypeScript 的一个例外：为什么毛玻璃要用原生代码，边界在哪 |
 | [docs/adr-004-插件接口.md](docs/adr-004-插件接口.md) | 插件是什么、拿得到什么、插件之间怎么协作、模块怎么提供 |
+| [docs/adr-009-外来插件与热安装.md](docs/adr-009-外来插件与热安装.md) | 从任意 git 仓库热安装插件：沙箱进程、清单、安装流程、插件自带的页面、更严的护栏 |
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
 | [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
