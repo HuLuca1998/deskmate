@@ -7,6 +7,8 @@
 #       APP_VERSION  版本号，缺省取 server/package.json
 #       APP_OUT      产物目录，缺省 build/app
 #       DESKMATE_RELEASE_REPO  发布仓库 owner/repo，写进 build-info.json；不给就是「未配置发布地址」
+#       MEDIA_CONTROL_DIR  media-control 的安装目录（里面有 bin/、lib/、Frameworks/），拷进 Contents/Resources/media-control，
+#                          读正在播放用（docs/adr-011-读正在播放.md）；缺省用 Homebrew 装的；都没有就不带，装好的 app 里正在播放不可用
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,6 +38,21 @@ rsync -a "$ROOT/build/client/" "$RES/app/client/"
 # 菜单栏模板图和 PNG 放在 server/ 旁边，主进程按相对位置找（server/src/windows/menubar.ts）
 cp "$ROOT/build/icons/Deskmate.icns" "$RES/electron.icns"
 rsync -a --exclude 'Deskmate.iconset' --exclude 'Deskmate.icns' "$ROOT/build/icons/" "$RES/app/icons/"
+
+# media-control（BSD-3）：主进程在 Resources/media-control/bin/media-control 找它（server/src/media/media-control.ts）
+MC_DIR="${MEDIA_CONTROL_DIR:-}"
+if [[ -z "$MC_DIR" ]] && command -v brew >/dev/null 2>&1; then
+  MC_DIR="$(brew --prefix media-control 2>/dev/null || true)"
+fi
+if [[ -n "$MC_DIR" && -x "$MC_DIR/bin/media-control" ]]; then
+  echo "==> 带上 media-control（${MC_DIR}）"
+  mkdir -p "$RES/media-control"
+  for part in bin lib Frameworks; do
+    [[ -d "$MC_DIR/$part" ]] && rsync -a "$MC_DIR/$part" "$RES/media-control/"
+  done
+else
+  echo "==> 没找到 media-control，不带：装好的 app 里正在播放不可用（brew install media-control 后重新打包）" >&2
+fi
 
 VERSION="$VERSION" REPO="$REPO" OUTDIR="$RES/app" node -e '
 const fs = require("node:fs");
