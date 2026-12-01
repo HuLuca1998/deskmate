@@ -52,6 +52,10 @@ class PreToolUse(unittest.TestCase):
     def test_build_output_blocked(self):
         self.blocked({"tool_input": {"file_path": str(ROOT / "spike/test-client/dist/main.js")}})
 
+    def test_app_build_output_blocked(self):
+        self.blocked({"tool_input": {"file_path": str(ROOT / "app/dist/node/main/index.js")}})
+        self.blocked({"tool_input": {"file_path": str(ROOT / "build/Deskmate.app/Contents/Info.plist")}})
+
     def test_relative_path_resolves_against_event_cwd(self):
         self.blocked({"cwd": str(ROOT / "design"), "tool_input": {"file_path": "icons/out/a.png"}})
 
@@ -66,6 +70,7 @@ class PreToolUse(unittest.TestCase):
     def test_normal_source_allowed(self):
         self.allowed({"tool_input": {"file_path": str(ROOT / "design/pet/skins/mochi.js")}})
         self.allowed({"tool_input": {"file_path": str(ROOT / "spike/test-client/src/main.ts")}})
+        self.allowed({"tool_input": {"file_path": str(ROOT / "app/src/main/index.ts")}})
 
     def test_garbage_input_allowed(self):
         r = subprocess.run([sys.executable, "-I", str(GUARD), "pre-tool-use"], input="not json",
@@ -83,6 +88,17 @@ class PostToolUse(unittest.TestCase):
             r = run("post-tool-use", {"tool_input": {"file_path": str(f)}})
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(f.read_text(), "export const x = [1, 2, 3];\n")
+        finally:
+            f.unlink(missing_ok=True)
+
+    def test_app_ts_gets_formatted_by_root_biome(self):
+        if not (ROOT / "node_modules/.bin/biome").exists():
+            self.skipTest("仓库根还没 npm install")
+        f = ROOT / "app/src/__guard_probe.ts"
+        try:
+            f.write_text("export const   y =   {a:1}\n")
+            run("post-tool-use", {"tool_input": {"file_path": str(f)}})
+            self.assertEqual(f.read_text(), "export const y = { a: 1 };\n")
         finally:
             f.unlink(missing_ok=True)
 

@@ -6,6 +6,7 @@
       "!!**/dist",
       "!!**/node_modules",
       "!!spike",
+      "!!design",
       "!!.claude",
       "!**/*.md"
     ]

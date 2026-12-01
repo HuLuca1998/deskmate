@@ -1,10 +1,26 @@
 {
   "hooks": {
     "PreToolUse": [
-      { "hooks": [{ "type": "command", "command": "python3 -I .claude/hooks/guard.py pre-tool-use", "timeout": 10 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/guard.py pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "PostToolUse": [
-      { "hooks": [{ "type": "command", "command": "python3 -I .claude/hooks/guard.py post-tool-use", "timeout": 60 }] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I .claude/hooks/guard.py post-tool-use",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

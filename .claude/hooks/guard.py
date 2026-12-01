@@ -4,7 +4,7 @@
 AGENTS.md 写的是建议，钩子才是保证：必须每次都守的用钩子拦，文档只负责解释为什么。
 
     PreToolUse   编辑落在生成物上，或者落在只读的 acpp 仓库里 → exit 2 拒绝，并说清该去哪儿改
-    PostToolUse  刚写完的 spike/ 下的 .ts / .json → Biome 格式化
+    PostToolUse  刚写完的 TypeScript / JSON / CSS → Biome 格式化（正式代码用根的，spike/ 用它自己的）
 
 Claude 和 Codex 的钩子协议同构（stdin 一个 JSON、exit 2 = 阻断、stderr 回给模型），
 但两边的工具名不一样，所以这里不认工具名，只从 payload 里捞文件路径。
@@ -31,12 +31,21 @@ PROTECTED = [
     (re.compile(r"^spike/[^/]+/dist/"), None,
      "生成物：tsc 编译结果",
      "改同一个包的 src/，再 npm --prefix spike run build"),
+    (re.compile(r"^app/dist/"), None,
+     "生成物：tsc 和 Vite 的编译结果",
+     "改 app/src/，再 npm start 或 npm run build -w @deskmate/app"),
+    (re.compile(r"^build/"), None,
+     "生成物：scripts/build-macos-app.sh 打出来的 .app",
+     "改源码再重新打包；发布由用户发起"),
 ]
 
 # 只读的兄弟仓库：前身项目 acpp 只看不改（AGENTS.md §6）
 READ_ONLY_SIBLINGS = {"acpp": "acpp 是前身项目，只读参考，不改那边的任何文件"}
 
 FMT_SPIKE = re.compile(r"^spike/.*(/src/.*\.ts|\.json)$")
+# 根 biome.json 管的范围：除了 spike/、design/、.claude/、各处 dist 和 node_modules
+FMT_ROOT = re.compile(r"\.(ts|tsx|json|css)$")
+NOT_ROOT = re.compile(r"^(spike|design|\.claude)/|(^|/)(dist|node_modules)/")
 
 
 def repo_root() -> Path:
@@ -130,14 +139,21 @@ def pre_tool_use(payload, root: Path) -> int:
 
 def post_tool_use(payload, root: Path) -> int:
     base = event_cwd(payload)
-    biome = root / "spike/node_modules/.bin/biome"
     for raw in paths_in(payload):
         rel = relative(absolute(raw, base), root)
-        if not rel or not (root / rel).is_file() or not FMT_SPIKE.search(rel):
+        if not rel or not (root / rel).is_file():
             continue
-        if biome.exists():
-            run([str(biome), "format", "--write", rel[len("spike/"):]], root / "spike")
+        if FMT_SPIKE.search(rel):
+            biome_format(root / "spike", rel[len("spike/"):])
+        elif FMT_ROOT.search(rel) and not NOT_ROOT.search(rel):
+            biome_format(root, rel)
     return 0
+
+
+def biome_format(cwd: Path, rel: str) -> None:
+    biome = cwd / "node_modules/.bin/biome"
+    if biome.exists():
+        run([str(biome), "format", "--write", rel], cwd)
 
 
 def run(cmd: list[str], cwd: Path) -> None:

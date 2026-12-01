@@ -13,8 +13,9 @@
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "verify": "npm run check-docs && npm run check-size && npm run lint && npm run typecheck && npm run test",
-    "start": "npm run start -w @deskmate/app --"
+    "verify": "npm run check-docs && npm run check-size && npm run test-hooks && npm run lint && npm run typecheck && npm run test",
+    "start": "npm run start -w @deskmate/app --",
+    "test-hooks": "python3 -I .claude/hooks/test_guard.py"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

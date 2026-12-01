@@ -28,12 +28,19 @@
   },
   "permissions": {
     "allow": [
+      "Bash(npm run verify)",
+      "Bash(npm run check-docs)",
+      "Bash(npm run check-size)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run test)",
+      "Bash(npm run test-hooks)",
+      "Bash(node scripts/check-size.mjs)",
       "Bash(npm --prefix spike run verify)",
       "Bash(npm --prefix spike run check-docs)",
       "Bash(npm --prefix spike run lint)",
       "Bash(npm --prefix spike run typecheck)",
       "Bash(npm --prefix spike run test)",
-      "Bash(npm --prefix spike run test-hooks)",
       "Bash(npm --prefix spike run build -w test-client)",
       "Bash(node scripts/check-docs.mjs)",
       "Bash(python3 -I .claude/hooks/test_guard.py)",
@@ -48,6 +55,9 @@
       "Bash(git worktree list)"
     ],
     "deny": [
+      "Read(./app/dist/**)",
+      "Read(./build/**)",
+      "Read(./node_modules/**)",
       "Read(./spike/**/dist/**)",
       "Read(./spike/node_modules/**)"
     ]

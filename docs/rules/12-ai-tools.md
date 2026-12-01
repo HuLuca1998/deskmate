@@ -33,8 +33,8 @@ skill 是**把重复做的事固化成的操作手册**，AI 读了一次做对�
 
 - 钩子脚本只有一份（`.claude/hooks/guard.py`），两家都登记。Claude 和 Codex 的协议同构（stdin 一个 JSON、exit 2 阻断、stderr 回给模型），
   但工具名不同，所以脚本**不认工具名，只认路径**；Codex 的 apply_patch 要从补丁正文里捞路径。
-- 现在拦的：改生成物、改只读的 acpp 仓库。顺手做的：写完 `spike/` 下的 TypeScript 和 JSON 当场用 Biome 格式化。
-- 加一条拦截 = `PROTECTED` 表加一行 + `test_guard.py` 加一条测试（verify 的第二步会跑），照 [09-testing](09-testing.md) 跑基础和变异两轮。
+- 现在拦的：改生成物（图标导出、像素皮肤、编译结果、打包产物）、改只读的 acpp 仓库。顺手做的：写完 TypeScript / JSON / CSS 当场用 Biome 格式化。
+- 加一条拦截 = `PROTECTED` 表加一行 + `test_guard.py` 加一条测试（仓库根的 `npm run verify` 会跑），照 [09-testing](09-testing.md) 跑基础和变异两轮。
 - 钩子只拦**能从路径判断的**事。「整屏覆盖窗口不接收点击」这类要读代码才判断得了的，仍靠规范和测试。
 
 ## 3. 放行清单
