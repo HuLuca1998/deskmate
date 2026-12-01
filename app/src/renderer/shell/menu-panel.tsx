@@ -1,6 +1,6 @@
 import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Icon, IconButton } from "../ui/icons.tsx";
+import { Icon } from "../ui/icons.tsx";
 import { markGroups } from "./mark-groups.ts";
 import { CONTENT_PANELS, MENU_PANEL, panelMeta } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
@@ -38,8 +38,8 @@ function readState(api: DockviewApi): MenuState {
 }
 
 /**
- * 菜单：通顶的一条侧栏（product.md 第 45、46 条）。最上面一条和别的面板的标签栏一样高，
- * 左边空给红绿灯、能拖着挪窗口；中间是面板列表；左下角是设置（第 43 条）。
+ * 菜单：一条侧栏，从顶部栏下面开始（product.md 第 46、56 条）。面板列表在上，左下角是设置（第 43 条）。
+ * 切换菜单的按钮不在这里，固定在顶部栏最左边（app.tsx），菜单换档时它不挪。
  */
 export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   const shell = useShell();
@@ -67,14 +67,6 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
 
   return (
     <div className="pane pane-menu" ref={ref}>
-      <div className="menu-top">
-        <IconButton
-          icon="sidebar"
-          className="tb-btn"
-          label="切换菜单：图标加文字、只有图标、隐藏"
-          onClick={shell.toggleMenu}
-        />
-      </div>
       <nav className="menu-list" aria-label="面板">
         {CONTENT_PANELS.map((p) => {
           const open = state.open.has(p.id);

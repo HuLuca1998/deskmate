@@ -1,11 +1,11 @@
-import { LIGHTS_END } from "./menu.ts";
+import { TOPBAR_FIXED_END } from "./menu.ts";
 
 /**
  * 每次版面变动后给各个分组做记号，样式按记号走（dock.css）：
  * - data-menu：菜单所在的那一组（不要标签栏，不铺面板底色）
  * - data-top：贴着窗口上沿的那一排，标签栏兼做标题栏，空白处能拖窗口
- * - data-lead：其中左边缘落在红绿灯底下的那一组（菜单变窄或隐藏后才有），
- *   标签往右让开红绿灯，最前面显示切换菜单的按钮
+ * - data-lead：其中左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组（菜单变窄或隐藏后才有），
+ *   标签往右让开；按钮本身固定不动（product.md 第 56 条）
  * - --g：入场的先后顺序（从左到右、从上到下）
  */
 export function markGroups(root: HTMLElement): void {
@@ -20,10 +20,40 @@ export function markGroups(root: HTMLElement): void {
     const menu = el.querySelector(".pane-menu") !== null;
     el.toggleAttribute("data-menu", menu);
     el.toggleAttribute("data-top", top);
-    const lead = !menu && top && left < LIGHTS_END;
+    const lead = !menu && top && left < TOPBAR_FIXED_END;
     el.toggleAttribute("data-lead", lead);
-    if (lead) el.style.setProperty("--lead-pad", `${LIGHTS_END - left}px`);
+    if (lead)
+      el.style.setProperty("--lead-pad", `${TOPBAR_FIXED_END - left}px`);
     else el.style.removeProperty("--lead-pad");
     el.style.setProperty("--g", String(index));
   });
+}
+
+/**
+ * 菜单换档的每一帧用：只改「紧挨着菜单右边、贴顶的那些分组」让开多少，只写不读。
+ * 菜单这一帧有多宽是动画自己算的，用不着去量（每帧量位置会逼浏览器当场重排）。
+ * 哪些分组紧挨着菜单，在动画开始前量一次（neighbours）。
+ */
+export function menuNeighbours(root: HTMLElement): HTMLElement[] {
+  const origin = root.getBoundingClientRect();
+  const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")];
+  const menu = groups.find((el) => el.querySelector(".pane-menu") !== null);
+  const edge = menu ? menu.getBoundingClientRect().right : origin.left;
+  return groups.filter((el) => {
+    if (el === menu) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.top - origin.top < 12 && Math.abs(rect.left - edge) <= 2;
+  });
+}
+
+export function shiftLeads(
+  groups: readonly HTMLElement[],
+  menuWidth: number,
+): void {
+  // 菜单右边是 1 像素的缝，紧挨着的那组从 menuWidth + 1 开始
+  const pad = Math.max(0, TOPBAR_FIXED_END - (menuWidth + 1));
+  for (const el of groups) {
+    el.toggleAttribute("data-lead", pad > 0);
+    el.style.setProperty("--lead-pad", `${pad}px`);
+  }
 }

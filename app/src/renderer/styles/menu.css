@@ -8,10 +8,15 @@
   color: var(--h-text);
 }
 
+/* 从顶部栏下面开始，不包含顶部栏（product.md 第 56 条）；平的窗口底色，不透出光晕 */
 .pane-menu {
   display: flex;
   flex-direction: column;
-  padding: 0 8px 10px;
+  box-sizing: border-box;
+  height: calc(100% - var(--bar-h));
+  margin-top: var(--bar-h);
+  padding: 8px 8px 10px;
+  background: var(--h-bg-flat);
 }
 
 .menu-list {
@@ -90,24 +95,6 @@
   background: var(--h-sub-hover);
 }
 
-/* 菜单最上面一条：和别的面板的标签栏一样高，左边空给红绿灯，也能拖着挪窗口 */
-.menu-top {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: var(--bar-h);
-  margin: 0 -8px 4px;
-  padding-left: var(--lights);
-}
-
-.menu-top {
-  -webkit-app-region: drag;
-}
-
-.menu-top button {
-  -webkit-app-region: no-drag;
-}
-
 /* 菜单的三档：图标加文字（默认）、只有图标、消失 */
 .pane-menu {
   transition: opacity 0.16s ease;
@@ -117,11 +104,7 @@
   opacity: 0;
 }
 
-/* 只有图标：一条窄栏。最上面那一段在红绿灯底下，按钮放不下，挪到旁边那组面板的标签前面 */
-.app[data-menu="icons"] .menu-top .tb-btn {
-  display: none;
-}
-
+/* 只有图标：一条窄栏 */
 .app[data-menu="icons"] .menu-list,
 .app[data-menu="icons"] .menu-foot {
   align-items: center;

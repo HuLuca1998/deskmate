@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../ipc/checks.ts";
 import type { Settings } from "../../settings/settings.ts";
 import { HomePanel } from "../home/home-panel.tsx";
-import { PanelTab, PrefixActions, RightActions } from "./headers.tsx";
-import { markGroups } from "./mark-groups.ts";
+import { PanelTab, RightActions } from "./headers.tsx";
+import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import {
   applyMenuConstraints,
   holdMenuWidth,
@@ -166,10 +166,22 @@ export function DockShell(props: DockShellProps) {
     const at = menuAt.current;
     if (!api || at.busy || at.mode === undefined || at.mode === mode) return;
     at.busy = true;
-    switchMenu(api, at.mode, mode, latest.current.menu.width, () => {
-      menuAt.current = { mode, busy: false };
+    const mark = () => {
       if (hostRef.current) markGroups(hostRef.current);
-    });
+    };
+    // 紧挨着菜单的分组在开始前量一次，之后每一帧只写不读
+    const neighbours = hostRef.current ? menuNeighbours(hostRef.current) : [];
+    switchMenu(
+      api,
+      at.mode,
+      mode,
+      latest.current.menu.width,
+      () => {
+        menuAt.current = { mode, busy: false };
+        mark();
+      },
+      (width) => shiftLeads(neighbours, width),
+    );
   }, [mode]);
 
   // 窗口变大小时菜单保持原来的宽度；停下来 250ms 后放开，按新的窗口宽度重算上限（20%）
@@ -211,7 +223,6 @@ export function DockShell(props: DockShellProps) {
       <DockviewReact
         components={COMPONENTS}
         defaultTabComponent={PanelTab}
-        prefixHeaderActionsComponent={PrefixActions}
         rightHeaderActionsComponent={RightActions}
         onReady={onReady}
         theme={{

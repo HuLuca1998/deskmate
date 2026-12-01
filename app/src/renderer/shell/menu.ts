@@ -18,6 +18,11 @@ export const MENU_MAX_SHARE = 0.2;
  * 左边缘落在这个范围里的标签栏要往右让开（docs/rules/05-electron.md §4）。换系统版本时重新量。
  */
 export const LIGHTS_END = 86;
+/**
+ * 顶部栏最左边固定的那一段到哪为止：红绿灯（86）+ 切换菜单的按钮（28）+ 一点空（6）。
+ * 左边缘落在这里面的那组标签往右让开（product.md 第 56 条：按钮不挪，页签挪）。和 base.css 的 --lights、dock.css 的 .topbar-fixed 配套。
+ */
+export const TOPBAR_FIXED_END = LIGHTS_END + 28 + 6;
 
 /** 图标加文字那一档现在最宽能到多少；窗口太窄时也不比最小宽度小 */
 export function menuMax(windowWidth: number): number {

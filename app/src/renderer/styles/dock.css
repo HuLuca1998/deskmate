@@ -5,7 +5,30 @@
  */
 
 .dock {
+  position: relative;
+  z-index: 1;
   height: 100%;
+}
+
+/* 顶部栏的底：一整条，在版面后面。空白处能拖着挪窗口；标签、按钮在上面，不受影响 */
+.topbar-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--bar-h);
+  background: var(--h-panel);
+  box-shadow: inset 0 -1px 0 var(--h-line);
+  -webkit-app-region: drag;
+}
+
+/* 顶部栏最左边的固定按钮：紧挨着红绿灯，菜单换哪一档都不挪（第 56 条） */
+.topbar-fixed {
+  position: absolute;
+  top: calc((var(--bar-h) - 28px) / 2);
+  left: var(--lights);
+  z-index: 3;
+  -webkit-app-region: no-drag;
 }
 
 .dockview-theme-deskmate {
@@ -52,7 +75,6 @@
   overflow: hidden;
   border: 0 !important;
   border-radius: 0;
-  background: var(--h-panel);
 }
 
 .dockview-theme-deskmate .dv-tabs-and-actions-container {
@@ -71,33 +93,39 @@
 .dv-tab,
 .dv-tabs-and-actions-container button,
 .app.modal .dv-tabs-and-actions-container,
-.app.modal .menu-top {
+.app.modal .topbar-bg {
   -webkit-app-region: no-drag !important;
 }
 
-/* 菜单那一组不要标签栏，也不铺面板的底色：它是通顶的一条侧栏，用平的窗口底色 */
-.dockview-theme-deskmate .dv-groupview[data-menu] {
-  /* 平的窗口底色：透明的话窗口底上的光晕会透出来，整条菜单成了上亮下黑的渐变（用户 2026-12-01 截图指出） */
-  background: var(--h-bg-flat);
+/* 顶部栏一整条横贯窗口（product.md 第 56 条）：贴顶那一排分组的标签栏不铺底，
+   透出后面这一条，分组之间的 1 像素缝在顶部栏里也就看不出来；不贴顶的分组照常铺面板底 */
+.dockview-theme-deskmate .dv-groupview {
+  background: transparent;
 }
 
+.dockview-theme-deskmate .dv-content-container,
+.dockview-theme-deskmate
+  .dv-groupview:not([data-top])
+  .dv-tabs-and-actions-container {
+  background: var(--h-panel);
+}
+
+.dockview-theme-deskmate
+  .dv-groupview[data-top]
+  .dv-tabs-and-actions-container {
+  box-shadow: none;
+}
+
+/* 菜单那一组不要标签栏，内容从顶部栏下面开始（不包含顶部栏，第 56 条） */
 .dv-groupview[data-menu] .dv-tabs-and-actions-container {
   display: none !important;
 }
 
-/* 左边缘落在红绿灯底下的那一组（菜单变窄或消失后才会有）：
-   标签往右让开红绿灯，最前面显示切换菜单的按钮 */
-.hpre {
-  display: none;
-  align-items: center;
-  height: 100%;
-  padding-right: 6px;
+.dockview-theme-deskmate .dv-groupview[data-menu] .dv-content-container {
+  background: transparent;
 }
 
-.dv-groupview[data-lead] .hpre {
-  display: flex;
-}
-
+/* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标签往右让开，按钮本身不挪 */
 .dv-groupview[data-lead] .dv-tabs-and-actions-container {
   padding-left: var(--lead-pad, 0);
 }

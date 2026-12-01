@@ -4,7 +4,6 @@ import type {
 } from "dockview-react";
 import { Icon, IconButton } from "../ui/icons.tsx";
 import { panelMeta } from "./panels.ts";
-import { useShell } from "./shell-context.ts";
 
 /**
  * 标签：图标、名字、关闭的叉。组里只有一个面板时它是标题、不是页签，叉收起来，
@@ -30,21 +29,6 @@ export function PanelTab({ api }: IDockviewPanelHeaderProps) {
       >
         <Icon name="close" />
       </button>
-    </div>
-  );
-}
-
-/** 标签栏最前面：只在左上那组让开红绿灯时显示，切换菜单 */
-export function PrefixActions(_props: IDockviewHeaderActionsProps) {
-  const shell = useShell();
-  return (
-    <div className="hpre">
-      <IconButton
-        icon="sidebar"
-        className="tb-btn"
-        label="切换菜单：图标加文字、只有图标、隐藏"
-        onClick={shell.toggleMenu}
-      />
     </div>
   );
 }

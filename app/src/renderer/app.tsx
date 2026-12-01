@@ -21,6 +21,7 @@ import { useUpdate } from "./settings/use-update.ts";
 import { type DockControls, DockShell } from "./shell/dock.tsx";
 import { nextMenuMode } from "./shell/menu.ts";
 import { Shell, type ShellContext } from "./shell/shell-context.ts";
+import { IconButton } from "./ui/icons.tsx";
 
 const SECTIONS = [LOOK_SECTION, ABOUT_SECTION];
 
@@ -130,6 +131,16 @@ export function App({ initial, savedDock }: AppProps) {
       className={modal ? "app modal" : "app"}
       data-menu={settings.menu.mode}
     >
+      {/* 顶部栏：一整条横贯窗口，在版面后面；最左边的按钮固定不动（product.md 第 56 条） */}
+      <div className="topbar-bg" />
+      <div className="topbar-fixed">
+        <IconButton
+          icon="sidebar"
+          className="tb-btn"
+          label="切换菜单：图标加文字、只有图标、隐藏"
+          onClick={shell.toggleMenu}
+        />
+      </div>
       <Shell.Provider value={shell}>
         <DockShell
           settings={settings}

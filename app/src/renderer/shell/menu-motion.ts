@@ -52,6 +52,8 @@ export function switchMenu(
   to: MenuMode,
   savedWidth: number,
   done: () => void,
+  /** 每一帧菜单定下宽度之后调，交的是这一帧的宽度 */
+  onFrame?: (width: number) => void,
 ): void {
   const panel = api.getPanel(MENU_PANEL);
   if (!panel) {
@@ -87,9 +89,11 @@ export function switchMenu(
     const t = Math.min((now - start) / DURATION, 1);
     // 先快后慢
     const eased = 1 - (1 - t) ** 3;
-    panel.api.setSize({
-      width: Math.round(width0 + (width1 - width0) * eased),
-    });
+    const width = Math.round(width0 + (width1 - width0) * eased);
+    panel.api.setSize({ width });
+    // 旁边那组页签让开顶部栏按钮的距离，每一帧跟着菜单宽度重算。只在播完才算的话，
+    // 页签先跟着滑过去、最后再一下子跳开（用户 2026-12-01：「tab 的位置变动非常抖动」）
+    onFrame?.(width);
     if (t < 1) {
       requestAnimationFrame(tick);
       return;
