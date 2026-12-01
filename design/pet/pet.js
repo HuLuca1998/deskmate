@@ -50,19 +50,29 @@
     return `<g class="pet-leg ${side}"><path class="pet-leg-body" d="M${cx - 1.55} ${top}v10.4a1.55 1.55 0 0 0 3.1 0V${top}z"/><ellipse class="pet-foot" cx="${cx}" cy="${top + 10.9}" rx="1.75" ry="1.05"/></g>`;
   }
 
-  function eye(cx, cy) {
-    return `<g class="pet-eye"><ellipse cx="${cx}" cy="${cy}" rx="1.9" ry="2.6"/><circle class="pet-glint" cx="${cx - 0.6}" cy="${cy - 1}" r="0.62"/></g>`;
+  /**
+   * 一只睁着的眼睛。k 是眼睛的大小倍数（Q 版角色眼睛大，k 取 1.3–1.5）；
+   * iris 为真时下半部分加一块有颜色的虹膜，再加一大一小两点高光，眼睛才有神。
+   */
+  function eye(cx, cy, k, iris) {
+    const r = (n) => +(n * k).toFixed(2);
+    const irisPart = iris
+      ? `<ellipse class="pet-iris" cx="${cx}" cy="${+(cy + r(0.85)).toFixed(2)}" rx="${r(1.45)}" ry="${r(1.55)}"/>`
+      : "";
+    return `<g class="pet-eye"><ellipse cx="${cx}" cy="${cy}" rx="${r(1.9)}" ry="${r(2.6)}"/>${irisPart}<circle class="pet-glint" cx="${+(cx - r(0.62)).toFixed(2)}" cy="${+(cy - r(1)).toFixed(2)}" r="${r(0.66)}"/>${iris ? `<circle class="pet-glint" cx="${+(cx + r(0.7)).toFixed(2)}" cy="${+(cy + r(1.05)).toFixed(2)}" r="${r(0.32)}"/>` : ""}</g>`;
   }
 
-  /** 眯眼笑、闭眼、叉眼，都以眼睛中心为准画 */
-  function happy(cx, cy) {
-    return `<path d="M${cx - 1.9} ${cy + 0.8}q1.9-2.6 3.8 0"/>`;
+  /** 眯眼笑、闭眼、叉眼，都以眼睛中心为准画，跟着眼睛的大小缩放 */
+  function happy(cx, cy, k) {
+    return `<path d="M${+(cx - 1.9 * k).toFixed(2)} ${+(cy + 0.8 * k).toFixed(2)}q${+(1.9 * k).toFixed(2)} ${+(-2.6 * k).toFixed(2)} ${+(3.8 * k).toFixed(2)} 0"/>`;
   }
-  function closed(cx, cy) {
-    return `<path d="M${cx - 1.9} ${cy + 0.2}q1.9 1.9 3.8 0"/>`;
+  function closed(cx, cy, k) {
+    return `<path d="M${+(cx - 1.9 * k).toFixed(2)} ${+(cy + 0.2 * k).toFixed(2)}q${+(1.9 * k).toFixed(2)} ${+(1.9 * k).toFixed(2)} ${+(3.8 * k).toFixed(2)} 0"/>`;
   }
-  function cross(cx, cy) {
-    return `<path d="M${cx - 1.3} ${cy - 1.3}l2.6 2.6m0-2.6l-2.6 2.6"/>`;
+  function cross(cx, cy, k) {
+    const a = +(1.3 * k).toFixed(2);
+    const b = +(2.6 * k).toFixed(2);
+    return `<path d="M${+(cx - a).toFixed(2)} ${+(cy - a).toFixed(2)}l${b} ${b}m0-${b}l-${b} ${b}"/>`;
   }
 
   /** 皮肤的配色写成外层元素上的 CSS 变量，主题色（天线灯）不归皮肤管 */
@@ -74,6 +84,8 @@
       ["--pet-ink", c.ink],
       ["--pet-cheek-color", c.cheek],
       ["--pet-extra", c.extra],
+      ["--pet-iris", c.iris],
+      ["--pet-line", c.line],
     ];
     return pairs
       .filter(([, v]) => typeof v === "string")
@@ -95,6 +107,8 @@
     const [mx, my] = layout.mouth;
     const [ax, ay] = layout.antenna;
     const [[hlx, hly], [hrx, hry]] = layout.legs;
+    const k = typeof layout.eyeSize === "number" ? layout.eyeSize : 1;
+    const iris = Boolean(skin.colors && skin.colors.iris);
     const label = opts.label || skin.name || "Deskmate";
     const cheeks = layout.cheeks
       .map(([x, y]) => `<ellipse class="pet-cheek" cx="${x}" cy="${y}" rx="1.9" ry="1.1"/>`)
@@ -121,10 +135,10 @@
       <g class="pet-face">
         ${cheeks}
         <g class="pet-look">
-          <g class="pet-eyes pet-eyes-open">${eye(lx, ly)}${eye(rx, ry)}</g>
-          <g class="pet-eyes pet-eyes-happy">${happy(lx, ly)}${happy(rx, ry)}</g>
-          <g class="pet-eyes pet-eyes-closed">${closed(lx, ly)}${closed(rx, ry)}</g>
-          <g class="pet-eyes pet-eyes-cross">${cross(lx, ly)}${cross(rx, ry)}</g>
+          <g class="pet-eyes pet-eyes-open">${eye(lx, ly, k, iris)}${eye(rx, ry, k, iris)}</g>
+          <g class="pet-eyes pet-eyes-happy">${happy(lx, ly, k)}${happy(rx, ry, k)}</g>
+          <g class="pet-eyes pet-eyes-closed">${closed(lx, ly, k)}${closed(rx, ry, k)}</g>
+          <g class="pet-eyes pet-eyes-cross">${cross(lx, ly, k)}${cross(rx, ry, k)}</g>
         </g>
         <path class="pet-mouth" d="M${mx - 1.3} ${my}q1.3 1 2.6 0"/>
       </g>

@@ -112,6 +112,21 @@
   fill: #fff;
 }
 
+/* Q 版的大眼睛：下半部分一块有颜色的虹膜（皮肤的 colors.iris） */
+.pet-iris {
+  fill: var(--pet-iris);
+}
+
+/* 描边：皮肤给了 colors.line 就给身体和标了 .ol 的部件描一圈细边，Q 版角色靠它显得精致 */
+.pet-body,
+.pet-ear,
+.pet-leg-body,
+.pet-svg .ol {
+  stroke: var(--pet-line, none);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+
 .pet-eyes-happy path,
 .pet-eyes-closed path,
 .pet-eyes-cross path,
@@ -793,6 +808,7 @@
 .pet.tiny .pet-shade,
 .pet.tiny .pet-whisker,
 .pet.tiny .pet-tuft,
+.pet.tiny .pet-fine,
 .pet.tiny .pet-ear-inner {
   display: none;
 }
