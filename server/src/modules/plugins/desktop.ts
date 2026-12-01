@@ -25,6 +25,8 @@ export class DesktopCards {
   private readonly events: EventHub;
   private readonly windows: CardWindows;
   private readonly open = new Set<string>();
+  /** 插件自己开卡片的时间：限次数，免得一个插件关了又开、开了又开地抢屏幕（Fable 审查第 3 条） */
+  private readonly pluginOpens = new Map<string, number[]>();
 
   constructor(events: EventHub, windows: CardWindows) {
     this.events = events;
@@ -40,11 +42,22 @@ export class DesktopCards {
     plugin: string,
     card: string,
     manifest: PluginManifest | undefined,
+    byPlugin = false,
   ): { cards: string[] } {
     if (!manifest) throw new ApiError(ERRORS.pluginNotFound, { id: plugin });
     const entry = manifest.desktop.find((d) => d.id === card);
     if (!entry) throw new ApiError(ERRORS.invalid, { field: "card" });
     const key = `${plugin}.${card}`;
+    if (byPlugin && !this.open.has(key)) {
+      // 插件自己开：每张卡片一分钟最多 3 次；主人从设置里开不受限
+      const now = Date.now();
+      const recent = (this.pluginOpens.get(key) ?? []).filter(
+        (t) => now - t < 60_000,
+      );
+      if (recent.length >= 3) throw new ApiError(ERRORS.pluginRateLimited);
+      recent.push(now);
+      this.pluginOpens.set(key, recent);
+    }
     if (this.open.has(key)) {
       this.windows.focus(key);
       return this.list();

@@ -46,6 +46,9 @@ export function cspFor(m: PluginManifest): string {
     "worker-src 'self'",
     "frame-src 'none'",
     "object-src 'none'",
+    // WebRTC 不受 connect-src 管，能把数据带到没声明的地址（Fable 审查第 8 条）；
+    // Chromium 认不认这一条未确认，认了就拦住
+    "webrtc 'block'",
     "base-uri 'none'",
     "form-action 'none'",
     // 只许被客户端（file://）和自己嵌
@@ -116,7 +119,13 @@ export function servePluginFile(
   dir: string,
   sdk: () => string = readSdk,
 ): Response {
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    // 坏的 % 编码：当找不到
+    return respond("not found", "text/plain", m, 404);
+  }
   if (
     pathname === `${VIRTUAL_PREFIX}host.html` ||
     pathname === `${VIRTUAL_PREFIX}host.js`

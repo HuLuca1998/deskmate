@@ -286,6 +286,9 @@ test("存盘里记着、目录里的清单却坏了：标成出错，不起", ()
   s.service.startAll();
   const raw = s.service.list().plugins[0] as Record<string, unknown>;
   assert.equal(raw.status, "error");
+  const list = readPluginList(s.service.list());
+  assert.equal(list[0]?.manifest.id, "lyrics", "界面读得到，才能卸载");
+  assert.equal(list[0]?.status, "error");
   assert.deepEqual(s.calls, []);
 });
 
@@ -304,7 +307,10 @@ test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async ()
     hosts: { start: () => {}, stop: () => {} },
     events,
     state,
-    desktop: { closePlugin: (id) => closed.push(id) },
+    lifecycle: {
+      stopped: (id: string) => closed.push(id),
+      removed: (id: string) => closed.push(`removed ${id}`),
+    },
   });
   const repo = makeRepo(manifest, { "dist/main.js": "" });
   const staged = readStagedPlugin(await service.inspect(repo, undefined));
@@ -314,5 +320,75 @@ test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async ()
   service.setEnabled("lyrics", true);
   service.fail("lyrics", "boom");
   service.remove("lyrics", false);
-  assert.deepEqual(closed, ["lyrics", "lyrics", "lyrics"]);
+  assert.deepEqual(closed, ["lyrics", "lyrics", "lyrics", "removed lyrics"]);
+});
+
+test("两个确认页同时开着：先装了别处的同名插件，后点的那个不装", async () => {
+  const s = setup();
+  const a = makeRepo(manifest, { "dist/main.js": "" });
+  const b = makeRepo(manifest, { "dist/main.js": "" });
+  const first = readStagedPlugin(await s.service.inspect(a, undefined));
+  const second = readStagedPlugin(await s.service.inspect(b, undefined));
+  assert.ok(first && second);
+  s.service.install(first.token);
+  assert.equal(await codeOf(() => s.service.install(second.token)), 40903);
+  assert.equal(readPluginList(s.service.list())[0]?.source, a);
+});
+
+test("卸载时留下的数据：同一来源装回来接着用，别的来源装上同名插件就清掉", async () => {
+  const s = setup();
+  const removed: string[] = [];
+  const service = new PluginService({
+    root: s.root,
+    records: s.records,
+    git: systemGit,
+    hosts: { start: () => {}, stop: () => {} },
+    events: new EventHub(),
+    state: s.state,
+    lifecycle: { stopped: () => {}, removed: (id) => removed.push(id) },
+  });
+  const a = makeRepo(manifest, { "dist/main.js": "" });
+  const install = async (repo: string) => {
+    const st = readStagedPlugin(await service.inspect(repo, undefined));
+    assert.ok(st);
+    service.install(st.token);
+  };
+  await install(a);
+  service.updateSettings("lyrics", { offset: 1.5 });
+  service.remove("lyrics", true);
+  await install(a);
+  assert.deepEqual(
+    service.settingsOf("lyrics").values,
+    { offset: 1.5 },
+    "同一来源接着用",
+  );
+  service.remove("lyrics", true);
+  await install(makeRepo(manifest, { "dist/main.js": "" }));
+  assert.deepEqual(
+    service.settingsOf("lyrics").values,
+    { offset: 0 },
+    "别的来源拿不到",
+  );
+  assert.deepEqual(removed, ["lyrics"], "浏览器存的东西也清了");
+});
+
+test("清单太大、清单是指到外面的符号链接：都当不合格", async () => {
+  const s = setup();
+  // 清单本身合格，只是塞了一个没人读的大字段：只有大小上限能拦住它
+  const big = makeRepo({ ...manifest, padding: "x".repeat(70_000) });
+  assert.equal(await codeOf(s.service.inspect(big, undefined)), 42200);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  fs.writeFileSync(path.join(outside, "m.json"), JSON.stringify(manifest));
+  const link = makeRepo({});
+  fs.rmSync(path.join(link, "deskmate-plugin.json"));
+  fs.symlinkSync(
+    path.join(outside, "m.json"),
+    path.join(link, "deskmate-plugin.json"),
+  );
+  execFileSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "link"],
+    { cwd: link },
+  );
+  assert.equal(await codeOf(s.service.inspect(link, undefined)), 42200);
 });

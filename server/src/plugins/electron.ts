@@ -1,4 +1,4 @@
-import { BrowserWindow, protocol } from "electron";
+import { BrowserWindow, protocol, session } from "electron";
 import type { MediaService } from "../modules/media/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
@@ -51,6 +51,35 @@ export function handlePluginProtocol(
   });
 }
 
+const isPluginUrl = (url: string | undefined): boolean =>
+  typeof url === "string" && url.startsWith(`${PLUGIN_SCHEME}:`);
+
+/**
+ * 插件不许要任何系统权限（Fable 审查第 1 条，2026-12-01）：Electron 默认批准所有权限请求，
+ * 插件的页面是 secure 来源，不拦的话能直接调麦克风、摄像头、发系统通知、读剪贴板。
+ * 只拦插件的来源，Deskmate 自己的页面照旧。app ready 之后调一次。
+ */
+export function guardPluginPermissions(): void {
+  const s = session.defaultSession;
+  s.setPermissionRequestHandler((wc, _permission, callback, details) => {
+    callback(!isPluginUrl(details.requestingUrl) && !isPluginUrl(wc.getURL()));
+  });
+  s.setPermissionCheckHandler((wc, _permission, origin, details) => {
+    return (
+      !isPluginUrl(origin) &&
+      !isPluginUrl(details.requestingUrl) &&
+      !isPluginUrl(wc?.getURL())
+    );
+  });
+}
+
+/** 卸载插件时清掉它来源下浏览器自己存的东西（localStorage、IndexedDB……），免得绕过数据上限、卸了还在 */
+export function clearPluginStorage(id: string): Promise<void> {
+  return session.defaultSession.clearStorageData({
+    origin: `${PLUGIN_SCHEME}://${id}`,
+  });
+}
+
 /** 看门狗：多久问一次后台页面还活着没有，多久不回就算卡死 */
 const WATCH_EVERY_MS = 10_000;
 const WATCH_TIMEOUT_MS = 5_000;
@@ -85,6 +114,7 @@ export function pluginHosts(
         },
       });
       let done = false;
+      let misses = 0;
       const gone = (reason: string): void => {
         if (done || wins.get(id)?.win !== win) return;
         done = true;
@@ -97,6 +127,8 @@ export function pluginHosts(
       win.webContents.on("render-process-gone", (_e, d) =>
         gone(`process gone: ${d.reason}`),
       );
+      // 宿主页面自己 window.close()：当作停了
+      win.on("closed", () => gone("host window closed"));
       win.webContents.on("did-fail-load", (_e, code, desc) =>
         gone(`load failed: ${code} ${desc}`),
       );
@@ -114,7 +146,9 @@ export function pluginHosts(
           timeout,
         ]).then(
           (got) => {
-            if (got === "timeout") gone("not responding");
+            // 连着两次不回才算卡死：一次可能只是正在做一段长计算（比如解析大歌词）
+            misses = got === "timeout" ? misses + 1 : 0;
+            if (misses >= 2) gone("not responding");
           },
           () => {
             // 页面正在换（刚停掉）时执行失败：不算卡死

@@ -13,6 +13,7 @@ import type { GitRunner } from "../../plugins/git.ts";
 import {
   type InstalledRecord,
   loadManifest,
+  readKept,
   readRecords,
 } from "../../plugins/installed.ts";
 import type { JsonFile } from "../../store/json-file.ts";
@@ -33,8 +34,11 @@ export interface PluginServiceDeps {
   hosts: PluginHosts;
   events: EventHub;
   state: PluginState;
-  /** 插件停了时把它的桌面卡片关掉（modules/plugins/desktop.ts） */
-  desktop?: { closePlugin(id: string): void };
+  /**
+   * 插件停了、卸载了之后要收的东西：它的推送流、桌面卡片（stopped），
+   * 它来源下浏览器自己存的东西（removed，localStorage、IndexedDB）。由入口接进来，service 不碰 Electron
+   */
+  lifecycle?: { stopped(id: string): void; removed(id: string): void };
   log?: (line: string) => void;
 }
 
@@ -68,6 +72,8 @@ export class PluginService {
   private readonly d: PluginServiceDeps;
   private readonly loaded = new Map<string, Loaded>();
   private readonly staged = new Map<string, Staged>();
+  /** 卸载时留下了数据的插件，当时是从哪装的：别的来源装上同名插件时，这份数据不交给它 */
+  private kept = new Map<string, string>();
 
   constructor(deps: PluginServiceDeps) {
     this.d = deps;
@@ -80,7 +86,9 @@ export class PluginService {
   /** 启动时：清掉上次没装完的，读记录，把开着的插件都起起来 */
   startAll(): void {
     fs.rmSync(this.stagingDir, { recursive: true, force: true });
-    for (const record of readRecords(this.d.records.read())) {
+    const raw = this.d.records.read();
+    this.kept = readKept(raw);
+    for (const record of readRecords(raw)) {
       this.loaded.set(record.id, this.load(record));
     }
     for (const id of this.loaded.keys()) this.boot(id);
@@ -94,6 +102,8 @@ export class PluginService {
   list(): { plugins: unknown[] } {
     return {
       plugins: [...this.loaded.values()].map((p) => ({
+        // 清单坏了的插件也要列出来（只有 id 可信），主人才能看到出错原因、把它卸掉
+        id: p.record.id,
         manifest: p.raw,
         source: p.record.source,
         ...(p.record.ref ? { ref: p.record.ref } : {}),
@@ -197,6 +207,20 @@ export class PluginService {
     this.staged.delete(token);
     const id = s.manifest.id;
     const old = this.loaded.get(id);
+    // 检查之后、点头之前，可能已经从别处装了同名插件（两个确认页同时开着）：再核对一次来源
+    if (old && old.record.source !== s.source) {
+      fs.rmSync(s.dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginExists, { id });
+    }
+    // 卸载时留着的数据属于别的来源：不交给这个新装的
+    const keptFrom = this.kept.get(id);
+    if (keptFrom !== undefined) {
+      this.kept.delete(id);
+      if (keptFrom !== s.source) {
+        this.d.state.forgetAll(id);
+        this.d.lifecycle?.removed(id);
+      }
+    }
     if (old) this.stopPlugin(id);
     const dest = path.join(this.d.root, id);
     const trash = path.join(this.stagingDir, `${id}-old-${Date.now()}`);
@@ -238,12 +262,16 @@ export class PluginService {
 
   /** 卸载：停掉、删代码；keepData 为 false 时连设置和数据一起删（product.md 待定第 14 条，Claude 倾向默认删） */
   remove(id: string, keepData: boolean): unknown {
-    this.require(id);
+    const removed = this.require(id);
     this.stopPlugin(id);
     this.loaded.delete(id);
     fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
     this.d.state.forgetViews(id);
-    if (!keepData) this.d.state.forgetAll(id);
+    if (keepData) this.kept.set(id, removed.record.source);
+    if (!keepData) {
+      this.d.state.forgetAll(id);
+      this.d.lifecycle?.removed(id);
+    }
     this.saveRecords();
     this.changed();
     return this.list();
@@ -281,7 +309,7 @@ export class PluginService {
   /** 停掉沙箱进程，关掉它的桌面卡片 */
   private stopPlugin(id: string): void {
     this.d.hosts.stop(id);
-    this.d.desktop?.closePlugin(id);
+    this.d.lifecycle?.stopped(id);
   }
 
   private require(id: string): Loaded {
@@ -344,6 +372,7 @@ export class PluginService {
   private saveRecords(): void {
     this.d.records.write({
       plugins: [...this.loaded.values()].map((p) => p.record),
+      kept: [...this.kept].map(([id, source]) => ({ id, source })),
     });
   }
 

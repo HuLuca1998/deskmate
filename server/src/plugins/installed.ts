@@ -5,6 +5,7 @@ import {
   type ManifestResult,
   readManifest,
 } from "../contract/plugins/manifest.ts";
+import { readRef, readSource } from "../contract/plugins/source.ts";
 
 /**
  * 装在磁盘上的插件：用户数据目录下 plugins/<id>/ 是一份 git 检出，
@@ -36,12 +37,12 @@ export function readRecords(raw: unknown): InstalledRecord[] {
     const ok =
       typeof r.id === "string" &&
       /^[a-z][a-z0-9-]{1,31}$/.test(r.id) &&
-      typeof r.source === "string" &&
-      r.source.length > 0 &&
+      // 存盘读回来也当外来数据：地址和 tag 照装的时候一样查
+      readSource(r.source) === r.source &&
       typeof r.commit === "string" &&
       /^[0-9a-f]{40}$/.test(r.commit) &&
       typeof r.enabled === "boolean" &&
-      (r.ref === undefined || typeof r.ref === "string");
+      (r.ref === undefined || readRef(r.ref) === r.ref);
     if (!ok || out.some((x) => x.id === r.id)) continue;
     out.push({
       id: r.id as string,
@@ -54,6 +55,28 @@ export function readRecords(raw: unknown): InstalledRecord[] {
   return out;
 }
 
+/** 卸载时留下了数据的插件和它当时的来源（plugins-v1.json 的 kept） */
+export function readKept(raw: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  const list = record(raw)?.kept;
+  if (!Array.isArray(list)) return out;
+  for (const item of list) {
+    const r = record(item);
+    if (
+      r &&
+      typeof r.id === "string" &&
+      /^[a-z][a-z0-9-]{1,31}$/.test(r.id) &&
+      typeof r.source === "string"
+    ) {
+      out.set(r.id, r.source);
+    }
+  }
+  return out;
+}
+
+/** 清单最多多大：正常几 KB；几十 MB 的清单会卡住主进程，原样还要跟着推送出去 */
+export const MANIFEST_MAX_BYTES = 64 * 1024;
+
 /** 读一个检出目录里的清单：原样（交给界面再查）和规整后的（自己用）都要 */
 export function loadManifest(dir: string): {
   raw: unknown;
@@ -61,7 +84,12 @@ export function loadManifest(dir: string): {
 } {
   let raw: unknown = null;
   try {
-    raw = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), "utf8"));
+    const file = path.join(dir, MANIFEST_FILE);
+    // lstat：清单本身是符号链接（指到外面）也不读
+    const st = fs.lstatSync(file);
+    if (st.isFile() && st.size <= MANIFEST_MAX_BYTES) {
+      raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    }
   } catch {
     // 没有清单或不是 JSON：交给 readManifest 判成不合格
   }

@@ -108,3 +108,27 @@ test("组件内容推送：组件 id 的格式、有 shape、不太大；null �
     undefined,
   );
 });
+
+test("清单坏了但标着出错的插件：用只有 id 的空清单列出来，好让主人卸掉；没标出错的照样丢掉", () => {
+  const broken = {
+    id: "lyrics",
+    manifest: { nope: 1 },
+    source: "/x",
+    commit,
+    enabled: true,
+    status: "error",
+    error: "bad",
+  };
+  const list = readPluginList({ plugins: [broken] });
+  assert.equal(list.length, 1);
+  assert.equal(list[0]?.manifest.name, "lyrics");
+  assert.deepEqual(list[0]?.manifest.menu, []);
+  assert.deepEqual(
+    readPluginList({ plugins: [{ ...broken, status: "running" }] }),
+    [],
+  );
+  assert.deepEqual(
+    readPluginList({ plugins: [{ ...broken, id: "Bad Id" }] }),
+    [],
+  );
+});

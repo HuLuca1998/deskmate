@@ -169,6 +169,32 @@ function readTheme(raw: unknown): Theme | undefined {
   return { scheme: r.scheme, locale: r.locale, vars };
 }
 
+/**
+ * 主题：模块一加载就开始听，不等 connect() 连上宿主——客户端在 iframe 加载完就发主题，
+ * 等连上再听会落空（界面一侧实测，2026-12-01）。听上以后告诉父页面一声，客户端收到 ready 再发一次。
+ */
+const page = globalThis as unknown as PageGlobals;
+let theme: Theme | undefined;
+const themeFns = new Set<(t: Theme) => void>();
+// 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
+page.addEventListener?.("message", (e) => {
+  if (e.source !== page.parent) return;
+  const t = readTheme(e.data);
+  if (!t) return;
+  theme = t;
+  const root = page.document?.documentElement;
+  if (root) {
+    for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
+    root.dataset.scheme = t.scheme;
+  }
+  for (const fn of themeFns) fn(t);
+});
+if (page.parent && page.parent !== globalThis) {
+  (
+    page.parent as { postMessage(m: unknown, origin: string): void }
+  ).postMessage({ type: "deskmate:ready" }, "*");
+}
+
 export async function connect(): Promise<PluginContext> {
   const g = globalThis as unknown as PageGlobals;
   const info = (await call("getContext")) as {
@@ -193,22 +219,6 @@ export async function connect(): Promise<PluginContext> {
       nowPlaying: NowPlaying | null;
     };
     for (const fn of mediaFns) fn(s.nowPlaying, s.available);
-  });
-
-  let theme: Theme | undefined;
-  const themeFns = new Set<(t: Theme) => void>();
-  // 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
-  g.addEventListener?.("message", (e) => {
-    if (e.source !== g.parent) return;
-    const t = readTheme(e.data);
-    if (!t) return;
-    theme = t;
-    const root = g.document?.documentElement;
-    if (root) {
-      for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
-      root.dataset.scheme = t.scheme;
-    }
-    for (const fn of themeFns) fn(t);
   });
 
   return {

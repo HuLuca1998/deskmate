@@ -33,13 +33,22 @@ const REL_PATH =
 /** 能连的地址：只许 http、https、ws、wss，只写到主机和端口，主机可以带一个 *. 通配 */
 const HOST =
   /^(https?|wss?):\/\/(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/;
+/** 通配只许落在至少两段的域名上：*.music.126.net 可以，*.com 这种等于放开整个顶级域，不行 */
+function hostOk(h: string): boolean {
+  if (!HOST.test(h)) return false;
+  const wild = /^[a-z]+:\/\/\*\.([^:/]+)/.exec(h);
+  return !wild || (wild[1] ?? "").includes(".");
+}
 const ICON = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_ITEMS = 16;
 const MAX_HOSTS = 32;
 /** 组件最多占几格：首页整页是 21 × 13（client/src/panels/home/grid.ts），界面层登记时再按真格子查一遍 */
 const MAX_CELLS = { w: 21, h: 13 };
-/** 桌面卡片的像素范围 */
-const DESKTOP = { minW: 160, maxW: 1200, minH: 80, maxH: 900 };
+/**
+ * 桌面卡片的像素范围：卡片置顶、接收点击，太大就能盖住别的应用吞掉点击（docs/rules/05-electron.md §2，
+ * Fable 审查第 3 条）。640×360 够放两行大字歌词加控件，又挡不住一整块屏幕
+ */
+const DESKTOP = { minW: 160, maxW: 640, minH: 80, maxH: 360 };
 
 export type WidgetPlace = "home" | "island";
 
@@ -219,7 +228,7 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
       errors.push("permissions.hosts");
     else
       r.hosts.forEach((h, i) => {
-        if (typeof h === "string" && HOST.test(h.toLowerCase()))
+        if (typeof h === "string" && hostOk(h.toLowerCase()))
           hosts.push(h.toLowerCase());
         else errors.push(`permissions.hosts.${i}`);
       });

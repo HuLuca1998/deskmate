@@ -36,11 +36,14 @@ import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
 import { Updater } from "./modules/update/updater.ts";
 import {
+  clearPluginStorage,
+  guardPluginPermissions,
   handlePluginProtocol,
   pluginHosts,
   registerPluginScheme,
 } from "./plugins/electron.ts";
 import { systemGit } from "./plugins/git.ts";
+import { closePluginStreams } from "./plugins/plugin-api.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
@@ -269,7 +272,13 @@ async function start(): Promise<void> {
     hosts,
     events,
     state: pluginState,
-    desktop,
+    lifecycle: {
+      stopped: (id) => {
+        closePluginStreams(id);
+        desktop.closePlugin(id);
+      },
+      removed: (id) => void clearPluginStorage(id),
+    },
     log: (line) => console.error(line),
   });
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
@@ -285,6 +294,7 @@ async function start(): Promise<void> {
   );
   media.start();
   handlePluginProtocol(plugins, pluginState, media, desktop);
+  guardPluginPermissions();
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,

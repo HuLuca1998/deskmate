@@ -99,3 +99,20 @@ test("开着的卡片列表：格式不对的丢掉、重复的只留一个", ()
   );
   assert.deepEqual(readDesktopCards(null), []);
 });
+
+test("插件自己开卡片：一分钟最多 3 次；主人开不受限", () => {
+  const s = setup();
+  for (let i = 0; i < 3; i++) {
+    s.cards.show("lyrics", "card", manifest, true);
+    s.cards.hide("lyrics", "card");
+  }
+  assert.equal(
+    codeOf(() => s.cards.show("lyrics", "card", manifest, true)),
+    42901,
+  );
+  assert.deepEqual(
+    s.cards.show("lyrics", "card", manifest),
+    { cards: ["lyrics.card"] },
+    "主人开照样能开",
+  );
+});

@@ -2,7 +2,7 @@
  * 装好的插件、检查过等主人点头的插件：接口回的、推送带的都是这个形状（docs/adr-009-外来插件与热安装.md §4）。
  * 清单照插件仓库里的原样交出去，收的一端自己用 readManifest 再查一遍，不信 server 规整过的。
  */
-import { type PluginManifest, readManifest } from "./manifest.ts";
+import { PLUGIN_ID, type PluginManifest, readManifest } from "./manifest.ts";
 
 /**
  * running：后台代码在跑；idle：没有后台代码，只有页面，也算好的；
@@ -58,11 +58,37 @@ const COMMIT = /^[0-9a-f]{40}$/;
 const text = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined;
 
-/** 一个装好的插件；清单或别的字段不对就整个丢掉 */
+/** 清单坏了的插件在列表里的样子：名字就用 id，什么都不提供 */
+export function placeholderManifest(id: string): PluginManifest {
+  return {
+    id,
+    name: id,
+    description: "",
+    version: "0.0.0",
+    engine: "*",
+    ui: "",
+    permissions: { hosts: [], media: false },
+    menu: [],
+    widgets: [],
+    desktop: [],
+    settings: { fields: [] },
+  };
+}
+
+/** 一个装好的插件；清单或别的字段不对就整个丢掉（清单坏了但标着出错的除外，见下） */
 export function readPluginInfo(raw: unknown): PluginInfo | undefined {
   const r = record(raw);
   if (!r) return undefined;
-  const m = readManifest(r.manifest);
+  let m = readManifest(r.manifest);
+  // 清单坏了（status 是 error）：用一份只有 id 的空清单顶上，界面照样能列出来、卸载
+  if (
+    !m.ok &&
+    r.status === "error" &&
+    typeof r.id === "string" &&
+    PLUGIN_ID.test(r.id)
+  ) {
+    m = { ok: true, manifest: placeholderManifest(r.id) };
+  }
   const source = text(r.source, 500);
   const commit =
     typeof r.commit === "string" && COMMIT.test(r.commit)

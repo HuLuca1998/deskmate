@@ -289,3 +289,20 @@ test("设置值：读回来缺的补默认、坏的退默认；改的时候坏�
   });
   assert.deepEqual(patchSettingsValues(fields, cur, [1]), { badKey: "" });
 });
+
+test("清单：通配只许落在至少两段的域名上；桌面卡片不能大到挡住屏幕", () => {
+  const withHosts = (hosts: unknown) => ({ ...good, permissions: { hosts } });
+  assert.deepEqual(errorsOf(withHosts(["https://*.com"])), [
+    "permissions.hosts.0",
+  ]);
+  assert.deepEqual(errorsOf(withHosts(["https://*.music.126.net"])), []);
+  const card = (width: number, height: number) => ({
+    ...good,
+    contributes: {
+      desktop: [{ id: "c", title: "c", page: "c.html", width, height }],
+    },
+  });
+  assert.deepEqual(errorsOf(card(640, 360)), []);
+  assert.deepEqual(errorsOf(card(641, 200)), ["contributes.desktop.0"]);
+  assert.deepEqual(errorsOf(card(400, 361)), ["contributes.desktop.0"]);
+});
