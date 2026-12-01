@@ -1,7 +1,7 @@
 # Deskmate 唯一的命令入口（adr-007）。make help 列出全部。
 # server/ 和 client/ 各有自己的 package.json 和依赖；这里只是把两边串起来。
 
-.PHONY: help install check lint format typecheck test verify build start app cli
+.PHONY: help install check lint format typecheck test verify icons build start app cli
 
 help: ## 列出全部命令
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -31,7 +31,14 @@ test: ## node:test 跑两个包的测试
 
 verify: check lint typecheck test ## 一键验证：提交前跑，全绿才提交
 
-build: ## 编译：界面到 build/client，主进程和 preload 到 build/server
+# 图标在构建时现画（scripts/icons.swift，docs/rules/11-assets.md §7）：源文件没变就跳过
+ICON_SRC := $(wildcard server/assets/icons/*.svg) scripts/icons.swift
+build/icons/Deskmate.icns: $(ICON_SRC)
+	swift scripts/icons.swift server/assets/icons build/icons
+
+icons: build/icons/Deskmate.icns ## 画 Dock 图标和菜单栏图标到 build/icons（只在 macOS 上）
+
+build: icons ## 编译：界面到 build/client，主进程和 preload 到 build/server，图标到 build/icons
 	npm --prefix client run build
 	npm --prefix server run build
 

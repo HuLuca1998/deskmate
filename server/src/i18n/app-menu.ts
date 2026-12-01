@@ -1,6 +1,7 @@
 import type { Language } from "../contract/settings.ts";
 
 type MenuKey =
+  | "open"
   | "about"
   | "settings"
   | "hide"
@@ -11,7 +12,7 @@ type MenuKey =
   | "window";
 
 /**
- * macOS 顶上的应用菜单是主进程画的（不在界面里），它的文字放这里，中英两份
+ * macOS 顶上的应用菜单和菜单栏图标的小菜单是主进程画的（不在界面里），它们的文字放这里，中英两份
  * （docs/rules/14-i18n.md：server 里只有这一处写给人看的文字，别处一律交键）。
  */
 export const APP_MENU_LABELS: Record<
@@ -22,6 +23,7 @@ export const APP_MENU_LABELS: Record<
   "en-US": Record<MenuKey, string>;
 } = {
   "zh-CN": {
+    open: "打开 Deskmate",
     about: "关于 Deskmate",
     settings: "设置…",
     hide: "隐藏 Deskmate",
@@ -32,6 +34,7 @@ export const APP_MENU_LABELS: Record<
     window: "窗口",
   },
   "en-US": {
+    open: "Open Deskmate",
     about: "About Deskmate",
     settings: "Settings…",
     hide: "Hide Deskmate",

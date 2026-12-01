@@ -15,7 +15,7 @@ Deskmate 由多个 AI 协作开发，这里是全部规范。**别开工前通�
 | 08 | [08-motion.md](08-motion.md) | 只动 transform/opacity、量帧也量等待、时长曲线、什么时候播、拖放每一步 | 写任何动画前 |
 | 09 | [09-testing.md](09-testing.md) | 三层测试、每个测试跑两轮、截图只存窗口画面 | 写测试、交给用户前 |
 | 10 | [10-docs.md](10-docs.md) | 三个事实源、product.md 与 ADR、文档不符当次改、AGENTS/CLAUDE 的写法 | 写文档、发现文档不符时 |
-| 11 | [11-assets.md](11-assets.md) | 吉祥物是骨架 + 动作 + 皮肤、皮肤的约定、各处尺寸、app 图标与菜单栏图标、界面图标网格、导出 | 改宠物、加皮肤、改图标前；步骤见 skill `design-pet` |
+| 11 | [11-assets.md](11-assets.md) | 吉祥物是骨架 + 动作 + 皮肤、皮肤的约定、各处尺寸、Dock 图标与菜单栏图标（两种形式）、界面图标网格、生成 | 改宠物、加皮肤、改图标前；步骤见 skill `design-pet` |
 | 12 | [12-ai-tools.md](12-ai-tools.md) | skill 放 `.agents/skills` 软链给 Claude、钩子一份两家登记、命令放行清单两边同一批 | 建 skill、加钩子、改 `.claude/` `.codex/` 前 |
 | 15 | [15-api.md](15-api.md) | 本机 HTTP + SSE 推送、路径 `/api/v1/<模块>/<动词><实体>`、信封 `{code,msg,params,data,traceId}`、一张错误码表、server 三层、界面一个请求出口、命令行 | 加接口、改回复、加推送事件、写命令行前 |
 

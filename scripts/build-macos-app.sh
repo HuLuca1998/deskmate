@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 用途：把 server/ 和 client/ 打成 macOS 的 Deskmate.app（见 docs/adr-006-版本与更新.md §4、adr-007）。
-#       复制 server 依赖里的 Electron.app 改名，把编好的 build/server、build/client、一份只含运行所需字段的
+#       复制 server 依赖里的 Electron.app 改名、换上 Deskmate 的图标，把编好的 build/server、build/client、图标、一份只含运行所需字段的
 #       package.json 和 build-info.json（发布仓库）放进 Contents/Resources/app，改 Info.plist，ad-hoc 签名。
 #       主进程只用 Electron 和 Node 自带的模块，页面的依赖已打进 Vite 的包，所以不需要 node_modules。
 # 用法：scripts/build-macos-app.sh
@@ -32,6 +32,10 @@ mkdir -p "$RES/app"
 # 测试文件也被 tsc 编了进去，装进 .app 没用，去掉
 rsync -a --exclude '*.test.js' "$ROOT/build/server/" "$RES/app/server/"
 rsync -a "$ROOT/build/client/" "$RES/app/client/"
+# 图标（make build 时 scripts/icons.swift 画的）：Dock 图标换掉 Electron 的（Info.plist 认 electron.icns 这个名字），
+# 菜单栏模板图和 PNG 放在 server/ 旁边，主进程按相对位置找（server/src/windows/menubar.ts）
+cp "$ROOT/build/icons/Deskmate.icns" "$RES/electron.icns"
+rsync -a --exclude 'Deskmate.iconset' --exclude 'Deskmate.icns' "$ROOT/build/icons/" "$RES/app/icons/"
 
 VERSION="$VERSION" REPO="$REPO" OUTDIR="$RES/app" node -e '
 const fs = require("node:fs");
