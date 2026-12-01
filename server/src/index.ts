@@ -18,6 +18,7 @@ import { menuLabels } from "./i18n/app-menu.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
+import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
@@ -38,6 +39,7 @@ import {
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { libraryWindow } from "./windows/library-window.ts";
 import { iconFile, installMenubar } from "./windows/menubar.ts";
+import { createOverlayWindow } from "./windows/overlay-window.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 import { clientOps, createStageWindow } from "./windows/stage-window.ts";
 
@@ -52,6 +54,7 @@ import { clientOps, createStageWindow } from "./windows/stage-window.ts";
  *                   不读不写主人的存盘，用一个临时的用户数据目录。
  *   --only=motion   和 --shots 一起用：只量客户端缩回岛、再长出来（三轮）。
  *   --only=edit     和 --shots 一起用：用真的鼠标事件走一遍首页编辑（拖动、弹回、拿掉）。
+ *   --only=drop     和 --shots 一起用：从组件库拖到首页、灵动岛，以及岛放不下时被拒。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
@@ -74,6 +77,8 @@ let islandWin: BrowserWindow | undefined;
 let stageWin: BrowserWindow | undefined;
 let motion: ClientMotion | undefined;
 let library: ReturnType<typeof libraryWindow> | undefined;
+let dragWin: BrowserWindow | undefined;
+let drag: DragService | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let runtimeFile: string | undefined;
@@ -102,6 +107,8 @@ function shutdown(): void {
   if (islandWin && !islandWin.isDestroyed()) islandWin.destroy();
   if (stageWin && !stageWin.isDestroyed()) stageWin.destroy();
   library?.get()?.destroy();
+  drag?.stop();
+  if (dragWin && !dragWin.isDestroyed()) dragWin.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
@@ -148,7 +155,11 @@ async function start(): Promise<void> {
       if (!quitting) ui.setEditing(false);
     },
   });
-  ui.onEditing = (editing) => (editing ? library?.open() : library?.close());
+  ui.onEditing = (editing) => {
+    island.setEditing(editing);
+    if (editing) library?.open();
+    else library?.close();
+  };
   pinned = pinWindows(() => windowBackground(settings.get()));
   const pins = new PinService(events, pinned);
   const islandSetup = createIslandWindow(
@@ -196,6 +207,22 @@ async function start(): Promise<void> {
       if (win && !win.isDestroyed()) win.setBackgroundColor(color);
     }
   };
+  // 从组件库拖组件：影子画在整屏、永远穿透的影子层上（排在岛上面一级，拖到岛上时影子盖在岛上）
+  const dragLayer = createOverlayWindow("drag", 4);
+  dragWin = dragLayer.win;
+  drag = new DragService(events, {
+    layer: dragLayer.ops,
+    islandPanel: () => {
+      if (!islandWin || islandWin.isDestroyed()) return undefined;
+      const win = islandWin.getBounds();
+      const { panel } = island.getLayout();
+      return { ...panel, x: win.x + panel.x, y: win.y + panel.y };
+    },
+    clientBounds: () =>
+      client && !client.isDestroyed() && client.isVisible()
+        ? client.getBounds()
+        : undefined,
+  });
   const router = mountAll({
     app: new AppService(() => ({
       owner: os.userInfo().username,
@@ -209,6 +236,7 @@ async function start(): Promise<void> {
     placements,
     island,
     motion,
+    drag,
     update: updater,
   });
 
@@ -294,6 +322,7 @@ async function start(): Promise<void> {
         islandWin,
         motion,
         placements,
+        islandLayout: () => island.getLayout(),
         only: argValue("only"),
       },
       path.resolve(shotsDir),

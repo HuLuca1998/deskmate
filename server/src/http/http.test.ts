@@ -10,6 +10,7 @@ import { ROUTES } from "../contract/api/routes.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
+import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
@@ -80,6 +81,11 @@ const router = mountAll({
   pins,
   placements: new PlacementService(new JsonFile(undefined, "p.json"), events),
   island,
+  drag: new DragService(events, {
+    layer: { show: () => {}, hide: () => {} },
+    islandPanel: () => undefined,
+    clientBounds: () => undefined,
+  }),
   motion: new ClientMotion(
     events,
     {

@@ -4,6 +4,8 @@ import { mountDiag } from "../modules/diag/router.ts";
 import type { DiagService } from "../modules/diag/service.ts";
 import { mountDock } from "../modules/dock/router.ts";
 import type { DockService } from "../modules/dock/service.ts";
+import { mountDrag } from "../modules/drag/router.ts";
+import type { DragService } from "../modules/drag/service.ts";
 import { mountIsland } from "../modules/island/router.ts";
 import type { IslandService } from "../modules/island/service.ts";
 import { mountPins } from "../modules/pins/router.ts";
@@ -34,6 +36,7 @@ export interface Services {
   placements: PlacementService;
   island: IslandService;
   motion: ClientMotion;
+  drag: DragService;
   update: Updater;
 }
 
@@ -48,6 +51,7 @@ export function mountAll(services: Services): Router {
   mountPlacements(router, services.placements);
   mountIsland(router, services.island);
   mountStage(router, services.motion);
+  mountDrag(router, services.drag);
   mountUpdate(router, services.update);
   return router;
 }

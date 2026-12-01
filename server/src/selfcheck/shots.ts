@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { BrowserWindow } from "electron";
+import type { IslandLayout } from "../contract/island.ts";
 import type { MenuMode } from "../contract/settings.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
+import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 
 /**
@@ -38,6 +40,7 @@ export async function runShots(
     islandWin: BrowserWindow | undefined;
     motion: ClientMotion | undefined;
     placements: PlacementService;
+    islandLayout?(): IslandLayout;
     /** 只跑其中一段：motion、edit */
     only?: string;
   },
@@ -70,6 +73,27 @@ export async function runShots(
     hub.patch(DARK);
     await wait(800);
     await runEditCheck(win, { ui, placements: services.placements }, dir);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=drop：进编辑后，从组件库拖到首页、灵动岛（真的鼠标事件）
+  if (services.only === "drop" && services.islandLayout) {
+    hub.patch(DARK);
+    await wait(800);
+    ui.setEditing(true);
+    await wait(1500);
+    await runDropCheck(
+      win,
+      {
+        placements: services.placements,
+        islandWin: services.islandWin,
+        islandLayout: services.islandLayout,
+      },
+      dir,
+    );
+    ui.setEditing(false);
+    await wait(500);
     console.log("SHOTS_DONE");
     return;
   }

@@ -35,6 +35,8 @@ export class IslandService {
   };
   private last = "";
   private current: IslandLayout | undefined;
+  /** 编辑时岛一直展开、一直接收点击（减号要能点、拖到岛上要能放；product.md 第 49 条） */
+  private editing = false;
 
   constructor(events: EventHub, deps: IslandService["deps"]) {
     this.events = events;
@@ -62,7 +64,14 @@ export class IslandService {
   }
 
   reportHover(inside: boolean): void {
+    if (this.editing) return;
     this.deps.window.setInteractive(inside);
+  }
+
+  setEditing(editing: boolean): void {
+    this.editing = editing;
+    // 退出编辑时先回到穿透；鼠标要是还在岛上，下一次移动页面会再报进来
+    this.deps.window.setInteractive(editing);
   }
 
   openClient(): void {

@@ -36,6 +36,8 @@ export const ROUTES = {
   islandOpenClient: route("POST", "/api/v1/island/openClient"),
   islandToggleClient: route("POST", "/api/v1/island/toggleClient"),
   stageReportStep: route("POST", "/api/v1/stage/reportStep"),
+  dragReport: route("POST", "/api/v1/drag/reportDrag"),
+  dragReportScale: route("POST", "/api/v1/drag/reportScale"),
   eventsStream: route("GET", "/api/v1/events/stream"),
 } as const satisfies Record<string, RouteDef>;
 

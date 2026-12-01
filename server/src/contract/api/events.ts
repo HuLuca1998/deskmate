@@ -15,6 +15,7 @@ export const EVENT_TYPES = [
   "stage.open",
   "stage.close",
   "stage.clear",
+  "drag.changed",
   "reset",
   "ping",
 ] as const;
