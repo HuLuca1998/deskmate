@@ -78,12 +78,14 @@ export function switchMenu(
     finish();
     return;
   }
-  const start = performance.now();
+  const action = performance.now();
+  let start = action;
   const width0 = from === "hidden" ? 1 : panel.api.width;
   const width1 = to === "hidden" ? 1 : target;
-  const meter = new FrameMeter(`menu-${from}-${to}`, start);
+  const meter = new FrameMeter(`menu-${from}-${to}`, action);
   // 插件页面先钉住宽度（菜单变窄时内容面板会变宽 width0 - width1），到位后放开（lib/layout-motion.ts）
-  layoutMotion.start(width0 - width1);
+  const grow = width0 - width1;
+  layoutMotion.start(grow);
   const tick = (now: number) => {
     meter.tick(now);
     const t = Math.min((now - start) / DURATION, 1);
@@ -103,5 +105,16 @@ export function switchMenu(
     requestAnimationFrame(() => layoutMotion.end());
     reportFrames(meter.finish());
   };
+  // 插件页面要变宽时，钉宽那一下它会重排一次（正在逐帧画的页面那一帧约 25～28ms，审查实测）：
+  // 等这一帧画完再开始换档，让它落在动画之前。代价是动作到动画开始多等一帧（FRAMES 的 waitMs 里看得到）
+  if (grow > 0 && layoutMotion.listening()) {
+    requestAnimationFrame(() =>
+      requestAnimationFrame((now) => {
+        start = now;
+        tick(now);
+      }),
+    );
+    return;
+  }
   requestAnimationFrame(tick);
 }

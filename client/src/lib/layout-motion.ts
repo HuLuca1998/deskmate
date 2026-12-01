@@ -16,6 +16,10 @@ export const layoutMotion = {
   end(): void {
     for (const listen of listeners) listen({ moving: false });
   },
+  /** 有没有人在听（版面里开着插件页面） */
+  listening(): boolean {
+    return listeners.size > 0;
+  },
   subscribe(listen: (motion: LayoutMotion) => void): () => void {
     listeners.add(listen);
     return () => listeners.delete(listen);
