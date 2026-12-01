@@ -4,6 +4,7 @@ import type { BrowserWindow } from "electron";
 import type { MenuMode } from "../contract/settings.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
+import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 
 /**
@@ -33,6 +34,9 @@ export async function runShots(
     pins: PinService;
     pinned: { get(panel: string): BrowserWindow | undefined };
     islandWin: BrowserWindow | undefined;
+    motion: ClientMotion | undefined;
+    /** 只跑其中一段：motion */
+    only?: string;
   },
   dir: string,
 ): Promise<void> {
@@ -57,6 +61,23 @@ export async function runShots(
     fs.writeFileSync(file, image.toPNG());
     console.log(`SHOT ${file}`);
   };
+
+  // --only=motion：只量客户端缩回岛、再长出来，连做三轮（调动画时用，几秒就跑完）
+  if (services.only === "motion" && services.motion) {
+    hub.patch(DARK);
+    await wait(800);
+    for (let round = 0; round < 3; round++) {
+      await services.motion.close();
+      await wait(1100);
+      services.motion.open();
+      await wait(1300);
+    }
+    console.log(
+      `MOTION after 3 rounds: ${services.motion.current}, client visible=${win.isVisible()}`,
+    );
+    console.log("SHOTS_DONE");
+    return;
+  }
 
   for (const [palette, mode] of LOOKS) {
     const theme = `${palette}-${mode}`;
@@ -167,6 +188,23 @@ export async function runShots(
       },
     });
     await wait(500);
+  }
+
+  // 客户端缩回岛、再从岛上长出来：页面打出 client-close / client-open 的帧耗时
+  const motion = services.motion;
+  if (motion) {
+    hub.patch(DARK);
+    await wait(600);
+    await motion.close();
+    await wait(1200);
+    console.log(
+      `MOTION after close: ${motion.current}, client visible=${win.isVisible()}`,
+    );
+    motion.open();
+    await wait(1200);
+    console.log(
+      `MOTION after open: ${motion.current}, client visible=${win.isVisible()}`,
+    );
   }
 
   hub.patch(DARK);

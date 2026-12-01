@@ -21,6 +21,7 @@ import { DockService } from "./modules/dock/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { SettingsService } from "./modules/settings/service.ts";
+import { ClientMotion } from "./modules/stage/service.ts";
 import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
@@ -35,6 +36,7 @@ import {
 } from "./windows/client-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { pinWindows } from "./windows/pin-window.ts";
+import { clientOps, createStageWindow } from "./windows/stage-window.ts";
 
 /**
  * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口；菜单栏形态、内核与插件都还没有。
@@ -45,6 +47,7 @@ import { pinWindows } from "./windows/pin-window.ts";
  * 运行参数：
  *   --shots=<目录>  自查：换主题、菜单三档、设置、窄宽两种尺寸，各存一张窗口画面后退出。
  *                   不读不写主人的存盘，用一个临时的用户数据目录。
+ *   --only=motion   和 --shots 一起用：只量客户端缩回岛、再长出来（三轮）。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
@@ -64,6 +67,8 @@ if (shotsDir) {
 
 let client: BrowserWindow | undefined;
 let islandWin: BrowserWindow | undefined;
+let stageWin: BrowserWindow | undefined;
+let motion: ClientMotion | undefined;
 let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let runtimeFile: string | undefined;
@@ -86,7 +91,9 @@ function shutdown(): void {
   stopServer?.();
   removeRuntime(runtimeFile);
   for (const win of pinned?.all() ?? []) win.destroy();
+  motion?.stop();
   if (islandWin && !islandWin.isDestroyed()) islandWin.destroy();
+  if (stageWin && !stageWin.isDestroyed()) stageWin.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
@@ -97,12 +104,9 @@ let syncBackgrounds = (): void => {};
 /** 灵动岛的设置变了：重新摆 */
 let syncIsland = (): void => {};
 
-/** 打开客户端：藏着就叫出来 */
+/** 打开客户端：藏着就从岛上长出来（ClientMotion） */
 function showClient(): void {
-  if (!client || client.isDestroyed()) return;
-  if (client.isMinimized()) client.restore();
-  client.show();
-  client.focus();
+  motion?.open();
 }
 
 async function start(): Promise<void> {
@@ -133,12 +137,33 @@ async function start(): Promise<void> {
   islandWin.on("closed", () => {
     islandWin = undefined;
   });
+  const stageSetup = createStageWindow();
+  stageWin = stageSetup.win;
   const island = new IslandService(events, {
     screen: primaryScreen,
     settings: () => settings.get().island,
     window: islandSetup.control,
-    openClient: () => showClient(),
+    openClient: () => motion?.open(),
+    toggleClient: () => motion?.toggle(),
   });
+  // 客户端的开和关：岛长成客户端、客户端缩回岛（舞台上画，contract/stage.ts）
+  motion = new ClientMotion(
+    events,
+    {
+      client: clientOps(() => client),
+      stage: stageSetup.ops,
+      island: () => {
+        const win =
+          islandWin && !islandWin.isDestroyed()
+            ? islandWin.getBounds()
+            : { x: 0, y: 0 };
+        const { rest } = island.getLayout();
+        return { ...rest, x: win.x + rest.x, y: win.y + rest.y };
+      },
+      log: (line) => console.log(line),
+    },
+    "open",
+  );
   // 屏幕变了（接显示器、改分辨率、菜单栏自动隐藏）：岛重新摆
   screen.on("display-metrics-changed", () => island.sync());
   screen.on("display-added", () => island.sync());
@@ -161,6 +186,7 @@ async function start(): Promise<void> {
     ui,
     pins,
     island,
+    motion,
     update: updater,
   });
 
@@ -210,7 +236,7 @@ async function start(): Promise<void> {
   client.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    client?.hide();
+    void motion?.close();
   });
   client.on("closed", () => {
     client = undefined;
@@ -233,7 +259,7 @@ async function start(): Promise<void> {
   if (shotsDir) {
     await runShots(
       client,
-      { settings, ui, pins, pinned, islandWin },
+      { settings, ui, pins, pinned, islandWin, motion, only: argValue("only") },
       path.resolve(shotsDir),
     );
     shutdown();

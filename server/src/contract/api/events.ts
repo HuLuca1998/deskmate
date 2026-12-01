@@ -10,6 +10,9 @@ export const EVENT_TYPES = [
   "ui.resetDock",
   "pins.changed",
   "island.changed",
+  "stage.open",
+  "stage.close",
+  "stage.clear",
   "reset",
   "ping",
 ] as const;

@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppWindow } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
-import { ISLAND_CELL, type IslandLayout, span } from "../../../../server/src/contract/island.ts";
+import { ISLAND_CELL, type IslandLayout, restRadius, span } from "../../../../server/src/contract/island.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { reportFrames } from "../../api/diag.ts";
-import { getIslandLayout, openClient } from "../../api/island.ts";
+import { getIslandLayout, toggleClient } from "../../api/island.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
@@ -16,7 +16,7 @@ import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { placeItems } from "../../panels/home/grid.ts";
 import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
-import { bottomRadius, IslandHead } from "./island-head.tsx";
+import { IslandHead } from "./island-head.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
 
 /** 叫界面做事的推送（打开设置之类）归客户端窗口管，岛不接 */
@@ -53,7 +53,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const island = settings.island;
   const open = useIslandHover(layout, island.expanded);
   useMeasure(open);
-  const open$ = useAction(openClient);
+  const toggle = useAction(toggleClient);
   const { cols, rows } = layout;
   const items = useMemo(
     () => placeItems(ISLAND_LAYOUT, registry.sizesOf, { cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }),
@@ -61,7 +61,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   );
   const { rest, panel } = layout;
   const h = rest.height;
-  const rb = bottomRadius(h);
+  const rb = restRadius(h);
   const top = h + ISLAND_CELL.gap;
   // 岛上组件的底色按不透明度调淡（product.md 第 24 条）；文字不跟着淡
   const style = {
@@ -101,9 +101,9 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           pointerEvents: open ? "auto" : "none",
           ...fade(60),
         }}
-        title={t("shell:island.openClient")}
-        aria-label={t("shell:island.openClient")}
-        onClick={() => void open$.run()}
+        title={t("shell:island.toggleClient")}
+        aria-label={t("shell:island.toggleClient")}
+        onClick={() => void toggle.run()}
       >
         <AppWindow className="size-4" />
       </button>

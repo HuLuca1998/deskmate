@@ -10,6 +10,8 @@ import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountSettings } from "../modules/settings/router.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
+import { mountStage } from "../modules/stage/router.ts";
+import type { ClientMotion } from "../modules/stage/service.ts";
 import { mountUi } from "../modules/ui/router.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { mountUpdate } from "../modules/update/router.ts";
@@ -28,6 +30,7 @@ export interface Services {
   ui: UiService;
   pins: PinService;
   island: IslandService;
+  motion: ClientMotion;
   update: Updater;
 }
 
@@ -40,6 +43,7 @@ export function mountAll(services: Services): Router {
   mountUi(router, services.ui);
   mountPins(router, services.pins);
   mountIsland(router, services.island);
+  mountStage(router, services.motion);
   mountUpdate(router, services.update);
   return router;
 }

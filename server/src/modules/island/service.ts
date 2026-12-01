@@ -31,6 +31,7 @@ export class IslandService {
     settings(): IslandSettings;
     window: IslandWindow;
     openClient(): void;
+    toggleClient(): void;
   };
   private last = "";
   private current: IslandLayout | undefined;
@@ -66,5 +67,9 @@ export class IslandService {
 
   openClient(): void {
     this.deps.openClient();
+  }
+
+  toggleClient(): void {
+    this.deps.toggleClient();
   }
 }

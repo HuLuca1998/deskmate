@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readMorph } from "../../contract/stage.ts";
+import { EventHub } from "../../http/events-hub.ts";
+import { ClientMotion, STAGE_WATCHDOG_MS } from "./service.ts";
+
+/** 假的客户端和舞台：记下做了什么 */
+function setup(
+  initial: "open" | "closed",
+  where = { x: 100, y: 100, width: 800, height: 600 },
+) {
+  const log: string[] = [];
+  const events = new EventHub();
+  const seen: string[] = [];
+  events.subscribe((e) => seen.push(e.type));
+  let shown = initial === "open";
+  let focused = shown;
+  const motion = new ClientMotion(
+    events,
+    {
+      client: {
+        isShown: () => shown,
+        isFocused: () => focused,
+        bounds: () => where,
+        show: () => {
+          shown = true;
+          focused = true;
+          log.push("show");
+        },
+        hide: () => {
+          shown = false;
+          focused = false;
+          log.push("hide");
+        },
+        focus: () => {
+          focused = true;
+          log.push("focus");
+        },
+        capture: async () => "data:image/jpeg;base64,AAAA",
+      },
+      stage: {
+        bounds: () => ({ x: 0, y: 0, width: 1512, height: 982 }),
+        show: () => log.push("stage.show"),
+        hide: () => log.push("stage.hide"),
+      },
+      island: () => ({ x: 661, y: 0, width: 190, height: 38 }),
+    },
+    initial,
+  );
+  return { motion, log, seen, events, blur: () => (focused = false) };
+}
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+test("开：先上舞台、推 stage.open；舞台报长好了才露出真窗口，过一会儿撤舞台", async () => {
+  const { motion, log, seen } = setup("closed");
+  motion.toggle();
+  assert.equal(motion.current, "opening");
+  assert.deepEqual(log, ["stage.show"]);
+  assert.deepEqual(seen, ["stage.open"]);
+  motion.step("opened");
+  assert.equal(motion.current, "open");
+  assert.deepEqual(log, ["stage.show", "show"]);
+  await tick(80);
+  assert.ok(seen.includes("stage.clear"));
+  motion.step("cleared");
+  assert.equal(log.at(-1), "stage.hide");
+  motion.stop();
+});
+
+test("关：先抓画面、贴到舞台；报准备好了才藏真窗口；缩完收舞台", async () => {
+  const { motion, log, seen } = setup("open");
+  motion.toggle();
+  await tick();
+  assert.equal(motion.current, "closing");
+  assert.deepEqual(log, ["stage.show"]);
+  assert.deepEqual(seen, ["stage.close"]);
+  motion.step("closeReady");
+  assert.deepEqual(log, ["stage.show", "hide"]);
+  motion.step("closed");
+  assert.equal(motion.current, "closed");
+  assert.ok(seen.includes("stage.clear"));
+  motion.step("cleared");
+  assert.equal(log.at(-1), "stage.hide");
+  motion.stop();
+});
+
+test("岛上的按钮：开着但没在最前面，叫到前面而不是关", () => {
+  const { motion, log, blur } = setup("open");
+  blur();
+  motion.toggle();
+  assert.equal(motion.current, "open");
+  assert.deepEqual(log, ["focus"]);
+});
+
+test("不按顺序来的报告不理：没在开的时候报长好了，不露窗口", () => {
+  const { motion, log } = setup("closed");
+  motion.step("opened");
+  motion.step("closeReady");
+  assert.equal(motion.current, "closed");
+  assert.deepEqual(log, []);
+});
+
+test("窗口不在主屏上（舞台画不到）：直接显示，不上舞台", () => {
+  const { motion, log } = setup("closed", {
+    x: 3000,
+    y: 100,
+    width: 800,
+    height: 600,
+  });
+  motion.open();
+  assert.equal(motion.current, "open");
+  assert.deepEqual(log, ["show"]);
+});
+
+test("看门狗：舞台一直没报回来，到时间直接跳到终态、收起舞台", {
+  timeout: STAGE_WATCHDOG_MS + 2000,
+}, async () => {
+  const { motion, log } = setup("closed");
+  motion.open();
+  await tick(STAGE_WATCHDOG_MS + 100);
+  assert.equal(motion.current, "open");
+  assert.deepEqual(log, ["stage.show", "show", "stage.hide"]);
+});
+
+test("形变：坐标换成舞台里的、带上次的画面；过期的、外形不对的页面不收", async () => {
+  const { motion, events } = setup("open");
+  const got: unknown[] = [];
+  events.subscribe((e) => got.push(e.payload));
+  await motion.close();
+  const now = Date.now();
+  const morph = readMorph(got[0], now);
+  assert.ok(morph);
+  assert.deepEqual(morph?.island, { x: 661, y: 0, width: 190, height: 38 });
+  assert.equal(morph?.snapshot, "data:image/jpeg;base64,AAAA");
+  assert.equal(readMorph(got[0], now + 5000), undefined, "过期");
+  assert.equal(
+    readMorph({ ...(got[0] as object), target: { x: 0 } }, now),
+    undefined,
+  );
+  assert.equal(
+    readMorph({ ...(got[0] as object), snapshot: "javascript:alert(1)" }, now)
+      ?.snapshot,
+    null,
+  );
+  motion.stop();
+});

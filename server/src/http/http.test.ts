@@ -13,6 +13,7 @@ import { DockService } from "../modules/dock/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { SettingsService } from "../modules/settings/service.ts";
+import { ClientMotion } from "../modules/stage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
 import { JsonFile } from "../store/json-file.ts";
@@ -54,6 +55,7 @@ const island = new IslandService(events, {
     setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
   },
   openClient: () => islandCalls.push("openClient"),
+  toggleClient: () => islandCalls.push("toggleClient"),
 });
 const pins = new PinService(events, {
   open: (panel, onGone) => opened.set(panel, onGone),
@@ -76,6 +78,27 @@ const router = mountAll({
   ui: new UiService(events),
   pins,
   island,
+  motion: new ClientMotion(
+    events,
+    {
+      client: {
+        isShown: () => false,
+        isFocused: () => false,
+        bounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+        show: () => {},
+        hide: () => {},
+        focus: () => {},
+        capture: async () => null,
+      },
+      stage: {
+        bounds: () => ({ x: 0, y: 0, width: 1512, height: 982 }),
+        show: () => {},
+        hide: () => {},
+      },
+      island: () => ({ x: 0, y: 0, width: 190, height: 38 }),
+    },
+    "closed",
+  ),
   update: new Updater({
     currentVersion: "9.9.9",
     build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },

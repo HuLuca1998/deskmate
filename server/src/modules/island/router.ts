@@ -8,4 +8,5 @@ export function mountIsland(router: Router, service: IslandService): void {
   router.add(ROUTES.islandGetLayout, api.getLayout);
   router.add(ROUTES.islandReportHover, api.reportHover);
   router.add(ROUTES.islandOpenClient, api.openClient);
+  router.add(ROUTES.islandToggleClient, api.toggleClient);
 }

@@ -16,3 +16,8 @@ export async function reportHover(inside: boolean): Promise<void> {
 export async function openClient(): Promise<void> {
   await request(ROUTES.islandOpenClient);
 }
+
+/** 岛上的按钮：客户端藏着就打开，在最前面就收回岛上 */
+export async function toggleClient(): Promise<void> {
+  await request(ROUTES.islandToggleClient);
+}

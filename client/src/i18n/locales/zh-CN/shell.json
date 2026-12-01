@@ -26,6 +26,6 @@
     "missing": "这个面板现在打不开。"
   },
   "island": {
-    "openClient": "打开客户端"
+    "toggleClient": "打开或收起客户端"
   }
 }

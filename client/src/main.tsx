@@ -7,6 +7,7 @@ import { getSettings } from "./api/settings.ts";
 import { App } from "./app.tsx";
 import { IslandApp } from "./components/island/island-app.tsx";
 import { PinApp } from "./components/pin/pin-app.tsx";
+import { StageApp } from "./components/stage/stage-app.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import "dockview-react/dist/styles/dockview.css";
@@ -18,23 +19,31 @@ const queryClient = new QueryClient({
 });
 
 /**
- * 同一份页面装在三种窗口里，按地址分：?view=island 是灵动岛（server/src/windows/island-window.ts），
+ * 同一份页面装在四种窗口里，按地址分：?view=island 是灵动岛（server/src/windows/island-window.ts），
+ * ?view=stage 是开关客户端时的形变舞台（stage-window.ts），
  * ?pin=<面板> 是固定在桌面上的小窗口（pin-window.ts），什么都不带是客户端
  */
 const query = new URLSearchParams(location.search);
-const island = query.get("view") === "island";
+const view = query.get("view");
+const island = view === "island";
+const stage = view === "stage";
 const pinned = readPanelId(query.get("pin") ?? undefined);
-if (island) document.documentElement.dataset.view = "island";
+if (island || stage) document.documentElement.dataset.view = view ?? "";
 
 /** 先从本机服务拿到设置和上次的版面，再画；版面没拿到就用默认的 */
 async function boot(): Promise<void> {
-  const [settings, dock] = await Promise.all([getSettings(), pinned || island ? null : getLayout().catch(() => null)]);
+  const [settings, dock] = await Promise.all([
+    getSettings(),
+    pinned || island || stage ? null : getLayout().catch(() => null),
+  ]);
   const root = document.getElementById("root");
   if (!root) return;
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        {island ? (
+        {stage ? (
+          <StageApp initial={settings} />
+        ) : island ? (
           <IslandApp initial={settings} />
         ) : pinned ? (
           <PinApp panel={pinned} initial={settings} />

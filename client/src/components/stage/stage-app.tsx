@@ -1,0 +1,193 @@
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import type { Settings } from "../../../../server/src/contract/settings.ts";
+import { type Morph, readMorph } from "../../../../server/src/contract/stage.ts";
+import { reportFrames } from "../../api/diag.ts";
+import { reportStep } from "../../api/stage.ts";
+import { useEvents } from "../../hooks/use-events.ts";
+import { useLook } from "../../hooks/use-look.ts";
+import { useSettings } from "../../hooks/use-settings.ts";
+import { FrameMeter } from "../../lib/frames.ts";
+import { reducedMotion } from "../../lib/reduced-motion.ts";
+
+/**
+ * 舞台（server/src/windows/stage-window.ts）：岛长成客户端、客户端缩回岛（product.md 第 21、63 条）。
+ * 只动 transform 和 opacity（docs/rules/08-motion.md §1）：底块摆在窗口的最终位置，
+ * 用「缩成岛」的 transform 起步再放开。
+ * 做法和数值照测试客户端（tmp/spike/test-client 的 stage.ts），用户看过、满意的是这一版动效。
+ */
+
+const OPEN_MS = 480;
+const CLOSE_MS = 340;
+/** 打开：真实弹簧采样出来的曲线，略冲过一点再回来 */
+const OPEN_EASING =
+  "linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.053 24.3%, 1.058 27%, 1.045 31.8%, 1.008 42.3%, 0.996 52.8%, 1.001 70%, 1)";
+const CLOSE_EASING = "cubic-bezier(0.32, 0, 0.18, 1)";
+/** 客户端窗口的圆角（macOS 窗口的角，测试客户端里用的值） */
+const WINDOW_RADIUS = 12;
+
+type Job = { kind: "open" | "close"; morph: Morph } | { kind: "clear" };
+
+/** 画完两帧再接着做：刚改的样子已经真的上了屏幕 */
+const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/** 动画期间逐帧记间隔，播完交给主进程打成 FRAMES */
+function measure(label: string, duration: number): void {
+  const start = performance.now();
+  const meter = new FrameMeter(label, start);
+  const loop = (now: number) => {
+    meter.tick(now);
+    if (now - start < duration) requestAnimationFrame(loop);
+    else reportFrames(meter.finish());
+  };
+  requestAnimationFrame(loop);
+}
+
+/** 第一次打开还没有关窗时的画面：画一副同色的骨架（顶部栏、菜单、面板） */
+function Skeleton({ settings }: { settings: Settings }) {
+  const menu = settings.menu.mode === "full" ? settings.menu.width : settings.menu.mode === "icons" ? 52 : 0;
+  return (
+    <div className="flex size-full flex-col [background:var(--app-bg)]">
+      <div className="h-11 shrink-0 bg-background shadow-[inset_0_-1px_0_var(--border)]" />
+      <div className="flex min-h-0 flex-1 gap-px">
+        {menu > 0 ? <div className="h-full bg-sidebar" style={{ width: menu }} /> : null}
+        <div className="h-full flex-1 bg-background [background-image:var(--panel-glow)]" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 舞台摆到窗口的最终位置，返回「缩成岛」时的 transform。
+ * 四个角都用窗口的圆角：缩到岛那么大时角也跟着变小，那时真的岛正好盖在它上面（岛窗口在舞台之上），看不出来。
+ * （测试客户端按缩放比例反推下面两个角，满尺寸时下沿成了一个大碗，2026-12-01 截图看出来的，改掉。）
+ */
+function prepare(stage: HTMLElement, blob: HTMLElement, { island, target }: Morph): string {
+  const sx = island.width / target.width;
+  const sy = island.height / target.height;
+  Object.assign(stage.style, {
+    left: `${target.x}px`,
+    top: `${target.y}px`,
+    width: `${target.width}px`,
+    height: `${target.height}px`,
+  });
+  blob.style.borderRadius = `${WINDOW_RADIUS}px`;
+  return `translate(${island.x - target.x}px, ${island.y - target.y}px) scale(${sx}, ${sy})`;
+}
+
+export function StageApp({ initial }: { initial: Settings }) {
+  const { settings } = useSettings(initial);
+  useLook(settings);
+  const [job, setJob] = useState<Job | undefined>(undefined);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const blobRef = useRef<HTMLDivElement>(null);
+  const fakeRef = useRef<HTMLDivElement>(null);
+
+  useEvents({
+    openSettings() {},
+    closeSettings() {},
+    resetDock() {},
+    stage(type, payload) {
+      if (type === "stage.clear") return setJob({ kind: "clear" });
+      const morph = readMorph(payload, Date.now());
+      if (morph) setJob({ kind: type === "stage.open" ? "open" : "close", morph });
+    },
+  });
+
+  // 内容（画面或骨架）画上去之后再动：layout effect 里 DOM 已经是这一次的了
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const blob = blobRef.current;
+    const fake = fakeRef.current;
+    if (!job || !stage || !blob || !fake) return;
+    for (const el of [stage, fake]) for (const a of el.getAnimations()) a.cancel();
+    if (job.kind === "clear") {
+      stage.hidden = true;
+      afterPaint(() => reportStep("cleared"));
+      return;
+    }
+    const shrunk = prepare(stage, blob, job.morph);
+    const still = reducedMotion();
+    // 画面（上次关窗时的）先解码好再动：边动边解码会卡出一百多毫秒的长帧（自查量到过）
+    const img = fake.querySelector("img");
+    const decoded = img ? img.decode().catch(() => {}) : Promise.resolve();
+    if (job.kind === "open") {
+      stage.style.transform = still ? "none" : shrunk;
+      fake.style.opacity = still ? "1" : "0";
+      stage.hidden = false;
+      if (still) {
+        afterPaint(() => reportStep("opened"));
+        return;
+      }
+      void decoded.then(() =>
+        afterPaint(() => {
+          measure("client-open", OPEN_MS);
+          const grow = stage.animate([{ transform: shrunk }, { transform: "none" }], {
+            duration: OPEN_MS,
+            easing: OPEN_EASING,
+            fill: "forwards",
+          });
+          fake.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 210,
+            delay: 85,
+            easing: "ease-out",
+            fill: "forwards",
+          });
+          grow.finished.then(
+            () => reportStep("opened"),
+            () => {},
+          );
+        }),
+      );
+      return;
+    }
+    // 关：先把真窗口的画面垫在真窗口的位置上、解码好，再让主进程藏起真窗口，连着画面缩回岛
+    stage.style.transform = "none";
+    fake.style.opacity = "1";
+    stage.hidden = false;
+    if (still) {
+      reportStep("closeReady");
+      reportStep("closed");
+      return;
+    }
+    void decoded.then(() =>
+      afterPaint(() => {
+        reportStep("closeReady");
+        // 等真窗口真的藏起来再缩，免得两份画面叠着
+        setTimeout(() => {
+          measure("client-close", CLOSE_MS);
+          const shrink = stage.animate([{ transform: "none" }, { transform: shrunk }], {
+            duration: CLOSE_MS,
+            easing: CLOSE_EASING,
+            fill: "forwards",
+          });
+          fake.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 210,
+            delay: 45,
+            easing: "ease-in",
+            fill: "forwards",
+          });
+          shrink.finished.then(
+            () => reportStep("closed"),
+            () => {},
+          );
+        }, 36);
+      }),
+    );
+  }, [job]);
+
+  const snapshot = job && job.kind !== "clear" ? job.morph.snapshot : null;
+  const style: CSSProperties = { transformOrigin: "0 0" };
+  return (
+    <div ref={stageRef} hidden className="absolute" style={style}>
+      <div ref={blobRef} className="absolute inset-0 overflow-hidden bg-notch">
+        <div ref={fakeRef} className="absolute inset-0">
+          {snapshot ? (
+            <img alt="" src={snapshot} className="size-full object-cover" draggable={false} />
+          ) : (
+            <Skeleton settings={settings} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

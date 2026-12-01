@@ -17,6 +17,8 @@ export interface UiHandlers {
   openSettings(tab?: string): void;
   closeSettings(): void;
   resetDock(): void;
+  /** 舞台页面才接：客户端开、关的形变（contract/stage.ts） */
+  stage?(type: "stage.open" | "stage.close" | "stage.clear", payload: unknown): void;
 }
 
 /** 重连的间隔：1、2、5 秒，之后一直 5 秒 */
@@ -60,6 +62,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (layout) queryClient.setQueryData(qk.island, layout);
           break;
         }
+        case "stage.open":
+        case "stage.close":
+        case "stage.clear":
+          ui.current.stage?.(event.type, event.payload);
+          break;
         case "ui.openSettings":
           ui.current.openSettings(typeof payload?.tab === "string" ? payload.tab : undefined);
           break;

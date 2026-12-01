@@ -19,4 +19,8 @@ export const islandApi = (service: IslandService) => ({
     service.openClient();
     return null;
   }) satisfies Handler,
+  toggleClient: (() => {
+    service.toggleClient();
+    return null;
+  }) satisfies Handler,
 });

@@ -26,6 +26,6 @@
     "missing": "This panel cannot be shown right now."
   },
   "island": {
-    "openClient": "Open the client"
+    "toggleClient": "Open or hide the client"
   }
 }

@@ -71,6 +71,10 @@ export function restSize(
   };
 }
 
+/** 岛下面两个角的圆角：跟着岛的高度。岛页面画它，舞台缩回岛时底块的角也要和它一样 */
+export const restRadius = (height: number) =>
+  Math.min(16, Math.max(8, Math.round(height * 0.42)));
+
 /** n 格连着排有多长 */
 export const span = (n: number) =>
   n * ISLAND_CELL.cell + (n - 1) * ISLAND_CELL.gap;

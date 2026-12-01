@@ -1,11 +1,8 @@
 import type { CSSProperties } from "react";
-import type { IslandLayout } from "../../../../server/src/contract/island.ts";
+import { type IslandLayout, restRadius } from "../../../../server/src/contract/island.ts";
 
 /** 顶上两角往外翻的内凹圆角：和屏幕上沿接起来，像是从刘海里长出来的 */
 const EAR = 8;
-
-/** 下面两个角的圆角：跟着岛的高度 */
-export const bottomRadius = (height: number) => Math.min(16, Math.max(8, Math.round(height * 0.42)));
 
 const OPEN = "transform 0.34s var(--ease-pop)";
 const CLOSE = "transform 0.24s var(--ease-out-soft)";
@@ -18,7 +15,7 @@ const CLOSE = "transform 0.24s var(--ease-out-soft)";
 export function IslandHead({ layout, open }: { layout: IslandLayout; open: boolean }) {
   const { rest, panel } = layout;
   const h = rest.height;
-  const rb = bottomRadius(h);
+  const rb = restRadius(h);
   const shift = rest.x - panel.x;
   const middle = panel.width - rb * 2 + 2;
   const transition = open ? OPEN : CLOSE;
