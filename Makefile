@@ -1,7 +1,7 @@
 # Deskmate 唯一的命令入口（adr-007）。make help 列出全部。
 # server/ 和 client/ 各有自己的 package.json 和依赖；这里只是把两边串起来。
 
-.PHONY: help install check lint format typecheck test verify build start app
+.PHONY: help install check lint format typecheck test verify build start app cli
 
 help: ## 列出全部命令
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ build: ## 编译：界面到 build/client，主进程和 preload 到 build/serve
 
 start: build ## 编好并打开客户端；传参数用 ARGS，比如 make start ARGS=--shots=tmp/shots
 	npm --prefix server run start -- $(ARGS)
+
+cli: ## 命令行调本机正在跑的 app，比如 make cli ARGS="settings get"（要先 make build）
+	@scripts/deskmate $(ARGS)
 
 app: ## 打包成 build/app/Deskmate.app（只在 macOS 上）
 	scripts/build-macos-app.sh

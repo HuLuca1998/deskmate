@@ -1,0 +1,4 @@
+#!/bin/sh
+# 命令行 deskmate 的入口：调本机正在跑的 Deskmate（docs/rules/15-api.md §9）。先 make build 编好。
+# 用法：scripts/deskmate status、scripts/deskmate settings get、scripts/deskmate --help
+exec node "$(cd "$(dirname "$0")/.." && pwd)/build/server/cli/index.js" "$@"

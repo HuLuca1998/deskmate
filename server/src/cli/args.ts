@@ -1,0 +1,98 @@
+import { ROUTES, type RouteName } from "../contract/api/routes.ts";
+
+/**
+ * 命令行的参数（docs/rules/15-api.md §9）：deskmate <资源> <动作> [参数] [--json]。
+ * 只把一行参数变成「调哪个接口、带什么」，不发请求，测试直接喂。
+ * 命令行的输出一律英文（和错误码表的说明一致，docs/rules/15-api.md §9）。
+ */
+export type Command =
+  | { kind: "call"; route: RouteName; body?: unknown }
+  | { kind: "events" }
+  | { kind: "routes" }
+  | { kind: "help" };
+
+export interface Parsed {
+  command: Command;
+  json: boolean;
+}
+
+/** key=value 的值：true/false/数字照类型，别的当字符串 */
+function value(raw: string): unknown {
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw);
+  return raw;
+}
+
+/** a.b.c=v 一串 → { a: { b: { c: v } } } */
+export function patchFrom(
+  pairs: readonly string[],
+): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {};
+  for (const pair of pairs) {
+    const at = pair.indexOf("=");
+    if (at <= 0) return undefined;
+    const keys = pair.slice(0, at).split(".");
+    if (keys.some((k) => !/^[a-zA-Z][a-zA-Z0-9]*$/.test(k))) return undefined;
+    let node = out;
+    keys.slice(0, -1).forEach((k) => {
+      node[k] = typeof node[k] === "object" && node[k] !== null ? node[k] : {};
+      node = node[k] as Record<string, unknown>;
+    });
+    node[keys.at(-1) as string] = value(pair.slice(at + 1));
+  }
+  return pairs.length > 0 ? out : undefined;
+}
+
+export function parseArgs(argv: readonly string[]): Parsed {
+  const json = argv.includes("--json");
+  const [resource, action, ...rest] = argv.filter((a) => a !== "--json");
+  const call = (route: RouteName, body?: unknown): Parsed => ({
+    command: { kind: "call", route, body },
+    json,
+  });
+  switch (`${resource ?? ""} ${action ?? ""}`.trim()) {
+    case "status":
+      return call("appGetInfo");
+    case "settings get":
+      return call("settingsGet");
+    case "settings set": {
+      const patch = patchFrom(rest);
+      return patch
+        ? call("settingsUpdate", patch)
+        : { command: { kind: "help" }, json };
+    }
+    case "update state":
+      return call("updateGetState");
+    case "update check":
+      return call("updateCheck");
+    case "open settings":
+      return call("uiOpenSettings", rest[0] ? { tab: rest[0] } : {});
+    case "events":
+      return { command: { kind: "events" }, json };
+    case "routes":
+      return { command: { kind: "routes" }, json };
+    default:
+      return { command: { kind: "help" }, json };
+  }
+}
+
+export const HELP = `deskmate <resource> <action> [args] [--json]
+
+  status                         is the app running, which version, whose machine
+  settings get                   current settings
+  settings set a.b=value [...]   change settings, e.g. settings set appearance.mode=dark
+  update state | update check    update status / check now
+  open settings [tab]            ask the app to open settings (look / about)
+  events                         follow the push stream, Ctrl-C to stop
+  routes                         list every API route
+
+  --json   print the reply envelope as is (for scripts and AI tools)
+  exit codes: 0 ok; 1 the API returned an error; 2 cannot reach the app (not running, or no runtime.json)`;
+
+/** routes 的输出：一行一个接口 */
+export function routeLines(): string[] {
+  return Object.entries(ROUTES).map(
+    ([name, r]) => `${r.method.padEnd(6)} ${r.path}  (${name})`,
+  );
+}
