@@ -167,6 +167,16 @@ export const ERRORS = {
     "err.media.unavailable",
     "Now playing is not available on this Mac (media-control missing or not working).",
   ),
+  pluginRateLimited: def(
+    42901,
+    "err.plugin.rateLimited",
+    "The plugin called the host too often; slow down and retry.",
+  ),
+  pluginFetch: def(
+    50209,
+    "err.plugin.fetch",
+    "The request the plugin asked for failed (params.detail).",
+  ),
   pluginGit: def(
     50208,
     "err.plugin.git",

@@ -45,7 +45,9 @@
       "incompatible": "This plugin needs plugin API {{need}}; this Deskmate has {{have}}.",
       "hostDenied": "The plugin did not declare this address: {{host}}",
       "permission": "The plugin did not declare this permission: {{name}}",
-      "git": "git failed while fetching the plugin: {{detail}}"
+      "git": "git failed while fetching the plugin: {{detail}}",
+      "rateLimited": "The plugin is calling too often. Try again shortly.",
+      "fetch": "The plugin's request failed: {{detail}}"
     },
     "media": {
       "unavailable": "Now playing isn't available on this Mac (media-control is missing or doesn't work on this macOS)."

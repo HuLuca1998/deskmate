@@ -8,6 +8,11 @@ import type { MediaService } from "../modules/media/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
+import {
+  BlockedAddressError,
+  safeRequest,
+  TooLargeError,
+} from "./safe-http.ts";
 
 /**
  * 插件自己调的接口（docs/adr-009-外来插件与热安装.md 补记）：插件的宿主页面和自带页面请求
@@ -30,7 +35,7 @@ export interface PluginApiDeps {
   /** 插件开关自己的桌面卡片（比如歌词菜单页上的「桌面歌词」按钮） */
   desktop?: DesktopCards;
   /** 测试里换成假的 */
-  fetch?: typeof fetch;
+  request?: typeof safeRequest;
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -50,9 +55,14 @@ const reply = (body: unknown, status: number): Response =>
  * 清单里的 *.example.com 只匹配子域，不匹配 example.com 本身（和 CSP 的规则一样）。
  */
 export function hostAllowed(hosts: readonly string[], url: URL): boolean {
+  return declaredHost(hosts, url) !== undefined;
+}
+
+/** 清单里和这个地址对上的那一项 */
+function declaredHost(hosts: readonly string[], url: URL): string | undefined {
   const scheme = url.protocol.replace(/:$/, "");
   const port = url.port ? `:${url.port}` : "";
-  return hosts.some((h) => {
+  return hosts.find((h) => {
     const m = /^([a-z]+):\/\/(\*\.)?([^:/]+)(:\d+)?$/.exec(h);
     if (!m || m[1] !== scheme || (m[4] ?? "") !== port) return false;
     const base = m[3] ?? "";
@@ -60,11 +70,17 @@ export function hostAllowed(hosts: readonly string[], url: URL): boolean {
   });
 }
 
+/** 清单里写的就是字面的本机地址（主人装的时候能看见） */
+export function isLiteralLocal(declared: string): boolean {
+  const host = /^[a-z]+:\/\/([^:/]+)/.exec(declared)?.[1] ?? "";
+  return host === "localhost" || host === "127.0.0.1";
+}
+
 /** 代插件发一个 http 请求：只发声明过的地址，自己跟跳转，每一跳都查（ctx.http，adr-009 §3） */
 async function proxyFetch(
   m: PluginManifest,
   body: unknown,
-  doFetch: typeof fetch,
+  doRequest: typeof safeRequest,
 ): Promise<unknown> {
   const r = record(body);
   if (!r || typeof r.url !== "string")
@@ -76,10 +92,15 @@ async function proxyFetch(
   ) {
     throw new ApiError(ERRORS.invalid, { field: "method" });
   }
-  const headers = new Headers();
+  const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(record(r.headers) ?? {})) {
-    if (typeof v === "string" && /^[A-Za-z0-9-]{1,64}$/.test(k))
-      headers.set(k, v);
+    // 头的值不许带换行：免得拼出第二个头
+    if (
+      typeof v === "string" &&
+      /^[A-Za-z0-9-]{1,64}$/.test(k) &&
+      !/[\r\n]/.test(v)
+    )
+      headers[k.toLowerCase()] = v;
   }
   if (r.body !== undefined && typeof r.body !== "string")
     throw new ApiError(ERRORS.invalid, { field: "body" });
@@ -89,42 +110,93 @@ async function proxyFetch(
   } catch {
     throw new ApiError(ERRORS.invalid, { field: "url" });
   }
+  let verb = method;
+  let payload = r.body as string | undefined;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (
-      !/^https?:$/.test(url.protocol) ||
-      !hostAllowed(m.permissions.hosts, url)
-    ) {
+    const declared = /^https?:$/.test(url.protocol)
+      ? declaredHost(m.permissions.hosts, url)
+      : undefined;
+    if (!declared) {
       throw new ApiError(ERRORS.pluginHostDenied, { host: url.origin });
     }
-    const res = await doFetch(url, {
-      method,
-      headers,
-      ...(r.body !== undefined && method !== "GET" && method !== "HEAD"
-        ? { body: r.body }
-        : {}),
-      redirect: "manual",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    const location = res.headers.get("location");
-    if (res.status >= 300 && res.status < 400 && location) {
-      url = new URL(location, url);
+    let res: Awaited<ReturnType<typeof safeRequest>>;
+    try {
+      res = await doRequest(
+        url,
+        {
+          method: verb,
+          headers,
+          ...(payload !== undefined && verb !== "GET" && verb !== "HEAD"
+            ? { body: payload }
+            : {}),
+        },
+        {
+          // 只有清单里写的就是字面的本机地址才许连内网（safe-http.ts）
+          allowPrivate: isLiteralLocal(declared),
+          timeoutMs: FETCH_TIMEOUT_MS,
+          maxBytes: FETCH_MAX_BYTES,
+        },
+      );
+    } catch (err) {
+      if (err instanceof BlockedAddressError)
+        throw new ApiError(ERRORS.pluginHostDenied, { host: url.origin });
+      if (err instanceof TooLargeError) throw new ApiError(ERRORS.tooLarge);
+      throw new ApiError(ERRORS.pluginFetch, {
+        detail: err instanceof Error ? err.message.slice(0, 120) : "",
+      });
+    }
+    if (res.status >= 300 && res.status < 400 && res.location) {
+      url = new URL(res.location, url);
+      // 303，以及 301/302 收到 POST：照浏览器的做法改成 GET、丢掉 body
+      if (
+        res.status === 303 ||
+        ((res.status === 301 || res.status === 302) && verb === "POST")
+      ) {
+        verb = "GET";
+        payload = undefined;
+      }
       continue;
     }
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > FETCH_MAX_BYTES) throw new ApiError(ERRORS.tooLarge);
     const out: Record<string, string> = {};
-    res.headers.forEach((v, k) => {
+    for (const [k, v] of Object.entries(res.headers)) {
       // 插件拿不到对方种的 cookie：cookie 要插件自己存、自己带
       if (k !== "set-cookie") out[k] = v;
-    });
-    return {
-      status: res.status,
-      headers: out,
-      body: new TextDecoder().decode(buf),
-      url: url.href,
-    };
+    }
+    return { status: res.status, headers: out, body: res.body, url: url.href };
   }
   throw new ApiError(ERRORS.pluginHostDenied, { host: url.origin });
+}
+
+/**
+ * 每个插件开着的推送流：插件停用、卸载、更新时统一关掉（docs/rules/04-kernel.md §2「停用时内核统一收掉」）。
+ * 不能只靠页面断开时的 abort：页面还开着（面板里），插件却已经停了。
+ */
+const streams = new Map<string, Set<() => void>>();
+
+export function closePluginStreams(id: string): void {
+  for (const close of [...(streams.get(id) ?? [])]) close();
+  streams.delete(id);
+}
+
+/**
+ * 按插件限频（令牌桶）：改东西的调用每秒补 20 次，最多攒 60 次。
+ * 插件写错成死循环时，挤不光主人推送流的续传窗口，也不会让主进程一直忙着序列化。
+ */
+const RATE_PER_SEC = 20;
+const RATE_BURST = 60;
+const buckets = new Map<string, { tokens: number; at: number }>();
+
+export function takeToken(id: string, now = Date.now()): boolean {
+  const b = buckets.get(id) ?? { tokens: RATE_BURST, at: now };
+  b.tokens = Math.min(
+    RATE_BURST,
+    b.tokens + ((now - b.at) / 1000) * RATE_PER_SEC,
+  );
+  b.at = now;
+  buckets.set(id, b);
+  if (b.tokens < 1) return false;
+  b.tokens -= 1;
+  return true;
 }
 
 /** 插件自己的推送流：设置变了之类，SSE 的写法和主人那条一样 */
@@ -159,6 +231,25 @@ function eventStream(
         clearInterval(timer);
         unsubscribe();
         unsubscribeMedia?.();
+      };
+      const close = (): void => {
+        stop();
+        try {
+          c.close();
+        } catch {
+          // 已经关了
+        }
+      };
+      let set = streams.get(id);
+      if (!set) {
+        set = new Set();
+        streams.set(id, set);
+      }
+      set.add(close);
+      const forget = stop;
+      stop = () => {
+        forget();
+        streams.get(id)?.delete(close);
       };
       signal.addEventListener("abort", () => {
         stop();
@@ -230,6 +321,7 @@ export async function handlePluginApi(
       throw new ApiError(ERRORS.notFound);
     }
     if (req.method !== "POST") throw new ApiError(ERRORS.methodNotAllowed);
+    if (!takeToken(id)) throw new ApiError(ERRORS.pluginRateLimited);
     // 改东西的一律要 JSON：跨来源的 JSON 请求先要预检，我们不回预检，多一道门（adr-009 补记）
     if (req.headers.get("content-type") !== "application/json")
       throw new ApiError(ERRORS.badJson);
@@ -266,7 +358,7 @@ export async function handlePluginApi(
         if (!deps.desktop) throw new ApiError(ERRORS.notFound);
         const cards =
           action === "openDesktop"
-            ? deps.desktop.show(id, r.card, m)
+            ? deps.desktop.show(id, r.card, m, true)
             : deps.desktop.hide(id, r.card);
         return reply(ok(cards, traceId), 200);
       }
@@ -277,7 +369,7 @@ export async function handlePluginApi(
       }
       case "fetch":
         return reply(
-          ok(await proxyFetch(m, body, deps.fetch ?? fetch), traceId),
+          ok(await proxyFetch(m, body, deps.request ?? safeRequest), traceId),
           200,
         );
     }

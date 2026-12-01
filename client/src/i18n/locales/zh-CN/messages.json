@@ -45,7 +45,9 @@
       "incompatible": "这个插件要插件接口 {{need}}，这一版 Deskmate 是 {{have}}。",
       "hostDenied": "插件没有声明过这个地址：{{host}}",
       "permission": "插件没有声明这项权限：{{name}}",
-      "git": "拉取插件时 git 出错了：{{detail}}"
+      "git": "拉取插件时 git 出错了：{{detail}}",
+      "rateLimited": "插件调得太频繁了，稍后再试。",
+      "fetch": "插件要发的请求失败了：{{detail}}"
     },
     "media": {
       "unavailable": "读不到这台电脑的正在播放（没装 media-control，或者它在这一版 macOS 上用不了）。"

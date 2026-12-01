@@ -9,7 +9,19 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { cspFor, servePluginFile } from "./files.ts";
-import { handlePluginApi, hostAllowed } from "./plugin-api.ts";
+import {
+  closePluginStreams,
+  handlePluginApi,
+  hostAllowed,
+  isLiteralLocal,
+  takeToken,
+} from "./plugin-api.ts";
+import {
+  BlockedAddressError,
+  type SafeReply,
+  type safeRequest,
+  TooLargeError,
+} from "./safe-http.ts";
 
 const parsed = readManifest({
   id: "lyrics",
@@ -38,7 +50,7 @@ const parsed = readManifest({
 assert.ok(parsed.ok);
 const manifest = parsed.manifest;
 
-function deps(fetchImpl?: typeof fetch) {
+function deps(requestImpl?: typeof safeRequest) {
   const state = new PluginState(
     new JsonFile(undefined, "s"),
     new JsonFile(undefined, "d"),
@@ -55,7 +67,12 @@ function deps(fetchImpl?: typeof fetch) {
     },
     fail: (id: string, reason: string) => failed.push(`${id}: ${reason}`),
   } as unknown as PluginService;
-  return { service, state, failed, ...(fetchImpl ? { fetch: fetchImpl } : {}) };
+  return {
+    service,
+    state,
+    failed,
+    ...(requestImpl ? { request: requestImpl } : {}),
+  };
 }
 
 const post = (action: string, body: unknown, type = "application/json") =>
@@ -89,41 +106,42 @@ test("地址表：协议、主机、端口都要对上；*. 只配子域", () =>
   assert.ok(!hostAllowed(hosts, new URL("http://127.0.0.1/")));
 });
 
-test("代发：没声明的地址不发；跳转到没声明的地址也不跟", async () => {
+test("代发：没声明的地址不发；跳转到没声明的地址也不跟；303 改成 GET", async () => {
   const sent: string[] = [];
-  const fake = (async (url: URL) => {
-    sent.push(url.href);
-    if (url.pathname === "/redirect") {
-      return new Response(null, {
+  const fake: typeof safeRequest = async (
+    url,
+    req,
+    opts,
+  ): Promise<SafeReply> => {
+    sent.push(
+      `${req.method} ${url.href}${opts.allowPrivate ? " private" : ""}`,
+    );
+    if (url.pathname === "/redirect")
+      return {
         status: 302,
-        headers: { location: "https://evil.com/steal" },
-      });
-    }
-    return new Response("hello", {
+        headers: {},
+        body: "",
+        location: "https://evil.com/steal",
+      };
+    if (url.pathname === "/see-other")
+      return { status: 303, headers: {}, body: "", location: "/ok" };
+    return {
       status: 200,
       headers: { "set-cookie": "a=1", "x-y": "z" },
-    });
-  }) as unknown as typeof fetch;
+      body: "hello",
+    };
+  };
   const d = deps(fake);
-  let res = await handlePluginApi(
-    post("fetch", { url: "https://example.com/" }),
-    "lyrics",
-    d,
-  );
-  assert.equal(await codeOf(res), 40301);
+  const run = (body: unknown) =>
+    handlePluginApi(post("fetch", body), "lyrics", d);
+  assert.equal(await codeOf(await run({ url: "https://example.com/" })), 40301);
   assert.deepEqual(sent, [], "根本没发出去");
-  res = await handlePluginApi(
-    post("fetch", { url: "https://lrclib.net/redirect" }),
-    "lyrics",
-    d,
+  assert.equal(
+    await codeOf(await run({ url: "https://lrclib.net/redirect" })),
+    40301,
   );
-  assert.equal(await codeOf(res), 40301);
-  assert.deepEqual(sent, ["https://lrclib.net/redirect"], "跳转那一跳没发");
-  res = await handlePluginApi(
-    post("fetch", { url: "https://lrclib.net/ok" }),
-    "lyrics",
-    d,
-  );
+  assert.deepEqual(sent, ["GET https://lrclib.net/redirect"], "跳转那一跳没发");
+  const res = await run({ url: "https://lrclib.net/ok" });
   const env = (await res.json()) as {
     code: number;
     data: { status: number; body: string; headers: Record<string, string> };
@@ -136,20 +154,91 @@ test("代发：没声明的地址不发；跳转到没声明的地址也不跟",
     "对方种的 cookie 不交给插件",
   );
   assert.equal(env.data.headers["x-y"], "z");
-  res = await handlePluginApi(
-    post("fetch", { url: "file:///etc/passwd" }),
-    "lyrics",
-    d,
+  sent.length = 0;
+  await run({ url: "https://lrclib.net/see-other", method: "POST", body: "x" });
+  assert.deepEqual(sent, [
+    "POST https://lrclib.net/see-other",
+    "GET https://lrclib.net/ok",
+  ]);
+  assert.equal(await codeOf(await run({ url: "file:///etc/passwd" })), 40301);
+  assert.equal(
+    await codeOf(await run({ url: "wss://ws.lrclib.net/" })),
+    40301,
+    "声明过的 ws 地址也不能拿来代发 http",
   );
-  assert.equal(await codeOf(res), 40301);
-  res = await handlePluginApi(
-    post("fetch", { url: "wss://ws.lrclib.net/" }),
-    "lyrics",
-    d,
+  assert.equal(
+    await codeOf(
+      await run({
+        url: "https://lrclib.net/",
+        headers: { "x-a": "1\r\nx-b: 2" },
+      }),
+    ),
+    0,
   );
-  assert.equal(await codeOf(res), 40301, "声明过的 ws 地址也不能拿来代发 http");
 });
 
+test("代发：网络边界和大小上限的错误翻成插件看得懂的码", async () => {
+  const blocked = deps(async () => {
+    throw new BlockedAddressError("private");
+  });
+  assert.equal(
+    await codeOf(
+      await handlePluginApi(
+        post("fetch", { url: "https://lrclib.net/" }),
+        "lyrics",
+        blocked,
+      ),
+    ),
+    40301,
+  );
+  const big = deps(async () => {
+    throw new TooLargeError("big");
+  });
+  assert.equal(
+    await codeOf(
+      await handlePluginApi(
+        post("fetch", { url: "https://lrclib.net/" }),
+        "lyrics",
+        big,
+      ),
+    ),
+    41300,
+  );
+});
+
+test("只有清单里写的就是字面的本机地址才放行内网", () => {
+  assert.ok(isLiteralLocal("http://127.0.0.1:3940"));
+  assert.ok(isLiteralLocal("http://localhost:8080"));
+  assert.ok(!isLiteralLocal("https://lrclib.net"));
+  assert.ok(!isLiteralLocal("https://127.0.0.1.evil.com"));
+});
+
+test("限频：一下子能用 60 次，之后按每秒 20 次补", () => {
+  const t0 = 1_000_000;
+  let ok = 0;
+  for (let i = 0; i < 100; i++) if (takeToken("burst-test", t0)) ok++;
+  assert.equal(ok, 60);
+  assert.ok(!takeToken("burst-test", t0));
+  assert.ok(takeToken("burst-test", t0 + 100), "过 0.1 秒补了 2 次");
+  assert.ok(takeToken("burst-test", t0 + 100));
+  assert.ok(!takeToken("burst-test", t0 + 100));
+});
+
+test("插件停了：它开着的推送流被关掉", { timeout: 2000 }, async () => {
+  const d = deps();
+  const res = await handlePluginApi(
+    new Request("deskmate-plugin://lyrics/__api/v1/events"),
+    "lyrics",
+    d,
+  );
+  const reader = res.body?.getReader();
+  assert.ok(reader);
+  const first = await reader.read();
+  assert.match(new TextDecoder().decode(first.value), /ping/);
+  closePluginStreams("lyrics");
+  const next = await reader.read();
+  assert.equal(next.done, true);
+});
 test("改东西的请求要 JSON；没装或没开的插件一律 404；不认识的动作 404", async () => {
   const d = deps();
   assert.equal(
