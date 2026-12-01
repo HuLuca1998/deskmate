@@ -1,3 +1,4 @@
+import { Minus } from "lucide-react";
 import { Component, type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -132,7 +133,24 @@ class TileBoundary extends Component<{ children: ReactNode; fallback: ReactNode 
   }
 }
 
-export function WidgetTile({ spec, item, order }: { spec: WidgetSpec; item: HomeItem; order: number }) {
+/** 编辑时这一格要的：拿掉、按下开始拖、是不是正被拖着（原地只留一块淡影） */
+export interface TileEdit {
+  onRemove(): void;
+  onGrab(event: React.PointerEvent<HTMLElement>): void;
+  lifted: boolean;
+}
+
+export function WidgetTile({
+  spec,
+  item,
+  order,
+  edit,
+}: {
+  spec: WidgetSpec;
+  item: HomeItem;
+  order: number;
+  edit?: TileEdit;
+}) {
   const { t } = useT();
   const style = {
     gridColumn: `${item.x + 1} / span ${item.w}`,
@@ -141,17 +159,47 @@ export function WidgetTile({ spec, item, order }: { spec: WidgetSpec; item: Home
     "--h": item.h,
     "--enter-i": order,
   } as CSSProperties;
+  const name = t(spec.name);
   return (
-    <section data-enter-tile="" aria-label={t(spec.name)} className={cn("min-w-0")} style={style}>
-      <TileBoundary
-        fallback={
-          <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
-            {t("common:widgetFailed")}
-          </Card>
-        }
-      >
-        <TileView spec={spec} item={item} />
-      </TileBoundary>
+    <section
+      data-enter-tile=""
+      data-key={item.key}
+      data-editing={edit ? "" : undefined}
+      data-lifted={edit?.lifted ? "" : undefined}
+      aria-label={name}
+      // 编辑时微微收紧，露出格子之间的缝；抓起来的那个原地只留淡影（product.md 第 50 条）。
+      // 收紧用独立的 scale 属性，松手滑落的 transform 动画可以叠在上面
+      className={cn(
+        "relative min-w-0 transition-[scale,opacity] duration-200 ease-out-soft",
+        edit && "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",
+        edit?.lifted && "scale-[0.94] opacity-[0.22]",
+      )}
+      style={style}
+      onPointerDown={edit?.onGrab}
+    >
+      <div className={cn("h-full", edit && "pointer-events-none")}>
+        <TileBoundary
+          fallback={
+            <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
+              {t("common:widgetFailed")}
+            </Card>
+          }
+        >
+          <TileView spec={spec} item={item} />
+        </TileBoundary>
+      </div>
+      {edit && !edit.lifted ? (
+        <button
+          type="button"
+          className="absolute -top-1.5 -left-1.5 z-10 grid size-[22px] animate-[dm-pop-in_0.22s_var(--ease-pop)_backwards] place-items-center rounded-full bg-foreground text-background shadow-[0_2px_6px_rgb(0_0_0/0.32)] transition-transform duration-150 hover:scale-[1.16] active:scale-[0.88] motion-reduce:animate-none"
+          title={t("shell:home.remove", { name })}
+          aria-label={t("shell:home.remove", { name })}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={edit.onRemove}
+        >
+          <Minus className="size-[11px]" strokeWidth={2.6} />
+        </button>
+      ) : null}
     </section>
   );
 }

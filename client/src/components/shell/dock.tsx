@@ -17,7 +17,7 @@ function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
   return (
     <PinGate id="home">
-      <HomePanel registry={shell.registry} layout={shell.homeLayout} />
+      <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={shell.homeEdit} />
     </PinGate>
   );
 }

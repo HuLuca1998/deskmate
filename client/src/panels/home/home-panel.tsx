@@ -1,11 +1,27 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Check, SquarePen } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useT } from "../../i18n/use-t.ts";
+import { reducedMotion } from "../../lib/reduced-motion.ts";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
+import { emptyCells, moveItem, removeItem } from "./edit-grid.ts";
+import { DragLayer, Slots } from "./edit-layer.tsx";
 import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems } from "./grid.ts";
+import { useTileDrag } from "./use-tile-drag.ts";
+
+/** 首页能编辑时交进来的（客户端里有；固定在桌面的小窗口里没有，只看） */
+export interface HomeEdit {
+  editing: boolean;
+  setEditing(editing: boolean): void;
+  save(items: readonly HomeItem[]): void;
+}
 
 interface HomePanelProps {
   registry: WidgetRegistry;
   layout: readonly HomeItem[];
+  edit?: HomeEdit;
 }
 
 const PAGE = pageSize(HOME_GRID);
@@ -14,11 +30,47 @@ const PAGE = pageSize(HOME_GRID);
  * 首页：客户端打开后的第一屏（product.md 第 34 条）。整页是一张 21×13 的方格，
  * 放在面板正中，随面板等比放大缩小（第 47 条）。缩放只改 transform，
  * 拖着改面板大小时不重排、不重画组件。
+ * 编辑（第 48、50 条）：底下正中的按钮进出；空格子画成虚线框，组件左上角冒出减号，拖着换位置，只能放空格子。
+ * 摆法里认不出的组件（比如插件被撤掉了）不画，但存的时候原样留着，装回来还在原处。
  */
-export function HomePanel({ registry, layout }: HomePanelProps) {
+export function HomePanel({ registry, layout, edit }: HomePanelProps) {
+  const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => placeItems(layout, registry.sizesOf, HOME_GRID), [layout, registry]);
+  const editing = edit?.editing ?? false;
+
+  /** 改完的可见项 + 认不出、没画的那些原样留着 */
+  const save = (next: readonly HomeItem[]) => {
+    const hidden = layout.filter((raw) => !items.some((i) => i.key === raw.key));
+    edit?.save([...next, ...hidden]);
+  };
+  const drag = useTileDrag({ pageRef, grid: HOME_GRID, items, onMove: (key, to) => save(moveItem(items, key, to)) });
+  const slots = useMemo(() => (editing ? emptyCells(items, HOME_GRID) : []), [editing, items]);
+
+  const remove = (key: string) => {
+    const tile = pageRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+    const done = () => save(removeItem(items, key));
+    if (!tile || reducedMotion()) return done();
+    tile
+      .animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.8)" }], {
+        duration: 160,
+        easing: "ease-in",
+        fill: "forwards",
+      })
+      .finished.then(done, done);
+  };
+
+  // Esc 退出编辑（拖着的时候 Esc 先由拖动接走，只取消这一次拖）
+  const setEditing = edit?.setEditing;
+  useEffect(() => {
+    if (!editing || !setEditing) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setEditing(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [editing, setEditing]);
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
@@ -56,12 +108,54 @@ export function HomePanel({ registry, layout }: HomePanelProps) {
             gap: HOME_GRID.gap,
           }}
         >
+          {editing ? <Slots cells={slots} /> : null}
           {items.map((item, order) => {
             const spec = registry.get(item.widget);
-            return spec ? <WidgetTile key={item.key} spec={spec} item={item} order={order} /> : null;
+            if (!spec) return null;
+            return (
+              <WidgetTile
+                key={item.key}
+                spec={spec}
+                item={item}
+                order={order}
+                edit={
+                  editing
+                    ? {
+                        onRemove: () => remove(item.key),
+                        onGrab: (event) => drag.grab(event, item),
+                        lifted: drag.dragging?.key === item.key,
+                      }
+                    : undefined
+                }
+              />
+            );
           })}
         </div>
+        {drag.dragging ? (
+          <DragLayer
+            item={drag.dragging}
+            registry={registry}
+            grid={HOME_GRID}
+            ghostRef={drag.ghostRef}
+            frameRef={drag.frameRef}
+          />
+        ) : null}
       </div>
+      {edit ? (
+        // 编辑的入口：面板底下正中一个小胶囊（照用户给的控制中心「编辑控制」截图，2026-12-01）
+        <Button
+          variant={editing ? "default" : "secondary"}
+          size="sm"
+          className={cn(
+            "absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-3.5 shadow-tile",
+            !editing && "bg-card/80 text-muted-foreground backdrop-blur hover:text-foreground",
+          )}
+          onClick={() => edit.setEditing(!editing)}
+        >
+          {editing ? <Check /> : <SquarePen />}
+          {t(editing ? "shell:home.done" : "shell:home.edit")}
+        </Button>
+      ) : null}
     </div>
   );
 }

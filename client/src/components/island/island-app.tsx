@@ -8,6 +8,7 @@ import { getIslandLayout, toggleClient } from "../../api/island.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
+import { usePlacements } from "../../hooks/use-placements.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
@@ -50,14 +51,15 @@ function useMeasure(open: boolean): void {
 function Island({ layout, settings }: { layout: IslandLayout; settings: Settings }) {
   const { t } = useT();
   const registry = useIslandWidgets();
+  const { items: layoutItems } = usePlacements("island", ISLAND_LAYOUT);
   const island = settings.island;
   const open = useIslandHover(layout, island.expanded);
   useMeasure(open);
   const toggle = useAction(toggleClient);
   const { cols, rows } = layout;
   const items = useMemo(
-    () => placeItems(ISLAND_LAYOUT, registry.sizesOf, { cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }),
-    [registry, cols, rows],
+    () => placeItems(layoutItems, registry.sizesOf, { cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }),
+    [registry, cols, rows, layoutItems],
   );
   const { rest, panel } = layout;
   const h = rest.height;

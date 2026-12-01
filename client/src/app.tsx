@@ -9,6 +9,7 @@ import { nextMenuMode } from "./components/shell/menu.ts";
 import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { useAppInfo } from "./hooks/use-app-info.ts";
+import { useEditing } from "./hooks/use-editing.ts";
 import { useEvents } from "./hooks/use-events.ts";
 import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
@@ -43,6 +44,7 @@ export function App({ initial, savedDock }: AppProps) {
   const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const home = useHomeWidgets();
+  const { editing, setEditing } = useEditing();
 
   /** 面板和组件一块接一块地入场：只在窗口露面、换主题方案、恢复默认版面时播（08-motion §4） */
   const playEnter = useCallback(() => {
@@ -92,6 +94,7 @@ export function App({ initial, savedDock }: AppProps) {
     connected: stream === "open",
     registry: home.registry,
     homeLayout: home.layout,
+    homeEdit: { editing, setEditing, save: home.save },
     pins,
   };
 

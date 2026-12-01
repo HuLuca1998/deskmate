@@ -27,5 +27,10 @@
   },
   "island": {
     "toggleClient": "打开或收起客户端"
+  },
+  "home": {
+    "edit": "编辑首页",
+    "done": "完成",
+    "remove": "拿掉{{name}}"
   }
 }

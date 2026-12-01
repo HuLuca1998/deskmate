@@ -4,6 +4,7 @@ import { parseSse, type ServerEvent } from "../../../server/src/contract/api/eve
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
+import { readPlace, readPlacements } from "../../../server/src/contract/placements.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { getEndpoint } from "../lib/http.ts";
@@ -56,6 +57,15 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         }
         case "pins.changed":
           queryClient.setQueryData(qk.pins, readPins(event.payload));
+          break;
+        case "placements.changed": {
+          const place = readPlace(payload?.place);
+          const items = place ? readPlacements(payload?.items, place) : undefined;
+          if (place && items) queryClient.setQueryData(qk.placements(place), items);
+          break;
+        }
+        case "ui.editingChanged":
+          queryClient.setQueryData(qk.editing, payload?.editing === true);
           break;
         case "island.changed": {
           const layout = readIslandLayout(event.payload);

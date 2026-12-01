@@ -3,6 +3,7 @@ import type { AppInfo } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import type { Pins } from "../../hooks/use-pins.ts";
 import type { HomeItem } from "../../panels/home/grid.ts";
+import type { HomeEdit } from "../../panels/home/home-panel.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 
 /**
@@ -21,6 +22,8 @@ export interface ShellContext {
   connected: boolean;
   registry: WidgetRegistry;
   homeLayout: readonly HomeItem[];
+  /** 首页的编辑：进出编辑、存摆法 */
+  homeEdit: HomeEdit;
   /** 固定到桌面的面板（product.md 第 59 条） */
   pins: Pins;
 }

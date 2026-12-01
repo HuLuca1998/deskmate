@@ -204,6 +204,21 @@
  * 分组和组件格按 --enter-i 依次出现（docs/rules/08-motion.md §4）。
  * 用 backwards 不用 both：播完不再压着 transform，悬停的上浮才生效。
  */
+/* 编辑时冒出来的角标（减号）、空格子的虚线框（product.md 第 50 条，数值照测试客户端） */
+@keyframes dm-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
+@keyframes dm-slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+}
+
 @keyframes enter-rise {
   from {
     opacity: 0;

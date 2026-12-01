@@ -27,5 +27,10 @@
   },
   "island": {
     "toggleClient": "Open or hide the client"
+  },
+  "home": {
+    "edit": "Edit Home",
+    "done": "Done",
+    "remove": "Remove {{name}}"
   }
 }
