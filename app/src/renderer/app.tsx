@@ -131,16 +131,8 @@ export function App({ initial, savedDock }: AppProps) {
       className={modal ? "app modal" : "app"}
       data-menu={settings.menu.mode}
     >
-      {/* 顶部栏：一整条横贯窗口，在版面后面；最左边的按钮固定不动（product.md 第 56 条） */}
+      {/* 顶部栏：一整条横贯窗口，在版面后面；最左边的按钮固定不动（product.md 第 56 条），见下面 */}
       <div className="topbar-bg" />
-      <div className="topbar-fixed">
-        <IconButton
-          icon="sidebar"
-          className="tb-btn"
-          label="切换菜单：图标加文字、只有图标、隐藏"
-          onClick={shell.toggleMenu}
-        />
-      </div>
       <Shell.Provider value={shell}>
         <DockShell
           settings={settings}
@@ -150,6 +142,16 @@ export function App({ initial, savedDock }: AppProps) {
           controls={controls}
         />
       </Shell.Provider>
+      {/* 固定按钮要排在版面后面：拖窗口的区域按页面里的先后算，后面的盖前面的。
+          排在前面的话，菜单变窄后伸到它底下的页签栏（可拖窗口）会把它盖掉，点了没反应 */}
+      <div className="topbar-fixed">
+        <IconButton
+          icon="sidebar"
+          className="tb-btn"
+          label="切换菜单：图标加文字、只有图标、隐藏"
+          onClick={shell.toggleMenu}
+        />
+      </div>
       {modal ? (
         <SettingsDialog
           sections={SECTIONS}

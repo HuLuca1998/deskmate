@@ -159,12 +159,14 @@ export function DockShell(props: DockShellProps) {
     [patch, props.savedDock, settle],
   );
 
-  // 设置里的档位变了（左上角按钮、设置对话框、别的窗口）：播一次换档
+  // 设置里的档位变了（左上角按钮、设置对话框、别的窗口）：播一次换档。
+  // 播的时候又点了：等这一次播完，再接着换到最新的那一档，不丢、也不卡在半路
   const mode = settings.menu.mode;
-  useEffect(() => {
+  const follow = useCallback(() => {
     const api = apiRef.current;
     const at = menuAt.current;
-    if (!api || at.busy || at.mode === undefined || at.mode === mode) return;
+    const want = latest.current.menu.mode;
+    if (!api || at.busy || at.mode === undefined || at.mode === want) return;
     at.busy = true;
     const mark = () => {
       if (hostRef.current) markGroups(hostRef.current);
@@ -174,15 +176,21 @@ export function DockShell(props: DockShellProps) {
     switchMenu(
       api,
       at.mode,
-      mode,
+      want,
       latest.current.menu.width,
       () => {
-        menuAt.current = { mode, busy: false };
+        menuAt.current = { mode: want, busy: false };
         mark();
+        followRef.current();
       },
       (width) => shiftLeads(neighbours, width),
     );
-  }, [mode]);
+  }, []);
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  useEffect(() => {
+    if (mode) follow();
+  }, [mode, follow]);
 
   // 窗口变大小时菜单保持原来的宽度；停下来 250ms 后放开，按新的窗口宽度重算上限（20%）
   useEffect(() => {
