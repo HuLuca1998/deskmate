@@ -96,8 +96,6 @@ export interface WidgetSpec {
   groupName?: string;
   /** 写给 AI 看：显示什么、什么情况下值得放到前面（adr-004 §11）。词条的键 */
   description: string;
-  /** 组件库里的分组名，直接是文字（插件组件填插件的名字）；不给就按 id 的前缀取词条 */
-  groupName?: string;
   /** 支持占几格，至少一种 */
   sizes: readonly CellSize[];
   /** 演示用的组件，界面上会标出来 */

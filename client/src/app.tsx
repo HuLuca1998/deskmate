@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
@@ -23,9 +22,8 @@ import { useUpdate } from "./hooks/use-update.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
-const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, PERMISSIONS_SECTION, ABOUT_SECTION];
 /** 设置的分类：固定的几类，加上按插件列表现拼的「插件」（插在 ABOUT 前面，见下面的 useMemo） */
-const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, ABOUT_SECTION];
+const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, PERMISSIONS_SECTION, ABOUT_SECTION];
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;
