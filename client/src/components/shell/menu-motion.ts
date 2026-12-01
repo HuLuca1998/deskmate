@@ -2,6 +2,7 @@ import type { DockviewApi } from "dockview-react";
 import { MENU_WIDTH, type MenuMode } from "../../../../server/src/contract/settings.ts";
 import { reportFrames } from "../../api/diag.ts";
 import { FrameMeter } from "../../lib/frames.ts";
+import { layoutMotion } from "../../lib/layout-motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MENU_RAIL, menuMax, menuWidthFor } from "./menu.ts";
 import { MENU_PANEL } from "./panels.ts";
@@ -81,6 +82,8 @@ export function switchMenu(
   const width0 = from === "hidden" ? 1 : panel.api.width;
   const width1 = to === "hidden" ? 1 : target;
   const meter = new FrameMeter(`menu-${from}-${to}`, start);
+  // 插件页面先钉住宽度（菜单变窄时内容面板会变宽 width0 - width1），到位后放开（lib/layout-motion.ts）
+  layoutMotion.start(width0 - width1);
   const tick = (now: number) => {
     meter.tick(now);
     const t = Math.min((now - start) / DURATION, 1);
@@ -96,6 +99,8 @@ export function switchMenu(
       return;
     }
     finish();
+    // 版面到位、画出这一帧之后再放开钉住的宽度：插件页面只重排这一次
+    requestAnimationFrame(() => layoutMotion.end());
     reportFrames(meter.finish());
   };
   requestAnimationFrame(tick);

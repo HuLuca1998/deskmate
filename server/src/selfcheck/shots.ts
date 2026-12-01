@@ -133,7 +133,12 @@ export async function runShots(
     await wait(800);
     await runPluginCheck(
       win,
-      { plugins: services.plugins, placements: services.placements, ui },
+      {
+        plugins: services.plugins,
+        placements: services.placements,
+        ui,
+        settings: hub,
+      },
       dir,
     );
     console.log("SHOTS_DONE");

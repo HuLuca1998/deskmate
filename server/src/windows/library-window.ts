@@ -19,6 +19,8 @@ export function libraryWindow(opts: {
   quitting(): boolean;
 }) {
   let win: Win | undefined;
+  /** 正在露出来（进编辑了）：预热结束时别把它藏回去 */
+  let opening = false;
   const here = import.meta.dirname;
 
   /**
@@ -61,6 +63,21 @@ export function libraryWindow(opts: {
     void created.loadFile(path.join(here, "../../client/index.html"), {
       query: { view: "library" },
     });
+    // 预热：建好还不够，第一次 show() 显卡要建画面，那一帧仍卡到 121ms（审查第三轮实测）。
+    // 载好后全透明、不收点击地露一下再藏；之后真进编辑时露出来就是热的
+    created.webContents.once("did-finish-load", () => {
+      if (created.isDestroyed() || created.isVisible()) return;
+      created.setOpacity(0);
+      created.setIgnoreMouseEvents(true);
+      created.showInactive();
+      setTimeout(() => {
+        if (created.isDestroyed()) return;
+        // 预热这段时间里主人已经进了编辑：别把它藏回去
+        if (!opening) created.hide();
+        created.setIgnoreMouseEvents(false);
+        created.setOpacity(1);
+      }, 400);
+    });
     win = created;
     return created;
   };
@@ -68,6 +85,7 @@ export function libraryWindow(opts: {
   return {
     prepare: () => void prepare(),
     open(): void {
+      opening = true;
       const w = prepare();
       // 每次露出来时摆到客户端窗口右边，右边放不下就往里挪
       const area = screen.getPrimaryDisplay().workArea;
@@ -89,6 +107,7 @@ export function libraryWindow(opts: {
       else w.show();
     },
     close(): void {
+      opening = false;
       if (win && !win.isDestroyed()) win.hide();
     },
     get: () => (win && !win.isDestroyed() ? win : undefined),

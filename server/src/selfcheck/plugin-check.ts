@@ -3,6 +3,7 @@ import path from "node:path";
 import { BrowserWindow } from "electron";
 import type { PlacementService } from "../modules/placements/service.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
+import type { SettingsService } from "../modules/settings/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 
 /**
@@ -26,6 +27,7 @@ export async function runPluginCheck(
     plugins: PluginService;
     placements: PlacementService;
     ui: UiService;
+    settings?: SettingsService;
   },
   dir: string,
 ): Promise<void> {
@@ -191,4 +193,14 @@ export async function runPluginCheck(
     : "no frame";
   console.log(`PLUGIN page theme: ${got} (expect "dark #…")`);
   await shot(client, "plugin-page");
+
+  // 插件页面开着时菜单换档（审查：iframe 每帧跟着改宽会掉 4～7 帧；现在换档时钉住宽度），三档轮两圈，看 FRAMES
+  if (services.settings) {
+    for (let round = 0; round < 2; round++) {
+      for (const mode of ["icons", "hidden", "full"] as const) {
+        services.settings.patch({ menu: { mode } });
+        await wait(700);
+      }
+    }
+  }
 }
