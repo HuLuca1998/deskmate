@@ -107,7 +107,7 @@
       }
       .screen {
         position: relative;
-        height: calc(var(--h) + 34px);
+        height: calc(var(--h) + 40px);
         border-radius: 12px;
         overflow: hidden;
         background:
@@ -158,6 +158,31 @@
       }
       .island::after {
         right: -10px;
+      }
+      .island .stage {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+      .island .camera {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        height: 100%;
+        border-radius: 0 0 10px 10px;
+        background: #000;
+        transform: translateX(-50%);
+      }
+      .island .camera::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        margin: -3.5px 0 0 -3.5px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #2b3450, #0b0d14 70%);
       }
       .island .text {
         font-size: calc(var(--h) * 0.42);
@@ -266,9 +291,10 @@
     <p class="lead">吉祥物、灵动岛上的状态与动作、app 图标、菜单栏图标、界面图标。点任何一只宠物会戳它一下。源文件在 <code>design/</code>，标准见 <code>docs/rules/11-assets.md</code>。</p>
 
     <h2>1 · 灵动岛上的宠物</h2>
-    <p class="note">三档岛的高度（24 / 30 / 36）各配一只宠物（18 / 22 / 26）。切状态看它在岛上怎么动，岛上的字和数字跟着变。</p>
+    <p class="note">收起时岛上不显示名字，整条岛都是团子的活动范围。没事就溜达，偶尔坐到岛边上把腿垂下来晃；打开「模拟摄像头」看它怎么绕着刘海走：穿过去、在边上探头，停下来的地方不会被挡住。三档岛高 24 / 30 / 36，团子 18 / 22 / 26。</p>
     <div class="islands" id="islands"></div>
     <div class="state-bar" id="state-bar"></div>
+    <div class="skin-bar"><button id="camera-btn" class="on">模拟摄像头：开</button></div>
     <div class="skin-bar" id="skin-bar"></div>
 
     <h2>2 · 状态和动作</h2>
@@ -303,6 +329,7 @@
     <script src="pet/pet.js"></script>
     <script src="pet/skins/mochi.js"></script>
     <script src="pet/skins/kitten.js"></script>
+    <script src="pet/roam.js"></script>
     <script src="../spike/test-client/dist/renderer/icons.js"></script>
     <script>
       const P = window.DeskmatePet;
@@ -328,22 +355,38 @@
         if (pet) poke(pet);
       });
 
+      /** 和测试客户端一样：有摄像头时岛宽 = 摄像头 188 + 两翼（每翼 3.2 个身位） */
+      const CAMERA = 188;
+      let camera = true;
+      let roams = [];
+
       function drawIslands() {
-        const s = STATUS[state];
-        document.getElementById("islands").innerHTML = [
-          [24, 18, 150],
-          [30, 22, 200],
-          [36, 26, 250],
+        for (const r of roams) r.destroy();
+        roams = [];
+        const host = document.getElementById("islands");
+        host.innerHTML = [
+          [24, 18, 140],
+          [30, 22, 190],
+          [36, 26, 240],
         ]
-          .map(
-            ([h, size, w]) => `<div class="screen" style="--h:${h}px"><div class="strip"><span>Deskmate&nbsp;&nbsp;文件&nbsp;&nbsp;编辑</span><span>${h === 24 ? "小号岛" : h === 30 ? "中号岛" : "大号岛"} · 岛高 ${h} · 宠物 ${size}</span></div>
-              <div class="island" style="--h:${h}px;min-width:${w}px;--chip:${s.chip || "#8f97ff"}">
-                ${P.wrap({ skin, state, size })}
-                <span class="text">${s.text}</span>
-                ${s.badge ? `<span class="badge">${s.badge}</span>` : ""}
-              </div></div>`,
-          )
+          .map(([h, size, w]) => {
+            const width = camera ? Math.max(w, CAMERA + Math.ceil(size * 3.2) * 2) : w;
+            return `<div class="screen" style="--h:${h}px"><div class="strip"><span>Deskmate&nbsp;&nbsp;文件&nbsp;&nbsp;编辑</span><span>${h === 24 ? "小号岛" : h === 30 ? "中号岛" : "大号岛"} · 岛高 ${h} · 团子 ${size}</span></div>
+              <div class="island" data-size="${size}" style="--h:${h}px;width:${width}px;padding:0">
+                <div class="stage"></div>
+                ${camera ? `<div class="camera" style="width:${CAMERA}px"></div>` : ""}
+              </div></div>`;
+          })
           .join("");
+        for (const island of host.querySelectorAll(".island")) {
+          const r = P.roam(island.querySelector(".stage"), { size: Number(island.dataset.size), skin });
+          const width = island.clientWidth;
+          r.setBounds({ width, camera: camera ? { x: (width - CAMERA) / 2, width: CAMERA } : null, corner: 16 });
+          r.setState(state);
+          island.addEventListener("mouseenter", () => r.notice(true));
+          island.addEventListener("mouseleave", () => r.notice(false));
+          roams.push(r);
+        }
       }
 
       function drawBars() {
@@ -358,7 +401,12 @@
       document.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-state], button[data-skin]");
         if (!b) return;
-        if (b.dataset.state) state = b.dataset.state;
+        if (b.dataset.state) {
+          state = b.dataset.state;
+          drawBars();
+          for (const r of roams) r.setState(state);
+          return;
+        }
         if (b.dataset.skin) skin = b.dataset.skin;
         drawBars();
         drawIslands();
@@ -399,6 +447,13 @@
       } else {
         document.getElementById("ui-icons").innerHTML = `<p class="note">没找到测试客户端的编译结果，先跑 npm --prefix spike run build -w test-client。</p>`;
       }
+
+      document.getElementById("camera-btn").addEventListener("click", (e) => {
+        camera = !camera;
+        e.currentTarget.textContent = `模拟摄像头：${camera ? "开" : "关"}`;
+        e.currentTarget.classList.toggle("on", camera);
+        drawIslands();
+      });
 
       drawBars();
       drawIslands();

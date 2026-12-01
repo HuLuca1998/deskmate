@@ -576,6 +576,163 @@
   animation: pet-blinker 1.4s ease-in-out infinite;
 }
 
+/* ---------- 在岛上活动（roam.js）：走路、朝向、坐下 ---------- */
+
+/* 外层只管左右位置，由 roam.js 用 translateX 移动。
+   往下挪 7/40 个身位：身体的底边（画布 y=33）正好踩在岛的下沿上，岛的下沿就是它的地面 */
+.pet-mover {
+  position: absolute;
+  bottom: calc(var(--pet-size, 22px) * -0.175);
+  left: 0;
+  line-height: 0;
+  will-change: transform;
+}
+
+/* 朝向：眼睛看着前进的方向，身体朝前微微倾 */
+.pet.face-left .pet-look {
+  translate: -1px 0;
+}
+
+.pet.face-right .pet-look {
+  translate: 1px 0;
+}
+
+@keyframes pet-step {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+
+@keyframes pet-stride {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+
+  25% {
+    transform: scale(1.04, 0.95);
+  }
+
+  75% {
+    transform: scale(0.97, 1.03);
+  }
+}
+
+/* 走路时原地的状态动作让位：每走一步颠一下、压一下 */
+.pet.walking .pet-hop {
+  animation: pet-step 0.32s ease-in-out infinite;
+}
+
+.pet.walking .pet-squash {
+  animation: pet-stride 0.32s ease-in-out infinite;
+}
+
+.pet.walking.face-right .pet-skin,
+.pet.walking.face-right .pet-face {
+  rotate: 4deg;
+}
+
+.pet.walking.face-left .pet-skin,
+.pet.walking.face-left .pet-face {
+  rotate: -4deg;
+}
+
+.pet.walking .pet-look {
+  animation: none;
+}
+
+.pet.walking .pet-eyes-open {
+  animation: none;
+}
+
+/* 小跑（在干活、穿过摄像头）：步子快一倍 */
+.pet.walking.hurry .pet-hop,
+.pet.walking.hurry .pet-squash {
+  animation-duration: 0.2s;
+}
+
+/* ---------- 腿：平时藏着，坐到岛的下沿上时垂下来晃 ---------- */
+
+.pet-leg-body {
+  fill: var(--pet-body);
+}
+
+.pet-foot {
+  fill: var(--pet-shade-color);
+}
+
+.pet-legs {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.pet-leg {
+  transform-origin: 50% 0;
+}
+
+@keyframes pet-dangle {
+  0%,
+  100% {
+    transform: rotate(14deg);
+  }
+
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+/* 坐在岛边上：身子往下坐一点，腿从岛的下沿垂下去，两条腿错开着晃 */
+.pet.perching .pet-legs {
+  opacity: 1;
+}
+
+.pet.perching .pet-hop {
+  translate: 0 1.2px;
+}
+
+.pet.perching .pet-leg.l {
+  animation: pet-dangle 1.5s ease-in-out infinite;
+}
+
+.pet.perching .pet-leg.r {
+  animation: pet-dangle 1.5s ease-in-out infinite -0.75s;
+}
+
+/* 坐着睡着了：腿垂着不晃 */
+.pet.perching[data-state="sleeping"] .pet-leg {
+  animation: none;
+  transform: rotate(4deg);
+}
+
+/* 做完了还坐着：腿踢得快 */
+.pet.perching[data-state="done"] .pet-leg.l,
+.pet.perching[data-state="done"] .pet-leg.r {
+  animation-duration: 0.5s;
+}
+
+/* 坐下（睡觉时）：身子压低一点，不动 */
+.pet.sitting .pet-hop {
+  translate: 0 0.6px;
+}
+
+.pet.sitting .pet-skin {
+  scale: 1.05 0.94;
+}
+
+.pet-skin {
+  transform-origin: 50% 100%;
+  transition: rotate 0.2s ease;
+}
+
+.pet-face {
+  transition: rotate 0.2s ease;
+}
+
 /* ---------- 一次性的动作：被点一下、被注意到 ---------- */
 
 /* 被点一下：压扁再弹起（由脚本加上 .poke，播完自己拿掉） */
@@ -628,6 +785,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet-mover,
   .pet *,
   .pet.poke .pet-squash {
     animation: none !important;

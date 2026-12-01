@@ -38,7 +38,17 @@
       [27.6, 26],
     ],
     antenna: [20, 9.4],
+    /** 两条腿的根部（胯），腿从这里往下垂 12 个单位，平时藏在身体后面，坐到岛边上时才露出来 */
+    legs: [
+      [16.2, 30.5],
+      [23.8, 30.5],
+    ],
   };
+
+  /** 一条腿：胶囊形，脚尖一点暗色。原点在胯，往下长 */
+  function leg(cx, top, side) {
+    return `<g class="pet-leg ${side}"><path class="pet-leg-body" d="M${cx - 1.55} ${top}v10.4a1.55 1.55 0 0 0 3.1 0V${top}z"/><ellipse class="pet-foot" cx="${cx}" cy="${top + 10.9}" rx="1.75" ry="1.05"/></g>`;
+  }
 
   function eye(cx, cy) {
     return `<g class="pet-eye"><ellipse cx="${cx}" cy="${cy}" rx="1.9" ry="2.6"/><circle class="pet-glint" cx="${cx - 0.6}" cy="${cy - 1}" r="0.62"/></g>`;
@@ -83,6 +93,7 @@
     const [[lx, ly], [rx, ry]] = layout.eyes;
     const [mx, my] = layout.mouth;
     const [ax, ay] = layout.antenna;
+    const [[hlx, hly], [hrx, hry]] = layout.legs;
     const label = opts.label || skin.name || "Deskmate";
     const cheeks = layout.cheeks
       .map(([x, y]) => `<ellipse class="pet-cheek" cx="${x}" cy="${y}" rx="1.9" ry="1.1"/>`)
@@ -98,6 +109,7 @@
   </g>
   <g class="pet-hop">
     <g class="pet-squash">
+      <g class="pet-legs">${leg(hlx, hly, "l")}${leg(hrx, hry, "r")}</g>
       <g class="pet-back">${skin.back || ""}</g>
       <g class="pet-antenna">
         <path class="pet-stalk" d="M${ax} ${ay}V${ay - 4.6}"/>
