@@ -2,6 +2,9 @@
 paths:
   - "**/main.ts"
   - "**/preload.ts"
+  - "app/src/main/**"
+  - "app/src/preload/**"
+  - "app/src/ipc/**"
   - "**/native/**"
 ---
 

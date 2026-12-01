@@ -1,6 +1,8 @@
 ---
 paths:
   - "**/renderer/**/*.ts"
+  - "**/renderer/**/*.tsx"
+  - "**/renderer/**/*.css"
   - "**/static/**/*.css"
   - "**/static/**/*.html"
 ---
