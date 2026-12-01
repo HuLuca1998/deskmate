@@ -291,7 +291,7 @@
     <p class="lead">吉祥物、灵动岛上的状态与动作、app 图标、菜单栏图标、界面图标。点任何一只宠物会戳它一下。源文件在 <code>design/</code>，标准见 <code>docs/rules/11-assets.md</code>。</p>
 
     <h2>1 · 灵动岛上的宠物</h2>
-    <p class="note">收起时岛上不显示名字，整条岛都是团子的活动范围。没事就溜达，停下来时随机挥手、伸懒腰、蹦一下、东张西望，偶尔坐到岛边上把腿垂下来晃；打开「模拟摄像头」看它怎么绕着刘海走：穿过去、在边上探头，停下来的地方不会被挡住。三档岛高 24 / 30 / 36，团子 18 / 22 / 26；最后一条是放大版，方便看清动作。</p>
+    <p class="note">收起时岛上不显示名字，整条岛都是团子的活动范围。没事就溜达，停下来时随机挥手、伸懒腰、蹦一下、东张西望，偶尔坐到岛边上把腿垂下来晃；打开「模拟摄像头」看它怎么绕着刘海走：穿过去、在边上探头，停下来的地方不会被挡住。三档岛高 24 / 30 / 36，宠物画布 29 / 36 / 43（岛高 1.2 倍，身体约占岛高七成）；最后一条是放大版，方便看清动作。</p>
     <div class="islands" id="islands"></div>
     <div class="state-bar" id="state-bar"></div>
     <div class="skin-bar" id="act-bar">
@@ -360,7 +360,7 @@
         if (pet) poke(pet);
       });
 
-      /** 和测试客户端一样：有摄像头时岛宽 = 摄像头 188 + 两翼（每翼 3.2 个身位） */
+      /** 和测试客户端一样：有摄像头时岛宽 = 摄像头 188 + 两翼（每翼 3.2 个身体宽，身体宽 = 画布的六成） */
       const CAMERA = 188;
       let camera = true;
       let roams = [];
@@ -370,13 +370,13 @@
         roams = [];
         const host = document.getElementById("islands");
         host.innerHTML = [
-          [24, 18, 140],
-          [30, 22, 190],
-          [36, 26, 240],
+          [24, 29, 140],
+          [30, 36, 190],
+          [36, 43, 240],
           [60, 72, 760],
         ]
           .map(([h, size, w]) => {
-            const width = camera ? Math.max(w, CAMERA + Math.ceil(size * 3.2) * 2) : w;
+            const width = camera ? Math.max(w, CAMERA + Math.ceil(size * 0.6 * 3.2) * 2) : w;
             return `<div class="screen" style="--h:${h}px"><div class="strip"><span>Deskmate&nbsp;&nbsp;文件&nbsp;&nbsp;编辑</span><span>${h === 24 ? "小号岛" : h === 30 ? "中号岛" : h === 36 ? "大号岛" : "放大看动作"} · 岛高 ${h} · 宠物 ${size}</span></div>
               <div class="island" data-size="${size}" style="--h:${h}px;width:${width}px;padding:0">
                 <div class="stage"></div>
@@ -441,9 +441,9 @@
       // 尺寸
       const SIZES = [
         [16, "菜单栏 / 极小"],
-        [18, "小号岛"],
-        [22, "中号岛"],
-        [26, "大号岛"],
+        [29, "小号岛"],
+        [36, "中号岛"],
+        [43, "大号岛"],
         [40, "列表、通知"],
         [64, "卡片"],
         [96, "首页问候"],

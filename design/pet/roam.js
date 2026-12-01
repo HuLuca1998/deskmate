@@ -35,6 +35,9 @@
   const rand = (min, max) => min + Math.random() * (max - min);
   const chance = (p) => Math.random() < p;
 
+  /** 身体宽占画布的比例：走路速度、两翼宽度都按身体宽算 */
+  const BODY = 0.6;
+
   /** 停下来时随机做的小动作，和每个动作播多久（与 pet.css 里 .act-* 的动画时长一致） */
   const FIDGET_MS = { wave: 1500, stretch: 1600, hop: 620, look: 1800 };
   const FIDGETS = Object.keys(FIDGET_MS);
@@ -163,7 +166,8 @@
         return;
       }
       face(to > from ? 1 : -1);
-      const duration = (distance / (size * bodiesPerSecond)) * 1000;
+      // 身位按身体宽算（画布的六成），不按画布算：画布上面一截是留给天线的
+      const duration = (distance / (size * BODY * bodiesPerSecond)) * 1000;
       pet.classList.add("walking");
       pet.classList.toggle("hurry", bodiesPerSecond > 2.2);
       walk = mover.animate(

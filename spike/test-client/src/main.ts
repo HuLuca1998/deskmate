@@ -221,15 +221,21 @@ function isTierId(value: unknown): value is TierId {
   return TIER_IDS.includes(value as TierId);
 }
 
-/** 岛上宠物的大小：岛高的 0.73 倍（规范 11-assets §3） */
+/**
+ * 岛上宠物画布的大小：岛高的 1.2 倍（规范 11-assets §3）。
+ * 身体只占画布的六成（上面留给天线和感叹号），这样身体约等于岛高的七成，天线尖还在岛里。
+ */
 function petSize(restHeight: number): number {
-  return Math.round(restHeight * 0.73);
+  return Math.round(restHeight * 1.2);
 }
+
+/** 宠物身体的宽度：画布的六成 */
+const PET_BODY = 0.6;
 
 function current(): { rest: Tier; panel: Size; win: Rect } {
   const tier = findTier(restTiers, settings.restId);
-  // 有摄像头挡着时，岛收起时要比摄像头宽出两翼，宠物才有地方待：每翼至少 3.2 个身位
-  const wing = Math.ceil(petSize(tier.height) * 3.2);
+  // 有摄像头挡着时，岛收起时要比摄像头宽出两翼，宠物才有地方待：每翼至少 3.2 个身体宽
+  const wing = Math.ceil(petSize(tier.height) * PET_BODY * 3.2);
   const rest = settings.camera
     ? { ...tier, width: Math.max(tier.width, CAMERA_WIDTH + wing * 2) }
     : tier;
