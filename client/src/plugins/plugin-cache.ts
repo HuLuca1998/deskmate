@@ -18,7 +18,9 @@ export function applyPluginEvent(
   if (type === "plugins.widgetView") {
     const got = readWidgetViewEvent(payload);
     if (!got) return;
+    // 整份还没取过就不写：先写进一项，缓存就当成「已经有了」，整份再也不会去取
     queryClient.setQueryData<Record<string, unknown>>(qk.pluginViews, (old) => {
+      if (old === undefined) return undefined;
       const next = { ...old };
       if (got.view === null) delete next[got.widget];
       else next[got.widget] = got.view;

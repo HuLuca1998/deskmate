@@ -76,8 +76,3 @@ export function savedPluginPanels(raw: unknown): string[] {
   if (typeof panels !== "object" || panels === null || Array.isArray(panels)) return [];
   return Object.keys(panels).filter(isPluginPanelId);
 }
-
-/** 插件页面的地址：来源是 deskmate-plugin://<插件>/，页面路径相对清单的 ui 目录（主进程照这个发文件） */
-export function pluginPageUrl(plugin: string, page: string): string {
-  return `deskmate-plugin://${plugin}/${page.split("/").map(encodeURIComponent).join("/")}`;
-}

@@ -20,6 +20,7 @@ import { DragLayer, DropFrame, Slots } from "../../panels/home/edit-layer.tsx";
 import { type HomeItem, placeItems } from "../../panels/home/grid.ts";
 import { useExternalDrop } from "../../panels/home/use-external-drop.ts";
 import { useTileDrag } from "../../panels/home/use-tile-drag.ts";
+import { usePluginWidgets } from "../../plugins/use-plugin-widgets.ts";
 import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { IslandHead } from "./island-head.tsx";
@@ -55,7 +56,7 @@ function useMeasure(open: boolean): void {
 
 function Island({ layout, settings }: { layout: IslandLayout; settings: Settings }) {
   const { t } = useT();
-  const registry = useIslandWidgets();
+  const registry = useIslandWidgets(usePluginWidgets("island"));
   const { items: layoutItems, save: savePlacements } = usePlacements("island", ISLAND_LAYOUT);
   const island = settings.island;
   // 编辑时岛一直展开（主进程也让它一直接收点击）：减号能点、组件库能拖过来（product.md 第 49 条）

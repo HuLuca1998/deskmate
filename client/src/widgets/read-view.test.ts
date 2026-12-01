@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readWidgetView } from "./read-view.ts";
+
+/** 每种样式一份合格的样本：先确认它们都收，再一项一项改坏 */
+const GOOD: Record<string, Record<string, unknown>> = {
+  heading: { shape: "heading", title: "早上好", note: "今天三件事" },
+  figure: { shape: "figure", value: "12:00", caption: "北京" },
+  media: { shape: "media", title: "歌", artist: "人", playing: true, progress: 0.5 },
+  toggle: { shape: "toggle", icon: "moon", label: "勿扰", note: "开着", on: true },
+  slider: { shape: "slider", icon: "volume", label: "音量", value: 0.3 },
+  meter: { shape: "meter", icon: "battery", label: "电量", value: 1, caption: "100%" },
+  launcher: { shape: "launcher", items: [{ id: "term", icon: "terminal", label: "终端" }] },
+  lyrics: {
+    shape: "lyrics",
+    line: { text: "昨天", words: [{ text: "昨", startMs: 0, endMs: 300 }] },
+    next: "下一句",
+    positionMs: 1200,
+    atMs: 1_700_000_000_000,
+    rate: 1,
+  },
+};
+
+test("每种样式合格的都收，交出去的和收进来的一样", () => {
+  assert.equal(Object.keys(GOOD).length, 8);
+  for (const [shape, view] of Object.entries(GOOD)) {
+    assert.deepEqual(readWidgetView(view), view, shape);
+  }
+});
+
+test("多出来的字段丢掉，可选的可以不给", () => {
+  assert.deepEqual(readWidgetView({ shape: "figure", value: "1", extra: "<b>x</b>" }), { shape: "figure", value: "1" });
+  assert.deepEqual(readWidgetView({ shape: "lyrics", line: { text: "a" }, positionMs: 0, atMs: 0, rate: 0 }), {
+    shape: "lyrics",
+    line: { text: "a" },
+    positionMs: 0,
+    atMs: 0,
+    rate: 0,
+  });
+});
+
+test("不认识的种类、不是对象的都不收；page 只能界面层自己给", () => {
+  for (const raw of [
+    null,
+    undefined,
+    "figure",
+    [],
+    {},
+    { shape: "html", html: "<script>" },
+    { shape: "page", plugin: "a", src: "https://x" },
+  ]) {
+    assert.equal(readWidgetView(raw), undefined, JSON.stringify(raw));
+  }
+});
+
+test("缺字段、类型不对、范围不对的都不收", () => {
+  const bad: [string, Record<string, unknown>][] = [
+    ["heading", { title: 1 }],
+    ["heading", { note: 2 }],
+    ["figure", { value: undefined }],
+    ["figure", { value: "x".repeat(41) }],
+    ["figure", { caption: false }],
+    ["media", { playing: "yes" }],
+    ["media", { progress: 1.2 }],
+    ["media", { progress: -0.1 }],
+    ["toggle", { icon: "rocket" }],
+    ["toggle", { on: 1 }],
+    ["slider", { value: Number.NaN }],
+    ["meter", { caption: undefined }],
+    ["launcher", { items: "x" }],
+    ["launcher", { items: [{ id: "a", icon: "nope", label: "a" }] }],
+    [
+      "launcher",
+      {
+        items: [
+          { id: "a", icon: "sun", label: "a" },
+          { id: "a", icon: "sun", label: "b" },
+        ],
+      },
+    ],
+    ["launcher", { items: Array.from({ length: 17 }, (_, i) => ({ id: `a${i}`, icon: "sun", label: "a" })) }],
+    ["lyrics", { line: "昨天" }],
+    ["lyrics", { line: { text: "a", words: [{ text: "a", startMs: 5, endMs: 1 }] } }],
+    ["lyrics", { line: { text: "a", words: [{ text: "a", startMs: 0 }] } }],
+    ["lyrics", { rate: -1 }],
+    ["lyrics", { positionMs: -5 }],
+    ["lyrics", { atMs: Number.POSITIVE_INFINITY }],
+    ["lyrics", { next: 3 }],
+  ];
+  for (const [shape, patch] of bad) {
+    assert.equal(readWidgetView({ ...GOOD[shape], ...patch }), undefined, `${shape} ${JSON.stringify(patch)}`);
+  }
+  assert.equal(readWidgetView({ ...GOOD.heading, title: "x".repeat(201) }), undefined, "太长的字");
+});

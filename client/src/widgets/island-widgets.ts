@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 import { ISLAND_CELL, ISLAND_GRID_LIMITS } from "../../../server/src/contract/island.ts";
 import type { HomeItem } from "../panels/home/grid.ts";
+import { registerPluginWidgets } from "../plugins/plugin-widgets.ts";
 import { CLOCK } from "./clock/clock.ts";
-import { WidgetRegistry } from "./registry.ts";
+import { WidgetRegistry, type WidgetSpec } from "./registry.ts";
 import { registerSystemWidgets } from "./system/index.ts";
 
 /**
@@ -20,7 +21,13 @@ export const ISLAND_LAYOUT: HomeItem[] = [
   { key: "apps", widget: "system.apps", x: 4, y: 2, w: 4, h: 1 },
 ];
 
-export function useIslandWidgets(): WidgetRegistry {
+const NO_PLUGINS: readonly WidgetSpec[] = [];
+
+/**
+ * plugins：插件的组件里能上岛的（plugins/use-plugin-widgets.ts，页面组件上不了岛，adr-009 §5）。
+ * 由岛的页面交进来，不在这里取：这个文件的摆法要给 node 跑的测试用，取插件要连接口和词条，测试里没有
+ */
+export function useIslandWidgets(plugins: readonly WidgetSpec[] = NO_PLUGINS): WidgetRegistry {
   return useMemo(() => {
     // 登记时按岛上能设的最大格子查尺寸；实际摆的时候再按设置的列数行数收
     const registry = new WidgetRegistry({
@@ -31,6 +38,7 @@ export function useIslandWidgets(): WidgetRegistry {
     });
     registerSystemWidgets(registry);
     registry.register(CLOCK);
+    registerPluginWidgets(registry, plugins);
     return registry;
-  }, []);
+  }, [plugins]);
 }

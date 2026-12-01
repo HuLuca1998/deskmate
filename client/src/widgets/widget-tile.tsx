@@ -5,8 +5,10 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useT } from "../i18n/use-t.ts";
 import type { CellSize, HomeItem } from "../panels/home/grid.ts";
+import { PluginPageTile } from "../plugins/plugin-page-tile.tsx";
 import type { WidgetAction, WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
 import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
+import { LyricsView } from "./views/lyrics-view.tsx";
 import { MediaView } from "./views/media-view.tsx";
 
 /**
@@ -41,6 +43,8 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
       return <LauncherView view={view} act={act} />;
     case "meter":
       return <MeterView view={view} size={size} />;
+    case "lyrics":
+      return <LyricsView view={view} size={size} />;
     default:
       return null;
   }
@@ -87,6 +91,8 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
   );
   // 开关：圆本身就是这一格，不套卡片
   if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;
+  // 插件的页面组件：卡片底和插件名由它自己画，不再套一层卡片
+  if (view.shape === "page") return <PluginPageTile view={view} />;
   if (view.shape !== "heading" && view.shape !== "figure") {
     return (
       <Card

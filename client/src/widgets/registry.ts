@@ -41,7 +41,24 @@ export type WidgetView =
   /** 一排可以点的入口，比如打开某个 app */
   | { shape: "launcher"; items: readonly { id: string; icon: IconName; label: string }[] }
   /** 一个读数加一条进度，比如电量；value 0～1 */
-  | { shape: "meter"; icon: IconName; label: string; value: number; caption: string };
+  | { shape: "meter"; icon: IconName; label: string; value: number; caption: string }
+  /**
+   * 歌词（docs/adr-010-歌词插件.md §4）：当前这句（可以带逐字的时间）和第二行；
+   * 进度写法和正在播放一样，界面按 positionMs + (现在 − atMs) × rate 往后推
+   */
+  | {
+      shape: "lyrics";
+      line: { text: string; words?: readonly { text: string; startMs: number; endMs: number }[] };
+      next?: string;
+      positionMs: number;
+      atMs: number;
+      rate: number;
+    }
+  /**
+   * 插件的页面组件（docs/adr-009-外来插件与热安装.md §5）：沙箱 iframe 里的插件页面，外框由界面层画。
+   * 只有界面层自己登记插件组件时给，插件交来的数据里不收这一种（widgets/read-view.ts）
+   */
+  | { shape: "page"; plugin: string; src: string };
 
 /** 主人在组件上做的事：界面层收到点击、拖动，翻成这几种交给组件 */
 export type WidgetAction = { type: "toggle" } | { type: "set"; value: number } | { type: "press"; id: string };
@@ -64,6 +81,8 @@ export interface WidgetSpec {
   groupName?: string;
   /** 写给 AI 看：显示什么、什么情况下值得放到前面（adr-004 §11）。词条的键 */
   description: string;
+  /** 组件库里的分组名，直接是文字（插件组件填插件的名字）；不给就按 id 的前缀取词条 */
+  groupName?: string;
   /** 支持占几格，至少一种 */
   sizes: readonly CellSize[];
   /** 演示用的组件，界面上会标出来 */

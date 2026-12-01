@@ -25,8 +25,11 @@ test("plugins.changed：查过的列表写进缓存，坏的项丢掉", () => {
   assert.equal(list?.length, 1);
 });
 
-test("plugins.widgetView：放进、换掉、撤回；外形不对的不收", () => {
+test("plugins.widgetView：放进、换掉、撤回；外形不对的不收；整份没取过不写", () => {
   const q = new QueryClient();
+  applyPluginEvent(q, "plugins.widgetView", { widget: "hello.clock", view: { shape: "figure", value: "0" } });
+  assert.equal(q.getQueryData(qk.pluginViews), undefined, "整份还没取过时不写");
+  q.setQueryData(qk.pluginViews, {});
   applyPluginEvent(q, "plugins.widgetView", { widget: "hello.clock", view: { shape: "figure", value: "1" } });
   applyPluginEvent(q, "plugins.widgetView", { widget: "hello.other", view: { shape: "figure", value: "2" } });
   assert.deepEqual(Object.keys(q.getQueryData<object>(qk.pluginViews) ?? {}), ["hello.clock", "hello.other"]);

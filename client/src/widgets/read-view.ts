@@ -1,0 +1,120 @@
+import type { IconName, WidgetView } from "./registry.ts";
+
+/**
+ * 插件交来的「现在该显示什么」（plugins.widgetView、listWidgetViews）：画之前按样式的种类逐项查（硬规矩 4）。
+ * server 只查了外形（是对象、有 shape、不太大），种类归界面层，所以在这里查。
+ * 不认识的种类、缺字段、类型不对、数不在范围里的，整个不收（回 undefined），由调用方画成空的占位。
+ * 「page」只有界面层自己给（插件的页面组件），插件交来的不收：不然插件能让别的组件格去加载任意地址。
+ */
+
+/** 能挑的图标：和 IconName 一一对上（下面的类型检查守着，加了图标忘了加这里编不过） */
+const ICON_NAMES = [
+  "moon",
+  "wifi",
+  "bluetooth",
+  "volume",
+  "sun",
+  "battery",
+  "folder",
+  "globe",
+  "terminal",
+  "settings",
+  "music",
+] as const satisfies readonly IconName[];
+type MissingIcon = Exclude<IconName, (typeof ICON_NAMES)[number]>;
+const ICONS_COMPLETE: MissingIcon extends never ? true : false = true;
+void ICONS_COMPLETE;
+
+/** 一段给人看的字最长多少：组件格里放不下更长的，再长多半是坏数据 */
+const MAX_TEXT = 200;
+/** 一句歌词、逐字时间的上限 */
+const MAX_LINE = 500;
+const MAX_WORDS = 200;
+const MAX_LAUNCHER = 16;
+
+type R = Record<string, unknown>;
+
+function record(value: unknown): R | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as R) : undefined;
+}
+
+const text = (v: unknown, max = MAX_TEXT): v is string => typeof v === "string" && v.length <= max;
+const optText = (v: unknown, max = MAX_TEXT): boolean => v === undefined || text(v, max);
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const unit = (v: unknown): v is number => finite(v) && v >= 0 && v <= 1;
+const icon = (v: unknown): v is IconName => ICON_NAMES.some((name) => name === v);
+
+function readLyrics(r: R): WidgetView | undefined {
+  const line = record(r.line);
+  if (!line || !text(line.text, MAX_LINE) || !optText(r.next, MAX_LINE)) return undefined;
+  if (!finite(r.positionMs) || r.positionMs < 0 || !finite(r.atMs) || !finite(r.rate) || r.rate < 0) return undefined;
+  let words: { text: string; startMs: number; endMs: number }[] | undefined;
+  if (line.words !== undefined) {
+    if (!Array.isArray(line.words) || line.words.length > MAX_WORDS) return undefined;
+    words = [];
+    for (const raw of line.words) {
+      const w = record(raw);
+      if (!w || !text(w.text, MAX_LINE) || !finite(w.startMs) || !finite(w.endMs) || w.endMs < w.startMs)
+        return undefined;
+      words.push({ text: w.text, startMs: w.startMs, endMs: w.endMs });
+    }
+  }
+  return {
+    shape: "lyrics",
+    line: { text: line.text, ...(words ? { words } : {}) },
+    ...(typeof r.next === "string" ? { next: r.next } : {}),
+    positionMs: r.positionMs,
+    atMs: r.atMs,
+    rate: r.rate,
+  };
+}
+
+function readLauncher(r: R): WidgetView | undefined {
+  if (!Array.isArray(r.items) || r.items.length > MAX_LAUNCHER) return undefined;
+  const items: { id: string; icon: IconName; label: string }[] = [];
+  for (const raw of r.items) {
+    const it = record(raw);
+    if (!it || !text(it.id, 64) || !icon(it.icon) || !text(it.label)) return undefined;
+    if (items.some((x) => x.id === it.id)) return undefined;
+    items.push({ id: it.id, icon: it.icon, label: it.label });
+  }
+  return { shape: "launcher", items };
+}
+
+/** 插件交来的一份样子：按种类查过的交出去，只留认识的字段；不认识或坏的回 undefined */
+export function readWidgetView(raw: unknown): WidgetView | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  switch (r.shape) {
+    case "heading":
+      return text(r.title) && optText(r.note)
+        ? { shape: "heading", title: r.title, ...(typeof r.note === "string" ? { note: r.note } : {}) }
+        : undefined;
+    case "figure":
+      return text(r.value, 40) && optText(r.caption)
+        ? { shape: "figure", value: r.value, ...(typeof r.caption === "string" ? { caption: r.caption } : {}) }
+        : undefined;
+    case "media":
+      return text(r.title) && text(r.artist) && typeof r.playing === "boolean" && unit(r.progress)
+        ? { shape: "media", title: r.title, artist: r.artist, playing: r.playing, progress: r.progress }
+        : undefined;
+    case "toggle":
+      return icon(r.icon) && text(r.label) && text(r.note) && typeof r.on === "boolean"
+        ? { shape: "toggle", icon: r.icon, label: r.label, note: r.note, on: r.on }
+        : undefined;
+    case "slider":
+      return icon(r.icon) && text(r.label) && unit(r.value)
+        ? { shape: "slider", icon: r.icon, label: r.label, value: r.value }
+        : undefined;
+    case "meter":
+      return icon(r.icon) && text(r.label) && unit(r.value) && text(r.caption)
+        ? { shape: "meter", icon: r.icon, label: r.label, value: r.value, caption: r.caption }
+        : undefined;
+    case "launcher":
+      return readLauncher(r);
+    case "lyrics":
+      return readLyrics(r);
+    default:
+      return undefined;
+  }
+}

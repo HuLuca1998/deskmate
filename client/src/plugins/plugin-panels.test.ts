@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readPanelId } from "../../../server/src/contract/pins.ts";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import { readManifest } from "../../../server/src/contract/plugins/manifest.ts";
-import { isPluginPanelId, pluginPageUrl, pluginPanelId, pluginPanels, savedPluginPanels } from "./plugin-panels.ts";
+import { isPluginPanelId, pluginPanelId, pluginPanels, savedPluginPanels } from "./plugin-panels.ts";
 
 function plugin(id: string, menu: string[], over: Partial<PluginInfo> = {}): PluginInfo {
   const m = readManifest({
@@ -76,9 +76,4 @@ test("存下来的版面：挑出插件面板名，外形不对的不认", () =>
   assert.deepEqual(savedPluginPanels({ panels: [] }), []);
   assert.deepEqual(savedPluginPanels(null), []);
   assert.deepEqual(savedPluginPanels("x"), []);
-});
-
-test("页面地址：插件来源下，路径逐段编码", () => {
-  assert.equal(pluginPageUrl("hello", "index.html"), "deskmate-plugin://hello/index.html");
-  assert.equal(pluginPageUrl("hello", "pages/a b.html"), "deskmate-plugin://hello/pages/a%20b.html");
 });
