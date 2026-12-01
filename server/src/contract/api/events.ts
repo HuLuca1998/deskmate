@@ -8,6 +8,8 @@ export const EVENT_TYPES = [
   "ui.openSettings",
   "ui.closeSettings",
   "ui.resetDock",
+  "ui.editingChanged",
+  "placements.changed",
   "pins.changed",
   "island.changed",
   "stage.open",

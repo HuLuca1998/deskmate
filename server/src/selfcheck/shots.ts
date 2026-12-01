@@ -3,9 +3,11 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { MenuMode } from "../contract/settings.ts";
 import type { PinService } from "../modules/pins/service.ts";
+import type { PlacementService } from "../modules/placements/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
+import { runEditCheck } from "./edit-check.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -35,7 +37,8 @@ export async function runShots(
     pinned: { get(panel: string): BrowserWindow | undefined };
     islandWin: BrowserWindow | undefined;
     motion: ClientMotion | undefined;
-    /** 只跑其中一段：motion */
+    placements: PlacementService;
+    /** 只跑其中一段：motion、edit */
     only?: string;
   },
   dir: string,
@@ -61,6 +64,15 @@ export async function runShots(
     fs.writeFileSync(file, image.toPNG());
     console.log(`SHOT ${file}`);
   };
+
+  // --only=edit：只用真的鼠标事件走一遍首页编辑
+  if (services.only === "edit") {
+    hub.patch(DARK);
+    await wait(800);
+    await runEditCheck(win, { ui, placements: services.placements }, dir);
+    console.log("SHOTS_DONE");
+    return;
+  }
 
   // --only=motion：只量客户端缩回岛、再长出来，连做三轮（调动画时用，几秒就跑完）
   if (services.only === "motion" && services.motion) {

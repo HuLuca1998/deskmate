@@ -18,4 +18,15 @@ export const uiApi = (service: UiService) => ({
     service.openSettings(tab);
     return null;
   }) satisfies Handler,
+  getEditing: (() => service.getEditing()) satisfies Handler,
+  /** { editing: boolean } */
+  setEditing: (({ body }) => {
+    const editing =
+      typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>).editing
+        : undefined;
+    if (typeof editing !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "editing" });
+    return service.setEditing(editing);
+  }) satisfies Handler,
 });

@@ -20,6 +20,7 @@ import { DiagService } from "./modules/diag/service.ts";
 import { DockService } from "./modules/dock/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import { PinService } from "./modules/pins/service.ts";
+import { PlacementService } from "./modules/placements/service.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { ClientMotion } from "./modules/stage/service.ts";
 import { UiService } from "./modules/ui/service.ts";
@@ -48,6 +49,7 @@ import { clientOps, createStageWindow } from "./windows/stage-window.ts";
  *   --shots=<目录>  自查：换主题、菜单三档、设置、窄宽两种尺寸，各存一张窗口画面后退出。
  *                   不读不写主人的存盘，用一个临时的用户数据目录。
  *   --only=motion   和 --shots 一起用：只量客户端缩回岛、再长出来（三轮）。
+ *   --only=edit     和 --shots 一起用：用真的鼠标事件走一遍首页编辑（拖动、弹回、拿掉）。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
@@ -77,6 +79,7 @@ let quitting = false;
 const dataDir = shotsDir ? undefined : app.getPath("userData");
 const settingsFile = new JsonFile(dataDir, "settings-v2.json");
 const dockFile = new JsonFile(dataDir, "dock-v1.json");
+const placementsFile = new JsonFile(dataDir, "placements-v1.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -87,6 +90,7 @@ function shutdown(): void {
   quitting = true;
   settingsFile.flush();
   dockFile.flush();
+  placementsFile.flush();
   updater?.stop();
   stopServer?.();
   removeRuntime(runtimeFile);
@@ -128,6 +132,7 @@ async function start(): Promise<void> {
     quit: shutdown,
   });
   const ui = new UiService(events);
+  const placements = new PlacementService(placementsFile, events);
   pinned = pinWindows(() => windowBackground(settings.get()));
   const pins = new PinService(events, pinned);
   const islandSetup = createIslandWindow(
@@ -185,6 +190,7 @@ async function start(): Promise<void> {
     diag: new DiagService((line) => console.log(line)),
     ui,
     pins,
+    placements,
     island,
     motion,
     update: updater,
@@ -259,7 +265,16 @@ async function start(): Promise<void> {
   if (shotsDir) {
     await runShots(
       client,
-      { settings, ui, pins, pinned, islandWin, motion, only: argValue("only") },
+      {
+        settings,
+        ui,
+        pins,
+        pinned,
+        islandWin,
+        motion,
+        placements,
+        only: argValue("only"),
+      },
       path.resolve(shotsDir),
     );
     shutdown();

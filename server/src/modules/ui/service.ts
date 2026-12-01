@@ -6,9 +6,26 @@ import type { EventHub } from "../../http/events-hub.ts";
  */
 export class UiService {
   private readonly events: EventHub;
+  private editing = false;
+  /** 进出编辑时主进程要做的事（开关组件库窗口、岛保持展开），由入口交进来 */
+  onEditing: (editing: boolean) => void = () => {};
 
   constructor(events: EventHub) {
     this.events = events;
+  }
+
+  /** 首页（和灵动岛）是不是在编辑（product.md 第 48、49 条） */
+  getEditing(): { editing: boolean } {
+    return { editing: this.editing };
+  }
+
+  setEditing(editing: boolean): { editing: boolean } {
+    if (editing !== this.editing) {
+      this.editing = editing;
+      this.onEditing(editing);
+      this.events.publish("ui.editingChanged", { editing });
+    }
+    return this.getEditing();
   }
 
   openSettings(tab?: string): void {

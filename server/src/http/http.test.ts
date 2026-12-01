@@ -12,6 +12,7 @@ import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { PinService } from "../modules/pins/service.ts";
+import { PlacementService } from "../modules/placements/service.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { ClientMotion } from "../modules/stage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
@@ -77,6 +78,7 @@ const router = mountAll({
   diag: new DiagService((line) => frames.push(line)),
   ui: new UiService(events),
   pins,
+  placements: new PlacementService(new JsonFile(undefined, "p.json"), events),
   island,
   motion: new ClientMotion(
     events,
@@ -316,6 +318,37 @@ test("灵动岛：取摆法、报鼠标进出切穿透、打开客户端；设�
     "没变不推，变了推一次",
   );
   assert.match(islandCalls.at(-1) ?? "", /^bounds /);
+});
+
+test("摆法和编辑：存了推 placements.changed；外形不对 40001；进出编辑推 ui.editingChanged", async () => {
+  const seen: ServerEvent[] = [];
+  const off = events.subscribe((e) => seen.push(e));
+  const get = async (place: string) =>
+    env(await call("GET", `${ROUTES.placementsGet.path}?place=${place}`));
+  assert.equal((await get("home"))?.data, null, "没存过是 null");
+  assert.equal((await get("desk"))?.code, 40001);
+  const items = [{ key: "m", widget: "system.media", x: 0, y: 0, w: 4, h: 2 }];
+  const put = (body: unknown) =>
+    call("PUT", ROUTES.placementsSave.path, { body: JSON.stringify(body) });
+  assert.deepEqual(env(await put({ place: "island", items }))?.data, items);
+  assert.deepEqual((await get("island"))?.data, items);
+  assert.deepEqual(env(await put({ place: "island", items: "x" }))?.params, {
+    field: "items",
+  });
+  const editing = (on: unknown) =>
+    call("POST", ROUTES.uiSetEditing.path, {
+      body: JSON.stringify({ editing: on }),
+    });
+  assert.deepEqual(env(await editing(true))?.data, { editing: true });
+  assert.deepEqual(env(await editing(true))?.data, { editing: true });
+  assert.equal(env(await editing("yes"))?.code, 40001);
+  assert.deepEqual(env(await editing(false))?.data, { editing: false });
+  off();
+  assert.deepEqual(
+    seen.map((e) => e.type),
+    ["placements.changed", "ui.editingChanged", "ui.editingChanged"],
+    "存一次推一次；同样的编辑状态不重复推",
+  );
 });
 
 test("路由表里的每一条都挂上了（推送流由 server 自己接）", () => {

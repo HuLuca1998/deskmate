@@ -8,6 +8,8 @@ import { mountIsland } from "../modules/island/router.ts";
 import type { IslandService } from "../modules/island/service.ts";
 import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
+import { mountPlacements } from "../modules/placements/router.ts";
+import type { PlacementService } from "../modules/placements/service.ts";
 import { mountSettings } from "../modules/settings/router.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { mountStage } from "../modules/stage/router.ts";
@@ -29,6 +31,7 @@ export interface Services {
   diag: DiagService;
   ui: UiService;
   pins: PinService;
+  placements: PlacementService;
   island: IslandService;
   motion: ClientMotion;
   update: Updater;
@@ -42,6 +45,7 @@ export function mountAll(services: Services): Router {
   mountDiag(router, services.diag);
   mountUi(router, services.ui);
   mountPins(router, services.pins);
+  mountPlacements(router, services.placements);
   mountIsland(router, services.island);
   mountStage(router, services.motion);
   mountUpdate(router, services.update);

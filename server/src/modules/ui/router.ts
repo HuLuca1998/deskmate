@@ -4,5 +4,8 @@ import { uiApi } from "./api.ts";
 import type { UiService } from "./service.ts";
 
 export function mountUi(router: Router, service: UiService): void {
-  router.add(ROUTES.uiOpenSettings, uiApi(service).openSettings);
+  const api = uiApi(service);
+  router.add(ROUTES.uiOpenSettings, api.openSettings);
+  router.add(ROUTES.uiGetEditing, api.getEditing);
+  router.add(ROUTES.uiSetEditing, api.setEditing);
 }
