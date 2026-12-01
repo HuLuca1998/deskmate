@@ -9,5 +9,65 @@
     "evening": "晚上好",
     "note": "这是正式骨架的演示首页：组件只按格子摆，整页跟着面板等比放大缩小。"
   },
-  "clock": { "name": "时钟", "description": "现在几点、今天几号。演示组件。" }
+  "clock": {
+    "name": "时钟",
+    "description": "现在几点、今天几号。演示组件。"
+  },
+  "state": {
+    "on": "开",
+    "off": "关"
+  },
+  "media": {
+    "name": "正在播放",
+    "description": "系统里正在放的歌：封面、歌名、歌手，能上一首、暂停、下一首。现在只是样子，没接系统。",
+    "play": "播放",
+    "pause": "暂停",
+    "prev": "上一首",
+    "next": "下一首",
+    "track0": {
+      "title": "晚风里的灯",
+      "artist": "示例歌手"
+    },
+    "track1": {
+      "title": "慢慢走",
+      "artist": "示例乐队"
+    },
+    "track2": {
+      "title": "窗外有雨",
+      "artist": "示例歌手"
+    }
+  },
+  "focus": {
+    "name": "勿扰模式",
+    "description": "勿扰开关。现在只是样子，不动系统。"
+  },
+  "wifi": {
+    "name": "无线局域网",
+    "description": "无线局域网开关。现在只是样子，不动系统。"
+  },
+  "bluetooth": {
+    "name": "蓝牙",
+    "description": "蓝牙开关。现在只是样子，不动系统。"
+  },
+  "volume": {
+    "name": "音量",
+    "description": "系统音量。现在只是样子，不动系统。"
+  },
+  "brightness": {
+    "name": "亮度",
+    "description": "屏幕亮度。现在只是样子，不动系统。"
+  },
+  "apps": {
+    "name": "打开 App",
+    "description": "常用 app 的入口。现在只是样子，点了不打开。",
+    "files": "文件",
+    "browser": "浏览器",
+    "terminal": "终端",
+    "settings": "系统设置"
+  },
+  "battery": {
+    "name": "电池",
+    "description": "电量和还能用多久。现在是写死的数。",
+    "left": "还能用约 {{hours}} 小时"
+  }
 }

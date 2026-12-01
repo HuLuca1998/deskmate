@@ -9,11 +9,41 @@ import type { CellSize, GridSpec } from "../panels/home/grid.ts";
  * 组件交来的「现在该显示什么」。样式的集合由界面层维护，会跟着设计变；
  * 组件只挑一种样式、给文字和数字，不带任何画界面的代码。
  */
+/**
+ * 组件能挑的图标：只给名字，图长什么样由界面层定（widgets/views/icons.ts）。
+ * 插件也只能从这张表里挑，不能塞自己的图（adr-004 §8）。
+ */
+export type IconName =
+  | "moon"
+  | "wifi"
+  | "bluetooth"
+  | "volume"
+  | "sun"
+  | "battery"
+  | "folder"
+  | "globe"
+  | "terminal"
+  | "settings"
+  | "music";
+
 export type WidgetView =
   /** 一行大字加一行说明，比如问候 */
   | { shape: "heading"; title: string; note?: string }
   /** 一个醒目的数，比如时间 */
-  | { shape: "figure"; value: string; caption?: string };
+  | { shape: "figure"; value: string; caption?: string }
+  /** 正在播放：歌名、歌手、播没播、放到哪（0～1） */
+  | { shape: "media"; title: string; artist: string; playing: boolean; progress: number }
+  /** 一个开关，比如勿扰；label 是它叫什么，note 是现在的状态 */
+  | { shape: "toggle"; icon: IconName; label: string; note: string; on: boolean }
+  /** 一条能拖的滑杆，比如音量；value 0～1 */
+  | { shape: "slider"; icon: IconName; label: string; value: number }
+  /** 一排可以点的入口，比如打开某个 app */
+  | { shape: "launcher"; items: readonly { id: string; icon: IconName; label: string }[] }
+  /** 一个读数加一条进度，比如电量；value 0～1 */
+  | { shape: "meter"; icon: IconName; label: string; value: number; caption: string };
+
+/** 主人在组件上做的事：界面层收到点击、拖动，翻成这几种交给组件 */
+export type WidgetAction = { type: "toggle" } | { type: "set"; value: number } | { type: "press"; id: string };
 
 /** 界面层交给组件的：当前语言，和翻译用的函数 */
 export interface WidgetContext {
@@ -32,10 +62,14 @@ export interface WidgetSpec {
   sizes: readonly CellSize[];
   /** 演示用的组件，界面上会标出来 */
   demo?: boolean;
+  /** 样子做好了、还没接上真东西的组件，界面上标「占位」（docs/rules/06-ui.md §5） */
+  stub?: boolean;
   /** 在这个尺寸下现在该显示什么。文字用 ctx.t 翻好再交（docs/rules/14-i18n.md） */
   view(size: CellSize, ctx: WidgetContext): WidgetView;
   /** 内容变了就调 notify，界面层重新来取；返回停止的函数 */
   subscribe?(notify: () => void): () => void;
+  /** 主人点了、拖了；组件改完自己的状态后照常 notify */
+  act?(action: WidgetAction): void;
 }
 
 const ID = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;

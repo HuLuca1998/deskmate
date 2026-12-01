@@ -4,7 +4,9 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useT } from "../i18n/use-t.ts";
 import type { CellSize, HomeItem } from "../panels/home/grid.ts";
-import type { WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
+import type { WidgetAction, WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
+import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
+import { MediaView } from "./views/media-view.tsx";
 
 /**
  * 一个组件格：把组件交来的数据画出来（adr-004 §8：组件只交数据，界面层来画）。
@@ -25,7 +27,26 @@ function useView(spec: WidgetSpec, size: CellSize): WidgetView {
   return view;
 }
 
+/** 不是问候、时间这两种的：交给 views/ 里对应的那一种 */
+function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; act(a: WidgetAction): void }) {
+  switch (view.shape) {
+    case "media":
+      return <MediaView view={view} size={size} act={act} />;
+    case "toggle":
+      return <ToggleView view={view} size={size} act={act} />;
+    case "slider":
+      return <SliderView view={view} act={act} />;
+    case "launcher":
+      return <LauncherView view={view} act={act} />;
+    case "meter":
+      return <MeterView view={view} size={size} />;
+    default:
+      return null;
+  }
+}
+
 function Body({ view }: { view: WidgetView }) {
+  if (view.shape !== "heading" && view.shape !== "figure") return null;
   if (view.shape === "heading") {
     return (
       <div>
@@ -47,12 +68,37 @@ function Body({ view }: { view: WidgetView }) {
 function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
   const { t } = useT();
   const view = useView(spec, item);
-  const demo =
-    spec.demo && item.h > 1 ? (
-      <Badge variant="secondary" title={t("common:demoHint")} className="pointer-events-none">
-        {t("common:demo")}
-      </Badge>
-    ) : null;
+  const act = (action: WidgetAction) => spec.act?.(action);
+  // 演示、占位的标记：宽、高的格子标字；窄的、矮的放不下字，角上一个小点，悬停说明（不挡内容）
+  const mark = spec.demo ? "demo" : spec.stub ? "stub" : undefined;
+  const wide = item.h > 1 && (item.w >= 4 || mark === "demo");
+  const demo = !mark ? null : wide ? (
+    <Badge variant="secondary" title={t(`common:${mark}Hint`)} className="pointer-events-none">
+      {t(`common:${mark}`)}
+    </Badge>
+  ) : (
+    <i
+      role="img"
+      title={t(`common:${mark}Hint`)}
+      aria-label={t(`common:${mark}`)}
+      className="block size-1.5 rounded-full bg-warn"
+    />
+  );
+  // 开关：圆本身就是这一格，不套卡片
+  if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;
+  if (view.shape !== "heading" && view.shape !== "figure") {
+    return (
+      <Card
+        data-short={item.h === 1 ? "" : undefined}
+        className="relative h-full gap-0 rounded-tile border-0 px-3 py-2.5 shadow-tile ring-0 in-data-[short]:py-0 data-[short]:py-0"
+      >
+        <ControlBody view={view} size={item} act={act} />
+        {demo ? (
+          <span className={wide ? "absolute top-2 right-2" : "absolute top-1.5 right-1.5 flex"}>{demo}</span>
+        ) : null}
+      </Card>
+    );
+  }
   if (view.shape === "heading") {
     // 问候这种一行大字：不画卡片底，直接坐在格子上，演示标记跟在字后面
     return (

@@ -2,5 +2,7 @@
   "close": "关闭",
   "demo": "演示",
   "demoHint": "演示组件，和业务无关",
-  "widgetFailed": "这个组件出错了"
+  "widgetFailed": "这个组件出错了",
+  "stub": "占位",
+  "stubHint": "样子做好了，还没接上系统"
 }

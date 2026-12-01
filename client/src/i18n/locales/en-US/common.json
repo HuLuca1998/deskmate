@@ -2,5 +2,7 @@
   "close": "Close",
   "demo": "Demo",
   "demoHint": "A demo widget, not tied to any feature",
-  "widgetFailed": "This widget failed"
+  "widgetFailed": "This widget failed",
+  "stub": "Placeholder",
+  "stubHint": "Looks only; not connected to the system yet"
 }

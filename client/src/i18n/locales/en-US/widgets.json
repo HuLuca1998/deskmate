@@ -12,5 +12,62 @@
   "clock": {
     "name": "Clock",
     "description": "The time and today's date. A demo widget."
+  },
+  "state": {
+    "on": "On",
+    "off": "Off"
+  },
+  "media": {
+    "name": "Now Playing",
+    "description": "What the system is playing: cover, title, artist, with previous, pause and next. Looks only for now; not connected to the system.",
+    "play": "Play",
+    "pause": "Pause",
+    "prev": "Previous",
+    "next": "Next",
+    "track0": {
+      "title": "Lights in the Evening Wind",
+      "artist": "Sample Singer"
+    },
+    "track1": {
+      "title": "Take It Slow",
+      "artist": "Sample Band"
+    },
+    "track2": {
+      "title": "Rain Outside",
+      "artist": "Sample Singer"
+    }
+  },
+  "focus": {
+    "name": "Do Not Disturb",
+    "description": "Do Not Disturb switch. Looks only; does not touch the system."
+  },
+  "wifi": {
+    "name": "Wi-Fi",
+    "description": "Wi-Fi switch. Looks only; does not touch the system."
+  },
+  "bluetooth": {
+    "name": "Bluetooth",
+    "description": "Bluetooth switch. Looks only; does not touch the system."
+  },
+  "volume": {
+    "name": "Volume",
+    "description": "System volume. Looks only; does not touch the system."
+  },
+  "brightness": {
+    "name": "Brightness",
+    "description": "Display brightness. Looks only; does not touch the system."
+  },
+  "apps": {
+    "name": "Open App",
+    "description": "Shortcuts to common apps. Looks only; clicking opens nothing.",
+    "files": "Files",
+    "browser": "Browser",
+    "terminal": "Terminal",
+    "settings": "System Settings"
+  },
+  "battery": {
+    "name": "Battery",
+    "description": "Charge level and time left. Fixed numbers for now.",
+    "left": "About {{hours}} h left"
   }
 }
