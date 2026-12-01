@@ -2,7 +2,7 @@
  * Deskmate 的宠物：住在灵动岛里的小家伙。
  *
  * 宠物 = 共用的骨架和动作 + 可替换的皮肤。
- *   - 骨架（本文件）：天线和状态灯、四组眼睛、腮红、嘴、头上的感叹号 / 星星 / Z，以及它们的层级和 class 名。
+ *   - 骨架（本文件）：天线和状态灯、四组眼睛、腮红、嘴、手、脚、腿、头上的感叹号 / 星星 / Z，以及它们的层级和 class 名。
  *   - 动作（pet.css）：六种状态、被点一下、被注意到，全部按 class 名作用在骨架上。
  *   - 皮肤（skins/*.js）：只画身体（和耳朵、尾巴这类装饰），给出眼睛、嘴、腮红、天线的位置和配色。
  * 所以加一款新宠物只要写一个皮肤文件，动作不用重写。约定的全文见 docs/rules/11-assets.md。
@@ -45,9 +45,26 @@
     ],
   };
 
-  /** 一条腿：胶囊形，脚尖一点暗色。原点在胯，往下长 */
-  function leg(cx, top, side) {
-    return `<g class="pet-leg ${side}"><path class="pet-leg-body" d="M${cx - 1.55} ${top}v10.4a1.55 1.55 0 0 0 3.1 0V${top}z"/><ellipse class="pet-foot" cx="${cx}" cy="${top + 10.9}" rx="1.75" ry="1.05"/></g>`;
+  /**
+   * 一条腿：胶囊形，脚尖一点暗色。原点在胯，往下长。
+   * w 是粗细、len 是长度（皮肤的 layout.legSize，默认 [3.1, 10.4]）；矮胖的身子配短粗的腿才好看。
+   */
+  function leg(cx, top, side, w, len) {
+    const r = +(w / 2).toFixed(2);
+    return `<g class="pet-leg ${side}"><path class="pet-leg-body" d="M${+(cx - r).toFixed(2)} ${top}v${len}a${r} ${r} 0 0 0 ${w} 0V${top}z"/><ellipse class="pet-foot" cx="${cx}" cy="${+(top + len + r * 0.32).toFixed(2)}" rx="${+(r * 1.13).toFixed(2)}" ry="${+(r * 0.68).toFixed(2)}"/></g>`;
+  }
+
+  /**
+   * 一只小手：胶囊形，原点在肩膀，往下垂。画在身体后面，平时只露出一点手尖，
+   * 抬起来（挥手、欢呼、伸懒腰）才看得见。转动的轴心是肩膀，pet.css 里 transform-origin 按这个形状算好了。
+   */
+  function arm(x, y, side) {
+    return `<g class="pet-arm ${side}"><path class="pet-arm-body" d="M${x - 1.5} ${y}v4.4a1.5 1.5 0 0 0 3 0V${y}a1.5 1.5 0 0 0-3 0z"/></g>`;
+  }
+
+  /** 站着的一只脚：扁圆，大半藏在身体底下，底边踩在基线上 */
+  function sole(x, y, side) {
+    return `<ellipse class="pet-sole ${side}" cx="${x}" cy="${y}" rx="2.6" ry="1.3"/>`;
   }
 
   /**
@@ -110,17 +127,29 @@
     const [ax, ay] = layout.antenna || [20, 9.4];
     // 状态灯默认长在天线顶上；皮肤给了 layout.light 就不画天线，灯挂在那个位置（比如项圈上的铃铛），画在最前面
     const light = Array.isArray(layout.light) ? layout.light : null;
+    // layout.sprout：天线画成一根嫩芽，茎上两片小叶子（颜色来自 colors.extra），顶上的花苞就是状态灯
+    const sprout = layout.sprout
+      ? `<path class="pet-leaf" d="M${ax} ${ay - 1.6}c-.7-1.6-2.3-2.4-4-2 .5 1.6 2.1 2.5 4 2z"/><path class="pet-leaf" d="M${ax} ${ay - 2.4}c.8-1.4 2.3-2 3.8-1.5-.6 1.4-2.1 2-3.8 1.5z"/>`
+      : "";
     const antenna = light
       ? ""
       : `<g class="pet-antenna">
-        <path class="pet-stalk" d="M${ax} ${ay}V${ay - 4.6}"/>
+        <path class="pet-stalk" d="M${ax} ${ay}${layout.sprout ? `q-.5-2.3.2-4.6` : `V${ay - 4.6}`}"/>
+        ${sprout}
         <circle class="pet-halo" cx="${ax}" cy="${ay - 5.8}" r="3.6"/>
         <circle class="pet-bulb" cx="${ax}" cy="${ay - 5.8}" r="2.05"/>
       </g>`;
+    const arms = Array.isArray(layout.arms)
+      ? `<g class="pet-arms">${arm(layout.arms[0][0], layout.arms[0][1], "l")}${arm(layout.arms[1][0], layout.arms[1][1], "r")}</g>`
+      : "";
+    const soles = Array.isArray(layout.feet)
+      ? `<g class="pet-soles">${sole(layout.feet[0][0], layout.feet[0][1], "l")}${sole(layout.feet[1][0], layout.feet[1][1], "r")}</g>`
+      : "";
     const charm = light
       ? `<g class="pet-antenna pet-charm"><circle class="pet-halo" cx="${light[0]}" cy="${light[1]}" r="3"/><circle class="pet-bulb" cx="${light[0]}" cy="${light[1]}" r="1.6"/><circle class="pet-glint" cx="${light[0] - 0.5}" cy="${light[1] - 0.5}" r="0.42"/></g>`
       : "";
     const [[hlx, hly], [hrx, hry]] = layout.legs;
+    const [lw, ll] = Array.isArray(layout.legSize) ? layout.legSize : [3.1, 10.4];
     const k = typeof layout.eyeSize === "number" ? layout.eyeSize : 1;
     const iris = Boolean(skin.colors && skin.colors.iris);
     const label = opts.label || skin.name || "Deskmate";
@@ -140,7 +169,9 @@
   </g>
   <g class="pet-hop">
     <g class="pet-squash">
-      <g class="pet-legs">${leg(hlx, hly, "l")}${leg(hrx, hry, "r")}</g>
+      <g class="pet-legs">${leg(hlx, hly, "l", lw, ll)}${leg(hrx, hry, "r", lw, ll)}</g>
+      ${soles}
+      ${arms}
       <g class="pet-back">${skin.back || ""}</g>
       ${antenna}
       <g class="pet-skin">${skin.body}</g>

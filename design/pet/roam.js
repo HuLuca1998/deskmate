@@ -35,6 +35,10 @@
   const rand = (min, max) => min + Math.random() * (max - min);
   const chance = (p) => Math.random() < p;
 
+  /** 停下来时随机做的小动作，和每个动作播多久（与 pet.css 里 .act-* 的动画时长一致） */
+  const FIDGET_MS = { wave: 1500, stretch: 1600, hop: 620, look: 1800 };
+  const FIDGETS = Object.keys(FIDGET_MS);
+
   /**
    * @param {HTMLElement} stage 宠物的活动区域：岛顶上那一条，宽度就是活动范围
    * @param {{ size?: number, skin?: string }} [options]
@@ -59,6 +63,8 @@
     /** @type {Animation | undefined} */
     let walk;
     let timer = 0;
+    /** 停下来以后等着做小动作的计时器 */
+    let fidgetTimer = 0;
     let alive = true;
     /** 多久没事了：没事久了就去睡觉 */
     let idleSince = performance.now();
@@ -136,6 +142,7 @@
     }
 
     function stopWalk() {
+      clearTimeout(fidgetTimer);
       if (!walk) return;
       // 停在当前实际的位置，不跳回去也不跳到终点
       const now = new DOMMatrixReadOnly(getComputedStyle(mover).transform);
@@ -216,11 +223,25 @@
       walkTo(spotIn(here), rand(1.1, 1.6), pause);
     }
 
-    /** 停下来：原地张望一会儿（pet.css 的平常状态会眨眼、左右看） */
+    /** 停下来：原地张望一会儿（pet.css 的平常状态会眨眼、左右看），一半的时候顺便做个小动作 */
     function pause() {
       if (state !== "idle") return;
       face(chance(0.5) ? 1 : -1);
-      later(rand(1600, 4200), stroll);
+      if (chance(0.5)) {
+        const name = FIDGETS[Math.floor(Math.random() * FIDGETS.length)];
+        fidgetTimer = window.setTimeout(() => alive && state === "idle" && act(name), rand(250, 700));
+      }
+      later(rand(2200, 4600), stroll);
+    }
+
+    /** 做一个一次性的小动作（pet.css 的 .act-*），播完拿掉；走起来就停 */
+    function act(name) {
+      const ms = FIDGET_MS[name];
+      if (!ms || pet.classList.contains("walking")) return;
+      for (const n of FIDGETS) pet.classList.remove(`act-${n}`);
+      void pet.offsetWidth;
+      pet.classList.add(`act-${name}`);
+      window.setTimeout(() => pet.classList.remove(`act-${name}`), ms);
     }
 
     /** 走到摄像头边上探头：半个身子藏进去，看一会儿再缩回来 */
@@ -336,10 +357,13 @@
           if (pet.dataset.state === "sleeping") pet.classList.add("sitting");
         }
       },
+      /** 马上做一个小动作：wave 挥手 · stretch 伸懒腰 · hop 蹦一下 · look 东张西望 */
+      act,
       element: pet,
       destroy() {
         alive = false;
         clearTimeout(timer);
+        clearTimeout(fidgetTimer);
         walk?.cancel();
         mover.remove();
       },
