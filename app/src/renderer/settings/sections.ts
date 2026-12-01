@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Settings } from "../../settings/settings.ts";
+import type { UpdateState } from "../../update/state.ts";
 import type { IconName } from "../ui/icon-paths.ts";
 
 /**
@@ -7,10 +8,21 @@ import type { IconName } from "../ui/icon-paths.ts";
  * 这样搜索能跨全部分类筛，切换分类只换右边的内容（docs/rules/06-ui.md §5）。
  * 只放「定一次、很少再动」的东西。
  */
+/** 设置里「关于与更新」用的：主进程的更新状态，和能叫它做的几件事 */
+export interface UpdateControls {
+  state: UpdateState | undefined;
+  check(): void;
+  apply(): void;
+  pause(): void;
+  discard(): void;
+}
+
 export interface SettingsEnv {
   settings: Settings;
   patch(patch: unknown): void;
   resetDock(): void;
+  /** 关于与更新；还没取到时是 undefined */
+  update?: UpdateControls;
 }
 
 export interface SettingItem {

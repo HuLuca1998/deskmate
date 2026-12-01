@@ -38,6 +38,14 @@ const api: DeskmateApi = {
   saveDock: (layout) => send("dock:save", layout),
   reportFrames: (stats: FrameStats) => send("diag:frames", stats),
   onCommand: (listener) => listen("ui:command", listener),
+  update: {
+    get: () => invoke("update:get"),
+    check: () => invoke("update:check"),
+    apply: () => invoke("update:apply"),
+    pause: () => invoke("update:pause"),
+    discard: () => invoke("update:discard"),
+    onChange: (listener) => listen("update:changed", listener),
+  },
 };
 
 contextBridge.exposeInMainWorld("deskmate", api);

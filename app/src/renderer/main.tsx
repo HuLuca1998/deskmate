@@ -7,6 +7,7 @@ import "./styles/dock.css";
 import "./styles/menu.css";
 import "./styles/home.css";
 import "./styles/settings.css";
+import "./styles/about.css";
 
 /** 先从主进程拿到设置和上次的版面，再画；主进程给的也过一遍检查 */
 async function boot(): Promise<void> {

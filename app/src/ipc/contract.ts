@@ -12,7 +12,13 @@ export type Channel =
   | "dock:get"
   | "dock:save"
   | "diag:frames"
-  | "ui:command";
+  | "ui:command"
+  | "update:get"
+  | "update:check"
+  | "update:apply"
+  | "update:pause"
+  | "update:discard"
+  | "update:changed";
 
 /** 主进程叫页面做的事：菜单里的「设置…」（⌘,）、自查脚本 */
 export type UiCommand =
@@ -43,4 +49,13 @@ export interface DeskmateApi {
   saveDock(layout: unknown): void;
   reportFrames(stats: FrameStats): void;
   onCommand(listener: (command: unknown) => void): () => void;
+  /** 版本与更新（docs/adr-006-版本与更新.md）：每个都回主进程那份最新的状态 */
+  update: {
+    get(): Promise<unknown>;
+    check(): Promise<unknown>;
+    apply(): Promise<unknown>;
+    pause(): Promise<unknown>;
+    discard(): Promise<unknown>;
+    onChange(listener: (state: unknown) => void): () => void;
+  };
 }

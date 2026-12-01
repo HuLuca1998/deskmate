@@ -71,6 +71,12 @@ export async function runShots(
     await wait(400);
   }
 
+  send({ type: "open-settings", tab: "about" });
+  await wait(800);
+  await shot("settings-about");
+  send({ type: "close-settings" });
+  await wait(400);
+
   hub.patch({
     theme: "custom",
     custom: {

@@ -66,7 +66,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 - `docs/` — `product.md` 产品决定 · `adr-NNN-*.md` 技术决策 · `rules/` 规范全文
 - `app/` ✱ — 正式代码：桌面 app（Electron 主进程、preload、React 界面）
 - `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
-- `scripts/` — 仓库级检查脚本（`check-docs.mjs` 文档、`check-size.mjs` 单文件行数）
+- `scripts/` — 仓库级脚本：检查（`check-docs.mjs` 文档、`check-size.mjs` 单文件行数）、打包与发布（`build-macos-app.sh`、`release-macos.sh`，发布由用户发起）
 - `.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
 
 ## 5. 命令
@@ -87,6 +87,6 @@ Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑；�
 | --- | --- |
 | 规范全文、每条硬规矩由谁守 | [docs/rules/INDEX.md](docs/rules/INDEX.md) |
 | 用户定了什么、还有什么没定 | [docs/product.md](docs/product.md) |
-| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 |
+| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 |
 | 怎么跑、现在有什么 | [README.md](README.md) |
 | 前身的经验 | acpp（同级目录，只读）：adapter 协议实测、桌面壳、Discord 实测 |

@@ -26,8 +26,18 @@ npm run verify       # 一键验证：文档检查、单文件行数、Biome、t
 - **首页**整页是 21 列 × 13 行的方格，随面板等比放大缩小。组件经「组件登记处」登记，只交数据（占几格、现在显示什么）；现在只有两个演示组件：问候、时钟（两种尺寸），角上标着「演示」。编辑、组件库、拖放、钉住、AI 换摆法都还没做。
 - **设置**（左下角按钮或 `⌘,`）：居中对话框，左边搜索和分类、右边一行一项；`Esc` 关。现在有「外观」：八个内置主题加一个自定义主题、菜单三档、恢复默认版面。
 - **存盘**：设置和版面存在用户数据目录（`~/Library/Application Support/Deskmate/` 下的 `settings-v1.json`、`dock-v1.json`），重启后还在。
+- **关于与更新**（设置里）：版本号、检查更新、当前版本到最新版本之间每一版的说明（最多 5 条）、一键「更新并重启」（下载可暂停、断了接着下）。每天自动查一次 GitHub Releases。发布仓库在打包时写进 `.app`，没写就显示「未配置发布地址」；开发态（`npm start`）只提示不安装。做法见 [adr-006](docs/adr-006-版本与更新.md)。
 - 关掉窗口就是退出（还没有灵动岛可以收回去）。同一时间只开一个，再启动会把已开着的叫到前面。
 - 加 `-- --shots=<目录>` 是自查：换几个主题、菜单三档、设置、窄宽两种尺寸各存一张窗口画面并打出菜单换档的帧耗时，跑完自动退出，不读不写上面的存盘。
+
+打包和发布（只在 macOS 上）：
+
+```bash
+DESKMATE_RELEASE_REPO=<owner/repo> scripts/build-macos-app.sh   # 打出 build/app/Deskmate.app（ad-hoc 签名）
+scripts/release-macos.sh [版本号]                                 # 构建 → zip → tag → GitHub Release；由人发起
+```
+
+版本号缺省按上个 tag「逢十进位」（0.5.9 → 0.6.0）。发布脚本要求仓库有 GitHub 远端、`gh` 已登录、工作区干净；2026-12-01 时仓库还没有远端，也没发过版。
 
 构建方式和选型见 [adr-005](docs/adr-005-正式骨架的构建.md)，目录说明见 [app/AGENTS.md](app/AGENTS.md)。
 
@@ -53,6 +63,7 @@ npm run verify       # 一键验证：文档检查、单文件行数、Biome、t
 | [docs/adr-003-原生毛玻璃.md](docs/adr-003-原生毛玻璃.md) | 全栈 TypeScript 的一个例外：为什么毛玻璃要用原生代码，边界在哪 |
 | [docs/adr-004-插件接口.md](docs/adr-004-插件接口.md) | 插件是什么、拿得到什么、插件之间怎么协作、模块怎么提供 |
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
+| [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
 | [docs/rules/](docs/rules/INDEX.md) | 规范全文：工作流程、提交、代码、内核与插件、Electron、界面、色彩、动效、测试、文档 |
 

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# 用途：打包并发布 macOS 版到 GitHub Releases（照 acpp 的 scripts/release-macos.sh，
+#       见 docs/adr-006-版本与更新.md §4）：构建 Deskmate.app → zip → git tag → gh release create。
+#       App 里「设置 → 关于与更新」读的就是这些 Release。
+# 发布由用户发起（AGENTS.md 硬规矩 14）：这个脚本只给人跑，AI 不跑。
+# 用法：scripts/release-macos.sh [版本号] [说明文件]
+#       版本号形如 0.2.0（不带 v）；缺省按上个 tag「逢十进位」递增：0.5.3 → 0.5.4，
+#       0.5.9 → 0.6.0，0.9.9 → 1.0.0。跳版本要显式给版本号。说明缺省取上个 tag 以来的提交标题。
+# 前置：仓库有 GitHub 远端、gh 已登录、工作区干净。同一版本号重跑会因 tag 已存在而失败。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+VERSION="${1:-}"
+NOTES_FILE="${2:-}"
+
+if [ -z "$VERSION" ]; then
+  LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  [ -n "$LAST_TAG" ] || { echo "没有历史 tag，第一次发布请显式给版本号" >&2; exit 1; }
+  BASE="${LAST_TAG#v}"
+  [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "上个 tag $LAST_TAG 不是 x.y.z，请显式给版本号" >&2; exit 1; }
+  IFS=. read -r MAJOR MINOR PATCH <<<"$BASE"
+  # 逢十进位：每段满 9 就向上进，版本号读起来像序号
+  if [ "$PATCH" -lt 9 ]; then
+    PATCH=$((PATCH + 1))
+  elif [ "$MINOR" -lt 9 ]; then
+    MINOR=$((MINOR + 1)); PATCH=0
+  else
+    MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0
+  fi
+  VERSION="$MAJOR.$MINOR.$PATCH"
+  echo "==> 没给版本号，按上个 tag（$LAST_TAG）逢十进位：$VERSION"
+fi
+TAG="v$VERSION"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号必须形如 0.2.0（不带 v）" >&2; exit 1; }
+
+# 发布仓库从 origin 读：git@github.com:owner/repo.git 或 https://github.com/owner/repo(.git)
+REMOTE="$(git remote get-url origin 2>/dev/null || true)"
+REPO="$(printf '%s' "$REMOTE" | sed -nE 's#^(git@github\.com:|https://github\.com/)([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')"
+[ -n "$REPO" ] || { echo "origin 不是 GitHub 仓库（现在是：${REMOTE:-没有}），没法发布" >&2; exit 1; }
+git diff --quiet && git diff --cached --quiet || { echo "工作区有未提交的改动，先提交再发布" >&2; exit 1; }
+git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "tag $TAG 已存在，换个版本号" >&2; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "gh 没登录：先跑 gh auth login" >&2; exit 1; }
+
+if [ -z "$NOTES_FILE" ]; then
+  NOTES_FILE="$(mktemp)"
+  LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+  RANGE="${LAST_TAG:+$LAST_TAG..HEAD}"
+  git log ${RANGE:+"$RANGE"} --no-merges --pretty='- %s' >"$NOTES_FILE"
+  echo "==> 发布说明（来自 git log）"
+  sed 's/^/    /' "$NOTES_FILE"
+fi
+
+# 发布的构建落在单独的目录，不碰 build/app 里主人可能正在用的那份
+OUT="$ROOT/build/release"
+APP_VERSION="$VERSION" APP_OUT="$OUT" DESKMATE_RELEASE_REPO="$REPO" scripts/build-macos-app.sh
+
+ARCH="$(uname -m)"
+ZIP="$OUT/Deskmate-$VERSION-darwin-$ARCH.zip"
+echo "==> 打 zip：$(basename "$ZIP")"
+rm -f "$ZIP"
+ditto -ck --keepParent "$OUT/Deskmate.app" "$ZIP"
+
+echo "==> 打 tag 并推送"
+git tag -a "$TAG" -m "Deskmate $VERSION"
+git push origin HEAD "$TAG"
+
+echo "==> 建 GitHub Release"
+gh release create "$TAG" "$ZIP" --title "Deskmate $VERSION" --notes-file "$NOTES_FILE"
+
+# 产物已经在 Release 上了，本地这份没用；中途失败时 set -e 直接退出，现场留着
+rm -rf "$OUT"
+echo "发布完成：$TAG（$REPO）"
