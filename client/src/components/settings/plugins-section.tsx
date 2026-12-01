@@ -107,6 +107,24 @@ const INSTALL_ITEM: SettingItem = {
   control: () => <PluginInstallControl />,
 };
 
+/**
+ * 还没装插件时的空状态（Fable 5.2 第二轮审查：原来下面是一片空白）：圆底图标加一行说明，
+ * 告诉主人这里以后会有什么
+ */
+const EMPTY_ITEM: SettingItem = {
+  id: "plugin.empty",
+  name: "plugins:empty.name",
+  note: "plugins:empty.note",
+  block: true,
+  control: () => (
+    <div className="grid place-items-center py-6" aria-hidden>
+      <span className="grid size-12 place-items-center rounded-full bg-secondary text-muted-foreground">
+        <Blocks className="size-5" />
+      </span>
+    </div>
+  ),
+};
+
 /** 「插件」这一类：插件列表变了就重新拼 */
 export function usePluginsSection(): SettingsSection {
   const { plugins } = usePlugins();
@@ -115,7 +133,7 @@ export function usePluginsSection(): SettingsSection {
       id: PLUGINS_SECTION_ID,
       title: "plugins:section",
       icon: <Blocks />,
-      items: [INSTALL_ITEM, ...plugins.flatMap(pluginItems)],
+      items: [INSTALL_ITEM, ...(plugins.length ? plugins.flatMap(pluginItems) : [EMPTY_ITEM])],
     }),
     [plugins],
   );

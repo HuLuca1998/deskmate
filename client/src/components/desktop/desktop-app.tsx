@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useRef } from "react";
 import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { closeDesktopCard } from "../../api/plugins.ts";
@@ -8,6 +9,7 @@ import { useLook } from "../../hooks/use-look.ts";
 import { usePlugins } from "../../hooks/use-plugins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
@@ -30,6 +32,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
   useEvents(IGNORE_UI);
   const { plugins } = usePlugins();
   const close = useAction(closeDesktopCard);
+  const box = useRef<HTMLDivElement>(null);
   const info = plugins.find((p) => p.manifest.id === plugin);
   const entry = info?.manifest.desktop.find((d) => d.id === card);
   // 插件还没取到、关了、没有这张卡片：什么都不画（窗口是透明的，主进程在插件停了时会把卡片关掉）
@@ -37,9 +40,23 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
   const name = t(pluginTextKey.name(plugin));
   const title = t(pluginTextKey.desktop(plugin, card));
   const closeLabel = t("plugins:desktop.close", { name: title });
+  // 关掉之前先淡出、略往下沉，再叫主进程关窗口：不突然消失（Fable 5.2 第二轮审查；退场 = 进场 200ms × 0.6）
+  const dismiss = async () => {
+    const el = box.current;
+    if (el && !reducedMotion()) {
+      await el
+        .animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(4px)" }], {
+          duration: 120,
+          easing: "cubic-bezier(0.4, 0, 1, 1)",
+          fill: "forwards",
+        })
+        .finished.catch(() => {});
+    }
+    void close.run(plugin, card);
+  };
   return (
-    <div className="group relative size-full">
-      <PluginFrame plugin={plugin} src={pageUrl(info.manifest, entry.page)} title={title} />
+    <div ref={box} className="group relative size-full">
+      <PluginFrame plugin={plugin} src={pageUrl(info.manifest, entry.page)} title={title} enter="rise" />
       {/* 一圈细边：不接鼠标，只在悬停时淡入 */}
       <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-200 group-hover:opacity-100" />
       <div className="absolute inset-x-0 top-0 flex h-[22px] items-center gap-1 pr-0.5 pl-2 opacity-0 transition-opacity duration-200 select-none [-webkit-app-region:drag] group-hover:opacity-100">
@@ -51,7 +68,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: Settings; plugi
           className="ml-auto grid size-[18px] place-items-center rounded-full bg-background/80 text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [-webkit-app-region:no-drag]"
           title={closeLabel}
           aria-label={closeLabel}
-          onClick={() => void close.run(plugin, card)}
+          onClick={() => void dismiss()}
         >
           <X className="size-3" strokeWidth={2.4} />
         </button>

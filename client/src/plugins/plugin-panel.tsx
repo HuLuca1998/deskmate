@@ -28,8 +28,9 @@ export function PluginPanelBody({ id }: { id: string }) {
   const name = t(pluginTextKey.name(meta.plugin.id));
   return (
     <div className="flex h-full flex-col bg-background">
-      <div className="flex h-7 shrink-0 items-center gap-1.5 px-3 text-[11px] text-muted-foreground shadow-[inset_0_-1px_0_var(--border)] select-none">
-        <Puzzle className="size-3" aria-hidden />
+      {/* 宿主画的标记，页面冒充不了 app（adr-009 §5）；收细到 20px、不画分隔线，和页签不成两层抬头（Fable 5.2 第二轮审查） */}
+      <div className="flex h-5 shrink-0 items-center gap-1 px-3 text-[10.5px] text-muted-foreground/80 select-none">
+        <Puzzle className="size-2.5" aria-hidden />
         <span className="truncate">{t("plugins:frame.from", { name })}</span>
       </div>
       <PluginFrame

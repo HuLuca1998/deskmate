@@ -71,5 +71,9 @@
     "note": "A desktop card from plugin “{{name}}”: a small transparent card on the desktop; hover it to drag or close.",
     "toggle": "Show “{{name}}” on the desktop",
     "close": "Close “{{name}}”"
+  },
+  "empty": {
+    "name": "No plugins yet",
+    "note": "Installed plugins show up here with their switch, update, uninstall and settings. Paste a git address above to install one."
   }
 }

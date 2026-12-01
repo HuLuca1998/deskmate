@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
@@ -38,6 +38,8 @@ interface FrameProps {
   /** 无障碍的名字：插件名或菜单项名 */
   title: string;
   className?: string;
+  /** 加载好以后怎么出现：fade 淡入（面板、设置页、页面组件），rise 淡入并上移（桌面卡片） */
+  enter?: "fade" | "rise";
 }
 
 /** 插件的页面。插件更新了地址不变，iframe 不会自己重新加载：按装的提交号换一个新的，跑的就是新代码 */
@@ -50,8 +52,10 @@ export function PluginFrame(props: FrameProps) {
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
-function Frame({ plugin, src, title, className }: FrameProps) {
+function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
+  // 加载好之前是空底：先藏着，load 以后再出现，不硬切（Fable 5.2 第二轮审查第 11 条）
+  const [shown, setShown] = useState(false);
   const { i18n } = useTranslation();
 
   useEffect(() => {
@@ -99,7 +103,15 @@ function Frame({ plugin, src, title, className }: FrameProps) {
       sandbox="allow-scripts allow-same-origin"
       // 和插件页面的深浅不一致时 Chromium 会给 iframe 铺一层不透明的底：一律按 normal，底由插件自己用变量画
       style={{ colorScheme: "normal" }}
-      className={cn("block size-full border-0 bg-transparent", className)}
+      onLoad={() => setShown(true)}
+      data-shown={shown}
+      className={cn(
+        "block size-full border-0 bg-transparent",
+        // 只动 opacity、transform（08-motion §1）；时长曲线用统一的动效档，变量没到时用默认值
+        "opacity-0 transition-[opacity,transform] [transition-duration:var(--dur-2,200ms)] [transition-timing-function:var(--ease-out-soft,cubic-bezier(0.22,1,0.36,1))] data-[shown=true]:opacity-100 motion-reduce:transition-none",
+        enter === "rise" && "translate-y-1.5 data-[shown=true]:translate-y-0",
+        className,
+      )}
     />
   );
 }
