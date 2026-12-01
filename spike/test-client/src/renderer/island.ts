@@ -181,7 +181,62 @@
     const expanded = hovering || forced || layout.pinned;
     islandEl.classList.toggle("hover", expanded);
     place(expanded ? layout.hover : layout.rest);
+    // 鼠标停在岛上：宠物抬头看过来
+    petSlot.querySelector(".pet")?.classList.toggle("noticed", hovering);
   }
+
+  // ---------- 宠物（演示：还没有真实业务，点一下换一个状态） ----------
+
+  const petSlot = document.getElementById("pet-slot") as HTMLSpanElement;
+  const nameEl = document.getElementById("island-name") as HTMLSpanElement;
+  const countEl = document.getElementById("island-count") as HTMLSpanElement;
+  /** 每个状态时岛上显示的字和小数字。正式实现里由内核的事件和「找主人」的请求决定 */
+  const PET_STATUS: Record<string, { text: string; count: string }> = {
+    idle: { text: "Deskmate", count: "" },
+    working: { text: "在干活", count: "2" },
+    waiting: { text: "等你点头", count: "1" },
+    done: { text: "做完了", count: "✓" },
+    sleeping: { text: "勿扰", count: "" },
+    error: { text: "出错了", count: "!" },
+  };
+  let petState = "idle";
+  let petSize = 0;
+
+  /** 宠物的大小按岛高的 0.73 倍算：三档岛 24 / 30 / 36 对应 18 / 22 / 26（11-assets §3） */
+  function drawPet(): void {
+    const pet = window.DeskmatePet;
+    if (!pet || !layout) return;
+    const size = Math.round(layout.rest.height * 0.73);
+    if (size !== petSize || !petSlot.firstElementChild) {
+      petSize = size;
+      petSlot.innerHTML = pet.wrap({ state: petState, size });
+    }
+    petSlot
+      .querySelector<HTMLElement>(".pet")
+      ?.setAttribute("data-state", petState);
+    const status = PET_STATUS[petState] ?? { text: "Deskmate", count: "" };
+    nameEl.textContent = status.text;
+    countEl.textContent = status.count;
+    countEl.hidden = status.count === "";
+  }
+
+  petSlot.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const pet = window.DeskmatePet;
+    if (!pet) return;
+    const states = pet.STATES;
+    petState = states[(states.indexOf(petState) + 1) % states.length] ?? "idle";
+    drawPet();
+    // 被点一下：压扁再弹起
+    const el = petSlot.querySelector<HTMLElement>(".pet");
+    if (!el) return;
+    el.classList.remove("poke");
+    void el.offsetWidth;
+    el.classList.add("poke");
+    el.addEventListener("animationend", () => el.classList.remove("poke"), {
+      once: true,
+    });
+  });
 
   islandEl.addEventListener("mouseenter", () => {
     window.spike.hover(true);
@@ -233,6 +288,7 @@
       layout.grid.rows,
     );
     islandEl.classList.toggle("editing", layout.editing === true);
+    drawPet();
     update();
     islandEl.hidden = false;
   });

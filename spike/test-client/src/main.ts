@@ -1134,6 +1134,17 @@ async function shellShots(dir: string): Promise<void> {
   await delay(600);
   openClient();
   await delay(1500);
+  // 岛上的宠物：六种状态各点出来存一张（岛窗口是透明的，岛以外的地方会是白的）
+  for (let n = 0; n < 6; n++) {
+    const state = await islandWin?.webContents.executeJavaScript(
+      `document.querySelector('#pet-slot .pet')?.dataset.state`,
+    );
+    await delay(500);
+    await snap(islandWin, path.join(dir, `pet-${n}-${state}.png`));
+    await islandWin?.webContents.executeJavaScript(
+      `document.getElementById('pet-slot')?.click()`,
+    );
+  }
   // 每个主题截一张首页，再截一张自定义主题
   for (const id of [...THEMES.map((t) => t.id), CUSTOM_ID]) {
     settings.theme = id;

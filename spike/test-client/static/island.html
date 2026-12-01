@@ -5,6 +5,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
     <title>Deskmate 灵动岛（测试）</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="../../../design/pet/pet.css" />
   </head>
   <body class="overlay">
     <div id="island" hidden>
@@ -17,14 +18,17 @@
           <path d="M0 0H12C5.2 0 0 5.2 0 12V0Z" fill="currentColor" />
         </svg>
         <div class="island-head">
-          <span class="dot"></span>
-          <span class="name">Deskmate</span>
-          <span class="count">3</span>
+          <span id="pet-slot" title="演示：点一下换一个状态"></span>
+          <span class="name" id="island-name">Deskmate</span>
+          <span class="count" id="island-count" hidden></span>
         </div>
         <div id="island-actions"></div>
       </div>
       <div id="panel"></div>
     </div>
+    <script src="../../../design/pet/pet.js"></script>
+    <script src="../../../design/pet/skins/mochi.js"></script>
+    <script src="../../../design/pet/skins/kitten.js"></script>
     <script src="../dist/renderer/icons.js"></script>
     <script src="../dist/renderer/module-view.js"></script>
     <script src="../dist/renderer/island.js"></script>

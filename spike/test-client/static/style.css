@@ -179,12 +179,27 @@ button {
   white-space: nowrap;
 }
 
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--island-ok);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--island-ok) 75%, transparent);
+/* 宠物：住在岛头部最左边，天线灯接主题色（design/pet，规范 11-assets） */
+#pet-slot {
+  display: inline-flex;
+  margin-left: -2px;
+  cursor: pointer;
+}
+
+#pet-slot .pet {
+  --pet-accent: var(--island-accent);
+  --pet-ok: var(--island-ok);
+  --pet-danger: var(--island-danger);
+}
+
+.island-head .name {
+  max-width: calc(var(--rest-w) - 70px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count[hidden] {
+  display: none;
 }
 
 .count {

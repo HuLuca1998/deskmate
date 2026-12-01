@@ -11,6 +11,19 @@ type Placed = import("../grid").Placed;
 type Cell = import("../grid").Cell;
 type CatalogEntry = import("../modules").CatalogEntry;
 
+/** 宠物，定义在 design/pet/pet.js，岛页面用 <script> 引入 */
+interface DeskmatePetApi {
+  STATES: string[];
+  LABELS: Record<string, string>;
+  wrap(options: {
+    skin?: string;
+    state?: string;
+    size?: number;
+    light?: boolean;
+  }): string;
+}
+
 interface Window {
+  DeskmatePet?: DeskmatePetApi;
   spike: import("../preload").SpikeApi;
 }
