@@ -73,6 +73,7 @@ import { clientOps, createStageWindow } from "./windows/stage-window.ts";
  *   --only=edit     和 --shots 一起用：用真的鼠标事件走一遍首页编辑（拖动、弹回、拿掉）。
  *   --only=drop     和 --shots 一起用：从组件库拖到首页、灵动岛，以及岛放不下时被拒。
  *   --only=permissions 和 --shots 一起用：设置里的「权限」，和缺权限时的申请弹窗。
+ *   --only=plugins  和 --shots 一起用：装一个真插件，看组件库分组名、停用后的淡格子、影子层。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
@@ -403,6 +404,7 @@ async function start(): Promise<void> {
         placements,
         islandLayout: () => island.getLayout(),
         permissions,
+        plugins,
         only: argValue("only"),
       },
       path.resolve(shotsDir),

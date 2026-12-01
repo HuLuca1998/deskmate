@@ -6,11 +6,13 @@ import type { MenuMode } from "../contract/settings.ts";
 import type { PermissionService } from "../modules/permissions/service.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
+import type { PluginService } from "../modules/plugins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
+import { runPluginCheck } from "./plugin-check.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -43,6 +45,7 @@ export async function runShots(
     placements: PlacementService;
     islandLayout?(): IslandLayout;
     permissions?: PermissionService;
+    plugins?: PluginService;
     /** 只跑其中一段：motion、edit */
     only?: string;
   },
@@ -75,6 +78,19 @@ export async function runShots(
     hub.patch(DARK);
     await wait(800);
     await runEditCheck(win, { ui, placements: services.placements }, dir);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=plugins：装一个真插件，看组件库分组名、停用后的淡格子、影子层（DESKMATE_TEST_PLUGIN 可换插件）
+  if (services.only === "plugins" && services.plugins) {
+    hub.patch(DARK);
+    await wait(800);
+    await runPluginCheck(
+      win,
+      { plugins: services.plugins, placements: services.placements, ui },
+      dir,
+    );
     console.log("SHOTS_DONE");
     return;
   }
