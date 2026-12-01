@@ -112,6 +112,16 @@
   fill: #fff;
 }
 
+/* 像素风的眼睛是一格格的方块，不要描边，边缘保持锐利 */
+.pet-pixel-eyes path,
+.pet-pixel {
+  stroke: none;
+}
+
+.pet-pixel {
+  shape-rendering: crispEdges;
+}
+
 /* Q 版的大眼睛：下半部分一块有颜色的虹膜（皮肤的 colors.iris） */
 .pet-iris {
   fill: var(--pet-iris);
@@ -127,9 +137,9 @@
   stroke-linejoin: round;
 }
 
-.pet-eyes-happy path,
-.pet-eyes-closed path,
-.pet-eyes-cross path,
+.pet-eyes-happy:not(.pet-pixel-eyes) path,
+.pet-eyes-closed:not(.pet-pixel-eyes) path,
+.pet-eyes-cross:not(.pet-pixel-eyes) path,
 .pet-mouth {
   fill: none;
   stroke: var(--pet-ink);
@@ -701,6 +711,40 @@
 /* 毛孩子这类有花色的皮肤用的几种填色：灰色花纹、鼻子、项圈（颜色来自皮肤） */
 .pet-grey {
   fill: var(--pet-grey, #8b8d92);
+}
+
+.pet-white {
+  fill: var(--pet-body);
+}
+
+/* 全身的皮肤：站着的脚放在 .pet-stand 里，坐到岛边时收起来（换成垂下去的两条腿） */
+.pet.perching .pet-stand {
+  opacity: 0;
+}
+
+/* 走路时两只前脚交替迈步 */
+@keyframes pet-paw-step {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-1.3px);
+  }
+}
+
+.pet.walking .pet-step-a {
+  animation: pet-paw-step 0.32s ease-in-out infinite;
+}
+
+.pet.walking .pet-step-b {
+  animation: pet-paw-step 0.32s ease-in-out infinite -0.16s;
+}
+
+.pet.walking.hurry .pet-step-a,
+.pet.walking.hurry .pet-step-b {
+  animation-duration: 0.2s;
 }
 
 .pet-nose {

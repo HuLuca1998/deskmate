@@ -106,7 +106,7 @@
     if (!skin) throw new Error("还没有登记任何皮肤");
     const layout = { ...DEFAULT_LAYOUT, ...(skin.layout || {}) };
     const [[lx, ly], [rx, ry]] = layout.eyes;
-    const [mx, my] = layout.mouth;
+    const [mx, my] = layout.mouth || [20, 26.5];
     const [ax, ay] = layout.antenna || [20, 9.4];
     // 状态灯默认长在天线顶上；皮肤给了 layout.light 就不画天线，灯挂在那个位置（比如项圈上的铃铛），画在最前面
     const light = Array.isArray(layout.light) ? layout.light : null;
@@ -124,6 +124,8 @@
     const k = typeof layout.eyeSize === "number" ? layout.eyeSize : 1;
     const iris = Boolean(skin.colors && skin.colors.iris);
     const label = opts.label || skin.name || "Deskmate";
+    // 像素风的皮肤自己画四套眼睛（eyeArt），不用骨架画的矢量眼睛
+    const art = skin.eyeArt || null;
     const cheeks = layout.cheeks
       .map(([x, y]) => `<ellipse class="pet-cheek" cx="${x}" cy="${y}" rx="1.9" ry="1.1"/>`)
       .join("");
@@ -145,12 +147,12 @@
       <g class="pet-face">
         ${cheeks}
         <g class="pet-look">
-          <g class="pet-eyes pet-eyes-open">${eye(lx, ly, k, iris)}${eye(rx, ry, k, iris)}</g>
-          <g class="pet-eyes pet-eyes-happy">${happy(lx, ly, k)}${happy(rx, ry, k)}</g>
-          <g class="pet-eyes pet-eyes-closed">${closed(lx, ly, k)}${closed(rx, ry, k)}</g>
-          <g class="pet-eyes pet-eyes-cross">${cross(lx, ly, k)}${cross(rx, ry, k)}</g>
+          <g class="pet-eyes pet-eyes-open">${art ? art.open : eye(lx, ly, k, iris) + eye(rx, ry, k, iris)}</g>
+          <g class="pet-eyes pet-eyes-happy${art ? " pet-pixel-eyes" : ""}">${art ? art.happy : happy(lx, ly, k) + happy(rx, ry, k)}</g>
+          <g class="pet-eyes pet-eyes-closed${art ? " pet-pixel-eyes" : ""}">${art ? art.closed : closed(lx, ly, k) + closed(rx, ry, k)}</g>
+          <g class="pet-eyes pet-eyes-cross${art ? " pet-pixel-eyes" : ""}">${art ? art.cross : cross(lx, ly, k) + cross(rx, ry, k)}</g>
         </g>
-        <path class="pet-mouth" d="M${mx - 1.3} ${my}q1.3 1 2.6 0"/>
+        ${layout.mouth ? `<path class="pet-mouth" d="M${mx - 1.3} ${my}q1.3 1 2.6 0"/>` : ""}
       </g>
       <g class="pet-front">${skin.front || ""}</g>
       ${charm}
