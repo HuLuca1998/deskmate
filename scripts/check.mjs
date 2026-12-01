@@ -11,6 +11,7 @@ const ALL = [
   ["文档", ["node", "scripts/check/docs.mjs"]],
   ["单文件行数", ["node", "scripts/check/size.mjs"]],
   ["引用边界", ["node", "scripts/check/imports.mjs"]],
+  ["多语言", ["node", "scripts/check/i18n.mjs"]],
   ["守护钩子", ["python3", "-I", ".claude/hooks/test_guard.py"]],
 ];
 

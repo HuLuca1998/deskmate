@@ -3,7 +3,8 @@
  * 目录摆放（adr-007，docs/rules/03-layout.md）：
  *   1. 仓库根进 git 的只有这几样：server client docs scripts、三份说明、Makefile、.gitignore、AI 工具目录
  *   2. 编译产物只进 build/（不进 git）：仓库里不该有 dist/ out/ 这类目录
- *   3. 两个包里没有自己的锁文件以外的 npm 根配置（根上不放 package.json）
+ *   3. client 的样式文件只有两份：src/index.css 和 dockview 的皮肤；组件的样式写在 className 上
+ *      （Tailwind），不另写 CSS 文件——全局类名会串门（2026-12-01 设置里的分类跟着菜单变过）
  */
 import { repoFiles, report } from "./repo.mjs";
 
@@ -22,6 +23,8 @@ const ROOT_ALLOWED = new Set([
   ".codex",
 ]);
 
+const CLIENT_CSS = new Set(["client/src/index.css", "client/src/components/shell/dockview.css"]);
+
 const errors = [];
 const files = repoFiles();
 for (const f of files) {
@@ -30,5 +33,8 @@ for (const f of files) {
     errors.push(`${f}: 仓库根不放「${top}」，只放 ${[...ROOT_ALLOWED].join(" ")}（本机的东西放 build/ 或 tmp/）`);
   }
   if (/(^|\/)(dist|out)\//.test(f)) errors.push(`${f}: 编译产物只进仓库根的 build/`);
+  if (f.startsWith("client/") && f.endsWith(".css") && !CLIENT_CSS.has(f)) {
+    errors.push(`${f}: client 不另写样式文件，样式写在组件的 className 上（docs/rules/13-client.md）`);
+  }
 }
 report("目录摆放检查", [...new Set(errors)], `目录摆放检查通过（${files.length} 个文件）`);
