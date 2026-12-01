@@ -19,23 +19,13 @@
   },
   "media": {
     "name": "Now Playing",
-    "description": "What the system is playing: cover, title, artist, with previous, pause and next. Looks only for now; not connected to the system.",
+    "description": "What is playing on this Mac: artwork, title, artist and progress, with previous, play/pause and next.",
     "play": "Play",
     "pause": "Pause",
     "prev": "Previous",
     "next": "Next",
-    "track0": {
-      "title": "Lights in the Evening Wind",
-      "artist": "Sample Singer"
-    },
-    "track1": {
-      "title": "Take It Slow",
-      "artist": "Sample Band"
-    },
-    "track2": {
-      "title": "Rain Outside",
-      "artist": "Sample Singer"
-    }
+    "idle": "Nothing playing",
+    "unavailable": "Can't read what this Mac is playing"
   },
   "focus": {
     "name": "Do Not Disturb",

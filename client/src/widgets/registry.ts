@@ -32,8 +32,23 @@ export type WidgetView =
   | { shape: "heading"; title: string; note?: string }
   /** 一个醒目的数，比如时间 */
   | { shape: "figure"; value: string; caption?: string }
-  /** 正在播放：歌名、歌手、播没播、放到哪（0～1） */
-  | { shape: "media"; title: string; artist: string; playing: boolean; progress: number }
+  /**
+   * 正在播放：歌名、歌手、播没播、封面（data URL）。进度和 contract/media.ts 同一种写法：在 atMs 那一刻
+   * 播到 positionMs、按 rate 往后走，界面每帧自己推算（durationMs 为 0 是不知道总长）。
+   * available 为 false 是这台电脑读不到播放信息：整格照常画，按钮置灰
+   */
+  | {
+      shape: "media";
+      title: string;
+      artist: string;
+      playing: boolean;
+      positionMs: number;
+      durationMs: number;
+      atMs: number;
+      rate: number;
+      artwork?: string;
+      available: boolean;
+    }
   /** 一个开关，比如勿扰；label 是它叫什么，note 是现在的状态 */
   | { shape: "toggle"; icon: IconName; label: string; note: string; on: boolean }
   /** 一条能拖的滑杆，比如音量；value 0～1 */

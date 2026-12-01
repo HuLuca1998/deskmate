@@ -13,6 +13,8 @@ import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
+import { applyMediaEvent } from "../widgets/system/media-feed.ts";
+import { useMediaFeed } from "./use-media.ts";
 
 /** 推送流连没连着：左下角主人菜单的连接状态 */
 export type StreamStatus = "connecting" | "open" | "closed";
@@ -39,6 +41,8 @@ const SILENCE_MS = 40_000;
  */
 export function useEvents(handlers: UiHandlers): StreamStatus {
   const queryClient = useQueryClient();
+  // 系统的「正在播放」组件在每个收推送的窗口里都可能画（首页、岛、组件库、固定的小窗口）
+  useMediaFeed();
   const [status, setStatus] = useState<StreamStatus>("connecting");
   const ui = useRef(handlers);
   ui.current = handlers;
@@ -96,6 +100,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "plugins.settingsChanged":
         case "plugins.desktopChanged":
           applyPluginEvent(queryClient, event.type, event.payload);
+          break;
+        case "media.changed":
+          applyMediaEvent(queryClient, event.payload);
           break;
         case "stage.open":
         case "stage.close":

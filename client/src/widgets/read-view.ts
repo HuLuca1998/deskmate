@@ -69,6 +69,30 @@ function readLyrics(r: R): WidgetView | undefined {
   };
 }
 
+/** 封面只收图片的 data URL：不让插件借封面去连别的地址 */
+const artwork = (v: unknown): v is string => typeof v === "string" && v.startsWith("data:image/");
+
+function readMedia(r: R): WidgetView | undefined {
+  if (!text(r.title) || !text(r.artist) || typeof r.playing !== "boolean" || typeof r.available !== "boolean")
+    return undefined;
+  const { positionMs, durationMs, atMs, rate } = r;
+  if (!finite(positionMs) || positionMs < 0 || !finite(durationMs) || durationMs < 0) return undefined;
+  if (!finite(atMs) || !finite(rate) || rate < 0) return undefined;
+  if (r.artwork !== undefined && !artwork(r.artwork)) return undefined;
+  return {
+    shape: "media",
+    title: r.title,
+    artist: r.artist,
+    playing: r.playing,
+    positionMs,
+    durationMs,
+    atMs,
+    rate,
+    ...(artwork(r.artwork) ? { artwork: r.artwork } : {}),
+    available: r.available,
+  };
+}
+
 function readLauncher(r: R): WidgetView | undefined {
   if (!Array.isArray(r.items) || r.items.length > MAX_LAUNCHER) return undefined;
   const items: { id: string; icon: IconName; label: string }[] = [];
@@ -95,9 +119,7 @@ export function readWidgetView(raw: unknown): WidgetView | undefined {
         ? { shape: "figure", value: r.value, ...(typeof r.caption === "string" ? { caption: r.caption } : {}) }
         : undefined;
     case "media":
-      return text(r.title) && text(r.artist) && typeof r.playing === "boolean" && unit(r.progress)
-        ? { shape: "media", title: r.title, artist: r.artist, playing: r.playing, progress: r.progress }
-        : undefined;
+      return readMedia(r);
     case "toggle":
       return icon(r.icon) && text(r.label) && text(r.note) && typeof r.on === "boolean"
         ? { shape: "toggle", icon: r.icon, label: r.label, note: r.note, on: r.on }

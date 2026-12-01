@@ -15,31 +15,15 @@ const view = <S extends WidgetView["shape"]>(v: WidgetView, shape: S) => {
   return v as Extract<WidgetView, { shape: S }>;
 };
 
-test("系统组件：都是 system. 开头、标了占位，登记得进首页和岛上的格子", () => {
+test("系统组件：都是 system. 开头，没接真东西的标了占位，登记得进首页和岛上的格子", () => {
   assert.ok(SYSTEM_WIDGETS.length >= 6);
   for (const spec of SYSTEM_WIDGETS) {
     assert.match(spec.id, /^system\./);
-    assert.equal(spec.stub, true, spec.id);
+    // 正在播放接上了系统的真数据（media.test.ts），不再是占位
+    assert.equal(spec.stub, spec.id === MEDIA.id ? undefined : true, spec.id);
   }
   registerSystemWidgets(new WidgetRegistry(HOME_GRID));
   registerSystemWidgets(new WidgetRegistry({ cols: 10, rows: 6, cell: 44, gap: 8 }));
-});
-
-test("正在播放：播放暂停来回切；下一首换歌、进度归零；放了几秒的上一首先回到开头", () => {
-  const first = view(MEDIA.view({ w: 4, h: 2 }, ctx), "media");
-  // 开头放到了三分之一：按上一首先回到这首的开头，还是这首
-  assert.ok(first.progress > 0.1);
-  MEDIA.act?.({ type: "press", id: "prev" });
-  const restarted = view(MEDIA.view({ w: 4, h: 2 }, ctx), "media");
-  assert.deepEqual([restarted.title, restarted.progress], [first.title, 0]);
-  MEDIA.act?.({ type: "press", id: "play" });
-  assert.equal(view(MEDIA.view({ w: 4, h: 2 }, ctx), "media").playing, !first.playing);
-  MEDIA.act?.({ type: "press", id: "next" });
-  const next = view(MEDIA.view({ w: 4, h: 2 }, ctx), "media");
-  assert.notEqual(next.title, first.title);
-  assert.equal(next.progress, 0);
-  MEDIA.act?.({ type: "press", id: "prev" });
-  assert.equal(view(MEDIA.view({ w: 4, h: 2 }, ctx), "media").title, first.title);
 });
 
 test("开关点一下翻过来，状态的字跟着变；滑杆的值夹在 0～1", () => {
