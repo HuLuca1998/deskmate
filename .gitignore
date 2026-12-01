@@ -1,5 +1,6 @@
 # 依赖与构建产物
-node_modules/
+# 不带斜杠：worktree 里常把 node_modules 软链接到主目录的那份，带斜杠挡不住软链接
+node_modules
 dist/
 build/
 out/
