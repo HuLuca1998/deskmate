@@ -8,7 +8,7 @@
 | --- | --- |
 | `pet/pet.js` | 宠物的骨架：天线、眼睛、头上的东西，以及 `register` / `markup` / `wrap` |
 | `pet/pet.css` | 宠物的全部动作（六种状态、被点一下、被注意到） |
-| `pet/skins/` | 皮肤，一款一个文件。`mochi.js` 团子是默认，`kitten.js` 小猫是示例 |
+| `pet/skins/` | 皮肤，一款一个文件。`mochi.js` 团子是默认，`kitten.js` 小猫是示例，`fluff.js` 绒绒是原创的毛茸茸款（带垂耳和围巾） |
 | `icons/app-icon.svg` | app 图标的源文件 |
 | `icons/menubar-icon.svg` | 菜单栏图标（模板图）的源文件 |
 | `icons/out/` | **生成的**导出物：`.icns`、iconset、菜单栏 PNG。不手改 |

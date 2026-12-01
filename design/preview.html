@@ -329,6 +329,7 @@
     <script src="pet/pet.js"></script>
     <script src="pet/skins/mochi.js"></script>
     <script src="pet/skins/kitten.js"></script>
+    <script src="pet/skins/fluff.js"></script>
     <script src="pet/roam.js"></script>
     <script src="../spike/test-client/dist/renderer/icons.js"></script>
     <script>
@@ -410,6 +411,7 @@
         if (b.dataset.skin) skin = b.dataset.skin;
         drawBars();
         drawIslands();
+        drawSizes();
       });
 
       // 皮肤 × 状态
@@ -435,9 +437,12 @@
         [64, "卡片"],
         [96, "首页问候"],
       ];
-      document.getElementById("sizes").innerHTML = SIZES.map(
-        ([size, use]) => `<div class="size"><div class="box" style="width:${size + 16}px;height:${size + 16}px">${P.wrap({ state: "idle", size })}</div><span class="label"><b>${size}px</b> ${use}</span></div>`,
+      function drawSizes() {
+              document.getElementById("sizes").innerHTML = SIZES.map(
+        ([size, use]) => `<div class="size"><div class="box" style="width:${size + 16}px;height:${size + 16}px">${P.wrap({ skin, state: "idle", size })}</div><span class="label"><b>${size}px</b> ${use}</span></div>`,
       ).join("");
+      }
+      drawSizes();
 
       // 界面图标
       if (typeof ICON_PATHS === "object") {

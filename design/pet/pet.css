@@ -65,6 +65,18 @@
   opacity: 0.7;
 }
 
+/* 围巾、毛发这类带自己颜色的装饰：颜色来自皮肤的 colors.extra */
+.pet-scarf {
+  fill: var(--pet-extra, #d9544a);
+}
+
+.pet-tuft {
+  fill: none;
+  stroke: var(--pet-shade-color);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+
 .pet-whisker {
   fill: none;
   stroke: var(--pet-ink);
@@ -780,6 +792,7 @@
 .pet.tiny .pet-glint,
 .pet.tiny .pet-shade,
 .pet.tiny .pet-whisker,
+.pet.tiny .pet-tuft,
 .pet.tiny .pet-ear-inner {
   display: none;
 }

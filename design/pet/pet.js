@@ -73,6 +73,7 @@
       ["--pet-shade-color", c.shade],
       ["--pet-ink", c.ink],
       ["--pet-cheek-color", c.cheek],
+      ["--pet-extra", c.extra],
     ];
     return pairs
       .filter(([, v]) => typeof v === "string")
