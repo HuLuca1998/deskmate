@@ -75,6 +75,23 @@ export type WidgetView =
       rate: number;
     }
   /**
+   * 通用多指标仪表样式（docs/adr-015 §4）：1×1 正圆单环、n×1 真胶囊横向快览、2×2/4×2/6×3 环形表与趋势迷你图；
+   * 首页与灵动岛（含常驻顶行）均可摆放，支持拖放弧形手柄实时变形。
+   */
+  | {
+      shape: "metrics";
+      title: string;
+      subtitle?: string;
+      items: readonly {
+        label: string;
+        value: string;
+        sub?: string;
+        ratio?: number;
+        tone?: "accent" | "ok" | "warn" | "danger" | "muted";
+        spark?: readonly number[];
+      }[];
+    }
+  /**
    * 插件的页面组件（docs/adr-009-外来插件与热安装.md §5）：沙箱 iframe 里的插件页面，外框由界面层画。
    * 只有界面层自己登记插件组件时给，插件交来的数据里不收这一种（widgets/read-view.ts）
    */

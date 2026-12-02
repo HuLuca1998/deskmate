@@ -31,6 +31,10 @@ const MAX_TEXT = 200;
 const MAX_LINE = 500;
 const MAX_WORDS = 200;
 const MAX_LAUNCHER = 16;
+const MAX_METRICS_ITEMS = 4;
+const MAX_SPARK = 24;
+const METRIC_TONES = ["accent", "ok", "warn", "danger", "muted"] as const;
+type MetricTone = (typeof METRIC_TONES)[number];
 
 type R = Record<string, unknown>;
 
@@ -98,6 +102,52 @@ function readMedia(r: R): WidgetView | undefined {
   };
 }
 
+function readMetrics(r: R): WidgetView | undefined {
+  if (!text(r.title, 40) || !optText(r.subtitle, 80)) return undefined;
+  if (!Array.isArray(r.items) || r.items.length === 0 || r.items.length > MAX_METRICS_ITEMS) return undefined;
+  const items: Array<{
+    label: string;
+    value: string;
+    sub?: string;
+    ratio?: number;
+    tone?: MetricTone;
+    spark?: number[];
+  }> = [];
+  for (const raw of r.items) {
+    const it = record(raw);
+    if (!it || !text(it.label, 24) || !text(it.value, 32) || !optText(it.sub, 40)) return undefined;
+    if (it.ratio !== undefined && !unit(it.ratio)) return undefined;
+    let tone: MetricTone | undefined;
+    if (it.tone !== undefined) {
+      tone = METRIC_TONES.find((t) => t === it.tone);
+      if (!tone) return undefined;
+    }
+    let spark: number[] | undefined;
+    if (it.spark !== undefined) {
+      if (!Array.isArray(it.spark) || it.spark.length > MAX_SPARK) return undefined;
+      spark = [];
+      for (const n of it.spark) {
+        if (!unit(n)) return undefined;
+        spark.push(n);
+      }
+    }
+    items.push({
+      label: it.label,
+      value: it.value,
+      ...(typeof it.sub === "string" ? { sub: it.sub } : {}),
+      ...(typeof it.ratio === "number" ? { ratio: it.ratio } : {}),
+      ...(tone ? { tone } : {}),
+      ...(spark ? { spark } : {}),
+    });
+  }
+  return {
+    shape: "metrics",
+    title: r.title,
+    ...(typeof r.subtitle === "string" ? { subtitle: r.subtitle } : {}),
+    items,
+  };
+}
+
 function readLauncher(r: R): WidgetView | undefined {
   if (!Array.isArray(r.items) || r.items.length > MAX_LAUNCHER) return undefined;
   const items: { id: string; icon: IconName; label: string }[] = [];
@@ -141,6 +191,8 @@ export function readWidgetView(raw: unknown): WidgetView | undefined {
       return readLauncher(r);
     case "lyrics":
       return readLyrics(r);
+    case "metrics":
+      return readMetrics(r);
     default:
       return undefined;
   }

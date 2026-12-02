@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bell,
   BookOpen,
   Bot,
@@ -71,6 +72,7 @@ const ICONS: Record<string, LucideIcon> = {
   sparkles: Sparkles,
   timer: Timer,
   cpu: Cpu,
+  activity: Activity,
 };
 
 export function pluginIcon(name: string): LucideIcon {

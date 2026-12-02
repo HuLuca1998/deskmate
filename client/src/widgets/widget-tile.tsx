@@ -11,6 +11,7 @@ import { ResizeHandle } from "./resize-handle.tsx";
 import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
 import { LyricsView } from "./views/lyrics-view.tsx";
 import { MediaView } from "./views/media-view.tsx";
+import { MetricsView } from "./views/metrics-view.tsx";
 
 /**
  * 一个组件格：把组件交来的数据画出来（adr-004 §8：组件只交数据，界面层来画）。
@@ -46,6 +47,8 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
       return <MeterView view={view} size={size} />;
     case "lyrics":
       return <LyricsView view={view} size={size} />;
+    case "metrics":
+      return <MetricsView view={view} size={size} />;
     default:
       return null;
   }

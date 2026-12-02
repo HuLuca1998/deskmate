@@ -33,10 +33,19 @@ const GOOD: Record<string, Record<string, unknown>> = {
     atMs: 1_700_000_000_000,
     rate: 1,
   },
+  metrics: {
+    shape: "metrics",
+    title: "系统总览",
+    subtitle: "Apple M4 Pro",
+    items: [
+      { label: "CPU", value: "34%", sub: "68°", ratio: 0.34, tone: "accent", spark: [0.2, 0.34] },
+      { label: "MEM", value: "17%", ratio: 0.17, tone: "ok" },
+    ],
+  },
 };
 
 test("每种样式合格的都收，交出去的和收进来的一样", () => {
-  assert.equal(Object.keys(GOOD).length, 8);
+  assert.equal(Object.keys(GOOD).length, 9);
   for (const [shape, view] of Object.entries(GOOD)) {
     assert.deepEqual(readWidgetView(view), view, shape);
   }
@@ -107,6 +116,11 @@ test("缺字段、类型不对、范围不对的都不收", () => {
     ["lyrics", { prev: 1 }],
     ["lyrics", { transparent: "yes" }],
     ["lyrics", { controls: 1 }],
+    ["metrics", { items: [] }],
+    ["metrics", { items: Array.from({ length: 5 }, (_, i) => ({ label: `m${i}`, value: "1" })) }],
+    ["metrics", { items: [{ label: "CPU", value: "1%", ratio: 1.5 }] }],
+    ["metrics", { items: [{ label: "CPU", value: "1%", tone: "rainbow" }] }],
+    ["metrics", { items: [{ label: "CPU", value: "1%", spark: [0.5, 2] }] }],
   ];
   for (const [shape, patch] of bad) {
     assert.equal(readWidgetView({ ...GOOD[shape], ...patch }), undefined, `${shape} ${JSON.stringify(patch)}`);
