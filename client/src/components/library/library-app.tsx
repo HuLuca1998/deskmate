@@ -1,4 +1,4 @@
-import { Check, Cpu, LayoutGrid, PanelTop, Search, Sparkles } from "lucide-react";
+import { Check, Cpu, LayoutGrid, PanelTop, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { type CellSize, HOME_GRID, placeItems } from "../../panels/home/grid.ts"
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 import { canGoOn, categoryOf, type WidgetSpec } from "../../widgets/registry.ts";
 import { LibraryCard } from "./library-card.tsx";
+import { LibraryIslandSettings } from "./library-island-settings.tsx";
 import { useLibraryDrag } from "./use-library-drag.ts";
 
 /** 左边的分类：全部、能上岛的、再按组件 id 的前缀 */
@@ -37,7 +38,7 @@ const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
  */
 export function LibraryApp({ initial }: { initial: Settings }) {
   const { t } = useT();
-  const { settings } = useSettings(initial);
+  const { settings, patch } = useSettings(initial);
   useLook(settings);
   useEvents(IGNORE_UI);
   const { setEditing } = useEditing();
@@ -45,6 +46,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
   const drag = useLibraryDrag();
   const [group, setGroup] = useState<Group>("all");
   const [query, setQuery] = useState("");
+  const [showIslandSettings, setShowIslandSettings] = useState(true);
   const specs = useMemo(() => home.registry.list(), [home.registry]);
   const groups = useMemo(() => ["all", "island", ...new Set(specs.map(categoryOf))], [specs]);
 
@@ -79,12 +81,26 @@ export function LibraryApp({ initial }: { initial: Settings }) {
 
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
-      <header className="flex h-11 shrink-0 items-center gap-2 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
+      <header className="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
         <b className="text-[13px] font-semibold">{t("shell:library.title")}</b>
         <Button
           variant="ghost"
           size="icon-sm"
-          className="ml-auto text-primary [-webkit-app-region:no-drag]"
+          aria-pressed={showIslandSettings}
+          className={cn(
+            "ml-auto [-webkit-app-region:no-drag]",
+            showIslandSettings ? "bg-accent text-foreground" : "text-muted-foreground",
+          )}
+          title={t("shell:library.islandSettings")}
+          aria-label={t("shell:library.islandSettings")}
+          onClick={() => setShowIslandSettings((v) => !v)}
+        >
+          <SlidersHorizontal />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-primary [-webkit-app-region:no-drag]"
           title={t("shell:home.done")}
           aria-label={t("shell:home.done")}
           onClick={() => setEditing(false)}
@@ -120,35 +136,38 @@ export function LibraryApp({ initial }: { initial: Settings }) {
             </button>
           ))}
         </nav>
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="flex flex-col gap-4 p-3">
-            {sections.map((section) => (
-              <section key={section} className="flex flex-col gap-1.5">
-                <h3 className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  {label(section)}
-                </h3>
-                <div className="flex flex-wrap gap-1">
-                  {shown
-                    .filter((s) => categoryOf(s) === section)
-                    .flatMap((spec) =>
-                      spec.sizes.map((size) => (
-                        <LibraryCard
-                          key={`${spec.id}-${size.w}x${size.h}`}
-                          spec={spec}
-                          size={size}
-                          onPick={() => pick(spec, size)}
-                          onGrab={(event) => drag.begin(event, spec.id, size)}
-                        />
-                      )),
-                    )}
-                </div>
-              </section>
-            ))}
-            {sections.length === 0 ? (
-              <p className="py-10 text-center text-xs text-muted-foreground">{t("shell:library.empty")}</p>
-            ) : null}
-          </div>
-        </ScrollArea>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {showIslandSettings ? <LibraryIslandSettings island={settings.island} patch={patch} /> : null}
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="flex flex-col gap-4 p-3">
+              {sections.map((section) => (
+                <section key={section} className="flex flex-col gap-1.5">
+                  <h3 className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    {label(section)}
+                  </h3>
+                  <div className="flex flex-wrap gap-1">
+                    {shown
+                      .filter((s) => categoryOf(s) === section)
+                      .flatMap((spec) =>
+                        spec.sizes.map((size) => (
+                          <LibraryCard
+                            key={`${spec.id}-${size.w}x${size.h}`}
+                            spec={spec}
+                            size={size}
+                            onPick={() => pick(spec, size)}
+                            onGrab={(event) => drag.begin(event, spec.id, size)}
+                          />
+                        )),
+                      )}
+                  </div>
+                </section>
+              ))}
+              {sections.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">{t("shell:library.empty")}</p>
+              ) : null}
+            </div>
+          </ScrollArea>
+        </div>
       </div>
       <footer className="flex h-8 shrink-0 items-center gap-1.5 px-4 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_var(--border)]">
         <PanelTop className="size-3" aria-hidden />

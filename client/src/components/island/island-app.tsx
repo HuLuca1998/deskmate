@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow } from "lucide-react";
+import { AppWindow, Check, Pencil } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import { ISLAND_CELL, type IslandLayout, restRadius, span } from "../../../../server/src/contract/island.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
@@ -61,7 +61,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const { items: layoutItems, save: savePlacements } = usePlacements("island", ISLAND_LAYOUT);
   const island = settings.island;
   // 编辑时岛一直展开（主进程也让它一直接收点击）：减号能点、组件库能拖过来（product.md 第 49 条）
-  const { editing } = useEditing();
+  const { editing, setEditing } = useEditing();
   const open = useIslandHover(layout, island.expanded || editing);
   const gridRef = useRef<HTMLDivElement>(null);
   useMeasure(open);
@@ -141,9 +141,26 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         />
       ) : null}
       <IslandHead layout={layout} open={open} />
+      {/* 顶栏左侧编辑按钮（与右侧打开客户端对称，product.md 第 74 条）：一键进出编辑并呼出组件库 */}
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
+        style={{
+          left: panel.x + rb,
+          top: Math.max(0, (h - 28) / 2),
+          pointerEvents: open ? "auto" : "none",
+          ...fade(60),
+        }}
+        title={t(editing ? "shell:island.doneEdit" : "shell:island.edit")}
+        aria-label={t(editing ? "shell:island.doneEdit" : "shell:island.edit")}
+        aria-pressed={editing}
+        onClick={() => setEditing(!editing)}
+      >
+        {editing ? <Check className="size-4 text-primary" /> : <Pencil className="size-3.5" />}
+      </button>
+      <button
+        type="button"
+        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
         style={{
           left: panel.x + panel.width - rb - 28,
           top: Math.max(0, (h - 28) / 2),

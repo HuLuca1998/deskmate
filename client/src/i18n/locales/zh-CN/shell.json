@@ -26,7 +26,9 @@
     "missing": "这个面板现在打不开。"
   },
   "island": {
-    "toggleClient": "打开或收起客户端"
+    "toggleClient": "打开或收起客户端",
+    "edit": "编辑组件与灵动岛",
+    "doneEdit": "完成编辑"
   },
   "home": {
     "edit": "编辑首页",
@@ -36,6 +38,7 @@
   "library": {
     "title": "组件库",
     "search": "搜索组件",
+    "islandSettings": "灵动岛设置",
     "all": "全部",
     "island": "灵动岛",
     "group": {
