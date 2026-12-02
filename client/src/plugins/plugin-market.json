@@ -13,5 +13,20 @@
     "author": "HuLuca1998",
     "icon": "music",
     "tags": ["music", "lyrics", "discord"]
+  },
+  {
+    "id": "monitor",
+    "name": {
+      "zh-CN": "资源监控",
+      "en-US": "Resource Monitor"
+    },
+    "summary": {
+      "zh-CN": "对标 iStat Menus 的本机资源监控：CPU 能效/性能核、内存压力与细分、GPU、磁盘读写、网络速率、五大资源 Top 榜，支持首页/灵动岛组件与双尺寸桌面浮窗。",
+      "en-US": "iStat Menus-inspired system telemetry: CPU E/P cores, memory pressure & breakdown, GPU, disk & network I/O, 5-dimension Top process rankings, resizable widgets, and dual-size HUD."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-monitor",
+    "author": "HuLuca1998",
+    "icon": "activity",
+    "tags": ["system", "monitor", "performance"]
   }
 ]
