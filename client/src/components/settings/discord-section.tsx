@@ -22,7 +22,6 @@ import { useDiscord } from "../../hooks/use-discord.ts";
 import { useMedia } from "../../hooks/use-media.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { DiscordPreview } from "./discord-preview.tsx";
-import type { SettingItem, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
 
 type DiscordTab = "content" | "appearance" | "privacy";
@@ -80,10 +79,10 @@ function CardRow(props: { label: string; note?: string; control: React.ReactNode
 }
 
 /**
- * Discord「正在收听」独立设置页（product.md 第 71 条、docs/adr-012-Discord正在收听.md）：
- * 顶部居中英雄区与状态胶囊开关 + 实时预览卡 + 三栏分组圆角卡片设置。
+ * Discord「正在收听」设置面板（product.md 第 71 条、docs/adr-012-Discord正在收听.md）：
+ * 挂载在声明了 media 权限的插件子菜单内，顶部居中英雄区与状态胶囊开关 + 实时预览卡 + 三栏分组圆角卡片设置。
  */
-function DiscordPanel() {
+export function DiscordPanel() {
   const { t } = useT();
   const { state, patch } = useDiscord();
   const media = useMedia();
@@ -331,20 +330,3 @@ function DiscordPanel() {
     </div>
   );
 }
-
-const ITEMS: SettingItem[] = [
-  {
-    id: "discord-presence",
-    name: "settings:section.discord",
-    note: "settings:discord.subtitle",
-    bare: true,
-    control: () => <DiscordPanel />,
-  },
-];
-
-export const DISCORD_SECTION: SettingsSection = {
-  id: "discord",
-  title: "settings:section.discord",
-  icon: <Headphones />,
-  items: ITEMS,
-};

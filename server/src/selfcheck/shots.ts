@@ -235,9 +235,6 @@ export async function runShots(
     ui.openSettings("look");
     await wait(800);
     await shot(`settings-look-${theme}`);
-    ui.openSettings("discord");
-    await wait(700);
-    await shot(`settings-discord-${theme}`);
     ui.closeSettings();
     await wait(400);
   }
