@@ -49,6 +49,8 @@ const MAX_CELLS = { w: 21, h: 13 };
  * Fable 审查第 3 条）。640×360 够放两行大字歌词加控件，又挡不住一整块屏幕
  */
 const DESKTOP = { minW: 160, maxW: 640, minH: 80, maxH: 360 };
+/** 桌面卡片的放大档（product.md 第 70 条）：够放左封面右滚动歌词，仍挡不住整块屏幕 */
+const DESKTOP_EXPANDED = { minW: 240, maxW: 960, minH: 160, maxH: 640 };
 
 export type WidgetPlace = "home" | "island";
 
@@ -71,12 +73,21 @@ export interface WidgetEntry {
   page?: string;
 }
 
+export interface DesktopExpanded {
+  width: number;
+  height: number;
+  /** 可选：大窗口换另一张页面；不填沿用小卡片的页面 */
+  page?: string;
+}
+
 export interface DesktopEntry {
   id: string;
   title: string;
   page: string;
   width: number;
   height: number;
+  /** 可选的大尺寸（product.md 第 70 条）：声明后卡片支持小卡片 / 大窗口一键切换 */
+  expanded?: DesktopExpanded;
 }
 
 export interface PluginPermissions {
@@ -211,9 +222,28 @@ function readDesktop(r: Record<string, unknown>): DesktopEntry | undefined {
   const page = relPath(r.page, ".html");
   const width = int(r.width, DESKTOP.minW, DESKTOP.maxW);
   const height = int(r.height, DESKTOP.minH, DESKTOP.maxH);
-  return title && page && width && height
-    ? { id: r.id as string, title, page, width, height }
-    : undefined;
+  if (!title || !page || !width || !height) return undefined;
+  let expanded: DesktopExpanded | undefined;
+  if (r.expanded !== undefined) {
+    const er = record(r.expanded);
+    const ew = er
+      ? int(er.width, DESKTOP_EXPANDED.minW, DESKTOP_EXPANDED.maxW)
+      : undefined;
+    const eh = er
+      ? int(er.height, DESKTOP_EXPANDED.minH, DESKTOP_EXPANDED.maxH)
+      : undefined;
+    const ep = er?.page === undefined ? undefined : relPath(er.page, ".html");
+    if (!er || !ew || !eh || (er.page !== undefined && !ep)) return undefined;
+    expanded = { width: ew, height: eh, ...(ep ? { page: ep } : {}) };
+  }
+  return {
+    id: r.id as string,
+    title,
+    page,
+    width,
+    height,
+    ...(expanded ? { expanded } : {}),
+  };
 }
 
 function readPermissions(raw: unknown, errors: string[]): PluginPermissions {

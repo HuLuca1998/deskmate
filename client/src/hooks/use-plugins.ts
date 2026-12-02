@@ -4,14 +4,16 @@ import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import { fieldAccepts, type SettingsValue } from "../../../server/src/contract/plugins/settings-fields.ts";
 import {
   closeDesktopCard,
+  type DesktopCardState,
   deletePlugin,
   getPluginSettings,
   inspectPlugin,
   installPlugin,
-  listDesktopCards,
+  listDesktopState,
   listPlugins,
   openDesktopCard,
   type PluginSettings,
+  resizeDesktopCard,
   setPluginEnabled,
   updatePluginSettings,
   upgradePlugin,
@@ -91,26 +93,53 @@ export function usePluginActions() {
   return { inspect, upgrade, install, enable, remove };
 }
 
-/** 桌面卡片开着哪些（「插件.卡片」），和开、关；别处（卡片上的叉、插件停了）关的经推送 plugins.desktopChanged 写进缓存 */
+/** 桌面卡片开着哪些、哪些切成了大尺寸（「插件.卡片」），和开、关、切尺寸 */
 export function useDesktopCards(): {
   open: readonly string[];
+  expanded: readonly string[];
   set(plugin: string, card: string, on: boolean): void;
+  setExpanded(plugin: string, card: string, expanded: boolean): void;
 } {
   const queryClient = useQueryClient();
-  const { data } = useQuery({
+  const apply = useCallback(
+    (state: DesktopCardState) => {
+      queryClient.setQueryData(qk.desktopCards, state.cards);
+      queryClient.setQueryData(qk.desktopExpanded, state.expanded);
+      return state;
+    },
+    [queryClient],
+  );
+  const { data: openData } = useQuery({
     queryKey: qk.desktopCards,
-    queryFn: listDesktopCards,
+    queryFn: async () => {
+      const state = await listDesktopState();
+      queryClient.setQueryData(qk.desktopExpanded, state.expanded);
+      return state.cards;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const { data: expandedData } = useQuery<string[]>({
+    queryKey: qk.desktopExpanded,
+    queryFn: async () => (await listDesktopState()).expanded,
     staleTime: Number.POSITIVE_INFINITY,
   });
   const toggle = useAction(
     useCallback(
       (plugin: string, card: string, on: boolean) =>
-        (on ? openDesktopCard(plugin, card) : closeDesktopCard(plugin, card)).then((cards) => {
-          queryClient.setQueryData(qk.desktopCards, cards);
-          return cards;
-        }),
-      [queryClient],
+        (on ? openDesktopCard(plugin, card) : closeDesktopCard(plugin, card)).then(apply),
+      [apply],
     ),
   );
-  return { open: data ?? [], set: (plugin, card, on) => void toggle.run(plugin, card, on) };
+  const resize = useAction(
+    useCallback(
+      (plugin: string, card: string, expanded: boolean) => resizeDesktopCard(plugin, card, expanded).then(apply),
+      [apply],
+    ),
+  );
+  return {
+    open: openData ?? [],
+    expanded: expandedData ?? [],
+    set: (plugin, card, on) => void toggle.run(plugin, card, on),
+    setExpanded: (plugin, card, expanded) => void resize.run(plugin, card, expanded),
+  };
 }

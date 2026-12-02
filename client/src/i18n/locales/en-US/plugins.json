@@ -88,7 +88,13 @@
   "desktop": {
     "note": "A desktop card from plugin “{{name}}”: a small transparent card on the desktop; hover it to drag or close.",
     "toggle": "Show “{{name}}” on the desktop",
-    "close": "Close “{{name}}”"
+    "close": "Close “{{name}}”",
+    "expand": "Switch to expanded view",
+    "compact": "Switch to compact card",
+    "sizeCompact": "Compact",
+    "sizeExpanded": "Expanded",
+    "sizeLabel": "Size of “{{name}}”",
+    "openSettings": "Open “{{name}}” settings"
   },
   "empty": {
     "name": "No plugins yet",

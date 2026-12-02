@@ -64,6 +64,31 @@ export function desktopCardWindows(): CardWindows & { all(): BrowserWindow[] } {
       const win = wins.get(key);
       win?.showInactive();
     },
+    resize(key, size) {
+      const win = wins.get(key);
+      if (!win || win.isDestroyed()) return;
+      const cur = win.getBounds();
+      const area = screen.getDisplayMatching(cur).workArea;
+      // 保持窗口中心大致不动，同时夹在当前屏幕工作区里，放大时不会冲出屏外
+      const cx = cur.x + cur.width / 2;
+      const cy = cur.y + cur.height / 2;
+      const x = Math.round(
+        Math.min(
+          Math.max(cx - size.width / 2, area.x + MARGIN),
+          Math.max(area.x + MARGIN, area.x + area.width - size.width - MARGIN),
+        ),
+      );
+      const y = Math.round(
+        Math.min(
+          Math.max(cy - size.height / 2, area.y + MARGIN),
+          Math.max(
+            area.y + MARGIN,
+            area.y + area.height - size.height - MARGIN,
+          ),
+        ),
+      );
+      win.setBounds({ x, y, width: size.width, height: size.height }, true);
+    },
     all: () => [...wins.values()].filter((w) => !w.isDestroyed()),
   };
 }

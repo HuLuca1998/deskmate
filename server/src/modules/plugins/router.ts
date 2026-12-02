@@ -24,4 +24,5 @@ export function mountPlugins(
   router.add(ROUTES.pluginsListDesktop, api.listDesktopCards);
   router.add(ROUTES.pluginsOpenDesktop, api.openDesktopCard);
   router.add(ROUTES.pluginsCloseDesktop, api.closeDesktopCard);
+  router.add(ROUTES.pluginsResizeDesktop, api.resizeDesktopCard);
 }

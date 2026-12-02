@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { readDesktopCards, readPluginList, readWidgetViewEvent } from "../../../server/src/contract/plugins/info.ts";
+import {
+  readDesktopCards,
+  readDesktopExpanded,
+  readPluginList,
+  readWidgetViewEvent,
+} from "../../../server/src/contract/plugins/info.ts";
 import { PLUGIN_ID } from "../../../server/src/contract/plugins/manifest.ts";
 import { readSettingsValues } from "../../../server/src/contract/plugins/settings-fields.ts";
 import { qk } from "../lib/query-keys.ts";
@@ -13,6 +18,7 @@ export function applyPluginEvent(
 ): void {
   if (type === "plugins.desktopChanged") {
     queryClient.setQueryData(qk.desktopCards, readDesktopCards(payload));
+    queryClient.setQueryData(qk.desktopExpanded, readDesktopExpanded(payload));
     return;
   }
   if (type === "plugins.changed") {

@@ -12,3 +12,8 @@ export async function getEditing(): Promise<boolean> {
 export async function setEditing(editing: boolean): Promise<boolean> {
   return readEditing(await request(ROUTES.uiSetEditing, { body: { editing } }));
 }
+
+/** 打开客户端的设置对话框，可选直接停在某个分类或插件子菜单 */
+export async function openSettings(tab?: string): Promise<void> {
+  await request(ROUTES.uiOpenSettings, { body: tab ? { tab } : {} });
+}

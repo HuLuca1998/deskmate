@@ -2,7 +2,7 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { PluginManifest } from "../../contract/plugins/manifest.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 
-/** 卡片窗口怎么开、关：由 windows/desktop-card-window.ts 交进来，service 不碰 Electron */
+/** 卡片窗口怎么开、关、改大小：由 windows/desktop-card-window.ts 交进来，service 不碰 Electron */
 export interface CardWindows {
   /** key 是「插件.卡片」；窗口没了（关掉、插件停了）时调 onGone */
   open(
@@ -14,6 +14,13 @@ export interface CardWindows {
   ): void;
   close(key: string): void;
   focus(key: string): void;
+  /** 切小卡片 / 大窗口（product.md 第 70 条） */
+  resize?(key: string, size: { width: number; height: number }): void;
+}
+
+export interface DesktopCardList {
+  cards: string[];
+  expanded?: string[];
 }
 
 /**
@@ -25,6 +32,8 @@ export class DesktopCards {
   private readonly events: EventHub;
   private readonly windows: CardWindows;
   private readonly open = new Set<string>();
+  /** 当前切到大尺寸的卡片（「插件.卡片」） */
+  private readonly expanded = new Set<string>();
   /** 插件自己开卡片的时间：限次数，免得一个插件关了又开、开了又开地抢屏幕（Fable 审查第 3 条） */
   private readonly pluginOpens = new Map<string, number[]>();
 
@@ -33,8 +42,11 @@ export class DesktopCards {
     this.windows = windows;
   }
 
-  list(): { cards: string[] } {
-    return { cards: [...this.open] };
+  list(): DesktopCardList {
+    return {
+      cards: [...this.open],
+      ...(this.expanded.size > 0 ? { expanded: [...this.expanded] } : {}),
+    };
   }
 
   /** 开一张；已经开着的叫到前面。manifest 是开着的插件的清单，没开就是 undefined */
@@ -43,7 +55,7 @@ export class DesktopCards {
     card: string,
     manifest: PluginManifest | undefined,
     byPlugin = false,
-  ): { cards: string[] } {
+  ): DesktopCardList {
     if (!manifest) throw new ApiError(ERRORS.pluginNotFound, { id: plugin });
     const entry = manifest.desktop.find((d) => d.id === card);
     if (!entry) throw new ApiError(ERRORS.invalid, { field: "card" });
@@ -74,7 +86,33 @@ export class DesktopCards {
     return this.list();
   }
 
-  hide(plugin: string, card: string): { cards: string[] } {
+  /** 切小卡片 / 大窗口（product.md 第 70 条）：没开着就按目标尺寸打开，开着就原位改大小 */
+  resize(
+    plugin: string,
+    card: string,
+    manifest: PluginManifest | undefined,
+    expanded: boolean,
+  ): DesktopCardList {
+    if (!manifest) throw new ApiError(ERRORS.pluginNotFound, { id: plugin });
+    const entry = manifest.desktop.find((d) => d.id === card);
+    if (!entry?.expanded) throw new ApiError(ERRORS.invalid, { field: "card" });
+    const key = `${plugin}.${card}`;
+    const size = expanded
+      ? { width: entry.expanded.width, height: entry.expanded.height }
+      : { width: entry.width, height: entry.height };
+    if (expanded) this.expanded.add(key);
+    else this.expanded.delete(key);
+    if (!this.open.has(key)) {
+      this.open.add(key);
+      this.windows.open(key, plugin, card, size, () => this.gone(key));
+    } else {
+      this.windows.resize?.(key, size);
+    }
+    this.changed();
+    return this.list();
+  }
+
+  hide(plugin: string, card: string): DesktopCardList {
     const key = `${plugin}.${card}`;
     // 关窗口会走到 gone()，那里删记录、发推送
     if (this.open.has(key)) this.windows.close(key);
@@ -89,7 +127,9 @@ export class DesktopCards {
   }
 
   private gone(key: string): void {
-    if (!this.open.delete(key)) return;
+    const hadOpen = this.open.delete(key);
+    this.expanded.delete(key);
+    if (!hadOpen) return;
     this.changed();
   }
 

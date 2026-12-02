@@ -16,6 +16,7 @@ import { PluginInstallControl } from "./plugin-install.tsx";
 import { PluginList } from "./plugin-list.tsx";
 import { STATUS_DOT } from "./plugin-status.ts";
 import type { SettingItem, SettingsSection } from "./sections.ts";
+import { Segmented } from "./segmented.tsx";
 
 /**
  * 设置里的「插件」（docs/adr-009-外来插件与热安装.md §4、§5；product.md 第 69 条）：
@@ -45,19 +46,37 @@ function SettingsPage({ plugin }: { plugin: PluginInfo }) {
   );
 }
 
-/** 一张桌面卡片开着没有：开就是在桌面上开一个透明的小窗口（adr-010 §5），关就收掉。插件没开着时不能开 */
+/** 一张桌面卡片开着没有，以及小卡片 / 大窗口切换（adr-010 §5、product.md 第 70 条）。插件没开着时不能开 */
 function DesktopCardToggle({ plugin, card }: { plugin: PluginInfo; card: string }) {
   const { t } = useT();
   const cards = useDesktopCards();
   const id = plugin.manifest.id;
-  const on = cards.open.includes(`${id}.${card}`);
+  const entry = plugin.manifest.desktop.find((d) => d.id === card);
+  const key = `${id}.${card}`;
+  const on = cards.open.includes(key);
+  const expanded = cards.expanded.includes(key);
+  const title = t(pluginTextKey.desktop(id, card));
+  const live = isLive(plugin);
   return (
-    <Switch
-      aria-label={t("plugins:desktop.toggle", { name: t(pluginTextKey.desktop(id, card)) })}
-      checked={on}
-      disabled={!isLive(plugin)}
-      onCheckedChange={(next) => cards.set(id, card, next)}
-    />
+    <div className="flex items-center gap-3">
+      {entry?.expanded && live ? (
+        <Segmented<"compact" | "expanded">
+          label={t("plugins:desktop.sizeLabel", { name: title })}
+          value={expanded ? "expanded" : "compact"}
+          options={[
+            { value: "compact", label: t("plugins:desktop.sizeCompact") },
+            { value: "expanded", label: t("plugins:desktop.sizeExpanded") },
+          ]}
+          onChange={(mode) => cards.setExpanded(id, card, mode === "expanded")}
+        />
+      ) : null}
+      <Switch
+        aria-label={t("plugins:desktop.toggle", { name: title })}
+        checked={on}
+        disabled={!live}
+        onCheckedChange={(next) => cards.set(id, card, next)}
+      />
+    </div>
   );
 }
 

@@ -158,18 +158,27 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
   };
 }
 
-/** 开着的桌面卡片（listDesktopCards 的回复、plugins.desktopChanged 的内容）：「插件.卡片」，坏的丢掉 */
-export function readDesktopCards(raw: unknown): string[] {
-  const list = record(raw)?.cards;
+const CARD_KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+
+function readCardKeys(list: unknown): string[] {
   if (!Array.isArray(list)) return [];
   return [
     ...new Set(
       list.filter(
-        (k): k is string =>
-          typeof k === "string" && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(k),
+        (k): k is string => typeof k === "string" && CARD_KEY.test(k),
       ),
     ),
   ];
+}
+
+/** 开着的桌面卡片（listDesktopCards 的回复、plugins.desktopChanged 的内容）：「插件.卡片」，坏的丢掉 */
+export function readDesktopCards(raw: unknown): string[] {
+  return readCardKeys(record(raw)?.cards);
+}
+
+/** 当前切到大尺寸的桌面卡片（product.md 第 70 条）：「插件.卡片」，坏的丢掉 */
+export function readDesktopExpanded(raw: unknown): string[] {
+  return readCardKeys(record(raw)?.expanded);
 }
 
 /** 组件的完整 id：插件 id.组件 id（client/src/widgets/registry.ts 的规则） */

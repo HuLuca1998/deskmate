@@ -55,6 +55,7 @@ export const ROUTES = {
   pluginsListDesktop: route("GET", "/api/v1/plugins/listDesktopCards"),
   pluginsOpenDesktop: route("POST", "/api/v1/plugins/openDesktopCard"),
   pluginsCloseDesktop: route("POST", "/api/v1/plugins/closeDesktopCard"),
+  pluginsResizeDesktop: route("POST", "/api/v1/plugins/resizeDesktopCard"),
   pluginsListWidgetViews: route("GET", "/api/v1/plugins/listWidgetViews"),
   eventsStream: route("GET", "/api/v1/events/stream"),
   /** 推送的 WebSocket：窗口都走它（SSE 那条留给命令行），见 docs/rules/15-api.md §6 */

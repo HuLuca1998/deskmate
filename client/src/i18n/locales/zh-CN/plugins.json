@@ -88,7 +88,13 @@
   "desktop": {
     "note": "插件「{{name}}」的桌面卡片：打开后在桌面上开一张透明的小卡片，鼠标移上去能拖、能关。",
     "toggle": "在桌面上开着「{{name}}」",
-    "close": "关掉「{{name}}」"
+    "close": "关掉「{{name}}」",
+    "expand": "切到大窗口",
+    "compact": "切回小卡片",
+    "sizeCompact": "小卡片",
+    "sizeExpanded": "大窗口",
+    "sizeLabel": "「{{name}}」尺寸",
+    "openSettings": "打开「{{name}}」设置"
   },
   "empty": {
     "name": "还没有装插件",

@@ -3,6 +3,7 @@ import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import {
   type PluginInfo,
   readDesktopCards,
+  readDesktopExpanded,
   readPluginList,
   readStagedPlugin,
   type StagedPlugin,
@@ -72,16 +73,36 @@ export async function listWidgetViews(): Promise<Record<string, unknown>> {
   return { ...(views as Record<string, unknown>) };
 }
 
+export interface DesktopCardState {
+  cards: string[];
+  expanded: string[];
+}
+
+const readDesktopState = (raw: unknown): DesktopCardState => ({
+  cards: readDesktopCards(raw),
+  expanded: readDesktopExpanded(raw),
+});
+
+/** 开着的桌面卡片和当前切到大尺寸的卡片 */
+export async function listDesktopState(): Promise<DesktopCardState> {
+  return readDesktopState(await request(ROUTES.pluginsListDesktop));
+}
+
 /** 开着的桌面卡片：「插件.卡片」 */
 export async function listDesktopCards(): Promise<string[]> {
   return readDesktopCards(await request(ROUTES.pluginsListDesktop));
 }
 
 /** 开一张桌面卡片（已经开着的叫到前面） */
-export async function openDesktopCard(id: string, card: string): Promise<string[]> {
-  return readDesktopCards(await request(ROUTES.pluginsOpenDesktop, { body: { id, card } }));
+export async function openDesktopCard(id: string, card: string): Promise<DesktopCardState> {
+  return readDesktopState(await request(ROUTES.pluginsOpenDesktop, { body: { id, card } }));
 }
 
-export async function closeDesktopCard(id: string, card: string): Promise<string[]> {
-  return readDesktopCards(await request(ROUTES.pluginsCloseDesktop, { body: { id, card } }));
+export async function closeDesktopCard(id: string, card: string): Promise<DesktopCardState> {
+  return readDesktopState(await request(ROUTES.pluginsCloseDesktop, { body: { id, card } }));
+}
+
+/** 切桌面卡片的小卡片 / 大窗口（product.md 第 70 条） */
+export async function resizeDesktopCard(id: string, card: string, expanded: boolean): Promise<DesktopCardState> {
+  return readDesktopState(await request(ROUTES.pluginsResizeDesktop, { body: { id, card, expanded } }));
 }

@@ -19,4 +19,5 @@ export const qk = {
   pluginViews: ["plugins", "views"] as const,
   pluginSettings: (id: string) => ["plugins", "settings", id] as const,
   desktopCards: ["plugins", "desktop"] as const,
+  desktopExpanded: ["plugins", "desktop", "expanded"] as const,
 };

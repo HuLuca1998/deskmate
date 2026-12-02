@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "../../contract/api/errors.ts";
-import { readDesktopCards } from "../../contract/plugins/info.ts";
+import {
+  readDesktopCards,
+  readDesktopExpanded,
+} from "../../contract/plugins/info.ts";
 import { readManifest } from "../../contract/plugins/manifest.ts";
 import { EventHub } from "../../http/events-hub.ts";
 import { DesktopCards } from "./desktop.ts";
@@ -46,6 +49,8 @@ function setup() {
       gone.get(key)?.();
     },
     focus: (key) => calls.push(`focus ${key}`),
+    resize: (key, size) =>
+      calls.push(`resize ${key} ${size.width}x${size.height}`),
   });
   return { cards, calls, pushed };
 }
@@ -115,4 +120,57 @@ test("插件自己开卡片：一分钟最多 3 次；主人开不受限", () =>
     { cards: ["lyrics.card"] },
     "主人开照样能开",
   );
+});
+
+test("双尺寸桌面卡片：支持小卡片与大窗口切换，关闭后清空放大态；没声明 expanded 回 40001", () => {
+  const s = setup();
+  assert.equal(
+    codeOf(() => s.cards.resize("lyrics", "card", manifest, true)),
+    40001,
+    "未声明 expanded 不能切大尺寸",
+  );
+  const twoSize = readManifest({
+    id: "lyrics",
+    name: "歌词",
+    description: "d",
+    version: "0.2.0",
+    engines: { deskmate: "^1.1" },
+    contributes: {
+      desktop: [
+        {
+          id: "card",
+          title: "桌面歌词",
+          page: "card.html",
+          width: 440,
+          height: 244,
+          expanded: { width: 820, height: 500, page: "stage.html" },
+        },
+      ],
+    },
+  });
+  assert.ok(twoSize.ok);
+  const m = twoSize.manifest;
+  assert.deepEqual(m.desktop[0]?.expanded, {
+    width: 820,
+    height: 500,
+    page: "stage.html",
+  });
+  s.cards.show("lyrics", "card", m);
+  assert.deepEqual(s.cards.resize("lyrics", "card", m, true), {
+    cards: ["lyrics.card"],
+    expanded: ["lyrics.card"],
+  });
+  assert.deepEqual(readDesktopExpanded(s.cards.list()), ["lyrics.card"]);
+  assert.deepEqual(s.cards.resize("lyrics", "card", m, false), {
+    cards: ["lyrics.card"],
+  });
+  assert.deepEqual(readDesktopExpanded(s.cards.list()), []);
+  assert.deepEqual(s.calls, [
+    "open lyrics.card 440x244",
+    "resize lyrics.card 820x500",
+    "resize lyrics.card 440x244",
+  ]);
+  s.cards.resize("lyrics", "card", m, true);
+  s.cards.hide("lyrics", "card");
+  assert.deepEqual(s.cards.list(), { cards: [] });
 });

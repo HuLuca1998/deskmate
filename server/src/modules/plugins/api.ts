@@ -85,4 +85,16 @@ export const pluginsApi = (
       idOf(field(body, "id")),
       cardOf(field(body, "card")),
     )) satisfies Handler,
+  resizeDesktopCard: (({ body }) => {
+    const id = idOf(field(body, "id"));
+    const expanded = field(body, "expanded");
+    if (typeof expanded !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "expanded" });
+    return desktop.resize(
+      id,
+      cardOf(field(body, "card")),
+      service.active(id)?.manifest,
+      expanded,
+    );
+  }) satisfies Handler,
 });
