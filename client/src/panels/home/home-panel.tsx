@@ -11,12 +11,15 @@ import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { MissingTile } from "../../widgets/missing-tile.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
-import { addItem, emptyCells, moveItem, removeItem } from "./edit-grid.ts";
+import { addItem, emptyCells, moveItem, nextResizeSize, pickResizeSize, removeItem, resizeItem } from "./edit-grid.ts";
 import { DragLayer, DropFrame, Slots } from "./edit-layer.tsx";
 import {
   contentBounds,
+  fillHomeGrid,
   fitViewTransform,
+  type GridSpec,
   HOME_GRID,
+  HOME_GRID_MAX,
   type HomeItem,
   pageSize,
   placeItems,
@@ -38,24 +41,25 @@ interface HomePanelProps {
   edit?: HomeEdit;
 }
 
-const PAGE = pageSize(HOME_GRID);
 /** 退出编辑的那段淡出播多久（--dur-2 × 0.6 = 120ms，多给一点余量再卸载） */
 const LEAVE_MS = 140;
 
 /**
- * 首页：客户端打开后的第一屏（product.md 第 34 条）。整页是一张 21×13 的方格，
- * 放在面板正中，随面板等比放大缩小（第 47 条）。缩放只改 transform，
- * 拖着改面板大小时不重排、不重画组件。
- * 编辑（第 48、50 条）：底下正中的按钮进出；空格子画成虚线框，组件左上角冒出减号，拖着换位置，只能放空格子。
- * 摆法里认不出的组件（比如插件被撤掉了）不画，但存的时候原样留着，装回来还在原处。
+ * 首页：客户端打开后的第一屏（product.md 第 34、78 条）。客户端里的首页按面板大小动态铺满格子，
+ * 既保住所有已摆组件又不留上下/左右黑带；固定在桌面的小窗口则紧贴实际组件边界缩放。
+ * 缩放只改 transform，拖着改面板大小时不重排、不重画组件。
+ * 编辑（第 48、50、77 条）：底下正中的按钮进出；空格子画成虚线框，组件左上角冒出减号、右下角冒出弧形缩放手柄，
+ * 拖着换位置或改尺寸，只能放空格子。摆法里认不出的组件画成淡格子，存的时候原样留着，装回来还在原处。
  */
 export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
-  const items = useMemo(() => placeItems(layout, registry.sizesOf, HOME_GRID), [layout, registry]);
+  const [grid, setGrid] = useState<GridSpec>(() => (edit ? HOME_GRID : HOME_GRID_MAX));
+  const page = useMemo(() => pageSize(grid), [grid]);
+  const items = useMemo(() => placeItems(layout, registry.sizesOf, grid), [layout, registry, grid]);
   // 认不出的组件（插件停用了）画成「已停用」的淡格子，也占着格子；改摆法时一起算
-  const missing = useMemo(() => placeMissing(layout, items, HOME_GRID), [layout, items]);
+  const missing = useMemo(() => placeMissing(layout, items, grid), [layout, items, grid]);
   const visible = useMemo(() => [...items, ...missing], [items, missing]);
   const editing = edit?.editing ?? false;
   // 退出编辑时虚线框、减号先播一段淡出缩小（退场 = 进场 × 0.6），播完再卸载（docs/rules/08-motion.md §3）
@@ -100,21 +104,21 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   };
   const drag = useTileDrag({
     pageRef,
-    grid: HOME_GRID,
+    grid,
     items: visible,
     onMove: (key, to) => save(moveItem(visible, key, to)),
   });
-  const slots = useMemo(() => (chrome ? emptyCells(visible, HOME_GRID) : []), [chrome, visible]);
+  const slots = useMemo(() => (chrome ? emptyCells(visible, grid) : []), [chrome, visible, grid]);
   // 从组件库拖过来的：开始时报一下首页现在的倍数（影子到首页上按它画），松手放得下就加进来
   const drop = useExternalDrop({
     place: "home",
     gridRef: pageRef,
-    grid: HOME_GRID,
+    grid,
     items: visible,
     registry,
     onStart: () => reportScale(Number(pageRef.current?.dataset.scale ?? "1")),
     onDrop: (widget, size, at) => {
-      const next = addItem(visible, widget, size, HOME_GRID, at);
+      const next = addItem(visible, widget, size, grid, at);
       if (!next) return undefined;
       save(next);
       return next.at(-1)?.key;
@@ -145,32 +149,39 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
     return () => window.removeEventListener("keydown", key);
   }, [editing, setEditing]);
 
-  // 非编辑态（尤其固定在桌面的小窗口）按实际组件边界紧贴居中放大，彻底消除空行列造成的四周浪费；
-  // 进入编辑态再展开整张 21×13 网格以便把组件拖到任意边缘空格（docs/rules/06-ui.md §3）
-  const bounds = useMemo(
-    () => (chrome ? { left: 0, top: 0, ...PAGE } : contentBounds(visible, HOME_GRID)),
-    [chrome, visible],
-  );
-  const margin = edit ? (chrome ? 20 : 18) : 10;
+  // 客户端里的首页按面板尺寸动态铺满格子，不留上下/左右黑带（product.md 第 78 条），进出编辑位置零跳变；
+  // 固定在桌面的只读小窗口则按实际组件边界紧贴居中放大，彻底消除空行列造成的四周浪费
+  const pinnedBounds = useMemo(() => (edit ? undefined : contentBounds(visible, grid)), [edit, visible, grid]);
+  const hasEdit = Boolean(edit);
+  const margin = hasEdit ? 12 : 10;
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
-    const page = pageRef.current;
-    if (!pane || !page) return;
+    const pageEl = pageRef.current;
+    if (!pane || !pageEl) return;
     const fit = () => {
-      const { tx, ty, scale } = fitViewTransform({ width: pane.clientWidth, height: pane.clientHeight }, bounds, {
+      if (pane.clientWidth <= 0 || pane.clientHeight <= 0) return;
+      if (hasEdit) {
+        const next = fillHomeGrid({ width: pane.clientWidth, height: pane.clientHeight }, layout, margin);
+        pageEl.style.transform = `translate(${next.tx}px, ${next.ty}px) scale(${next.scale})`;
+        pageEl.dataset.scale = next.scale.toFixed(3);
+        setGrid((prev) => (prev.cols === next.grid.cols && prev.rows === next.grid.rows ? prev : next.grid));
+        return;
+      }
+      if (!pinnedBounds) return;
+      const { tx, ty, scale } = fitViewTransform({ width: pane.clientWidth, height: pane.clientHeight }, pinnedBounds, {
         margin,
         min: 0.2,
         max: 2,
       });
-      page.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-      page.dataset.scale = scale.toFixed(3);
+      pageEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+      pageEl.dataset.scale = scale.toFixed(3);
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, [bounds, margin]);
+  }, [hasEdit, layout, pinnedBounds, margin]);
 
   return (
     <div
@@ -181,14 +192,14 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
       <div
         className="absolute top-0 left-0 origin-top-left will-change-transform"
         ref={pageRef}
-        style={{ width: PAGE.width, height: PAGE.height }}
+        style={{ width: page.width, height: page.height }}
       >
         <div
           className="grid h-full"
           style={{
-            gridTemplateColumns: `repeat(${HOME_GRID.cols}, ${HOME_GRID.cell}px)`,
-            gridTemplateRows: `repeat(${HOME_GRID.rows}, ${HOME_GRID.cell}px)`,
-            gap: HOME_GRID.gap,
+            gridTemplateColumns: `repeat(${grid.cols}, ${grid.cell}px)`,
+            gridTemplateRows: `repeat(${grid.rows}, ${grid.cell}px)`,
+            gap: grid.gap,
           }}
         >
           {chrome ? <Slots cells={slots} leaving={leaving} /> : null}
@@ -206,10 +217,30 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
                     ? {
                         onRemove: () => remove(item.key),
                         onGrab: (event) => drag.grab(event, item),
+                        onResize: (targetW, targetH) => {
+                          const rect = pickResizeSize(visible, item, spec.sizes, targetW, targetH, grid);
+                          if (
+                            !rect ||
+                            (rect.x === item.x && rect.y === item.y && rect.w === item.w && rect.h === item.h)
+                          )
+                            return;
+                          save(resizeItem(visible, item.key, rect));
+                        },
+                        onCycleSize: () => {
+                          const rect = nextResizeSize(visible, item, spec.sizes, grid);
+                          if (rect) save(resizeItem(visible, item.key, rect));
+                        },
                         lifted: drag.dragging?.key === item.key,
                       }
                     : leaving
-                      ? { onRemove: () => {}, onGrab: () => {}, lifted: false, leaving: true }
+                      ? {
+                          onRemove: () => {},
+                          onGrab: () => {},
+                          onResize: () => {},
+                          onCycleSize: () => {},
+                          lifted: false,
+                          leaving: true,
+                        }
                       : undefined
                 }
               />
@@ -224,12 +255,12 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
             />
           ))}
         </div>
-        {drop.incoming ? <DropFrame item={drop.incoming} grid={HOME_GRID} frameRef={drop.frameRef} /> : null}
+        {drop.incoming ? <DropFrame item={drop.incoming} grid={grid} frameRef={drop.frameRef} /> : null}
         {drag.dragging ? (
           <DragLayer
             item={drag.dragging}
             registry={registry}
-            grid={HOME_GRID}
+            grid={grid}
             ghostRef={drag.ghostRef}
             frameRef={drag.frameRef}
           />
@@ -241,7 +272,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
           variant={editing ? "default" : "secondary"}
           size="sm"
           className={cn(
-            "absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-3.5 shadow-tile",
+            "absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full px-3.5 shadow-tile",
             !editing && "bg-card/80 text-muted-foreground backdrop-blur hover:text-foreground",
           )}
           onClick={() => edit.setEditing(!editing)}

@@ -19,7 +19,7 @@ test("摆法：外形对的收下；编号、组件 id、出界、重复的丢�
       item(),
       item({ key: "a" }),
       item({ key: "b", widget: "Bad" }),
-      item({ key: "c", x: 19 }),
+      item({ key: "c", x: 58 }),
       item({ key: "d", w: 0 }),
       item({ key: "e", key2: 1, y: 1.5 }),
       item({ key: "../x" }),

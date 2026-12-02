@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addItem, canPlace, cellNear, emptyCells, firstFree, moveItem, removeItem } from "./edit-grid.ts";
+import {
+  addItem,
+  canPlace,
+  cellNear,
+  emptyCells,
+  firstFree,
+  moveItem,
+  nextResizeSize,
+  pickResizeSize,
+  removeItem,
+  resizeItem,
+} from "./edit-grid.ts";
 import type { HomeItem } from "./grid.ts";
 
 const GRID = { cols: 6, rows: 3, cell: 44, gap: 8 };
@@ -33,4 +44,24 @@ test("第一个空位、空格子、挪、删、加", () => {
   assert.deepEqual(added?.at(-1), { key: "wifi-1", widget: "system.wifi", x: 5, y: 0, w: 1, h: 1 });
   assert.equal(addItem(added ?? [], "system.wifi", { w: 1, h: 1 }, GRID)?.at(-1)?.key, "wifi-2", "编号不重复");
   assert.equal(addItem([A, B], "system.wifi", { w: 1, h: 1 }, GRID, { x: 4, y: 0 }), undefined, "指定的格子有人就不加");
+});
+
+test("右下角缩放：按目标尺寸吸附最近且不重叠的支持尺寸，单点循环切换", () => {
+  const sizes = [
+    { w: 1, h: 1 },
+    { w: 2, h: 1 },
+    { w: 2, h: 2 },
+  ];
+  // B 在 (4,0)，右侧有 1 列空位、下方有空位：往右下拖能直接变 2×2
+  assert.deepEqual(pickResizeSize([A, B], B, sizes, 2.2, 1.9, GRID), { x: 4, y: 0, w: 2, h: 2 });
+  // 如果 (5,0) 被占着，2×1 放不下，只能保持 1×1
+  const C: HomeItem = { key: "c", widget: "system.focus", x: 5, y: 0, w: 1, h: 1 };
+  assert.deepEqual(pickResizeSize([A, B, C], B, sizes, 2, 1, GRID), { x: 4, y: 0, w: 1, h: 1 });
+  // 单点循环切换：1×1 → 2×1 → 2×2
+  const next = nextResizeSize([A, B], B, sizes, GRID);
+  assert.deepEqual(next, { x: 4, y: 0, w: 2, h: 1 });
+  if (next) {
+    const updated = resizeItem([A, B], "b", next);
+    assert.equal(updated[1]?.w, 2);
+  }
 });

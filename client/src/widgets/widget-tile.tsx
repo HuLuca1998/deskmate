@@ -7,6 +7,7 @@ import type { CellSize, HomeItem } from "../panels/home/grid.ts";
 import { PluginPageTile } from "../plugins/plugin-page-tile.tsx";
 import type { WidgetAction, WidgetContext, WidgetSpec, WidgetView } from "./registry.ts";
 import { RemoveBadge } from "./remove-badge.tsx";
+import { ResizeHandle } from "./resize-handle.tsx";
 import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
 import { LyricsView } from "./views/lyrics-view.tsx";
 import { MediaView } from "./views/media-view.tsx";
@@ -173,10 +174,14 @@ class TileBoundary extends Component<{ children: ReactNode; fallback: ReactNode 
   }
 }
 
-/** 编辑时这一格要的：拿掉、按下开始拖、是不是正被拖着（原地只留一块淡影） */
+/** 编辑时这一格要的：拿掉、按下开始拖、右下角拖拽/单点换尺寸、是不是正被拖着（原地只留一块淡影） */
 export interface TileEdit {
   onRemove(): void;
   onGrab(event: React.PointerEvent<HTMLElement>): void;
+  onResize?(targetW: number, targetH: number): void;
+  onCycleSize?(): void;
+  /** 这一处支持的可选尺寸超过 1 种才显示右下角弧形手柄 */
+  resizable?: boolean;
   lifted: boolean;
   /** 正在退出编辑：减号淡出、组件松开收紧，播完再卸载 */
   leaving?: boolean;
@@ -234,6 +239,15 @@ export function WidgetTile({
       </div>
       {edit && !edit.lifted ? (
         <RemoveBadge label={t("shell:home.remove", { name })} leaving={edit.leaving} onRemove={edit.onRemove} />
+      ) : null}
+      {edit && !edit.lifted && (edit.resizable ?? spec.sizes.length > 1) && edit.onResize && edit.onCycleSize ? (
+        <ResizeHandle
+          label={t("shell:home.resize", { name })}
+          size={item}
+          leaving={edit.leaving}
+          onResize={edit.onResize}
+          onCycleSize={edit.onCycleSize}
+        />
       ) : null}
     </section>
   );

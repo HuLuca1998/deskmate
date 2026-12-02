@@ -33,7 +33,8 @@
   "home": {
     "edit": "Edit Home",
     "done": "Done",
-    "remove": "Remove {{name}}"
+    "remove": "Remove {{name}}",
+    "resize": "Drag to resize {{name}}, or click to cycle size"
   },
   "library": {
     "title": "Widgets",

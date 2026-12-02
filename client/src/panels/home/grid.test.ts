@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   contentBounds,
+  fillHomeGrid,
   fitScale,
   fitViewTransform,
   HOME_GRID,
@@ -44,6 +45,19 @@ test("内容边界与紧贴缩放：只包住实际组件，不为空行列留�
   // 内容左缘 104 映射后正好落在面板左边距 10，上缘 52 落在上边距 10
   assert.equal(tf.tx + b.left * tf.scale, 10);
   assert.equal(tf.ty + b.top * tf.scale, 10);
+});
+
+test("动态铺满首页：按面板比例补满行数或列数，既保住已有组件又不留上下黑带", () => {
+  // 较高面板（860×700）里组件占到第 20 列、第 10 行：缩到刚好放下 20 列，同时把行补满到 16 行
+  const placed = [
+    { key: "a", widget: "clock", x: 16, y: 0, w: 4, h: 2 },
+    { key: "b", widget: "meter", x: 0, y: 8, w: 2, h: 2 },
+  ];
+  const filled = fillHomeGrid({ width: 860, height: 700 }, placed, 12);
+  assert.equal(filled.grid.cols, 20);
+  assert.ok(filled.grid.rows >= 15, `expected rows >= 15, got ${filled.grid.rows}`);
+  const renderedH = pageSize(filled.grid).height * filled.scale;
+  assert.ok(renderedH >= 640, `expected rendered height >= 640, got ${renderedH}`);
 });
 
 const sizes = (widget: string) =>

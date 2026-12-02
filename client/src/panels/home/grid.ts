@@ -13,6 +13,8 @@ export interface GridSpec {
 }
 
 export const HOME_GRID: GridSpec = { cols: 21, rows: 13, cell: 44, gap: 8 };
+/** 首页动态铺满整块面板时的格子上限，与 server/src/contract/placements.ts 的 PLACE_GRID.home 一致 */
+export const HOME_GRID_MAX: GridSpec = { cols: 60, rows: 40, cell: 44, gap: 8 };
 
 /** 等比缩放的规矩：四周留白，最小、最大倍数（最大免得在大屏上字大得离谱） */
 export const HOME_FIT = { margin: 28, min: 0.2, max: 2 };
@@ -86,6 +88,39 @@ export function fitScale(pane: Size, page: Size, fit = HOME_FIT): number {
   const scale = Math.min((pane.width - fit.margin * 2) / page.width, (pane.height - fit.margin * 2) / page.height);
   if (!Number.isFinite(scale)) return 1;
   return Math.min(fit.max, Math.max(fit.min, scale));
+}
+
+/**
+ * 按首页当前面板大小动态铺满格子（product.md 第 78 条）：
+ * 既保住已有摆法里的全部组件不被裁掉，又把上下左右剩余空间补满整数格，彻底消除大片黑带。
+ */
+export function fillHomeGrid(
+  pane: Size,
+  items: readonly HomeItem[],
+  margin = 12,
+): { grid: GridSpec; tx: number; ty: number; scale: number } {
+  const { cell, gap } = HOME_GRID;
+  const step = cell + gap;
+  const availW = Math.max(cell, pane.width - margin * 2);
+  const availH = Math.max(cell, pane.height - margin * 2);
+  let needCols = 1;
+  let needRows = 1;
+  for (const item of items) {
+    if (item.x + item.w > needCols) needCols = item.x + item.w;
+    if (item.y + item.h > needRows) needRows = item.y + item.h;
+  }
+  needCols = Math.min(HOME_GRID_MAX.cols, needCols);
+  needRows = Math.min(HOME_GRID_MAX.rows, needRows);
+  const needW = needCols * cell + (needCols - 1) * gap;
+  const needH = needRows * cell + (needRows - 1) * gap;
+  const baseScale = Math.min(1, availW / needW, availH / needH);
+  const safeScale = Number.isFinite(baseScale) && baseScale > 0 ? Math.max(HOME_FIT.min, baseScale) : 1;
+  const cols = Math.min(HOME_GRID_MAX.cols, Math.max(needCols, Math.floor((availW / safeScale + gap) / step)));
+  const rows = Math.min(HOME_GRID_MAX.rows, Math.max(needRows, Math.floor((availH / safeScale + gap) / step)));
+  const grid: GridSpec = { cols, rows, cell, gap };
+  const full = pageSize(grid);
+  const tf = fitViewTransform(pane, { left: 0, top: 0, ...full }, { margin, min: HOME_FIT.min, max: 1.15 });
+  return { grid, ...tf };
 }
 
 /** 占几格 */

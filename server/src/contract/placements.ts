@@ -21,9 +21,9 @@ export interface Placement {
   h: number;
 }
 
-/** 每处的格子最多多大（首页 21×13；岛上按设置能到的最大） */
+/** 每处的格子最多多大（首页随窗口动态铺满，上限 60×40；岛上按设置能到的最大） */
 export const PLACE_GRID: Record<Place, { cols: number; rows: number }> = {
-  home: { cols: 21, rows: 13 },
+  home: { cols: 60, rows: 40 },
   island: {
     cols: ISLAND_GRID_LIMITS.maxCols,
     rows: ISLAND_GRID_LIMITS.maxRows,

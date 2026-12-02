@@ -295,18 +295,51 @@ export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
   ) : null;
 
   // 2) 1 行高（44px）极致紧凑胶囊：
-  //    - 3×1 纯歌词不放封面，148px 整行满宽排两行歌词；
-  //    - 4×1/5×1 带 24px 迷你圆形封面 + 两行歌词；
-  //    - 带 controls 时：4×1 右侧放单枚播停圆钮，5×1 及以上放完整三键切歌胶囊
+  //    - 2×1（96×44）带 controls：迷你圆形封面 + 圆形播停钮（仿控制中心迷你胶囊）
+  //    - 3×1（148×44）：不放封面留足歌词宽度；带 controls 时右侧放单枚播停圆钮
+  //    - 4×1 / 5×1：迷你圆形封面 + 两行逐字歌词；带 controls 时 4×1 放单枚播停，5×1 及以上放完整三键切歌胶囊
   if (size.h < 2) {
-    const sub = view.next || (view.controls && np ? (np.artist ? `${np.title} · ${np.artist}` : np.title) : "");
-    const showArt = view.controls || size.w >= 4;
     const playLabel = t(np?.playing ? "widgets:media.pause" : "widgets:media.play");
+    if (size.w <= 2 && view.controls) {
+      return (
+        <div
+          className="relative flex h-full items-center justify-center gap-3 overflow-hidden px-2"
+          title={np?.title ? `${np.title}${np.artist ? ` · ${np.artist}` : ""}` : view.line.text}
+        >
+          <LyricsBackdrop artwork={np?.artwork} />
+          <CoverArt src={np?.artwork} className="relative z-10 size-7 rounded-full" />
+          <button
+            type="button"
+            className={cn(
+              "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
+              np?.playing && media.available
+                ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                : "bg-secondary/80 text-foreground hover:bg-accent",
+            )}
+            title={playLabel}
+            aria-label={playLabel}
+            aria-pressed={np?.playing ?? false}
+            disabled={!media.available}
+            onPointerDown={stop}
+            onClick={() => mediaFeed.control("toggle")}
+          >
+            {np?.playing ? (
+              <Pause className="size-3" fill="currentColor" />
+            ) : (
+              <Play className="size-3 translate-x-[0.5px]" fill="currentColor" />
+            )}
+          </button>
+          {progressBar}
+        </div>
+      );
+    }
+    const sub = view.next || (view.controls && np ? (np.artist ? `${np.title} · ${np.artist}` : np.title) : "");
+    const showArt = size.w >= 4;
     return (
       <div
         className={cn(
           "relative flex h-full items-center gap-1.5 overflow-hidden",
-          showArt ? "px-1.5" : "justify-center px-2.5 text-center",
+          showArt ? "px-1.5" : view.controls ? "px-2" : "justify-center px-2.5 text-center",
         )}
         title={view.next ? `${view.line.text}\n${view.next}` : view.line.text}
       >
