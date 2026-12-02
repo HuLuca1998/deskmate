@@ -23,8 +23,10 @@ import { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { ClientMotion } from "../modules/stage/service.ts";
+import { StorageService } from "../modules/storage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
+import { createDeskmateHome } from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
 import { mountAll } from "./mount.ts";
@@ -78,11 +80,19 @@ const pins = new PinService(events, {
   },
   focus: (panel) => focused.push(panel),
 });
+const testHome = createDeskmateHome(
+  fs.mkdtempSync(path.join(os.tmpdir(), "api-home-")),
+);
 const pluginState = new PluginState(
-  new JsonFile(undefined, "ps.json"),
-  new JsonFile(undefined, "pd.json"),
+  { stateDir: testHome.pluginsStateDir, cacheDir: testHome.pluginsCacheDir },
   events,
 );
+const storage = new StorageService({
+  home: testHome,
+  displayHomeDir: testHome.root,
+  pluginState,
+  events,
+});
 const router = mountAll({
   app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
   settings: new SettingsService(
@@ -164,6 +174,7 @@ const router = mountAll({
     close: () => {},
     focus: () => {},
   }),
+  storage,
 });
 
 before(async () => {

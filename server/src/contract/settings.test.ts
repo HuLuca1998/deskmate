@@ -115,3 +115,35 @@ test("灵动岛：档位认识才收，不透明度夹在 30%～100%，格数夹
     DEFAULT_SETTINGS.island,
   );
 });
+
+test("通用运行设置：只收布尔值，旧存盘没有这一组退回默认值", () => {
+  const g = (general: unknown) =>
+    patchSettings(DEFAULT_SETTINGS, { general }).general;
+  assert.deepEqual(
+    g({
+      launchAtLogin: true,
+      startHidden: true,
+      keepAwake: false,
+      hideMenubarIcon: true,
+    }),
+    {
+      launchAtLogin: true,
+      startHidden: true,
+      keepAwake: false,
+      hideMenubarIcon: true,
+    },
+  );
+  assert.deepEqual(
+    g({
+      launchAtLogin: "yes",
+      startHidden: 1,
+      keepAwake: null,
+      hideMenubarIcon: "no",
+    }),
+    DEFAULT_SETTINGS.general,
+  );
+  assert.deepEqual(
+    readSettings({ menu: { mode: "icons" } }).general,
+    DEFAULT_SETTINGS.general,
+  );
+});

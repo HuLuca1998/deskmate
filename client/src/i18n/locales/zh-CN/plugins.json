@@ -89,6 +89,12 @@
     "confirm": "卸载",
     "done": "卸载了「{{name}}」。"
   },
+  "storage": {
+    "cacheSummary": "隔离缓存：{{size}}",
+    "openConfig": "在访达中打开「{{name}}」配置目录（setting.json）",
+    "clearCache": "清理「{{name}}」缓存",
+    "cacheCleared": "已清理「{{name}}」缓存。"
+  },
   "field": {
     "note": "插件「{{name}}」的设置"
   },

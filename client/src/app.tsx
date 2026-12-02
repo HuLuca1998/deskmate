@@ -3,6 +3,7 @@ import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
+import { GENERAL_SECTION } from "./components/settings/general-section.tsx";
 import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
 import { LOOK_SECTION } from "./components/settings/look-section.tsx";
 import { PERMISSIONS_SECTION } from "./components/settings/permissions-section.tsx";
@@ -25,7 +26,7 @@ import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
 /** 设置的分类：固定的几类，加上按插件列表现拼的「插件」（插在 ABOUT 前面，见下面的 useMemo） */
-const SECTIONS = [LOOK_SECTION, ISLAND_SECTION, PERMISSIONS_SECTION, ABOUT_SECTION];
+const SECTIONS = [GENERAL_SECTION, LOOK_SECTION, ISLAND_SECTION, PERMISSIONS_SECTION, ABOUT_SECTION];
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;

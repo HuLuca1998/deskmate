@@ -4,11 +4,57 @@
   "clearSearch": "Clear search",
   "empty": "No matching settings.",
   "section": {
+    "general": "General",
     "look": "Appearance",
     "about": "About & updates",
     "island": "Island",
     "permissions": "Permissions",
     "discord": "Discord"
+  },
+  "general": {
+    "group": {
+      "app": "Startup & behavior",
+      "storage": "Storage & cache"
+    },
+    "launchAtLogin": {
+      "name": "Launch at login",
+      "note": "Start Deskmate automatically when you sign in to macOS (packaged app)."
+    },
+    "startHidden": {
+      "name": "Start tucked in the Island",
+      "note": "Keep the main window hidden on launch so Deskmate starts quietly in the Dynamic Island."
+    },
+    "keepAwake": {
+      "name": "Stay awake",
+      "note": "Prevent macOS from sleeping while idle (display sleep and lock still work) so your assistant and plugins stay online."
+    },
+    "hideMenubarIcon": {
+      "name": "Hide menu bar icon",
+      "note": "Hide the mascot icon from the macOS menu bar; open Deskmate anytime from the Dynamic Island or Dock."
+    },
+    "homeDir": {
+      "name": "Dedicated data folder",
+      "note": "All app configs, plugins, and isolated caches live here—separate from Chromium internals for easy inspection and backup.",
+      "copy": "Copy folder path",
+      "copied": "Copied data folder path.",
+      "open": "Open data folder in Finder"
+    },
+    "cache": {
+      "name": "Isolated caches & cleanup",
+      "note": "Update packages and per-plugin caches are isolated and safe to clear anytime without touching configs, setting.json, or plugin data.",
+      "total": "Clearable cache size",
+      "refresh": "Refresh cache usage",
+      "open": "Open cache folder in Finder",
+      "clearAll": "Clear all caches",
+      "clearedAll": "Cleared all caches.",
+      "updates": "Update package cache",
+      "clearUpdates": "Clear update cache",
+      "clearedUpdates": "Cleared update package cache.",
+      "openPlugin": "Open “{{name}}” cache folder in Finder",
+      "clearPlugin": "Clear “{{name}}” cache",
+      "clearedPlugin": "Cleared cache for “{{name}}”.",
+      "empty": "No clearable cache right now. App settings and plugin data are never touched by cache cleanup."
+    }
   },
   "mode": {
     "name": "Mode",

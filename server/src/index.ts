@@ -5,7 +5,9 @@ import {
   type BrowserWindow,
   ipcMain,
   nativeTheme,
+  powerSaveBlocker,
   screen,
+  shell,
 } from "electron";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
@@ -34,6 +36,7 @@ import { PluginService } from "./modules/plugins/service.ts";
 import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { ClientMotion } from "./modules/stage/service.ts";
+import { StorageService } from "./modules/storage/service.ts";
 import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
@@ -48,7 +51,9 @@ import {
 import { systemGit } from "./plugins/git.ts";
 import { closePluginStreams } from "./plugins/plugin-api.ts";
 import { runShots } from "./selfcheck/shots.ts";
+import { createDeskmateHome, resolveDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
+import { migrateLegacyUserData } from "./store/migrate.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
 import {
   applyColorMode,
@@ -58,7 +63,7 @@ import {
 import { desktopCardWindows } from "./windows/desktop-card-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { libraryWindow } from "./windows/library-window.ts";
-import { iconFile, installMenubar } from "./windows/menubar.ts";
+import { iconFile, installMenubar, removeMenubar } from "./windows/menubar.ts";
 import { createOverlayWindow } from "./windows/overlay-window.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 import { clientOps, createStageWindow } from "./windows/stage-window.ts";
@@ -115,14 +120,20 @@ let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
+let powerBlockerId: number | undefined;
 let quitting = false;
-const dataDir = shotsDir ? undefined : app.getPath("userData");
-const settingsFile = new JsonFile(dataDir, "settings-v2.json");
-const dockFile = new JsonFile(dataDir, "dock-v1.json");
-const placementsFile = new JsonFile(dataDir, "placements-v1.json");
-const pluginsFile = new JsonFile(dataDir, "plugins-v1.json");
-const discordFile = new JsonFile(dataDir, "discord-v1.json");
-const petLinkagesFile = new JsonFile(dataDir, "pet-linkages-v1.json");
+// 专属数据目录（docs/adr-014）：默认 ~/.deskmate/，与 Chromium userData 缓存彻底分离；自查模式不读写主人目录
+const resolvedHomeDir = resolveDeskmateHome(process.env);
+const home = shotsDir ? undefined : createDeskmateHome(resolvedHomeDir);
+if (home) {
+  migrateLegacyUserData(app.getPath("userData"), home);
+}
+const settingsFile = new JsonFile(home?.configDir, "settings.json");
+const dockFile = new JsonFile(home?.configDir, "dock.json");
+const placementsFile = new JsonFile(home?.configDir, "placements.json");
+const pluginsFile = new JsonFile(home?.pluginsDir, "registry.json");
+const discordFile = new JsonFile(home?.configDir, "discord.json");
+const petLinkagesFile = new JsonFile(home?.configDir, "pet-linkages.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -145,6 +156,14 @@ function shutdown(): void {
   for (const win of hosts?.all() ?? []) win.destroy();
   for (const win of cards?.all() ?? []) win.destroy();
   updater?.stop();
+  if (
+    powerBlockerId !== undefined &&
+    powerSaveBlocker.isStarted(powerBlockerId)
+  ) {
+    powerSaveBlocker.stop(powerBlockerId);
+    powerBlockerId = undefined;
+  }
+  removeMenubar();
   stopServer?.();
   removeRuntime(runtimeFile);
   for (const win of pinned?.all() ?? []) win.destroy();
@@ -163,6 +182,8 @@ function shutdown(): void {
 let syncBackgrounds = (): void => {};
 /** 灵动岛的设置变了：重新摆 */
 let syncIsland = (): void => {};
+/** 通用运行设置变了：同步开机启动、保持在线 */
+let syncGeneral = (): void => {};
 
 /** 打开客户端：藏着就从岛上长出来（ClientMotion） */
 function showClient(): void {
@@ -175,16 +196,38 @@ async function start(): Promise<void> {
     applyColorMode(next);
     syncBackgrounds();
     syncIsland();
+    syncGeneral();
     pet?.syncGlobalEnabled();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
+  syncGeneral = () => {
+    if (shotsDir) return;
+    const g = settings.get().general;
+    if (g.keepAwake) {
+      if (
+        powerBlockerId === undefined ||
+        !powerSaveBlocker.isStarted(powerBlockerId)
+      ) {
+        powerBlockerId = powerSaveBlocker.start("prevent-app-suspension");
+      }
+    } else if (powerBlockerId !== undefined) {
+      if (powerSaveBlocker.isStarted(powerBlockerId)) {
+        powerSaveBlocker.stop(powerBlockerId);
+      }
+      powerBlockerId = undefined;
+    }
+    if (build.packaged) {
+      app.setLoginItemSettings({ openAtLogin: g.launchAtLogin });
+    }
+  };
+  syncGeneral();
   // 打包版的 Dock 图标在 .app 的 Info.plist 里（打包脚本换掉了 Electron 的）；开发态跑的是 Electron.app，这里换上
   const dockIcon = iconFile("app-icon.png");
   if (!build.packaged && dockIcon) app.dock?.setIcon(dockIcon);
   updater = new Updater({
     currentVersion: app.getVersion(),
     build,
-    cacheDir: dataDir ? path.join(dataDir, "updates") : undefined,
+    cacheDir: home?.updatesCacheDir,
     // 开发态跑的是 node_modules 里的 Electron.app，那不是我们的包：只认打包脚本打出来的
     bundle: build.packaged ? bundleOf(process.execPath) : null,
     arch: process.arch,
@@ -227,6 +270,7 @@ async function start(): Promise<void> {
     openClient: () => motion?.open(),
     toggleClient: () => motion?.toggle(),
   });
+  const startHidden = !shotsDir && settings.get().general.startHidden;
   // 客户端的开和关：岛长成客户端、客户端缩回岛（舞台上画，contract/stage.ts）
   motion = new ClientMotion(
     events,
@@ -243,7 +287,7 @@ async function start(): Promise<void> {
       },
       log: (line) => console.log(line),
     },
-    "open",
+    startHidden ? "closed" : "open",
   );
   // 屏幕变了（接显示器、改分辨率、菜单栏自动隐藏）：岛重新摆
   screen.on("display-metrics-changed", () => island.sync());
@@ -272,17 +316,28 @@ async function start(): Promise<void> {
         ? client.getBounds()
         : undefined,
   });
-  // 外来插件（adr-009）：自查不起插件，免得主人装的插件跑进临时目录
+  // 外来插件（adr-009、adr-014）：自查不起插件；三层存储各自隔离在 plugins/state 与 cache/plugins
   pluginState = new PluginState(
-    new JsonFile(dataDir, "plugin-settings-v1.json"),
-    new JsonFile(dataDir, "plugin-data-v1.json"),
+    {
+      stateDir: home?.pluginsStateDir,
+      cacheDir: home?.pluginsCacheDir,
+    },
     events,
   );
+  const storage = new StorageService({
+    home,
+    displayHomeDir: resolvedHomeDir,
+    pluginState,
+    events,
+    openDir: (dir) => shell.openPath(dir),
+  });
   hosts = pluginHosts((line) => console.error(line));
   cards = desktopCardWindows();
   const desktop = new DesktopCards(events, cards);
   plugins = new PluginService({
-    root: path.join(dataDir ?? os.tmpdir(), "plugins"),
+    root:
+      home?.pluginsInstalledDir ??
+      path.join(os.tmpdir(), "deskmate-shots-plugins"),
     records: pluginsFile,
     git: systemGit,
     hosts,
@@ -369,6 +424,7 @@ async function start(): Promise<void> {
     plugins,
     pluginState,
     desktop,
+    storage,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌
@@ -382,8 +438,8 @@ async function start(): Promise<void> {
   const port = await listen(server);
   stopServer = () => server.close();
   const endpoint: Endpoint = { base: `http://127.0.0.1:${port}`, token };
-  if (dataDir)
-    runtimeFile = writeRuntime(dataDir, {
+  if (home)
+    runtimeFile = writeRuntime(home.root, {
       port,
       token,
       pid: process.pid,
@@ -392,21 +448,27 @@ async function start(): Promise<void> {
   const channel: Channel = "app:endpoint";
   ipcMain.handle(channel, () => endpoint);
 
-  // 应用菜单：语言变了就按新语言重建
+  // 应用菜单与系统菜单栏图标：语言或「隐藏菜单栏图标」变了实时同步
   let menuLanguage = "";
+  let menubarHidden: boolean | undefined;
   const syncMenu = () => {
-    const language = settings.get().language;
-    if (language === menuLanguage) return;
+    const cur = settings.get();
+    const language = cur.language;
+    const hideTray = cur.general.hideMenubarIcon;
+    if (language === menuLanguage && hideTray === menubarHidden) return;
     menuLanguage = language;
+    menubarHidden = hideTray;
     const labels = menuLabels(language, app.getLocale());
     const openSettings = () => {
       showClient();
       ui.openSettings();
     };
     installAppMenu(labels, openSettings);
-    // 自查不挂菜单栏图标：它跑在临时的用户数据目录里，不该在主人的菜单栏上多出一个团子
-    if (!shotsDir)
-      installMenubar(labels, { openClient: showClient, openSettings });
+    // 自查不挂菜单栏图标；通用设置开启「隐藏菜单栏图标」时实时撤掉
+    if (!shotsDir) {
+      if (hideTray) removeMenubar();
+      else installMenubar(labels, { openClient: showClient, openSettings });
+    }
   };
   syncMenu();
   events.subscribe((event) => {
@@ -430,7 +492,7 @@ async function start(): Promise<void> {
   // 点程序坞里的图标：叫出客户端
   app.on("activate", showClient);
 
-  if (dataDir) plugins.startAll();
+  if (home) plugins.startAll();
 
   // 打开后先查一次更新（没配置发布地址时什么都不做），之后每天一次
   updater.startDaily();
@@ -466,7 +528,7 @@ async function start(): Promise<void> {
     shutdown();
     return;
   }
-  client.once("ready-to-show", () => client?.show());
+  if (!startHidden) client.once("ready-to-show", () => client?.show());
 }
 
 if (!shotsDir && !app.requestSingleInstanceLock()) {

@@ -1,4 +1,4 @@
-import { LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
+import { Eraser, FolderOpen, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
+import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
@@ -55,12 +56,16 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
 export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const { t } = useT();
   const actions = usePluginActions();
+  const storage = useStorage();
   const id = plugin.manifest.id;
   const name = t(pluginTextKey.name(id));
   const [staged, setStaged] = useState<StagedPlugin | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
   const upgradeLabel = t("plugins:upgrade.check");
   const removeLabel = t("plugins:remove.button");
+  const openStateLabel = t("plugins:storage.openConfig", { name });
+  const clearCacheLabel = t("plugins:storage.clearCache", { name });
+  const cacheBytes = storage.summary?.pluginsCache.find((p) => p.id === id)?.bytes ?? 0;
 
   const checkUpgrade = async () => {
     setRemoving(false);
@@ -84,6 +89,11 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const remove = async (keepData: boolean) => {
     const list = await actions.remove.run(id, keepData);
     if (list) toast.success(t("plugins:remove.done", { name }));
+  };
+
+  const clearCache = async () => {
+    const next = await storage.clear.run({ scope: "plugin", pluginId: id });
+    if (next) toast.success(t("plugins:storage.cacheCleared", { name }));
   };
 
   return (
@@ -143,6 +153,33 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           disabled={actions.enable.pending}
           onCheckedChange={(on) => void actions.enable.run(id, on)}
         />
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+        <span className="truncate font-mono tabular-nums">
+          {t("plugins:storage.cacheSummary", { size: formatBytes(cacheBytes) })}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title={openStateLabel}
+            aria-label={openStateLabel}
+            disabled={storage.open.pending}
+            onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
+          >
+            <FolderOpen />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title={clearCacheLabel}
+            aria-label={clearCacheLabel}
+            disabled={storage.clear.pending || cacheBytes === 0}
+            onClick={() => void clearCache()}
+          >
+            <Eraser />
+          </Button>
+        </div>
       </div>
       {removing ? (
         <RemoveConfirm

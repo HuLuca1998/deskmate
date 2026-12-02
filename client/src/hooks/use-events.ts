@@ -10,6 +10,7 @@ import { readPetLinkage, readPetPresentation } from "../../../server/src/contrac
 import { readPins } from "../../../server/src/contract/pins.ts";
 import { readPlace, readPlacements } from "../../../server/src/contract/placements.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
+import { readStorageSummary } from "../../../server/src/contract/storage.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
@@ -127,6 +128,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "discord.changed": {
           const state = readDiscordState(event.payload);
           if (state) queryClient.setQueryData(qk.discord, state);
+          break;
+        }
+        case "storage.changed": {
+          const summary = readStorageSummary(event.payload);
+          if (summary) queryClient.setQueryData(qk.storage, summary);
           break;
         }
         case "stage.open":

@@ -13,6 +13,9 @@ const route = (method: Method, path: string): RouteDef => ({ method, path });
 
 export const ROUTES = {
   appGetInfo: route("GET", "/api/v1/app/getInfo"),
+  storageGetSummary: route("GET", "/api/v1/storage/getSummary"),
+  storageClearCache: route("POST", "/api/v1/storage/clearCache"),
+  storageOpenPath: route("POST", "/api/v1/storage/openPath"),
   settingsGet: route("GET", "/api/v1/settings/getSettings"),
   settingsUpdate: route("PUT", "/api/v1/settings/updateSettings"),
   dockGet: route("GET", "/api/v1/dock/getLayout"),

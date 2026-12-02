@@ -12,6 +12,7 @@ import type { EventHub } from "../../http/events-hub.ts";
 import type { GitRunner } from "../../plugins/git.ts";
 import {
   type InstalledRecord,
+  loadDefaultSettings,
   loadManifest,
   readKept,
   readRecords,
@@ -89,7 +90,15 @@ export class PluginService {
     const raw = this.d.records.read();
     this.kept = readKept(raw);
     for (const record of readRecords(raw)) {
-      this.loaded.set(record.id, this.load(record));
+      const loaded = this.load(record);
+      this.loaded.set(record.id, loaded);
+      if (loaded.manifest) {
+        this.d.state.seedSettings(
+          record.id,
+          loaded.manifest.settings.fields,
+          loadDefaultSettings(path.join(this.d.root, record.id)),
+        );
+      }
     }
     for (const id of this.loaded.keys()) this.boot(id);
     this.changed();
@@ -241,7 +250,15 @@ export class PluginService {
       commit: s.commit,
       enabled: old?.record.enabled ?? true,
     };
-    this.loaded.set(id, this.load(record));
+    const loaded = this.load(record);
+    this.loaded.set(id, loaded);
+    if (loaded.manifest) {
+      this.d.state.seedSettings(
+        id,
+        loaded.manifest.settings.fields,
+        loadDefaultSettings(dest),
+      );
+    }
     this.d.state.forgetViews(id);
     this.saveRecords();
     this.boot(id);

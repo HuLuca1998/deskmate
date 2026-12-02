@@ -60,7 +60,20 @@ export const ISLAND_BACKGROUNDS: readonly IslandSettings["background"][] = [
 ];
 export const OPACITY = { min: 0.3, max: 1 };
 
+/** 通用运行设置（product.md 第 33、43、81 条） */
+export interface GeneralSettings {
+  /** 登录 macOS 时自动启动 */
+  launchAtLogin: boolean;
+  /** 启动时静默驻留灵动岛，不弹出客户端主窗口 */
+  startHidden: boolean;
+  /** 保持在线：开着时阻止电脑因闲置自动休眠（默认开） */
+  keepAwake: boolean;
+  /** 隐藏系统顶部菜单栏的团子图标 */
+  hideMenubarIcon: boolean;
+}
+
 export interface Settings {
+  general: GeneralSettings;
   appearance: {
     mode: ColorMode;
     /** 主题方案的 id，或 custom */
@@ -78,6 +91,12 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  general: {
+    launchAtLogin: false,
+    startHidden: false,
+    keepAwake: true,
+    hideMenubarIcon: false,
+  },
   // 出厂默认主题还没定（product.md 待定第 3 条），先用第一个方案、跟随系统
   appearance: { mode: "system", palette: PALETTES[0]?.id ?? CUSTOM_ID },
   custom: DEFAULT_CUSTOM,
@@ -146,12 +165,24 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
   const p = record(patch);
   if (!p) return current;
   const next: Settings = {
+    general: { ...current.general },
     appearance: { ...current.appearance },
     custom: current.custom,
     language: current.language,
     menu: { ...current.menu },
     island: { ...current.island },
   };
+  const general = record(p.general);
+  if (general) {
+    if (typeof general.launchAtLogin === "boolean")
+      next.general.launchAtLogin = general.launchAtLogin;
+    if (typeof general.startHidden === "boolean")
+      next.general.startHidden = general.startHidden;
+    if (typeof general.keepAwake === "boolean")
+      next.general.keepAwake = general.keepAwake;
+    if (typeof general.hideMenubarIcon === "boolean")
+      next.general.hideMenubarIcon = general.hideMenubarIcon;
+  }
   const appearance = record(p.appearance);
   if (appearance) {
     if (isColorMode(appearance.mode)) next.appearance.mode = appearance.mode;

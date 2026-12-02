@@ -4,6 +4,7 @@
  */
 export const qk = {
   appInfo: ["app", "info"] as const,
+  storage: ["storage", "summary"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,

@@ -320,6 +320,15 @@ export async function handlePluginApi(
             200,
           );
         }
+        case "getCache": {
+          // 插件隔离缓存（插件接口 1.3，adr-014 §2.4）：可随时清理，与 data 分离
+          const key = new URL(req.url).searchParams.get("key");
+          const all = deps.state.cache(id);
+          return reply(
+            ok(key === null ? all : (all[key] ?? null), traceId),
+            200,
+          );
+        }
         case "events":
           return eventStream(
             id,
@@ -354,6 +363,17 @@ export async function handlePluginApi(
         if (typeof r.key !== "string")
           throw new ApiError(ERRORS.invalid, { field: "key" });
         deps.state.patchData(id, r.key, r.value ?? null);
+        return reply(ok(null, traceId), 200);
+      case "saveCache":
+        deps.state.saveCache(id, r.cache);
+        return reply(ok(null, traceId), 200);
+      case "patchCache":
+        if (typeof r.key !== "string")
+          throw new ApiError(ERRORS.invalid, { field: "key" });
+        deps.state.patchCache(id, r.key, r.value ?? null);
+        return reply(ok(null, traceId), 200);
+      case "clearCache":
+        deps.state.clearCache(id);
         return reply(ok(null, traceId), 200);
       case "updateWidget": {
         if (typeof r.widget !== "string")

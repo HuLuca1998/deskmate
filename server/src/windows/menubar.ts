@@ -42,3 +42,10 @@ export function installMenubar(
     ]),
   );
 }
+
+/** 隐藏系统顶部菜单栏里的团子图标（通用设置「隐藏菜单栏图标」） */
+export function removeMenubar(): void {
+  if (!tray) return;
+  tray.destroy();
+  tray = undefined;
+}

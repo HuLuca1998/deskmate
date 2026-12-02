@@ -76,6 +76,8 @@ export function readKept(raw: unknown): Map<string, string> {
 
 /** 清单最多多大：正常几 KB；几十 MB 的清单会卡住主进程，原样还要跟着推送出去 */
 export const MANIFEST_MAX_BYTES = 64 * 1024;
+/** 插件仓库根目录默认配置文件名（docs/rules/16-plugins.md §3） */
+export const DEFAULT_SETTINGS_FILE = "setting.json";
 
 /** 读一个检出目录里的清单：原样（交给界面再查）和规整后的（自己用）都要 */
 export function loadManifest(dir: string): {
@@ -94,6 +96,23 @@ export function loadManifest(dir: string): {
     // 没有清单或不是 JSON：交给 readManifest 判成不合格
   }
   return { raw, result: readManifest(raw) };
+}
+
+/**
+ * 读插件仓库根目录的默认配置 setting.json（docs/adr-014 §2.3、16-plugins §3）。
+ * 当作外部不可信数据（硬规矩 4）：拒绝符号链接、限制 64 KB、只收普通 JSON 对象，具体键值交给字段校验器筛。
+ */
+export function loadDefaultSettings(
+  dir: string,
+): Record<string, unknown> | undefined {
+  try {
+    const file = path.join(dir, DEFAULT_SETTINGS_FILE);
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.size > MANIFEST_MAX_BYTES) return undefined;
+    return record(JSON.parse(fs.readFileSync(file, "utf8")));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

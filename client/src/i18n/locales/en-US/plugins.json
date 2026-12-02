@@ -89,6 +89,12 @@
     "confirm": "Remove",
     "done": "Removed “{{name}}”."
   },
+  "storage": {
+    "cacheSummary": "Isolated cache: {{size}}",
+    "openConfig": "Open “{{name}}” config folder (setting.json) in Finder",
+    "clearCache": "Clear “{{name}}” cache",
+    "cacheCleared": "Cleared cache for “{{name}}”."
+  },
   "field": {
     "note": "Setting of plugin “{{name}}”"
   },

@@ -5,8 +5,8 @@
  */
 
 /** 现在这一版插件接口 */
-/** 1.2.0（2026-12-02）：灵动岛宠物联动接口（ctx.pet、permissions.pet、contributes.petEvents，adr-013） */
-export const PLUGIN_API_VERSION = "1.2.0";
+/** 1.3.0（2026-12-02）：专属目录三层存储、插件默认 setting.json 与隔离缓存 ctx.cache（adr-014） */
+export const PLUGIN_API_VERSION = "1.3.0";
 
 type Triple = [number, number, number];
 

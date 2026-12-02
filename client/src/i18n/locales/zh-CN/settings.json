@@ -4,11 +4,57 @@
   "clearSearch": "清空搜索",
   "empty": "没有找到匹配的设置项。",
   "section": {
+    "general": "通用",
     "look": "外观",
     "about": "关于与更新",
     "island": "灵动岛",
     "permissions": "权限",
     "discord": "Discord"
+  },
+  "general": {
+    "group": {
+      "app": "启动与运行",
+      "storage": "数据与缓存"
+    },
+    "launchAtLogin": {
+      "name": "开机启动",
+      "note": "登录 macOS 时自动启动 Deskmate（打包版生效）。"
+    },
+    "startHidden": {
+      "name": "启动时驻留灵动岛",
+      "note": "打开 app 时不弹出主窗口，安静收在灵动岛上。"
+    },
+    "keepAwake": {
+      "name": "保持在线",
+      "note": "阻止电脑因闲置自动休眠，不影响锁屏和息屏，让助理与插件持续在线。"
+    },
+    "hideMenubarIcon": {
+      "name": "隐藏菜单栏图标",
+      "note": "隐藏系统顶部菜单栏的团子图标，随时可通过灵动岛或程序坞打开 Deskmate。"
+    },
+    "homeDir": {
+      "name": "专属数据目录",
+      "note": "所有应用配置、插件与缓存独立存放在这里，与浏览器底层缓存隔离，方便查看和备份。",
+      "copy": "复制目录路径",
+      "copied": "已复制专属目录路径。",
+      "open": "在访达中打开专属目录"
+    },
+    "cache": {
+      "name": "缓存隔离与清理",
+      "note": "更新包与各插件缓存按目录隔离，可随时清空；清理不会影响任何应用配置、插件 setting.json 或业务数据。",
+      "total": "当前可清理缓存",
+      "refresh": "刷新缓存占用",
+      "open": "在访达中打开缓存目录",
+      "clearAll": "清理全部缓存",
+      "clearedAll": "已清理全部缓存。",
+      "updates": "更新安装包缓存",
+      "clearUpdates": "清理更新缓存",
+      "clearedUpdates": "已清理更新安装包缓存。",
+      "openPlugin": "在访达中打开「{{name}}」缓存目录",
+      "clearPlugin": "清理「{{name}}」缓存",
+      "clearedPlugin": "已清理「{{name}}」缓存。",
+      "empty": "当前没有可清理的缓存；应用配置与插件业务数据不会受清理影响。"
+    }
   },
   "mode": {
     "name": "明暗",

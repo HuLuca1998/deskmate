@@ -75,6 +75,16 @@ export interface PluginContext {
     /** 只改一个键，别的键不动；几个页面和后台同时存也不会互相盖掉（插件接口 1.1）。null 是删掉 */
     write(key: string, value: unknown): Promise<void>;
   };
+  /** 独立隔离的可清理缓存（插件接口 1.3，存 ~/.deskmate/cache/plugins/<id>/，如歌词缓存） */
+  cache: {
+    get(): Promise<Record<string, unknown>>;
+    save(value: Record<string, unknown>): Promise<void>;
+    read(key: string): Promise<unknown>;
+    write(key: string, value: unknown): Promise<void>;
+    clear(): Promise<void>;
+    /** 主人在设置里清空本插件缓存时触发，插件应同步失效内存缓存 */
+    onCleared(fn: () => void): () => void;
+  };
   /** 代发 http：只能发清单里声明过的地址，不受跨域限制（adr-009 §3） */
   http: {
     fetch(
@@ -235,6 +245,11 @@ export async function connect(): Promise<PluginContext> {
     for (const fn of settingsFns) fn(values);
   });
 
+  const cacheClearFns = new Set<() => void>();
+  es.addEventListener("cache.cleared", () => {
+    for (const fn of cacheClearFns) fn();
+  });
+
   const mediaFns = new Set<
     (np: NowPlaying | null, available: boolean) => void
   >();
@@ -264,6 +279,23 @@ export async function connect(): Promise<PluginContext> {
       read: async (key) => call(`getData?key=${encodeURIComponent(key)}`),
       write: async (key, value) => {
         await call("patchData", { key, value });
+      },
+    },
+    cache: {
+      get: async () => (await call("getCache")) as Record<string, unknown>,
+      save: async (value) => {
+        await call("saveCache", { cache: value });
+      },
+      read: async (key) => call(`getCache?key=${encodeURIComponent(key)}`),
+      write: async (key, value) => {
+        await call("patchCache", { key, value });
+      },
+      clear: async () => {
+        await call("clearCache", {});
+      },
+      onCleared(fn) {
+        cacheClearFns.add(fn);
+        return () => cacheClearFns.delete(fn);
       },
     },
     http: {

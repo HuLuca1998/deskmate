@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import {
+  createDeskmateHome,
+  pluginDataFile,
+  pluginInstallDir,
+  pluginSettingFile,
+} from "./home.ts";
+import { migrateLegacyUserData } from "./migrate.ts";
+
+test("migrateLegacyUserData：把旧配置、插件源码和拆包后的插件状态安全迁到 ~/.deskmate", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "dm-migrate-"));
+  const legacy = path.join(base, "Application Support", "Deskmate");
+  fs.mkdirSync(path.join(legacy, "plugins", "lyrics"), { recursive: true });
+  fs.mkdirSync(path.join(legacy, "plugins", ".staging"), { recursive: true });
+  fs.mkdirSync(path.join(legacy, "updates"), { recursive: true });
+
+  fs.writeFileSync(
+    path.join(legacy, "settings-v2.json"),
+    JSON.stringify({ appearance: { mode: "dark" } }),
+  );
+  fs.writeFileSync(
+    path.join(legacy, "plugins-v1.json"),
+    JSON.stringify({ plugins: [{ id: "lyrics" }] }),
+  );
+  fs.writeFileSync(
+    path.join(legacy, "plugin-settings-v1.json"),
+    JSON.stringify({ lyrics: { offset: 0.5 }, "../bad": { x: 1 } }),
+  );
+  fs.writeFileSync(
+    path.join(legacy, "plugin-data-v1.json"),
+    JSON.stringify({ lyrics: { customOffsets: { s1: 120 } } }),
+  );
+  fs.writeFileSync(
+    path.join(legacy, "plugins", "lyrics", "deskmate-plugin.json"),
+    JSON.stringify({ id: "lyrics" }),
+  );
+  fs.writeFileSync(path.join(legacy, "updates", "Deskmate.zip"), "zipbytes");
+
+  const home = createDeskmateHome(path.join(base, ".deskmate"));
+  const report = migrateLegacyUserData(legacy, home);
+
+  assert.deepEqual(report.copiedFiles.sort(), [
+    "plugins-v1.json",
+    "settings-v2.json",
+  ]);
+  assert.deepEqual(report.copiedPlugins, ["lyrics"]);
+  assert.deepEqual(report.migratedPluginSettings, ["lyrics"]);
+  assert.deepEqual(report.migratedPluginData, ["lyrics"]);
+
+  assert.deepEqual(JSON.parse(fs.readFileSync(home.files.settings, "utf8")), {
+    appearance: { mode: "dark" },
+  });
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(pluginSettingFile(home, "lyrics"), "utf8")),
+    { offset: 0.5 },
+  );
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(pluginDataFile(home, "lyrics"), "utf8")),
+    { customOffsets: { s1: 120 } },
+  );
+  assert.ok(
+    fs.existsSync(
+      path.join(pluginInstallDir(home, "lyrics"), "deskmate-plugin.json"),
+    ),
+  );
+  assert.ok(
+    !fs.existsSync(path.join(home.pluginsInstalledDir, ".staging")),
+    ".staging 不应被迁移",
+  );
+  assert.ok(fs.existsSync(path.join(home.updatesCacheDir, "Deskmate.zip")));
+
+  // 幂等且不覆盖：修改新目录后再跑迁移，旧文件不会盖掉新修改
+  fs.writeFileSync(
+    home.files.settings,
+    JSON.stringify({ appearance: { mode: "light" } }),
+  );
+  const second = migrateLegacyUserData(legacy, home);
+  assert.deepEqual(second.copiedFiles, []);
+  assert.deepEqual(second.copiedPlugins, []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(home.files.settings, "utf8")), {
+    appearance: { mode: "light" },
+  });
+});

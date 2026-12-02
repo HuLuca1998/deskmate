@@ -39,6 +39,13 @@ export class JsonFile {
     this.timer = setTimeout(() => this.flush(), 200);
   }
 
+  /** 丢弃尚未落盘的缓存写入（清理缓存或卸载删除文件前调用，避免定时器事后把旧文件写回来） */
+  discard(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending = undefined;
+  }
+
   /** 退出前调用，把还没写下去的那一份写掉 */
   flush(): void {
     clearTimeout(this.timer);

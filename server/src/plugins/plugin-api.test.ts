@@ -7,7 +7,6 @@ import { readManifest } from "../contract/plugins/manifest.ts";
 import { EventHub } from "../http/events-hub.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
-import { JsonFile } from "../store/json-file.ts";
 import { cspFor, servePluginFile } from "./files.ts";
 import {
   closePluginStreams,
@@ -51,11 +50,7 @@ assert.ok(parsed.ok);
 const manifest = parsed.manifest;
 
 function deps(requestImpl?: typeof safeRequest) {
-  const state = new PluginState(
-    new JsonFile(undefined, "s"),
-    new JsonFile(undefined, "d"),
-    new EventHub(),
-  );
+  const state = new PluginState({}, new EventHub());
   const failed: string[] = [];
   const service = {
     active: (id: string) =>
@@ -426,4 +421,41 @@ test("数据按键读写：只动一个键，别的键不变；null 删掉", asy
     await codeOf(await call("patchData", { key: "../x", value: 1 })),
     40001,
   );
+});
+
+test("插件隔离缓存 ctx.cache：按键读写、清空后不动 data 并推 cache.cleared", async () => {
+  const d = deps();
+  const events: string[] = [];
+  d.state.subscribe("lyrics", (e) => events.push(e.type));
+  const call = (action: string, body: unknown) =>
+    handlePluginApi(post(action, body), "lyrics", d);
+
+  await call("saveData", { data: { offset: 200 } });
+  await call("patchCache", {
+    key: "netease:song-1",
+    value: { lines: ["晴天"] },
+  });
+  const got = await handlePluginApi(
+    new Request(
+      "deskmate-plugin://lyrics/__api/v1/getCache?key=netease%3Asong-1",
+    ),
+    "lyrics",
+    d,
+  );
+  assert.deepEqual(((await got.json()) as { data: unknown }).data, {
+    lines: ["晴天"],
+  });
+  assert.equal(
+    await codeOf(await call("patchCache", { key: "../bad", value: 1 })),
+    40001,
+  );
+
+  await call("clearCache", {});
+  assert.deepEqual(d.state.cache("lyrics"), {});
+  assert.deepEqual(
+    d.state.data("lyrics"),
+    { offset: 200 },
+    "清缓存不动持久数据",
+  );
+  assert.ok(events.includes("cache.cleared"));
 });

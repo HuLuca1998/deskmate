@@ -5,10 +5,11 @@ import { readEnvelope } from "../contract/api/envelope.ts";
 import { describe } from "../contract/api/errors.ts";
 import { parseSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
+import { resolveDeskmateHome } from "../store/home.ts";
 import { HELP, parseArgs, routeLines } from "./args.ts";
 
 /**
- * 命令行 deskmate（docs/rules/15-api.md §9、adr-008）：从 runtime.json 找到正在跑的 app，调同一套接口。
+ * 命令行 deskmate（docs/rules/15-api.md §9、adr-008、adr-014）：从 runtime.json 找到正在跑的 app，调同一套接口。
  * 只是调用方，不放业务逻辑。输出给人看的英文说明和中文提示都取自错误码表和帮助；--json 原样输出信封。
  * 退出码：0 成功；1 接口回了错误；2 连不上 app。
  */
@@ -18,12 +19,16 @@ interface Runtime {
   token: string;
 }
 
-/** runtime.json 在哪：可以用 DESKMATE_RUNTIME 指定；默认是 macOS 的用户数据目录 */
+/** runtime.json 在哪：优先 DESKMATE_RUNTIME，其次专属目录 ~/.deskmate/runtime.json，最后兼容旧版 userData */
 function runtimePath(): string {
-  return (
-    process.env.DESKMATE_RUNTIME ??
-    path.join(os.homedir(), "Library/Application Support/Deskmate/runtime.json")
+  if (process.env.DESKMATE_RUNTIME) return process.env.DESKMATE_RUNTIME;
+  const primary = path.join(resolveDeskmateHome(process.env), "runtime.json");
+  if (fs.existsSync(primary)) return primary;
+  const legacy = path.join(
+    os.homedir(),
+    "Library/Application Support/Deskmate/runtime.json",
   );
+  return fs.existsSync(legacy) ? legacy : primary;
 }
 
 function readRuntime(): Runtime | undefined {

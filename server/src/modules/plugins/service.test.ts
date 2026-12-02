@@ -92,15 +92,13 @@ function setup() {
   events.subscribe((e) => seen.push(e.type));
   const calls: string[] = [];
   const gone = new Map<string, (reason: string) => void>();
-  const state = new PluginState(
-    new JsonFile(undefined, "s"),
-    new JsonFile(undefined, "d"),
-    events,
-  );
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-state-"));
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-cache-"));
+  const state = new PluginState({ stateDir, cacheDir }, events);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-"));
   const records = new JsonFile(
     fs.mkdtempSync(path.join(os.tmpdir(), "plugins-rec-")),
-    "plugins-v1.json",
+    "registry.json",
   );
   const service = new PluginService({
     root,
@@ -116,7 +114,17 @@ function setup() {
     events,
     state,
   });
-  return { service, state, root, records, calls, seen, gone };
+  return {
+    service,
+    state,
+    stateDir,
+    cacheDir,
+    root,
+    records,
+    calls,
+    seen,
+    gone,
+  };
 }
 
 const codeOf = async (
@@ -295,11 +303,7 @@ test("存盘里记着、目录里的清单却坏了：标成出错，不起", ()
 test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async () => {
   const closed: string[] = [];
   const events = new EventHub();
-  const state = new PluginState(
-    new JsonFile(undefined, "s"),
-    new JsonFile(undefined, "d"),
-    events,
-  );
+  const state = new PluginState({}, events);
   const service = new PluginService({
     root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-")),
     records: new JsonFile(undefined, "r"),
@@ -391,4 +395,39 @@ test("清单太大、清单是指到外面的符号链接：都当不合格", as
     { cwd: link },
   );
   assert.equal(await codeOf(s.service.inspect(link, undefined)), 42200);
+});
+
+test("仓库默认 setting.json：安装时校验并落盘到 state/<id>/setting.json，升级保留用户修改", async () => {
+  const s = setup();
+  const repo = makeRepo(manifest, {
+    "dist/main.js": "",
+    "setting.json": JSON.stringify({ offset: 2.5, unknownKey: "drop-me" }),
+  });
+  const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(staged);
+  s.service.install(staged.token);
+
+  const settingPath = path.join(s.stateDir, "lyrics", "setting.json");
+  assert.ok(fs.existsSync(settingPath), "安装时应把 setting.json 放到默认位置");
+  assert.deepEqual(JSON.parse(fs.readFileSync(settingPath, "utf8")), {
+    offset: 2.5,
+  });
+  assert.deepEqual(s.service.settingsOf("lyrics").values, { offset: 2.5 });
+
+  // 用户改了设置后再升级：保留用户已改的值，不回退到仓库默认值
+  s.service.updateSettings("lyrics", { offset: -1.5 });
+  s.state.flush();
+  fs.writeFileSync(
+    path.join(repo, "setting.json"),
+    JSON.stringify({ offset: 4 }),
+  );
+  execFileSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "v2"],
+    { cwd: repo },
+  );
+  const up = readStagedPlugin(await s.service.upgrade("lyrics"));
+  assert.ok(up);
+  s.service.install(up.token);
+  assert.deepEqual(s.service.settingsOf("lyrics").values, { offset: -1.5 });
 });

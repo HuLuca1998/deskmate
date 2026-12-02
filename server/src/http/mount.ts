@@ -28,6 +28,8 @@ import { mountSettings } from "../modules/settings/router.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { mountStage } from "../modules/stage/router.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
+import { mountStorage } from "../modules/storage/router.ts";
+import type { StorageService } from "../modules/storage/service.ts";
 import { mountUi } from "../modules/ui/router.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { mountUpdate } from "../modules/update/router.ts";
@@ -57,11 +59,13 @@ export interface Services {
   plugins: PluginService;
   pluginState: PluginState;
   desktop: DesktopCards;
+  storage: StorageService;
 }
 
 export function mountAll(services: Services): Router {
   const router = new Router();
   mountApp(router, services.app);
+  mountStorage(router, services.storage);
   mountSettings(router, services.settings);
   mountDock(router, services.dock);
   mountDiag(router, services.diag);

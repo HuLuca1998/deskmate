@@ -232,8 +232,11 @@ export async function runShots(
   for (const mode of ["dark", "light"] as const) {
     const theme = `graphite-${mode}`;
     hub.patch({ appearance: { palette: "graphite", mode } });
-    ui.openSettings("look");
+    ui.openSettings("general");
     await wait(800);
+    await shot(`settings-general-${theme}`);
+    ui.openSettings("look");
+    await wait(500);
     await shot(`settings-look-${theme}`);
     ui.closeSettings();
     await wait(400);
