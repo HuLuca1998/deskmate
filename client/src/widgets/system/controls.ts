@@ -37,7 +37,11 @@ function slider(id: string, icon: IconName, value: number): WidgetSpec {
     id: `system.${id}`,
     name: `widgets:${id}.name`,
     description: `widgets:${id}.description`,
-    sizes: [{ w: 4, h: 1 }],
+    sizes: [
+      { w: 2, h: 1 },
+      { w: 3, h: 1 },
+      { w: 4, h: 1 },
+    ],
     stub: true,
     view: (_size, { t }) => ({ shape: "slider", icon, label: t(`widgets:${id}.name`), value: state.get() }),
     subscribe: state.subscribe,

@@ -40,7 +40,7 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
     case "slider":
       return <SliderView view={view} size={size} act={act} />;
     case "launcher":
-      return <LauncherView view={view} act={act} />;
+      return <LauncherView view={view} size={size} act={act} />;
     case "meter":
       return <MeterView view={view} size={size} />;
     case "lyrics":
@@ -103,17 +103,18 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
   if (view.shape === "lyrics" && view.transparent) return <LyricsView view={view} size={item} />;
   // 插件的页面组件：卡片底和插件名由它自己画，不再套一层卡片
   if (view.shape === "page") return <PluginPageTile view={view} />;
-  const isPill = item.h === 1;
+  const isCircle = item.w === 1 && item.h === 1;
+  const isPill = item.h === 1 && !isCircle;
   const fullBleed = view.shape === "lyrics";
   if (view.shape !== "heading" && view.shape !== "figure") {
     return (
       <Card
-        data-short={isPill ? "" : undefined}
-        // Apple 控制中心式液态玻璃表面：单行满圆角胶囊，2 行及以上大圆角方圆卡，伪元素淡入悬停阴影（06-ui §3.1、08-motion §1）
+        data-short={item.h === 1 ? "" : undefined}
+        // Apple 控制中心式液态玻璃表面：1×1 正圆，单行满圆角胶囊，2 行及以上大圆角方圆卡，伪元素淡入悬停阴影（06-ui §3.1、08-motion §1）
         className={cn(
           "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-          isPill ? "rounded-(--tile-pill-radius)" : "rounded-tile",
-          fullBleed ? "overflow-hidden p-0" : isPill ? "px-2.5 py-0" : "p-2.5",
+          isCircle ? "rounded-full" : isPill ? "rounded-(--tile-pill-radius)" : "rounded-tile",
+          fullBleed ? "overflow-hidden p-0" : isCircle ? "p-1" : isPill ? "px-2.5 py-0" : "p-2.5",
         )}
       >
         <ControlBody view={view} size={item} act={act} />

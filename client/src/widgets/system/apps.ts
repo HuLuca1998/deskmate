@@ -15,7 +15,10 @@ export const APP_LAUNCHER: WidgetSpec = {
   id: "system.apps",
   name: "widgets:apps.name",
   description: "widgets:apps.description",
-  sizes: [{ w: 4, h: 1 }],
+  sizes: [
+    { w: 2, h: 2 },
+    { w: 4, h: 1 },
+  ],
   stub: true,
   view: (_size, { t }) => ({
     shape: "launcher",
@@ -32,6 +35,7 @@ export const BATTERY: WidgetSpec = {
   name: "widgets:battery.name",
   description: "widgets:battery.description",
   sizes: [
+    { w: 1, h: 1 },
     { w: 2, h: 1 },
     { w: 2, h: 2 },
   ],

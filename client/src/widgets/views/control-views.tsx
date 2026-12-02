@@ -147,7 +147,7 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
         aria-hidden
         className={cn(
           "pointer-events-none relative z-10 shrink-0 transition-colors duration-(--dur-1)",
-          singleRow ? "ml-3.5 size-4" : "ml-2.5 size-3.5",
+          singleRow ? (size.w <= 2 ? "ml-2.5 size-3.5" : "ml-3.5 size-4") : "ml-2.5 size-3.5",
           pct >= 14 ? "text-primary-foreground" : "text-muted-foreground",
         )}
         strokeWidth={2.2}
@@ -155,7 +155,8 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
       {singleRow ? (
         <span
           className={cn(
-            "pointer-events-none relative z-10 ml-auto mr-3.5 font-mono text-[11.5px] font-semibold tabular-nums transition-colors duration-(--dur-1)",
+            "pointer-events-none relative z-10 ml-auto font-mono font-semibold tabular-nums transition-colors duration-(--dur-1)",
+            size.w <= 2 ? "mr-2.5 text-[10.5px]" : "mr-3.5 text-[11.5px]",
             pct >= 84 ? "text-primary-foreground" : "text-muted-foreground",
           )}
         >
@@ -177,10 +178,15 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
   );
 }
 
-/** 一排入口：单行真胶囊内的同心正圆玻璃图标按钮，悬停微抬、按下轻压 */
-export function LauncherView({ view, act }: { view: Of<"launcher">; act: Act }) {
+/** 一排入口：单行真胶囊一字排开，2×2 切换为 Apple 控制中心四宫格正圆按钮 */
+export function LauncherView({ view, size, act }: { view: Of<"launcher">; size: CellSize; act: Act }) {
+  const grid = size.h >= 2;
   return (
-    <div className="flex h-full items-center justify-around gap-1">
+    <div
+      className={
+        grid ? "grid h-full grid-cols-2 place-items-center gap-1" : "flex h-full items-center justify-around gap-1"
+      }
+    >
       {view.items.map((item) => {
         const Icon = ICONS[item.icon];
         return (
@@ -201,7 +207,7 @@ export function LauncherView({ view, act }: { view: Of<"launcher">; act: Act }) 
   );
 }
 
-/** 读数（电池等）：按阈值自适应语义色（ok / warn / destructive），紧凑圆润胶囊进度条 */
+/** 读数（电池等）：按阈值自适应语义色（ok / warn / destructive），1×1 正圆 / 2×1 胶囊 / 2×2 大卡三档适配 */
 export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize }) {
   const Icon = ICONS[view.icon];
   const value = clamp01(view.value);
@@ -212,6 +218,18 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
       : value <= 0.35
         ? { text: "text-warn", bar: "bg-warn", tint: "bg-warn/15" }
         : { text: "text-ok", bar: "bg-ok", tint: "bg-ok/15" };
+
+  if (size.w === 1 && size.h === 1) {
+    return (
+      <div
+        className="flex h-full flex-col items-center justify-center gap-0.5"
+        title={`${view.label} · ${percent} · ${view.caption}`}
+      >
+        <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
+        <b className="font-mono text-[10px] leading-none font-semibold tabular-nums">{percent}</b>
+      </div>
+    );
+  }
 
   const bar = (
     <span className="h-1.5 shrink-0 overflow-hidden rounded-full bg-secondary shadow-[inset_0_0_0_1px_var(--border)]">
