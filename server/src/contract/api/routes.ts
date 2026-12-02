@@ -44,6 +44,8 @@ export const ROUTES = {
   permissionsRequire: route("POST", "/api/v1/permissions/requirePermission"),
   mediaGet: route("GET", "/api/v1/media/getNowPlaying"),
   mediaControl: route("POST", "/api/v1/media/controlMedia"),
+  discordGet: route("GET", "/api/v1/discord/getState"),
+  discordUpdate: route("PUT", "/api/v1/discord/updateSettings"),
   pluginsList: route("GET", "/api/v1/plugins/listPlugins"),
   pluginsInspect: route("POST", "/api/v1/plugins/inspectPlugin"),
   pluginsInstall: route("POST", "/api/v1/plugins/installPlugin"),

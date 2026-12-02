@@ -18,6 +18,8 @@ import { menuLabels } from "./i18n/app-menu.ts";
 import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
+import { DiscordIpc } from "./modules/discord/ipc.ts";
+import { DiscordService } from "./modules/discord/service.ts";
 import { DockService } from "./modules/dock/service.ts";
 import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
@@ -105,6 +107,7 @@ let pinned: ReturnType<typeof pinWindows> | undefined;
 let updater: Updater | undefined;
 let plugins: PluginService | undefined;
 let media: MediaService | undefined;
+let discord: DiscordService | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -116,6 +119,7 @@ const settingsFile = new JsonFile(dataDir, "settings-v2.json");
 const dockFile = new JsonFile(dataDir, "dock-v1.json");
 const placementsFile = new JsonFile(dataDir, "placements-v1.json");
 const pluginsFile = new JsonFile(dataDir, "plugins-v1.json");
+const discordFile = new JsonFile(dataDir, "discord-v1.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -128,8 +132,10 @@ function shutdown(): void {
   dockFile.flush();
   placementsFile.flush();
   pluginsFile.flush();
+  discordFile.flush();
   pluginState?.flush();
   plugins?.stopAll();
+  discord?.stop();
   media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
   for (const win of cards?.all() ?? []) win.destroy();
@@ -302,6 +308,14 @@ async function start(): Promise<void> {
     mediaBin ? mediaControlTool(mediaBin) : undefined,
   );
   media.start();
+  // Discord「正在收听」（adr-012）：自查不连本机 Discord，免得改主人的线上状态
+  discord = new DiscordService({
+    file: discordFile,
+    events,
+    media,
+    ipc: shotsDir ? undefined : new DiscordIpc(),
+  });
+  discord.start();
   handlePluginProtocol(plugins, pluginState, media, desktop);
   guardPluginPermissions();
   const router = mountAll({
@@ -321,6 +335,7 @@ async function start(): Promise<void> {
     permissions,
     update: updater,
     media,
+    discord,
     plugins,
     pluginState,
     desktop,

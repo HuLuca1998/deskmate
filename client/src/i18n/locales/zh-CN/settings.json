@@ -7,7 +7,8 @@
     "look": "外观",
     "about": "关于与更新",
     "island": "灵动岛",
-    "permissions": "权限"
+    "permissions": "权限",
+    "discord": "Discord"
   },
   "mode": {
     "name": "明暗",
@@ -109,6 +110,89 @@
       "title": "Deskmate 需要「{{name}}」权限",
       "how": "点右下角去授权：系统会问你一次，或者带你到系统设置里打开 Deskmate 的开关；回到这里就会生效。",
       "later": "以后再说"
+    }
+  },
+  "discord": {
+    "subtitle": "向 Discord 好友展示正在收听的歌曲",
+    "toggle": "开启 Discord 正在收听同步",
+    "status": {
+      "connected": "已连接",
+      "connecting": "正在连接…",
+      "disconnected": "未检测到 Discord 客户端",
+      "off": "已关闭"
+    },
+    "preview": {
+      "activity": "当前动态",
+      "listening": "正在收听 {{name}}",
+      "online": "在线 — 4",
+      "playingGame": "正在玩 Minecraft",
+      "sampleTitle": "晴天",
+      "sampleArtist": "周杰伦",
+      "sampleAlbum": "叶惠美",
+      "prefixArtist": "演唱：{{value}}",
+      "prefixAlbum": "专辑：{{value}}",
+      "hintImmediate": "预览 · 暂停后立即从 Discord 上清除",
+      "hint10s": "预览 · 暂停 10 秒后从 Discord 上清除",
+      "hint30s": "预览 · 暂停 30 秒后从 Discord 上清除",
+      "hintKeep": "预览 · 暂停时继续在 Discord 上显示"
+    },
+    "tabs": {
+      "content": "显示内容",
+      "appearance": "封面与进度",
+      "privacy": "隐私"
+    },
+    "groups": {
+      "song": "歌曲信息",
+      "statusText": "状态文字",
+      "cover": "封面与进度",
+      "privacy": "播放源与隐私",
+      "advanced": "高级"
+    },
+    "line1": "第一行",
+    "line2": "第二行",
+    "line3": "第三行",
+    "field": {
+      "title": "歌名",
+      "artist": "歌手",
+      "album": "专辑",
+      "none": "不显示",
+      "player": "播放器"
+    },
+    "addPrefix": {
+      "name": "为歌手和专辑添加前缀",
+      "note": "在歌手和专辑前加上简洁前缀，方便区分字段。"
+    },
+    "listeningName": {
+      "name": "「正在收听」后面显示",
+      "note": "决定个人资料卡片里「正在收听」后面展示的标题。"
+    },
+    "statusDisplay": {
+      "name": "用户名下方显示",
+      "note": "决定在线成员列表里用户名下方展示的简短状态。"
+    },
+    "showArtwork": {
+      "name": "显示专辑封面",
+      "note": "自动查找公开封面图随动态一起展示在 Discord 里。"
+    },
+    "showProgress": {
+      "name": "显示进度条",
+      "note": "在播放中同步已播和剩余时长进度条。"
+    },
+    "pauseBehavior": {
+      "name": "暂停后",
+      "immediate": "立即清除",
+      "10s": "10 秒后清除",
+      "30s": "30 秒后清除",
+      "keep": "保持显示"
+    },
+    "hideBrowsers": {
+      "name": "忽略浏览器媒体",
+      "note": "不把 Chrome、Safari、Arc、Edge、Firefox 里的网页音视频同步到 Discord。"
+    },
+    "clientId": {
+      "name": "自定义 Application ID",
+      "note": "留空即使用内置默认，开箱即用；如需在 Discord 显示自定义应用名，可填自己的 17～22 位纯数字 ID。",
+      "placeholder": "留空使用内置默认"
     }
   }
 }

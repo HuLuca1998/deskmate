@@ -2,6 +2,8 @@ import { mountApp } from "../modules/app/router.ts";
 import type { AppService } from "../modules/app/service.ts";
 import { mountDiag } from "../modules/diag/router.ts";
 import type { DiagService } from "../modules/diag/service.ts";
+import { mountDiscord } from "../modules/discord/router.ts";
+import type { DiscordService } from "../modules/discord/service.ts";
 import { mountDock } from "../modules/dock/router.ts";
 import type { DockService } from "../modules/dock/service.ts";
 import { mountDrag } from "../modules/drag/router.ts";
@@ -48,6 +50,7 @@ export interface Services {
   permissions: PermissionService;
   update: Updater;
   media: MediaService;
+  discord: DiscordService;
   plugins: PluginService;
   pluginState: PluginState;
   desktop: DesktopCards;
@@ -68,6 +71,7 @@ export function mountAll(services: Services): Router {
   mountPermissions(router, services.permissions);
   mountUpdate(router, services.update);
   mountMedia(router, services.media);
+  mountDiscord(router, services.discord);
   mountPlugins(
     router,
     services.plugins,

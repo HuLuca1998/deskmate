@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
@@ -103,6 +104,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "media.changed":
           applyMediaEvent(queryClient, event.payload);
           break;
+        case "discord.changed": {
+          const state = readDiscordState(event.payload);
+          if (state) queryClient.setQueryData(qk.discord, state);
+          break;
+        }
         case "stage.open":
         case "stage.close":
         case "stage.clear":

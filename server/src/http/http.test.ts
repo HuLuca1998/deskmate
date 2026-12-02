@@ -9,6 +9,7 @@ import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
+import { DiscordService } from "../modules/discord/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
@@ -132,6 +133,12 @@ const router = mountAll({
     quit: () => {},
   }),
   media: new MediaService(events, undefined),
+  discord: new DiscordService({
+    file: new JsonFile(undefined, "discord.json"),
+    events,
+    media: new MediaService(events, undefined),
+    ipc: undefined,
+  }),
   plugins: new PluginService({
     root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-")),
     records: new JsonFile(undefined, "pl.json"),

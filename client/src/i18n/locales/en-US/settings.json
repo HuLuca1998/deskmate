@@ -7,7 +7,8 @@
     "look": "Appearance",
     "about": "About & updates",
     "island": "Island",
-    "permissions": "Permissions"
+    "permissions": "Permissions",
+    "discord": "Discord"
   },
   "mode": {
     "name": "Mode",
@@ -109,6 +110,89 @@
       "title": "Deskmate needs {{name}} access",
       "how": "Use the button at the bottom right: macOS will ask you, or take you to System Settings to turn Deskmate on. It takes effect when you come back.",
       "later": "Not now"
+    }
+  },
+  "discord": {
+    "subtitle": "Share what you're listening to with Discord friends",
+    "toggle": "Enable Discord listening status",
+    "status": {
+      "connected": "Connected",
+      "connecting": "Connecting…",
+      "disconnected": "Discord desktop app not detected",
+      "off": "Off"
+    },
+    "preview": {
+      "activity": "Activity",
+      "listening": "Listening to {{name}}",
+      "online": "Online — 4",
+      "playingGame": "Playing Minecraft",
+      "sampleTitle": "Sunny Day",
+      "sampleArtist": "Jay Chou",
+      "sampleAlbum": "Yeh Hui-Mei",
+      "prefixArtist": "by {{value}}",
+      "prefixAlbum": "on {{value}}",
+      "hintImmediate": "Preview · Clears from Discord immediately when paused",
+      "hint10s": "Preview · Clears from Discord 10s after pausing",
+      "hint30s": "Preview · Clears from Discord 30s after pausing",
+      "hintKeep": "Preview · Stays visible on Discord while paused"
+    },
+    "tabs": {
+      "content": "Display",
+      "appearance": "Artwork & progress",
+      "privacy": "Privacy"
+    },
+    "groups": {
+      "song": "Track details",
+      "statusText": "Status text",
+      "cover": "Artwork & progress",
+      "privacy": "Sources & privacy",
+      "advanced": "Advanced"
+    },
+    "line1": "First line",
+    "line2": "Second line",
+    "line3": "Third line",
+    "field": {
+      "title": "Title",
+      "artist": "Artist",
+      "album": "Album",
+      "none": "Hidden",
+      "player": "Player"
+    },
+    "addPrefix": {
+      "name": "Add prefix to artist & album",
+      "note": "Adds a concise prefix before artist and album names."
+    },
+    "listeningName": {
+      "name": "Show after “Listening to”",
+      "note": "Chooses the title shown next to Listening to on your profile."
+    },
+    "statusDisplay": {
+      "name": "Show under username",
+      "note": "Chooses the compact status shown below your name in the member list."
+    },
+    "showArtwork": {
+      "name": "Show album artwork",
+      "note": "Looks up a public cover URL to display alongside your Discord status."
+    },
+    "showProgress": {
+      "name": "Show progress bar",
+      "note": "Syncs elapsed and remaining track time while playing."
+    },
+    "pauseBehavior": {
+      "name": "When paused",
+      "immediate": "Clear immediately",
+      "10s": "Clear after 10s",
+      "30s": "Clear after 30s",
+      "keep": "Keep showing"
+    },
+    "hideBrowsers": {
+      "name": "Ignore browser media",
+      "note": "Skips media playing in Chrome, Safari, Arc, Edge, or Firefox."
+    },
+    "clientId": {
+      "name": "Custom Application ID",
+      "note": "Leave blank to use the built-in default; enter a 17–22 digit Discord App ID to customize.",
+      "placeholder": "Leave blank for built-in default"
     }
   }
 }
