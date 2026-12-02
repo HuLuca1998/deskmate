@@ -38,24 +38,36 @@ const CSS = `
 .pet-eyes { opacity: 0; transition: opacity 0.18s ease; }
 .pet-eyes-open { opacity: 1; transform-origin: center; }
 .pet-look, .pet-face { transform-origin: center; }
-.pet-alert, .pet-sparkles, .pet-zzz { opacity: 0; transition: opacity 0.2s ease; }
+.pet-alert, .pet-sparkles, .pet-zzz, .pet-notes, .pet-curious { opacity: 0; transition: opacity 0.2s ease; }
 .pet-alert rect { fill: var(--pet-warn); }
 .pet-alert path { fill: none; stroke: var(--pet-ink); stroke-width: 1.5; stroke-linecap: round; }
 .pet-alert circle { fill: var(--pet-ink); }
 .pet-spark { fill: var(--pet-ok); transform-origin: center; }
 .pet-zzz .z { fill: var(--pet-body); font: 700 5px/1 -apple-system, sans-serif; opacity: 0; }
 .pet-zzz .z.b { font-size: 4px; }
-.pet-hop, .pet-squash { transform-origin: 50% 100%; }
+.pet-note { opacity: 0; transform-origin: center; }
+.pet-note path { fill: none; stroke: var(--pet-signal); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.pet-note circle { fill: var(--pet-signal); }
+.pet-curious .q { fill: var(--pet-warn); font: 800 8px/1 -apple-system, sans-serif; transform-origin: center; }
+.pet-perch-shadow { fill: var(--pet-ink); opacity: 0; transition: opacity 0.26s ease; }
+.pet-hop { transform-origin: 50% 100%; transition: translate 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.06); }
+.pet-squash { transform-origin: 50% 100%; }
 .pet-foot { fill: var(--pet-paw, var(--pet-shade-color)); }
 .pet-sole { fill: var(--pet-shade-color); }
-.pet-legs { opacity: 0; transition: opacity 0.18s ease; }
+.pet-legs { opacity: 0; transition: opacity 0.2s ease; }
 .pet-leg { transform-origin: 50% 0; }
 .pet-skin { transform-origin: 50% 100%; transition: rotate 0.2s ease; }
 .pet-face { transition: rotate 0.2s ease; }
 .pet-arm { transform-origin: 50% 20%; transform: rotate(6deg); }
 .pet-arm.r { scale: -1 1; }
 .pet-antenna { transform-origin: 50% 100%; transition: rotate 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.pet-mover { position: absolute; bottom: calc(var(--pet-size, 22px) * -0.175); left: 0; line-height: 0; will-change: transform; }
+.pet-mover { position: absolute; bottom: calc(var(--pet-size, 22px) * -0.2); left: 0; line-height: 0; will-change: transform; }
+.pet[data-tempo="slow"] { --pet-beat: 1.35s; --pet-leg-dur: 1.5s; }
+.pet[data-tempo="normal"] { --pet-beat: 0.92s; --pet-leg-dur: 0.96s; }
+.pet[data-tempo="fast"] { --pet-beat: 0.62s; --pet-leg-dur: 0.64s; }
+.pet[data-mood="ok"] { --pet-signal: var(--pet-ok); }
+.pet[data-mood="warn"] { --pet-signal: var(--pet-warn); }
+.pet[data-mood="danger"] { --pet-signal: var(--pet-danger); }
 .pet.face-left .pet-look { translate: -1px 0; }
 .pet.face-right .pet-look { translate: 1px 0; }
 
@@ -77,7 +89,14 @@ const CSS = `
 @keyframes pet-droop { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
 @keyframes pet-step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
 @keyframes pet-stride { 0%, 100% { transform: scale(1, 1); } 25% { transform: scale(1.04, 0.95); } 75% { transform: scale(0.97, 1.03); } }
-@keyframes pet-dangle { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-12deg); } }
+@keyframes pet-dangle { 0%, 100% { transform: rotate(17deg); } 50% { transform: rotate(-15deg); } }
+@keyframes pet-kick { 0%, 100% { transform: rotate(8deg); } 35% { transform: rotate(-28deg); } 70% { transform: rotate(24deg); } }
+@keyframes pet-vibe-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-1.5px) rotate(3deg); } }
+@keyframes pet-vibe-squash { 0%, 100% { transform: scale(1.03, 0.96); } 50% { transform: scale(0.98, 1.03); } }
+@keyframes pet-note-float { 0% { opacity: 0; transform: translate(0, 2px) scale(0.55) rotate(-8deg); } 25% { opacity: 0.95; } 75% { opacity: 0.8; } 100% { opacity: 0; transform: translate(1.8px, -7px) scale(1.05) rotate(10deg); } }
+@keyframes pet-curious-tilt { 0%, 100% { transform: rotate(0); } 22%, 74% { transform: rotate(11deg); } }
+@keyframes pet-curious-pop { 0%, 100% { opacity: 0; transform: translateY(2px) scale(0.6); } 20%, 76% { opacity: 1; transform: translateY(-1px) scale(1.05); } }
+@keyframes pet-notify-hop { 0%, 100% { transform: translateY(0); } 22% { transform: translateY(-3.8px); } 44% { transform: translateY(0); } 66% { transform: translateY(-2.4px); } 86% { transform: translateY(0); } }
 @keyframes pet-poke { 0%, 100% { transform: scale(1, 1); } 25% { transform: scale(1.14, 0.82); } 55% { transform: scale(0.92, 1.1); } 80% { transform: scale(1.03, 0.97); } }
 @keyframes pet-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 @keyframes pet-wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
@@ -101,6 +120,17 @@ const CSS = `
 .pet[data-state="idle"] .pet-look { animation: pet-glance 9s ease-in-out infinite 1.2s; }
 .pet[data-state="idle"] .pet-antenna { animation: pet-sway 3.6s ease-in-out infinite; }
 .pet[data-state="idle"] .pet-arm { animation: pet-arm-rest 3.6s ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-hop { animation: pet-vibe-bob var(--pet-beat, 0.92s) ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-squash { animation: pet-vibe-squash var(--pet-beat, 0.92s) ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-antenna { animation: pet-sway var(--pet-beat, 0.92s) ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-halo { animation: pet-pulse calc(var(--pet-beat, 0.92s) * 2) ease-out infinite; }
+.pet[data-state="vibing"] .pet-eyes-open { animation: pet-blink 5.2s ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-cheek { opacity: 0.72; }
+.pet[data-state="vibing"] .pet-notes { opacity: 1; }
+.pet[data-state="vibing"] .pet-note.a { animation: pet-note-float calc(var(--pet-beat, 0.92s) * 2.4) ease-out infinite; }
+.pet[data-state="vibing"] .pet-note.b { animation: pet-note-float calc(var(--pet-beat, 0.92s) * 2.4) ease-out infinite calc(var(--pet-beat, 0.92s) * -1.2); }
+.pet[data-state="vibing"] .pet-arm.l { animation: pet-swing var(--pet-beat, 0.92s) ease-in-out infinite; }
+.pet[data-state="vibing"] .pet-arm.r { animation: pet-swing var(--pet-beat, 0.92s) ease-in-out infinite calc(var(--pet-beat, 0.92s) * -0.5); }
 .pet[data-state="working"] .pet-look { animation: pet-read 1.1s ease-in-out infinite; }
 .pet[data-state="working"] .pet-hop { animation: pet-bob 0.55s ease-in-out infinite; }
 .pet[data-state="working"] .pet-halo { animation: pet-pulse 1.2s ease-out infinite; }
@@ -154,14 +184,19 @@ const CSS = `
 .pet.walking .pet-arm.r { animation: pet-swing 0.32s ease-in-out infinite -0.16s; }
 .pet.walking.hurry .pet-hop, .pet.walking.hurry .pet-squash, .pet.walking.hurry .pet-arm { animation-duration: 0.2s; }
 .pet.perching .pet-legs { opacity: 1; }
-.pet.perching .pet-hop { translate: 0 1.2px; }
-.pet.perching .pet-leg.l { animation: pet-dangle 1.5s ease-in-out infinite; }
-.pet.perching .pet-leg.r { animation: pet-dangle 1.5s ease-in-out infinite -0.75s; }
-.pet.perching .pet-arm { animation: none; transform: rotate(74deg); }
-.pet.perching[data-state="sleeping"] .pet-leg { animation: none; transform: rotate(4deg); }
+.pet.perching .pet-perch-shadow { opacity: 0.4; }
+.pet.perching .pet-hop { translate: 0 3.8px; }
+.pet.perching .pet-leg.l { animation: pet-dangle var(--pet-leg-dur, 1.35s) ease-in-out infinite; }
+.pet.perching .pet-leg.r { animation: pet-dangle var(--pet-leg-dur, 1.35s) ease-in-out infinite calc(var(--pet-leg-dur, 1.35s) * -0.5); }
+.pet.perching.is-kick .pet-leg.l { animation: pet-kick 0.46s ease-in-out 2; }
+.pet.perching.is-kick .pet-leg.r { animation: pet-kick 0.46s ease-in-out 2 -0.23s; }
+.pet.perching .pet-arm { animation: none; transform: rotate(68deg); }
+.pet.perching[data-state="vibing"] .pet-arm.l { animation: pet-swing var(--pet-beat, 0.92s) ease-in-out infinite; }
+.pet.perching[data-state="vibing"] .pet-arm.r { animation: pet-swing var(--pet-beat, 0.92s) ease-in-out infinite calc(var(--pet-beat, 0.92s) * -0.5); }
+.pet.perching[data-state="sleeping"] .pet-leg { animation: none; transform: rotate(5deg); }
 .pet.perching[data-state="done"] .pet-leg.l, .pet.perching[data-state="done"] .pet-leg.r { animation-duration: 0.5s; }
 .pet.perching[data-state="done"] .pet-arm { animation: pet-cheer-arms 0.4s ease-in-out infinite; }
-.pet.sitting .pet-hop { translate: 0 0.6px; }
+.pet.sitting .pet-hop { translate: 0 1px; }
 .pet.sitting .pet-skin { scale: 1.05 0.94; }
 .pet.poke .pet-squash { animation: pet-poke 0.48s cubic-bezier(0.2, 0.9, 0.25, 1.06); }
 .pet.poke .pet-arm { animation: pet-jolt 0.48s ease-out; }
@@ -176,6 +211,21 @@ const CSS = `
 .pet.act-hop .pet-hop { animation: pet-hop-once 0.62s ease-in-out; }
 .pet.act-hop .pet-arm { animation: pet-jolt 0.62s ease-out; }
 .pet.act-look .pet-face { animation: pet-look-around 1.8s ease-in-out; }
+.pet.act-notify .pet-hop { animation: pet-notify-hop 1.1s ease-in-out 2; }
+.pet.act-notify .pet-halo { animation: pet-pulse 0.9s ease-out 2; }
+.pet.act-notify .pet-arm.r { animation: pet-wave 0.48s ease-in-out 3; }
+.pet.act-celebrate .pet-eyes-open { opacity: 0; }
+.pet.act-celebrate .pet-eyes-happy { opacity: 1; }
+.pet.act-celebrate .pet-hop { animation: pet-cheer 1.6s ease-in-out; }
+.pet.act-celebrate .pet-sparkles { opacity: 1; }
+.pet.act-celebrate .pet-spark.a { animation: pet-twinkle 1.4s ease-in-out; }
+.pet.act-celebrate .pet-spark.b { animation: pet-twinkle 1.4s ease-in-out 0.35s; }
+.pet.act-celebrate .pet-arm { animation: pet-cheer-arms 0.38s ease-in-out 4; }
+.pet.act-curious .pet-skin, .pet.act-curious .pet-face { animation: pet-curious-tilt 1.7s ease-in-out; }
+.pet.act-curious .pet-curious { opacity: 1; }
+.pet.act-curious .pet-curious .q { animation: pet-curious-pop 1.7s ease-in-out; }
+.pet.act-error .pet-hop { animation: pet-shake 1.4s ease-in-out; }
+.pet.act-error .pet-bulb { animation: pet-blinker 0.45s ease-in-out 3; }
 .pet.tiny .pet-cheek, .pet.tiny .pet-mouth, .pet.tiny .pet-glint, .pet.tiny .pet-shade, .pet.tiny .pet-whisker, .pet.tiny .pet-tuft, .pet.tiny .pet-ear-inner { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .pet-mover, .pet *, .pet.poke .pet-squash { animation: none !important; transition: none !important; }

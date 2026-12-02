@@ -9,7 +9,7 @@ import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.
 import { PanelTab, RightActions } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
-import { MenuPanel } from "./menu-panel.tsx";
+import { MenuPanel, openPanel } from "./menu-panel.tsx";
 import { getPluginPanels, MENU_PANEL, PANEL_IDS, panelMeta, subscribePluginPanels } from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
 import { useShell } from "./shell-context.ts";
@@ -66,6 +66,8 @@ interface DockShellProps {
 export interface DockControls {
   /** 把所有面板摆回刚装好时的样子 */
   reset(): void;
+  /** 打开或切到指定面板（供宠物决策/通知点击跳转） */
+  open(id: string): void;
 }
 
 /**
@@ -226,6 +228,10 @@ export function DockShell(props: DockShellProps) {
         defaultDock(api);
         settle(api);
         fresh.current();
+      },
+      open: (id) => {
+        const api = apiRef.current;
+        if (api) openPanel(api, id);
       },
     };
   }, [controls, settle]);

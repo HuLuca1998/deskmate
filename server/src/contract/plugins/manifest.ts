@@ -90,11 +90,20 @@ export interface DesktopEntry {
   expanded?: DesktopExpanded;
 }
 
+export interface PetEventEntry {
+  id: string;
+  label: string;
+  description?: string;
+  default: boolean;
+}
+
 export interface PluginPermissions {
   /** 能连的地址（CSP connect-src，也是 ctx.http 的地址表） */
   hosts: string[];
   /** 读正在播放、控制播放（adr-010 §3） */
   media: boolean;
+  /** 联动灵动岛宠物（adr-013 §2） */
+  pet: boolean;
 }
 
 export interface PluginManifest {
@@ -112,6 +121,7 @@ export interface PluginManifest {
   menu: MenuEntry[];
   widgets: WidgetEntry[];
   desktop: DesktopEntry[];
+  petEvents: PetEventEntry[];
   settings: { fields: SettingsField[]; page?: string };
 }
 
@@ -246,11 +256,29 @@ function readDesktop(r: Record<string, unknown>): DesktopEntry | undefined {
   };
 }
 
+function readPetEvent(r: Record<string, unknown>): PetEventEntry | undefined {
+  const label = readLabel(r.label, 24);
+  if (!label) return undefined;
+  let description: string | undefined;
+  if (r.description !== undefined) {
+    description = readLabel(r.description, 120);
+    if (!description) return undefined;
+  }
+  if (r.default !== undefined && typeof r.default !== "boolean")
+    return undefined;
+  return {
+    id: r.id as string,
+    label,
+    ...(description ? { description } : {}),
+    default: r.default !== false,
+  };
+}
+
 function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
   const r = raw === undefined ? {} : record(raw);
   if (!r) {
     errors.push("permissions");
-    return { hosts: [], media: false };
+    return { hosts: [], media: false, pet: false };
   }
   const hosts: string[] = [];
   if (r.hosts !== undefined) {
@@ -265,7 +293,13 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
   }
   if (r.media !== undefined && typeof r.media !== "boolean")
     errors.push("permissions.media");
-  return { hosts: [...new Set(hosts)], media: r.media === true };
+  if (r.pet !== undefined && typeof r.pet !== "boolean")
+    errors.push("permissions.pet");
+  return {
+    hosts: [...new Set(hosts)],
+    media: r.media === true,
+    pet: r.pet === true,
+  };
 }
 
 function readSettings(
@@ -352,6 +386,12 @@ export function readManifest(raw: unknown): ManifestResult {
     errors,
     readDesktop,
   );
+  const petEvents = readList(
+    c.petEvents,
+    "contributes.petEvents",
+    errors,
+    readPetEvent,
+  );
   const settings = readSettings(c.settings, errors);
   if (
     errors.length > 0 ||
@@ -378,6 +418,7 @@ export function readManifest(raw: unknown): ManifestResult {
       menu,
       widgets,
       desktop,
+      petEvents,
       settings,
     },
   };

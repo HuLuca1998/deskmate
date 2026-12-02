@@ -1,5 +1,6 @@
 import { BrowserWindow, protocol, session } from "electron";
 import type { MediaService } from "../modules/media/service.ts";
+import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
@@ -34,6 +35,7 @@ export function handlePluginProtocol(
   state: PluginState,
   media?: MediaService,
   desktop?: DesktopCards,
+  pet?: PetService,
 ): void {
   protocol.handle(PLUGIN_SCHEME, async (req) => {
     const url = new URL(req.url);
@@ -46,6 +48,7 @@ export function handlePluginProtocol(
         state,
         ...(media ? { media } : {}),
         ...(desktop ? { desktop } : {}),
+        ...(pet ? { pet } : {}),
       });
     return servePluginFile(url, active.manifest, active.dir);
   });

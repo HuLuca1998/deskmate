@@ -45,7 +45,12 @@ export interface StagedPlugin {
   ref?: string;
   commit: string;
   /** 是更新已经装着的插件时，比原来多要了哪些权限（要再问主人一次） */
-  upgrade?: { from: string; addedHosts: string[]; addedMedia: boolean };
+  upgrade?: {
+    from: string;
+    addedHosts: string[];
+    addedMedia: boolean;
+    addedPet?: boolean;
+  };
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -67,10 +72,11 @@ export function placeholderManifest(id: string): PluginManifest {
     version: "0.0.0",
     engine: "*",
     ui: "",
-    permissions: { hosts: [], media: false },
+    permissions: { hosts: [], media: false, pet: false },
     menu: [],
     widgets: [],
     desktop: [],
+    petEvents: [],
     settings: { fields: [] },
   };
 }
@@ -146,7 +152,12 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
       ? u.addedHosts.filter((h) => typeof h === "string")
       : undefined;
     if (!from || !hosts || typeof u.addedMedia !== "boolean") return undefined;
-    upgrade = { from, addedHosts: hosts, addedMedia: u.addedMedia };
+    upgrade = {
+      from,
+      addedHosts: hosts,
+      addedMedia: u.addedMedia,
+      ...(typeof u.addedPet === "boolean" ? { addedPet: u.addedPet } : {}),
+    };
   }
   return {
     token,

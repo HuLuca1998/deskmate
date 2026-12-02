@@ -102,7 +102,11 @@ test("清单：只有必填项也能装，四个挂载处都可以没有", () =>
   const r = readManifest(bare);
   assert.ok(r.ok);
   assert.deepEqual(r.manifest.menu, []);
-  assert.deepEqual(r.manifest.permissions, { hosts: [], media: false });
+  assert.deepEqual(r.manifest.permissions, {
+    hosts: [],
+    media: false,
+    pet: false,
+  });
 });
 
 test("清单：id 不合格、占了保留前缀的不收", () => {

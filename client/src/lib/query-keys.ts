@@ -9,6 +9,8 @@ export const qk = {
   update: ["update", "state"] as const,
   pins: ["pins"] as const,
   island: ["island", "layout"] as const,
+  pet: ["pet", "state"] as const,
+  petLinkage: (id: string) => ["pet", "linkage", id] as const,
   editing: ["ui", "editing"] as const,
   permissions: ["permissions"] as const,
   placements: (place: string) => ["placements", place] as const,

@@ -14,6 +14,8 @@ import { mountMedia } from "../modules/media/router.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import { mountPermissions } from "../modules/permissions/router.ts";
 import type { PermissionService } from "../modules/permissions/service.ts";
+import { mountPet } from "../modules/pet/router.ts";
+import type { PetService } from "../modules/pet/service.ts";
 import { mountPins } from "../modules/pins/router.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { mountPlacements } from "../modules/placements/router.ts";
@@ -45,6 +47,7 @@ export interface Services {
   pins: PinService;
   placements: PlacementService;
   island: IslandService;
+  pet: PetService;
   motion: ClientMotion;
   drag: DragService;
   permissions: PermissionService;
@@ -66,6 +69,7 @@ export function mountAll(services: Services): Router {
   mountPins(router, services.pins);
   mountPlacements(router, services.placements);
   mountIsland(router, services.island);
+  mountPet(router, services.pet);
   mountStage(router, services.motion);
   mountDrag(router, services.drag);
   mountPermissions(router, services.permissions);

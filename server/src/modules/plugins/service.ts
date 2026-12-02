@@ -115,6 +115,11 @@ export class PluginService {
     };
   }
 
+  /** 任意已装插件的清单（含停用中的，供设置页读宠物联动开关） */
+  manifestOf(id: string): PluginManifest | undefined {
+    return this.loaded.get(id)?.manifest;
+  }
+
   /** 正在用的插件的清单：协议那边按它发文件、拼 CSP；没装、关着、坏的回 undefined */
   active(id: string): { manifest: PluginManifest; dir: string } | undefined {
     const p = this.loaded.get(id);
@@ -181,6 +186,8 @@ export class PluginService {
           ),
           addedMedia:
             manifest.permissions.media && !existing.manifest.permissions.media,
+          addedPet:
+            manifest.permissions.pet && !existing.manifest.permissions.pet,
         }
       : undefined;
     return {

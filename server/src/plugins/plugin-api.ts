@@ -2,9 +2,11 @@ import { randomBytes } from "node:crypto";
 import { fail, ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS, httpStatus } from "../contract/api/errors.ts";
 import { type MediaState, readMediaAction } from "../contract/media.ts";
+import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import type { MediaService } from "../modules/media/service.ts";
+import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
@@ -32,6 +34,8 @@ export interface PluginApiDeps {
   state: PluginState;
   /** 正在播放；插件要在清单里声明 media 才拿得到（adr-010 §3） */
   media?: MediaService;
+  /** 灵动岛宠物联动；插件要在清单里声明 pet 才能调（adr-013） */
+  pet?: PetService;
   /** 插件开关自己的桌面卡片（比如歌词菜单页上的「桌面歌词」按钮） */
   desktop?: DesktopCards;
   /** 测试里换成假的 */
@@ -379,6 +383,28 @@ export async function handlePluginApi(
         const action = readMediaAction(body);
         if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
         return reply(ok(await mediaOf(m, deps).control(action), traceId), 200);
+      }
+      case "petSetActivity": {
+        if (!m.permissions.pet)
+          throw new ApiError(ERRORS.pluginPermission, { name: "pet" });
+        if (!deps.pet) return reply(ok(null, traceId), 200);
+        if (r.activity === null) {
+          deps.pet.setActivity(id, m, null);
+          return reply(ok(null, traceId), 200);
+        }
+        const input = readPetActivityInput(r.activity);
+        if (!input) throw new ApiError(ERRORS.invalid, { field: "activity" });
+        deps.pet.setActivity(id, m, input);
+        return reply(ok(null, traceId), 200);
+      }
+      case "petReact": {
+        if (!m.permissions.pet)
+          throw new ApiError(ERRORS.pluginPermission, { name: "pet" });
+        if (!deps.pet) return reply(ok(null, traceId), 200);
+        const input = readPetReactionInput(body);
+        if (!input) throw new ApiError(ERRORS.invalid, { field: "reaction" });
+        deps.pet.react(id, m, input);
+        return reply(ok(null, traceId), 200);
       }
       case "fetch":
         return reply(

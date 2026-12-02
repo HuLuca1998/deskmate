@@ -26,6 +26,7 @@ import { IslandService } from "./modules/island/service.ts";
 import { MediaService } from "./modules/media/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
 import { macPermissions } from "./modules/permissions/system.ts";
+import { PetService } from "./modules/pet/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { DesktopCards } from "./modules/plugins/desktop.ts";
@@ -108,6 +109,7 @@ let updater: Updater | undefined;
 let plugins: PluginService | undefined;
 let media: MediaService | undefined;
 let discord: DiscordService | undefined;
+let pet: PetService | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -120,6 +122,7 @@ const dockFile = new JsonFile(dataDir, "dock-v1.json");
 const placementsFile = new JsonFile(dataDir, "placements-v1.json");
 const pluginsFile = new JsonFile(dataDir, "plugins-v1.json");
 const discordFile = new JsonFile(dataDir, "discord-v1.json");
+const petLinkagesFile = new JsonFile(dataDir, "pet-linkages-v1.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -133,8 +136,10 @@ function shutdown(): void {
   placementsFile.flush();
   pluginsFile.flush();
   discordFile.flush();
+  petLinkagesFile.flush();
   pluginState?.flush();
   plugins?.stopAll();
+  pet?.stop();
   discord?.stop();
   media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
@@ -170,6 +175,7 @@ async function start(): Promise<void> {
     applyColorMode(next);
     syncBackgrounds();
     syncIsland();
+    pet?.syncGlobalEnabled();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
   // 打包版的 Dock 图标在 .app 的 Info.plist 里（打包脚本换掉了 Electron 的）；开发态跑的是 Electron.app，这里换上
@@ -286,8 +292,12 @@ async function start(): Promise<void> {
       stopped: (id) => {
         closePluginStreams(id);
         desktop.closePlugin(id);
+        pet?.clearPlugin(id);
       },
-      removed: (id) => void clearPluginStorage(id),
+      removed: (id) => {
+        pet?.forgetPlugin(id);
+        void clearPluginStorage(id);
+      },
     },
     log: (line) => console.error(line),
   });
@@ -316,7 +326,26 @@ async function start(): Promise<void> {
     ipc: shotsDir ? undefined : new DiscordIpc(),
   });
   discord.start();
-  handlePluginProtocol(plugins, pluginState, media, desktop);
+  // 灵动岛宠物联动（adr-013）：按插件开关闸门 + 多插件优先级仲裁
+  pet = new PetService({
+    file: petLinkagesFile,
+    events,
+    petEnabled: () => settings.get().island.pet,
+    manifestOf: (id) => plugins?.manifestOf(id),
+    activeManifestOf: (id) => plugins?.active(id)?.manifest,
+    onAction: (pluginId, manifest, action) => {
+      if (action.type === "openDesktop") {
+        desktop.show(pluginId, action.target, manifest, true);
+      } else {
+        showClient();
+        events.publish("ui.openPluginPanel", {
+          plugin: pluginId,
+          menu: action.target,
+        });
+      }
+    },
+  });
+  handlePluginProtocol(plugins, pluginState, media, desktop, pet);
   guardPluginPermissions();
   const router = mountAll({
     app: new AppService(() => ({
@@ -330,6 +359,7 @@ async function start(): Promise<void> {
     pins,
     placements,
     island,
+    pet,
     motion,
     drag,
     permissions,

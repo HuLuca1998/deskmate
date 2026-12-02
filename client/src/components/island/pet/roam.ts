@@ -1,10 +1,12 @@
+import type { PetPosture, PetPresentation } from "../../../../../server/src/contract/pet.ts";
 import type { PetSkinId } from "../../../../../server/src/contract/settings.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { PET_STATES, type PetState, petWrap } from "./markup.ts";
 
 /**
- * 宠物在灵动岛上的漫游引擎（迁自 tmp/design/pet/roam.js，product.md 第 55、76 条）：
- * 避开 MacBook 摄像头刘海、在两翼走动、钻过摄像头、摄像头边探头、坐岛下沿垂腿晃、闲置 90s 小睡省电。
+ * 宠物在灵动岛上的漫游与插件联动引擎（product.md 第 55、76、79 条，docs/adr-013）：
+ * 避开 MacBook 摄像头刘海、两翼走动、钻过摄像头、探头、跨坐岛下沿双脚悬空轻摆/踢腿、闲置小睡；
+ * 同时接管插件推来的持续活动态（听歌悬空、查词忙碌、等待决策等）与瞬时反应。
  * 全程只动 transform（Web Animations 合成层）与 opacity。
  */
 
@@ -17,6 +19,7 @@ export interface PetBounds {
 export interface PetRoam {
   setBounds(bounds: PetBounds): void;
   setState(next: PetState): void;
+  applyPresentation(pres: PetPresentation): void;
   readonly state: PetState;
   poke(): void;
   notice(on: boolean): void;
@@ -47,10 +50,15 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
   let walk: Animation | undefined;
   let timer = 0;
   let fidgetTimer = 0;
+  let kickTimer = 0;
+  let reactTimer = 0;
   let alive = true;
   let idleSince = performance.now();
   let corner = 14;
   let expanded = false;
+  let externalActive = false;
+  let posture: PetPosture = "roam";
+  let lastReactionSeq = 0;
 
   const minX = () => Math.max(size * 0.25, expanded ? 38 : size * 0.25);
   const maxX = () => Math.max(minX(), width - size - (expanded ? 38 : size * 0.25));
@@ -86,7 +94,8 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
   }
 
   function standUp(): void {
-    pet.classList.remove("perching", "sitting");
+    window.clearTimeout(kickTimer);
+    pet.classList.remove("perching", "sitting", "is-kick");
   }
 
   function spotIn(index: number): number {
@@ -171,16 +180,26 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
     later(rand(2200, 4600), stroll);
   }
 
-  function perch(index: number): void {
-    if (expanded) {
+  function perch(index: number, stay = false): void {
+    if (expanded && !stay) {
       pause();
       return;
     }
-    walkTo(perchSpot(index), 1.2, () => {
-      if (state !== "idle" || expanded) return;
+    walkTo(perchSpot(index), 1.25, () => {
+      if (!stay && (state !== "idle" || expanded)) return;
       face(chance(0.5) ? 1 : -1);
       pet.classList.add("perching");
-      later(rand(7000, 15000), () => {
+      window.clearTimeout(kickTimer);
+      kickTimer = window.setTimeout(
+        () => {
+          if (!alive || !pet.classList.contains("perching")) return;
+          pet.classList.add("is-kick");
+          kickTimer = window.setTimeout(() => pet.classList.remove("is-kick"), 960);
+        },
+        rand(1600, 3400),
+      );
+      if (stay) return;
+      later(rand(8000, 15_000), () => {
         standUp();
         later(400, stroll);
       });
@@ -224,7 +243,7 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
       peek(here);
       return;
     }
-    if (roll > 0.72) {
+    if (roll > 0.46) {
       perch(here);
       return;
     }
@@ -236,19 +255,27 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
     walkTo(spotIn(Math.max(0, wingOf(x))), 2.6, () => later(rand(400, 1100), busy));
   }
 
-  function enter(next: PetState): void {
+  function enter(next: PetState, wantPosture: PetPosture = next === "vibing" ? "perch" : "roam"): void {
     window.clearTimeout(timer);
     standUp();
     pet.dataset.state = next;
+    posture = wantPosture;
     if (next !== "idle") idleSince = performance.now();
     if (reducedMotion()) {
       stopWalk();
-      place(spotIn(0));
+      place(wantPosture === "perch" ? perchSpot(0) : spotIn(0));
+      if (wantPosture === "perch") pet.classList.add("perching");
+      return;
+    }
+    if (wantPosture === "perch" && next !== "idle") {
+      perch(Math.max(0, wingOf(x)), true);
       return;
     }
     if (next === "idle") {
       idleSince = performance.now();
       later(rand(300, 900), stroll);
+    } else if (next === "vibing") {
+      perch(Math.max(0, wingOf(x)), true);
     } else if (next === "working") {
       busy();
     } else if (next === "waiting") {
@@ -265,6 +292,23 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
     }
   }
 
+  function playReaction(kind: string, mood: string, durationMs: number): void {
+    const cls = `act-${kind}`;
+    window.clearTimeout(reactTimer);
+    pet.classList.remove("act-notify", "act-celebrate", "act-hop", "act-wave", "act-curious", "act-error");
+    if (reducedMotion()) return;
+    void pet.offsetWidth;
+    pet.dataset.mood = mood;
+    pet.classList.add(cls);
+    reactTimer = window.setTimeout(
+      () => {
+        pet.classList.remove(cls);
+        delete pet.dataset.mood;
+      },
+      Math.min(Math.max(durationMs, 900), 2600),
+    );
+  }
+
   const api: PetRoam = {
     setBounds(bounds) {
       width = bounds.width;
@@ -272,13 +316,35 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
       camera = bounds.camera && bounds.camera.width > 0 ? bounds.camera : null;
       if (x > maxX() || x < minX() || hidden(x)) {
         stopWalk();
-        place(spotIn(0));
+        place(posture === "perch" ? perchSpot(0) : spotIn(0));
       }
     },
     setState(next) {
       if (!PET_STATES.includes(next) || next === state) return;
       state = next;
       enter(next);
+    },
+    applyPresentation(pres) {
+      const act = pres.activity;
+      if (act) {
+        const changed = !externalActive || state !== act.state || posture !== act.posture;
+        externalActive = true;
+        pet.dataset.tempo = act.tempo;
+        if (changed) {
+          state = act.state;
+          enter(act.state, act.posture);
+        }
+      } else if (externalActive) {
+        externalActive = false;
+        delete pet.dataset.tempo;
+        state = "idle";
+        enter("idle", "roam");
+      }
+      const rx = pres.reaction;
+      if (rx && rx.seq > lastReactionSeq) {
+        lastReactionSeq = rx.seq;
+        playReaction(rx.kind, rx.mood, rx.durationMs);
+      }
     },
     get state() {
       return state;
@@ -291,7 +357,7 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
       if (pet.dataset.state === "sleeping" && state === "idle") enter("idle");
     },
     notice(on) {
-      pet.classList.toggle("noticed", on);
+      pet.classList.toggle("noticed", on && !externalActive);
       if (on && state === "idle") {
         stopWalk();
         window.clearTimeout(timer);
@@ -301,7 +367,8 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
     },
     setExpanded(on) {
       expanded = on;
-      if (on && pet.classList.contains("perching")) {
+      // 悬空听歌/陪伴态（posture === "perch"）展开灵动岛时继续稳坐顶栏底边晃腿，不打断松弛感
+      if (on && pet.classList.contains("perching") && posture !== "perch") {
         standUp();
         if (pet.dataset.state === "sleeping") pet.classList.add("sitting");
       }
@@ -310,6 +377,8 @@ export function createPetRoam(stage: HTMLElement, options: { size: number; skin:
       alive = false;
       window.clearTimeout(timer);
       window.clearTimeout(fidgetTimer);
+      window.clearTimeout(kickTimer);
+      window.clearTimeout(reactTimer);
       walk?.cancel();
       mover.remove();
     },

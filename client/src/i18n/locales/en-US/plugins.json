@@ -22,6 +22,9 @@
     "media": "Now playing",
     "mediaYes": "Reads what is playing and controls playback",
     "mediaNo": "No",
+    "pet": "Island pet",
+    "petYes": "Can drive Dynamic Island pet actions and bubbles",
+    "petNo": "No",
     "added": "new",
     "adds": "Adds",
     "menu": "menu items: {{count}}",
@@ -63,8 +66,16 @@
   },
   "groups": {
     "settings": "Plugin settings",
+    "pet": "Dynamic Island Pet",
     "desktop": "Desktop cards",
     "page": "More settings"
+  },
+  "pet": {
+    "title": "Dynamic Island Pet Linkage",
+    "note": "Allow “{{name}}” to drive pet perching, reactions, notifications, or decision bubbles on the Dynamic Island.",
+    "toggle": "Toggle Dynamic Island pet linkage for “{{name}}”",
+    "globalOff": "Dynamic Island pet is currently turned off in Settings → Dynamic Island.",
+    "eventToggle": "Toggle pet linkage “{{label}}”"
   },
   "noSettings": {
     "name": "No extra settings",

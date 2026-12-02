@@ -15,6 +15,7 @@ import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { MediaService } from "../modules/media/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
+import { PetService } from "../modules/pet/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
 import { DesktopCards } from "../modules/plugins/desktop.ts";
@@ -95,6 +96,13 @@ const router = mountAll({
   pins,
   placements: new PlacementService(new JsonFile(undefined, "p.json"), events),
   island,
+  pet: new PetService({
+    file: new JsonFile(undefined, "pet.json"),
+    events,
+    petEnabled: () => true,
+    manifestOf: () => undefined,
+    activeManifestOf: () => undefined,
+  }),
   drag: new DragService(events, {
     layer: { show: () => {}, hide: () => {} },
     islandPanel: () => undefined,

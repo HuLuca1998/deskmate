@@ -6,7 +6,7 @@ import { PET_SKIN_MAP, type PetSkin } from "./skins.ts";
  * 所有动画只动 transform / opacity，换眼睛靠几组眼睛互相淡入淡出。
  */
 
-export const PET_STATES = ["idle", "working", "waiting", "done", "sleeping", "error"] as const;
+export const PET_STATES = ["idle", "vibing", "working", "waiting", "done", "sleeping", "error"] as const;
 export type PetState = (typeof PET_STATES)[number];
 
 const CANVAS = 40;
@@ -101,7 +101,7 @@ export function petMarkup(skinId: PetSkinId, label: string): string {
     ? `<g class="pet-antenna pet-charm"><circle class="pet-halo" cx="${light[0]}" cy="${light[1]}" r="3"/><circle class="pet-bulb" cx="${light[0]}" cy="${light[1]}" r="1.6"/><circle class="pet-glint" cx="${light[0] - 0.5}" cy="${light[1] - 0.5}" r="0.42"/></g>`
     : "";
   const [[hlx, hly], [hrx, hry]] = layout.legs ?? DEFAULT_LEGS;
-  const [lw, ll] = layout.legSize ?? [3.1, 10.4];
+  const [lw, ll] = layout.legSize ?? [3.2, 12.2];
   const k = layout.eyeSize ?? 1;
   const iris = Boolean(skin.colors?.iris);
   const cheeks = (layout.cheeks ?? DEFAULT_CHEEKS)
@@ -112,7 +112,13 @@ export function petMarkup(skinId: PetSkinId, label: string): string {
     <g class="pet-alert"><rect x="29.4" y="1.2" width="8.2" height="9.6" rx="4.1"/><path d="M33.5 3.4v3.4"/><circle cx="33.5" cy="8.6" r="0.75"/></g>
     <g class="pet-sparkles"><path class="pet-spark a" d="M5 9.5l.9-2.1.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9z"/><path class="pet-spark b" d="M34 14.6l.6-1.4.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6z"/></g>
     <g class="pet-zzz"><text class="z a" x="29" y="12">z</text><text class="z b" x="32.5" y="7">z</text></g>
+    <g class="pet-notes">
+      <g class="pet-note a"><path d="M7.5 13V6.8l4.4-1.1v5.6"/><circle cx="6.2" cy="13.2" r="1.45"/><circle cx="10.6" cy="11.6" r="1.45"/></g>
+      <g class="pet-note b"><path d="M32.4 12.2V7.2l2.8-.7"/><circle cx="31.2" cy="12.4" r="1.35"/></g>
+    </g>
+    <g class="pet-curious"><text class="q" x="30.5" y="11.2">?</text></g>
   </g>
+  <ellipse class="pet-perch-shadow" cx="20" cy="34.2" rx="9.2" ry="1.6"/>
   <g class="pet-hop"><g class="pet-squash">
     <g class="pet-legs">${leg(hlx, hly, "l", lw, ll)}${leg(hrx, hry, "r", lw, ll)}</g>
     ${soles}${arms}<g class="pet-back">${skin.back ?? ""}</g>${antenna}<g class="pet-skin">${skin.body}</g>

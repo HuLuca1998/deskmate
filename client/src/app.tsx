@@ -20,6 +20,7 @@ import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
+import { pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
@@ -102,6 +103,10 @@ export function App({ initial, savedDock }: AppProps) {
     closeSettings: () => setSettingsTab(undefined),
     resetDock: () => controls.current?.reset(),
     permissionNeeded: setNeeded,
+    openPluginPanel: (plugin, menu) => {
+      setSettingsTab(undefined);
+      controls.current?.open(pluginPanelId(plugin, menu));
+    },
   });
 
   const shell: ShellContext = {
