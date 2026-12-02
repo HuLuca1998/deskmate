@@ -199,7 +199,7 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
         : { text: "text-ok", bar: "bg-ok", tint: "bg-ok/15" };
 
   const bar = (
-    <span className="h-2 overflow-hidden rounded-full bg-secondary shadow-[inset_0_0_0_1px_var(--border)]">
+    <span className="h-1.5 shrink-0 overflow-hidden rounded-full bg-secondary shadow-[inset_0_0_0_1px_var(--border)]">
       <i className={`block h-full origin-left rounded-full ${tone.bar}`} style={{ transform: `scaleX(${value})` }} />
     </span>
   );
@@ -216,17 +216,17 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
     );
   }
   return (
-    <div className="flex h-full flex-col">
-      <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <span className={`grid size-6 shrink-0 place-items-center rounded-full ${tone.tint} ${tone.text}`}>
-          <Icon className="size-3.5" strokeWidth={2.2} />
+    <div className="flex h-full flex-col justify-between">
+      <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+        <span className={`grid size-5 shrink-0 place-items-center rounded-full ${tone.tint} ${tone.text}`}>
+          <Icon className="size-3" strokeWidth={2.2} />
         </span>
         <span className="truncate">{view.label}</span>
       </span>
-      <b className="mt-auto font-mono text-[28px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
-        {percent}
-      </b>
-      <small className="mt-1 mb-2 truncate text-[11px] text-muted-foreground">{view.caption}</small>
+      <div className="flex flex-col">
+        <b className="font-mono text-[22px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{percent}</b>
+        <small className="mt-0.5 truncate text-[10.5px] leading-tight text-muted-foreground">{view.caption}</small>
+      </div>
       {bar}
     </div>
   );
