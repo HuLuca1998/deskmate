@@ -106,6 +106,10 @@ test("灵动岛：档位认识才收，不透明度夹在 30%～100%，格数夹
   assert.equal(p({ expanded: true }).expanded, true);
   assert.equal(p({ background: "panel" }).background, "panel");
   assert.equal(p({ background: "red" }).background, "clear");
+  assert.equal(p({ pet: false }).pet, false);
+  assert.equal(p({ pet: "yes" }).pet, true);
+  assert.equal(p({ petSkin: "kitten" }).petSkin, "kitten");
+  assert.equal(p({ petSkin: "dragon" }).petSkin, "mochi");
   assert.deepEqual(
     readSettings({ menu: { mode: "icons" } }).island,
     DEFAULT_SETTINGS.island,

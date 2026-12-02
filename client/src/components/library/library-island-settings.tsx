@@ -1,7 +1,7 @@
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ISLAND_GRID_LIMITS, ISLAND_SIZES, type IslandSize } from "../../../../server/src/contract/island.ts";
-import { type IslandSettings, OPACITY } from "../../../../server/src/contract/settings.ts";
+import { type IslandSettings, OPACITY, PET_SKINS, type PetSkinId } from "../../../../server/src/contract/settings.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Segmented } from "../settings/segmented.tsx";
 
@@ -73,6 +73,22 @@ export function LibraryIslandSettings({
             }))}
             onChange={(background) => set({ background })}
           />
+          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <span>{t("settings:island.pet.name")}</span>
+            <Switch
+              aria-label={t("settings:island.pet.name")}
+              checked={island.pet}
+              onCheckedChange={(pet) => set({ pet })}
+            />
+          </div>
+          {island.pet ? (
+            <Segmented<PetSkinId>
+              label={t("settings:island.petSkin.name")}
+              value={island.petSkin}
+              options={PET_SKINS.map((skin) => ({ value: skin, label: t(`settings:island.petSkin.${skin}`) }))}
+              onChange={(petSkin) => set({ petSkin })}
+            />
+          ) : null}
           <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             <span>{t("settings:island.expanded.name")}</span>
             <Switch

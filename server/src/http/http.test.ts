@@ -51,6 +51,8 @@ const islandSettings = {
   opacity: 1,
   background: "clear" as const,
   pinnedRows: 0,
+  pet: true,
+  petSkin: "mochi" as const,
 };
 const island = new IslandService(events, {
   screen: () => ({

@@ -54,6 +54,17 @@
       "name": "Always expanded",
       "note": "Keep the island open without hovering over it."
     },
+    "pet": {
+      "name": "Island pet",
+      "note": "Show a lively mascot roaming on the island, peeking around the camera notch, and perching on the edge. Turn off to disable completely."
+    },
+    "petSkin": {
+      "name": "Pet appearance",
+      "note": "Choose which companion lives on the island.",
+      "mochi": "Mochi",
+      "kitten": "Kitten",
+      "fluff": "Fluff"
+    },
     "pinnedRows": {
       "name": "Always-visible top rows",
       "note": "Keep the top N rows of widgets visible even when collapsed (e.g. place lyrics at the top and set 2); Off hides all widgets when collapsed.",

@@ -2,7 +2,7 @@ import { PanelTop } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { ISLAND_GRID_LIMITS, ISLAND_SIZES, type IslandSize } from "../../../../server/src/contract/island.ts";
-import { type IslandSettings, OPACITY } from "../../../../server/src/contract/settings.ts";
+import { type IslandSettings, OPACITY, PET_SKINS, type PetSkinId } from "../../../../server/src/contract/settings.ts";
 import { useT } from "../../i18n/use-t.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
@@ -46,6 +46,29 @@ function ExpandedControl({ env }: { env: SettingsEnv }) {
       aria-label={t("settings:island.expanded.name")}
       checked={env.settings.island.expanded}
       onCheckedChange={(expanded) => patchIsland(env, { expanded })}
+    />
+  );
+}
+
+function PetControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  return (
+    <Switch
+      aria-label={t("settings:island.pet.name")}
+      checked={env.settings.island.pet}
+      onCheckedChange={(pet) => patchIsland(env, { pet })}
+    />
+  );
+}
+
+function PetSkinControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  return (
+    <Segmented<PetSkinId>
+      label={t("settings:island.petSkin.name")}
+      value={env.settings.island.petSkin}
+      options={PET_SKINS.map((skin) => ({ value: skin, label: t(`settings:island.petSkin.${skin}`) }))}
+      onChange={(petSkin) => patchIsland(env, { petSkin })}
     />
   );
 }
@@ -123,6 +146,18 @@ function Range({ env, kind }: { env: SettingsEnv; kind: "opacity" | "cols" | "ro
 }
 
 const ITEMS: SettingItem[] = [
+  {
+    id: "island-pet",
+    name: "settings:island.pet.name",
+    note: "settings:island.pet.note",
+    control: (env) => <PetControl env={env} />,
+  },
+  {
+    id: "island-pet-skin",
+    name: "settings:island.petSkin.name",
+    note: "settings:island.petSkin.note",
+    control: (env) => <PetSkinControl env={env} />,
+  },
   {
     id: "island-expanded",
     name: "settings:island.expanded.name",

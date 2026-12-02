@@ -15,7 +15,15 @@ import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { addItem, emptyCells, moveItem, removeItem } from "../../panels/home/edit-grid.ts";
+import {
+  addItem,
+  emptyCells,
+  moveItem,
+  nextResizeSize,
+  pickResizeSize,
+  removeItem,
+  resizeItem,
+} from "../../panels/home/edit-grid.ts";
 import { DragLayer, DropFrame, Slots } from "../../panels/home/edit-layer.tsx";
 import { type HomeItem, placeItems, placeMissing } from "../../panels/home/grid.ts";
 import { useExternalDrop } from "../../panels/home/use-external-drop.ts";
@@ -25,6 +33,7 @@ import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts
 import { MissingTile } from "../../widgets/missing-tile.tsx";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { IslandHead } from "./island-head.tsx";
+import { IslandPet } from "./pet/island-pet.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
 
 /** 叫界面做事的推送（打开设置之类）归客户端窗口管，岛不接 */
@@ -141,6 +150,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         />
       ) : null}
       <IslandHead layout={layout} open={open} />
+      {island.pet ? <IslandPet layout={layout} open={open} skin={island.petSkin} /> : null}
       {/* 顶栏左侧编辑按钮（与右侧打开客户端对称，product.md 第 74 条）：一键进出编辑并呼出组件库 */}
       <button
         type="button"
@@ -192,6 +202,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         {items.map((item, index) => {
           const spec = registry.get(item.widget);
           if (!spec) return null;
+          const islandSizes = spec.sizes.filter((s) => s.w <= grid.cols && s.h <= grid.rows);
           // 完整落在顶部常驻行内的组件始终显示、不随收起隐藏（product.md 第 72 条）
           const pinned = hasPinned && item.y + item.h <= pinnedRows;
           const show = open || pinned;
@@ -219,6 +230,20 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
                     ? {
                         onRemove: () => save(removeItem(visible, item.key)),
                         onGrab: (event) => drag.grab(event, item),
+                        resizable: islandSizes.length > 1,
+                        onResize: (targetW, targetH) => {
+                          const rect = pickResizeSize(visible, item, islandSizes, targetW, targetH, grid);
+                          if (
+                            !rect ||
+                            (rect.x === item.x && rect.y === item.y && rect.w === item.w && rect.h === item.h)
+                          )
+                            return;
+                          save(resizeItem(visible, item.key, rect));
+                        },
+                        onCycleSize: () => {
+                          const rect = nextResizeSize(visible, item, islandSizes, grid);
+                          if (rect) save(resizeItem(visible, item.key, rect));
+                        },
                         lifted: drag.dragging?.key === item.key,
                       }
                     : undefined
