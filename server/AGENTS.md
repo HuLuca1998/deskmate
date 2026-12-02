@@ -16,7 +16,7 @@
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
 | `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |
-| `src/store/` | 存盘（用户数据目录里的 JSON 文件） |
+| `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 自查：存窗口画面、量帧 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
@@ -28,7 +28,7 @@
 - service 不认识 HTTP，出错只抛 `ApiError`（码在 `contract/api/errors.ts`）；给用户看的字只发词条的键（`msg()`），不写句子。
 - 编译产物在仓库根的 `build/server/`；界面在 `build/client/`，窗口按「编好的主进程文件」的相对位置找它们，打进 `.app` 后相对位置不变。
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
-- 存盘文件名带版本号（`settings-v2.json`），改了形状就升版本。
+- 专属数据目录默认 `~/.deskmate/`（`config/` 配置、`plugins/installed/` 代码、`plugins/state/<id>/setting.json` 与 `data.json`、`cache/updates/` 与 `cache/plugins/<id>/` 隔离缓存、`runtime.json`），Chromium 内部缓存留在 Electron `userData`（adr-014）。
 - 更新的测试起本地 HTTP 服务、用 `ditto`，只在 macOS 上跑得了。
 
 ## 命令（在仓库根跑）
