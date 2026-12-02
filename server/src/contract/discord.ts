@@ -277,9 +277,15 @@ export function readDiscordState(raw: unknown): DiscordState | undefined {
     typeof u.username === "string" &&
     typeof u.displayName === "string"
   ) {
+    const rawAvatar = typeof u.avatarUrl === "string" ? u.avatarUrl : undefined;
     const avatarUrl =
-      typeof u.avatarUrl === "string" && u.avatarUrl.startsWith("https://")
-        ? u.avatarUrl
+      rawAvatar &&
+      (rawAvatar.startsWith("https://") ||
+        (rawAvatar.length <= 400_000 &&
+          /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
+            rawAvatar,
+          )))
+        ? rawAvatar
         : undefined;
     user = {
       id: u.id,

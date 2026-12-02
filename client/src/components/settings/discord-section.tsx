@@ -135,7 +135,14 @@ export function DiscordPanel() {
         <div className="mt-1 inline-flex items-center gap-3 rounded-full bg-secondary/75 py-1.5 pr-2 pl-3 shadow-[inset_0_0_0_1px_var(--border)]">
           <span className="flex items-center gap-2 text-xs">
             {status.user?.avatarUrl ? (
-              <img src={status.user.avatarUrl} alt="" className="size-5 rounded-full object-cover" />
+              <img
+                src={status.user.avatarUrl}
+                alt=""
+                className="size-5 rounded-full object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
             ) : (
               <i aria-hidden className={cn("size-2 rounded-full", statusDot)} />
             )}

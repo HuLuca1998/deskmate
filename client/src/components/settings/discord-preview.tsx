@@ -1,4 +1,5 @@
 import { Music } from "lucide-react";
+import { useState } from "react";
 import {
   type DiscordDisplayField,
   type DiscordLineField,
@@ -37,11 +38,16 @@ function displayValue(field: DiscordDisplayField, track: { title: string; artist
 function Avatar({ name, url, size = "md" }: { name: string; url?: string; size?: "sm" | "md" | "lg" }) {
   const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-8 text-xs";
   const initial = (name.trim()[0] ?? "U").toUpperCase();
+  const [brokenUrl, setBrokenUrl] = useState<string | undefined>(undefined);
   return (
     <span
       className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary/18 font-semibold text-primary ring-2 ring-background ${cls}`}
     >
-      {url ? <img src={url} alt="" className="size-full object-cover" /> : initial}
+      {url && brokenUrl !== url ? (
+        <img src={url} alt="" className="size-full object-cover" onError={() => setBrokenUrl(url)} />
+      ) : (
+        initial
+      )}
     </span>
   );
 }
