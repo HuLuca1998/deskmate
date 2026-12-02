@@ -202,5 +202,20 @@ export async function runPluginCheck(
         await wait(700);
       }
     }
+    // 设置里的「插件」总览和单个插件子菜单，一深一浅各截一张（06-ui §7、product.md 第 69 条）
+    for (const mode of ["dark", "light"] as const) {
+      services.settings.patch({ appearance: { palette: "graphite", mode } });
+      services.ui.openSettings("plugins");
+      await wait(900);
+      await shot(client, `settings-plugins-${mode}`);
+      services.ui.openSettings(`plugin:${id}`);
+      await wait(700);
+      await shot(client, `settings-plugin-sub-${mode}`);
+      services.ui.closeSettings();
+      await wait(400);
+    }
+    services.settings.patch({
+      appearance: { palette: "graphite", mode: "dark" },
+    });
   }
 }
