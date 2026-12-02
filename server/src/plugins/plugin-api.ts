@@ -272,11 +272,12 @@ function eventStream(
   });
 }
 
-/** 正在播放：插件没声明 media 就不给（adr-010 §3） */
+/** 正在播放：插件没声明 media 就不给；本机用不了也报 mediaUnavailable，让 ctx.media.now() 抛错而不是误报「没在放」（adr-010 §3） */
 function mediaOf(m: PluginManifest, deps: PluginApiDeps): MediaService {
   if (!m.permissions.media)
     throw new ApiError(ERRORS.pluginPermission, { name: "media" });
-  if (!deps.media) throw new ApiError(ERRORS.mediaUnavailable);
+  if (!deps.media?.state().available)
+    throw new ApiError(ERRORS.mediaUnavailable);
   return deps.media;
 }
 

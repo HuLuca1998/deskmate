@@ -352,7 +352,7 @@ test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插�
   );
 });
 
-test("正在播放：没声明 media 的插件读不到、控制不了", async () => {
+test("正在播放：没声明 media 的插件读不到、控制不了；声明了但本机不可用时报 50301", async () => {
   const d = deps();
   const get = await handlePluginApi(
     new Request("deskmate-plugin://lyrics/__api/v1/getMedia"),
@@ -366,6 +366,42 @@ test("正在播放：没声明 media 的插件读不到、控制不了", async (
     d,
   );
   assert.equal(await codeOf(ctl), 40302);
+
+  // 声明了 media 权限、但 MediaService 不可用（比如缺 media-control）：getMedia 也该回 50301
+  const mediaManifest = {
+    ...manifest,
+    permissions: { ...manifest.permissions, media: true },
+  };
+  const unavailableDeps = {
+    ...d,
+    service: {
+      ...d.service,
+      active: (id: string) =>
+        id === "lyrics" ? { manifest: mediaManifest, dir: "/tmp" } : undefined,
+    } as unknown as PluginService,
+    media: {
+      state: () => ({ available: false, nowPlaying: null }),
+    } as unknown as NonNullable<Parameters<typeof handlePluginApi>[2]["media"]>,
+  };
+  const unavail = await handlePluginApi(
+    new Request("deskmate-plugin://lyrics/__api/v1/getMedia"),
+    "lyrics",
+    unavailableDeps,
+  );
+  assert.equal(await codeOf(unavail), 50301);
+
+  const availDeps = {
+    ...unavailableDeps,
+    media: {
+      state: () => ({ available: true, nowPlaying: null }),
+    } as unknown as NonNullable<Parameters<typeof handlePluginApi>[2]["media"]>,
+  };
+  const avail = await handlePluginApi(
+    new Request("deskmate-plugin://lyrics/__api/v1/getMedia"),
+    "lyrics",
+    availDeps,
+  );
+  assert.equal(await codeOf(avail), 0);
 });
 
 test("数据按键读写：只动一个键，别的键不变；null 删掉", async () => {

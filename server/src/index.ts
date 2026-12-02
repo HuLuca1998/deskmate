@@ -292,6 +292,11 @@ async function start(): Promise<void> {
   const mediaBin = shotsDir
     ? undefined
     : findMediaControl(process.env, process.resourcesPath);
+  if (!shotsDir && !mediaBin) {
+    console.warn(
+      "media-control not found: now-playing unavailable (install via brew install media-control)",
+    );
+  }
   media = new MediaService(
     events,
     mediaBin ? mediaControlTool(mediaBin) : undefined,

@@ -44,6 +44,14 @@ MC_DIR="${MEDIA_CONTROL_DIR:-}"
 if [[ -z "$MC_DIR" ]] && command -v brew >/dev/null 2>&1; then
   MC_DIR="$(brew --prefix media-control 2>/dev/null || true)"
 fi
+if [[ -z "$MC_DIR" || ! -x "$MC_DIR/bin/media-control" ]]; then
+  for fallback in /opt/homebrew/opt/media-control /usr/local/opt/media-control; do
+    if [[ -x "$fallback/bin/media-control" ]]; then
+      MC_DIR="$fallback"
+      break
+    fi
+  done
+fi
 if [[ -n "$MC_DIR" && -x "$MC_DIR/bin/media-control" ]]; then
   echo "==> 带上 media-control（${MC_DIR}）"
   mkdir -p "$RES/media-control"
