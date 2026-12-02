@@ -54,6 +54,11 @@
       "name": "Always expanded",
       "note": "Keep the island open without hovering over it."
     },
+    "pinnedRows": {
+      "name": "Always-visible top rows",
+      "note": "Keep the top N rows of widgets visible even when collapsed (e.g. place lyrics at the top and set 2); Off hides all widgets when collapsed.",
+      "off": "Off"
+    },
     "size": {
       "name": "Size",
       "note": "Size when collapsed: small hides inside the menu bar, medium matches it, large sticks out a little.",

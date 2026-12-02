@@ -50,6 +50,7 @@ const islandSettings = {
   expanded: false,
   opacity: 1,
   background: "clear" as const,
+  pinnedRows: 0,
 };
 const island = new IslandService(events, {
   screen: () => ({

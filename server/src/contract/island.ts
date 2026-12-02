@@ -121,8 +121,12 @@ export interface IslandLayout {
   rest: Rect;
   /** 展开时（含顶上那一条） */
   panel: Rect;
+  /** 常驻显示前几行时，收起态的可交互/可见区域（pinnedRows > 0 时才有，product.md 第 72 条） */
+  pinnedPanel?: Rect;
   cols: number;
   rows: number;
+  /** 收起时顶部常驻显示的行数（0～rows） */
+  pinnedRows: number;
   /** 摄像头挡住的宽度，没有就是 0 */
   camera: number;
 }
@@ -130,20 +134,30 @@ export interface IslandLayout {
 /** 整套算下来：屏幕 → 窗口在哪、岛在窗口里哪 */
 export function islandLayout(
   screen: { bounds: Rect; workArea: Rect; internal: boolean },
-  island: { size: IslandSize; cols: number; rows: number },
+  island: { size: IslandSize; cols: number; rows: number; pinnedRows?: number },
 ): { window: Rect; layout: IslandLayout } {
   const menuBar = menuBarHeight(screen.bounds, screen.workArea);
   const camera = hasCamera(screen.internal, menuBar);
   const rest = restSize(island.size, menuBar, camera);
   const panel = panelSize(island.cols, island.rows, rest);
   const win = windowRect(screen.bounds, rest, panel);
+  const pinnedRows = Math.min(
+    island.rows,
+    Math.max(0, Math.round(island.pinnedRows ?? 0)),
+  );
+  const pinnedPanel =
+    pinnedRows > 0
+      ? rectInWindow(win, panelSize(island.cols, pinnedRows, rest))
+      : undefined;
   return {
     window: win,
     layout: {
       rest: rectInWindow(win, rest),
       panel: rectInWindow(win, panel),
+      ...(pinnedPanel ? { pinnedPanel } : {}),
       cols: island.cols,
       rows: island.rows,
+      pinnedRows,
       camera: camera ? CAMERA_WIDTH : 0,
     },
   };
@@ -172,11 +186,22 @@ export function readIslandLayout(raw: unknown): IslandLayout | undefined {
   ) {
     return undefined;
   }
+  const rows = r.rows as number;
+  const pinnedRows =
+    r.pinnedRows === undefined
+      ? 0
+      : count(r.pinnedRows, 0, rows)
+        ? (r.pinnedRows as number)
+        : undefined;
+  if (pinnedRows === undefined) return undefined;
+  if (r.pinnedPanel !== undefined && !isRect(r.pinnedPanel)) return undefined;
   return {
     rest: r.rest,
     panel: r.panel,
+    ...(r.pinnedPanel ? { pinnedPanel: r.pinnedPanel } : {}),
     cols: r.cols as number,
-    rows: r.rows as number,
+    rows,
+    pinnedRows,
     camera: r.camera,
   };
 }

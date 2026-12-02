@@ -90,3 +90,35 @@ test("收的一端：外形不对、格数越界的不收", () => {
   assert.equal(readIslandLayout({ ...good, rest: { x: 1 } }), undefined);
   assert.equal(readIslandLayout(null), undefined);
 });
+
+test("常驻显示行数：pinnedRows > 0 时算出 pinnedPanel，且不超过总行数", () => {
+  const { layout: zero } = islandLayout(NOTCH, {
+    size: "m",
+    cols: 8,
+    rows: 3,
+    pinnedRows: 0,
+  });
+  assert.equal(zero.pinnedRows, 0);
+  assert.equal(zero.pinnedPanel, undefined);
+
+  const { layout: two } = islandLayout(NOTCH, {
+    size: "m",
+    cols: 8,
+    rows: 3,
+    pinnedRows: 2,
+  });
+  assert.equal(two.pinnedRows, 2);
+  assert.ok(two.pinnedPanel);
+  assert.ok(two.pinnedPanel.height > two.rest.height);
+  assert.ok(two.pinnedPanel.height < two.panel.height);
+  assert.deepEqual(readIslandLayout(JSON.parse(JSON.stringify(two))), two);
+
+  const { layout: clamped } = islandLayout(NOTCH, {
+    size: "m",
+    cols: 8,
+    rows: 2,
+    pinnedRows: 5,
+  });
+  assert.equal(clamped.pinnedRows, 2);
+  assert.equal(clamped.pinnedPanel?.height, clamped.panel.height);
+});

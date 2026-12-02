@@ -77,7 +77,7 @@ function BackgroundControl({ env }: { env: SettingsEnv }) {
   );
 }
 
-function Range({ env, kind }: { env: SettingsEnv; kind: "opacity" | "cols" | "rows" }) {
+function Range({ env, kind }: { env: SettingsEnv; kind: "opacity" | "cols" | "rows" | "pinnedRows" }) {
   const { t } = useT();
   const g = ISLAND_GRID_LIMITS;
   const island = env.settings.island;
@@ -92,6 +92,19 @@ function Range({ env, kind }: { env: SettingsEnv; kind: "opacity" | "cols" | "ro
         value={Math.round(island.opacity * 100)}
         format={(v) => `${v}%`}
         onChange={(v) => patchIsland(env, { opacity: v / 100 })}
+      />
+    );
+  }
+  if (kind === "pinnedRows") {
+    return (
+      <RangeField
+        label={label}
+        min={0}
+        max={island.rows}
+        step={1}
+        value={Math.min(island.pinnedRows, island.rows)}
+        format={(v) => (v === 0 ? t("settings:island.pinnedRows.off") : String(v))}
+        onChange={(v) => patchIsland(env, { pinnedRows: v })}
       />
     );
   }
@@ -115,6 +128,12 @@ const ITEMS: SettingItem[] = [
     name: "settings:island.expanded.name",
     note: "settings:island.expanded.note",
     control: (env) => <ExpandedControl env={env} />,
+  },
+  {
+    id: "island-pinned-rows",
+    name: "settings:island.pinnedRows.name",
+    note: "settings:island.pinnedRows.note",
+    control: (env) => <Range env={env} kind="pinnedRows" />,
   },
   {
     id: "island-size",

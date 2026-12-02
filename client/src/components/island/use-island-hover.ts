@@ -30,7 +30,8 @@ export function useIslandHover(layout: IslandLayout, pinnedOpen: boolean): boole
       timer = setTimeout(() => setHovered(next), next ? ENTER_MS : LEAVE_MS);
     };
     const onMove = (event: MouseEvent) => {
-      const area = openRef.current ? layout.panel : layout.rest;
+      // 有常驻行时，收起态的可交互区包含顶部常驻组件（product.md 第 72 条）
+      const area = openRef.current ? layout.panel : (layout.pinnedPanel ?? layout.rest);
       report(contains(area, event.clientX, event.clientY));
     };
     const onLeave = () => report(false);

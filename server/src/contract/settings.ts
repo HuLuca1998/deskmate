@@ -42,6 +42,8 @@ export interface IslandSettings {
   background: "clear" | "panel";
   cols: number;
   rows: number;
+  /** 收起时顶部常驻显示的行数（0～rows，product.md 第 72 条）；0 为收起不显示组件 */
+  pinnedRows: number;
 }
 
 export const ISLAND_BACKGROUNDS: readonly IslandSettings["background"][] = [
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: Settings = {
     background: "clear",
     cols: 8,
     rows: 3,
+    pinnedRows: 0,
   },
 };
 
@@ -162,6 +165,13 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
     const g = ISLAND_GRID_LIMITS;
     n.cols = clampInt(island.cols, g.minCols, g.maxCols, n.cols);
     n.rows = clampInt(island.rows, g.minRows, g.maxRows, n.rows);
+    // 常驻行数不能超过总行数；总行数调小时跟着收紧
+    n.pinnedRows = clampInt(
+      island.pinnedRows,
+      0,
+      n.rows,
+      Math.min(n.pinnedRows, n.rows),
+    );
   }
   return next;
 }

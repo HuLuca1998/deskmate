@@ -97,7 +97,9 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
     },
   });
   const slots = useMemo(() => (editing ? emptyCells(visible, grid) : []), [editing, visible, grid]);
-  const { rest, panel } = layout;
+  const { rest, panel, pinnedPanel } = layout;
+  const pinnedRows = Math.min(island.pinnedRows, layout.rows);
+  const hasPinned = pinnedRows > 0;
   const h = rest.height;
   const rb = restRadius(h);
   const top = h + ISLAND_CELL.gap;
@@ -107,15 +109,17 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   } as CSSProperties;
   // 过渡写在行内（每块的先后不一样），Tailwind 的 motion-reduce 类压不过行内：减少动态效果时这里直接给 none
   const still = reducedMotion();
-  const fade = (delay: number): CSSProperties => ({
-    opacity: open ? 1 : 0,
-    transform: open || still ? "none" : "translateY(-8px) scale(0.96)",
+  const fade = (delay: number, show = open): CSSProperties => ({
+    opacity: show ? 1 : 0,
+    transform: show || still ? "none" : "translateY(-8px) scale(0.96)",
     transition: still
       ? "none"
-      : open
+      : show
         ? `opacity var(--dur-2) var(--ease-out-soft) ${delay}ms, transform var(--dur-4) var(--ease-pop) ${delay}ms`
         : "opacity calc(var(--dur-2) * 0.6) ease-in, transform calc(var(--dur-3) * 0.6) ease-in",
   });
+  const fullBgH = panel.height - h + rb;
+  const pinnedBgScale = pinnedPanel ? Math.min(1, Math.max(0, (pinnedPanel.height - h + rb) / fullBgH)) : 0;
   return (
     <div className="fixed inset-0 text-foreground" data-open={open ? "" : undefined} style={style}>
       {island.background === "panel" ? (
@@ -126,10 +130,13 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
             left: panel.x,
             top: h - rb,
             width: panel.width,
-            height: panel.height - h + rb,
+            height: fullBgH,
             transformOrigin: "50% 0",
-            ...fade(0),
-            opacity: open ? island.opacity : 0,
+            opacity: open || hasPinned ? island.opacity : 0,
+            transform: open || still ? "none" : hasPinned ? `scaleY(${pinnedBgScale})` : "translateY(-8px) scale(0.96)",
+            transition: still
+              ? "none"
+              : "opacity var(--dur-2) var(--ease-out-soft), transform var(--dur-4) var(--ease-pop)",
           }}
         />
       ) : null}
@@ -161,13 +168,16 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           gridTemplateColumns: `repeat(${layout.cols}, ${ISLAND_CELL.cell}px)`,
           gridTemplateRows: `repeat(${layout.rows}, ${ISLAND_CELL.cell}px)`,
           gap: ISLAND_CELL.gap,
-          pointerEvents: open ? "auto" : "none",
+          pointerEvents: open || hasPinned ? "auto" : "none",
         }}
       >
         {editing ? <Slots cells={slots} /> : null}
         {items.map((item, index) => {
           const spec = registry.get(item.widget);
           if (!spec) return null;
+          // 完整落在顶部常驻行内的组件始终显示、不随收起隐藏（product.md 第 72 条）
+          const pinned = hasPinned && item.y + item.h <= pinnedRows;
+          const show = open || pinned;
           return (
             <div
               key={item.key}
@@ -179,7 +189,8 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
                 gridTemplateColumns: `repeat(${item.w}, ${ISLAND_CELL.cell}px)`,
                 gridTemplateRows: `repeat(${item.h}, ${ISLAND_CELL.cell}px)`,
                 gap: ISLAND_CELL.gap,
-                ...fade(40 + index * STAGGER_MS),
+                pointerEvents: show ? "auto" : "none",
+                ...(pinned ? { opacity: 1, transform: "none" } : fade(40 + index * STAGGER_MS, show)),
               }}
             >
               <WidgetTile
@@ -199,26 +210,30 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
             </div>
           );
         })}
-        {missing.map((item, index) => (
-          // 和别的组件一样跟着岛展开、收起淡入淡出：收起时不能留在岛下面
-          <div
-            key={item.key}
-            className="grid motion-reduce:transition-none"
-            style={{
-              gridColumn: `${item.x + 1} / span ${item.w}`,
-              gridRow: `${item.y + 1} / span ${item.h}`,
-              gridTemplateColumns: `repeat(${item.w}, ${ISLAND_CELL.cell}px)`,
-              gridTemplateRows: `repeat(${item.h}, ${ISLAND_CELL.cell}px)`,
-              gap: ISLAND_CELL.gap,
-              ...fade(40 + (items.length + index) * STAGGER_MS),
-            }}
-          >
-            <MissingTile
-              item={{ ...item, x: 0, y: 0 }}
-              onRemove={editing ? () => save(removeItem(visible, item.key)) : undefined}
-            />
-          </div>
-        ))}
+        {missing.map((item, index) => {
+          const pinned = hasPinned && item.y + item.h <= pinnedRows;
+          const show = open || pinned;
+          return (
+            <div
+              key={item.key}
+              className="grid motion-reduce:transition-none"
+              style={{
+                gridColumn: `${item.x + 1} / span ${item.w}`,
+                gridRow: `${item.y + 1} / span ${item.h}`,
+                gridTemplateColumns: `repeat(${item.w}, ${ISLAND_CELL.cell}px)`,
+                gridTemplateRows: `repeat(${item.h}, ${ISLAND_CELL.cell}px)`,
+                gap: ISLAND_CELL.gap,
+                pointerEvents: show ? "auto" : "none",
+                ...(pinned ? { opacity: 1, transform: "none" } : fade(40 + (items.length + index) * STAGGER_MS, show)),
+              }}
+            >
+              <MissingTile
+                item={{ ...item, x: 0, y: 0 }}
+                onRemove={editing ? () => save(removeItem(visible, item.key)) : undefined}
+              />
+            </div>
+          );
+        })}
         {drop.incoming ? <DropFrame item={drop.incoming} grid={grid} frameRef={drop.frameRef} /> : null}
         {drag.dragging ? (
           <DragLayer
