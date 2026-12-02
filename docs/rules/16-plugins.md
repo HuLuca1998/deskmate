@@ -44,7 +44,7 @@ deskmate-plugin-<id>/
   "permissions": {
     "hosts": [],          // 最小化声明：仅列出确实需要访问的域名，禁止 *.com 顶级通配
     "media": false,       // 读取/控制本机正在播放
-    "pet": true           // 联动灵动岛宠物（adr-013）
+    "pet": false          // 联动灵动岛宠物（adr-013）：默认不开启，仅在用户明确要求时声明
   },
   "contributes": {
     "menu": [             // 客户端侧边栏（默认聚合在「插件」入口里，支持固定外层）
@@ -62,9 +62,6 @@ deskmate-plugin-<id>/
         "height": 170,
         "expanded": { "width": 680, "height": 420, "page": "panel.html" }
       }
-    ],
-    "petEvents": [        // 宠物联动分项，宿主自动在插件设置页生成开关
-      { "id": "overload", "label": "高负载提醒", "description": "持续满载或高温时提醒主人", "default": true }
     ],
     "settings": {
       "fields": [ /* 声明全部可配置字段及其类型、范围与默认值 */ ]
@@ -130,7 +127,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
-5. **宠物联动克制**：高频日常刷新不得弹气泡，仅重要通知、决策等待或明显异常（如高温/满载告警）触发 `ctx.pet.react`，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
+5. **宠物联动默认不开启（product.md 第 83 条）**：除非用户明确提出需要宠物联动，新插件**一律不声明 `permissions.pet` 与 `contributes.petEvents`**。仅在用户明确要求的插件里接入 `ctx.pet`，且高频日常刷新不得弹气泡，仅重要通知或决策等待使用，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
 
 ---
 
