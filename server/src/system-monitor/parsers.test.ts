@@ -64,6 +64,7 @@ test("parseGpuMetrics 与 parseDiskTotals 与 parseNetstatTotals", () => {
   assert.equal(gpu.usagePct, 50);
   assert.equal(gpu.rendererPct, 45);
   assert.equal(gpu.memoryUsedBytes, 1526792192);
+  assert.equal(gpu.memoryPct, 33.1);
 
   const diskText = `
   "Statistics" = {"Bytes (Read)"=1000,"Bytes (Write)"=2000}
@@ -115,9 +116,9 @@ Filesystem 1024-blocks Used Available Capacity Mounted on
 22382 100.0 1082000 /Users/luca/.nvm/versions/node/v25.6.1/bin/node
   435  40.8  506128 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
 `;
-  const top = parsePsTop(ps, 5);
+  const top = parsePsTop(ps, 5, 12);
   assert.equal(top.cpu[0]?.name, "node");
-  assert.equal(top.cpu[0]?.value, 100);
+  assert.equal(top.cpu[0]?.value, 8.3);
   assert.equal(top.memory[0]?.value, 1082000 * 1024);
 
   const net1 = parseNettop(

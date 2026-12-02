@@ -172,41 +172,33 @@ export class MacSystemCollector {
     if (Number.isFinite(mem) && mem > 0) this.totalMemBytes = mem;
   }
 
-  /** 慢周期采样：卷空间、电池、各资源 Top 榜 */
+  private powerTopRunning = false;
+  private lastPowerTopAt = 0;
+
+  /** 慢周期采样：卷空间、电池、CPU/内存/网络 Top 榜（~40ms，不阻塞）；能耗/磁盘换页每 8 秒后台异步补齐 */
   async collectSlow(): Promise<void> {
+    await this.ensureStaticInfo();
     const now = Date.now();
-    const [dfOut, pmsetOut, battIoreg, psOut, nettopOut, topOut] =
-      await Promise.all([
-        runCmd("/bin/df", ["-k", "-P"]),
-        runCmd("/usr/bin/pmset", ["-g", "batt"]),
-        runCmd("/usr/sbin/ioreg", ["-r", "-n", "AppleSmartBattery", "-d", "1"]),
-        runCmd("/bin/ps", ["-Ao", "pid=,pcpu=,rss=,comm="]),
-        runCmd(
-          "/usr/bin/nettop",
-          ["-P", "-L", "1", "-J", "bytes_in,bytes_out"],
-          3500,
-        ),
-        runCmd(
-          "/usr/bin/top",
-          [
-            "-l",
-            "2",
-            "-s",
-            "1",
-            "-n",
-            "12",
-            "-o",
-            "power",
-            "-stats",
-            "pid,command,power,pageins",
-          ],
-          4500,
-        ),
-      ]);
+    const [dfOut, pmsetOut, battIoreg, psOut, nettopOut] = await Promise.all([
+      runCmd("/bin/df", ["-k", "-P"]),
+      runCmd("/usr/bin/pmset", ["-g", "batt"]),
+      runCmd("/usr/sbin/ioreg", ["-r", "-n", "AppleSmartBattery", "-d", "1"]),
+      runCmd("/bin/ps", ["-Ao", "pid=,pcpu=,rss=,comm="]),
+      // -x -n 跳过反向 DNS 解析，实测从 3.5s 超时降到 ~28ms
+      runCmd(
+        "/usr/bin/nettop",
+        ["-P", "-L", "1", "-J", "bytes_in,bytes_out", "-x", "-n"],
+        2000,
+      ),
+    ]);
     const vols = parseDfVolumes(dfOut);
     if (vols.length > 0) this.volumes = vols;
     if (pmsetOut) this.battery = parseBatteryMetrics(pmsetOut, battIoreg);
-    const psTop = parsePsTop(psOut, 8);
+    const coreCount = Math.max(
+      1,
+      this.eCoreCount + this.pCoreCount || os.cpus().length,
+    );
+    const psTop = parsePsTop(psOut, 8, coreCount);
     const elapsedSec =
       this.prevNettopAt > 0
         ? Math.max(0.5, (now - this.prevNettopAt) / 1000)
@@ -214,14 +206,40 @@ export class MacSystemCollector {
     const netParsed = parseNettop(nettopOut, this.prevNettop, elapsedSec, 8);
     this.prevNettop = netParsed.totals;
     this.prevNettopAt = now;
-    const topPD = parseTopPowerAndDisk(topOut, 8);
     this.top = {
+      ...this.top,
       cpu: psTop.cpu,
       memory: psTop.memory,
       network: netParsed.top,
-      disk: topPD.disk,
-      power: topPD.power,
     };
+
+    if (!this.powerTopRunning && now - this.lastPowerTopAt >= 8_000) {
+      this.powerTopRunning = true;
+      this.lastPowerTopAt = now;
+      void runCmd(
+        "/usr/bin/top",
+        [
+          "-l",
+          "2",
+          "-s",
+          "1",
+          "-n",
+          "12",
+          "-o",
+          "power",
+          "-stats",
+          "pid,command,power,pageins",
+        ],
+        4500,
+      )
+        .then((topOut) => {
+          const topPD = parseTopPowerAndDisk(topOut, 8);
+          this.top = { ...this.top, disk: topPD.disk, power: topPD.power };
+        })
+        .finally(() => {
+          this.powerTopRunning = false;
+        });
+    }
   }
 
   /** 快周期采样：CPU / 内存 / GPU / 磁盘速率 / 网络速率 */

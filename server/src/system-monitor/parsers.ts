@@ -175,8 +175,12 @@ export function parseGpuMetrics(
     return { available: false };
   }
   const memoryPct =
-    memoryUsedBytes !== undefined && totalMemBytes > 0
-      ? clampPct((memoryUsedBytes / totalMemBytes) * 100)
+    memoryUsedBytes !== undefined
+      ? memoryAllocBytes && memoryAllocBytes > 0
+        ? clampPct((memoryUsedBytes / memoryAllocBytes) * 100)
+        : totalMemBytes > 0
+          ? clampPct((memoryUsedBytes / totalMemBytes) * 100)
+          : undefined
       : undefined;
   return {
     available: true,
@@ -325,11 +329,13 @@ export function friendlyProcessName(comm: string): string {
   return base || trimmed.slice(0, 40);
 }
 
-/** 解析 ps -Ao pid=,pcpu=,rss=,comm=：同时产出 CPU Top 榜与内存 Top 榜（同名进程聚合或保留高占用） */
+/** 解析 ps -Ao pid=,pcpu=,rss=,comm=：按核心数归一化 CPU 占用（对齐 iStat Menus），同时产出 CPU 与内存 Top 榜 */
 export function parsePsTop(
   text: string,
   limit = 8,
+  coreCount = 1,
 ): { cpu: TopProcessItem[]; memory: TopProcessItem[] } {
+  const divisor = Math.max(1, coreCount);
   const items: Array<{
     pid: number;
     cpu: number;
@@ -340,14 +346,14 @@ export function parsePsTop(
     const m = /^\s*(\d+)\s+([\d.]+)\s+(\d+)\s+(.+)$/.exec(line);
     if (!m) continue;
     const pid = Number(m[1]);
-    const cpu = Number(m[2]);
+    const cpu = Number(m[2]) / divisor;
     const memBytes = Number(m[3]) * 1024;
     const name = friendlyProcessName(m[4] ?? "");
     if (!name) continue;
     items.push({ pid, cpu, memBytes, name });
   }
   const cpu = [...items]
-    .filter((p) => p.cpu > 0)
+    .filter((p) => p.cpu > 0.05)
     .sort((a, b) => b.cpu - a.cpu)
     .slice(0, limit)
     .map((p) => ({
