@@ -1,25 +1,30 @@
 import { Blocks } from "lucide-react";
 import { useMemo } from "react";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
+import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { PluginCard } from "./plugin-card.tsx";
 import { PluginFieldControl } from "./plugin-field.tsx";
 import { PluginInstallControl } from "./plugin-install.tsx";
+import { PluginList } from "./plugin-list.tsx";
+import { STATUS_DOT } from "./plugin-status.ts";
 import type { SettingItem, SettingsSection } from "./sections.ts";
 
 /**
- * 设置里的「插件」（docs/adr-009-外来插件与热安装.md §4、§5）：从地址安装；每个已装的插件一块——
- * 名字、版本、来源、提交号、状态，开关、更新、卸载，下面是它清单里的设置项（按种类自动生成控件）、桌面卡片的开关，
- * 有自带设置页的再嵌一块它的页面。插件随时会装、卸，所以这一类是按插件列表现拼的（app.tsx 里接进分类表）。
+ * 设置里的「插件」（docs/adr-009-外来插件与热安装.md §4、§5；product.md 第 69 条）：
+ * 「插件」主菜单管安装、已安装列表和一键检查全部更新；
+ * 每个已装插件在「插件」下单独占一个子菜单（plugin:<id>），进去只看这一个插件的状态、操作、设置项、桌面卡片和自带设置页。
  */
 
 export const PLUGINS_SECTION_ID = "plugins";
+export const pluginSectionId = (id: string) => `plugin:${id}`;
 
 /** 插件自带的设置页：带 sandbox 的 iframe，上面标着插件名（外框由宿主画） */
 function SettingsPage({ plugin }: { plugin: PluginInfo }) {
@@ -56,15 +61,17 @@ function DesktopCardToggle({ plugin, card }: { plugin: PluginInfo; card: string 
   );
 }
 
-/** 一个插件在设置里的几行：抬头（PluginCard）、每个设置项、每张桌面卡片、自带的设置页 */
-function pluginItems(plugin: PluginInfo): SettingItem[] {
+/** 单个插件的子菜单页：状态操作卡 + 插件设置 + 桌面卡片 + 自带设置页 */
+function pluginSubSection(plugin: PluginInfo): SettingsSection {
   const m = plugin.manifest;
+  const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
+  const nameKey = pluginTextKey.name(m.id);
   const items: SettingItem[] = [
     {
       id: `plugin.${m.id}`,
-      name: pluginTextKey.name(m.id),
+      name: nameKey,
       note: pluginTextKey.description(m.id),
-      block: true,
+      bare: true,
       control: () => <PluginCard plugin={plugin} />,
     },
   ];
@@ -72,8 +79,8 @@ function pluginItems(plugin: PluginInfo): SettingItem[] {
     items.push({
       id: `plugin.${m.id}.field.${field.key}`,
       name: pluginTextKey.field(m.id, field.key),
-      note: "plugins:field.note",
-      noteParams: { name: m.name },
+      searchExtra: nameKey,
+      group: "plugins:groups.settings",
       control: () => <PluginFieldControl plugin={m.id} field={field} />,
     });
   }
@@ -83,6 +90,8 @@ function pluginItems(plugin: PluginInfo): SettingItem[] {
       name: pluginTextKey.desktop(m.id, d.id),
       note: "plugins:desktop.note",
       noteParams: { name: m.name },
+      searchExtra: nameKey,
+      group: "plugins:groups.desktop",
       control: () => <DesktopCardToggle plugin={plugin} card={d.id} />,
     });
   }
@@ -90,13 +99,28 @@ function pluginItems(plugin: PluginInfo): SettingItem[] {
     items.push({
       id: `plugin.${m.id}.page`,
       name: "plugins:settingsPage.name",
-      note: "plugins:field.note",
-      noteParams: { name: m.name },
+      searchExtra: nameKey,
+      group: "plugins:groups.page",
       block: true,
       control: () => <SettingsPage plugin={plugin} />,
     });
   }
-  return items;
+  if (m.settings.fields.length === 0 && m.desktop.length === 0 && !m.settings.page) {
+    items.push({
+      id: `plugin.${m.id}.none`,
+      name: "plugins:noSettings.name",
+      note: "plugins:noSettings.note",
+      control: () => null,
+    });
+  }
+  return {
+    id: pluginSectionId(m.id),
+    title: nameKey,
+    subtitle: pluginTextKey.description(m.id),
+    icon: <Icon />,
+    badge: <i aria-hidden className={cn("ml-auto size-1.5 shrink-0 rounded-full", STATUS_DOT[plugin.status])} />,
+    items,
+  };
 }
 
 const INSTALL_ITEM: SettingItem = {
@@ -107,10 +131,7 @@ const INSTALL_ITEM: SettingItem = {
   control: () => <PluginInstallControl />,
 };
 
-/**
- * 还没装插件时的空状态（Fable 5.2 第二轮审查：原来下面是一片空白）：圆底图标加一行说明，
- * 告诉主人这里以后会有什么
- */
+/** 还没装插件时的空状态：圆底图标加一行说明，告诉主人这里以后会有什么 */
 const EMPTY_ITEM: SettingItem = {
   id: "plugin.empty",
   name: "plugins:empty.name",
@@ -125,16 +146,29 @@ const EMPTY_ITEM: SettingItem = {
   ),
 };
 
-/** 「插件」这一类：插件列表变了就重新拼 */
+/** 「插件」主分类 + 每个已装插件的独立子菜单：插件列表变了就重新拼 */
 export function usePluginsSection(): SettingsSection {
   const { plugins } = usePlugins();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const installedItem: SettingItem = {
+      id: "plugin.list",
+      name: "plugins:installed.group",
+      note: "plugins:installed.note",
+      bare: true,
+      control: (env) => <PluginList plugins={plugins} onOpen={(id) => env.openTab?.(pluginSectionId(id))} />,
+    };
+    return {
       id: PLUGINS_SECTION_ID,
       title: "plugins:section",
       icon: <Blocks />,
-      items: [INSTALL_ITEM, ...(plugins.length ? plugins.flatMap(pluginItems) : [EMPTY_ITEM])],
-    }),
-    [plugins],
-  );
+      badge:
+        plugins.length > 0 ? (
+          <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+            {plugins.length}
+          </span>
+        ) : undefined,
+      items: [INSTALL_ITEM, plugins.length > 0 ? installedItem : EMPTY_ITEM],
+      children: plugins.map(pluginSubSection),
+    };
+  }, [plugins]);
 }

@@ -49,8 +49,26 @@
   },
   "upgrade": {
     "check": "检查更新",
+    "checkAll": "检查全部插件更新",
     "latest": "「{{name}}」已经是最新的。",
+    "allLatest": "全部 {{count}} 个插件都已是最新。",
+    "found": "发现 {{count}} 个插件有新版本。",
+    "available": "有更新",
     "done": "「{{name}}」换成新的了。"
+  },
+  "installed": {
+    "group": "已安装",
+    "note": "点进任意插件可单独管理开关、更新、卸载与设置项。",
+    "open": "打开「{{name}}」设置"
+  },
+  "groups": {
+    "settings": "插件设置",
+    "desktop": "桌面卡片",
+    "page": "更多设置"
+  },
+  "noSettings": {
+    "name": "没有额外设置项",
+    "note": "这个插件没有提供可调的设置项或桌面卡片，可以在上方开关、更新或卸载。"
   },
   "remove": {
     "button": "卸载",

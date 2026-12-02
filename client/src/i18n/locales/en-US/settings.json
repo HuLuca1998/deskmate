@@ -1,6 +1,7 @@
 {
   "title": "Settings",
   "search": "Search all settings",
+  "clearSearch": "Clear search",
   "empty": "No matching settings.",
   "section": {
     "look": "Appearance",

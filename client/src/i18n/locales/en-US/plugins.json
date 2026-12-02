@@ -49,8 +49,26 @@
   },
   "upgrade": {
     "check": "Check for updates",
+    "checkAll": "Check all plugin updates",
     "latest": "“{{name}}” is up to date.",
+    "allLatest": "All {{count}} plugins are up to date.",
+    "found": "{{count}} plugin updates available.",
+    "available": "Update",
     "done": "“{{name}}” is updated."
+  },
+  "installed": {
+    "group": "Installed",
+    "note": "Select a plugin to manage its switch, updates, removal, and settings.",
+    "open": "Open “{{name}}” settings"
+  },
+  "groups": {
+    "settings": "Plugin settings",
+    "desktop": "Desktop cards",
+    "page": "More settings"
+  },
+  "noSettings": {
+    "name": "No extra settings",
+    "note": "This plugin has no extra settings or desktop cards. You can enable, update, or remove it above."
   },
   "remove": {
     "button": "Remove",

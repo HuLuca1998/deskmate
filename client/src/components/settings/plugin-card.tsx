@@ -9,15 +9,7 @@ import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
-import { statusText } from "./plugin-status.ts";
-
-const STATUS_DOT: Record<PluginInfo["status"], string> = {
-  running: "bg-ok",
-  idle: "bg-ok",
-  disabled: "bg-muted-foreground/50",
-  error: "bg-destructive",
-  incompatible: "bg-warn",
-};
+import { STATUS_DOT, statusText } from "./plugin-status.ts";
 
 /** 卸载前问一句：默认连它存的设置和数据一起删（product.md 待定第 14 条，Claude 的倾向） */
 function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void; onRemove(keepData: boolean): void }) {
@@ -57,7 +49,7 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
 }
 
 /**
- * 设置里一个已装的插件：版本、来源、提交号、状态，右边开关、更新、卸载（都是图标按钮，06-ui §5）。
+ * 单个插件子菜单顶部的状态与操作卡：状态、版本、提交号、来源，右边检查更新、卸载、开关（都是图标按钮，06-ui §5）。
  * 更新先拉下来检查，给主人看多要了哪些权限，点头了才换上；卸载先问一句。
  */
 export function PluginCard({ plugin }: { plugin: PluginInfo }) {
@@ -95,17 +87,19 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   };
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3 rounded-lg bg-secondary/45 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
       <div className="flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
           <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            <i aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[plugin.status])} />
-            <span className={cn("truncate", plugin.status === "error" && "text-destructive")}>
+            <i aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[plugin.status])} />
+            <span className={cn("truncate font-medium", plugin.status === "error" && "text-destructive")}>
               {statusText(plugin, t)}
             </span>
           </span>
           <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
-            <span className="shrink-0">v{plugin.manifest.version}</span>
+            <span className="shrink-0 rounded bg-background/70 px-1.5 py-0.5 text-foreground/85">
+              v{plugin.manifest.version}
+            </span>
             <span className="shrink-0" title={plugin.commit}>
               {shortCommit(plugin.commit)}
             </span>

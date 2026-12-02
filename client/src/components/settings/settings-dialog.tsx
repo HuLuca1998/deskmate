@@ -1,4 +1,4 @@
-import { Search, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -7,14 +7,20 @@ import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { matches, type SettingItem, type SettingsEnv, type SettingsSection } from "./sections.ts";
+import {
+  resolveSection,
+  type SettingItem,
+  type SettingsEnv,
+  type SettingsSection,
+  searchSections,
+} from "./sections.ts";
 import { SettingRow } from "./setting-row.tsx";
 
 interface DialogProps {
   open: boolean;
   sections: readonly SettingsSection[];
   env: SettingsEnv;
-  /** 停在哪个分类 */
+  /** 停在哪个分类或插件子菜单 */
   tab: string;
   onTab(tab: string): void;
   onClose(): void;
@@ -22,17 +28,44 @@ interface DialogProps {
 
 const shown = (env: SettingsEnv) => (item: SettingItem) => (item.visible ? item.visible(env) : true);
 
+/** 把同一页里的设置项按 group 分块，块内末行不画底线 */
+function SectionItems({ items, env }: { items: readonly SettingItem[]; env: SettingsEnv }) {
+  const { t } = useT();
+  const blocks: Array<{ group?: string; items: SettingItem[] }> = [];
+  for (const item of items) {
+    const prev = blocks.at(-1);
+    if (prev && prev.group === item.group) prev.items.push(item);
+    else blocks.push({ group: item.group, items: [item] });
+  }
+  return (
+    <>
+      {blocks.map((block, index) => (
+        <div key={block.group ?? `block-${index}`} className={cn(block.group && "mt-5 first:mt-1")}>
+          {block.group ? (
+            <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground">{t(block.group)}</h3>
+          ) : null}
+          {block.items.map((item, i) => (
+            <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
 /**
- * 设置：居中的对话框，左边搜索和分类，右边一行一项、控件靠右（product.md 第 43 条）。
+ * 设置：居中的对话框，左边搜索、分类和插件子菜单，右边抬头加按组分块的设置项（product.md 第 43、69 条）。
  * 切换分类只换右边的内容，不重建对话框（重建等于入场动画重播，看着像关了又开，08-motion §4）。
- * 搜索跨全部分类，搜出来的按分类加小标题，清空后回到当前分类。Esc 先清搜索，再按一次才关。
+ * 搜索跨全部分类和所有插件子菜单，搜出来的按分类加小标题，清空后回到当前分类。Esc 先清搜索，再按一次才关。
  */
 export function SettingsDialog(props: DialogProps) {
   const { t } = useT();
   const { sections, env } = props;
   const [query, setQuery] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
-  const current = sections.find((s) => s.id === props.tab) ?? sections[0];
+  const resolved = resolveSection(sections, props.tab);
+  const current = resolved?.section;
+  const parent = resolved?.parent;
   const visible = shown(env);
 
   // 关掉再打开时，搜索框清空
@@ -56,20 +89,15 @@ export function SettingsDialog(props: DialogProps) {
     }
   };
 
-  const results = query
-    ? sections
-        .map((s) => ({
-          section: s,
-          items: s.items.filter(visible).filter((i) => matches(i, query, t)),
-        }))
-        .filter((r) => r.items.length > 0)
-    : [];
+  const fullEnv: SettingsEnv = { ...env, openTab: pickTab };
+  const results = query ? searchSections(sections, query, fullEnv, t) : [];
+  const clearSearch = t("settings:clearSearch");
 
   return (
     <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[min(640px,calc(100%-56px))] w-[min(920px,calc(100%-56px))] max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none"
+        className="flex h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))] max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none"
         onKeyDownCapture={(event) => {
           // 搜着的时候 Esc 先清搜索
           if (event.key === "Escape" && query) {
@@ -91,8 +119,8 @@ export function SettingsDialog(props: DialogProps) {
             <X />
           </Button>
         </header>
-        <div className="grid min-h-0 flex-1 grid-cols-[212px_minmax(0,1fr)]">
-          <nav className="flex flex-col gap-2.5 overflow-y-auto px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border)]">
+        <div className="grid min-h-0 flex-1 grid-cols-[224px_minmax(0,1fr)]">
+          <nav className="flex flex-col gap-3 overflow-y-auto bg-secondary/25 px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border)]">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -100,51 +128,121 @@ export function SettingsDialog(props: DialogProps) {
                 value={query}
                 placeholder={t("settings:search")}
                 aria-label={t("settings:search")}
-                className="h-8 pl-8 select-text"
+                className={cn("h-8 pl-8 select-text", query && "pr-7")}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
+              {query ? (
+                <button
+                  type="button"
+                  title={clearSearch}
+                  aria-label={clearSearch}
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
             </div>
             <div className="flex flex-col gap-0.5">
               {sections.map((s) => {
                 const active = s.id === current?.id && !query;
+                const childActive = !query && parent?.id === s.id;
+                const hasChildren = (s.children?.length ?? 0) > 0;
                 return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => pickTab(s.id)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4",
-                      active && "bg-accent text-foreground hover:bg-accent",
-                    )}
-                  >
-                    {s.icon}
-                    <span>{t(s.title)}</span>
-                  </button>
+                  <div key={s.id} className="flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => pickTab(s.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0",
+                        childActive && "text-foreground",
+                        active && "bg-accent text-foreground hover:bg-accent",
+                      )}
+                    >
+                      {s.icon}
+                      <span className="truncate">{t(s.title)}</span>
+                      {s.badge}
+                    </button>
+                    {hasChildren ? (
+                      <div className="mt-0.5 mb-1 ml-[17px] flex flex-col gap-0.5 border-l border-border pl-2.5">
+                        {s.children?.map((child) => {
+                          const subActive = child.id === current?.id && !query;
+                          return (
+                            <button
+                              key={child.id}
+                              type="button"
+                              onClick={() => pickTab(child.id)}
+                              aria-current={subActive ? "page" : undefined}
+                              className={cn(
+                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-[12.5px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0",
+                                subActive && "bg-accent text-foreground hover:bg-accent",
+                              )}
+                            >
+                              {child.icon}
+                              <span className="truncate">{t(child.title)}</span>
+                              {child.badge}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
           </nav>
-          <div ref={bodyRef} className="overflow-y-auto px-[22px] pt-[18px] pb-6">
+          <div ref={bodyRef} className="overflow-y-auto px-6 pt-5 pb-7">
             {query ? (
               results.length > 0 ? (
-                results.map(({ section, items }) => (
-                  <section key={section.id} className="mt-[18px] first:mt-0">
-                    <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-primary">{t(section.title)}</h3>
-                    {items.map((item) => (
-                      <SettingRow key={item.id} item={item} env={env} />
+                results.map(({ section, parent: hitParent, items }) => (
+                  <section key={section.id} className="mt-5 first:mt-0">
+                    <button
+                      type="button"
+                      onClick={() => pickTab(section.id)}
+                      className="mb-1 inline-flex items-center gap-1 rounded text-[11px] font-semibold tracking-wide text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {hitParent ? (
+                        <>
+                          <span>{t(hitParent.title)}</span>
+                          <ChevronRight className="size-3 opacity-70" />
+                        </>
+                      ) : null}
+                      <span>{t(section.title)}</span>
+                    </button>
+                    {items.map((item, i) => (
+                      <SettingRow key={item.id} item={item} env={fullEnv} last={i === items.length - 1} />
                     ))}
                   </section>
                 ))
               ) : (
-                <p className="mt-[18px] text-muted-foreground">{t("settings:empty")}</p>
+                <p className="mt-5 text-sm text-muted-foreground">{t("settings:empty")}</p>
               )
             ) : current ? (
               <>
-                <h2 className="mb-1.5 text-[15px] font-semibold">{t(current.title)}</h2>
-                {current.items.filter(visible).map((item) => (
-                  <SettingRow key={item.id} item={item} env={env} />
-                ))}
+                <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
+                  {parent ? (
+                    <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                      <button
+                        type="button"
+                        onClick={() => pickTab(parent.id)}
+                        className="rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {t(parent.title)}
+                      </button>
+                      <ChevronRight className="size-3 opacity-60" />
+                      <span className="text-foreground/80">{t(current.title)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+                    {current.icon}
+                    <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
+                  </div>
+                  {current.subtitle ? (
+                    <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                  ) : null}
+                </div>
+                <SectionItems items={current.items.filter(visible)} env={fullEnv} />
               </>
             ) : null}
           </div>

@@ -1,6 +1,15 @@
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import type { Translate } from "../../i18n/use-t.ts";
 
+/** 插件状态小圆点的主题色类：列表、侧栏子菜单和详情卡共用一份 */
+export const STATUS_DOT: Record<PluginInfo["status"], string> = {
+  running: "bg-ok",
+  idle: "bg-ok",
+  disabled: "bg-muted-foreground/50",
+  error: "bg-destructive",
+  incompatible: "bg-warn",
+};
+
 /**
  * 插件状态的说法。出错的带上原因：server 给的原因有两种——词条的键（err.plugin.*，翻成句子）
  * 和沙箱里报上来的英文短句（原样放，不翻）。

@@ -1,6 +1,7 @@
 {
   "title": "设置",
   "search": "搜索全部设置",
+  "clearSearch": "清空搜索",
   "empty": "没有找到匹配的设置项。",
   "section": {
     "look": "外观",
