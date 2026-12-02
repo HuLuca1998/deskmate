@@ -1,5 +1,5 @@
 import path from "node:path";
-import { BrowserWindow, nativeTheme, screen } from "electron";
+import { BrowserWindow, nativeTheme, screen, shell } from "electron";
 import type { Settings } from "../contract/settings.ts";
 import { resolveTheme } from "../contract/theme/themes.ts";
 
@@ -43,8 +43,12 @@ export function createClientWindow(settings: Settings): BrowserWindow {
       nodeIntegration: false,
     },
   });
-  // 页面里的链接不在这个窗口里打开，也不开新窗口
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // 页面里的 https 外链（如插件市场跳 GitHub）交给系统浏览器，不在 app 里开新窗口
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://"))
+      void shell.openExternal(url).catch(() => {});
+    return { action: "deny" };
+  });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   void win.loadFile(path.join(here, "../../client/index.html"));
   return win;

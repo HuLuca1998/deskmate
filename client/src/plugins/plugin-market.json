@@ -1,0 +1,17 @@
+[
+  {
+    "id": "lyrics",
+    "name": {
+      "zh-CN": "歌词",
+      "en-US": "Lyrics"
+    },
+    "summary": {
+      "zh-CN": "跟着正在播放的歌显示逐字歌词：菜单全屏歌词、紧凑两行/透明/播放+歌词一体化组件、双尺寸桌面歌词，并内置 Discord 正在收听同步。",
+      "en-US": "Live word-by-word karaoke lyrics for what is playing: full menu stage, compact / transparent / combined player+lyrics widgets, dual-size desktop cards, and Discord Listening sync."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-lyrics",
+    "author": "HuLuca1998",
+    "icon": "music",
+    "tags": ["music", "lyrics", "discord"]
+  }
+]

@@ -99,5 +99,13 @@
   "empty": {
     "name": "还没有装插件",
     "note": "装好的插件会列在这里：开关、更新、卸载，还有它的设置项。上面填一个 git 地址就能装。"
+  },
+  "market": {
+    "section": "插件市场",
+    "note": "随 Deskmate 版本维护的插件注册清单，可跳转 GitHub 查看源码或一键检查权限并安装。",
+    "installed": "已安装",
+    "install": "安装「{{name}}」",
+    "openRepo": "在 GitHub 打开「{{name}}」",
+    "empty": "插件市场清单为空。"
   }
 }

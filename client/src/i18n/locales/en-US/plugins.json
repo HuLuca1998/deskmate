@@ -99,5 +99,13 @@
   "empty": {
     "name": "No plugins yet",
     "note": "Installed plugins show up here with their switch, update, uninstall and settings. Paste a git address above to install one."
+  },
+  "market": {
+    "section": "Plugin Market",
+    "note": "Curated plugin registry bundled with Deskmate. Jump to GitHub or inspect permissions and install in one click.",
+    "installed": "Installed",
+    "install": "Install “{{name}}”",
+    "openRepo": "Open “{{name}}” on GitHub",
+    "empty": "No plugins registered yet."
   }
 }
