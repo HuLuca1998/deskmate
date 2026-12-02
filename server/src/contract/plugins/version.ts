@@ -5,8 +5,8 @@
  */
 
 /** 现在这一版插件接口 */
-/** 1.3.0（2026-12-02）：专属目录三层存储、插件默认 setting.json 与隔离缓存 ctx.cache（adr-014） */
-export const PLUGIN_API_VERSION = "1.3.0";
+/** 1.4.0（2026-12-02）：宿主只读系统资源采集 ctx.system 与 permissions.systemMonitor（adr-015） */
+export const PLUGIN_API_VERSION = "1.4.0";
 
 type Triple = [number, number, number];
 

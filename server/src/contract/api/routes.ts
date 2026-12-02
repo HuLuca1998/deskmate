@@ -16,6 +16,7 @@ export const ROUTES = {
   storageGetSummary: route("GET", "/api/v1/storage/getSummary"),
   storageClearCache: route("POST", "/api/v1/storage/clearCache"),
   storageOpenPath: route("POST", "/api/v1/storage/openPath"),
+  systemGetSnapshot: route("GET", "/api/v1/system/getSnapshot"),
   settingsGet: route("GET", "/api/v1/settings/getSettings"),
   settingsUpdate: route("PUT", "/api/v1/settings/updateSettings"),
   dockGet: route("GET", "/api/v1/dock/getLayout"),

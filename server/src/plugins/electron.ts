@@ -4,6 +4,7 @@ import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
+import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import { servePluginFile, VIRTUAL_PREFIX } from "./files.ts";
 import { API_PREFIX, handlePluginApi } from "./plugin-api.ts";
 
@@ -36,6 +37,7 @@ export function handlePluginProtocol(
   media?: MediaService,
   desktop?: DesktopCards,
   pet?: PetService,
+  systemMonitor?: SystemMonitorService,
 ): void {
   protocol.handle(PLUGIN_SCHEME, async (req) => {
     const url = new URL(req.url);
@@ -49,6 +51,7 @@ export function handlePluginProtocol(
         ...(media ? { media } : {}),
         ...(desktop ? { desktop } : {}),
         ...(pet ? { pet } : {}),
+        ...(systemMonitor ? { systemMonitor } : {}),
       });
     return servePluginFile(url, active.manifest, active.dir);
   });

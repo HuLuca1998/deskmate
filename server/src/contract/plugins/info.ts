@@ -50,6 +50,7 @@ export interface StagedPlugin {
     addedHosts: string[];
     addedMedia: boolean;
     addedPet?: boolean;
+    addedSystemMonitor?: boolean;
   };
 }
 
@@ -72,7 +73,7 @@ export function placeholderManifest(id: string): PluginManifest {
     version: "0.0.0",
     engine: "*",
     ui: "",
-    permissions: { hosts: [], media: false, pet: false },
+    permissions: { hosts: [], media: false, pet: false, systemMonitor: false },
     menu: [],
     widgets: [],
     desktop: [],
@@ -157,6 +158,9 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
       addedHosts: hosts,
       addedMedia: u.addedMedia,
       ...(typeof u.addedPet === "boolean" ? { addedPet: u.addedPet } : {}),
+      ...(typeof u.addedSystemMonitor === "boolean"
+        ? { addedSystemMonitor: u.addedSystemMonitor }
+        : {}),
     };
   }
   return {

@@ -197,6 +197,9 @@ export class PluginService {
             manifest.permissions.media && !existing.manifest.permissions.media,
           addedPet:
             manifest.permissions.pet && !existing.manifest.permissions.pet,
+          addedSystemMonitor:
+            manifest.permissions.systemMonitor &&
+            !existing.manifest.permissions.systemMonitor,
         }
       : undefined;
     return {

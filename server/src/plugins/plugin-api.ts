@@ -5,11 +5,13 @@ import { type MediaState, readMediaAction } from "../contract/media.ts";
 import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
+import type { SystemSnapshot } from "../contract/system-monitor.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
+import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import {
   BlockedAddressError,
   safeRequest,
@@ -36,6 +38,8 @@ export interface PluginApiDeps {
   media?: MediaService;
   /** 灵动岛宠物联动；插件要在清单里声明 pet 才能调（adr-013） */
   pet?: PetService;
+  /** 宿主只读系统资源采集；插件要在清单里声明 systemMonitor 才拿得到（adr-015） */
+  systemMonitor?: SystemMonitorService;
   /** 插件开关自己的桌面卡片（比如歌词菜单页上的「桌面歌词」按钮） */
   desktop?: DesktopCards;
   /** 测试里换成假的 */
@@ -208,6 +212,7 @@ function eventStream(
   id: string,
   state: PluginState,
   media: MediaService | undefined,
+  systemMonitor: SystemMonitorService | undefined,
   signal: AbortSignal,
 ): Response {
   const enc = new TextEncoder();
@@ -218,7 +223,8 @@ function eventStream(
         e:
           | PluginEvent
           | { type: "ping" }
-          | ({ type: "media.changed" } & MediaState),
+          | ({ type: "media.changed" } & MediaState)
+          | { type: "system.changed"; snapshot: SystemSnapshot },
       ): void => {
         c.enqueue(
           enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`),
@@ -231,10 +237,15 @@ function eventStream(
       const unsubscribeMedia = media?.subscribe((s) =>
         send({ type: "media.changed", ...s }),
       );
+      // 只有声明了 systemMonitor 的插件才触发系统采集（按需启停，零订阅零开销）
+      const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
+        send({ type: "system.changed", snapshot }),
+      );
       stop = () => {
         clearInterval(timer);
         unsubscribe();
         unsubscribeMedia?.();
+        unsubscribeSystem?.();
       };
       const close = (): void => {
         stop();
@@ -334,10 +345,19 @@ export async function handlePluginApi(
             id,
             deps.state,
             m.permissions.media ? deps.media : undefined,
+            m.permissions.systemMonitor ? deps.systemMonitor : undefined,
             req.signal,
           );
         case "getMedia":
           return reply(ok(mediaOf(m, deps).state(), traceId), 200);
+        case "getSystem": {
+          if (!m.permissions.systemMonitor)
+            throw new ApiError(ERRORS.pluginPermission, {
+              name: "systemMonitor",
+            });
+          if (!deps.systemMonitor) throw new ApiError(ERRORS.notFound);
+          return reply(ok(await deps.systemMonitor.snapshot(), traceId), 200);
+        }
       }
       throw new ApiError(ERRORS.notFound);
     }

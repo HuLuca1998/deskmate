@@ -1,4 +1,4 @@
-import { Check, Globe, Music, Sparkles, X } from "lucide-react";
+import { Activity, Check, Globe, Music, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -37,7 +37,9 @@ export function StagedCard({
   const m = staged.manifest;
   const up = staged.upgrade;
   const added = (host: string) => up?.addedHosts.includes(host) ?? false;
-  const moreAsked = up ? up.addedHosts.length > 0 || up.addedMedia || Boolean(up.addedPet) : false;
+  const moreAsked = up
+    ? up.addedHosts.length > 0 || up.addedMedia || Boolean(up.addedPet) || Boolean(up.addedSystemMonitor)
+    : false;
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
@@ -107,6 +109,17 @@ export function StagedCard({
             </span>
           ) : (
             <span className="text-muted-foreground">{t("plugins:staged.petNo")}</span>
+          )}
+        </Line>
+        <Line label={t("plugins:staged.systemMonitor")}>
+          {m.permissions.systemMonitor ? (
+            <span className={cn("flex items-center gap-1.5", up?.addedSystemMonitor && "text-warn")}>
+              <Activity className="size-3 shrink-0 opacity-70" aria-hidden />
+              {t("plugins:staged.systemMonitorYes")}
+              {up?.addedSystemMonitor ? <small>{t("plugins:staged.added")}</small> : null}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">{t("plugins:staged.systemMonitorNo")}</span>
           )}
         </Line>
         {contributes.length > 0 ? (

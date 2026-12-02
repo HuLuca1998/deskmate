@@ -24,6 +24,7 @@ import { PluginState } from "../modules/plugins/state.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { ClientMotion } from "../modules/stage/service.ts";
 import { StorageService } from "../modules/storage/service.ts";
+import { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
 import { createDeskmateHome } from "../store/home.ts";
@@ -175,6 +176,7 @@ const router = mountAll({
     focus: () => {},
   }),
   storage,
+  systemMonitor: new SystemMonitorService(),
 });
 
 before(async () => {

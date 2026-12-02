@@ -37,6 +37,7 @@ import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
 import { ClientMotion } from "./modules/stage/service.ts";
 import { StorageService } from "./modules/storage/service.ts";
+import { SystemMonitorService } from "./modules/system-monitor/service.ts";
 import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
@@ -54,6 +55,7 @@ import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome, resolveDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
+import { MacSystemCollector } from "./system-monitor/collector.ts";
 import { installAppMenu } from "./windows/app-menu.ts";
 import {
   applyColorMode,
@@ -115,6 +117,7 @@ let plugins: PluginService | undefined;
 let media: MediaService | undefined;
 let discord: DiscordService | undefined;
 let pet: PetService | undefined;
+let systemMonitor: SystemMonitorService | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -151,6 +154,7 @@ function shutdown(): void {
   pluginState?.flush();
   plugins?.stopAll();
   pet?.stop();
+  systemMonitor?.stop();
   discord?.stop();
   media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
@@ -400,7 +404,17 @@ async function start(): Promise<void> {
       }
     },
   });
-  handlePluginProtocol(plugins, pluginState, media, desktop, pet);
+  systemMonitor = new SystemMonitorService(
+    new MacSystemCollector(home?.binDir),
+  );
+  handlePluginProtocol(
+    plugins,
+    pluginState,
+    media,
+    desktop,
+    pet,
+    systemMonitor,
+  );
   guardPluginPermissions();
   const router = mountAll({
     app: new AppService(() => ({
@@ -425,6 +439,7 @@ async function start(): Promise<void> {
     pluginState,
     desktop,
     storage,
+    systemMonitor,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌

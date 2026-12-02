@@ -141,6 +141,11 @@ export interface PluginContext {
       action?: { type: "openPanel" | "openDesktop"; target: string };
     }): Promise<void>;
   };
+  /** 宿主只读系统资源监控（插件接口 1.4，清单需声明 permissions.systemMonitor，adr-015） */
+  system: {
+    snapshot(): Promise<Record<string, unknown>>;
+    onSnapshot(fn: (snapshot: Record<string, unknown>) => void): () => void;
+  };
   /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
   theme(): Theme | undefined;
   onTheme(fn: (theme: Theme) => void): () => void;
@@ -261,6 +266,13 @@ export async function connect(): Promise<PluginContext> {
     for (const fn of mediaFns) fn(s.nowPlaying, s.available);
   });
 
+  const systemFns = new Set<(snapshot: Record<string, unknown>) => void>();
+  es.addEventListener("system.changed", (e) => {
+    const s = (JSON.parse(e.data) as { snapshot?: Record<string, unknown> })
+      .snapshot;
+    if (s) for (const fn of systemFns) fn(s);
+  });
+
   return {
     id: info.id,
     apiVersion: info.apiVersion,
@@ -340,6 +352,14 @@ export async function connect(): Promise<PluginContext> {
       },
       react: async (reaction) => {
         await call("petReact", reaction);
+      },
+    },
+    system: {
+      snapshot: async () =>
+        (await call("getSystem")) as Record<string, unknown>,
+      onSnapshot(fn) {
+        systemFns.add(fn);
+        return () => systemFns.delete(fn);
       },
     },
     theme: () => theme,

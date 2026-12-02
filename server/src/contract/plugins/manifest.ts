@@ -104,6 +104,8 @@ export interface PluginPermissions {
   media: boolean;
   /** 联动灵动岛宠物（adr-013 §2） */
   pet: boolean;
+  /** 只读采集本机系统资源快照（CPU/GPU/内存/磁盘/网络/电池/Top 进程，adr-015） */
+  systemMonitor: boolean;
 }
 
 export interface PluginManifest {
@@ -278,7 +280,7 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
   const r = raw === undefined ? {} : record(raw);
   if (!r) {
     errors.push("permissions");
-    return { hosts: [], media: false, pet: false };
+    return { hosts: [], media: false, pet: false, systemMonitor: false };
   }
   const hosts: string[] = [];
   if (r.hosts !== undefined) {
@@ -295,10 +297,13 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
     errors.push("permissions.media");
   if (r.pet !== undefined && typeof r.pet !== "boolean")
     errors.push("permissions.pet");
+  if (r.systemMonitor !== undefined && typeof r.systemMonitor !== "boolean")
+    errors.push("permissions.systemMonitor");
   return {
     hosts: [...new Set(hosts)],
     media: r.media === true,
     pet: r.pet === true,
+    systemMonitor: r.systemMonitor === true,
   };
 }
 

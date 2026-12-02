@@ -20,7 +20,7 @@ function manifest(
     version: "1.0.0",
     engine: "^1.2",
     ui: "",
-    permissions: { hosts: [], media: false, pet: true },
+    permissions: { hosts: [], media: false, pet: true, systemMonitor: false },
     menu: [{ id: "main", title: "主界面", icon: "music", page: "index.html" }],
     widgets: [],
     desktop: [
