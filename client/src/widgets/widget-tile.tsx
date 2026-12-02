@@ -38,7 +38,7 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
     case "toggle":
       return <ToggleView view={view} size={size} act={act} />;
     case "slider":
-      return <SliderView view={view} act={act} />;
+      return <SliderView view={view} size={size} act={act} />;
     case "launcher":
       return <LauncherView view={view} act={act} />;
     case "meter":
@@ -97,7 +97,8 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
     return (
       <Card
         data-short={item.h === 1 ? "" : undefined}
-        className="relative h-full gap-0 rounded-tile border-0 px-3 py-2.5 shadow-tile ring-0 in-data-[short]:py-0 data-[short]:py-0"
+        // 控制中心式统一表面与微抬阴影（伪元素淡入，不过渡 box-shadow，docs/rules/06-ui.md §3.1、08-motion §1）
+        className="relative h-full gap-0 rounded-tile border-0 p-3 shadow-tile ring-0 transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 in-data-[short]:py-0 data-[short]:py-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       >
         <ControlBody view={view} size={item} act={act} />
         {demo ? (

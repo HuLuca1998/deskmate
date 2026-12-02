@@ -1,6 +1,6 @@
 import { Music, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetAction, WidgetView } from "../registry.ts";
@@ -8,14 +8,11 @@ import { progressAt } from "../system/media.ts";
 
 type Media = Extract<WidgetView, { shape: "media" }>;
 
-/** 封面的底：没有封面（或还没取到）时，用强调色铺一块渐变，中间一个音符 */
+/** 封面的底：同心圆角，没封面时用强调色铺柔和渐变 */
 const ART_BASE =
-  "relative grid shrink-0 place-items-center overflow-hidden rounded-[calc(var(--tile-radius)*0.55)] text-primary-foreground [background:linear-gradient(140deg,var(--primary),color-mix(in_srgb,var(--primary)_35%,var(--card)))]";
+  "relative grid shrink-0 place-items-center overflow-hidden rounded-[calc(var(--tile-radius)-6px)] text-primary-foreground shadow-[inset_0_0_0_1px_var(--border)] [background:linear-gradient(140deg,var(--primary),color-mix(in_srgb,var(--primary)_35%,var(--card)))]";
 
-/**
- * 封面。换歌时先在后台把新图解码好再换上（decode()），不然会先闪一下空白；
- * 解码失败（坏图）就还是音符。
- */
+/** 封面：后台 decode() 完再淡入换上，避免闪白 */
 function Art({ src, className }: { src: string | undefined; className: string }) {
   const [shown, setShown] = useState<string | undefined>(undefined);
   useEffect(() => {
@@ -41,7 +38,7 @@ function Art({ src, className }: { src: string | undefined; className: string })
   }, [src]);
   return (
     <span aria-hidden className={`${ART_BASE} ${className}`}>
-      <Music className="size-[45%] opacity-85" />
+      <Music className="size-[42%] opacity-85" />
       {shown ? (
         <img
           src={shown}
@@ -55,17 +52,11 @@ function Art({ src, className }: { src: string | undefined; className: string })
   );
 }
 
-/** 按钮按下时别让外面当成拖动的开始 */
 const stop = (event: React.PointerEvent) => event.stopPropagation();
 
-/**
- * 进度条：交给 Web Animations 从现在的位置线性推到头，主线程不用每帧去管
- * （Fable 5.2 第二轮审查：原来每帧 rAF，岛收起、页签被盖住时也照跑，实测 75 次/秒）。
- * 只动 transform（scaleX，08-motion §1）；暂停、拖进度、换歌（view 变了）时重建。
- */
+/** 进度条：Web Animations API 推 scaleX（纯 transform，0 rAF） */
 function Progress({ view }: { view: Media }) {
   const bar = useRef<HTMLElement>(null);
-  // 画之前先摆好（layout effect），不先闪一帧满格；不用 Tailwind 的 scale-x-*：它写的是 scale 属性，会和这里的 transform 叠在一起
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
@@ -82,25 +73,32 @@ function Progress({ view }: { view: Media }) {
     return () => anim.cancel();
   }, [view]);
   return (
-    <span className="mt-auto mb-1 h-1 overflow-hidden rounded-full bg-secondary">
+    <span className="mt-auto mb-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">
       <i ref={bar} className="block h-full origin-left rounded-full bg-primary" />
     </span>
   );
 }
 
 /**
- * 正在播放。大的（4×2）：封面、歌名、歌手、进度、三个按钮；小的（2×1）：封面和播放暂停。
- * 读不到这台电脑的播放信息（available 为 false）时照常画，按钮置灰。
+ * 正在播放（参照 Apple 控制中心，docs/rules/06-ui.md §3.1）：
+ * 4×2 左侧同心大封面，右侧歌名/歌手、饱满进度条与主次分明的圆形播放控制；
+ * 2×1 紧凑小封面 + 圆形播停钮。读不到时按钮置灰。
  */
 export function MediaView({ view, size, act }: { view: Media; size: CellSize; act(a: WidgetAction): void }) {
   const { t } = useT();
   const playLabel = t(view.playing ? "widgets:media.pause" : "widgets:media.play");
   const off = !view.available;
-  const play = (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="rounded-full"
+
+  const playBtn = (primary: boolean) => (
+    <button
+      type="button"
+      className={cn(
+        "grid place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
+        primary
+          ? "size-8 bg-secondary text-foreground hover:bg-accent"
+          : "size-7 bg-secondary/85 text-foreground hover:bg-accent",
+        view.playing && !off && "bg-primary text-primary-foreground hover:bg-primary/90",
+      )}
       title={playLabel}
       aria-label={playLabel}
       aria-pressed={view.playing}
@@ -108,51 +106,57 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
       onPointerDown={stop}
       onClick={() => act({ type: "press", id: "play" })}
     >
-      {view.playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-    </Button>
+      {view.playing ? (
+        <Pause className={primary ? "size-3.5" : "size-3"} fill="currentColor" />
+      ) : (
+        <Play className={cn(primary ? "size-3.5" : "size-3", "translate-x-[0.5px]")} fill="currentColor" />
+      )}
+    </button>
   );
+
   if (size.h < 2) {
     return (
       <div
-        className="flex h-full items-center justify-between gap-1.5"
+        className="flex h-full items-center justify-between gap-2"
         title={view.artist ? `${view.title} · ${view.artist}` : view.title}
       >
-        <Art src={view.artwork} className="size-7" />
-        {play}
+        <Art src={view.artwork} className="size-7 rounded-md" />
+        {playBtn(false)}
       </div>
     );
   }
+
   return (
     <div className="flex h-full gap-3">
       <Art src={view.artwork} className="aspect-square h-full" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-[13px] leading-tight font-semibold">{view.title}</b>
-        <small className="truncate text-xs text-muted-foreground">{view.artist}</small>
+        <b className="truncate text-[13.5px] leading-tight font-semibold text-foreground">{view.title}</b>
+        <small className="mt-0.5 truncate text-[11.5px] text-muted-foreground">{view.artist}</small>
         <Progress view={view} />
-        <span className="-mx-1 flex items-center justify-between">
-          <Button
-            variant="ghost"
-            size="icon-xs"
+        <span className="flex items-center justify-between px-0.5">
+          <button
+            type="button"
+            className="grid size-7 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none"
             title={t("widgets:media.prev")}
             aria-label={t("widgets:media.prev")}
             disabled={off}
             onPointerDown={stop}
             onClick={() => act({ type: "press", id: "prev" })}
           >
-            <SkipBack fill="currentColor" />
-          </Button>
-          {play}
-          <Button
-            variant="ghost"
-            size="icon-xs"
+            <SkipBack className="size-3.5" fill="currentColor" />
+          </button>
+          {playBtn(true)}
+          <button
+            type="button"
+            className="grid size-7 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none"
             title={t("widgets:media.next")}
             aria-label={t("widgets:media.next")}
             disabled={off}
             onPointerDown={stop}
             onClick={() => act({ type: "press", id: "next" })}
           >
-            <SkipForward fill="currentColor" />
-          </Button>
+            <SkipForward className="size-3.5" fill="currentColor" />
+          </button>
         </span>
       </div>
     </div>
