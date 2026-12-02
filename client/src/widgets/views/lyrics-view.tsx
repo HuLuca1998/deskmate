@@ -1,14 +1,29 @@
-import { useLayoutEffect, useRef } from "react";
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
+import { progressAt } from "../system/media.ts";
+import { mediaFeed } from "../system/media-feed.ts";
 import { type LyricsClock, type TimedWord, wordFillPlan } from "./lyrics-timing.ts";
+import { CoverArt } from "./media-view.tsx";
 
 type Lyrics = Extract<WidgetView, { shape: "lyrics" }>;
 
+const stop = (event: React.PointerEvent) => event.stopPropagation();
+
+/** 订阅系统当前播放快照：拿封面、歌名歌手、播停态并转发切歌指令，不经插件桥传大图 */
+function useMediaSnapshot() {
+  const [state, setState] = useState(() => mediaFeed.get());
+  useEffect(() => mediaFeed.subscribe(() => setState(mediaFeed.get())), []);
+  return state;
+}
+
 /**
- * 单个字的逐字填色：底层淡字，上层高亮字套一个 scaleX 遮罩（纯 transform，08-motion §1），
+ * 单个字的逐字填色：底层淡字，上层高亮字做双向 translateX 对冲裁剪（纯 transform，08-motion §1），
  * 交给 Web Animations API 线性推，暂停或切到后台不空转 rAF。
  */
 function KaraokeWord({ word, clock }: { word: TimedWord; clock: LyricsClock }) {
@@ -18,8 +33,6 @@ function KaraokeWord({ word, clock }: { word: TimedWord; clock: LyricsClock }) {
     if (!el) return;
     const inner = el.firstElementChild as HTMLElement | null;
     const plan = wordFillPlan(word, clock, Date.now());
-    // 双向 translateX 对冲：外层 overflow-hidden 往左移、内层等距往右移，文字位置不动，
-    // 右侧裁剪边从左向右扫过，全程纯 transform 合成层（08-motion §1），不触发布局、不空转 rAF
     const fromX = (plan.from - 1) * 100;
     el.style.transform = `translateX(${fromX}%)`;
     if (inner) inner.style.transform = `translateX(${-fromX}%)`;
@@ -56,12 +69,155 @@ function KaraokeWord({ word, clock }: { word: TimedWord; clock: LyricsClock }) {
   );
 }
 
+/** 底部极细进度条：WAAPI 线性推 scaleX，纯 transform 零 rAF */
+function LyricsProgress({
+  positionMs,
+  durationMs,
+  atMs,
+  rate,
+  playing,
+}: {
+  positionMs: number;
+  durationMs: number;
+  atMs: number;
+  rate: number;
+  playing: boolean;
+}) {
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const p = progressAt(
+      {
+        shape: "media",
+        title: "",
+        artist: "",
+        playing,
+        positionMs,
+        durationMs,
+        atMs,
+        rate,
+        available: true,
+      },
+      Date.now(),
+    );
+    el.style.transform = `scaleX(${p})`;
+    if (!playing || rate <= 0 || durationMs <= 0 || p >= 1) return;
+    const remaining = (durationMs * (1 - p)) / rate;
+    const anim = el.animate([{ transform: `scaleX(${p})` }, { transform: "scaleX(1)" }], {
+      duration: remaining,
+      easing: "linear",
+      fill: "forwards",
+    });
+    return () => anim.cancel();
+  }, [positionMs, durationMs, atMs, rate, playing]);
+  if (durationMs <= 0) return null;
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] overflow-hidden bg-foreground/10"
+    >
+      <i ref={bar} className="block h-full origin-left bg-primary/85" />
+    </span>
+  );
+}
+
+/** Lyrimuse / Apple Music 风格专辑封面模糊氛围背景（无封面时铺柔和强调色光晕） */
+function LyricsBackdrop({ artwork }: { artwork: string | undefined }) {
+  return (
+    <>
+      {artwork ? (
+        <img
+          src={artwork}
+          alt=""
+          aria-hidden
+          decoding="async"
+          draggable={false}
+          className="pointer-events-none absolute inset-0 size-full scale-150 object-cover opacity-55 blur-2xl saturate-150"
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [background:radial-gradient(120%_100%_at_0%_0%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_72%)]"
+        />
+      )}
+      <span aria-hidden className="pointer-events-none absolute inset-0 [background:var(--lyrics-scrim)]" />
+    </>
+  );
+}
+
+/** 迷你玻璃播控组（上一首 / 播停 / 下一首） */
+function TransportControls({ playing, disabled, compact }: { playing: boolean; disabled: boolean; compact: boolean }) {
+  const { t } = useT();
+  const playLabel = t(playing ? "widgets:media.pause" : "widgets:media.play");
+  const btn = compact ? "size-6" : "size-7";
+  const icon = compact ? "size-3" : "size-3.5";
+  return (
+    <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-secondary/75 p-0.5 shadow-[inset_0_0_0_1px_var(--border)]">
+      <button
+        type="button"
+        className={cn(
+          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
+          btn,
+        )}
+        title={t("widgets:media.prev")}
+        aria-label={t("widgets:media.prev")}
+        disabled={disabled}
+        onPointerDown={stop}
+        onClick={() => mediaFeed.control("previous")}
+      >
+        <SkipBack className={icon} fill="currentColor" />
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "grid place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
+          btn,
+          playing && !disabled
+            ? "bg-primary text-primary-foreground hover:bg-primary/90"
+            : "bg-accent/80 text-foreground hover:bg-accent",
+        )}
+        title={playLabel}
+        aria-label={playLabel}
+        aria-pressed={playing}
+        disabled={disabled}
+        onPointerDown={stop}
+        onClick={() => mediaFeed.control("toggle")}
+      >
+        {playing ? (
+          <Pause className={icon} fill="currentColor" />
+        ) : (
+          <Play className={cn(icon, "translate-x-[0.5px]")} fill="currentColor" />
+        )}
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
+          btn,
+        )}
+        title={t("widgets:media.next")}
+        aria-label={t("widgets:media.next")}
+        disabled={disabled}
+        onPointerDown={stop}
+        onClick={() => mediaFeed.control("next")}
+      >
+        <SkipForward className={icon} fill="currentColor" />
+      </button>
+    </span>
+  );
+}
+
 /**
- * 歌词组件（docs/adr-010-歌词插件.md §4）：首页和灵动岛共用。
- * 有逐字时间轴时做逐字填色（纯 transform WAAPI，0 rAF）；换句时淡入略微上移（--dur-2，--ease-out-soft）；
- * 只有一行高的格子放不下第二行，只画当前这句。
+ * 歌词与播放+歌词一体化组件（docs/adr-010 §4、docs/rules/06-ui.md §3.1、product.md 第 73 条）：
+ * - transparent: true → 纯透明无底无框悬浮歌词（适合灵动岛常驻行）
+ * - controls: true → 封面 + 切歌控制 + 逐字歌词组合卡（5×2 / 6×2 两行、6×3 / 8×3 三行舞台）
+ * - 默认 → 紧凑逐字歌词卡（4×1 / 5×1 单行胶囊、5×2 / 6×2 专辑封面模糊氛围两行卡）
  */
 export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
+  const { t } = useT();
+  const media = useMediaSnapshot();
+  const np = media.nowPlaying;
   const lineRef = useRef<HTMLDivElement>(null);
   const words = view.line.words;
   const clock: LyricsClock = { positionMs: view.positionMs, atMs: view.atMs, rate: view.rate };
@@ -81,14 +237,139 @@ export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
     return () => anim.cancel();
   }, [lineKey]);
 
+  const activeLine =
+    words && words.length > 0
+      ? words.map((w) => <KaraokeWord key={`${w.startMs}-${w.endMs}-${w.text}`} word={w} clock={clock} />)
+      : view.line.text;
+
+  // 1) 纯透明无底无框歌词：零卡片背景、零描边，文字带主题可读性阴影
+  if (view.transparent) {
+    return (
+      <div
+        ref={lineRef}
+        className="flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-2 text-center [text-shadow:var(--lyrics-shadow)]"
+        title={view.line.text}
+      >
+        <b className={cn("w-full truncate leading-snug font-semibold", size.h > 1 ? "text-[17px]" : "text-[15px]")}>
+          {activeLine}
+        </b>
+        {view.next && size.h > 1 ? (
+          <small className="w-full truncate text-[12px] font-medium text-foreground/72">{view.next}</small>
+        ) : null}
+      </div>
+    );
+  }
+
+  const progressBar = np ? (
+    <LyricsProgress
+      positionMs={np.positionMs}
+      durationMs={np.durationMs ?? 0}
+      atMs={np.atMs}
+      rate={np.rate}
+      playing={np.playing}
+    />
+  ) : null;
+
+  // 2) 单行真胶囊（4×1 / 5×1）：左侧圆形封面 + 逐字主句 + 可选播停圆钮
+  if (size.h < 2) {
+    const playLabel = t(np?.playing ? "widgets:media.pause" : "widgets:media.play");
+    return (
+      <div className="relative flex h-full items-center gap-2.5 overflow-hidden px-2" title={view.line.text}>
+        <LyricsBackdrop artwork={np?.artwork} />
+        <CoverArt src={np?.artwork} className="relative z-10 size-7 rounded-full" />
+        <div ref={lineRef} className="relative z-10 min-w-0 flex-1">
+          <b className="block truncate text-[14px] leading-tight font-semibold">{activeLine}</b>
+        </div>
+        {view.controls ? (
+          <button
+            type="button"
+            className="relative z-10 grid size-7 shrink-0 place-items-center rounded-full bg-secondary/80 text-foreground transition-[background-color,transform] duration-(--dur-1) outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35"
+            title={playLabel}
+            aria-label={playLabel}
+            disabled={!media.available}
+            onPointerDown={stop}
+            onClick={() => mediaFeed.control("toggle")}
+          >
+            {np?.playing ? (
+              <Pause className="size-3" fill="currentColor" />
+            ) : (
+              <Play className="size-3 translate-x-[0.5px]" fill="currentColor" />
+            )}
+          </button>
+        ) : null}
+        {progressBar}
+      </div>
+    );
+  }
+
+  // 3) 播放 + 歌词一体化卡片（5×2 / 6×2 两行紧凑，6×3 / 8×3 三行舞台）
+  if (view.controls) {
+    const trackTitle = np?.title || t("widgets:media.idle");
+    const trackArtist = np?.artist || "";
+    if (size.h >= 3) {
+      // 6×3 / 8×3 旗舰舞台：顶行封面+歌名歌手+播控，中段三行 Lyrimuse 歌词舞台，底边细进度条
+      return (
+        <div className="relative flex h-full flex-col justify-between overflow-hidden p-3" title={view.line.text}>
+          <LyricsBackdrop artwork={np?.artwork} />
+          <div className="relative z-10 flex items-center gap-2.5">
+            <CoverArt src={np?.artwork} className="size-10 rounded-[11px]" />
+            <div className="min-w-0 flex-1 leading-tight">
+              <b className="block truncate text-[13px] font-semibold text-foreground">{trackTitle}</b>
+              {trackArtist ? (
+                <small className="block truncate text-[11px] text-foreground/65">{trackArtist}</small>
+              ) : null}
+            </div>
+            <TransportControls playing={np?.playing ?? false} disabled={!media.available} compact={false} />
+          </div>
+          <div ref={lineRef} className="relative z-10 my-auto flex min-w-0 flex-col gap-0.5 pt-1">
+            {view.prev ? <small className="truncate text-[11.5px] text-foreground/42">{view.prev}</small> : null}
+            <b className="truncate text-[17.5px] leading-snug font-semibold">{activeLine}</b>
+            {view.next ? <small className="truncate text-[12px] text-foreground/70">{view.next}</small> : null}
+          </div>
+          {progressBar}
+        </div>
+      );
+    }
+    // 5×2 / 6×2 紧凑两行一体化：左方圆封面 + 右上歌名与切歌钮 + 右下两行逐字歌词
+    return (
+      <div className="relative flex h-full items-center gap-2.5 overflow-hidden p-2.5" title={view.line.text}>
+        <LyricsBackdrop artwork={np?.artwork} />
+        <CoverArt
+          src={np?.artwork}
+          className="relative z-10 aspect-square h-full rounded-[calc(var(--tile-radius)-8px)]"
+        />
+        <div className="relative z-10 flex h-full min-w-0 flex-1 flex-col justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-foreground/80">
+              {trackArtist ? `${trackTitle} · ${trackArtist}` : trackTitle}
+            </span>
+            <TransportControls playing={np?.playing ?? false} disabled={!media.available} compact />
+          </div>
+          <div ref={lineRef} className="flex min-w-0 flex-col">
+            <b className="truncate text-[15px] leading-snug font-semibold">{activeLine}</b>
+            {view.next ? <small className="truncate text-[11px] text-foreground/68">{view.next}</small> : null}
+          </div>
+        </div>
+        {progressBar}
+      </div>
+    );
+  }
+
+  // 4) 紧凑两行歌词卡片（5×2 / 6×2）：专辑封面动态模糊底 + 居中大字逐字歌词 + 次行 + 底部极细进度条
   return (
-    <div ref={lineRef} className="flex h-full min-w-0 flex-col justify-center gap-0.5" title={view.line.text}>
-      <b className="truncate text-[15px] leading-snug font-semibold">
-        {words && words.length > 0
-          ? words.map((w) => <KaraokeWord key={`${w.startMs}-${w.endMs}-${w.text}`} word={w} clock={clock} />)
-          : view.line.text}
-      </b>
-      {view.next && size.h > 1 ? <small className="truncate text-xs text-muted-foreground">{view.next}</small> : null}
+    <div
+      className="relative flex h-full min-w-0 flex-col items-center justify-center overflow-hidden px-3.5 py-2.5 text-center"
+      title={view.line.text}
+    >
+      <LyricsBackdrop artwork={np?.artwork} />
+      <div ref={lineRef} className="relative z-10 flex w-full min-w-0 flex-col items-center gap-0.5">
+        {view.prev && size.h >= 3 ? (
+          <small className="w-full truncate text-[11.5px] text-foreground/42">{view.prev}</small>
+        ) : null}
+        <b className="w-full truncate text-[17.5px] leading-snug font-semibold">{activeLine}</b>
+        {view.next ? <small className="w-full truncate text-[12px] text-foreground/72">{view.next}</small> : null}
+      </div>
+      {progressBar}
     </div>
   );
 }

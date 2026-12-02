@@ -89,20 +89,46 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
       className="block size-1.5 rounded-full bg-warn"
     />
   );
-  // 开关：圆本身就是这一格，不套卡片
+  // 开关与单行滑杆：正圆 / 胶囊本身就是这一格，绝不套外层方盒子（docs/rules/06-ui.md §3.1）
   if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;
+  if (view.shape === "slider" && item.h === 1) {
+    return (
+      <div className="relative h-full">
+        <SliderView view={view} size={item} act={act} />
+        {demo ? <span className="pointer-events-none absolute top-1.5 right-3 flex opacity-75">{demo}</span> : null}
+      </div>
+    );
+  }
+  // 透明纯歌词：不画卡片底和描边，直接浮在桌面上或灵动岛常驻行上（product.md 第 73 条）
+  if (view.shape === "lyrics" && view.transparent) return <LyricsView view={view} size={item} />;
   // 插件的页面组件：卡片底和插件名由它自己画，不再套一层卡片
   if (view.shape === "page") return <PluginPageTile view={view} />;
+  const isPill = item.h === 1;
+  const fullBleed = view.shape === "lyrics";
   if (view.shape !== "heading" && view.shape !== "figure") {
     return (
       <Card
-        data-short={item.h === 1 ? "" : undefined}
-        // 控制中心式统一表面与微抬阴影（伪元素淡入，不过渡 box-shadow，docs/rules/06-ui.md §3.1、08-motion §1）
-        className="relative h-full gap-0 rounded-tile border-0 p-3 shadow-tile ring-0 transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 in-data-[short]:py-0 data-[short]:py-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        data-short={isPill ? "" : undefined}
+        // Apple 控制中心式液态玻璃表面：单行满圆角胶囊，2 行及以上大圆角方圆卡，伪元素淡入悬停阴影（06-ui §3.1、08-motion §1）
+        className={cn(
+          "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+          isPill ? "rounded-(--tile-pill-radius)" : "rounded-tile",
+          fullBleed ? "overflow-hidden p-0" : isPill ? "px-2.5 py-0" : "p-2.5",
+        )}
       >
         <ControlBody view={view} size={item} act={act} />
         {demo ? (
-          <span className={wide ? "absolute top-2 right-2" : "absolute top-1.5 right-1.5 flex"}>{demo}</span>
+          <span
+            className={
+              wide
+                ? "absolute top-2 right-2.5 z-10"
+                : isPill
+                  ? "pointer-events-none absolute top-1.5 right-3 z-10 flex opacity-75"
+                  : "pointer-events-none absolute top-2 right-2.5 z-10 flex opacity-75"
+            }
+          >
+            {demo}
+          </span>
         ) : null}
       </Card>
     );
@@ -118,12 +144,17 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
   }
   return (
     <Card
-      data-short={item.h === 1 ? "" : undefined}
+      data-short={isPill ? "" : undefined}
       // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
-      className="relative h-full gap-0 rounded-tile border-0 px-3.5 py-3 shadow-tile ring-0 transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100"
+      className={cn(
+        "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100",
+        isPill ? "rounded-(--tile-pill-radius) px-3.5 py-0" : "rounded-tile px-3.5 py-3",
+      )}
     >
       <Body view={view} />
-      {demo ? <span className="absolute top-2.5 right-2.5">{demo}</span> : null}
+      {demo ? (
+        <span className={isPill ? "absolute top-1.5 right-3.5 opacity-75" : "absolute top-2.5 right-2.5"}>{demo}</span>
+      ) : null}
     </Card>
   );
 }

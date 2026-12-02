@@ -25,7 +25,10 @@ const GOOD: Record<string, Record<string, unknown>> = {
   lyrics: {
     shape: "lyrics",
     line: { text: "昨天", words: [{ text: "昨", startMs: 0, endMs: 300 }] },
+    prev: "前一句",
     next: "下一句",
+    transparent: true,
+    controls: true,
     positionMs: 1200,
     atMs: 1_700_000_000_000,
     rate: 1,
@@ -101,6 +104,9 @@ test("缺字段、类型不对、范围不对的都不收", () => {
     ["lyrics", { positionMs: -5 }],
     ["lyrics", { atMs: Number.POSITIVE_INFINITY }],
     ["lyrics", { next: 3 }],
+    ["lyrics", { prev: 1 }],
+    ["lyrics", { transparent: "yes" }],
+    ["lyrics", { controls: 1 }],
   ];
   for (const [shape, patch] of bad) {
     assert.equal(readWidgetView({ ...GOOD[shape], ...patch }), undefined, `${shape} ${JSON.stringify(patch)}`);

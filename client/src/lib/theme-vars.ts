@@ -17,7 +17,8 @@ export function themeVars(theme: Theme): Record<string, string> {
     ? `radial-gradient(900px 520px at 10% -12%, ${accentMix(dark ? 17 : 12)}, transparent 62%), `
     : "";
   const radius = Math.max(6, Math.min(14, Math.round(theme.radius * 0.75)));
-  const tileRadius = Math.min(22, theme.radius + 6);
+  const tileRadius = Math.min(26, Math.round(theme.radius * 1.35) + 8);
+  const tilePillRadius = theme.radius >= 6 ? "9999px" : `${tileRadius}px`;
   const accentInk = isLight(theme.accent) ? "#0d0f1a" : "#ffffff";
   return {
     "color-scheme": theme.scheme,
@@ -70,12 +71,18 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--ok": theme.ok,
     "--warn": theme.warn,
     "--tile-radius": `${tileRadius}px`,
+    "--tile-pill-radius": tilePillRadius,
+    "--tile-surface": dark
+      ? "linear-gradient(180deg, color-mix(in srgb, var(--foreground) 5%, var(--card)), var(--card))"
+      : "linear-gradient(180deg, color-mix(in srgb, rgb(255 255 255) 45%, var(--card)), var(--card))",
+    "--lyrics-scrim": dark ? "rgb(10 12 18 / 0.46)" : "rgb(255 255 255 / 0.56)",
+    "--lyrics-shadow": dark ? "0 1px 8px rgb(0 0 0 / 0.62)" : "0 1px 6px rgb(255 255 255 / 0.78)",
     "--shadow-tile": dark
-      ? `inset 0 0 0 1px ${a(0.06)}, inset 0 1px 0 ${a(0.06)}, 0 1px 1px rgb(0 0 0 / 0.24), 0 10px 26px rgb(0 0 0 / 0.26)`
-      : `inset 0 0 0 1px ${a(0.055)}, inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 18px rgb(15 23 42 / 0.055)`,
+      ? "inset 0 0 0 1px rgb(255 255 255 / 0.13), inset 0 1px 0.5px rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.26), 0 10px 26px rgb(0 0 0 / 0.30)"
+      : "inset 0 0 0 1px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px rgb(15 23 42 / 0.055), 0 8px 22px rgb(15 23 42 / 0.07)",
     "--shadow-tile-hover": dark
-      ? `inset 0 0 0 1px ${a(0.06)}, 0 4px 12px rgb(0 0 0 / 0.28), 0 16px 36px rgb(0 0 0 / 0.36)`
-      : `inset 0 0 0 1px ${a(0.055)}, 0 2px 6px rgb(15 23 42 / 0.06), 0 12px 28px rgb(15 23 42 / 0.09)`,
+      ? "inset 0 0 0 1px rgb(255 255 255 / 0.19), inset 0 1px 0.5px rgb(255 255 255 / 0.28), 0 4px 12px rgb(0 0 0 / 0.32), 0 16px 36px rgb(0 0 0 / 0.40)"
+      : "inset 0 0 0 1px rgb(15 23 42 / 0.11), inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px rgb(15 23 42 / 0.07), 0 12px 28px rgb(15 23 42 / 0.10)",
     // 浅色用带一点蓝灰的暗色，纯黑的阴影在浅底上发脏（07-color §1）
     "--shadow-dialog": dark
       ? `0 32px 96px rgb(0 0 0 / 0.62)`

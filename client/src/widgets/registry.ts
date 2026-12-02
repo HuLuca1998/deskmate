@@ -58,13 +58,18 @@ export type WidgetView =
   /** 一个读数加一条进度，比如电量；value 0～1 */
   | { shape: "meter"; icon: IconName; label: string; value: number; caption: string }
   /**
-   * 歌词（docs/adr-010-歌词插件.md §4）：当前这句（可以带逐字的时间）和第二行；
+   * 歌词（docs/adr-010-歌词插件.md §4，product.md 第 73 条）：当前这句（可带逐字时间）、可选上一句与第二行；
+   * - transparent：纯透明无底无框，只显示歌词（适合常驻在灵动岛顶栏）
+   * - controls：显示专辑封面、歌名歌手与切歌按钮（5×2 / 6×3 播放+歌词一体化卡片）
    * 进度写法和正在播放一样，界面按 positionMs + (现在 − atMs) × rate 往后推
    */
   | {
       shape: "lyrics";
       line: { text: string; words?: readonly { text: string; startMs: number; endMs: number }[] };
+      prev?: string;
       next?: string;
+      transparent?: boolean;
+      controls?: boolean;
       positionMs: number;
       atMs: number;
       rate: number;

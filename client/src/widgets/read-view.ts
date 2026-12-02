@@ -46,7 +46,9 @@ const icon = (v: unknown): v is IconName => ICON_NAMES.some((name) => name === v
 
 function readLyrics(r: R): WidgetView | undefined {
   const line = record(r.line);
-  if (!line || !text(line.text, MAX_LINE) || !optText(r.next, MAX_LINE)) return undefined;
+  if (!line || !text(line.text, MAX_LINE) || !optText(r.prev, MAX_LINE) || !optText(r.next, MAX_LINE)) return undefined;
+  if (r.transparent !== undefined && typeof r.transparent !== "boolean") return undefined;
+  if (r.controls !== undefined && typeof r.controls !== "boolean") return undefined;
   if (!finite(r.positionMs) || r.positionMs < 0 || !finite(r.atMs) || !finite(r.rate) || r.rate < 0) return undefined;
   let words: { text: string; startMs: number; endMs: number }[] | undefined;
   if (line.words !== undefined) {
@@ -62,7 +64,10 @@ function readLyrics(r: R): WidgetView | undefined {
   return {
     shape: "lyrics",
     line: { text: line.text, ...(words ? { words } : {}) },
+    ...(typeof r.prev === "string" ? { prev: r.prev } : {}),
     ...(typeof r.next === "string" ? { next: r.next } : {}),
+    ...(r.transparent === true ? { transparent: true } : {}),
+    ...(r.controls === true ? { controls: true } : {}),
     positionMs: r.positionMs,
     atMs: r.atMs,
     rate: r.rate,

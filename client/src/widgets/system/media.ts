@@ -52,6 +52,7 @@ export const MEDIA: WidgetSpec = {
   description: "widgets:media.description",
   sizes: [
     { w: 4, h: 2 },
+    { w: 2, h: 2 },
     { w: 2, h: 1 },
   ],
   view: (_size, ctx) => mediaView(mediaFeed.get(), ctx),

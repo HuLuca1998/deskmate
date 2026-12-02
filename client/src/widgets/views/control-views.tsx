@@ -11,9 +11,9 @@ const stop = (event: React.PointerEvent) => event.stopPropagation();
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
- * 开关（参照 Apple 控制中心，docs/rules/06-ui.md §3.1）：
- * 1×1 是整圆按钮，开启铺强调色带柔光、关闭为卡片底色；
- * 2×1 是圆角胶囊，内圆图标开启为强调色、关闭为清晰可辨的 bg-secondary，开启时整颗胶囊叠轻强调色底晕。
+ * 开关（参照 Apple 控制中心液态玻璃，docs/rules/06-ui.md §3.1）：
+ * 1×1 为正圆按钮，带通透玻璃高光边；开启铺强调色带柔光，关闭为液态玻璃卡片面；
+ * 2×1 为满圆角真胶囊，左侧同心正圆图标徽标、右侧紧凑两行标题/状态，开启叠轻强调色底晕。
  */
 export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: CellSize; act: Act }) {
   const Icon = ICONS[view.icon];
@@ -25,8 +25,8 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
         className={cn(
           "grid size-full place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none",
           view.on
-            ? "bg-primary text-primary-foreground shadow-[0_4px_14px_color-mix(in_srgb,var(--primary)_36%,transparent)]"
-            : "bg-card text-foreground shadow-tile hover:bg-accent/55",
+            ? "bg-primary text-primary-foreground shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_32%,transparent),0_6px_18px_color-mix(in_srgb,var(--primary)_40%,transparent)]"
+            : "text-foreground shadow-tile [background:var(--tile-surface)] hover:bg-accent/55",
         )}
         title={title}
         aria-label={view.label}
@@ -34,7 +34,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
         onPointerDown={stop}
         onClick={() => act({ type: "toggle" })}
       >
-        <Icon className="size-[44%]" strokeWidth={2.1} />
+        <Icon className="size-[45%]" strokeWidth={2.1} />
       </button>
     );
   }
@@ -42,8 +42,10 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
     <button
       type="button"
       className={cn(
-        "flex size-full items-center gap-2.5 rounded-full p-1.5 pr-3 text-left shadow-tile transition-[background-color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none",
-        view.on ? "[background:color-mix(in_srgb,var(--primary)_11%,var(--card))]" : "bg-card hover:bg-accent/40",
+        "flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile transition-[background-color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] motion-reduce:transition-none",
+        view.on
+          ? "[background:linear-gradient(180deg,color-mix(in_srgb,var(--primary)_18%,var(--card)),color-mix(in_srgb,var(--primary)_11%,var(--card)))]"
+          : "[background:var(--tile-surface)] hover:bg-accent/40",
       )}
       title={title}
       aria-label={view.label}
@@ -54,28 +56,32 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
       <span
         className={cn(
           "grid aspect-square h-full shrink-0 place-items-center rounded-full transition-[background-color,color] duration-(--dur-1)",
-          view.on ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground",
+          view.on
+            ? "bg-primary text-primary-foreground shadow-[0_2px_8px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
+            : "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
         )}
       >
         <Icon className="size-[46%]" strokeWidth={2.1} />
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="truncate text-[12.5px] font-semibold text-foreground">{view.label}</b>
-        <small className="truncate text-[11px] text-muted-foreground">{view.note}</small>
+        <b className="truncate text-[12px] font-semibold text-foreground">{view.label}</b>
+        <small className="truncate text-[10.5px] text-muted-foreground">{view.note}</small>
       </span>
     </button>
   );
 }
 
 /**
- * 控制中心式饱满胶囊滑杆（docs/rules/06-ui.md §3.1）：
- * 填充条纯用 transform: scaleX() 驱动，支持整条轨道点击、指针拖拽与键盘微调；
- * 1 行高贴齐单行居中，2 行高上方加名字和等宽百分比读数。
+ * Apple 控制中心式液态玻璃胶囊滑杆（docs/rules/06-ui.md §3.1）：
+ * h === 1 通体即胶囊轨道（不套外层方框），零留白浪费；
+ * h >= 2 对齐 macOS 控制台「显示器 / 声音」卡片（上方标题与百分比，下方饱满胶囊轨道）。
+ * 填充条纯用 transform: scaleX() 驱动，支持点击、指针捕获拖拽与键盘微调。
  */
 export function SliderView({ view, size, act }: { view: Of<"slider">; size: CellSize; act: Act }) {
   const Icon = ICONS[view.icon];
   const trackRef = useRef<HTMLDivElement>(null);
   const pct = Math.round(clamp01(view.value) * 100);
+  const singleRow = size.h < 2;
 
   const updateFromClientX = (clientX: number) => {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -93,7 +99,12 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
       aria-valuemax={100}
       aria-valuenow={pct}
       title={`${view.label} · ${pct}%`}
-      className="relative flex h-7 w-full cursor-pointer items-center overflow-hidden rounded-full bg-secondary shadow-[inset_0_0_0_1px_var(--border)] outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "relative flex w-full cursor-pointer items-center overflow-hidden rounded-(--tile-pill-radius) outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-ring",
+        singleRow
+          ? "h-full shadow-tile [background:var(--tile-surface)]"
+          : "h-7 bg-secondary shadow-[inset_0_0_0_1px_var(--border)]",
+      )}
       onPointerDown={(e) => {
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -127,18 +138,24 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
         className="pointer-events-none absolute inset-0 origin-left bg-primary"
         style={{ transform: `scaleX(${clamp01(view.value)})` }}
       />
+      {/* 顶缘玻璃微高光，让胶囊填充更有液态立体感（只用主题变量，07-color §2） */}
+      <i
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_22%,transparent)]"
+      />
       <Icon
         aria-hidden
         className={cn(
-          "pointer-events-none relative z-10 ml-2.5 size-3.5 shrink-0 transition-colors duration-(--dur-1)",
+          "pointer-events-none relative z-10 shrink-0 transition-colors duration-(--dur-1)",
+          singleRow ? "ml-3.5 size-4" : "ml-2.5 size-3.5",
           pct >= 14 ? "text-primary-foreground" : "text-muted-foreground",
         )}
         strokeWidth={2.2}
       />
-      {size.h < 2 ? (
+      {singleRow ? (
         <span
           className={cn(
-            "pointer-events-none relative z-10 ml-auto mr-2.5 font-mono text-[11px] font-medium tabular-nums transition-colors duration-(--dur-1)",
+            "pointer-events-none relative z-10 ml-auto mr-3.5 font-mono text-[11.5px] font-semibold tabular-nums transition-colors duration-(--dur-1)",
             pct >= 84 ? "text-primary-foreground" : "text-muted-foreground",
           )}
         >
@@ -148,11 +165,9 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
     </div>
   );
 
-  if (size.h < 2) {
-    return <div className="flex h-full items-center">{track}</div>;
-  }
+  if (singleRow) return track;
   return (
-    <div className="flex h-full flex-col justify-between gap-2">
+    <div className="flex h-full flex-col justify-between gap-2 px-0.5">
       <div className="flex items-center justify-between gap-2">
         <b className="truncate text-[12.5px] font-semibold text-foreground">{view.label}</b>
         <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">{pct}%</span>
@@ -162,17 +177,17 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
   );
 }
 
-/** 一排入口：同心圆角方块图标按钮，悬停微抬、按下轻压，名字在悬停提示里 */
+/** 一排入口：单行真胶囊内的同心正圆玻璃图标按钮，悬停微抬、按下轻压 */
 export function LauncherView({ view, act }: { view: Of<"launcher">; act: Act }) {
   return (
-    <div className="flex h-full items-center justify-around gap-1.5">
+    <div className="flex h-full items-center justify-around gap-1">
       {view.items.map((item) => {
         const Icon = ICONS[item.icon];
         return (
           <button
             key={item.id}
             type="button"
-            className="grid size-8 place-items-center rounded-[calc(var(--tile-radius)-6px)] bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-[background-color,transform] duration-(--dur-1) outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 active:scale-[0.92] motion-reduce:transition-none [&_svg]:size-4"
+            className="grid size-8 place-items-center rounded-full bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-[background-color,transform] duration-(--dur-1) outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 active:scale-[0.92] motion-reduce:transition-none [&_svg]:size-4"
             title={item.label}
             aria-label={item.label}
             onPointerDown={stop}
@@ -186,7 +201,7 @@ export function LauncherView({ view, act }: { view: Of<"launcher">; act: Act }) 
   );
 }
 
-/** 读数（电池等）：按阈值自适应语义色（ok / warn / destructive），饱满胶囊进度条 */
+/** 读数（电池等）：按阈值自适应语义色（ok / warn / destructive），紧凑圆润胶囊进度条 */
 export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize }) {
   const Icon = ICONS[view.icon];
   const value = clamp01(view.value);
@@ -206,17 +221,17 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
 
   if (size.h < 2) {
     return (
-      <div className="flex h-full flex-col justify-center gap-1.5" title={`${view.label} · ${view.caption}`}>
+      <div className="flex h-full flex-col justify-center gap-1 px-1" title={`${view.label} · ${view.caption}`}>
         <span className="flex items-center justify-between gap-1.5">
           <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
-          <b className="font-mono text-[13px] font-semibold tabular-nums">{percent}</b>
+          <b className="font-mono text-[12.5px] font-semibold tabular-nums">{percent}</b>
         </span>
         {bar}
       </div>
     );
   }
   return (
-    <div className="flex h-full flex-col justify-between">
+    <div className="flex h-full flex-col justify-between px-0.5">
       <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
         <span className={`grid size-5 shrink-0 place-items-center rounded-full ${tone.tint} ${tone.text}`}>
           <Icon className="size-3" strokeWidth={2.2} />
