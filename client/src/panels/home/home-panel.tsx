@@ -1,10 +1,6 @@
-import { Check, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
-import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { DUR, exit } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
@@ -52,7 +48,6 @@ const LEAVE_MS = 140;
  * 拖着换位置或改尺寸，只能放空格子。摆法里认不出的组件画成淡格子，存的时候原样留着，装回来还在原处。
  */
 export function HomePanel({ registry, layout, edit }: HomePanelProps) {
-  const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [grid, setGrid] = useState<GridSpec>(() => (edit ? HOME_GRID : HOME_GRID_MAX));
@@ -266,21 +261,6 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
           />
         ) : null}
       </div>
-      {edit ? (
-        // 编辑的入口：面板底下正中一个小胶囊（照用户给的控制中心「编辑控制」截图，2026-12-01）
-        <Button
-          variant={editing ? "default" : "secondary"}
-          size="sm"
-          className={cn(
-            "absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full px-3.5 shadow-tile",
-            !editing && "bg-card/80 text-muted-foreground backdrop-blur hover:text-foreground",
-          )}
-          onClick={() => edit.setEditing(!editing)}
-        >
-          {editing ? <Check /> : <SquarePen />}
-          {t(editing ? "shell:home.done" : "shell:home.edit")}
-        </Button>
-      ) : null}
     </div>
   );
 }

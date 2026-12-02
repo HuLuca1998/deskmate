@@ -6,7 +6,7 @@ import { saveLayout } from "../../api/dock.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
-import { PanelTab, RightActions } from "./headers.tsx";
+import { PanelTab } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
@@ -241,7 +241,6 @@ export function DockShell(props: DockShellProps) {
       <DockviewReact
         components={COMPONENTS}
         defaultTabComponent={PanelTab}
-        rightHeaderActionsComponent={RightActions}
         onReady={onReady}
         theme={{
           name: "deskmate",
