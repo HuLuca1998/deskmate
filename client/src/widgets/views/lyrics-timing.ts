@@ -1,0 +1,60 @@
+/**
+ * 歌词组件逐字填色的时机计算（docs/adr-010-歌词插件.md §4、08-motion §1）：
+ * 界面层用 Web Animations API 的 scaleX 线性推每个字的高亮遮罩，主线程不用每帧 rAF；
+ * 这里算每个字在 nowMs 那一刻已经唱到多少、还有多久开始、需要播多久。
+ */
+
+export interface TimedWord {
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface LyricsClock {
+  positionMs: number;
+  atMs: number;
+  rate: number;
+}
+
+export interface WordFillPlan {
+  /** 这一刻的初始进度 0～1 */
+  from: number;
+  /** 还要等多久开始填色（毫秒，>= 0） */
+  delayMs: number;
+  /** 从 from 推到 1 的时长（毫秒，>= 0） */
+  durationMs: number;
+  /** 是否需要起 WAAPI 动画（暂停、已经唱完、没有时长时不动） */
+  animate: boolean;
+}
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** 在 nowMs 那一刻唱到了第几毫秒 */
+export function lyricsPositionAt(clock: LyricsClock, nowMs: number): number {
+  return clock.positionMs + Math.max(0, nowMs - clock.atMs) * Math.max(0, clock.rate);
+}
+
+/** 算出单个字在 nowMs 时的填色动画计划 */
+export function wordFillPlan(word: TimedWord, clock: LyricsClock, nowMs: number): WordFillPlan {
+  const pos = lyricsPositionAt(clock, nowMs);
+  const span = word.endMs - word.startMs;
+  if (pos >= word.endMs) {
+    return { from: 1, delayMs: 0, durationMs: 0, animate: false };
+  }
+  if (span <= 0) {
+    const delayMs = clock.rate > 0 ? Math.max(0, (word.startMs - pos) / clock.rate) : 0;
+    return { from: 0, delayMs, durationMs: 1, animate: clock.rate > 0 };
+  }
+  const from = pos <= word.startMs ? 0 : clamp01((pos - word.startMs) / span);
+  if (clock.rate <= 0) {
+    return { from, delayMs: 0, durationMs: 0, animate: false };
+  }
+  const delayMs = pos < word.startMs ? (word.startMs - pos) / clock.rate : 0;
+  const remainingTrackMs = pos < word.startMs ? span : word.endMs - pos;
+  return {
+    from,
+    delayMs,
+    durationMs: Math.max(1, remainingTrackMs / clock.rate),
+    animate: true,
+  };
+}
