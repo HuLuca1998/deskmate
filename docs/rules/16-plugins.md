@@ -1,0 +1,146 @@
+# 16 · 插件规范与插件仓库规范
+
+本文是 Deskmate 外来插件的设计、目录组织、配置、数据与缓存隔离、界面与发布的统一规范。
+架构原理见 [adr-009](../adr-009-外来插件与热安装.md)、[adr-013](../adr-013-宠物接口与动作系统.md) 与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)。
+
+---
+
+## 1. 插件仓库标准目录结构
+
+一个 Deskmate 插件就是一个独立的 git 仓库，支持直接通过仓库地址热安装（安装时不跑 `npm install`、不跑构建，见 adr-009 §2）。仓库应遵循以下结构：
+
+```text
+deskmate-plugin-<id>/
+├── deskmate-plugin.json   # 必填：插件清单（id、版本、引擎、权限、贡献点）
+├── setting.json           # 推荐：插件默认配置（安装时经校验落盘到 ~/.deskmate/plugins/state/<id>/setting.json）
+├── README.md              # 必填：插件说明、功能截图、权限用途与开发命令
+├── LICENSE                # 必填：开源许可（移植第三方代码时遵守原许可）
+├── package.json           # 开发期构建与测试脚本（不参与用户安装）
+├── src/                   # 后台逻辑与纯函数源码（带单元测试）
+│   └── main.ts            # 后台入口（编译为 dist/main.js）
+├── ui/                    # 自带页面源码（菜单页、桌面双尺寸卡片、可选自定义设置页）
+└── dist/                  # 必须提交进仓库的打包产物（清单 main 与 ui 指向这里）
+    ├── main.js            # 单文件打包后的后台脚本
+    └── ui/                # 静态 HTML/JS/CSS 产物
+```
+
+- **仓库命名**：`deskmate-plugin-<id>`，与清单中的 `id` 一致（小写字母、数字、连字符，2～32 位，不得使用保留前缀 `system / demo / deskmate / app / plugin / plugins`）。
+- **禁止符号链接**：清单 `deskmate-plugin.json`、默认配置 `setting.json` 及 `dist/` 产物均不得为指向仓库外的符号链接，宿主通过 `lstatSync` / `realpathSync` 拦截。
+- **体积与干净**：`dist/` 只提交实际运行必需的压缩产物，不提交 `node_modules/`、测试快照、临时文件或个人密钥。
+
+---
+
+## 2. 清单（`deskmate-plugin.json`）与接口版本
+
+```jsonc
+{
+  "id": "monitor",
+  "name": "资源监控",
+  "description": "实时监控本机 CPU、GPU、内存、磁盘、网络与各资源 Top 进程",
+  "version": "0.1.0",
+  "engines": { "deskmate": "^1.3" },
+  "main": "dist/main.js",
+  "ui": "dist/ui",
+  "permissions": {
+    "hosts": [],          // 最小化声明：仅列出确实需要访问的域名，禁止 *.com 顶级通配
+    "media": false,       // 读取/控制本机正在播放
+    "pet": true           // 联动灵动岛宠物（adr-013）
+  },
+  "contributes": {
+    "menu": [             // 客户端侧边栏（默认聚合在「插件」入口里，支持固定外层）
+      { "id": "main", "title": "资源监控", "icon": "activity", "page": "index.html" }
+    ],
+    "widgets": [          // 首页与灵动岛组件（写清 description 供 AI 自动编排）
+      { "id": "overview", "title": "系统总览", "description": "...", "sizes": [[2, 1], [4, 1], [4, 2]] }
+    ],
+    "desktop": [          // 透明无框双尺寸桌面固定卡片（product.md 第 70 条）
+      {
+        "id": "hud",
+        "title": "资源浮窗",
+        "page": "card.html",
+        "width": 340,
+        "height": 170,
+        "expanded": { "width": 680, "height": 420, "page": "panel.html" }
+      }
+    ],
+    "petEvents": [        // 宠物联动分项，宿主自动在插件设置页生成开关
+      { "id": "overload", "label": "高负载提醒", "description": "持续满载或高温时提醒主人", "default": true }
+    ],
+    "settings": {
+      "fields": [ /* 声明全部可配置字段及其类型、范围与默认值 */ ]
+    }
+  }
+}
+```
+
+- **权限最小化**：只申请真正用到的权限；用户安装与升级审批卡会高亮每一项新增权限。
+- **`engines.deskmate` 版本对照**：
+  - `^1.0`：基础沙箱、菜单、组件、桌面卡片、设置、`ctx.http`、`ctx.media`、`ctx.data.get/save`
+  - `^1.1`：`ctx.data.read/write` 按键读写
+  - `^1.2`：`ctx.pet` 灵动岛宠物联动与 `contributes.petEvents`
+  - `^1.3`：`ctx.cache` 独立可清理插件缓存与 `setting.json` 默认配置规范
+
+---
+
+## 3. 默认配置文件规范（`setting.json`） ★
+
+每个声明了设置项（`contributes.settings.fields`）的插件，应在仓库根目录提供一份 `setting.json`：
+
+```json
+{
+  "refreshSeconds": 2,
+  "tempUnit": "celsius",
+  "showTopProcesses": true
+}
+```
+
+1. **单一真值与严格校验**：
+   - `deskmate-plugin.json` 的 `contributes.settings.fields` 定义字段结构、类型、范围、选项与兜底默认值；
+   - 根目录 `setting.json` 提供开箱即用的默认配置值（JSON 对象，≤ 64 KB，非符号链接）；
+   - 安装时宿主自动把 `setting.json` 逐项按 `fields` 校验合并后，写入专属目录 `~/.deskmate/plugins/state/<id>/setting.json`。未声明或非法的字段会被安全丢弃。
+2. **升级不覆盖用户修改**：
+   - 插件升级或同源保留数据重装时，保留 `~/.deskmate/plugins/state/<id>/setting.json` 中用户已改过且依然合法的值，仅为新版本新增的字段补齐默认值。
+3. **只放配置、不放缓存**：
+   - `setting.json` 仅存用户偏好与运行参数，严禁往里面塞业务数据或网络缓存。
+
+---
+
+## 4. 三层存储与缓存隔离规范 ★
+
+Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的存储面，**严禁混用**：
+
+| 存储面 | SDK 接口 | 磁盘位置 | 配额 | 用途 | 清理缓存时 |
+| --- | --- | --- | --- | --- | --- |
+| **配置** | `ctx.settings` | `~/.deskmate/plugins/state/<id>/setting.json` | 受字段表约束 | 用户偏好、开关、阈值、单位 | **保留** |
+| **持久数据** | `ctx.data` | `~/.deskmate/plugins/state/<id>/data.json` | ≤ 1 MB | 不可轻易重建的用户数据（手动歌词偏移、自建歌单、自定义规则等） | **保留** |
+| **缓存** | `ctx.cache` | `~/.deskmate/cache/plugins/<id>/cache.json` | ≤ 16 MB | **可重新拉取/重建的缓存**（歌词查询结果、封面缩略、接口响应、历史快照） | **清空并通知插件** |
+
+**缓存编写硬要求**：
+
+1. **避免重复外部请求**：凡结果可复用的外部查询（如按歌名+歌手+时长查询歌词），**必须先查 `ctx.cache`**，命中直接用，不要每次切歌/重放都重新发网络请求。
+2. **自带淘汰上限与过期策略**：插件写入 `ctx.cache` 时应带 `cachedAt` 时间戳和条数上限（例如 LRU 保留最近 200～500 首歌的歌词，未命中的空结果设较短 TTL 如 12～24 小时），防止缓存无限膨胀。
+3. **响应缓存清理事件**：插件后台及页面若维护内存缓存，**必须订阅 `ctx.cache.onCleared`**，在用户于设置页点击「清理缓存」时立即清空内存副本。
+4. **互不越界**：各插件缓存物理隔离在 `cache/plugins/<id>/`，插件看不到也不得触碰其他插件的缓存或宿主配置。
+
+---
+
+## 5. 界面、组件与动效规范
+
+1. **主题变量**：所有自带页面通过 `ctx.theme()` / `ctx.onTheme()` 继承宿主注入的 CSS 变量（`--background`、`--foreground`、`--card`、`--primary`、`--ok`、`--warn`、`--destructive` 等），同时适配深色与浅色主题，禁止写死亮暗配色（[07-color.md](07-color.md)）。
+2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
+3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
+4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
+5. **宠物联动克制**：高频日常刷新不得弹气泡，仅重要通知、决策等待或明显异常（如高温/满载告警）触发 `ctx.pet.react`，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
+
+---
+
+## 6. 插件质量检查与接入插件市场
+
+提交或发布插件仓库前自检：
+
+- `deskmate-plugin.json` 字段合法、`engines.deskmate` 与用到的 SDK 能力匹配；
+- 根目录存在 `setting.json`（凡有设置字段者）且与 `fields` 一致；
+- 可复用查询走 `ctx.cache`、支持 `onCleared`，持久用户数据走 `ctx.data`；
+- 核心解析/业务逻辑具备单元测试，跑过基础通过 + 改坏代码变红两轮（[09-testing.md](09-testing.md)）；
+- 在真实 Deskmate 中走完「检查 → 安装 → 改设置 → 清理缓存 → 升级 → 停用 → 卸载」全流程；
+- 经验证的自研插件可登记进 `client/src/plugins/plugin-market.json` 随客户端发布。
