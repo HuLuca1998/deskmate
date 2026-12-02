@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems, placeMissing } from "./grid.ts";
+import {
+  contentBounds,
+  fitScale,
+  fitViewTransform,
+  HOME_GRID,
+  type HomeItem,
+  pageSize,
+  placeItems,
+  placeMissing,
+} from "./grid.ts";
 
 const page = pageSize(HOME_GRID);
 
@@ -19,6 +28,22 @@ test("等比缩放：夹在最小和最大倍数之间", () => {
   assert.equal(fitScale({ width: 99999, height: 99999 }, page), 2);
   assert.equal(fitScale({ width: 60, height: 60 }, page), 0.2);
   assert.equal(fitScale({ width: 0, height: 0 }, page), 0.2);
+});
+
+test("内容边界与紧贴缩放：只包住实际组件，不为空行列留四周黑边", () => {
+  assert.deepEqual(contentBounds([], HOME_GRID), { left: 0, top: 0, ...page });
+  const placed = [
+    { key: "a", widget: "clock", x: 2, y: 1, w: 4, h: 2 },
+    { key: "b", widget: "lyrics", x: 6, y: 2, w: 4, h: 1 },
+  ];
+  const b = contentBounds(placed, HOME_GRID);
+  // x: 2..10 (8 列 = 8*44 + 7*8 = 408), y: 1..3 (2 行 = 2*44 + 8 = 96)
+  assert.deepEqual(b, { left: 2 * 52, top: 52, width: 408, height: 96 });
+  const tf = fitViewTransform({ width: 428, height: 116 }, b, { margin: 10, min: 0.2, max: 2 });
+  assert.equal(tf.scale, 1);
+  // 内容左缘 104 映射后正好落在面板左边距 10，上缘 52 落在上边距 10
+  assert.equal(tf.tx + b.left * tf.scale, 10);
+  assert.equal(tf.ty + b.top * tf.scale, 10);
 });
 
 const sizes = (widget: string) =>

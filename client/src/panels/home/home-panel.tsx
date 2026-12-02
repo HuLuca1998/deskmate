@@ -13,7 +13,15 @@ import type { WidgetRegistry } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { addItem, emptyCells, moveItem, removeItem } from "./edit-grid.ts";
 import { DragLayer, DropFrame, Slots } from "./edit-layer.tsx";
-import { fitScale, HOME_GRID, type HomeItem, pageSize, placeItems, placeMissing } from "./grid.ts";
+import {
+  contentBounds,
+  fitViewTransform,
+  HOME_GRID,
+  type HomeItem,
+  pageSize,
+  placeItems,
+  placeMissing,
+} from "./grid.ts";
 import { useExternalDrop } from "./use-external-drop.ts";
 import { useTileDrag } from "./use-tile-drag.ts";
 
@@ -137,33 +145,43 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
     return () => window.removeEventListener("keydown", key);
   }, [editing, setEditing]);
 
+  // 非编辑态（尤其固定在桌面的小窗口）按实际组件边界紧贴居中放大，彻底消除空行列造成的四周浪费；
+  // 进入编辑态再展开整张 21×13 网格以便把组件拖到任意边缘空格（docs/rules/06-ui.md §3）
+  const bounds = useMemo(
+    () => (chrome ? { left: 0, top: 0, ...PAGE } : contentBounds(visible, HOME_GRID)),
+    [chrome, visible],
+  );
+  const margin = edit ? (chrome ? 20 : 18) : 10;
+
   useLayoutEffect(() => {
     const pane = paneRef.current;
     const page = pageRef.current;
     if (!pane || !page) return;
     const fit = () => {
-      const scale = fitScale({ width: pane.clientWidth, height: pane.clientHeight }, PAGE);
-      page.style.transform = `translate(-50%, -50%) scale(${scale})`;
+      const { tx, ty, scale } = fitViewTransform({ width: pane.clientWidth, height: pane.clientHeight }, bounds, {
+        margin,
+        min: 0.2,
+        max: 2,
+      });
+      page.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
       page.dataset.scale = scale.toFixed(3);
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, []);
+  }, [bounds, margin]);
 
   return (
     <div
       className="relative h-full overflow-hidden bg-background text-foreground [background-image:var(--panel-glow)]"
       ref={paneRef}
     >
-      {/* 整页按 44 的格子排好，放在面板正中；缩放写在 transform 上（上面的 fit），只动 transform */}
+      {/* 整页按 44 的格子排好，左上角为缩放原点；位置和缩放都只写在 transform 上（上面的 fit），只动 transform */}
       <div
-        className="absolute top-1/2 left-1/2 origin-center will-change-transform"
+        className="absolute top-0 left-0 origin-top-left will-change-transform"
         ref={pageRef}
-        // 位置和缩放都只写在 transform 上（fit 里）：别再加 Tailwind 的 -translate-*，
-        // 它用的是独立的 translate 属性，会和这里的 translate 叠加，整页就跑出面板了
-        style={{ width: PAGE.width, height: PAGE.height, transform: "translate(-50%, -50%)" }}
+        style={{ width: PAGE.width, height: PAGE.height }}
       >
         <div
           className="grid h-full"

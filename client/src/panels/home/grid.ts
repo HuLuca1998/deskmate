@@ -22,11 +22,61 @@ export interface Size {
   height: number;
 }
 
+export interface ContentBounds extends Size {
+  left: number;
+  top: number;
+}
+
 /** 整页按基准排出来有多大 */
 export function pageSize(grid: GridSpec): Size {
   return {
     width: grid.cols * grid.cell + (grid.cols - 1) * grid.gap,
     height: grid.rows * grid.cell + (grid.rows - 1) * grid.gap,
+  };
+}
+
+/**
+ * 实际摆着的组件占了整页里哪一块像素范围（非编辑态紧贴内容居中放大，不给空行列留黑边）：
+ * 没有组件时退回整页。
+ */
+export function contentBounds(items: readonly HomeItem[], grid: GridSpec): ContentBounds {
+  const full = pageSize(grid);
+  if (items.length === 0) return { left: 0, top: 0, ...full };
+  let minX = grid.cols;
+  let minY = grid.rows;
+  let maxX = 0;
+  let maxY = 0;
+  for (const item of items) {
+    if (item.x < minX) minX = item.x;
+    if (item.y < minY) minY = item.y;
+    if (item.x + item.w > maxX) maxX = item.x + item.w;
+    if (item.y + item.h > maxY) maxY = item.y + item.h;
+  }
+  const cols = maxX - minX;
+  const rows = maxY - minY;
+  if (cols <= 0 || rows <= 0) return { left: 0, top: 0, ...full };
+  const step = grid.cell + grid.gap;
+  return {
+    left: minX * step,
+    top: minY * step,
+    width: cols * grid.cell + (cols - 1) * grid.gap,
+    height: rows * grid.cell + (rows - 1) * grid.gap,
+  };
+}
+
+/** 按内容边界（或整页）算出以左上角为原点的 translate + scale，让内容正好居中填满面板 */
+export function fitViewTransform(
+  pane: Size,
+  bounds: ContentBounds,
+  fit = HOME_FIT,
+): { tx: number; ty: number; scale: number } {
+  const scale = fitScale(pane, bounds, fit);
+  const cx = bounds.left + bounds.width / 2;
+  const cy = bounds.top + bounds.height / 2;
+  return {
+    tx: Math.round((pane.width / 2 - cx * scale) * 100) / 100,
+    ty: Math.round((pane.height / 2 - cy * scale) * 100) / 100,
+    scale,
   };
 }
 

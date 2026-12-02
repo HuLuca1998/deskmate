@@ -1,15 +1,12 @@
 import type { IDockviewPanelProps } from "dockview-react";
-import { Puzzle } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { getPluginPanels, panelMeta, panelTitleKey, subscribePluginPanels } from "../components/shell/panels.ts";
 import { PinGate } from "../components/shell/pinned-placeholder.tsx";
 import { useT } from "../i18n/use-t.ts";
 import { PluginFrame } from "./plugin-frame.tsx";
-import { pluginTextKey } from "./plugin-text.ts";
 
 /**
- * 插件菜单项的面板里画的东西：上面一条宿主画的窄条标着「来自哪个插件」（adr-009 §5，插件的页面冒充不了 app），
- * 下面整块是插件的页面。客户端的面板和固定在桌面的小窗口都用它。
+ * 插件菜单项的面板内容：整块铺满插件页面，不叠多余横条（2026-12-02 用户明确要求「都不要，需要很干净的」）。
  */
 export function PluginPanelBody({ id }: { id: string }) {
   const { t } = useT();
@@ -25,20 +22,9 @@ export function PluginPanelBody({ id }: { id: string }) {
       <div className="h-full bg-background" />
     );
   }
-  const name = t(pluginTextKey.name(meta.plugin.id));
   return (
-    <div className="flex h-full flex-col bg-background">
-      {/* 宿主画的标记，页面冒充不了 app（adr-009 §5）；收细到 20px、不画分隔线，和页签不成两层抬头（Fable 5.2 第二轮审查） */}
-      <div className="flex h-5 shrink-0 items-center gap-1 px-3 text-[10.5px] text-muted-foreground/80 select-none">
-        <Puzzle className="size-2.5" aria-hidden />
-        <span className="truncate">{t("plugins:frame.from", { name })}</span>
-      </div>
-      <PluginFrame
-        plugin={meta.plugin.id}
-        src={meta.plugin.src}
-        title={t(panelTitleKey(id))}
-        className="min-h-0 flex-1"
-      />
+    <div className="h-full bg-background">
+      <PluginFrame plugin={meta.plugin.id} src={meta.plugin.src} title={t(panelTitleKey(id))} className="size-full" />
     </div>
   );
 }
