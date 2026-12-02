@@ -5,6 +5,14 @@
     "home": "Home",
     "menu": "Menu"
   },
+  "pluginsMenu": {
+    "label": "Plugins",
+    "empty": "No plugin panels enabled",
+    "pin": "Pin “{{name}}” to sidebar",
+    "unpin": "Unpin “{{name}}”",
+    "market": "Plugin Market",
+    "manage": "Manage plugins…"
+  },
   "closePanel": "Close {{name}}",
   "owner": {
     "menu": "Owner menu",

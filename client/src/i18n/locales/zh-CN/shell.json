@@ -5,6 +5,14 @@
     "home": "首页",
     "menu": "菜单"
   },
+  "pluginsMenu": {
+    "label": "插件",
+    "empty": "暂无带菜单页的插件",
+    "pin": "固定「{{name}}」到侧边栏",
+    "unpin": "取消固定「{{name}}」",
+    "market": "插件市场",
+    "manage": "管理插件…"
+  },
   "closePanel": "关闭{{name}}",
   "owner": {
     "menu": "主人菜单",

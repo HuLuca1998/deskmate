@@ -86,6 +86,8 @@ export interface Settings {
     mode: MenuMode;
     /** 图标加文字那一档上次拖到多宽 */
     width: number;
+    /** 固定到侧边栏外层的插件面板 id（默认空，全部聚合在「插件」入口里，product.md 第 82 条） */
+    pinnedPlugins: string[];
   };
   island: IslandSettings;
 }
@@ -101,7 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: { mode: "system", palette: PALETTES[0]?.id ?? CUSTOM_ID },
   custom: DEFAULT_CUSTOM,
   language: "system",
-  menu: { mode: "full", width: MENU_WIDTH.initial },
+  menu: { mode: "full", width: MENU_WIDTH.initial, pinnedPlugins: [] },
   island: {
     size: "m",
     expanded: false,
@@ -152,6 +154,25 @@ function clampOpacity(value: unknown, fallback: number): number {
   );
 }
 
+const PINNED_PLUGIN_ID = /^[A-Za-z][A-Za-z0-9_-]{1,47}$/;
+const MAX_PINNED_PLUGINS = 32;
+
+function readPinnedPlugins(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: string[] = [];
+  for (const item of value) {
+    if (
+      typeof item === "string" &&
+      PINNED_PLUGIN_ID.test(item) &&
+      !out.includes(item)
+    ) {
+      out.push(item);
+      if (out.length >= MAX_PINNED_PLUGINS) break;
+    }
+  }
+  return out;
+}
+
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -169,7 +190,10 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
     appearance: { ...current.appearance },
     custom: current.custom,
     language: current.language,
-    menu: { ...current.menu },
+    menu: {
+      ...current.menu,
+      pinnedPlugins: [...current.menu.pinnedPlugins],
+    },
     island: { ...current.island },
   };
   const general = record(p.general);
@@ -196,6 +220,8 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
   if (menu) {
     if (isMenuMode(menu.mode)) next.menu.mode = menu.mode;
     next.menu.width = clampWidth(menu.width, next.menu.width);
+    const pinned = readPinnedPlugins(menu.pinnedPlugins);
+    if (pinned !== undefined) next.menu.pinnedPlugins = pinned;
   }
   const island = record(p.island);
   if (island) {

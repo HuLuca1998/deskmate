@@ -1,8 +1,10 @@
 import type { DockviewApi, IDockviewPanelProps } from "dockview-react";
+import { PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { markGroups } from "./mark-groups.ts";
+import { partitionPluginPanels, togglePinnedPlugin } from "./menu-plugins.ts";
 import { OwnerMenu } from "./owner-menu.tsx";
 import {
   CONTENT_PANELS,
@@ -12,6 +14,7 @@ import {
   panelTitleKey,
   subscribePluginPanels,
 } from "./panels.ts";
+import { PluginMenuGroup } from "./plugin-menu-group.tsx";
 import { useShell } from "./shell-context.ts";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
@@ -64,8 +67,11 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   const [state, setState] = useState(() => readState(containerApi));
   const ref = useRef<HTMLDivElement>(null);
   const compact = shell.settings.menu.mode !== "full";
-  // 开着的插件的菜单项排在自带的面板后面（adr-009 §5）
+  // 插件菜单项默认聚合在「插件」入口里；用户固定到外层的直接排在核心面板后面（product.md 第 82 条）
   const plugins = useSyncExternalStore(subscribePluginPanels, getPluginPanels);
+  const { pinned, grouped, pinnedSet } = partitionPluginPanels(plugins.list, shell.settings.menu.pinnedPlugins);
+  const togglePin = (panelId: string) =>
+    shell.patch({ menu: { pinnedPlugins: togglePinnedPlugin(shell.settings.menu.pinnedPlugins, panelId) } });
 
   // 菜单的内容是 dockview 建好分组之后才画进去的：画好了再做一次记号，不然第一眼菜单那组还带着标签栏
   useLayoutEffect(() => {
@@ -98,39 +104,64 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
       )}
     >
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
-        {[...CONTENT_PANELS, ...plugins.list].map((p) => {
+        {[...CONTENT_PANELS, ...pinned].map((p) => {
           const open = state.open.has(p.id);
           const active = state.active === p.id;
           const title = t(panelTitleKey(p.id));
           const Icon = p.icon;
+          const isPinnedPlugin = Boolean(p.plugin);
+          const unpinLabel = t("shell:pluginsMenu.unpin", { name: title });
           return (
-            <button
-              key={p.id}
-              type="button"
-              title={title}
-              aria-label={title}
-              aria-current={active ? "page" : undefined}
-              onClick={() => openPanel(containerApi, p.id)}
-              className={cn(
-                "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
-                open && "text-sidebar-foreground",
-                active && "bg-sidebar-accent text-sidebar-foreground",
-                compact && "w-11 justify-center px-0",
-              )}
-            >
-              <Icon className="size-4 shrink-0" />
-              {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
-              {/* 开着的面板后面一个小点 */}
-              <i
+            <div key={p.id} className={cn("group relative flex shrink-0 items-center", compact && "justify-center")}>
+              <button
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-current={active ? "page" : undefined}
+                onClick={() => openPanel(containerApi, p.id)}
                 className={cn(
-                  "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
-                  open && "opacity-100",
-                  compact && "absolute top-[7px] right-[7px] size-1",
+                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                  open && "text-sidebar-foreground",
+                  active && "bg-sidebar-accent text-sidebar-foreground",
+                  compact && "w-11 justify-center px-0",
+                  !compact && isPinnedPlugin && "pr-8",
                 )}
-              />
-            </button>
+              >
+                <Icon className="size-4 shrink-0" />
+                {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
+                {/* 开着的面板后面一个小点 */}
+                <i
+                  className={cn(
+                    "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
+                    open && "opacity-100",
+                    compact && "absolute top-[7px] right-[7px] size-1",
+                  )}
+                />
+              </button>
+              {!compact && isPinnedPlugin ? (
+                <button
+                  type="button"
+                  title={unpinLabel}
+                  aria-label={unpinLabel}
+                  onClick={() => togglePin(p.id)}
+                  className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <PinOff className="size-3" />
+                </button>
+              ) : null}
+            </div>
           );
         })}
+        <PluginMenuGroup
+          containerApi={containerApi}
+          compact={compact}
+          allPlugins={plugins.list}
+          groupedPlugins={grouped}
+          pinnedSet={pinnedSet}
+          openPanels={state.open}
+          activePanel={state.active}
+          onTogglePin={togglePin}
+        />
       </nav>
       <div className={cn("w-full pt-2", compact && "flex justify-center")}>
         <OwnerMenu compact={compact} />

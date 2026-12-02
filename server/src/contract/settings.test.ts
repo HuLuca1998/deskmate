@@ -147,3 +147,22 @@ test("通用运行设置：只收布尔值，旧存盘没有这一组退回默�
     DEFAULT_SETTINGS.general,
   );
 });
+
+test("侧边栏固定插件列表：合法去重并过滤非法 id，旧存盘默认空数组", () => {
+  const pinned = patchSettings(DEFAULT_SETTINGS, {
+    menu: {
+      pinnedPlugins: [
+        "pluginLyricsMain",
+        "../bad",
+        "pluginLyricsMain",
+        "pluginMonitorMain",
+        123,
+      ],
+    },
+  }).menu.pinnedPlugins;
+  assert.deepEqual(pinned, ["pluginLyricsMain", "pluginMonitorMain"]);
+  assert.deepEqual(
+    readSettings({ menu: { mode: "full" } }).menu.pinnedPlugins,
+    [],
+  );
+});
