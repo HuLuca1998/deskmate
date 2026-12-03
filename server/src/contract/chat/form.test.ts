@@ -72,6 +72,8 @@ test("codex：单选题，user_note 按 questionId 挂上，选项说明留着",
   );
   assert.equal(q?.other, "question_0_note");
   assert.equal(note?.noteFor, "question_0");
+  assert.equal(q?.otherOption, "None of the above");
+  assert.equal(describeForm(AGY)[0]?.otherOption, undefined);
 });
 
 test("多选、填空、数字、开关、必填、密码", () => {

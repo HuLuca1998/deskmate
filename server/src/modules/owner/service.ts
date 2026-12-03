@@ -3,7 +3,7 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { AskAnswer, AskContent } from "../../contract/chat/events.ts";
 import {
   type OwnerRequest,
-  readOwnerRequest,
+  readOwnerRequests,
 } from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
@@ -26,15 +26,8 @@ export class OwnerService {
   constructor(file: JsonFile, events: EventHub) {
     this.file = file;
     this.events = events;
-    const raw = file.read();
-    if (typeof raw === "object" && raw !== null && "requests" in raw) {
-      const list = (raw as { requests: unknown }).requests;
-      if (Array.isArray(list))
-        for (const r of list) {
-          const req = readOwnerRequest(r);
-          if (req) this.pending.set(req.id, req);
-        }
-    }
+    const raw = file.read() as { requests?: unknown } | null;
+    for (const r of readOwnerRequests(raw?.requests)) this.pending.set(r.id, r);
   }
 
   list(): OwnerRequest[] {

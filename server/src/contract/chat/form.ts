@@ -24,6 +24,8 @@ export interface FormField {
   other?: string;
   /** 这一项本身是别的题的补充文字，不单独画 */
   noteFor?: string;
+  /** 选了这个选项才要补充文字（codex 的最后一项「None of the above」）；没有就是补充文字一直可填 */
+  otherOption?: string;
   default?: string | number | boolean | string[];
   min?: number;
   max?: number;
@@ -107,8 +109,11 @@ function readField(name: string, prop: Rec, required: boolean): FormField {
     }
     if (typeof prop.default === "string") field.default = prop.default;
   }
-  if (codexMeta(prop)?.isSecret === true || prop.format === "password")
+  const meta = codexMeta(prop);
+  if (meta?.isSecret === true || prop.format === "password")
     field.secret = true;
+  const last = field.options.at(-1);
+  if (meta?.isOther === true && last) field.otherOption = last.value;
   return field;
 }
 

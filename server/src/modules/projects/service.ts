@@ -27,11 +27,9 @@ export class ProjectService {
     this.file = file;
     this.events = events;
     this.deps = deps;
-    const raw = file.read();
-    this.projects =
-      typeof raw === "object" && raw !== null && "projects" in raw
-        ? readProjects((raw as { projects: unknown }).projects)
-        : [];
+    this.projects = readProjects(
+      (file.read() as { projects?: unknown } | null)?.projects,
+    );
   }
 
   list(): Project[] {
@@ -49,13 +47,8 @@ export class ProjectService {
     const picked = dir ?? (await this.deps.pickFolder());
     if (picked === undefined) return undefined;
     const abs = path.resolve(picked);
-    let ok = false;
-    try {
-      ok = fs.statSync(abs).isDirectory();
-    } catch {
-      ok = false;
-    }
-    if (!ok) throw new ApiError(ERRORS.chatBadPath, { path: abs });
+    if (!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory())
+      throw new ApiError(ERRORS.chatBadPath, { path: abs });
     const same = this.projects.find((p) => p.path === abs);
     if (same) return same;
     const project: Project = {

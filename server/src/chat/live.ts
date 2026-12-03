@@ -1,8 +1,5 @@
-import type {
-  AskAnswer,
-  AskContent,
-  ChatEvent,
-} from "../contract/chat/events.ts";
+import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
+import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
 import { AGENTS, AgentLink, type Launch } from "./agent.ts";
@@ -18,6 +15,10 @@ import type { StoredSession } from "./store.ts";
 /**
  * 一个对话正连着的 agent 进程（adr-017 §3、§5、§7）：起进程、握手、新建或接上会话、跑一轮、
  * 把权限请求和提问表单变成主人请求、闲着太久就关掉。进程退了，名下没答的请求一律失效。
+ *
+ * 轮外的话：codex 的提问不挡住这一轮（这一轮先结束），主人答完它不等新的 prompt 就接着说。
+ * 没有一轮在跑时来了消息，就记一个 turnStart 当「隐含的一轮」，安静 QUIET_MS 后记 turnEnd，
+ * 界面照常显示「工作中」，不会出现没有着落的半截内容（2026-12-04 真 codex 实测）。
  */
 
 export interface LiveDeps {
@@ -29,21 +30,23 @@ export interface LiveDeps {
   /** 记一条事件；now 要马上推 */
   record(event: ChatEvent, now?: boolean): void;
   meta(patch: MetaPatch & { acpId?: string }): void;
-  status(status: SessionStatus, error?: string): void;
+  status(status: SessionStatus): void;
   /** 这个对话的 MCP 挂载（ACP mcpServers 的写法），按 agent 支不支持 http 挑 */
   mcpServers(http: boolean): unknown[];
   cwd(): string;
   idleMs: number;
+  quietMs?: number;
 }
 
-const isRec = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const QUIET_MS = 3000;
 
 export class LiveSession {
-  private readonly deps: LiveDeps;
+  private readonly d: LiveDeps;
   private link: AgentLink | undefined;
   private opening: Promise<AgentLink> | undefined;
   private running = false;
+  /** 轮外的话正在来：quiet 到点记 turnEnd */
+  private quiet: NodeJS.Timeout | undefined;
   /** load 回放期间的消息不记（记录我们自己存着） */
   private replaying = false;
   /** 自己关的：退出时不当成出错 */
@@ -52,7 +55,7 @@ export class LiveSession {
   private idle: NodeJS.Timeout | undefined;
 
   constructor(deps: LiveDeps) {
-    this.deps = deps;
+    this.d = deps;
   }
 
   get busy(): boolean {
@@ -73,7 +76,7 @@ export class LiveSession {
   }
 
   private async open(): Promise<AgentLink> {
-    const d = this.deps;
+    const d = this.d;
     const s = d.stored();
     this.closing = false;
     d.status("starting");
@@ -94,39 +97,40 @@ export class LiveSession {
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
         this.replaying = true;
-        try {
-          config = await link.reopen(s.acpId, d.cwd(), servers);
-          d.meta({ config });
-        } catch {
-          config = undefined;
-        } finally {
-          this.replaying = false;
-        }
-      }
-      if (!config) {
+        config = await link
+          .reopen(s.acpId, d.cwd(), servers)
+          .catch(() => undefined);
+        this.replaying = false;
         // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
-        if (s.acpId)
+        if (!config)
           d.record({
             t: Date.now(),
             type: "error",
             key: "err.chat.contextLost",
           });
+      }
+      if (config) d.meta({ config });
+      else {
         const got = await link.newSession(d.cwd(), servers);
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
-      const acpId = d.stored().acpId ?? "";
       // resume / load 之后配置回到默认值（adr-002）：主人选过的重新设一遍
+      let current: ConfigOption[] = config;
       for (const [id, value] of Object.entries(d.stored().chosen)) {
-        const now: ConfigOption | undefined = config?.find((c) => c.id === id);
-        if (!now || now.value === value) continue;
-        if (!now.choices.some((c) => c.value === value)) continue;
+        const now = current.find((c) => c.id === id);
+        if (
+          !now ||
+          now.value === value ||
+          !now.choices.some((c) => c.value === value)
+        )
+          continue;
         const next: ConfigOption[] | undefined = await link
-          .setConfig(acpId, id, value)
+          .setConfig(this.acpId, id, value)
           .catch(() => undefined);
         if (next) {
-          config = next;
-          d.meta({ config });
+          current = next;
+          d.meta({ config: next });
         }
       }
     } catch (err) {
@@ -135,61 +139,83 @@ export class LiveSession {
       throw err;
     }
     this.link = link;
-    d.status(this.running ? "running" : "ready");
+    this.report();
     this.armIdle();
     return link;
   }
 
+  private get acpId(): string {
+    return this.d.stored().acpId ?? "";
+  }
+
+  /** 状态以现在的情况为准：有卡片在等 > 一轮在跑（含轮外的话）> 连着 */
+  private report(): void {
+    const working = this.running || this.quiet !== undefined;
+    this.d.status(
+      this.waiting > 0
+        ? "waiting"
+        : working
+          ? "running"
+          : this.link
+            ? "ready"
+            : "idle",
+    );
+  }
+
+  /** 轮外的话结束了（或主人又说话了）：补上 turnEnd */
+  endAside(): void {
+    if (!this.quiet) return;
+    clearTimeout(this.quiet);
+    this.quiet = undefined;
+    this.d.record({ t: Date.now(), type: "turnEnd", stop: "end_turn" }, true);
+    this.report();
+  }
+
   /** 跑一轮：调用方已经记了用户的话和 turnStart */
   async prompt(text: string): Promise<void> {
-    const d = this.deps;
+    const d = this.d;
     this.running = true;
     clearTimeout(this.idle);
     let stop = "error";
     try {
       const link = await this.ensure();
-      d.status("running");
-      stop = await link.prompt(d.stored().acpId ?? "", text);
+      this.report();
+      stop = await link.prompt(this.acpId, text);
     } catch (err) {
       d.record({
         t: Date.now(),
         type: "error",
         key: "err.chat.agentFailed",
-        detail: err instanceof Error ? err.message : String(err),
+        detail: message(err),
       });
     } finally {
       this.running = false;
       d.record({ t: Date.now(), type: "turnEnd", stop }, true);
-      d.status(this.link ? "ready" : "idle");
+      this.report();
       this.armIdle();
     }
   }
 
   /** 停下这一轮：没答的卡片回「取消」，再通知 agent */
   async cancel(): Promise<void> {
+    this.endAside();
     if (!this.running) return;
-    const s = this.deps.stored();
-    this.deps.owner.settleSession(s.id, "cancelled");
-    await this.link?.cancel(s.acpId ?? "").catch(() => undefined);
+    this.d.owner.settleSession(this.d.stored().id, "cancelled");
+    await this.link?.cancel(this.acpId).catch(() => undefined);
   }
 
   async setConfig(id: string, value: string): Promise<void> {
-    const link = this.link;
-    if (!link) return;
-    const next = await link.setConfig(
-      this.deps.stored().acpId ?? "",
-      id,
-      value,
-    );
-    if (next) this.deps.meta({ config: next });
+    const next = await this.link?.setConfig(this.acpId, id, value);
+    if (next) this.d.meta({ config: next });
   }
 
   close(): void {
     clearTimeout(this.idle);
+    this.endAside();
     this.closing = true;
     this.link?.close();
     this.link = undefined;
-    this.deps.owner.settleSession(this.deps.stored().id, "expired");
+    this.d.owner.settleSession(this.d.stored().id, "expired");
   }
 
   private armIdle(): void {
@@ -197,8 +223,8 @@ export class LiveSession {
     this.idle = setTimeout(() => {
       if (this.running || this.waiting > 0) return;
       this.close();
-      this.deps.status("idle");
-    }, this.deps.idleMs);
+      this.report();
+    }, this.d.idleMs);
     this.idle.unref?.();
   }
 
@@ -206,43 +232,53 @@ export class LiveSession {
     // 握手、接会话途中退出的：open() 自己会抛错
     if (!link || this.link !== link) return;
     this.link = undefined;
-    this.deps.owner.settleSession(this.deps.stored().id, "expired");
-    if (this.closing) return;
-    this.deps.record(
-      { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
-      true,
-    );
-    if (!this.running) this.deps.status("idle");
+    this.endAside();
+    this.d.owner.settleSession(this.d.stored().id, "expired");
+    if (!this.closing)
+      this.d.record(
+        { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
+        true,
+      );
+    this.report();
   }
 
   private onUpdate(params: unknown): void {
     if (this.replaying || !isRec(params)) return;
     const { events, meta } = normalizeUpdate(params.update, Date.now());
-    for (const e of events) this.deps.record(e);
-    if (Object.keys(meta).length > 0) this.deps.meta(meta);
+    if (events.length > 0 && !this.running) {
+      if (!this.quiet)
+        this.d.record({ t: Date.now(), type: "turnStart" }, true);
+      clearTimeout(this.quiet);
+      this.quiet = setTimeout(
+        () => this.endAside(),
+        this.d.quietMs ?? QUIET_MS,
+      );
+      this.report();
+    }
+    for (const e of events) this.d.record(e);
+    if (Object.keys(meta).length > 0) this.d.meta(meta);
   }
 
   /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
   private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
-    const d = this.deps;
+    const d = this.d;
     const { id, settled } = d.owner.open(d.stored().id, ask);
     d.record({ t: Date.now(), type: "ask", id, ask }, true);
     this.waiting += 1;
-    d.status("waiting");
+    this.report();
     const onAbort = () => d.owner.close(id, "cancelled");
     signal.addEventListener("abort", onAbort, { once: true });
     const got = await settled;
     signal.removeEventListener("abort", onAbort);
     this.waiting -= 1;
-    const answer: AskAnswer | undefined =
-      got.state === "answered" ? got.answer : undefined;
+    const t = Date.now();
     d.record(
-      answer
-        ? { t: Date.now(), type: "answer", id, state: got.state, answer }
-        : { t: Date.now(), type: "answer", id, state: got.state },
+      got.state === "answered"
+        ? { t, type: "answer", id, state: got.state, answer: got.answer }
+        : { t, type: "answer", id, state: got.state },
       true,
     );
-    if (this.waiting === 0 && this.running && this.link) d.status("running");
+    this.report();
     return got;
   }
 
@@ -251,10 +287,11 @@ export class LiveSession {
     const ask = permissionAsk(params);
     if (!ask) return cancelled;
     // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
-    if (isRec(params) && isRec(params.toolCall)) {
-      const tool = toolPatch(params.toolCall);
-      if (tool) this.deps.record({ t: Date.now(), type: "tool", tool });
-    }
+    const tool =
+      isRec(params) && isRec(params.toolCall)
+        ? toolPatch(params.toolCall)
+        : undefined;
+    if (tool) this.d.record({ t: Date.now(), type: "tool", tool });
     const got = await this.ask(ask, signal);
     return got.state === "answered" && got.answer.kind === "permission"
       ? { outcome: { outcome: "selected", optionId: got.answer.optionId } }
@@ -267,8 +304,10 @@ export class LiveSession {
     const got = await this.ask(ask, signal);
     if (got.state !== "answered" || got.answer.kind !== "form")
       return { action: "cancel" };
-    return got.answer.content && got.answer.action === "accept"
-      ? { action: "accept", content: got.answer.content }
-      : { action: got.answer.action };
+    const { action, content } = got.answer;
+    return content && action === "accept" ? { action, content } : { action };
   }
 }
+
+export const message = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);

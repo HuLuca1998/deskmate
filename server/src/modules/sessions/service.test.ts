@@ -159,6 +159,12 @@ function fakeAgents() {
           log.push(`perm after cancel ${JSON.stringify(await asked)}`);
           return { stopReason: "cancelled" };
         }
+        if (text === "aside") {
+          // codex 的提问不挡这一轮：这一轮先结束，过一会儿它不等 prompt 接着说
+          setTimeout(() => void say("later"), 20);
+          setTimeout(() => void say(" more"), 40);
+          return { stopReason: "end_turn" };
+        }
         if (text === "die") {
           for (const cb of exits) cb("boom");
           await new Promise(() => {});
@@ -213,6 +219,7 @@ function setup(dir?: string) {
     installed: async (cmd) => cmd !== "agy",
     version: "0.0.0",
     idleMs: 60_000,
+    quietMs: 60,
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
       remove: (token) => mounts.push(`removed ${token}`),
@@ -275,7 +282,7 @@ test("新建、一轮正文、标题和用量、配置项；没装的 agent 不�
   const got = items(sessions, meta.id);
   assert.deepEqual(
     got.map((i) => i.kind),
-    ["user", "text", "turn"],
+    ["user", "text"],
   );
   assert.equal(got[1]?.kind === "text" && got[1].text, "Hi (ask)");
   const after = sessions.get(meta.id).meta;
@@ -308,8 +315,9 @@ test("权限卡：主人答了才继续，答复不对得上请求的拒收", as
     sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
   );
   const got = items(sessions, meta.id);
-  const tool = got.find((i) => i.kind === "tool");
-  assert.ok(tool?.kind === "tool");
+  const group = got.find((i) => i.kind === "tools");
+  const tool = group?.kind === "tools" ? group.tools[0] : undefined;
+  assert.ok(tool);
   assert.deepEqual(
     [tool.status, tool.output, tool.exit, tool.input],
     ["completed", "removed", 0, "rm a.txt"],
@@ -448,4 +456,57 @@ test("移除项目：它的对话和 MCP 挂载一起删", async () => {
   assert.equal(sessions.list().length, 0);
   assert.ok(mounts.includes("removed tok1"));
   assert.throws(() => sessions.get(meta.id), /sessionNotFound/);
+});
+
+test("轮外的话：记成隐含的一轮，期间状态是工作中，安静了补 turnEnd；主人再说话先收尾", async () => {
+  const { projects, sessions, pushed } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  sessions.send(meta.id, "aside");
+  await until(
+    () =>
+      sessions.get(meta.id).events.filter((e) => e.type === "turnEnd")
+        .length === 1,
+  );
+  await until(() =>
+    sessions.get(meta.id).events.some((e) => e.type === "text"),
+  );
+  await until(() => sessions.list()[0]?.status === "running");
+  const types = () => sessions.get(meta.id).events.map((e) => e.type);
+  assert.deepEqual(types(), [
+    "user",
+    "turnStart",
+    "turnEnd",
+    "turnStart",
+    "text",
+  ]);
+  assert.equal(foldChat(sessions.get(meta.id).events).running, true);
+  // 读的时候会先把攒着的交出去，所以两段正文可能分成两条；叠出来是一段
+  await until(() => types().filter((t) => t === "turnEnd").length === 2);
+  assert.equal(types().at(-1), "turnEnd");
+  assert.equal(sessions.list()[0]?.status, "ready");
+  const got = items(sessions, meta.id);
+  assert.equal(got[1]?.kind === "text" && got[1].text, "later more");
+  // 主人在轮外的话没说完时又说话：先补上 turnEnd 再开新的一轮
+  sessions.send(meta.id, "aside");
+  await until(() => types().filter((t) => t === "turnStart").length === 4);
+  sessions.send(meta.id, "hello");
+  assert.deepEqual(types().slice(-4), ["text", "turnEnd", "user", "turnStart"]);
+  await until(
+    () =>
+      !foldChat(sessions.get(meta.id).events).running &&
+      sessions.list()[0]?.status === "ready",
+    3000,
+  );
+  // 清单的推送同一拍里并成一次
+  const before = pushed.filter((e) => e.type === "sessions.changed").length;
+  await sessions.update(meta.id, { title: "a" });
+  await sessions.update(meta.id, { title: "b" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(
+    pushed.filter((e) => e.type === "sessions.changed").length - before,
+    2,
+  );
+  sessions.shutdown();
 });
