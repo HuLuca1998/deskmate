@@ -12,7 +12,7 @@ type Call = (method: string, route: string, body?: unknown) => Promise<unknown>;
 const VISIBLE = `(sel) => [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0)`;
 
 /** 页面里开始记帧和长任务 */
-const START_PROBE = `(() => {
+export const START_PROBE = `(() => {
   const p = (window.__probe = { deltas: [], long: [], shifts: 0, run: true });
   let last;
   const loop = (t) => { if (last !== undefined) p.deltas.push(t - last); last = t; if (p.run) requestAnimationFrame(loop); };
@@ -22,7 +22,7 @@ const START_PROBE = `(() => {
   return true;
 })()`;
 
-const STOP_PROBE = `(() => {
+export const STOP_PROBE = `(() => {
   const p = window.__probe; p.run = false;
   const sorted = [...p.deltas].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)] ?? 0;

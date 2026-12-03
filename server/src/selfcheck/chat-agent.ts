@@ -7,6 +7,7 @@ import type { Launch } from "../chat/agent.ts";
  * - 「demo」：思考 → 任务清单 → 三条命令（收成一组）→ 改一个文件 → Markdown 正文
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
+ * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
  */
 
 const m = acp.methods;
@@ -187,6 +188,29 @@ export const fakeChatLaunch: Launch = () => {
           used: 41_200,
           size: 400_000,
         });
+        return { stopReason: "end_turn" };
+      }
+      // 「long N」：长对话用，一条命令加一段带代码、列表的正文，不停顿（攒几百轮量滚动）
+      if (text.startsWith("long")) {
+        const id = `long-${text}`;
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: id,
+          title: `npm test -- ${text}`,
+          kind: "execute",
+          status: "completed",
+          rawInput: { command: `npm test -- ${text}` },
+          rawOutput: { output: "3 passed\n", exit_code: 0 },
+        });
+        for (const piece of [
+          `### ${text}\n\nChecked **${text}**: the \`greet\` call still returns a string.\n\n`,
+          "```ts\nconst out = greet();\nconsole.log(out);\n```\n\n",
+          "- tests pass\n- lint is clean\n",
+        ])
+          await update({
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: piece },
+          });
         return { stopReason: "end_turn" };
       }
       if (text === "ask") {
