@@ -276,3 +276,97 @@ export const readEffect = (v: unknown): ToolEffect | undefined =>
   v === "read" || v === "local" || v === "outward" ? v : undefined;
 export const readApproval = (v: unknown): ToolApproval | undefined =>
   v === "ask" || v === "auto" ? v : undefined;
+
+const STATUSES: readonly McpStatus[] = ["idle", "starting", "ready", "error"];
+const KINDS: readonly McpKind[] = ["tools", "stdio", "http"];
+const str = (v: unknown, max: number): string | undefined =>
+  typeof v === "string" && v.length <= max ? v : undefined;
+
+function readToolView(raw: unknown): McpToolView | undefined {
+  const r = record(raw);
+  const name = str(r?.name, 128);
+  const description = str(r?.description, 4000);
+  const effect = readEffect(r?.effect);
+  const approval = readApproval(r?.approval);
+  const exposedAs = str(r?.exposedAs, MAX_TOOL_NAME);
+  if (!r || !name || description === undefined || !effect || !approval || !exposedAs)
+    return undefined;
+  if (typeof r.enabled !== "boolean") return undefined;
+  const title = str(r.title, 80);
+  return {
+    name,
+    ...(title ? { title } : {}),
+    description,
+    enabled: r.enabled,
+    effect,
+    approval,
+    exposedAs,
+  };
+}
+
+function readServerView(raw: unknown): McpServerView | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const id = str(r.id, 100);
+  const name = str(r.name, 40);
+  const description = str(r.description, 300);
+  const target = str(r.target, 4000);
+  const status = STATUSES.find((s) => s === r.status);
+  const kind = KINDS.find((k) => k === r.kind);
+  const src = record(r.source);
+  const source: McpServerView["source"] | undefined =
+    src?.kind === "owner"
+      ? { kind: "owner" }
+      : src?.kind === "plugin" && typeof src.plugin === "string"
+        ? { kind: "plugin", plugin: src.plugin }
+        : undefined;
+  if (
+    !id ||
+    !name ||
+    description === undefined ||
+    target === undefined ||
+    !status ||
+    !kind ||
+    !source ||
+    typeof r.enabled !== "boolean" ||
+    !Array.isArray(r.secrets) ||
+    !Array.isArray(r.tools)
+  )
+    return undefined;
+  const secrets = r.secrets.flatMap((s) => {
+    const x = record(s);
+    return x && typeof x.name === "string" && typeof x.set === "boolean"
+      ? [{ name: x.name, set: x.set }]
+      : [];
+  });
+  const error = str(r.error, 300);
+  return {
+    id,
+    name,
+    description,
+    source,
+    kind,
+    target,
+    enabled: r.enabled,
+    status,
+    ...(error ? { error } : {}),
+    secrets,
+    tools: r.tools.flatMap((t) => {
+      const got = readToolView(t);
+      return got ? [got] : [];
+    }),
+  };
+}
+
+/** 界面收到的登记表：逐项查，坏的一项丢掉不报错（docs/rules/05-electron.md §3） */
+export function readMcpView(raw: unknown): McpView | undefined {
+  const r = record(raw);
+  if (!r || !Array.isArray(r.servers) || typeof r.mounts !== "number") return undefined;
+  return {
+    servers: r.servers.flatMap((s) => {
+      const got = readServerView(s);
+      return got ? [got] : [];
+    }),
+    mounts: r.mounts,
+  };
+}

@@ -547,7 +547,7 @@ export class McpService {
   }
 
   private changed(): void {
-    this.d.events.publish("mcp.changed", null);
+    this.d.events.publish("mcp.changed", this.view());
     for (const fn of this.toolListeners) fn();
   }
 }

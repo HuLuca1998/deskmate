@@ -5,6 +5,7 @@ import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
+import { readMcpView } from "../../../server/src/contract/mcp.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
 import { readPetLinkage, readPetPresentation } from "../../../server/src/contract/pet.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
@@ -128,6 +129,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "discord.changed": {
           const state = readDiscordState(event.payload);
           if (state) queryClient.setQueryData(qk.discord, state);
+          break;
+        }
+        case "mcp.changed": {
+          const view = readMcpView(event.payload);
+          if (view) queryClient.setQueryData(qk.mcp, view);
           break;
         }
         case "storage.changed": {

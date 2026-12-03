@@ -5,6 +5,8 @@
 export const qk = {
   appInfo: ["app", "info"] as const,
   storage: ["storage", "summary"] as const,
+  /** MCP 集中管理器的整张表（adr-016） */
+  mcp: ["mcp"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,
