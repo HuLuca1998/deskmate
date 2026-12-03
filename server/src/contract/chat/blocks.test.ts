@@ -52,19 +52,32 @@ test("按空行切块：围栏里的空行不切，没闭合的围栏到底都�
     "带语言的 ``` 不是收尾",
   );
   assert.deepEqual(splitBlocks("甲\r\n\r\n乙").starts, [0, 3]);
+  assert.deepEqual(
+    splitBlocks("甲\r\r乙\r").chunks,
+    ["甲", "乙\r"],
+    "单独的 \\r 也是换行，末尾的先留着",
+  );
 });
 
-test("一个字一个字接上去：每一步的块都和整段切的一样；定下来的块不再变", () => {
+/** 一个字一个字接上去，每一步都和整段切的对得上：定下来几块、tail 从哪开始、是不是停在一行半截上 */
+function feed(md: string): Blocks {
   let b = newBlocks();
-  const seen: string[] = [];
-  for (const ch of MD) {
-    b = appendBlocks(b, ch);
-    assert.deepEqual(
-      allBlocks(b),
-      splitBlocks(MD.slice(0, seen.length + 1)).chunks,
-    );
-    seen.push(ch);
+  for (let i = 1; i <= md.length; i++) {
+    b = appendBlocks(b, md.slice(i - 1, i));
+    const whole = splitBlocks(md.slice(0, i));
+    const last = whole.chunks.length - 1;
+    assert.deepEqual(allBlocks(b), whole.chunks);
+    assert.equal(b.count, Math.max(0, last), `第 ${i} 个字`);
+    assert.equal(b.tail, whole.text.slice(whole.starts[last]));
   }
+  return b;
+}
+
+test("一个字一个字接上去：每一步的块都和整段切的一样；定下来的块不再变", () => {
+  const b = feed(MD);
+  feed(MD.replaceAll("\n", "\r\n"));
+  feed("段\n \n  x\n\t\ny");
+  feed("老式\r\r换行\rz\r");
   assert.equal(b.count, 4, "前面四块定下来了");
   assert.equal(b.tail.startsWith("~~~\n```"), true, "只有最后一块在长");
   // 一次接一大段也一样

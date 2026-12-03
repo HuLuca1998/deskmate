@@ -12,7 +12,10 @@ export function splitBlocks(source: string): {
   chunks: string[];
   starts: number[];
 } {
-  const text = source.includes("\r") ? source.replace(/\r\n?/g, "\n") : source;
+  // 末尾单独一个 \r 先不换：流式时 \r\n 可能被拆在两段里，下一段才知道后面是不是 \n
+  const text = source.includes("\r")
+    ? source.replace(/\r\n|\r(?!$)/g, "\n")
+    : source;
   const chunks: string[] = [];
   const starts: number[] = [];
   let fence: string | undefined;
@@ -53,24 +56,42 @@ export function splitBlocks(source: string): {
 /**
  * 一段正文：done 里前 count 块已经定了，tail 是还在长的最后一块（可能带着后面的空行）。
  * done 是各版本共用、只往后加的表：一个版本只读自己的前 count 块，这些永远不变。
+ * inLine：tail 停在一行有字的半截上（最后一行不是空行）。
  */
 export interface Blocks {
   done: string[];
   count: number;
   tail: string;
+  inLine: boolean;
 }
 
-export const newBlocks = (): Blocks => ({ done: [], count: 0, tail: "" });
+export const newBlocks = (): Blocks => ({
+  done: [],
+  count: 0,
+  tail: "",
+  inLine: false,
+});
 
 /** 接上一小段：只切 tail 加这一段，后面出现了新块就把前面的定下来 */
 export function appendBlocks(b: Blocks, piece: string): Blocks {
+  // 停在有字的半截上、这一段又不换行：只是这一行变长，分不出新块，不用重切（流式时绝大多数是这样）
+  if (b.inLine && !piece.includes("\n") && !piece.includes("\r"))
+    return { ...b, tail: b.tail + piece };
   // 从旧版本接着叠（共用表里已经有别的版本加的块）：复制一份自己的
   const done = b.count === b.done.length ? b.done : b.done.slice(0, b.count);
   const s = splitBlocks(b.tail + piece);
   const last = s.chunks.length - 1;
   for (let i = 0; i < last; i++) done.push(s.chunks[i] ?? "");
-  // 一块都没有（只来了空行）时 starts[-1] 是 undefined，slice 留整段
-  return { done, count: done.length, tail: s.text.slice(s.starts[last]) };
+  return {
+    done,
+    count: done.length,
+    // 一块都没有（只来了空行）时 starts[-1] 是 undefined，slice 留整段
+    tail: s.text.slice(s.starts[last]),
+    // 末尾留着的 \r 下一段就成了换行，不算半截
+    inLine:
+      !s.text.endsWith("\r") &&
+      s.text.slice(s.text.lastIndexOf("\n") + 1).trim() !== "",
+  };
 }
 
 /** 全部的块（测试、需要整段时用） */
