@@ -103,10 +103,6 @@ export async function cancelTurn(id: string): Promise<void> {
 
 // ---- 找主人 ----
 
-export async function listOwnerRequests(): Promise<OwnerRequest[]> {
-  return readOwnerRequests(await request(ROUTES.ownerListRequests));
-}
-
 export async function answerOwnerRequest(id: string, answer: AskAnswer): Promise<OwnerRequest[]> {
   return readOwnerRequests(await request(ROUTES.ownerAnswerRequest, { body: { id, answer } }));
 }

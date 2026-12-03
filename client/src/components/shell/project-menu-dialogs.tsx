@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,119 +9,79 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
 
-interface RemoveProjectDialogProps {
-  project: Project | null;
+/** 项目菜单的弹窗（不用浏览器的 confirm，06-ui §5）：确认移除项目、删除对话，和给对话改名 */
+
+interface Base {
+  open: boolean;
   pending: boolean;
   onClose(): void;
-  onConfirm(project: Project): void;
 }
 
-/** 移除项目确认框（不使用浏览器 confirm，06-ui §5） */
-export function RemoveProjectDialog({ project, pending, onClose, onConfirm }: RemoveProjectDialogProps) {
-  const { t } = useT();
+function Frame({ open, onClose, title, note, children }: Base & { title: string; note?: string; children: ReactNode }) {
   return (
-    <Dialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("shell:projects.removeProjectTitle", { name: project?.name ?? "" })}</DialogTitle>
-          <DialogDescription>{t("shell:projects.removeProjectNote")}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          {note ? <DialogDescription>{note}</DialogDescription> : null}
         </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            {t("shell:projects.cancel")}
-          </Button>
-          <Button variant="destructive" onClick={() => project && onConfirm(project)} disabled={pending}>
-            {t("shell:projects.removeConfirm")}
-          </Button>
-        </DialogFooter>
+        {children}
       </DialogContent>
     </Dialog>
   );
 }
 
-interface DeleteSessionDialogProps {
-  session: SessionMeta | null;
-  pending: boolean;
-  onClose(): void;
-  onConfirm(session: SessionMeta): void;
-}
-
-/** 删除对话确认框 */
-export function DeleteSessionDialog({ session, pending, onClose, onConfirm }: DeleteSessionDialogProps) {
+/** 危险操作的确认：标题、说明、红色的确认按钮 */
+export function ConfirmDialog(props: Base & { title: string; note: string; confirm: string; onConfirm(): void }) {
   const { t } = useT();
-  const displayName = session?.title.trim() || t("chat:untitled");
   return (
-    <Dialog open={session !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("shell:projects.deleteSessionTitle", { name: displayName })}</DialogTitle>
-          <DialogDescription>{t("shell:projects.deleteSessionNote")}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            {t("shell:projects.cancel")}
-          </Button>
-          <Button variant="destructive" onClick={() => session && onConfirm(session)} disabled={pending}>
-            {t("shell:projects.deleteConfirm")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Frame {...props}>
+      <DialogFooter>
+        <Button variant="outline" onClick={props.onClose} disabled={props.pending}>
+          {t("shell:projects.cancel")}
+        </Button>
+        <Button variant="destructive" onClick={props.onConfirm} disabled={props.pending}>
+          {props.confirm}
+        </Button>
+      </DialogFooter>
+    </Frame>
   );
 }
 
-interface RenameSessionDialogProps {
-  session: SessionMeta | null;
-  pending: boolean;
-  onClose(): void;
-  onConfirm(session: SessionMeta, title: string): void;
-}
-
-/** 重命名对话弹窗 */
-export function RenameSessionDialog({ session, pending, onClose, onConfirm }: RenameSessionDialogProps) {
+/** 改名：每次打开从当前标题开始（父组件按对话换 key） */
+export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
-  const [value, setValue] = useState("");
-  useEffect(() => {
-    if (session) setValue(session.title);
-  }, [session]);
-
+  const [value, setValue] = useState(props.initial);
   const submit = () => {
-    if (!session || pending) return;
-    onConfirm(session, value.trim());
+    if (!props.pending) props.onConfirm(value.trim());
   };
-
+  const label = t("shell:projects.renamePlaceholder");
   return (
-    <Dialog open={session !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("shell:projects.renameSessionTitle")}</DialogTitle>
-        </DialogHeader>
-        <Input
-          autoFocus
-          value={value}
-          placeholder={t("shell:projects.renamePlaceholder")}
-          aria-label={t("shell:projects.renamePlaceholder")}
-          className="select-text"
-          onChange={(e) => setValue(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
-            {t("shell:projects.cancel")}
-          </Button>
-          <Button onClick={submit} disabled={pending}>
-            {t("shell:projects.save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Frame {...props} title={t("shell:projects.renameSessionTitle")}>
+      <Input
+        autoFocus
+        value={value}
+        placeholder={label}
+        aria-label={label}
+        className="select-text"
+        onChange={(e) => setValue(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+      />
+      <DialogFooter>
+        <Button variant="outline" onClick={props.onClose} disabled={props.pending}>
+          {t("shell:projects.cancel")}
+        </Button>
+        <Button onClick={submit} disabled={props.pending}>
+          {t("shell:projects.save")}
+        </Button>
+      </DialogFooter>
+    </Frame>
   );
 }

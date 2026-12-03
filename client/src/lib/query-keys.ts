@@ -13,7 +13,6 @@ export const qk = {
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,
   environment: (id: string) => ["sessions", "env", id] as const,
-  ownerRequests: ["owner", "requests"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,

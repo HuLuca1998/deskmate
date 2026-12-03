@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import type { AskAnswer } from "../../../server/src/contract/chat/events.ts";
 import { EMPTY_FOLD, type Folded, foldChat } from "../../../server/src/contract/chat/fold.ts";
 import type { AgentId, Project, SessionMeta } from "../../../server/src/contract/chat/views.ts";
 import * as api from "../api/chat.ts";
@@ -41,10 +40,6 @@ export function useChat(id: string): { meta: SessionMeta | undefined; folded: Fo
 /** 环境信息：只在浮层打开时取；对话的配置、用量变了会作废重取 */
 export const useEnvironment = (id: string, enabled: boolean) =>
   useQuery({ queryKey: qk.environment(id), queryFn: () => api.getEnvironment(id), enabled, staleTime: 30_000 }).data;
-
-/** 所有没答的主人请求（侧栏给有卡片在等的对话打标记） */
-export const useOwnerRequests = () =>
-  useQuery({ queryKey: qk.ownerRequests, queryFn: api.listOwnerRequests, staleTime: forever }).data;
 
 /**
  * 写操作：失败由 useAction 提示。清单类的结果直接写进缓存；一轮的进展靠推送，不在这里等。
@@ -104,12 +99,7 @@ export function useChatActions() {
         [qc, set],
       ),
     ),
-    answer: useAction(
-      useCallback(
-        (id: string, value: AskAnswer) => set(qk.ownerRequests, () => api.answerOwnerRequest(id, value))(),
-        [set],
-      ),
-    ),
+    answer: useAction(api.answerOwnerRequest),
   };
 }
 

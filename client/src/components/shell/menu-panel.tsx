@@ -16,7 +16,7 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PluginMenuGroup } from "./plugin-menu-group.tsx";
-import { ProjectMenuGroup } from "./project-menu-group.tsx";
+import { ProjectMenuGroup } from "./project-menu.tsx";
 import { useShell } from "./shell-context.ts";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */

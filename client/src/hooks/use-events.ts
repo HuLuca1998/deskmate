@@ -3,12 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
-import {
-  readOwnerRequests,
-  readProjects,
-  readSessionEventsPush,
-  readSessions,
-} from "../../../server/src/contract/chat/views.ts";
+import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
@@ -163,9 +158,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           else void queryClient.invalidateQueries({ queryKey: key });
           break;
         }
-        case "owner.changed":
-          queryClient.setQueryData(qk.ownerRequests, readOwnerRequests(event.payload));
-          break;
         case "storage.changed": {
           const summary = readStorageSummary(event.payload);
           if (summary) queryClient.setQueryData(qk.storage, summary);
