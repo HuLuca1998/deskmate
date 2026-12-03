@@ -41,6 +41,8 @@ icons: build/icons/Deskmate.icns ## 画 Dock 图标和菜单栏图标到 build/i
 build: icons ## 编译：界面到 build/client，主进程和 preload 到 build/server，图标到 build/icons
 	npm --prefix client run build
 	npm --prefix server run build
+	@# 主进程的运行依赖（如 ACP 的 SDK）：和打包后 app/node_modules 同一个相对位置，build/server 往上找得到
+	@ln -sfn ../server/node_modules build/node_modules
 
 start: build ## 编好并打开隔离开发客户端（~/.deskmate-dev、47900+ 端口、默认不开灵动岛；加 ARGS=--island 测岛、ARGS=--shots=tmp/shots 自查）
 	npm --prefix server run start -- $(ARGS)
