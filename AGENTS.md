@@ -78,12 +78,12 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 ```bash
 make install                  # 第一次：装 server 和 client 的依赖
 make verify                   # 一键验证：仓库检查（清单在 scripts/check.mjs）+ Biome + tsc + node:test
-make start                    # 编好并打开客户端，给用户试
+make start                    # 编好并打开隔离开发客户端（~/.deskmate-dev、端口段 47900+、默认不开灵动岛）
+make dev-stop                 # 精准停掉隔离开发进程（只认开发目录 PID，绝不碰正式版）
 make start ARGS=--shots=<目录> # 自查：几个主题、菜单三档、设置、窄宽尺寸各存一张窗口画面，打出 FRAMES
 ```
 
-测试客户端 2026-12-01 起在不进 git 的 `tmp/spike`（只在本机，adr-007），有自己的依赖和命令，说明在 `tmp/spike/AGENTS.md`：`npm --prefix tmp/spike run verify`、`npm --prefix tmp/spike run start -w test-client -- --open --idle-seconds=1800`。
-Electron 在 AI 工具的命令沙箱里起不来，要在普通终端里跑；先停掉还在跑的旧进程。
+**严禁关闭用户已安装的正式版 Deskmate（不许 `pkill`/`killall`）**：开发态自动与正式版隔离数据目录、端口与单实例锁；要测灵动岛时先请用户在正式版菜单栏关闭灵动岛，再跑 `make start ARGS=--island`（细则见 `01-workflow §4`、`09-testing §7`）。Electron 需在普通终端里跑。
 
 ## 6. 去哪儿找
 

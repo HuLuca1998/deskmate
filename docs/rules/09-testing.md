@@ -65,3 +65,20 @@ AI 写的测试最常见的毛病是**写得漂亮但测不出错**：断言恒�
 - 每一步之后**核对状态，不只看有没有报错**：拖进首页后数一数组件多了一个；放到岛上后看主进程的布局多了一项；不收的组件被拒绝后数量不变。
 - 结果打成一行一行的 `EDIT 从组件库拖到首页=通过（1→2）`，没通过的写出实际值。
 - 新做了一种交互，就在自查里加一条；修了一个用户报的毛病，能自动复现的加一条。
+
+---
+
+## 7. 本地开发与正式版共存隔离规范（product.md 第 87 条）
+
+用户本机通常常驻运行已安装的正式版 `/Applications/Deskmate.app`，所有本地开发、调试与自查必须与其和平共存、**不得关闭或覆盖正式版**：
+
+| 运行形态 | 数据目录（`DESKMATE_HOME`） | Electron `userData` / 单实例锁 | 本机 HTTP 端口 | 灵动岛 / Discord RPC |
+| --- | --- | --- | --- | --- |
+| **已安装正式版**（含 `build-info.json`） | `~/.deskmate/` | 系统默认 `Application Support/Deskmate` | 优先 `47800–47809`（被占顺延，支持 `DESKMATE_PORT`/`--port`） | 按用户设置正常启用 |
+| **本地开发态**（`make start`） | 默认 `~/.deskmate-dev/`（可传 `DESKMATE_HOME` 覆盖） | `~/.deskmate-dev/electron-user-data`（独立单实例锁） | 优先 `47900–47949`（被占顺延，支持 `DESKMATE_PORT`/`--port`） | 默认**不显示灵动岛**、**不连 Discord**（显式传 `--island` / `--discord` 才开） |
+| **自动化自查态**（`--shots=<dir>`） | 无（不读写磁盘存盘） | `os.tmpdir()/deskmate-shots-<pid>`（跳过单实例锁） | `0`（随机临时端口） | 不连 Discord、不挂菜单栏图标；仅在需要测岛时展示岛 |
+
+- **停进程**：重启开发态前用 `make dev-stop`（`scripts/dev-stop.mjs`），只读取开发目录 `runtime.json` 的 PID 并核验属于当前仓库 `server/node_modules/electron`，绝不杀 `/Applications/Deskmate.app`。
+- **调接口**：`make dev-cli ARGS="status"` 指向开发目录 `~/.deskmate-dev/runtime.json`；`make cli` 默认指向 `~/.deskmate/runtime.json`（也可通过 `DESKMATE_HOME` / `DESKMATE_RUNTIME` 切换）。
+- **测灵动岛**：需要真机验证灵动岛视觉或动效时，先请用户在正式版菜单栏把「显示灵动岛」关掉（**不关正式版 App**），再跑 `make start ARGS=--island`；验证完成后停掉开发实例，用户重新勾选正式版灵动岛即可。
+- **克隆基线数据**：如需在开发态复现正式版插件/布局，用 `make dev-clone-home` 只读拷贝一份 `~/.deskmate/{config,plugins}` 到 `~/.deskmate-dev/`，严禁让开发态直接挂载 `~/.deskmate/` 写盘。
