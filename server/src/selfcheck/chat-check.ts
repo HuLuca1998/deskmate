@@ -5,6 +5,7 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { HELLO_BEFORE } from "./chat-agent.ts";
+import { runRealChat } from "./chat-real.ts";
 
 /**
  * 自查 --only=chat：对话面板（adr-017）。自查态下 agent 是进程内的假 agent（selfcheck/chat-agent.ts），
@@ -79,6 +80,17 @@ export async function runChatCheck(
   })) as { project?: { id: string } } | undefined;
   const projectId = added?.project?.id;
   if (!projectId) return;
+  if (process.env.DESKMATE_CHAT_REAL) {
+    await runRealChat(
+      win,
+      projectId,
+      (m, r, b) => call(win, m, r, b),
+      (id) => open(win, id),
+      shot,
+      wait,
+    );
+    return;
+  }
 
   const ids: Record<string, string> = {};
   for (const prompt of ["perm", "ask", "demo"]) {

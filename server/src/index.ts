@@ -410,7 +410,8 @@ async function start(): Promise<void> {
     events,
     mcp,
     version: app.getVersion(),
-    launch: shotsDir ? fakeChatLaunch : undefined,
+    launch:
+      shotsDir && !process.env.DESKMATE_CHAT_REAL ? fakeChatLaunch : undefined,
   });
   handlePluginProtocol(
     plugins,
