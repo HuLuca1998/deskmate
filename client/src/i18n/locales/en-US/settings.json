@@ -96,6 +96,10 @@
     "note": "Put every panel back where it was on first install."
   },
   "island": {
+    "enabled": {
+      "name": "Show Dynamic Island",
+      "note": "Show the Dynamic Island at the top of the screen; turning it off hides only the island while keeping the main window, plugins, and background services running. Also toggleable from the menu bar."
+    },
     "expanded": {
       "name": "Always expanded",
       "note": "Keep the island open without hovering over it."

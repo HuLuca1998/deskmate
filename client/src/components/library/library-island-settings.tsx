@@ -58,6 +58,14 @@ export function LibraryIslandSettings({
           {t("shell:library.islandSettings")}
         </span>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <span>{t("settings:island.enabled.name")}</span>
+            <Switch
+              aria-label={t("settings:island.enabled.name")}
+              checked={island.enabled}
+              onCheckedChange={(enabled) => set({ enabled })}
+            />
+          </div>
           <Segmented<IslandSize>
             label={t("settings:island.size.name")}
             value={island.size}

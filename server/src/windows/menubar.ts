@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { Menu, nativeImage, Tray } from "electron";
+import { app, Menu, nativeImage, Tray } from "electron";
 import type { MenuLabels } from "../i18n/app-menu.ts";
 
 /**
@@ -15,15 +15,24 @@ export function iconFile(name: string): string | undefined {
 /** 留着引用：Tray 被回收了，菜单栏上的图标就没了 */
 let tray: Tray | undefined;
 
+export interface MenubarActions {
+  openClient: () => void;
+  toggleIsland: () => void;
+  islandEnabled: boolean;
+  openSettings: () => void;
+  tooltip?: string;
+}
+
 /**
  * 菜单栏图标：团子的模板图，系统按菜单栏深浅自动反色（11-assets.md §5）。
- * 点它弹一个小菜单：打开客户端、设置、退出。菜单栏的面板（product.md 第 20、31 条）还没设计，做出来之前先这样。
- * 语言变了再调一次，按新语言重建菜单。图标没画出来时什么都不挂，app 照常能用。
+ * 点它弹一个小菜单：显示客户端、显示灵动岛勾选开关、设置、退出（product.md 第 86 条）。
+ * 语言或灵动岛开关变了再调一次，重建菜单。图标没画出来时什么都不挂，app 照常能用。
  */
 export function installMenubar(
   labels: MenuLabels,
-  actions: { openClient: () => void; openSettings: () => void },
+  actions: MenubarActions,
 ): void {
+  const tip = actions.tooltip ?? "Deskmate";
   if (!tray) {
     const file = iconFile("menubarTemplate.png");
     if (!file) return;
@@ -31,11 +40,18 @@ export function installMenubar(
     const image = nativeImage.createFromPath(file);
     image.setTemplateImage(true);
     tray = new Tray(image);
-    tray.setToolTip("Deskmate");
   }
+  tray.setToolTip(tip);
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: labels.open, click: actions.openClient },
+      { label: labels.showClient, click: actions.openClient },
+      {
+        label: labels.showIsland,
+        type: "checkbox",
+        checked: actions.islandEnabled,
+        click: actions.toggleIsland,
+      },
+      { type: "separator" },
       { label: labels.settings, click: actions.openSettings },
       { type: "separator" },
       { role: "quit", label: labels.quit },
@@ -48,4 +64,25 @@ export function removeMenubar(): void {
   if (!tray) return;
   tray.destroy();
   tray = undefined;
+}
+
+/**
+ * 同步 macOS 程序坞 Dock 图标显隐（product.md 第 86 条）：
+ * 仅在状态真的变化时调 app.dock.show/hide；开发态恢复显示时重新套上团子 Dock 图标。
+ */
+export function createDockIconSync(packaged: boolean): (show: boolean) => void {
+  const devIcon = packaged ? undefined : iconFile("app-icon.png");
+  let shown: boolean | undefined;
+  if (devIcon) app.dock?.setIcon(devIcon);
+  return (want) => {
+    if (!app.dock || shown === want) return;
+    shown = want;
+    if (want) {
+      void app.dock.show().then(() => {
+        if (devIcon) app.dock?.setIcon(devIcon);
+      });
+    } else {
+      app.dock.hide();
+    }
+  };
 }

@@ -8,11 +8,16 @@ import type { IslandWindow, ScreenInfo } from "../modules/island/service.ts";
  * 它是唯一会接收点击的覆盖窗口：只比岛大一圈；平时点击穿透，鼠标在岛上时（页面报过来）才接收。
  * 就算穿透的状态出了错，也只影响屏幕顶部正中这一小块。
  */
-export function createIslandWindow(rect: Rect): {
+export function createIslandWindow(
+  rect: Rect,
+  initialVisible = true,
+): {
   win: BrowserWindow;
   control: IslandWindow;
 } {
   const here = import.meta.dirname;
+  let ready = false;
+  let visible = initialVisible;
   const win = new BrowserWindow({
     ...rect,
     frame: false,
@@ -50,7 +55,10 @@ export function createIslandWindow(rect: Rect): {
   void win.loadFile(path.join(here, "../../client/index.html"), {
     query: { view: "island" },
   });
-  win.once("ready-to-show", () => win.showInactive());
+  win.once("ready-to-show", () => {
+    ready = true;
+    if (visible && !win.isDestroyed()) win.showInactive();
+  });
   return {
     win,
     control: {
@@ -60,6 +68,16 @@ export function createIslandWindow(rect: Rect): {
       setInteractive: (inside) => {
         if (!win.isDestroyed())
           win.setIgnoreMouseEvents(!inside, { forward: true });
+      },
+      setVisible: (next) => {
+        visible = next;
+        if (win.isDestroyed() || !ready) return;
+        if (next) {
+          win.showInactive();
+        } else {
+          win.setIgnoreMouseEvents(true, { forward: true });
+          win.hide();
+        }
       },
     },
   };

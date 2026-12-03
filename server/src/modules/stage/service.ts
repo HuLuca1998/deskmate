@@ -47,6 +47,10 @@ export class ClientMotion {
     stage: StageOps;
     /** 岛收起时在屏幕上的位置 */
     island(): Rect;
+    /** 灵动岛当前是否可见；不可见时直接显示/隐藏主窗，不播缩回岛的动画 */
+    islandVisible?(): boolean;
+    /** 客户端打开/关闭完成时通知外层（用于同步 macOS 程序坞 Dock 图标显隐，product.md 第 86 条） */
+    onVisibilityChange?(open: boolean): void;
     log?(line: string): void;
   };
 
@@ -80,12 +84,17 @@ export class ClientMotion {
     const { client, stage } = this.deps;
     if (this.state === "open") {
       // 记的是开着，其实被藏了（比如 ⌘H）：直接叫出来
+      this.deps.onVisibilityChange?.(true);
       client.show(client.bounds());
       return;
     }
     if (this.state !== "closed") return;
     const target = this.target ?? client.bounds();
-    if (!containsRect(stage.bounds(), target)) {
+    const useIsland = this.deps.islandVisible
+      ? this.deps.islandVisible()
+      : true;
+    this.deps.onVisibilityChange?.(true);
+    if (!useIsland || !containsRect(stage.bounds(), target)) {
       client.show(target);
       this.state = "open";
       return;
@@ -101,9 +110,17 @@ export class ClientMotion {
     if (this.state !== "open") return;
     const bounds = client.bounds();
     this.target = bounds;
-    if (!client.isShown() || !containsRect(stage.bounds(), bounds)) {
+    const useIsland = this.deps.islandVisible
+      ? this.deps.islandVisible()
+      : true;
+    if (
+      !useIsland ||
+      !client.isShown() ||
+      !containsRect(stage.bounds(), bounds)
+    ) {
       client.hide();
       this.state = "closed";
+      this.deps.onVisibilityChange?.(false);
       return;
     }
     this.state = "closing";
@@ -126,6 +143,7 @@ export class ClientMotion {
       client.hide();
     } else if (step === "closed" && this.state === "closing") {
       this.state = "closed";
+      this.deps.onVisibilityChange?.(false);
       this.events.publish("stage.clear");
     } else if (
       step === "cleared" &&
@@ -169,9 +187,11 @@ export class ClientMotion {
     if (this.state === "opening" && this.target) {
       this.deps.client.show(this.target);
       this.state = "open";
+      this.deps.onVisibilityChange?.(true);
     } else if (this.state === "closing") {
       this.deps.client.hide();
       this.state = "closed";
+      this.deps.onVisibilityChange?.(false);
     }
     this.events.publish("stage.clear");
     this.hideStage();

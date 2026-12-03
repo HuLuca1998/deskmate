@@ -5,7 +5,6 @@ import {
   type BrowserWindow,
   ipcMain,
   nativeTheme,
-  powerSaveBlocker,
   screen,
   shell,
 } from "electron";
@@ -16,7 +15,6 @@ import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
 import { createApiServer, listen, newToken } from "./http/server.ts";
-import { menuLabels } from "./i18n/app-menu.ts";
 import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
@@ -56,7 +54,6 @@ import { createDeskmateHome, resolveDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
 import { MacSystemCollector } from "./system-monitor/collector.ts";
-import { installAppMenu } from "./windows/app-menu.ts";
 import {
   applyColorMode,
   createClientWindow,
@@ -65,10 +62,10 @@ import {
 import { desktopCardWindows } from "./windows/desktop-card-window.ts";
 import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
 import { libraryWindow } from "./windows/library-window.ts";
-import { iconFile, installMenubar, removeMenubar } from "./windows/menubar.ts";
 import { createOverlayWindow } from "./windows/overlay-window.ts";
 import { pinWindows } from "./windows/pin-window.ts";
 import { clientOps, createStageWindow } from "./windows/stage-window.ts";
+import { createSystemShell } from "./windows/system-shell.ts";
 
 /**
  * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口、菜单栏图标；菜单栏的面板、内核与插件都还没有。
@@ -123,7 +120,7 @@ let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
-let powerBlockerId: number | undefined;
+let stopSystemShell: (() => void) | undefined;
 let quitting = false;
 // 专属数据目录（docs/adr-014）：默认 ~/.deskmate/，与 Chromium userData 缓存彻底分离；自查模式不读写主人目录
 const resolvedHomeDir = resolveDeskmateHome(process.env);
@@ -160,14 +157,7 @@ function shutdown(): void {
   for (const win of hosts?.all() ?? []) win.destroy();
   for (const win of cards?.all() ?? []) win.destroy();
   updater?.stop();
-  if (
-    powerBlockerId !== undefined &&
-    powerSaveBlocker.isStarted(powerBlockerId)
-  ) {
-    powerSaveBlocker.stop(powerBlockerId);
-    powerBlockerId = undefined;
-  }
-  removeMenubar();
+  stopSystemShell?.();
   stopServer?.();
   removeRuntime(runtimeFile);
   for (const win of pinned?.all() ?? []) win.destroy();
@@ -204,30 +194,28 @@ async function start(): Promise<void> {
     pet?.syncGlobalEnabled();
   });
   const build = readBuildInfo(app.getAppPath(), process.env);
-  syncGeneral = () => {
-    if (shotsDir) return;
-    const g = settings.get().general;
-    if (g.keepAwake) {
-      if (
-        powerBlockerId === undefined ||
-        !powerSaveBlocker.isStarted(powerBlockerId)
-      ) {
-        powerBlockerId = powerSaveBlocker.start("prevent-app-suspension");
-      }
-    } else if (powerBlockerId !== undefined) {
-      if (powerSaveBlocker.isStarted(powerBlockerId)) {
-        powerSaveBlocker.stop(powerBlockerId);
-      }
-      powerBlockerId = undefined;
-    }
-    if (build.packaged) {
-      app.setLoginItemSettings({ openAtLogin: g.launchAtLogin });
-    }
-  };
+  let islandVisible = () => settings.get().island.enabled;
+  const startHidden = !shotsDir && settings.get().general.startHidden;
+  let clientOpen = !startHidden;
+  const ui = new UiService(events);
+  const sysShell = createSystemShell({
+    packaged: build.packaged,
+    selfCheck: Boolean(shotsDir),
+    tooltip: "Deskmate",
+    getSettings: () => settings.get(),
+    toggleIsland: () =>
+      settings.patch({ island: { enabled: !settings.get().island.enabled } }),
+    isIslandVisible: () => islandVisible(),
+    openClient: showClient,
+    openSettings: () => {
+      showClient();
+      ui.openSettings();
+    },
+    isClientOpen: () => clientOpen,
+  });
+  stopSystemShell = sysShell.stop;
+  syncGeneral = sysShell.syncGeneral;
   syncGeneral();
-  // 打包版的 Dock 图标在 .app 的 Info.plist 里（打包脚本换掉了 Electron 的）；开发态跑的是 Electron.app，这里换上
-  const dockIcon = iconFile("app-icon.png");
-  if (!build.packaged && dockIcon) app.dock?.setIcon(dockIcon);
   updater = new Updater({
     currentVersion: app.getVersion(),
     build,
@@ -238,7 +226,6 @@ async function start(): Promise<void> {
     onChange: (state) => events.publish("update.changed", state),
     quit: shutdown,
   });
-  const ui = new UiService(events);
   const placements = new PlacementService(placementsFile, events);
   // 进编辑开组件库窗口、退出编辑关掉；直接关掉组件库窗口也算编辑完了（product.md 第 48 条）
   library = libraryWindow({
@@ -260,6 +247,7 @@ async function start(): Promise<void> {
   const pins = new PinService(events, pinned);
   const islandSetup = createIslandWindow(
     islandLayout(primaryScreen(), settings.get().island).window,
+    settings.get().island.enabled,
   );
   islandWin = islandSetup.win;
   islandWin.on("closed", () => {
@@ -274,7 +262,7 @@ async function start(): Promise<void> {
     openClient: () => motion?.open(),
     toggleClient: () => motion?.toggle(),
   });
-  const startHidden = !shotsDir && settings.get().general.startHidden;
+  islandVisible = () => island.isVisible();
   // 客户端的开和关：岛长成客户端、客户端缩回岛（舞台上画，contract/stage.ts）
   motion = new ClientMotion(
     events,
@@ -289,6 +277,11 @@ async function start(): Promise<void> {
         const { rest } = island.getLayout();
         return { ...rest, x: win.x + rest.x, y: win.y + rest.y };
       },
+      islandVisible: () => island.isVisible(),
+      onVisibilityChange: (open) => {
+        clientOpen = open;
+        sysShell.syncDock();
+      },
       log: (line) => console.log(line),
     },
     startHidden ? "closed" : "open",
@@ -297,7 +290,10 @@ async function start(): Promise<void> {
   screen.on("display-metrics-changed", () => island.sync());
   screen.on("display-added", () => island.sync());
   screen.on("display-removed", () => island.sync());
-  syncIsland = () => island.sync();
+  syncIsland = () => {
+    island.sync();
+    sysShell.syncDock();
+  };
   syncBackgrounds = () => {
     const color = windowBackground(settings.get());
     for (const win of [client, library?.get(), ...(pinned?.all() ?? [])]) {
@@ -310,7 +306,8 @@ async function start(): Promise<void> {
   drag = new DragService(events, {
     layer: dragLayer.ops,
     islandPanel: () => {
-      if (!islandWin || islandWin.isDestroyed()) return undefined;
+      if (!island.isVisible() || !islandWin || islandWin.isDestroyed())
+        return undefined;
       const win = islandWin.getBounds();
       const { panel } = island.getLayout();
       return { ...panel, x: win.x + panel.x, y: win.y + panel.y };
@@ -463,31 +460,10 @@ async function start(): Promise<void> {
   const channel: Channel = "app:endpoint";
   ipcMain.handle(channel, () => endpoint);
 
-  // 应用菜单与系统菜单栏图标：语言或「隐藏菜单栏图标」变了实时同步
-  let menuLanguage = "";
-  let menubarHidden: boolean | undefined;
-  const syncMenu = () => {
-    const cur = settings.get();
-    const language = cur.language;
-    const hideTray = cur.general.hideMenubarIcon;
-    if (language === menuLanguage && hideTray === menubarHidden) return;
-    menuLanguage = language;
-    menubarHidden = hideTray;
-    const labels = menuLabels(language, app.getLocale());
-    const openSettings = () => {
-      showClient();
-      ui.openSettings();
-    };
-    installAppMenu(labels, openSettings);
-    // 自查不挂菜单栏图标；通用设置开启「隐藏菜单栏图标」时实时撤掉
-    if (!shotsDir) {
-      if (hideTray) removeMenubar();
-      else installMenubar(labels, { openClient: showClient, openSettings });
-    }
-  };
-  syncMenu();
+  // 应用菜单与系统菜单栏图标：语言、隐藏菜单栏图标或灵动岛开关变了实时同步
+  sysShell.syncMenu();
   events.subscribe((event) => {
-    if (event.type === "settings.changed") syncMenu();
+    if (event.type === "settings.changed") sysShell.syncMenu();
   });
 
   // 先定明暗再开窗口：窗口底色要按它取

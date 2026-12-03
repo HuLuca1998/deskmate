@@ -34,8 +34,10 @@ export const LANGUAGES: readonly Language[] = ["zh-CN", "en-US", "system"];
 export type PetSkinId = "mochi" | "kitten" | "fluff";
 export const PET_SKINS: readonly PetSkinId[] = ["mochi", "kitten", "fluff"];
 
-/** 灵动岛（product.md 第 24、28、43、72、76 条） */
+/** 灵动岛（product.md 第 24、28、43、72、76、86 条） */
 export interface IslandSettings {
+  /** 是否在屏幕顶部显示灵动岛（默认开；关闭仅隐藏灵动岛，不影响主窗口、插件和后台服务） */
+  enabled: boolean;
   /** 收起时的大小档 */
   size: IslandSize;
   /** 固定展开：不用悬停也一直展开着 */
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "system",
   menu: { mode: "full", width: MENU_WIDTH.initial, pinnedPlugins: [] },
   island: {
+    enabled: true,
     size: "m",
     expanded: false,
     opacity: 0.92,
@@ -226,6 +229,7 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
   const island = record(p.island);
   if (island) {
     const n = next.island;
+    if (typeof island.enabled === "boolean") n.enabled = island.enabled;
     if (isIslandSize(island.size)) n.size = island.size;
     if (typeof island.expanded === "boolean") n.expanded = island.expanded;
     n.opacity = clampOpacity(island.opacity, n.opacity);

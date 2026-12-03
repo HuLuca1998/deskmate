@@ -48,6 +48,7 @@ const focused: string[] = [];
 /** 假的岛窗口和屏幕：记下挪到哪、接不接收点击 */
 const islandCalls: string[] = [];
 const islandSettings = {
+  enabled: true,
   size: "m" as const,
   cols: 8,
   rows: 3,
@@ -68,6 +69,7 @@ const island = new IslandService(events, {
   window: {
     setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
     setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
+    setVisible: (visible) => islandCalls.push(`visible ${visible}`),
   },
   openClient: () => islandCalls.push("openClient"),
   toggleClient: () => islandCalls.push("toggleClient"),

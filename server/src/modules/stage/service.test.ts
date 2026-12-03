@@ -145,3 +145,47 @@ test("形变：坐标换成舞台里的、带上次的画面；过期的、外�
   );
   motion.stop();
 });
+
+test("灵动岛隐藏时直接显示/隐藏主窗，并在开/关终态触发 Dock 显隐回调", async () => {
+  const vis: boolean[] = [];
+  const log: string[] = [];
+  let shown = true;
+  const motion = new ClientMotion(
+    new EventHub(),
+    {
+      client: {
+        isShown: () => shown,
+        isFocused: () => shown,
+        bounds: () => ({ x: 100, y: 100, width: 800, height: 600 }),
+        show: () => {
+          shown = true;
+          log.push("show");
+        },
+        hide: () => {
+          shown = false;
+          log.push("hide");
+        },
+        focus: () => log.push("focus"),
+        capture: async () => null,
+      },
+      stage: {
+        bounds: () => ({ x: 0, y: 0, width: 1512, height: 982 }),
+        show: () => log.push("stage.show"),
+        hide: () => log.push("stage.hide"),
+      },
+      island: () => ({ x: 661, y: 0, width: 190, height: 38 }),
+      islandVisible: () => false,
+      onVisibilityChange: (open) => vis.push(open),
+    },
+    "open",
+  );
+  await motion.close();
+  assert.equal(motion.current, "closed");
+  assert.deepEqual(log, ["hide"]);
+  assert.deepEqual(vis, [false]);
+  motion.open();
+  assert.equal(motion.current, "open");
+  assert.deepEqual(log, ["hide", "show"]);
+  assert.deepEqual(vis, [false, true]);
+  motion.stop();
+});

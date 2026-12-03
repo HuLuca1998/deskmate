@@ -39,6 +39,17 @@ function RangeField(props: {
   );
 }
 
+function EnabledControl({ env }: { env: SettingsEnv }) {
+  const { t } = useT();
+  return (
+    <Switch
+      aria-label={t("settings:island.enabled.name")}
+      checked={env.settings.island.enabled}
+      onCheckedChange={(enabled) => patchIsland(env, { enabled })}
+    />
+  );
+}
+
 function ExpandedControl({ env }: { env: SettingsEnv }) {
   const { t } = useT();
   return (
@@ -146,6 +157,12 @@ function Range({ env, kind }: { env: SettingsEnv; kind: "opacity" | "cols" | "ro
 }
 
 const ITEMS: SettingItem[] = [
+  {
+    id: "island-enabled",
+    name: "settings:island.enabled.name",
+    note: "settings:island.enabled.note",
+    control: (env) => <EnabledControl env={env} />,
+  },
   {
     id: "island-pet",
     name: "settings:island.pet.name",

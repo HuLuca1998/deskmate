@@ -1,4 +1,4 @@
-import type { BrowserWindow } from "electron";
+import { app, type BrowserWindow } from "electron";
 import type { ClientOps, StageOps } from "../modules/stage/service.ts";
 import { createOverlayWindow } from "./overlay-window.ts";
 
@@ -28,11 +28,13 @@ export function clientOps(get: () => BrowserWindow | undefined): ClientOps {
       if (!win) return;
       if (win.isMinimized()) win.restore();
       if (b.width > 0) win.setBounds(b);
+      app.focus({ steal: true });
       win.show();
       win.focus();
     },
     hide: () => alive()?.hide(),
     focus: () => {
+      app.focus({ steal: true });
       alive()?.show();
       alive()?.focus();
     },

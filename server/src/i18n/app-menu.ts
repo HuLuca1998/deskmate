@@ -2,6 +2,8 @@ import type { Language } from "../contract/settings.ts";
 
 type MenuKey =
   | "open"
+  | "showClient"
+  | "showIsland"
   | "about"
   | "settings"
   | "hide"
@@ -24,6 +26,8 @@ export const APP_MENU_LABELS: Record<
 } = {
   "zh-CN": {
     open: "打开 Deskmate",
+    showClient: "显示客户端",
+    showIsland: "显示灵动岛",
     about: "关于 Deskmate",
     settings: "设置…",
     hide: "隐藏 Deskmate",
@@ -35,6 +39,8 @@ export const APP_MENU_LABELS: Record<
   },
   "en-US": {
     open: "Open Deskmate",
+    showClient: "Show Client",
+    showIsland: "Show Dynamic Island",
     about: "About Deskmate",
     settings: "Settings…",
     hide: "Hide Deskmate",

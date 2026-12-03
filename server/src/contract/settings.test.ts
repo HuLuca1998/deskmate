@@ -95,6 +95,8 @@ test("改一项不动别的项，也不改原来那份", () => {
 test("灵动岛：档位认识才收，不透明度夹在 30%～100%，格数夹在范围里，旧存盘没有这一组就是默认值", () => {
   const p = (island: unknown) =>
     patchSettings(DEFAULT_SETTINGS, { island }).island;
+  assert.equal(p({ enabled: false }).enabled, false);
+  assert.equal(p({ enabled: "no" }).enabled, true);
   assert.equal(p({ size: "l" }).size, "l");
   assert.equal(p({ size: "xl" }).size, DEFAULT_SETTINGS.island.size);
   assert.equal(p({ opacity: 0.1 }).opacity, 0.3);
