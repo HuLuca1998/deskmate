@@ -27,6 +27,7 @@ export type Block =
 
 const EXTERNAL = /^https?:\/\/[^\s<>"']+$/i;
 const WORD = /[A-Za-z0-9]/;
+const SPECIAL = /[\n\\`[*_~]/g;
 const PAIRS = [
   ["**", "strong"],
   ["__", "strong"],
@@ -45,6 +46,14 @@ export function parseInlines(input: string, depth = 0): Inline[] {
   };
   let i = 0;
   scan: while (i < input.length) {
+    // 普通字一段段地收，只在可能是标记的字上停（逐字判断是流式时解析最大的开销）
+    SPECIAL.lastIndex = i;
+    const next = SPECIAL.exec(input)?.index ?? input.length;
+    if (next > i) {
+      buf += input.slice(i, next);
+      i = next;
+      continue;
+    }
     const ch = input[i] ?? "";
     if (ch === "\n") {
       push({ kind: "break" });
