@@ -146,9 +146,44 @@ export interface PluginContext {
     snapshot(): Promise<Record<string, unknown>>;
     onSnapshot(fn: (snapshot: Record<string, unknown>) => void): () => void;
   };
+  /**
+   * 给 agent 的工具（插件接口 1.5，清单需声明 permissions.tools，adr-016）：经 Deskmate 的 MCP 网关交给 agent。
+   * 每次调用整组换掉；run 回字符串就当文字，回对象就连文字带结构一起交回。在后台（宿主页面）里登记。
+   */
+  tools: {
+    register(tools: PluginToolSpec[]): Promise<void>;
+  };
   /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
   theme(): Theme | undefined;
   onTheme(fn: (theme: Theme) => void): () => void;
+}
+
+export interface PluginToolSpec {
+  /** 小写字母开头，小写字母、数字、下划线 */
+  name: string;
+  title?: string;
+  /** 写给模型看的：做什么、什么时候该调 */
+  description: string;
+  /** 参数的 JSON Schema，不填是无参数 */
+  inputSchema?: Record<string, unknown>;
+  /** 只看 / 改本机 / 别人会看到；外来插件的只用来显示，主人说了算 */
+  effect?: "read" | "local" | "outward";
+  run(args: Record<string, unknown>): unknown;
+}
+
+/** 工具的返回值变成 MCP 的结果 */
+function toolResult(out: unknown): Record<string, unknown> {
+  if (typeof out === "string")
+    return { content: [{ type: "text", text: out }] };
+  const r = out as { content?: unknown } | null;
+  if (r && typeof r === "object" && Array.isArray(r.content))
+    return r as Record<string, unknown>;
+  return {
+    content: [{ type: "text", text: JSON.stringify(out ?? null) }],
+    ...(out !== null && typeof out === "object"
+      ? { structuredContent: out }
+      : {}),
+  };
 }
 
 export class PluginApiError extends Error {
@@ -273,6 +308,34 @@ export async function connect(): Promise<PluginContext> {
     if (s) for (const fn of systemFns) fn(s);
   });
 
+  // 网关转来的工具调用：只有登记过这个工具的页面回答（一般是后台）
+  const toolRuns = new Map<string, PluginToolSpec["run"]>();
+  es.addEventListener("tool.call", (e) => {
+    const ev = JSON.parse(e.data) as {
+      callId: string;
+      name: string;
+      args: unknown;
+    };
+    const run = toolRuns.get(ev.name);
+    if (!run) return;
+    const args =
+      typeof ev.args === "object" && ev.args !== null
+        ? (ev.args as Record<string, unknown>)
+        : {};
+    Promise.resolve()
+      .then(() => run(args))
+      .then(
+        (out) =>
+          call("toolResult", { callId: ev.callId, result: toolResult(out) }),
+        (err: unknown) =>
+          call("toolResult", {
+            callId: ev.callId,
+            error: err instanceof Error ? err.message : String(err),
+          }),
+      )
+      .catch(() => {});
+  });
+
   return {
     id: info.id,
     apiVersion: info.apiVersion,
@@ -360,6 +423,15 @@ export async function connect(): Promise<PluginContext> {
       onSnapshot(fn) {
         systemFns.add(fn);
         return () => systemFns.delete(fn);
+      },
+    },
+    tools: {
+      register: async (tools) => {
+        toolRuns.clear();
+        for (const t of tools) toolRuns.set(t.name, t.run);
+        await call("registerTools", {
+          tools: tools.map(({ run: _run, ...spec }) => spec),
+        });
       },
     },
     theme: () => theme,

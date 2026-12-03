@@ -15,6 +15,7 @@ import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
 import { createApiServer, listenPlan, newToken } from "./http/server.ts";
+import { createMcp } from "./mcp/electron.ts";
 import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
@@ -115,6 +116,7 @@ let media: MediaService | undefined;
 let discord: DiscordService | undefined;
 let pet: PetService | undefined;
 let systemMonitor: SystemMonitorService | undefined;
+let mcp: ReturnType<typeof createMcp> | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -151,6 +153,7 @@ function shutdown(): void {
   plugins?.stopAll();
   pet?.stop();
   systemMonitor?.stop();
+  mcp?.service.stopAll();
   discord?.stop();
   media?.stop();
   for (const win of hosts?.all() ?? []) win.destroy();
@@ -404,6 +407,15 @@ async function start(): Promise<void> {
   systemMonitor = new SystemMonitorService(
     new MacSystemCollector(home?.binDir),
   );
+  // MCP 集中管理（adr-016）：插件的工具、插件声明的服务、主人加的服务，经一个网关交给 agent
+  mcp = createMcp({
+    configDir: home?.configDir,
+    events,
+    plugins: () => plugins,
+    here: import.meta.dirname,
+    version: app.getVersion(),
+    log: (line) => console.error(line),
+  });
   handlePluginProtocol(
     plugins,
     pluginState,
@@ -411,6 +423,7 @@ async function start(): Promise<void> {
     desktop,
     pet,
     systemMonitor,
+    mcp.service.hub,
   );
   guardPluginPermissions();
   const router = mountAll({
@@ -437,6 +450,8 @@ async function start(): Promise<void> {
     desktop,
     storage,
     systemMonitor,
+    mcp: mcp.service,
+    mcpEndpoints: mcp.endpoints,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌
@@ -446,8 +461,11 @@ async function start(): Promise<void> {
     router,
     events,
     log: (line) => console.error(line),
+    // /mcp/ 下是 MCP 网关（adr-016），认自己发的挂载令牌
+    mcp: mcp.handle,
   });
   const port = await listenPlan(server, mode.portPlan);
+  mcp.setPort(port);
   stopServer = () => server.close();
   const endpoint: Endpoint = { base: `http://127.0.0.1:${port}`, token };
   if (home)

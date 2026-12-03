@@ -13,6 +13,7 @@ import { DiscordService } from "../modules/discord/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import { DragService } from "../modules/drag/service.ts";
 import { IslandService } from "../modules/island/service.ts";
+import { McpService } from "../modules/mcp/service.ts";
 import { MediaService } from "../modules/media/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
 import { PetService } from "../modules/pet/service.ts";
@@ -179,6 +180,17 @@ const router = mountAll({
   }),
   storage,
   systemMonitor: new SystemMonitorService(),
+  mcp: new McpService({
+    file: new JsonFile(undefined, "mcp.json"),
+    secretsFile: new JsonFile(undefined, "mcp-secrets.json"),
+    vault: { seal: (t) => t, open: (t) => t },
+    events,
+    activePlugins: () => [],
+  }),
+  mcpEndpoints: {
+    base: () => "http://127.0.0.1:0/mcp/",
+    bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
+  },
 });
 
 before(async () => {

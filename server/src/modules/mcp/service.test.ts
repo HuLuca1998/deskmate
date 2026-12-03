@@ -1,0 +1,227 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import test from "node:test";
+import type { McpEntry, McpTransport } from "../../contract/mcp.ts";
+import { EventHub } from "../../http/events-hub.ts";
+import { handleMcpHttp } from "../../mcp/gateway.ts";
+import { JsonFile } from "../../store/json-file.ts";
+import { type Conn, McpService } from "./service.ts";
+
+/** 假的下游：记下被怎么连、调了什么 */
+function fakeConn(started: McpTransport[], calls: string[]) {
+  return (t: McpTransport): Conn => {
+    started.push(t);
+    return {
+      start: async () => {},
+      listTools: async () => [
+        {
+          name: "search",
+          description: "find",
+          inputSchema: { type: "object" },
+        },
+        {
+          name: "peek",
+          description: "look",
+          inputSchema: { type: "object" },
+          readOnly: true,
+        },
+      ],
+      callTool: async (name) => {
+        calls.push(name);
+        return { content: [{ type: "text", text: `ran ${name}` }] };
+      },
+      close: () => {},
+      lastError: () => "",
+    };
+  };
+}
+
+function setup(plugins: { id: string; name: string; mcp: McpEntry[] }[] = []) {
+  const started: McpTransport[] = [];
+  const calls: string[] = [];
+  const service = new McpService({
+    file: new JsonFile(undefined, "m.json"),
+    secretsFile: new JsonFile(undefined, "s.json"),
+    vault: {
+      seal: (t) => `sealed:${t}`,
+      open: (s) => s.replace(/^sealed:/, ""),
+    },
+    events: new EventHub(),
+    activePlugins: () => plugins,
+    connect: fakeConn(started, calls),
+  });
+  return { service, started, calls };
+}
+
+const owner = {
+  name: "Files",
+  description: "",
+  transport: {
+    kind: "stdio" as const,
+    command: "npx",
+    args: ["-y", "fs"],
+    env: { API_KEY: "s3cret" },
+  },
+};
+
+test("主人加的服务：环境变量的值挪进密钥，启动时再填回去", async () => {
+  const { service, started } = setup();
+  const view = service.addOwners([owner]);
+  const files = view.servers.find((s) => s.id === "owner.files");
+  assert.ok(files);
+  assert.deepEqual(files.secrets, [{ name: "ENV_API_KEY", set: true }]);
+  assert.ok(!files.target.includes("s3cret"));
+  const mount = service.createMount("t", false);
+  await service.listFor(mount);
+  const t = started[0];
+  assert.equal(t?.kind === "stdio" && t.env.API_KEY, "s3cret");
+});
+
+test("调用：默认每次问主人；设成直接用才转给下游；关掉的看不见", async () => {
+  const { service, calls } = setup();
+  service.addOwners([owner]);
+  const mount = service.createMount("t", false);
+  const names = (await service.listFor(mount)).map((t) => t.name);
+  assert.deepEqual(names, ["files__search", "files__peek"]);
+
+  const asked = await service.callFor(mount, "files__search", {});
+  assert.equal(asked.isError, true);
+  assert.deepEqual(calls, []);
+
+  service.updateTool("owner.files", "search", { approval: "auto" });
+  const ran = await service.callFor(mount, "files__search", {});
+  assert.equal(ran.isError, undefined);
+  assert.deepEqual(calls, ["search"]);
+
+  service.updateTool("owner.files", "search", { enabled: false });
+  assert.deepEqual(
+    (await service.listFor(mount)).map((t) => t.name),
+    ["files__peek"],
+  );
+  assert.equal(
+    (await service.callFor(mount, "files__search", {})).isError,
+    true,
+  );
+  assert.deepEqual(calls, ["search"]);
+
+  service.updateServer("owner.files", { enabled: false });
+  assert.deepEqual(await service.listFor(mount), []);
+});
+
+test("只读会话：下游自称只读不算，主人标了只看才给", async () => {
+  const { service } = setup();
+  service.addOwners([owner]);
+  const ro = service.createMount("lan", true);
+  assert.deepEqual(await service.listFor(ro), []);
+  service.updateTool("owner.files", "peek", { effect: "read" });
+  assert.deepEqual(
+    (await service.listFor(ro)).map((t) => t.name),
+    ["files__peek"],
+  );
+});
+
+test("插件的工具：经插件的推送流调过去，插件交回结果；插件停了就没了", async () => {
+  const { service } = setup([{ id: "monitor", name: "资源监控", mcp: [] }]);
+  service.hub.set("monitor", [
+    {
+      name: "snapshot",
+      description: "now",
+      inputSchema: { type: "object" },
+      effect: "read",
+    },
+  ]);
+  service.updateTool("plugin.monitor", "snapshot", { approval: "auto" });
+  service.hub.subscribe("monitor", (e) => {
+    service.hub.answer("monitor", {
+      callId: e.callId,
+      result: { content: [{ type: "text", text: `cpu for ${e.name}` }] },
+    });
+  });
+  const mount = service.createMount("t", false);
+  const r = await service.callFor(mount, "monitor__snapshot", {});
+  assert.deepEqual(r.content, [{ type: "text", text: "cpu for snapshot" }]);
+  service.hub.clear("monitor");
+  assert.deepEqual(await service.listFor(mount), []);
+});
+
+test("网关：握手、列工具、调工具；不认识的令牌回 404", async () => {
+  const { service } = setup();
+  service.addOwners([owner]);
+  service.updateServer("owner.files", { approval: "auto" });
+  const mount = service.createMount("t", false);
+  const server = http.createServer((req, res) => {
+    void handleMcpHttp(
+      req,
+      res,
+      new URL(req.url ?? "/", "http://x").pathname,
+      service,
+      "1.0.0",
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp/`;
+  const rpc = async (token: string, body: unknown) => {
+    const res = await fetch(base + token, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return {
+      status: res.status,
+      body: (res.status === 202 ? null : await res.json()) as {
+        result: {
+          serverInfo: { name: string };
+          tools: unknown[];
+          content: unknown;
+        };
+      },
+    };
+  };
+  try {
+    const init = await rpc(mount.token, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18" },
+    });
+    assert.equal(init.body.result.serverInfo.name, "deskmate");
+    assert.equal(
+      (
+        await rpc(mount.token, {
+          jsonrpc: "2.0",
+          method: "notifications/initialized",
+        })
+      ).status,
+      202,
+    );
+    const list = await rpc(mount.token, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/list",
+    });
+    assert.equal(list.body.result.tools.length, 2);
+    const call = await rpc(mount.token, {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "files__search", arguments: {} },
+    });
+    assert.deepEqual(call.body.result.content, [
+      { type: "text", text: "ran search" },
+    ]);
+    assert.equal(
+      (await rpc("x".repeat(32), { jsonrpc: "2.0", id: 4, method: "ping" }))
+        .status,
+      404,
+    );
+    service.deleteMount(mount.token);
+    assert.equal(
+      (await rpc(mount.token, { jsonrpc: "2.0", id: 5, method: "ping" }))
+        .status,
+      404,
+    );
+  } finally {
+    server.close();
+  }
+});

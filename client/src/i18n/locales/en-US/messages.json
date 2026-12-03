@@ -51,6 +51,11 @@
     },
     "media": {
       "unavailable": "Now playing isn't available on this Mac (media-control is missing or doesn't work on this macOS)."
+    },
+    "mcp": {
+      "notFound": "No MCP server with this id ({{id}}).",
+      "badConfig": "Could not read the MCP config: {{bad}}.",
+      "secretMissing": "A secret is not filled in yet."
     }
   },
   "update": {

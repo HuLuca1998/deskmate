@@ -143,6 +143,14 @@ export class PluginService {
     return { manifest: p.manifest, dir: path.join(this.d.root, id) };
   }
 
+  /** 正在用的全部插件（MCP 登记表按它列插件的工具和服务，adr-016） */
+  activeAll(): { id: string; manifest: PluginManifest }[] {
+    return [...this.loaded.keys()].flatMap((id) => {
+      const a = this.active(id);
+      return a ? [{ id, manifest: a.manifest }] : [];
+    });
+  }
+
   /** 拉下来检查：清单合格、接口版本对得上才给主人看；还没装 */
   async inspect(source: string, ref: string | undefined): Promise<unknown> {
     this.dropExpired();

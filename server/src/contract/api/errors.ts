@@ -182,6 +182,16 @@ export const ERRORS = {
     "err.plugin.git",
     "Git failed while fetching the plugin (params.detail).",
   ),
+  mcpNotFound: def(
+    40403,
+    "err.mcp.notFound",
+    "No MCP server has this id (params.id); list them with GET /api/v1/mcp/listServers.",
+  ),
+  mcpBadConfig: def(
+    40003,
+    "err.mcp.badConfig",
+    "The MCP server config is wrong; params.bad lists the server names that could not be read.",
+  ),
 } as const satisfies Record<string, ErrorDef>;
 
 export type ErrorName = keyof typeof ERRORS;

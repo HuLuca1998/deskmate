@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  exposedName,
+  fillSecrets,
+  MAX_TOOL_NAME,
+  readMcpEntry,
+  readPastedConfig,
+  readTransport,
+  secretNames,
+} from "./mcp.ts";
+
+test("连接方式：command 和 url 二选一，带换行的参数、以 - 开头的命令不收", () => {
+  assert.equal(
+    readTransport({ command: "npx", url: "https://a.b/mcp" }),
+    undefined,
+  );
+  assert.equal(readTransport({ command: "-rf" }), undefined);
+  assert.equal(readTransport({ command: "npx", args: ["a\nb"] }), undefined);
+  assert.equal(readTransport({ url: "file:///etc/passwd" }), undefined);
+  assert.equal(readTransport({ url: "https://u:p@a.b/mcp" }), undefined);
+  assert.deepEqual(readTransport({ command: "npx", args: ["-y", "x@1"] }), {
+    kind: "stdio",
+    command: "npx",
+    args: ["-y", "x@1"],
+    env: {},
+  });
+  assert.equal(readTransport({ url: "https://a.b/mcp" })?.kind, "http");
+});
+
+test("清单里的一项：名字必填，坏的连接方式不收", () => {
+  assert.equal(readMcpEntry({ id: "a", command: "npx" }), undefined);
+  assert.equal(
+    readMcpEntry({ id: "a", name: "A", env: { "bad key": "1" }, command: "x" }),
+    undefined,
+  );
+  assert.equal(
+    readMcpEntry({ id: "a", name: "A", command: "x" })?.transport.kind,
+    "stdio",
+  );
+});
+
+test("贴来的配置：认 mcpServers 那一层，sse 和坏的一项列出名字", () => {
+  const good = readPastedConfig(
+    JSON.stringify({
+      mcpServers: {
+        fs: { command: "npx", args: ["-y", "@m/fs", "/tmp"] },
+        docs: {
+          type: "http",
+          url: "https://d.example/mcp",
+          headers: { Authorization: "Bearer x" },
+        },
+      },
+    }),
+  );
+  assert.ok(good.ok);
+  assert.deepEqual(
+    good.servers.map((s) => [s.name, s.transport.kind]),
+    [
+      ["fs", "stdio"],
+      ["docs", "http"],
+    ],
+  );
+  const bad = readPastedConfig(
+    JSON.stringify({
+      a: { type: "sse", url: "https://x/sse" },
+      b: { command: "ok" },
+    }),
+  );
+  assert.deepEqual(bad, { ok: false, bad: ["a"] });
+  assert.deepEqual(readPastedConfig("{"), { ok: false, bad: ["json"] });
+});
+
+test("密钥占位：列出名字；缺一个就不填", () => {
+  const t = {
+    kind: "stdio" as const,
+    command: "x",
+    args: ["--key=${secret:K1}"],
+    env: { TOKEN: "${secret:K2}", PLAIN: "v" },
+  };
+  assert.deepEqual(secretNames(t).sort(), ["K1", "K2"]);
+  assert.equal(
+    fillSecrets(t, (n) => (n === "K1" ? "a" : undefined)),
+    undefined,
+  );
+  const filled = fillSecrets(t, (n) => `v-${n}`);
+  assert.deepEqual(filled?.kind === "stdio" && [filled.args, filled.env], [
+    ["--key=v-K1"],
+    { TOKEN: "v-K2", PLAIN: "v" },
+  ]);
+});
+
+test("交给 agent 的工具名：只留安全字符、不超长、重名加序号", () => {
+  const taken = new Set<string>();
+  assert.equal(
+    exposedName("My Server", "get.thing", taken),
+    "my_server__get_thing",
+  );
+  assert.equal(
+    exposedName("My Server", "get thing", taken),
+    "my_server__get_thing_2",
+  );
+  const long = exposedName("p".repeat(50), "t".repeat(50), taken);
+  assert.equal(long.length, MAX_TOOL_NAME);
+  assert.match(long, /^[a-z0-9_-]+$/);
+});

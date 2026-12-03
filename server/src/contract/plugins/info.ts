@@ -73,11 +73,18 @@ export function placeholderManifest(id: string): PluginManifest {
     version: "0.0.0",
     engine: "*",
     ui: "",
-    permissions: { hosts: [], media: false, pet: false, systemMonitor: false },
+    permissions: {
+      hosts: [],
+      media: false,
+      pet: false,
+      systemMonitor: false,
+      tools: false,
+    },
     menu: [],
     widgets: [],
     desktop: [],
     petEvents: [],
+    mcp: [],
     settings: { fields: [] },
   };
 }

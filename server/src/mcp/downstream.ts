@@ -1,0 +1,299 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import type { McpTransport } from "../contract/mcp.ts";
+
+/**
+ * 内核连下游 MCP 服务的客户端（adr-016 §6）：stdio 起子进程，http 走 streamable HTTP。
+ * 只用到工具：initialize、tools/list、tools/call。下游反过来发的请求（采样、提问表单、问工作目录）一律回「不支持」。
+ * 协议只用这一小块，自己写（adr-016 §9 补记）。
+ */
+
+export const PROTOCOL_VERSION = "2025-06-18";
+const CALL_TIMEOUT_MS = 120_000;
+const START_TIMEOUT_MS = 30_000;
+const STDERR_KEEP = 2000;
+
+export interface DownstreamTool {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  /** 下游自己报的标注：只用来显示，不当真（adr-016 §5） */
+  readOnly?: boolean;
+}
+
+export interface ToolResult {
+  content: unknown[];
+  isError?: boolean;
+  structuredContent?: unknown;
+}
+
+interface Rpc {
+  jsonrpc: "2.0";
+  id?: number | string;
+  method?: string;
+  params?: unknown;
+  result?: unknown;
+  error?: { code: number; message: string };
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** 下游给的工具清单当 unknown 查：名字、说明、参数的 schema 对才收 */
+export function readTools(raw: unknown): DownstreamTool[] {
+  const list = record(raw)?.tools;
+  if (!Array.isArray(list)) return [];
+  const out: DownstreamTool[] = [];
+  for (const item of list.slice(0, 200)) {
+    const t = record(item);
+    if (!t || typeof t.name !== "string" || !/^[\w.-]{1,128}$/.test(t.name))
+      continue;
+    const schema = record(t.inputSchema) ?? { type: "object" };
+    const ann = record(t.annotations);
+    out.push({
+      name: t.name,
+      ...(typeof t.title === "string" ? { title: t.title.slice(0, 80) } : {}),
+      description:
+        typeof t.description === "string" ? t.description.slice(0, 2000) : "",
+      inputSchema: schema,
+      ...(ann?.readOnlyHint === true ? { readOnly: true } : {}),
+    });
+  }
+  return out;
+}
+
+export function readToolResult(raw: unknown): ToolResult {
+  const r = record(raw);
+  return {
+    content: Array.isArray(r?.content) ? r.content : [],
+    ...(r?.isError === true ? { isError: true } : {}),
+    ...(r && "structuredContent" in r
+      ? { structuredContent: r.structuredContent }
+      : {}),
+  };
+}
+
+export class Downstream {
+  private readonly transport: McpTransport;
+  private readonly onExit: (reason: string) => void;
+  private proc: ChildProcess | undefined;
+  private buffer = "";
+  private stderr = "";
+  private nextId = 1;
+  private readonly pending = new Map<
+    number,
+    { resolve(v: unknown): void; reject(e: Error): void }
+  >();
+  private session: string | undefined;
+  private closed = false;
+
+  constructor(transport: McpTransport, onExit: (reason: string) => void) {
+    this.transport = transport;
+    this.onExit = onExit;
+  }
+
+  /** 连上并握手；失败抛错，错误里带 stderr 的最后几行 */
+  async start(): Promise<void> {
+    if (this.transport.kind === "stdio") this.spawn(this.transport);
+    await this.request(
+      "initialize",
+      {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: "deskmate", version: "1" },
+      },
+      START_TIMEOUT_MS,
+    );
+    await this.notify("notifications/initialized");
+  }
+
+  async listTools(): Promise<DownstreamTool[]> {
+    const all: DownstreamTool[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 10; page++) {
+      const r = record(
+        await this.request("tools/list", cursor ? { cursor } : {}),
+      );
+      all.push(...readTools(r));
+      cursor = typeof r?.nextCursor === "string" ? r.nextCursor : undefined;
+      if (!cursor) break;
+    }
+    return all;
+  }
+
+  async callTool(name: string, args: unknown): Promise<ToolResult> {
+    return readToolResult(
+      await this.request("tools/call", { name, arguments: args ?? {} }),
+    );
+  }
+
+  close(): void {
+    this.closed = true;
+    for (const p of this.pending.values()) p.reject(new Error("closed"));
+    this.pending.clear();
+    this.proc?.kill();
+    this.proc = undefined;
+  }
+
+  /** stderr 的最后一点：出错时给主人看原因 */
+  lastError(): string {
+    return this.stderr.trim().split("\n").slice(-4).join("\n");
+  }
+
+  private spawn(t: Extract<McpTransport, { kind: "stdio" }>): void {
+    // 从程序坞打开的 app 的 PATH 很短：经主人的登录 shell 起，npx、uvx 才找得到。
+    // 不加 -i：交互 shell 会往 stdout 打字，搅乱 JSON-RPC
+    const shell = process.env.SHELL || "/bin/zsh";
+    const proc = spawn(shell, ["-lc", 'exec "$0" "$@"', t.command, ...t.args], {
+      env: { ...process.env, ...t.env },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    this.proc = proc;
+    proc.stdout?.setEncoding("utf8");
+    proc.stdout?.on("data", (chunk: string) => {
+      this.buffer += chunk;
+      let nl = this.buffer.indexOf("\n");
+      while (nl >= 0) {
+        const line = this.buffer.slice(0, nl).trim();
+        this.buffer = this.buffer.slice(nl + 1);
+        if (line) this.receive(line);
+        nl = this.buffer.indexOf("\n");
+      }
+    });
+    proc.stderr?.setEncoding("utf8");
+    proc.stderr?.on("data", (chunk: string) => {
+      this.stderr = (this.stderr + chunk).slice(-STDERR_KEEP);
+    });
+    proc.on("error", (err) => this.gone(err.message));
+    proc.on("exit", (code, signal) =>
+      this.gone(`exit ${code ?? signal ?? ""}`.trim()),
+    );
+  }
+
+  private gone(reason: string): void {
+    if (this.closed) return;
+    this.closed = true;
+    const detail = this.lastError() || reason;
+    for (const p of this.pending.values()) p.reject(new Error(detail));
+    this.pending.clear();
+    this.onExit(detail);
+  }
+
+  private receive(line: string): void {
+    let msg: Rpc;
+    try {
+      msg = JSON.parse(line) as Rpc;
+    } catch {
+      return; // 不是 JSON 的行：有的服务往 stdout 打日志，丢掉
+    }
+    this.handle(msg);
+  }
+
+  private handle(msg: Rpc): void {
+    if (msg.method && msg.id !== undefined) {
+      // 下游反过来问我们：第一版一律不接（adr-016 §6）
+      void this.send({
+        jsonrpc: "2.0",
+        id: msg.id,
+        error: { code: -32601, message: "not supported by Deskmate" },
+      });
+      return;
+    }
+    if (typeof msg.id !== "number") return;
+    const p = this.pending.get(msg.id);
+    if (!p) return;
+    this.pending.delete(msg.id);
+    if (msg.error) p.reject(new Error(String(msg.error.message).slice(0, 300)));
+    else p.resolve(msg.result);
+  }
+
+  private request(
+    method: string,
+    params: unknown,
+    timeoutMs = CALL_TIMEOUT_MS,
+  ): Promise<unknown> {
+    if (this.closed) return Promise.reject(new Error("closed"));
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`timeout: ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      });
+      this.send({ jsonrpc: "2.0", id, method, params }).catch((err: Error) => {
+        this.pending.get(id)?.reject(err);
+        this.pending.delete(id);
+      });
+    });
+  }
+
+  private notify(method: string): Promise<void> {
+    return this.send({ jsonrpc: "2.0", method });
+  }
+
+  private async send(msg: Rpc): Promise<void> {
+    if (this.transport.kind === "stdio") {
+      this.proc?.stdin?.write(`${JSON.stringify(msg)}\n`);
+      return;
+    }
+    await this.post(this.transport, msg);
+  }
+
+  /** streamable HTTP：POST 一条，回的是 JSON 或一段 SSE */
+  private async post(
+    t: Extract<McpTransport, { kind: "http" }>,
+    msg: Rpc,
+  ): Promise<void> {
+    const res = await fetch(t.url, {
+      method: "POST",
+      headers: {
+        ...t.headers,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": PROTOCOL_VERSION,
+        ...(this.session ? { "mcp-session-id": this.session } : {}),
+      },
+      body: JSON.stringify(msg),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    });
+    const sid = res.headers.get("mcp-session-id");
+    if (sid) this.session = sid;
+    if (!res.ok && res.status !== 202)
+      throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
+    const type = res.headers.get("content-type") ?? "";
+    if (type.includes("text/event-stream")) {
+      for (const data of parseSseData(await res.text())) this.receive(data);
+    } else if (type.includes("json")) {
+      const body: unknown = await res.json().catch(() => null);
+      for (const m of Array.isArray(body) ? body : [body])
+        if (record(m)) this.handle(m as Rpc);
+    }
+  }
+}
+
+/** 一段 SSE 里每条消息的 data */
+export function parseSseData(text: string): string[] {
+  return text
+    .replace(/\r\n/g, "\n")
+    .split("\n\n")
+    .map((part) =>
+      part
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trimStart())
+        .join("\n"),
+    )
+    .filter(Boolean);
+}

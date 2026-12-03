@@ -8,6 +8,7 @@ import { ROUTES, type RouteName } from "../contract/api/routes.ts";
 export type Command =
   | { kind: "call"; route: RouteName; body?: unknown }
   | { kind: "events" }
+  | { kind: "mcpBridge" }
   | { kind: "routes" }
   | { kind: "help" };
 
@@ -91,6 +92,15 @@ export function parseArgs(argv: readonly string[]): Parsed {
             { id: rest[0] },
           )
         : { command: { kind: "help" }, json };
+    case "mcp list":
+      return call("mcpList");
+    case "mcp mount":
+      return call("mcpCreateMount", {
+        label: rest[0] ?? "cli",
+        readonly: rest.includes("--readonly"),
+      });
+    case "mcp-bridge":
+      return { command: { kind: "mcpBridge" }, json };
     case "events":
       return { command: { kind: "events" }, json };
     case "routes":
@@ -112,6 +122,9 @@ export const HELP = `deskmate <resource> <action> [args] [--json]
                                  pin a panel to the desktop as a small window, or bring it back
   permissions list | require <id> | request <id>
                                  system permissions; require pops the request dialog if missing
+  mcp list                       MCP servers and tools the owner manages (adr-016)
+  mcp mount [label] [--readonly] issue an MCP gateway mount for one agent session
+  mcp-bridge                     stdio MCP server that relays to the gateway (token in DESKMATE_MCP_TOKEN)
   events                         follow the push stream, Ctrl-C to stop
   routes                         list every API route
 

@@ -51,6 +51,11 @@
     },
     "media": {
       "unavailable": "读不到这台电脑的正在播放（没装 media-control，或者它在这一版 macOS 上用不了）。"
+    },
+    "mcp": {
+      "notFound": "找不到这个 MCP 服务（{{id}}）。",
+      "badConfig": "MCP 配置读不出来：{{bad}}。",
+      "secretMissing": "还有密钥没填。"
     }
   },
   "update": {

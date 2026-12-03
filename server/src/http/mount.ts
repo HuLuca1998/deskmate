@@ -10,6 +10,9 @@ import { mountDrag } from "../modules/drag/router.ts";
 import type { DragService } from "../modules/drag/service.ts";
 import { mountIsland } from "../modules/island/router.ts";
 import type { IslandService } from "../modules/island/service.ts";
+import type { MountEndpoints } from "../modules/mcp/api.ts";
+import { mountMcp } from "../modules/mcp/router.ts";
+import type { McpService } from "../modules/mcp/service.ts";
 import { mountMedia } from "../modules/media/router.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import { mountPermissions } from "../modules/permissions/router.ts";
@@ -63,6 +66,8 @@ export interface Services {
   desktop: DesktopCards;
   storage: StorageService;
   systemMonitor: SystemMonitorService;
+  mcp: McpService;
+  mcpEndpoints: MountEndpoints;
 }
 
 export function mountAll(services: Services): Router {
@@ -84,6 +89,7 @@ export function mountAll(services: Services): Router {
   mountUpdate(router, services.update);
   mountMedia(router, services.media);
   mountDiscord(router, services.discord);
+  mountMcp(router, services.mcp, services.mcpEndpoints);
   mountPlugins(
     router,
     services.plugins,

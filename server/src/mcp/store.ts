@@ -1,0 +1,141 @@
+import {
+  type McpEntry,
+  readApproval,
+  readEffect,
+  readTransport,
+  type ToolApproval,
+  type ToolEffect,
+} from "../contract/mcp.ts";
+import { readLabel } from "../contract/plugins/settings-fields.ts";
+import { type DownstreamTool, readTools } from "./downstream.ts";
+
+/**
+ * MCP 登记表存盘的样子（config/mcp-v1.json）：主人加的服务、每个服务的开关和每个工具的设置、
+ * 最近一次拿到的工具清单、发出去的挂载。读回来逐项检查，坏的丢掉（docs/rules/05-electron.md §3）。
+ * 密钥不在这里，在 mcp-secrets-v1.json，加密存。
+ */
+
+export interface ToolSetting {
+  enabled?: boolean;
+  approval?: ToolApproval;
+  /** 主人改标的影响；只有主人标的「只看」才进只读会话（adr-016 §5） */
+  effect?: ToolEffect;
+}
+
+export interface ServerSetting {
+  enabled: boolean;
+  /** 整个服务的默认「调用前」：没单独设过的工具按它（工具清单还没拿到时也能先设） */
+  approval?: ToolApproval;
+  tools: Record<string, ToolSetting>;
+  /** 最近一次拿到的工具：服务没启动时管理器照样能列出来 */
+  cache: DownstreamTool[];
+}
+
+export interface Mount {
+  token: string;
+  label: string;
+  readonly: boolean;
+  at: number;
+}
+
+export interface McpState {
+  owners: McpEntry[];
+  servers: Record<string, ServerSetting>;
+  mounts: Mount[];
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+export const SERVER_ID = /^(owner|plugin)\.[a-z0-9_.-]{1,80}$/;
+const TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
+
+function readToolSetting(raw: unknown): ToolSetting | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const out: ToolSetting = {};
+  if (typeof r.enabled === "boolean") out.enabled = r.enabled;
+  const approval = readApproval(r.approval);
+  if (approval) out.approval = approval;
+  const effect = readEffect(r.effect);
+  if (effect) out.effect = effect;
+  return out;
+}
+
+function readServerSetting(raw: unknown): ServerSetting | undefined {
+  const r = record(raw);
+  if (!r || typeof r.enabled !== "boolean") return undefined;
+  const tools: Record<string, ToolSetting> = {};
+  for (const [name, v] of Object.entries(record(r.tools) ?? {})) {
+    const got = readToolSetting(v);
+    if (got && /^[\w.-]{1,128}$/.test(name)) tools[name] = got;
+  }
+  const approval = readApproval(r.approval);
+  return {
+    enabled: r.enabled,
+    ...(approval ? { approval } : {}),
+    tools,
+    cache: readTools({ tools: r.cache }),
+  };
+}
+
+function readOwner(raw: unknown): McpEntry | undefined {
+  const r = record(raw);
+  if (!r || typeof r.id !== "string" || !SERVER_ID.test(r.id)) return undefined;
+  const name = readLabel(r.name, 40);
+  const transport = readTransport(record(r.transport) ?? {});
+  if (!name || !transport) return undefined;
+  const description = readLabel(r.description, 300) ?? "";
+  return { id: r.id, name, description, transport };
+}
+
+export function readMcpState(raw: unknown): McpState {
+  const r = record(raw) ?? {};
+  const owners: McpEntry[] = [];
+  for (const item of Array.isArray(r.owners) ? r.owners : []) {
+    const got = readOwner(item);
+    if (got && !owners.some((o) => o.id === got.id)) owners.push(got);
+  }
+  const servers: Record<string, ServerSetting> = {};
+  for (const [id, v] of Object.entries(record(r.servers) ?? {})) {
+    const got = readServerSetting(v);
+    if (got && SERVER_ID.test(id)) servers[id] = got;
+  }
+  const mounts: Mount[] = [];
+  for (const item of Array.isArray(r.mounts) ? r.mounts : []) {
+    const m = record(item);
+    if (
+      m &&
+      typeof m.token === "string" &&
+      TOKEN.test(m.token) &&
+      typeof m.readonly === "boolean" &&
+      typeof m.at === "number"
+    )
+      mounts.push({
+        token: m.token,
+        label: readLabel(m.label, 80) ?? "",
+        readonly: m.readonly,
+        at: m.at,
+      });
+  }
+  return { owners, servers, mounts };
+}
+
+/** 密钥文件：{ 服务: { 名字: 加密后的串 } } */
+export function readSecrets(
+  raw: unknown,
+): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const [id, v] of Object.entries(record(raw) ?? {})) {
+    if (!SERVER_ID.test(id)) continue;
+    const inner: Record<string, string> = {};
+    for (const [k, s] of Object.entries(record(v) ?? {}))
+      if (/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(k) && typeof s === "string")
+        inner[k] = s;
+    out[id] = inner;
+  }
+  return out;
+}

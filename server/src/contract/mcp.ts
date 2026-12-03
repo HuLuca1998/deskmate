@@ -1,0 +1,278 @@
+/**
+ * MCP 集中管理的共用约定（docs/adr-016-MCP集中管理.md）：插件清单 contributes.mcp、主人自己加的配置、
+ * 接口回给界面的样子、交给 agent 的工具名。只放纯函数，server、界面、测试共用。
+ * 清单和主人贴来的配置都是外来的，当 unknown 逐项检查（硬规矩 4）。
+ */
+import { readLabel } from "./plugins/settings-fields.ts";
+
+export type McpTransport =
+  | {
+      kind: "stdio";
+      command: string;
+      args: string[];
+      env: Record<string, string>;
+    }
+  | { kind: "http"; url: string; headers: Record<string, string> };
+
+/** 一个 MCP 服务的写法：插件清单里的一项，或主人加的一项（主人加的由 service 起 id） */
+export interface McpEntry {
+  id: string;
+  name: string;
+  description: string;
+  transport: McpTransport;
+}
+
+/** 工具的影响：只看 / 改本机 / 别人会看到（adr-004 §6） */
+export type ToolEffect = "read" | "local" | "outward";
+/** 调用前：每次问主人 / 直接用 */
+export type ToolApproval = "ask" | "auto";
+export type McpStatus = "idle" | "starting" | "ready" | "error";
+export type McpKind = "tools" | "stdio" | "http";
+
+export interface McpToolView {
+  name: string;
+  title?: string;
+  description: string;
+  enabled: boolean;
+  effect: ToolEffect;
+  approval: ToolApproval;
+  /** 交给 agent 时的名字：<服务>__<工具> */
+  exposedAs: string;
+}
+
+export interface McpServerView {
+  id: string;
+  name: string;
+  description: string;
+  source: { kind: "plugin"; plugin: string } | { kind: "owner" };
+  kind: McpKind;
+  /** stdio 是命令行原样，http 是网址，tools 是空串 */
+  target: string;
+  enabled: boolean;
+  status: McpStatus;
+  error?: string;
+  /** 要主人填的密钥：只说填没填，不回值 */
+  secrets: { name: string; set: boolean }[];
+  tools: McpToolView[];
+}
+
+export interface McpView {
+  servers: McpServerView[];
+  /** 现在发出去的挂载（每个会话一个） */
+  mounts: number;
+}
+
+const MAX_ARGS = 32;
+const MAX_PAIRS = 32;
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const HEADER_KEY = /^[A-Za-z0-9-]{1,64}$/;
+const SECRET = /\$\{secret:([A-Za-z][A-Za-z0-9_]{0,63})\}/g;
+/** 有没有控制字符（换行、NUL 之类）：会被当成另一个参数或另一个头 */
+const CONTROL = {
+  test: (v: string): boolean =>
+    [...v].some((ch) => {
+      const c = ch.charCodeAt(0);
+      return c < 0x20 || c === 0x7f;
+    }),
+};
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+const text = (v: unknown, max: number): string | undefined =>
+  typeof v === "string" && v.length > 0 && v.length <= max && !CONTROL.test(v)
+    ? v
+    : undefined;
+
+function pairs(raw: unknown, key: RegExp): Record<string, string> | undefined {
+  if (raw === undefined) return {};
+  const r = record(raw);
+  if (!r || Object.keys(r).length > MAX_PAIRS) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(r)) {
+    // 值可以是空串（有的服务靠「设了这个变量」开功能）
+    if (!key.test(k) || typeof v !== "string" || v.length > 2000) return;
+    if (CONTROL.test(v)) return undefined;
+    out[k] = v;
+  }
+  return out;
+}
+
+/** http 服务的网址：只许 http、https，不许带用户名密码 */
+export function readMcpUrl(raw: unknown): string | undefined {
+  const s = text(raw, 500);
+  if (!s) return undefined;
+  try {
+    const u = new URL(s);
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password)
+      return undefined;
+    return u.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 读一份连接方式：command 和 url 二选一 */
+export function readTransport(
+  r: Record<string, unknown>,
+): McpTransport | undefined {
+  if (r.command !== undefined && r.url !== undefined) return undefined;
+  if (r.command !== undefined) {
+    const command = text(r.command, 300);
+    if (!command || command.startsWith("-")) return undefined;
+    const args: string[] = [];
+    if (r.args !== undefined) {
+      if (!Array.isArray(r.args) || r.args.length > MAX_ARGS) return undefined;
+      for (const a of r.args) {
+        if (typeof a !== "string" || a.length > 1000 || CONTROL.test(a))
+          return undefined;
+        args.push(a);
+      }
+    }
+    const env = pairs(r.env, ENV_KEY);
+    return env ? { kind: "stdio", command, args, env } : undefined;
+  }
+  const url = readMcpUrl(r.url);
+  const headers = pairs(r.headers, HEADER_KEY);
+  return url && headers ? { kind: "http", url, headers } : undefined;
+}
+
+/** 插件清单 contributes.mcp 的一项；id 由 readList 查过 */
+export function readMcpEntry(r: Record<string, unknown>): McpEntry | undefined {
+  const name = readLabel(r.name, 40);
+  const description =
+    r.description === undefined ? "" : readLabel(r.description, 300);
+  const transport = readTransport(r);
+  if (!name || description === undefined || !transport) return undefined;
+  return { id: r.id as string, name, description, transport };
+}
+
+/** 一份连接方式里用到的密钥占位 ${secret:名字} */
+export function secretNames(t: McpTransport): string[] {
+  const values =
+    t.kind === "stdio"
+      ? [...t.args, ...Object.values(t.env)]
+      : [t.url, ...Object.values(t.headers)];
+  const names = new Set<string>();
+  for (const v of values)
+    for (const m of v.matchAll(SECRET)) names.add(m[1] ?? "");
+  names.delete("");
+  return [...names];
+}
+
+/** 把占位换成真值；缺了哪个就回 undefined（不带着占位去启动） */
+export function fillSecrets(
+  t: McpTransport,
+  get: (name: string) => string | undefined,
+): McpTransport | undefined {
+  let missing = false;
+  const fill = (v: string) =>
+    v.replace(SECRET, (_, name: string) => {
+      const got = get(name);
+      if (got === undefined) missing = true;
+      return got ?? "";
+    });
+  const map = (o: Record<string, string>) =>
+    Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fill(v)]));
+  const out: McpTransport =
+    t.kind === "stdio"
+      ? { ...t, args: t.args.map(fill), env: map(t.env) }
+      : { ...t, url: fill(t.url), headers: map(t.headers) };
+  return missing ? undefined : out;
+}
+
+/** 给主人看的「这个服务连的是什么」：命令行原样，或网址 */
+export function transportTarget(t: McpTransport): string {
+  if (t.kind === "http") return t.url;
+  const quote = (s: string) =>
+    /^[A-Za-z0-9_./:@=+-]+$/.test(s) ? s : JSON.stringify(s);
+  return [t.command, ...t.args].map(quote).join(" ");
+}
+
+/** 主人加的一项（还没有 id） */
+export interface OwnerServerInput {
+  name: string;
+  description: string;
+  transport: McpTransport;
+}
+
+/** 主人在表单里填的一项 */
+export function readOwnerServer(raw: unknown): OwnerServerInput | undefined {
+  const r = record(raw);
+  if (!r) return undefined;
+  const name = readLabel(r.name, 40);
+  const description =
+    r.description === undefined ? "" : (readLabel(r.description, 300) ?? "");
+  const transport = readTransport(r);
+  return name && transport ? { name, description, transport } : undefined;
+}
+
+/**
+ * 主人贴来的一段别家通用的写法：{"mcpServers": {"名字": {command, args, env} | {url, headers}}}。
+ * 也认没包 mcpServers 的那一层。sse 类型的老写法不认（adr-016 只接 stdio 和 streamable HTTP）。
+ */
+export function readPastedConfig(
+  raw: string,
+): { ok: true; servers: OwnerServerInput[] } | { ok: false; bad: string[] } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, bad: ["json"] };
+  }
+  const top = record(parsed);
+  const list = record(top?.mcpServers) ?? top;
+  if (!list || Object.keys(list).length === 0)
+    return { ok: false, bad: ["mcpServers"] };
+  const servers: OwnerServerInput[] = [];
+  const bad: string[] = [];
+  for (const [name, value] of Object.entries(list)) {
+    const r = record(value);
+    const type = r?.type;
+    const okType =
+      type === undefined ||
+      type === "stdio" ||
+      type === "http" ||
+      type === "streamable-http";
+    const got = r && okType ? readOwnerServer({ ...r, name }) : undefined;
+    if (got) servers.push(got);
+    else bad.push(name.slice(0, 40));
+  }
+  return bad.length > 0 || servers.length > 50
+    ? { ok: false, bad }
+    : { ok: true, servers };
+}
+
+/** 名字里只留字母、数字、_、-，别的换成 _ */
+export const slug = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "x";
+
+/** 有的模型接口要求工具名不超过 64 个字符 */
+export const MAX_TOOL_NAME = 64;
+
+/** 交给 agent 的工具名：<服务>__<工具>；超长截断，重名加序号 */
+export function exposedName(
+  prefix: string,
+  tool: string,
+  taken: Set<string>,
+): string {
+  const base = `${slug(prefix)}__${slug(tool)}`.slice(0, MAX_TOOL_NAME);
+  let name = base;
+  for (let i = 2; taken.has(name); i++) {
+    const tail = `_${i}`;
+    name = `${base.slice(0, MAX_TOOL_NAME - tail.length)}${tail}`;
+  }
+  taken.add(name);
+  return name;
+}
+
+export const readEffect = (v: unknown): ToolEffect | undefined =>
+  v === "read" || v === "local" || v === "outward" ? v : undefined;
+export const readApproval = (v: unknown): ToolApproval | undefined =>
+  v === "ask" || v === "auto" ? v : undefined;

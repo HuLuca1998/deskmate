@@ -29,6 +29,15 @@ export interface ApiServerOptions {
   events: EventHub;
   /** 心跳间隔，测试里调短 */
   pingMs?: number;
+  /**
+   * MCP 网关（adr-016 §4）：/mcp/<挂载令牌> 交给它。它认自己发的挂载令牌，不认 app 的令牌，
+   * 所以放在查 app 令牌之前；Host 照样要查
+   */
+  mcp?(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    pathname: string,
+  ): Promise<void>;
   log?(line: string): void;
 }
 
@@ -158,9 +167,11 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     const port = (server.address() as AddressInfo | null)?.port ?? 0;
     if (!hostAllowed(req.headers.host, port))
       return sendError(res, ERRORS.forbidden, {}, traceId);
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    if (opts.mcp && url.pathname.startsWith("/mcp/"))
+      return opts.mcp(req, res, url.pathname);
     if (req.headers.authorization !== `Bearer ${opts.token}`)
       return sendError(res, ERRORS.unauthorized, {}, traceId);
-    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const method = req.method ?? "GET";
     if (
       method === ROUTES.eventsStream.method &&

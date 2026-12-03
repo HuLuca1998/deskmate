@@ -6,6 +6,11 @@ import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import type { SystemSnapshot } from "../contract/system-monitor.ts";
+import {
+  type PluginToolHub,
+  readPluginTools,
+  type ToolCallEvent,
+} from "../mcp/plugin-tools.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
@@ -40,6 +45,8 @@ export interface PluginApiDeps {
   pet?: PetService;
   /** 宿主只读系统资源采集；插件要在清单里声明 systemMonitor 才拿得到（adr-015） */
   systemMonitor?: SystemMonitorService;
+  /** 插件给 agent 的工具（ctx.tools）；插件要在清单里声明 tools 才能登记（adr-016） */
+  tools?: PluginToolHub;
   /** 插件开关自己的桌面卡片（比如歌词菜单页上的「桌面歌词」按钮） */
   desktop?: DesktopCards;
   /** 测试里换成假的 */
@@ -213,6 +220,7 @@ function eventStream(
   state: PluginState,
   media: MediaService | undefined,
   systemMonitor: SystemMonitorService | undefined,
+  tools: PluginToolHub | undefined,
   signal: AbortSignal,
 ): Response {
   const enc = new TextEncoder();
@@ -224,7 +232,8 @@ function eventStream(
           | PluginEvent
           | { type: "ping" }
           | ({ type: "media.changed" } & MediaState)
-          | { type: "system.changed"; snapshot: SystemSnapshot },
+          | { type: "system.changed"; snapshot: SystemSnapshot }
+          | ToolCallEvent,
       ): void => {
         c.enqueue(
           enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`),
@@ -241,9 +250,12 @@ function eventStream(
       const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
         send({ type: "system.changed", snapshot }),
       );
+      // 网关转来的工具调用（adr-016）：只推给声明了 tools 的插件
+      const unsubscribeTools = tools?.subscribe(id, send);
       stop = () => {
         clearInterval(timer);
         unsubscribe();
+        unsubscribeTools?.();
         unsubscribeMedia?.();
         unsubscribeSystem?.();
       };
@@ -346,6 +358,7 @@ export async function handlePluginApi(
             deps.state,
             m.permissions.media ? deps.media : undefined,
             m.permissions.systemMonitor ? deps.systemMonitor : undefined,
+            m.permissions.tools ? deps.tools : undefined,
             req.signal,
           );
         case "getMedia":
@@ -446,6 +459,18 @@ export async function handlePluginApi(
         deps.pet.react(id, m, input);
         return reply(ok(null, traceId), 200);
       }
+      case "registerTools": {
+        if (!m.permissions.tools)
+          throw new ApiError(ERRORS.pluginPermission, { name: "tools" });
+        const tools = readPluginTools(r.tools);
+        if (!tools) throw new ApiError(ERRORS.invalid, { field: "tools" });
+        deps.tools?.set(id, tools);
+        return reply(ok(null, traceId), 200);
+      }
+      case "toolResult":
+        if (!deps.tools?.answer(id, body))
+          throw new ApiError(ERRORS.invalid, { field: "callId" });
+        return reply(ok(null, traceId), 200);
       case "fetch":
         return reply(
           ok(await proxyFetch(m, body, deps.request ?? safeRequest), traceId),

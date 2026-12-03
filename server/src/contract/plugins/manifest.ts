@@ -3,6 +3,8 @@
  * 清单来自外人的 git 仓库，当 unknown 逐项检查（硬规矩 4）；不合格就不装，
  * 并把哪几项不合格列给主人看（errors 里是字段路径，界面层翻译成句子）。
  */
+
+import { type McpEntry, readMcpEntry } from "../mcp.ts";
 import {
   MAX_FIELDS,
   readField,
@@ -106,6 +108,8 @@ export interface PluginPermissions {
   pet: boolean;
   /** 只读采集本机系统资源快照（CPU/GPU/内存/磁盘/网络/电池/Top 进程，adr-015） */
   systemMonitor: boolean;
+  /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
+  tools: boolean;
 }
 
 export interface PluginManifest {
@@ -124,6 +128,8 @@ export interface PluginManifest {
   widgets: WidgetEntry[];
   desktop: DesktopEntry[];
   petEvents: PetEventEntry[];
+  /** 要内核替它启动或连接的 MCP 服务（插件接口 1.5，adr-016 §2）；安装审批卡原样显示 */
+  mcp: McpEntry[];
   settings: { fields: SettingsField[]; page?: string };
 }
 
@@ -280,7 +286,13 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
   const r = raw === undefined ? {} : record(raw);
   if (!r) {
     errors.push("permissions");
-    return { hosts: [], media: false, pet: false, systemMonitor: false };
+    return {
+      hosts: [],
+      media: false,
+      pet: false,
+      systemMonitor: false,
+      tools: false,
+    };
   }
   const hosts: string[] = [];
   if (r.hosts !== undefined) {
@@ -299,11 +311,14 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
     errors.push("permissions.pet");
   if (r.systemMonitor !== undefined && typeof r.systemMonitor !== "boolean")
     errors.push("permissions.systemMonitor");
+  if (r.tools !== undefined && typeof r.tools !== "boolean")
+    errors.push("permissions.tools");
   return {
     hosts: [...new Set(hosts)],
     media: r.media === true,
     pet: r.pet === true,
     systemMonitor: r.systemMonitor === true,
+    tools: r.tools === true,
   };
 }
 
@@ -397,6 +412,7 @@ export function readManifest(raw: unknown): ManifestResult {
     errors,
     readPetEvent,
   );
+  const mcp = readList(c.mcp, "contributes.mcp", errors, readMcpEntry);
   const settings = readSettings(c.settings, errors);
   if (
     errors.length > 0 ||
@@ -424,6 +440,7 @@ export function readManifest(raw: unknown): ManifestResult {
       widgets,
       desktop,
       petEvents,
+      mcp,
       settings,
     },
   };

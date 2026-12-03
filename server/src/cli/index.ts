@@ -7,6 +7,7 @@ import { parseSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { resolveDeskmateHome } from "../store/home.ts";
 import { HELP, parseArgs, routeLines } from "./args.ts";
+import { runMcpBridge } from "./mcp-bridge.ts";
 
 /**
  * 命令行 deskmate（docs/rules/15-api.md §9、adr-008、adr-014）：从 runtime.json 找到正在跑的 app，调同一套接口。
@@ -121,6 +122,11 @@ async function main() {
   const { command, json } = parseArgs(process.argv.slice(2));
   if (command.kind === "help") return console.log(HELP);
   if (command.kind === "routes") return console.log(routeLines().join("\n"));
+  if (command.kind === "mcpBridge")
+    return runMcpBridge(
+      () => readRuntime()?.port,
+      process.env.DESKMATE_MCP_TOKEN,
+    );
   const rt = readRuntime();
   if (!rt) return offline();
   if (command.kind === "events") return follow(rt, json);

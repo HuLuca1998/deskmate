@@ -6,7 +6,8 @@
 
 /** 现在这一版插件接口 */
 /** 1.4.0（2026-12-02）：宿主只读系统资源采集 ctx.system 与 permissions.systemMonitor（adr-015） */
-export const PLUGIN_API_VERSION = "1.4.0";
+/** 1.5.0（2026-12-03）：ctx.tools 给 agent 提供工具、permissions.tools 与 contributes.mcp（adr-016） */
+export const PLUGIN_API_VERSION = "1.5.0";
 
 type Triple = [number, number, number];
 
