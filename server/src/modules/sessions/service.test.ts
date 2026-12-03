@@ -32,8 +32,10 @@ const MODES = {
   ],
 };
 
-/** 假 agent：按发来的话决定这一轮干什么。agent 那边的会话跨进程留着（resume 用） */
-function fakeAgents() {
+/** 假 agent：按发来的话决定这一轮干什么。agent 那边的会话跨进程留着（resume、load 用）；can 决定会哪种接法 */
+function fakeAgents(
+  can: { resume?: boolean; load?: boolean } = { resume: true },
+) {
   const known = new Set<string>();
   const log: string[] = [];
   let exitAll: (() => void)[] = [];
@@ -47,7 +49,8 @@ function fakeAgents() {
       .onRequest(m.agent.initialize, () => ({
         protocolVersion: acp.PROTOCOL_VERSION,
         agentCapabilities: {
-          sessionCapabilities: { resume: {} },
+          sessionCapabilities: can.resume ? { resume: {} } : {},
+          loadSession: can.load === true,
           mcpCapabilities: { http: true },
         },
         agentInfo: { name: "fake-agent", version: "1.2.3" },
@@ -63,6 +66,19 @@ function fakeAgents() {
         if (!known.has(ctx.params.sessionId))
           throw acp.RequestError.resourceNotFound(ctx.params.sessionId);
         mode = "ask"; // 和真 agent 一样：接上后回到默认值
+        return { configOptions: config() };
+      })
+      .onRequest(m.agent.session.load, async (ctx) => {
+        log.push(`load ${ctx.params.sessionId}`);
+        // load 会把旧内容回放一遍：这些不该再记一次
+        await ctx.client.notify(m.client.session.update, {
+          sessionId: ctx.params.sessionId,
+          update: {
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: "回放的旧话" },
+          },
+        });
+        mode = "ask";
         return { configOptions: config() };
       })
       .onRequest(m.agent.session.setConfigOption, (ctx) => {
@@ -192,7 +208,7 @@ function fakeAgents() {
   };
 }
 
-function setup(dir?: string) {
+function setup(dir?: string, can?: { resume?: boolean; load?: boolean }) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
   const events = new EventHub();
@@ -209,7 +225,7 @@ function setup(dir?: string) {
       onRemoved: (id) => sessions?.removeProject(id),
     },
   );
-  const agents = fakeAgents();
+  const agents = fakeAgents(can);
   const mounts: string[] = [];
   sessions = new SessionService({
     store: new SessionStore(path.join(root, "sessions")),
@@ -415,6 +431,43 @@ test("进程没了：没答的卡片失效；下一句 resume 接上并重设主
   assert.equal(textOf(texts.at(-1)), "Hi (auto)");
   sessions.shutdown();
 });
+
+for (const [name, can, expect] of [
+  [
+    "只会 load：用 load 接上，回放的旧话不再记一次",
+    { load: true },
+    "load acp-1",
+  ],
+  ["resume、load 都不会：告诉主人上下文没了，开个新会话", {}, "new"],
+] as const) {
+  test(`进程没了再说话，${name}`, async () => {
+    const { projects, sessions, agents } = setup(undefined, can);
+    const p = await projects.add();
+    const meta = await sessions.create(p?.id ?? "", "codex");
+    await until(() => sessions.list()[0]?.status === "ready");
+    agents.killAll();
+    await until(() => sessions.list()[0]?.status === "idle");
+    const before = agents.log.length;
+    sessions.send(meta.id, "hello");
+    await until(() =>
+      sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
+    );
+    const reopened = agents.log.slice(before);
+    assert.ok(
+      reopened.some((l) => l.startsWith(expect)),
+      reopened.join(" | "),
+    );
+    const got = items(sessions, meta.id);
+    assert.equal(textOf(got.find((i) => i.kind === "text")), "Hi (ask)");
+    assert.equal(
+      got.some(
+        (i) => i.kind === "error" && i.errorKey === "err.chat.contextLost",
+      ),
+      expect === "new",
+    );
+    sessions.shutdown();
+  });
+}
 
 test("改配置项：不在选项里的拒收", async () => {
   const { projects, sessions } = setup();
