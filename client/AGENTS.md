@@ -16,7 +16,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/components/stage/` | 开关客户端时的形变舞台（地址带 `?view=stage`）：岛长成客户端、客户端缩回岛 |
 | `src/components/pin/` | 固定在桌面上的小窗口的页面（地址带 `?pin=<面板>` 时 `main.tsx` 画它） |
 | `src/components/desktop/` | 插件桌面卡片的页面（地址带 `?view=desktop&plugin=&card=`）：透明，整窗是插件的页面，悬停才露出插件名、拖动条和叉 |
-| `src/panels/<面板>/` | 每个 dockview 面板一个目录（现在只有首页；插件菜单项的面板都是 `plugins/plugin-panel.tsx`） |
+| `src/panels/<面板>/` | 每个 dockview 面板一个目录：首页、MCP、`chat/` 对话（面板 id 是 `chat:<对话 id>`，同一种面板开多个，adr-017）；插件菜单项的面板都是 `plugins/plugin-panel.tsx` |
 | `src/plugins/` | 外来插件在界面这一侧：插件的文字登记成词条、组件登记进登记处、菜单项变成面板、页面的 iframe（sandbox、主题消息）；设置里的「插件」分类在 `components/settings/plugin*` |
 | `src/widgets/` | 组件登记处、组件格；`widgets/<组件>/` 每个组件一个目录，只交数据；`system/` 系统组件，`views/` 各种样子的画法 |
 | `src/api/<模块>.ts` | 每个模块的接口调用，对着 server 的路由表写 |
