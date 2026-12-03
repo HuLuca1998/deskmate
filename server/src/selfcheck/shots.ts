@@ -12,6 +12,7 @@ import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
+import { runMcpCheck } from "./mcp-check.ts";
 import { runPluginCheck } from "./plugin-check.ts";
 
 /**
@@ -48,7 +49,7 @@ export async function runShots(
     plugins?: PluginService;
     /** 现在开着几条推送连接 */
     streams?(): number;
-    /** 只跑其中一段：motion、edit */
+    /** 只跑其中一段：motion、edit、windows、mcp */
     only?: string;
   },
   dir: string,
@@ -80,6 +81,13 @@ export async function runShots(
     hub.patch(DARK);
     await wait(800);
     await runEditCheck(win, { ui, placements: services.placements }, dir);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=mcp：MCP 管理面板，加两条服务后深浅主题各截一张（selfcheck/mcp-check.ts）
+  if (services.only === "mcp") {
+    await runMcpCheck(win, services, shot, wait);
     console.log("SHOTS_DONE");
     return;
   }

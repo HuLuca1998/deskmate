@@ -1,0 +1,98 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { BrowserWindow } from "electron";
+import type { PinService } from "../modules/pins/service.ts";
+import type { SettingsService } from "../modules/settings/service.ts";
+
+/**
+ * 自查 --only=mcp：MCP 管理面板（adr-016）。自查态的数据目录是空的，先经本机接口加两条主人的服务——
+ * 一条是 app 自己当 Node 跑的最小 stdio 服务（能连上、有工具、带一个要加密的环境变量），
+ * 一条是连不上的网址（看出错的样子）——再把 MCP 面板固定成小窗、点开第一行，深浅主题各截一张。
+ */
+
+// 最小的 stdio MCP 服务：initialize、tools/list、tools/call 三样
+const FAKE_SERVER = `
+const rl = require("node:readline").createInterface({ input: process.stdin });
+const tools = [
+  { name: "search_notes", title: "Search notes", description: "Search the owner's notes by keyword and return matching titles.", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } },
+  { name: "add_note", description: "Save a short note on this computer. Long descriptions get clamped to two lines in the list and can be expanded to read the rest of the text.", inputSchema: { type: "object" } },
+];
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\\n");
+rl.on("line", (l) => {
+  const r = JSON.parse(l);
+  if (r.id === undefined) return;
+  if (r.method === "initialize") return send({ id: r.id, result: { protocolVersion: r.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "notes", version: "1" } } });
+  if (r.method === "tools/list") return send({ id: r.id, result: { tools } });
+  send({ id: r.id, result: { content: [{ type: "text", text: "ok" }] } });
+});`;
+
+export async function runMcpCheck(
+  win: BrowserWindow,
+  services: {
+    settings: SettingsService;
+    pins: PinService;
+    pinned: { get(panel: string): BrowserWindow | undefined };
+  },
+  shot: (name: string, from?: BrowserWindow) => Promise<void>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  // 单个参数有长度上限，脚本写进临时文件再交路径
+  const script = path.join(
+    os.tmpdir(),
+    `deskmate-shots-mcp-${process.pid}.cjs`,
+  );
+  fs.writeFileSync(script, FAKE_SERVER);
+  const config = {
+    mcpServers: {
+      notes: {
+        command: process.execPath,
+        args: [script],
+        env: { ELECTRON_RUN_AS_NODE: "1", NOTES_TOKEN: "selfcheck" },
+      },
+      "remote-docs": { type: "http", url: "http://127.0.0.1:9/mcp" },
+    },
+  };
+  const added = await win.webContents.executeJavaScript(`(async () => {
+    const e = await window.deskmate.getEndpoint();
+    const r = await fetch(e.base + "/api/v1/mcp/addServers", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + e.token, "Content-Type": "application/json" },
+      body: JSON.stringify({ config: ${JSON.stringify(JSON.stringify(config))} }),
+    });
+    const j = await r.json();
+    return j.code === 0 ? j.data.servers.map((s) => s.id + ":" + s.status).join(",") : JSON.stringify(j);
+  })()`);
+  console.log(`MCP added: ${added}`);
+
+  services.pins.pin("mcp");
+  await wait(2500);
+  const pin = services.pinned.get("mcp");
+  if (!pin) {
+    console.log("MCP pin window missing");
+    return;
+  }
+  pin.setSize(860, 760);
+  await wait(500);
+  // 点开第一行（notes），看目标、调用前、工具列表
+  const expanded = await pin.webContents.executeJavaScript(`(() => {
+    const b = document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
+    b?.click();
+    return Boolean(b);
+  })()`);
+  console.log(`MCP expanded notes row: ${expanded}`);
+  for (const mode of ["dark", "light"] as const) {
+    services.settings.patch({ appearance: { palette: "graphite", mode } });
+    await wait(900);
+    await shot(`mcp-graphite-${mode}`, pin);
+  }
+  // 连不上的那条：点开看出错横幅
+  await pin.webContents.executeJavaScript(`(() => {
+    const row = document.querySelector('[data-mcp-server="owner.remote-docs"]');
+    row?.querySelector("button[aria-expanded]")?.click();
+    setTimeout(() => row?.scrollIntoView({ block: "end" }), 50);
+  })()`);
+  await wait(900);
+  await shot("mcp-graphite-light-error", pin);
+  services.pins.unpin("mcp");
+}
