@@ -232,7 +232,10 @@ export function parseNetstatTotals(
   return { rxBytes: 0, txBytes: 0 };
 }
 
-/** 解析 df -k -P：提取主数据卷与外接卷，跳过内部系统快照卷 */
+const SYSTEM_VOLUME_RE =
+  /^\/Volumes\/(Recovery|Preboot|VM|Update|Hardware|xarts|iSCPreboot)(\/|$)/i;
+
+/** 解析 df -k -P：提取主数据卷与外接卷，跳过内部系统快照卷与 APFS 恢复分区 */
 export function parseDfVolumes(text: string): VolumeUsage[] {
   const volumes: VolumeUsage[] = [];
   const seen = new Set<string>();
@@ -245,7 +248,7 @@ export function parseDfVolumes(text: string): VolumeUsage[] {
     if (
       mount !== "/System/Volumes/Data" &&
       mount !== "/" &&
-      !mount.startsWith("/Volumes/")
+      (!mount.startsWith("/Volumes/") || SYSTEM_VOLUME_RE.test(mount))
     ) {
       continue;
     }

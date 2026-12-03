@@ -90,6 +90,8 @@ test("parseDfVolumes、parseBatteryMetrics 与各资源 Top 榜解析", () => {
 Filesystem 1024-blocks Used Available Capacity Mounted on
 /dev/disk3s1s1 482797652 13439076 104245628 12% /
 /dev/disk3s5 482797652 353988072 104245628 78% /System/Volumes/Data
+/dev/disk3s3 482797652 1000000 104245628 78% /Volumes/Recovery
+/dev/disk3s4 482797652 1000000 104245628 78% /Volumes/Preboot
 /dev/disk4s1 1000000 400000 600000 40% /Volumes/Backup
 `;
   const vols = parseDfVolumes(df);
