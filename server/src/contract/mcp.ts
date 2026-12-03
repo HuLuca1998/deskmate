@@ -49,6 +49,8 @@ export interface McpServerView {
   /** stdio 是命令行原样，http 是网址，tools 是空串 */
   target: string;
   enabled: boolean;
+  /** 整个服务的「调用前」默认值；工具可以各自改，改了的以工具的为准 */
+  approval: ToolApproval;
   status: McpStatus;
   error?: string;
   /** 要主人填的密钥：只说填没填，不回值 */
@@ -289,7 +291,14 @@ function readToolView(raw: unknown): McpToolView | undefined {
   const effect = readEffect(r?.effect);
   const approval = readApproval(r?.approval);
   const exposedAs = str(r?.exposedAs, MAX_TOOL_NAME);
-  if (!r || !name || description === undefined || !effect || !approval || !exposedAs)
+  if (
+    !r ||
+    !name ||
+    description === undefined ||
+    !effect ||
+    !approval ||
+    !exposedAs
+  )
     return undefined;
   if (typeof r.enabled !== "boolean") return undefined;
   const title = str(r.title, 80);
@@ -313,6 +322,7 @@ function readServerView(raw: unknown): McpServerView | undefined {
   const target = str(r.target, 4000);
   const status = STATUSES.find((s) => s === r.status);
   const kind = KINDS.find((k) => k === r.kind);
+  const approval = readApproval(r.approval);
   const src = record(r.source);
   const source: McpServerView["source"] | undefined =
     src?.kind === "owner"
@@ -328,6 +338,7 @@ function readServerView(raw: unknown): McpServerView | undefined {
     !status ||
     !kind ||
     !source ||
+    !approval ||
     typeof r.enabled !== "boolean" ||
     !Array.isArray(r.secrets) ||
     !Array.isArray(r.tools)
@@ -348,6 +359,7 @@ function readServerView(raw: unknown): McpServerView | undefined {
     kind,
     target,
     enabled: r.enabled,
+    approval,
     status,
     ...(error ? { error } : {}),
     secrets,
@@ -361,7 +373,8 @@ function readServerView(raw: unknown): McpServerView | undefined {
 /** 界面收到的登记表：逐项查，坏的一项丢掉不报错（docs/rules/05-electron.md §3） */
 export function readMcpView(raw: unknown): McpView | undefined {
   const r = record(raw);
-  if (!r || !Array.isArray(r.servers) || typeof r.mounts !== "number") return undefined;
+  if (!r || !Array.isArray(r.servers) || typeof r.mounts !== "number")
+    return undefined;
   return {
     servers: r.servers.flatMap((s) => {
       const got = readServerView(s);

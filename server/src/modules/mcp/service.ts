@@ -128,6 +128,7 @@ export class McpService {
         kind: desc.kind,
         target: desc.transport ? transportTarget(desc.transport) : "",
         enabled: setting.enabled,
+        approval: setting.approval ?? "ask",
         status,
         ...(rt?.error ? { error: rt.error } : {}),
         secrets: desc.transport
@@ -142,7 +143,8 @@ export class McpService {
             name: e.tool.name,
             ...(e.tool.title ? { title: e.tool.title } : {}),
             description: e.tool.description,
-            enabled: e.enabled,
+            // 只是工具自己的开关；服务关了界面另外变淡
+            enabled: setting.tools[e.tool.name]?.enabled !== false,
             effect: e.effect,
             approval: e.approval,
             exposedAs: e.exposed,

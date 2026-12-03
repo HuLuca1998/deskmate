@@ -107,6 +107,25 @@ test("调用：默认每次问主人；设成直接用才转给下游；关掉�
 
   service.updateServer("owner.files", { enabled: false });
   assert.deepEqual(await service.listFor(mount), []);
+  // 视图里工具的开关只是它自己的：服务关了，peek 仍显示开着
+  const view = service.view().servers.find((s) => s.id === "owner.files");
+  assert.deepEqual(
+    view?.tools.map((t) => [t.name, t.enabled]),
+    [
+      ["search", false],
+      ["peek", true],
+    ],
+  );
+});
+
+test("服务级的调用前：还没连上、没有工具时也记得，视图里看得见", () => {
+  const { service } = setup();
+  service.addOwners([owner]);
+  const before = service.view().servers.find((s) => s.id === "owner.files");
+  assert.equal(before?.approval, "ask");
+  service.updateServer("owner.files", { approval: "auto" });
+  const after = service.view().servers.find((s) => s.id === "owner.files");
+  assert.equal(after?.approval, "auto");
 });
 
 test("只读会话：下游自称只读不算，主人标了只看才给", async () => {

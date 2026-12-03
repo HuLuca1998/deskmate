@@ -75,7 +75,9 @@ test("密钥占位：列出名字；缺一个就不填", () => {
   const t = {
     kind: "stdio" as const,
     command: "x",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: ${secret:…} 占位符本来就是字面量
     args: ["--key=${secret:K1}"],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: 同上
     env: { TOKEN: "${secret:K2}", PLAIN: "v" },
   };
   assert.deepEqual(secretNames(t).sort(), ["K1", "K2"]);
