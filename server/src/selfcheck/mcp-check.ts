@@ -50,7 +50,7 @@ export async function runMcpCheck(
         args: [script],
         env: { ELECTRON_RUN_AS_NODE: "1", NOTES_TOKEN: "selfcheck" },
       },
-      "remote-docs": { type: "http", url: "http://127.0.0.1:9/mcp" },
+      "remote-docs": { type: "http", url: "http://127.0.0.1:59231/mcp" },
     },
   };
   const added = await win.webContents.executeJavaScript(`(async () => {
@@ -81,6 +81,24 @@ export async function runMcpCheck(
     return Boolean(b);
   })()`);
   console.log(`MCP expanded notes row: ${expanded}`);
+  // 量帧：展开、收起 notes 那一行各三次，期间逐帧记间隔（docs/rules/08-motion.md §2，判定看 slow 是否为 0）
+  const frames = await pin.webContents.executeJavaScript(`(async () => {
+    const btn = () => document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
+    const deltas = [];
+    let last, run = true;
+    const loop = (t) => { if (last !== undefined) deltas.push(t - last); last = t; if (run) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    for (let i = 0; i < 6; i++) { btn()?.click(); await new Promise((r) => setTimeout(r, 450)); }
+    run = false;
+    const sorted = [...deltas].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    return { frames: deltas.length, medianMs: +median.toFixed(1), maxMs: +(sorted.at(-1) ?? 0).toFixed(1), slowFrames: deltas.filter((d) => d > median * 1.5).length };
+  })()`);
+  console.log(
+    `FRAMES ${JSON.stringify({ label: "mcp-row-expand", ...frames })}`,
+  );
+  await wait(300);
+
   for (const mode of ["dark", "light"] as const) {
     services.settings.patch({ appearance: { palette: "graphite", mode } });
     await wait(900);
