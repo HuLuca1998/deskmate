@@ -55,7 +55,10 @@
     "mcp": {
       "notFound": "找不到这个 MCP 服务（{{id}}）。",
       "badConfig": "MCP 配置读不出来：{{bad}}。",
-      "secretMissing": "还有密钥没填。"
+      "secretMissing": "还有密钥没填。",
+      "unreachable": "连不上这个地址：对方没在运行，或者网址写错了。",
+      "timeout": "对方太久没回应，已放弃。",
+      "unauthorized": "对方拒绝了：请求头里的密钥可能不对或已过期。"
     }
   },
   "update": {

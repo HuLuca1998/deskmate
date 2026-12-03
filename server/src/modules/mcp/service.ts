@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
-  fillSecrets,
   type McpEntry,
   type McpKind,
   type McpServerView,
@@ -32,17 +31,17 @@ import {
   type ToolSetting,
 } from "../../mcp/store.ts";
 import type { JsonFile } from "../../store/json-file.ts";
+import {
+  forAgent,
+  openTransport,
+  sealTransport,
+  type Vault,
+} from "./secrets.ts";
 
 /**
  * MCP 登记表与网关背后的业务（docs/adr-016-MCP集中管理.md）：插件的工具、插件声明的服务、主人加的服务
  * 汇成一张表；开关、只读会话、免问都在这里判。不认识任何具体的插件或服务（硬规矩 2）。
  */
-
-/** 密钥加解密：Electron 的 safeStorage 异步接口，测试里换成假的 */
-export interface Vault {
-  seal(text: string): Promise<string>;
-  open(sealed: string): Promise<string | undefined>;
-}
 
 /** 下游连接：测试里换成假的 */
 export interface Conn {
@@ -200,7 +199,7 @@ export class McpService {
     const ready = await Promise.all(
       inputs.map(async (input) => ({
         input,
-        ...(await this.extractSecrets(input.transport)),
+        ...(await sealTransport(this.d.vault, input.transport)),
       })),
     );
     for (const { input, transport, sealed } of ready) {
@@ -355,7 +354,7 @@ export class McpService {
       return await conn.callTool(e.tool.name, args);
     } catch (err) {
       return errorResult(
-        `MCP server ${e.desc.name} failed: ${err instanceof Error ? err.message : String(err)}`,
+        `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
       );
     }
   }
@@ -473,15 +472,11 @@ export class McpService {
 
   private async start(desc: Desc, rt: Runtime): Promise<void> {
     const transport = desc.transport as McpTransport;
-    const opened = new Map<string, string | undefined>();
-    for (const name of secretNames(transport)) {
-      const sealed = this.secrets[desc.id]?.[name];
-      opened.set(
-        name,
-        sealed === undefined ? undefined : await this.d.vault.open(sealed),
-      );
-    }
-    const filled = fillSecrets(transport, (name) => opened.get(name));
+    const filled = await openTransport(
+      this.d.vault,
+      transport,
+      this.secrets[desc.id] ?? {},
+    );
     if (!filled) {
       rt.status = "error";
       rt.error = "err.mcp.secretMissing";
@@ -531,34 +526,6 @@ export class McpService {
     rt.status = "idle";
     delete rt.error;
     conn?.close();
-  }
-
-  private async extractSecrets(t: McpTransport): Promise<{
-    transport: McpTransport;
-    sealed: Record<string, string>;
-  }> {
-    const sealed: Record<string, string> = {};
-    const move = async (prefix: string, o: Record<string, string>) => {
-      const out: Record<string, string> = {};
-      for (const [k, v] of Object.entries(o)) {
-        if (v === "" || v.includes("${secret:")) {
-          out[k] = v;
-          continue;
-        }
-        const name = `${prefix}${k.replace(/[^A-Za-z0-9_]/g, "_")}`.slice(
-          0,
-          64,
-        );
-        sealed[name] = await this.d.vault.seal(v);
-        out[k] = `\${secret:${name}}`;
-      }
-      return out;
-    };
-    const transport: McpTransport =
-      t.kind === "stdio"
-        ? { ...t, env: await move("ENV_", t.env) }
-        : { ...t, headers: await move("HDR_", t.headers) };
-    return { transport, sealed };
   }
 
   private save(): void {

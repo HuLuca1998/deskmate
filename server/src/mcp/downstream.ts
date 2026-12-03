@@ -267,9 +267,13 @@ export class Downstream {
       },
       body: JSON.stringify(msg),
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    }).catch((err: unknown) => {
+      throw new Error(describeFetchError(err));
     });
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.session = sid;
+    if (res.status === 401 || res.status === 403)
+      throw new Error("err.mcp.unauthorized");
     if (!res.ok && res.status !== 202)
       throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
     const type = res.headers.get("content-type") ?? "";
@@ -281,6 +285,31 @@ export class Downstream {
         if (record(m)) this.handle(m as Rpc);
     }
   }
+}
+
+const UNREACHABLE = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+/**
+ * fetch 失败时只说「fetch failed」，原因在 cause 里。常见的几种换成词条键（界面按 messages: 翻），
+ * 别的保留原文并带上底层错误码。
+ */
+export function describeFetchError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  if (err.name === "TimeoutError" || err.name === "AbortError")
+    return "err.mcp.timeout";
+  const cause = err.cause as { code?: unknown; message?: unknown } | undefined;
+  const code = typeof cause?.code === "string" ? cause.code : undefined;
+  if (code && UNREACHABLE.has(code)) return "err.mcp.unreachable";
+  const detail =
+    code ?? (typeof cause?.message === "string" ? cause.message : "");
+  return detail ? `${err.message}: ${detail}` : err.message;
 }
 
 /** 一段 SSE 里每条消息的 data */

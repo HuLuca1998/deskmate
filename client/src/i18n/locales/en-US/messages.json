@@ -55,7 +55,10 @@
     "mcp": {
       "notFound": "No MCP server with this id ({{id}}).",
       "badConfig": "Could not read the MCP config: {{bad}}.",
-      "secretMissing": "A secret is not filled in yet."
+      "secretMissing": "A secret is not filled in yet.",
+      "unreachable": "Can't reach this address: the server isn't running, or the URL is wrong.",
+      "timeout": "The server took too long to answer.",
+      "unauthorized": "The server refused the request: the key in the headers may be wrong or expired."
     }
   },
   "update": {
