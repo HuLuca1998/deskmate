@@ -34,6 +34,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hoverOpenedAt = useRef(0);
 
   const groupedActive = props.groupedPlugins.some((p) => props.activePanel === p.id);
   const groupedOpen = props.groupedPlugins.some((p) => props.openPanels.has(p.id));
@@ -50,11 +51,15 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
     });
   }, [props.allPlugins.length]);
 
-  const show = useCallback(() => {
-    clearTimeout(closeTimer.current);
-    syncPosition();
-    setOpen(true);
-  }, [syncPosition]);
+  const show = useCallback(
+    (byHover = false) => {
+      clearTimeout(closeTimer.current);
+      syncPosition();
+      if (byHover && !open) hoverOpenedAt.current = Date.now();
+      setOpen(true);
+    },
+    [open, syncPosition],
+  );
 
   const scheduleClose = useCallback(() => {
     clearTimeout(closeTimer.current);
@@ -91,9 +96,13 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-current={groupedActive ? "page" : undefined}
-        onMouseEnter={show}
+        onMouseEnter={() => show(true)}
         onMouseLeave={scheduleClose}
-        onClick={() => (open ? setOpen(false) : show())}
+        onClick={() => {
+          // 刚移上去触发悬停展开时再顺手点一下，应当保持展开而不是立刻关掉
+          if (open && Date.now() - hoverOpenedAt.current > 350) setOpen(false);
+          else show(false);
+        }}
         className={cn(
           "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
           groupedOpen && "text-sidebar-foreground",
@@ -173,7 +182,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                             "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[opacity,color,background-color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]",
                             isPinned
                               ? "text-primary opacity-100"
-                              : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                              : "opacity-40 group-hover:opacity-100 focus-visible:opacity-100",
                           )}
                         >
                           {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}

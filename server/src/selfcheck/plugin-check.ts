@@ -44,6 +44,10 @@ export async function runPluginCheck(
       name: string;
       contributes?: {
         widgets?: { id: string; sizes: [number, number][]; page?: string }[];
+        desktop?: {
+          id: string;
+          expanded?: { width: number; height: number };
+        }[];
       };
     };
   };
@@ -59,8 +63,32 @@ export async function runPluginCheck(
   const size = { w, h };
   const key = `${widget.id}-check`;
 
-  // 摆到首页右下角的空处
+  // 摆到首页右下角的空处；若插件有多个组件，也摆一个 4×2 大卡片和一个 2×2 卡片一起看
   const home = services.placements.get("home") ?? [];
+  const extraPlacements = [];
+  if (widget.sizes.some(([sw, sh]) => sw === 4 && sh === 2)) {
+    extraPlacements.push({
+      key: `${widget.id}-big`,
+      widget: `${id}.${widget.id}`,
+      x: 1,
+      y: 9,
+      w: 4,
+      h: 2,
+    });
+  }
+  const secondWidget = widgets[1];
+  if (secondWidget) {
+    const [sw, sh] = secondWidget.sizes.find(([a, b]) => a === 2 && b === 2) ??
+      secondWidget.sizes[0] ?? [2, 2];
+    extraPlacements.push({
+      key: `${secondWidget.id}-extra`,
+      widget: `${id}.${secondWidget.id}`,
+      x: 6,
+      y: 9,
+      w: sw,
+      h: sh,
+    });
+  }
   services.placements.save("home", [
     ...home,
     {
@@ -70,6 +98,7 @@ export async function runPluginCheck(
       y: 13 - size.h,
       ...size,
     },
+    ...extraPlacements,
   ]);
   services.ui.setEditing(true);
   await wait(2500);
@@ -155,9 +184,25 @@ export async function runPluginCheck(
   );
   console.log(`PLUGIN after enable: ${back} (expect live-tile)`);
 
-  // 插件页面收没收到主题（plugin-frame.tsx 收到 deskmate:ready 再发）：点菜单里的插件项打开它的页面，
-  // 到插件页面里读 sdk 写上的深浅和颜色变量
-  const item: { x: number; y: number } | null =
+  // 插件页面收没收到主题（plugin-frame.tsx 收到 deskmate:ready 再发）：
+  // 先看侧边栏直接项，没有就点聚合入口「插件」打开右侧浮层再点（product.md 第 82 条）
+  const clickAt = async (pt: { x: number; y: number }) => {
+    client.webContents.sendInputEvent({
+      type: "mouseDown",
+      x: pt.x,
+      y: pt.y,
+      button: "left",
+      clickCount: 1,
+    });
+    client.webContents.sendInputEvent({
+      type: "mouseUp",
+      x: pt.x,
+      y: pt.y,
+      button: "left",
+      clickCount: 1,
+    });
+  };
+  let item: { x: number; y: number } | null =
     await client.webContents.executeJavaScript(`(() => {
     const el = [...document.querySelectorAll('[data-menu-pane] button, [data-menu-pane] a')].find((b) => b.textContent.trim() === ${JSON.stringify(staged.manifest.name)});
     if (!el) return null;
@@ -165,24 +210,31 @@ export async function runPluginCheck(
     return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
   })()`);
   if (!item) {
+    const trigger: { x: number; y: number } | null =
+      await client.webContents.executeJavaScript(`(() => {
+      const el = document.querySelector('[data-menu-pane] button[aria-haspopup="menu"]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    })()`);
+    if (trigger) {
+      await clickAt(trigger);
+      await wait(400);
+      await shot(client, "plugin-menu-popover");
+      item = await client.webContents.executeJavaScript(`(() => {
+        const el = [...document.querySelectorAll('[role="menu"] button')].find((b) => b.textContent.trim().includes(${JSON.stringify(staged.manifest.name)}));
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      })()`);
+    }
+  }
+  if (!item) {
     console.log("PLUGIN no menu item for the plugin page");
     return;
   }
-  client.webContents.sendInputEvent({
-    type: "mouseDown",
-    x: item.x,
-    y: item.y,
-    button: "left",
-    clickCount: 1,
-  });
-  client.webContents.sendInputEvent({
-    type: "mouseUp",
-    x: item.x,
-    y: item.y,
-    button: "left",
-    clickCount: 1,
-  });
-  await wait(3000);
+  await clickAt(item);
+  await wait(3200);
   const frame = client.webContents.mainFrame.framesInSubtree.find((f) =>
     f.url.startsWith(`deskmate-plugin://${id}`),
   );
@@ -192,7 +244,88 @@ export async function runPluginCheck(
       )
     : "no frame";
   console.log(`PLUGIN page theme: ${got} (expect "dark #…")`);
-  await shot(client, "plugin-page");
+  await shot(client, "plugin-page-dark");
+
+  // 浅色主题 + 窄宽尺寸也截一张
+  if (services.settings) {
+    services.settings.patch({
+      appearance: { palette: "graphite", mode: "light" },
+    });
+    await wait(900);
+    await shot(client, "plugin-page-light");
+    services.settings.patch({
+      appearance: { palette: "graphite", mode: "dark" },
+    });
+    await wait(700);
+    client.setSize(820, 720);
+    await wait(700);
+    await shot(client, "plugin-page-narrow");
+    client.setSize(1240, 800);
+    await wait(600);
+  }
+
+  // 若插件贡献了桌面卡片，把紧凑版和展开版一深一浅各截一张
+  const card = staged.manifest.contributes?.desktop?.[0];
+  if (card) {
+    const callApi = (route: string, body: Record<string, unknown>) =>
+      client.webContents.executeJavaScript(`(async () => {
+        const e = await window.deskmate.getEndpoint();
+        await fetch(e.base + ${JSON.stringify(route)}, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + e.token, "Content-Type": "application/json" },
+          body: ${JSON.stringify(JSON.stringify(body))},
+        });
+      })()`);
+    await callApi("/api/v1/plugins/openDesktopCard", { id, card: card.id });
+    await wait(2400);
+    const cardWin = () =>
+      BrowserWindow.getAllWindows().find(
+        (bw) =>
+          !bw.isDestroyed() &&
+          bw !== client &&
+          bw.webContents.getURL().includes("view=desktop"),
+      );
+    const cw = cardWin();
+    if (cw) {
+      await shot(cw, "plugin-desktop-dark");
+      if (services.settings) {
+        services.settings.patch({
+          appearance: { palette: "graphite", mode: "light" },
+        });
+        await wait(800);
+        await shot(cw, "plugin-desktop-light");
+        services.settings.patch({
+          appearance: { palette: "graphite", mode: "dark" },
+        });
+        await wait(700);
+      }
+      if (card.expanded) {
+        await callApi("/api/v1/plugins/resizeDesktopCard", {
+          id,
+          card: card.id,
+          expanded: true,
+        });
+        await wait(1600);
+        const ew = cardWin();
+        if (ew) {
+          await shot(ew, "plugin-desktop-expanded-dark");
+          if (services.settings) {
+            services.settings.patch({
+              appearance: { palette: "graphite", mode: "light" },
+            });
+            await wait(800);
+            await shot(ew, "plugin-desktop-expanded-light");
+            services.settings.patch({
+              appearance: { palette: "graphite", mode: "dark" },
+            });
+            await wait(600);
+          }
+        }
+      }
+    }
+    await callApi("/api/v1/plugins/closeDesktopCard", { id, card: card.id });
+    await wait(400);
+  }
 
   // 插件页面开着时菜单换档（审查：iframe 每帧跟着改宽会掉 4～7 帧；现在换档时钉住宽度），三档轮两圈，看 FRAMES
   if (services.settings) {
