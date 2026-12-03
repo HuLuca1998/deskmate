@@ -109,25 +109,10 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     const label = typeof b.label === "string" ? b.label.slice(0, 80) : "";
     const readonly = bool(b.readonly, "readonly") ?? false;
     const mount = service.createMount(label, readonly);
-    const bridge = endpoints.bridge();
     return {
       token: mount.token,
       readonly,
-      http: {
-        type: "http",
-        name: "deskmate",
-        url: `${endpoints.base()}${mount.token}`,
-        headers: [],
-      },
-      stdio: {
-        name: "deskmate",
-        command: bridge.command,
-        args: bridge.args,
-        env: Object.entries({
-          ...bridge.env,
-          DESKMATE_MCP_TOKEN: mount.token,
-        }).map(([name, value]) => ({ name, value })),
-      },
+      ...mountServers(endpoints, mount.token),
     };
   }) satisfies Handler,
   deleteMount: (({ body: raw }) => {
@@ -137,6 +122,27 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     return service.deleteMount(token);
   }) satisfies Handler,
 });
+
+/** 一个挂载在 ACP 会话里的两种写法：http 直连网关，stdio 经 deskmate 命令行桥过去 */
+export function mountServers(endpoints: MountEndpoints, token: string) {
+  const bridge = endpoints.bridge();
+  return {
+    http: {
+      type: "http",
+      name: "deskmate",
+      url: `${endpoints.base()}${token}`,
+      headers: [],
+    },
+    stdio: {
+      name: "deskmate",
+      command: bridge.command,
+      args: bridge.args,
+      env: Object.entries({ ...bridge.env, DESKMATE_MCP_TOKEN: token }).map(
+        ([name, value]) => ({ name, value }),
+      ),
+    },
+  };
+}
 
 function optionalField<K extends string, V>(
   key: K,

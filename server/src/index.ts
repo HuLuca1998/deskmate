@@ -8,6 +8,7 @@ import {
   screen,
   shell,
 } from "electron";
+import { type Chat, createChat } from "./chat/electron.ts";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
 import { islandLayout } from "./contract/island.ts";
@@ -16,15 +17,14 @@ import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
 import { createApiServer, listenPlan, newToken } from "./http/server.ts";
 import { createMcp } from "./mcp/electron.ts";
-import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
+import { startNowPlaying } from "./media/start.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
-import { DiscordIpc } from "./modules/discord/ipc.ts";
-import { DiscordService } from "./modules/discord/service.ts";
+import type { DiscordService } from "./modules/discord/service.ts";
 import { DockService } from "./modules/dock/service.ts";
 import { DragService } from "./modules/drag/service.ts";
 import { IslandService } from "./modules/island/service.ts";
-import { MediaService } from "./modules/media/service.ts";
+import type { MediaService } from "./modules/media/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
 import { macPermissions } from "./modules/permissions/system.ts";
 import { PetService } from "./modules/pet/service.ts";
@@ -117,6 +117,7 @@ let discord: DiscordService | undefined;
 let pet: PetService | undefined;
 let systemMonitor: SystemMonitorService | undefined;
 let mcp: ReturnType<typeof createMcp> | undefined;
+let chat: Chat | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -153,6 +154,7 @@ function shutdown(): void {
   plugins?.stopAll();
   pet?.stop();
   systemMonitor?.stop();
+  chat?.shutdown();
   mcp?.service.stopAll();
   discord?.stop();
   media?.stop();
@@ -363,28 +365,13 @@ async function start(): Promise<void> {
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
   const permissions = new PermissionService(events, macPermissions);
   app.on("browser-window-focus", () => permissions.refresh());
-  // 正在播放（adr-011）：找不到 media-control 时不可用，app 照常能用；自查不起，免得读到主人在放的歌
-  const mediaBin = shotsDir
-    ? undefined
-    : findMediaControl(process.env, process.resourcesPath);
-  if (!shotsDir && !mediaBin) {
-    console.warn(
-      "media-control not found: now-playing unavailable (install via brew install media-control)",
-    );
-  }
-  media = new MediaService(
+  // 正在播放与 Discord「正在收听」（adr-011、adr-012）
+  ({ media, discord } = startNowPlaying({
+    selfCheck: Boolean(shotsDir),
+    allowDiscord: mode.allowDiscord,
     events,
-    mediaBin ? mediaControlTool(mediaBin) : undefined,
-  );
-  media.start();
-  // Discord「正在收听」（adr-012）：自查与默认开发态不连本机 Discord，免得顶掉正式版的线上状态
-  discord = new DiscordService({
-    file: discordFile,
-    events,
-    media,
-    ipc: mode.allowDiscord ? new DiscordIpc() : undefined,
-  });
-  discord.start();
+    discordFile,
+  }));
   // 灵动岛宠物联动（adr-013）：按插件开关闸门 + 多插件优先级仲裁
   pet = new PetService({
     file: petLinkagesFile,
@@ -416,6 +403,8 @@ async function start(): Promise<void> {
     version: app.getVersion(),
     log: (line) => console.error(line),
   });
+  // 对话与项目（adr-017）：经 ACP 和 agent 对话，每个对话挂一个 MCP 网关
+  chat = createChat({ home, events, mcp, version: app.getVersion() });
   handlePluginProtocol(
     plugins,
     pluginState,
@@ -452,6 +441,7 @@ async function start(): Promise<void> {
     systemMonitor,
     mcp: mcp.service,
     mcpEndpoints: mcp.endpoints,
+    chat,
   });
 
   // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌

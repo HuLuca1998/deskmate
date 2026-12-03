@@ -59,6 +59,17 @@
       "unreachable": "连不上这个地址：对方没在运行，或者网址写错了。",
       "timeout": "对方太久没回应，已放弃。",
       "unauthorized": "对方拒绝了：请求头里的密钥可能不对或已过期。"
+    },
+    "chat": {
+      "badPath": "这个路径不是本机上的文件夹：{{path}}。",
+      "projectNotFound": "找不到这个项目。",
+      "sessionNotFound": "找不到这个对话。",
+      "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
+      "busy": "这一轮还在跑，等它结束或先停下。",
+      "agentMissing": "没找到 {{command}} 命令，先装好再来。",
+      "agentFailed": "agent 没能启动或回应：{{detail}}",
+      "agentExited": "agent 进程退出了，下一句话会重新连上。",
+      "contextLost": "agent 接不上之前的会话，开了个新的：之前说过的它不记得了。"
     }
   },
   "update": {

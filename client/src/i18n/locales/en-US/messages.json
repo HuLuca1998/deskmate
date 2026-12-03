@@ -59,6 +59,17 @@
       "unreachable": "Can't reach this address: the server isn't running, or the URL is wrong.",
       "timeout": "The server took too long to answer.",
       "unauthorized": "The server refused the request: the key in the headers may be wrong or expired."
+    },
+    "chat": {
+      "badPath": "This path is not a folder on this computer: {{path}}.",
+      "projectNotFound": "This project no longer exists.",
+      "sessionNotFound": "This conversation no longer exists.",
+      "askNotFound": "This request is no longer waiting (answered, expired, or the turn was stopped).",
+      "busy": "A turn is still running. Wait for it or stop it first.",
+      "agentMissing": "Command {{command}} was not found. Install it first.",
+      "agentFailed": "The agent failed to start or respond: {{detail}}",
+      "agentExited": "The agent process exited. Your next message will reconnect.",
+      "contextLost": "The agent could not resume the previous session and started a new one; it no longer remembers the earlier context."
     }
   },
   "update": {

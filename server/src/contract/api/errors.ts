@@ -192,6 +192,41 @@ export const ERRORS = {
     "err.mcp.badConfig",
     "The MCP server config is wrong; params.bad lists the server names that could not be read.",
   ),
+  chatBadPath: def(
+    40004,
+    "err.chat.badPath",
+    "The project path is not an existing folder on this computer (params.path).",
+  ),
+  chatProjectNotFound: def(
+    40404,
+    "err.chat.projectNotFound",
+    "No project has this id (params.id); list them with GET /api/v1/projects/listProjects.",
+  ),
+  chatSessionNotFound: def(
+    40405,
+    "err.chat.sessionNotFound",
+    "No conversation has this id (params.id); list them with GET /api/v1/sessions/listSessions.",
+  ),
+  chatAskNotFound: def(
+    40406,
+    "err.chat.askNotFound",
+    "This request is no longer waiting for an answer (answered, expired or cancelled).",
+  ),
+  chatBusy: def(
+    40904,
+    "err.chat.busy",
+    "A turn is still running in this conversation; wait for it or cancel it first.",
+  ),
+  chatAgentMissing: def(
+    42202,
+    "err.chat.agentMissing",
+    "The agent command (params.command) was not found in the login shell; install it first.",
+  ),
+  chatAgentFailed: def(
+    50210,
+    "err.chat.agentFailed",
+    "The agent failed to start or answer (params.detail).",
+  ),
 } as const satisfies Record<string, ErrorDef>;
 
 export type ErrorName = keyof typeof ERRORS;

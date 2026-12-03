@@ -1,0 +1,36 @@
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { Handler } from "../../http/router.ts";
+import type { ProjectService } from "./service.ts";
+
+/** 项目（adr-017 §1）：路径要是字符串，存不存在由 service 查 */
+const body = (raw: unknown): Record<string, unknown> =>
+  typeof raw === "object" && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+
+export function idOf(raw: unknown): string {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 64)
+    throw new ApiError(ERRORS.invalid, { field: "id" });
+  return raw;
+}
+
+export const projectsApi = (service: ProjectService) => ({
+  listProjects: (() => service.list()) satisfies Handler,
+  /** 不带 path 就弹系统的选文件夹框；主人取消了 project 为 null */
+  addProject: (async ({ body: raw }) => {
+    const p = body(raw).path;
+    if (
+      p !== undefined &&
+      (typeof p !== "string" || p.length === 0 || p.length > 4096)
+    )
+      throw new ApiError(ERRORS.invalid, { field: "path" });
+    const project = await service.add(p);
+    return { project: project ?? null, projects: service.list() };
+  }) satisfies Handler,
+  deleteProject: (({ body: raw }) =>
+    service.delete(idOf(body(raw).id))) satisfies Handler,
+  openProject: (({ body: raw }) => {
+    service.open(idOf(body(raw).id));
+    return {};
+  }) satisfies Handler,
+});
