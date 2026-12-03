@@ -19,6 +19,8 @@ export interface MenubarActions {
   openClient: () => void;
   toggleIsland: () => void;
   islandEnabled: boolean;
+  /** 开发态未显式带 --island 时置灰，避免误盖住正式版灵动岛 */
+  islandToggleAllowed?: boolean;
   openSettings: () => void;
   tooltip?: string;
 }
@@ -48,7 +50,9 @@ export function installMenubar(
       {
         label: labels.showIsland,
         type: "checkbox",
-        checked: actions.islandEnabled,
+        checked:
+          actions.islandToggleAllowed === false ? false : actions.islandEnabled,
+        enabled: actions.islandToggleAllowed !== false,
         click: actions.toggleIsland,
       },
       { type: "separator" },

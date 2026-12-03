@@ -10,6 +10,10 @@ export interface Runtime {
   token: string;
   pid: number;
   version: string;
+  /** 运行形态（packaged 正式版 / dev 开发态） */
+  mode?: "packaged" | "dev";
+  /** 当前实例使用的专属数据目录 */
+  homeDir?: string;
 }
 
 export const RUNTIME_FILE = "runtime.json";

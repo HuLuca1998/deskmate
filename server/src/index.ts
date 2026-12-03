@@ -14,7 +14,7 @@ import { islandLayout } from "./contract/island.ts";
 import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
-import { createApiServer, listen, newToken } from "./http/server.ts";
+import { createApiServer, listenPlan, newToken } from "./http/server.ts";
 import { findMediaControl, mediaControlTool } from "./media/media-control.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
@@ -50,9 +50,10 @@ import {
 import { systemGit } from "./plugins/git.ts";
 import { closePluginStreams } from "./plugins/plugin-api.ts";
 import { runShots } from "./selfcheck/shots.ts";
-import { createDeskmateHome, resolveDeskmateHome } from "./store/home.ts";
+import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
+import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
 import { MacSystemCollector } from "./system-monitor/collector.ts";
 import {
   applyColorMode,
@@ -87,18 +88,17 @@ import { createSystemShell } from "./windows/system-shell.ts";
 // 插件的协议要在 app ready 之前登记（adr-009 补记）
 registerPluginScheme();
 
-function argValue(name: string): string | undefined {
-  const prefix = `--${name}=`;
-  return process.argv.find((a) => a.startsWith(prefix))?.slice(prefix.length);
-}
-
-const shotsDir = argValue("shots");
-if (shotsDir) {
-  // 自查用自己的用户数据目录：不碰主人的存盘，也不和主人开着的那个抢单实例锁
-  app.setPath(
-    "userData",
-    path.join(os.tmpdir(), `deskmate-shots-${process.pid}`),
-  );
+const build = readBuildInfo(app.getAppPath(), process.env);
+const mode = resolveRuntimeMode({
+  argv: process.argv,
+  env: process.env,
+  packaged: build.packaged,
+});
+const shotsDir = mode.shotsDir;
+if (mode.userDataDir) {
+  // 开发态（~/.deskmate-dev/electron-user-data）与自查态都用独立 userData：
+  // 独立单实例锁、独立 Chromium 缓存，绝不和已安装的正式版 App 冲突（product.md 第 87 条）
+  app.setPath("userData", mode.userDataDir);
 }
 
 let client: BrowserWindow | undefined;
@@ -122,10 +122,9 @@ let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
 let stopSystemShell: (() => void) | undefined;
 let quitting = false;
-// 专属数据目录（docs/adr-014）：默认 ~/.deskmate/，与 Chromium userData 缓存彻底分离；自查模式不读写主人目录
-const resolvedHomeDir = resolveDeskmateHome(process.env);
-const home = shotsDir ? undefined : createDeskmateHome(resolvedHomeDir);
-if (home) {
+// 专属数据目录（docs/adr-014、product.md 第 87 条）：正式版 ~/.deskmate/，开发态自动 ~/.deskmate-dev/，自查不落盘
+const home = mode.homeDir ? createDeskmateHome(mode.homeDir) : undefined;
+if (home && mode.migrateLegacy) {
   migrateLegacyUserData(app.getPath("userData"), home);
 }
 const settingsFile = new JsonFile(home?.configDir, "settings.json");
@@ -193,15 +192,15 @@ async function start(): Promise<void> {
     syncGeneral();
     pet?.syncGlobalEnabled();
   });
-  const build = readBuildInfo(app.getAppPath(), process.env);
-  let islandVisible = () => settings.get().island.enabled;
+  let islandVisible = () => mode.allowIsland && settings.get().island.enabled;
   const startHidden = !shotsDir && settings.get().general.startHidden;
   let clientOpen = !startHidden;
   const ui = new UiService(events);
   const sysShell = createSystemShell({
     packaged: build.packaged,
     selfCheck: Boolean(shotsDir),
-    tooltip: "Deskmate",
+    tooltip: mode.menubarTooltip,
+    islandAllowed: mode.allowIsland,
     getSettings: () => settings.get(),
     toggleIsland: () =>
       settings.patch({ island: { enabled: !settings.get().island.enabled } }),
@@ -247,7 +246,7 @@ async function start(): Promise<void> {
   const pins = new PinService(events, pinned);
   const islandSetup = createIslandWindow(
     islandLayout(primaryScreen(), settings.get().island).window,
-    settings.get().island.enabled,
+    mode.allowIsland && settings.get().island.enabled,
   );
   islandWin = islandSetup.win;
   islandWin.on("closed", () => {
@@ -258,6 +257,7 @@ async function start(): Promise<void> {
   const island = new IslandService(events, {
     screen: primaryScreen,
     settings: () => settings.get().island,
+    visible: () => mode.allowIsland && settings.get().island.enabled,
     window: islandSetup.control,
     openClient: () => motion?.open(),
     toggleClient: () => motion?.toggle(),
@@ -327,7 +327,7 @@ async function start(): Promise<void> {
   );
   const storage = new StorageService({
     home,
-    displayHomeDir: resolvedHomeDir,
+    displayHomeDir: mode.homeDir ?? path.join(os.homedir(), ".deskmate"),
     pluginState,
     events,
     openDir: (dir) => shell.openPath(dir),
@@ -374,12 +374,12 @@ async function start(): Promise<void> {
     mediaBin ? mediaControlTool(mediaBin) : undefined,
   );
   media.start();
-  // Discord「正在收听」（adr-012）：自查不连本机 Discord，免得改主人的线上状态
+  // Discord「正在收听」（adr-012）：自查与默认开发态不连本机 Discord，免得顶掉正式版的线上状态
   discord = new DiscordService({
     file: discordFile,
     events,
     media,
-    ipc: shotsDir ? undefined : new DiscordIpc(),
+    ipc: mode.allowDiscord ? new DiscordIpc() : undefined,
   });
   discord.start();
   // 灵动岛宠物联动（adr-013）：按插件开关闸门 + 多插件优先级仲裁
@@ -447,7 +447,7 @@ async function start(): Promise<void> {
     events,
     log: (line) => console.error(line),
   });
-  const port = await listen(server);
+  const port = await listenPlan(server, mode.portPlan);
   stopServer = () => server.close();
   const endpoint: Endpoint = { base: `http://127.0.0.1:${port}`, token };
   if (home)
@@ -456,7 +456,14 @@ async function start(): Promise<void> {
       token,
       pid: process.pid,
       version: app.getVersion(),
+      mode: mode.kind === "dev" ? "dev" : "packaged",
+      homeDir: home.root,
     });
+  if (mode.kind === "dev") {
+    console.log(
+      `DESKMATE_DEV_READY port=${port} home=${home?.root ?? "none"} island=${mode.allowIsland}`,
+    );
+  }
   const channel: Channel = "app:endpoint";
   ipcMain.handle(channel, () => endpoint);
 
@@ -470,7 +477,7 @@ async function start(): Promise<void> {
   applyColorMode(settings.get());
   // 系统外观变了（跟随系统时）：窗口底色跟着换
   nativeTheme.on("updated", syncBackgrounds);
-  client = createClientWindow(settings.get());
+  client = createClientWindow(settings.get(), mode.windowTitle);
   // 关掉客户端是收回灵动岛：窗口藏起来，app 还开着；退出走 ⌘Q（before-quit）
   client.on("close", (event) => {
     if (quitting) return;
@@ -512,7 +519,7 @@ async function start(): Promise<void> {
         permissions,
         plugins,
         streams: () => events.streams,
-        only: argValue("only"),
+        only: argValue(process.argv, "only"),
       },
       path.resolve(shotsDir),
     );
@@ -522,7 +529,7 @@ async function start(): Promise<void> {
   if (!startHidden) client.once("ready-to-show", () => client?.show());
 }
 
-if (!shotsDir && !app.requestSingleInstanceLock()) {
+if (!mode.skipSingleInstanceLock && !app.requestSingleInstanceLock()) {
   // 已经开着一个了：把那个叫到前面来，这个直接退
   app.exit(0);
 } else {

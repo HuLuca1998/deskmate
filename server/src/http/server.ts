@@ -10,6 +10,7 @@ import {
 } from "../contract/api/errors.ts";
 import { formatSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
+import type { PortPlan } from "../store/runtime-mode.ts";
 import { attachEventSocket } from "./event-socket.ts";
 import type { EventHub } from "./events-hub.ts";
 import type { Router } from "./router.ts";
@@ -195,12 +196,36 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
   return server;
 }
 
-/** 在 127.0.0.1 的随机端口上开起来，回端口号 */
+/** 在 127.0.0.1 的指定或随机端口上开起来，回实际端口号 */
 export function listen(server: http.Server, port = 0): Promise<number> {
   return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () =>
-      resolve((server.address() as AddressInfo).port),
-    );
+    const onError = (err: Error) => reject(err);
+    server.once("error", onError);
+    server.listen(port, "127.0.0.1", () => {
+      server.off("error", onError);
+      resolve((server.address() as AddressInfo).port);
+    });
   });
+}
+
+/**
+ * 按端口策略启动监听（product.md 第 87 条）：
+ *   - exact：严格绑定指定端口（0 为系统随机端口），被占则直接报错
+ *   - range：按端口段依次尝试，遇到 EADDRINUSE 自动顺延，整段被占则退回随机端口 0
+ */
+export async function listenPlan(
+  server: http.Server,
+  plan: PortPlan,
+): Promise<number> {
+  if (plan.kind === "exact") return listen(server, plan.port);
+  for (let port = plan.start; port <= plan.end; port++) {
+    try {
+      return await listen(server, port);
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      if (code === "EADDRINUSE") continue;
+      throw err;
+    }
+  }
+  return listen(server, 0);
 }

@@ -19,11 +19,13 @@ interface Runtime {
   token: string;
 }
 
-/** runtime.json 在哪：优先 DESKMATE_RUNTIME，其次专属目录 ~/.deskmate/runtime.json，最后兼容旧版 userData */
+/** runtime.json 在哪：优先 DESKMATE_RUNTIME，其次 DESKMATE_HOME（或 ~/.deskmate）；未显式指定 DESKMATE_HOME 时兼容旧版 userData */
 function runtimePath(): string {
   if (process.env.DESKMATE_RUNTIME) return process.env.DESKMATE_RUNTIME;
   const primary = path.join(resolveDeskmateHome(process.env), "runtime.json");
-  if (fs.existsSync(primary)) return primary;
+  if (process.env.DESKMATE_HOME?.trim() || fs.existsSync(primary)) {
+    return primary;
+  }
   const legacy = path.join(
     os.homedir(),
     "Library/Application Support/Deskmate/runtime.json",

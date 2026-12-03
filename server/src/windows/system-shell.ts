@@ -13,6 +13,7 @@ export interface SystemShellDeps {
   packaged: boolean;
   selfCheck: boolean;
   tooltip: string;
+  islandAllowed: boolean;
   getSettings(): Settings;
   toggleIsland(): void;
   isIslandVisible(): boolean;
@@ -77,6 +78,7 @@ export function createSystemShell(deps: SystemShellDeps) {
           openClient: deps.openClient,
           toggleIsland: deps.toggleIsland,
           islandEnabled: cur.island.enabled,
+          islandToggleAllowed: deps.islandAllowed,
           openSettings: deps.openSettings,
           tooltip: deps.tooltip,
         });

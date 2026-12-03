@@ -1,7 +1,7 @@
 # Deskmate 唯一的命令入口（adr-007）。make help 列出全部。
 # server/ 和 client/ 各有自己的 package.json 和依赖；这里只是把两边串起来。
 
-.PHONY: help install check lint format typecheck test verify icons build start app cli
+.PHONY: help install check lint format typecheck test verify icons build start dev-stop dev-cli dev-clone-home app cli
 
 help: ## 列出全部命令
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -42,10 +42,25 @@ build: icons ## 编译：界面到 build/client，主进程和 preload 到 build
 	npm --prefix client run build
 	npm --prefix server run build
 
-start: build ## 编好并打开客户端；传参数用 ARGS，比如 make start ARGS=--shots=tmp/shots
+start: build ## 编好并打开隔离开发客户端（~/.deskmate-dev、47900+ 端口、默认不开灵动岛；加 ARGS=--island 测岛、ARGS=--shots=tmp/shots 自查）
 	npm --prefix server run start -- $(ARGS)
 
-cli: ## 命令行调本机正在跑的 app，比如 make cli ARGS="settings get"（要先 make build）
+dev-stop: ## 精准停掉隔离开发实例（只认 ~/.deskmate-dev/runtime.json 的 PID，绝不碰正式版 App）
+	node scripts/dev-stop.mjs
+
+dev-cli: ## 命令行调本机隔离开发实例，比如 make dev-cli ARGS="status"
+	@DESKMATE_HOME="$${DESKMATE_HOME:-$$HOME/.deskmate-dev}" scripts/deskmate $(ARGS)
+
+dev-clone-home: ## 只读拷贝正式版 ~/.deskmate 的配置与插件到 ~/.deskmate-dev 作为开发基线
+	@mkdir -p "$$HOME/.deskmate-dev"
+	@for sub in config plugins; do \
+		if [ -d "$$HOME/.deskmate/$$sub" ]; then \
+			rsync -a --delete "$$HOME/.deskmate/$$sub/" "$$HOME/.deskmate-dev/$$sub/"; \
+		fi; \
+	done
+	@echo "已将 ~/.deskmate/{config,plugins} 克隆到 ~/.deskmate-dev（不影响正式版）"
+
+cli: ## 命令行调本机正在跑的正式版 app，比如 make cli ARGS="settings get"（要先 make build）
 	@scripts/deskmate $(ARGS)
 
 app: ## 打包成 build/app/Deskmate.app（只在 macOS 上）

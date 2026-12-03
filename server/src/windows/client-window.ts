@@ -19,7 +19,10 @@ export function windowBackground(settings: Settings): string {
   return resolveTheme(settings.appearance.palette, scheme, settings.custom).bg;
 }
 
-export function createClientWindow(settings: Settings): BrowserWindow {
+export function createClientWindow(
+  settings: Settings,
+  title = "Deskmate",
+): BrowserWindow {
   const area = screen.getPrimaryDisplay().workArea;
   const width = Math.min(1240, Math.round(area.width * 0.82));
   const height = Math.min(800, Math.round(area.height * 0.86));
@@ -32,7 +35,7 @@ export function createClientWindow(settings: Settings): BrowserWindow {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
-    title: "Deskmate",
+    title,
     titleBarStyle: "hidden",
     trafficLightPosition: TRAFFIC_LIGHTS,
     backgroundColor: windowBackground(settings),
