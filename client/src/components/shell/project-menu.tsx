@@ -1,45 +1,24 @@
 import type { DockviewApi } from "dockview-react";
-import {
-  AlertCircle,
-  Copy,
-  Folder,
-  FolderKanban,
-  FolderOpen,
-  FolderPlus,
-  LoaderCircle,
-  MoreHorizontal,
-  MoreVertical,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { Copy, Folder, FolderKanban, FolderOpen, FolderPlus, MoreVertical, Plus, Trash2 } from "lucide-react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { chatPanelId, relativeTime } from "../../panels/chat/chat-panels.ts";
+import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { openPanel } from "./menu-panel.tsx";
-import { badgeOf, byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
+import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
+import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 
 /**
  * 侧栏「项目」区块（adr-017，product.md 第 90 条），在固定面板和插件分组之间。完整档直接列出项目和缩进的对话；
  * 仅图标档收成一个按钮，点开在旁边浮出同一张清单。对话行前的标记看对话状态（有卡片在等、在跑、出错）。
  */
 
-const ICON_BTN =
-  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
 const POPOVER_H = 420;
 
 type Dialog =
@@ -263,10 +242,20 @@ function ProjectRow(p: RowProps) {
             name: p.project.name,
           })}
           onClick={p.onToggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-14 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{p.project.name}</span>
+          {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              menus > 0
+                ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
+                : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]",
+            )}
+          >
+            {p.project.name}
+          </span>
         </button>
         <div
           className={cn(
@@ -358,131 +347,6 @@ function ProjectRow(p: RowProps) {
         </div>
       )}
     </div>
-  );
-}
-
-const BADGES = {
-  waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
-  running: (
-    <LoaderCircle
-      aria-hidden
-      className="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-    />
-  ),
-  error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
-};
-
-/** 一个对话：状态标记、标题、相对时间；悬停或右键露出操作菜单 */
-function SessionRow(p: {
-  session: SessionMeta;
-  now: number;
-  open: boolean;
-  active: boolean;
-  onOpen(): void;
-  onRename(): void;
-  onDelete(): void;
-}) {
-  const { t } = useT();
-  const [menu, setMenu] = useState(false);
-  const title = p.session.title.trim() || t("chat:untitled");
-  const rel = relativeTime(p.session.updatedAt, p.now);
-  const badge = badgeOf(p.session.status);
-  return (
-    <div
-      className={cn(
-        "group/session relative flex h-[30px] items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
-        p.active
-          ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--border)]"
-          : "hover:bg-sidebar-accent/65",
-      )}
-    >
-      <button
-        type="button"
-        title={title}
-        data-chat-session={p.session.id}
-        aria-current={p.active ? "page" : undefined}
-        onClick={p.onOpen}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setMenu(true);
-        }}
-        className={cn(
-          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-          p.active
-            ? "font-medium text-sidebar-foreground"
-            : p.open
-              ? "text-sidebar-foreground/90"
-              : "text-muted-foreground group-hover/session:text-sidebar-foreground",
-        )}
-      >
-        {badge ? (
-          <>
-            {BADGES[badge]}
-            <span className="sr-only">{t(`chat:status.${badge}`)}</span>
-          </>
-        ) : null}
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-      </button>
-      {/* 平时显示相对时间，悬停或开着菜单时淡出，露出操作按钮 */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute right-2 text-[11px] text-muted-foreground/75 tabular-nums transition-opacity duration-(--dur-1)",
-          menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
-        )}
-      >
-        {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
-      </span>
-      <Menu
-        label={t("shell:projects.sessionMore")}
-        icon={<MoreHorizontal className="size-3.5" />}
-        open={menu}
-        onOpenChange={setMenu}
-        width="w-36"
-        className={cn(
-          "absolute right-1",
-          menu ? "opacity-100" : "opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
-        )}
-      >
-        <DropdownMenuItem onClick={p.onRename}>
-          <Pencil />
-          {t("shell:projects.renameSession")}
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onClick={p.onDelete}>
-          <Trash2 />
-          {t("shell:projects.deleteSession")}
-        </DropdownMenuItem>
-      </Menu>
-    </div>
-  );
-}
-
-/** 图标按钮 + 往右弹的下拉菜单 */
-function Menu(p: {
-  label: string;
-  icon: ReactNode;
-  children: ReactNode;
-  open?: boolean;
-  onOpenChange(open: boolean): void;
-  disabled?: boolean;
-  width?: string;
-  className?: string;
-}) {
-  return (
-    <DropdownMenu open={p.open} onOpenChange={p.onOpenChange}>
-      <DropdownMenuTrigger
-        title={p.label}
-        aria-label={p.label}
-        disabled={p.disabled}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(ICON_BTN, p.className)}
-      >
-        {p.icon}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" className={p.width ?? "w-48"}>
-        {p.children}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
