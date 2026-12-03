@@ -1,0 +1,123 @@
+{
+  "untitled": "New chat",
+  "status": {
+    "idle": "Idle",
+    "starting": "Starting",
+    "ready": "Ready",
+    "running": "Working",
+    "waiting": "Waiting for you",
+    "error": "Error"
+  },
+  "header": {
+    "renameHint": "Double-click to rename",
+    "renameInput": "Chat title",
+    "environment": "Environment",
+    "closeEnvironment": "Hide environment"
+  },
+  "empty": {
+    "prompt": "Ask {{agent}} to help in {{project}}",
+    "promptFallback": "Ask {{agent}} to help with something"
+  },
+  "thought": {
+    "thinking": "Thinking {{duration}}",
+    "thoughtFor": "Thought for {{duration}}",
+    "expand": "Expand thoughts",
+    "collapse": "Collapse thoughts"
+  },
+  "working": "Working {{duration}}",
+  "duration": {
+    "seconds": "{{seconds}}s",
+    "minutesSeconds": "{{minutes}}m {{seconds}}s"
+  },
+  "turn": {
+    "elapsed": "Took {{duration}}",
+    "cancelled": "Stopped",
+    "maxTokens": "Output limit reached",
+    "refusal": "Refused by agent",
+    "error": "Ended with error"
+  },
+  "tool": {
+    "group": {
+      "commands": "Ran {{count}} commands",
+      "reads": "Viewed {{count}} files",
+      "tools": "Called {{count}} tools"
+    },
+    "exitCode": "Exit {{code}}",
+    "copy": "Copy command and output",
+    "copied": "Copied",
+    "showOutput": "Show output ({{lines}} lines)",
+    "hideOutput": "Hide output",
+    "newFile": "New",
+    "editedFile": "Edited",
+    "expandDiff": "Show file content",
+    "collapseDiff": "Hide file content",
+    "previousContent": "Before",
+    "updatedContent": "After",
+    "noTitle": "Tool call"
+  },
+  "code": {
+    "copy": "Copy code",
+    "copied": "Copied"
+  },
+  "plan": {
+    "title": "Task list"
+  },
+  "ask": {
+    "waitingBadge": "Action needed",
+    "permissionTitle": "Permission requested",
+    "formTitle": "Input needed",
+    "otherPlaceholder": "Other / details",
+    "numberPlaceholder": "Enter a number",
+    "textPlaceholder": "Type your answer",
+    "required": "Required",
+    "multiLimit": "Up to {{max}}",
+    "multiMin": "At least {{min}}",
+    "submit": "Submit",
+    "decline": "Skip",
+    "answeredAllow": "Allowed: {{choice}}",
+    "answeredReject": "Rejected: {{choice}}",
+    "answeredForm": "Answered: {{summary}}",
+    "answeredDeclined": "Skipped",
+    "answeredFallback": "Answered",
+    "expired": "Expired (agent process exited)",
+    "cancelled": "Cancelled",
+    "boolYes": "Yes",
+    "boolNo": "No"
+  },
+  "error": {
+    "expandDetail": "Show details",
+    "collapseDetail": "Hide details"
+  },
+  "composer": {
+    "placeholder": "Message {{agent}}… (Enter to send, Shift+Enter for newline)",
+    "placeholderRunning": "Agent is working. Wait for completion or stop…",
+    "send": "Send",
+    "stop": "Stop turn",
+    "scrollToBottom": "Scroll to bottom",
+    "configLabel": "Setting: {{name}}",
+    "usageTooltip": "Context usage: {{used}} / {{size}} ({{percent}}%)"
+  },
+  "env": {
+    "title": "Environment",
+    "loading": "Loading environment…",
+    "host": "Machine",
+    "project": "Project folder",
+    "revealProject": "Reveal project folder in Finder",
+    "git": "Branch",
+    "worktree": "Worktree",
+    "instructions": "Instructions",
+    "none": "None",
+    "agent": "Agent",
+    "config": "Active settings",
+    "mcpTools": "MCP tools",
+    "mcpCount": "{{count}}",
+    "context": "Context usage"
+  },
+  "time": {
+    "justNow": "now",
+    "minutes": "{{count}}m",
+    "hours": "{{count}}h",
+    "days": "{{count}}d"
+  },
+  "gone": "This chat has been deleted."
+}

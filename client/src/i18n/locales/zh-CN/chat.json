@@ -1,0 +1,123 @@
+{
+  "untitled": "新对话",
+  "status": {
+    "idle": "空闲",
+    "starting": "启动中",
+    "ready": "就绪",
+    "running": "工作中",
+    "waiting": "等你答复",
+    "error": "出错"
+  },
+  "header": {
+    "renameHint": "双击重命名对话",
+    "renameInput": "对话标题",
+    "environment": "环境信息",
+    "closeEnvironment": "收起环境信息"
+  },
+  "empty": {
+    "prompt": "在 {{project}} 里让 {{agent}} 帮你做点什么",
+    "promptFallback": "让 {{agent}} 帮你做点什么"
+  },
+  "thought": {
+    "thinking": "思考中 {{duration}}",
+    "thoughtFor": "思考了 {{duration}}",
+    "expand": "展开思考过程",
+    "collapse": "收起思考过程"
+  },
+  "working": "工作中 {{duration}}",
+  "duration": {
+    "seconds": "{{seconds}} 秒",
+    "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒"
+  },
+  "turn": {
+    "elapsed": "用时 {{duration}}",
+    "cancelled": "已停止",
+    "maxTokens": "达到输出上限",
+    "refusal": "agent 拒绝了",
+    "error": "出错结束"
+  },
+  "tool": {
+    "group": {
+      "commands": "已运行 {{count}} 个命令",
+      "reads": "已查看 {{count}} 个文件",
+      "tools": "已调用 {{count}} 个工具"
+    },
+    "exitCode": "退出码 {{code}}",
+    "copy": "复制命令与输出",
+    "copied": "已复制",
+    "showOutput": "展开输出（{{lines}} 行）",
+    "hideOutput": "收起输出",
+    "newFile": "新建",
+    "editedFile": "修改",
+    "expandDiff": "查看文件内容",
+    "collapseDiff": "收起文件内容",
+    "previousContent": "修改前",
+    "updatedContent": "修改后",
+    "noTitle": "工具调用"
+  },
+  "code": {
+    "copy": "复制代码",
+    "copied": "已复制"
+  },
+  "plan": {
+    "title": "任务清单"
+  },
+  "ask": {
+    "waitingBadge": "等你点头",
+    "permissionTitle": "请求权限",
+    "formTitle": "需要你确认",
+    "otherPlaceholder": "其他 / 补充说明",
+    "numberPlaceholder": "输入数字",
+    "textPlaceholder": "输入内容",
+    "required": "必填",
+    "multiLimit": "最多选 {{max}} 项",
+    "multiMin": "至少选 {{min}} 项",
+    "submit": "提交",
+    "decline": "跳过",
+    "answeredAllow": "已允许：{{choice}}",
+    "answeredReject": "已拒绝：{{choice}}",
+    "answeredForm": "已回答：{{summary}}",
+    "answeredDeclined": "已跳过",
+    "answeredFallback": "已答复",
+    "expired": "已失效（agent 进程已退出）",
+    "cancelled": "已取消",
+    "boolYes": "是",
+    "boolNo": "否"
+  },
+  "error": {
+    "expandDetail": "查看详情",
+    "collapseDetail": "收起详情"
+  },
+  "composer": {
+    "placeholder": "发消息给 {{agent}}…（Enter 发送，Shift+Enter 换行）",
+    "placeholderRunning": "这一轮正在运行，等待完成或点击停止…",
+    "send": "发送",
+    "stop": "停止当前回复",
+    "scrollToBottom": "回到底部",
+    "configLabel": "配置：{{name}}",
+    "usageTooltip": "上下文用量：{{used}} / {{size}}（{{percent}}%）"
+  },
+  "env": {
+    "title": "环境",
+    "loading": "正在读取环境信息…",
+    "host": "本电脑",
+    "project": "项目文件夹",
+    "revealProject": "在访达中显示项目文件夹",
+    "git": "分支",
+    "worktree": "工作树",
+    "instructions": "指令",
+    "none": "无",
+    "agent": "Agent",
+    "config": "当前配置",
+    "mcpTools": "MCP 工具",
+    "mcpCount": "{{count}} 个",
+    "context": "上下文用量"
+  },
+  "time": {
+    "justNow": "刚刚",
+    "minutes": "{{count}}m",
+    "hours": "{{count}}h",
+    "days": "{{count}}d"
+  },
+  "gone": "这个对话已被删除。"
+}
