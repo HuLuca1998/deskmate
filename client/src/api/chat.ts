@@ -1,0 +1,112 @@
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
+import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import type { AskAnswer } from "../../../server/src/contract/chat/events.ts";
+import {
+  type AgentId,
+  type AgentInfo,
+  type Environment,
+  type OwnerRequest,
+  type Project,
+  readAgents,
+  readEnvironment,
+  readOwnerRequests,
+  readProject,
+  readProjects,
+  readSessionDetail,
+  readSessionMeta,
+  readSessions,
+  type SessionDetail,
+  type SessionMeta,
+} from "../../../server/src/contract/chat/views.ts";
+import { ApiError, request } from "../lib/http.ts";
+
+/**
+ * 项目、对话、主人请求的接口（docs/adr-017-对话与项目.md §9）：回的都过一遍 contract 的 read*（硬规矩 4）。
+ */
+
+const bad = () => new ApiError(ERRORS.internal.code, ERRORS.internal.key);
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw bad();
+  return v;
+}
+
+// ---- 项目 ----
+
+export async function listProjects(): Promise<Project[]> {
+  return readProjects(await request(ROUTES.projectsList));
+}
+
+/** 不给 path 就弹系统的选文件夹框；主人取消了 project 是 null */
+export async function addProject(path?: string): Promise<{ project: Project | null; projects: Project[] }> {
+  const raw = (await request(ROUTES.projectsAdd, { body: path === undefined ? {} : { path } })) as {
+    project?: unknown;
+    projects?: unknown;
+  } | null;
+  return {
+    project: raw?.project ? must(readProject(raw.project)) : null,
+    projects: readProjects(raw?.projects),
+  };
+}
+
+/** 只从清单拿掉，不碰文件夹；它的对话一起删 */
+export async function deleteProject(id: string): Promise<Project[]> {
+  return readProjects(await request(ROUTES.projectsDelete, { body: { id } }));
+}
+
+/** 在访达中显示 */
+export async function openProject(id: string): Promise<void> {
+  await request(ROUTES.projectsOpen, { body: { id } });
+}
+
+// ---- 对话 ----
+
+export async function listAgents(): Promise<AgentInfo[]> {
+  return readAgents(await request(ROUTES.sessionsListAgents));
+}
+
+export async function listSessions(): Promise<SessionMeta[]> {
+  return readSessions(await request(ROUTES.sessionsList));
+}
+
+export async function createSession(projectId: string, agent: AgentId): Promise<SessionMeta> {
+  return must(readSessionMeta(await request(ROUTES.sessionsCreate, { body: { projectId, agent } })));
+}
+
+export async function getSession(id: string): Promise<SessionDetail> {
+  return must(readSessionDetail(await request(ROUTES.sessionsGet, { query: { id } })));
+}
+
+export async function getEnvironment(id: string): Promise<Environment> {
+  return must(readEnvironment(await request(ROUTES.sessionsGetEnvironment, { query: { id } })));
+}
+
+/** 改标题，或者改一个配置项（模型、模式、思考深度……，值要是这个配置项给的选项之一） */
+export async function updateSession(
+  id: string,
+  patch: { title?: string; config?: { id: string; value: string } },
+): Promise<SessionMeta> {
+  return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch } })));
+}
+
+export async function deleteSession(id: string): Promise<SessionMeta[]> {
+  return readSessions(await request(ROUTES.sessionsDelete, { body: { id } }));
+}
+
+/** 发一句话：立刻回，这一轮的进展全靠推送 sessions.event */
+export async function sendPrompt(id: string, text: string): Promise<SessionMeta> {
+  return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body: { id, text } })));
+}
+
+export async function cancelTurn(id: string): Promise<void> {
+  await request(ROUTES.sessionsCancelTurn, { body: { id } });
+}
+
+// ---- 找主人 ----
+
+export async function listOwnerRequests(): Promise<OwnerRequest[]> {
+  return readOwnerRequests(await request(ROUTES.ownerListRequests));
+}
+
+export async function answerOwnerRequest(id: string, answer: AskAnswer): Promise<OwnerRequest[]> {
+  return readOwnerRequests(await request(ROUTES.ownerAnswerRequest, { body: { id, answer } }));
+}
