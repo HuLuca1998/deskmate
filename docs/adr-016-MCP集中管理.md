@@ -165,3 +165,17 @@ adr-004 第 9 节说过「工具的汇总算在 agent 连接里」，这张登�
 - **出错不自动重试**（推翻第 6 节「自动重试几次」）：停在「出错」并显示原因，主人点重启。stdio 经主人的登录 shell 起（`$SHELL -lc`），程序坞打开的 app 也找得到 `npx`、`uvx`。
 - **管理器放在侧边栏，自成一个面板「MCP」**（改第 7 节「放在设置里」）：服务一多、每个还要展开列工具，设置对话框放不下。插件的设置子菜单里仍列出它提供的 MCP，点一下跳过去。
 - **挂载由开会话的一方要**：`POST /api/v1/mcp/createMount` 同时回 http 和 stdio 两种 `mcpServers` 写法，按 agent 握手报的能力挑一种。命令行 `deskmate mcp mount` 发一个，给手动测试用。挂载存盘，app 重启后 `mcp-bridge` 从 runtime.json 现读端口照样接得上。
+
+## 补记（2026-12-03）：真 agent 端到端实测
+
+在开发态 app 里装了资源插件（3 个只读工具）、加了一个本机测试服务（`echo` 设成直接用、`add_note` 留着每次问我），开一个挂载，用 ACP 探针让 agent 依次调 `notes__echo`、`monitor__top_processes`、`notes__add_note`：
+
+| agent | 挂法 | 结果 |
+| --- | --- | --- |
+| codex-acp 2.13.0 | http（握手报 `mcpCapabilities.http: true`） | 三次都到了网关：前两次拿到结果（密钥填回去了、插件工具经插件窗口算出了进程榜），第三次拿到「需要主人批准」的错误并如实转述。往外的那次 codex 自己的 Guardian 先审了一道 |
+| Antigravity ACP 1.5.22 | stdio（`deskmate mcp-bridge`） | 同上三样结果。agy 每次调 MCP 工具前都先发一次 ACP `session/request_permission`（allow / deny），工具名在它那边叫 `mcp_deskmate_<工具>` |
+
+- 待验证第 2 条的前半句成立；agy 挂 http 仍没测。工具名前缀（`notes__echo`）codex、agy 都认（第 4 条，claude 没测）。
+- **agy 会对每次 MCP 调用再问一次权限**：以后 Deskmate 接管 agy 的权限请求时，网关已经放行的工具要自动答 allow，不然主人会被问两遍。
+- **实测揪出一个 bug，当次修了**：开发态下 agent 起的桥没有 `DESKMATE_HOME`，读的是正式版的 runtime.json、连到了正式版。挂载给出的 stdio 配置现在带 `DESKMATE_RUNTIME`，指向发出挂载的那个 app。
+- 自查 `make start ARGS="--shots=<目录> --only=mcp"` 截 MCP 面板深浅两张和出错的样子。
