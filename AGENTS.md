@@ -66,7 +66,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 - `docs/` — `product.md` 产品决定 · `adr-NNN-*.md` 技术决策 · `rules/` 规范全文
 - `server/` ✱ — Node 一侧：Electron 主进程、preload、存盘、更新；`src/contract/` 是两边共用的约定
 - `client/` ✱ — 界面：React + Vite，版面是 dockview
-- `spike/` ✱ — 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
+- `tmp/spike/` ✱（不进 git）— 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
 - `tmp/design/` ✱（不进 git）— 吉祥物（骨架、动作、皮肤）和预览页；Dock 图标、菜单栏图标的源文件在 `server/assets/icons/`
 - `scripts/` — 仓库级脚本：检查（入口 `check.mjs`，各项在 `check/`）、打包与发布（`build-macos-app.sh`、`release-macos.sh`，发布由用户发起）、画图标（`icons.swift`）
 - `.agents/skills/` ✱ — 项目 skill 的实体（清单在它的 `INDEX.md`），`.claude/skills` 软链过来

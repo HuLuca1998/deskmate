@@ -59,7 +59,7 @@
 
 ## 5. TypeScript
 
-- `strict` 加 `noUncheckedIndexedAccess`，已经在 `spike/tsconfig.base.json` 里。
+- `strict` 加 `noUncheckedIndexedAccess`，已经在 `tmp/spike/tsconfig.base.json` 里。
 - **不用 `any`。** 外面来的数据（跨进程消息、存盘文件、本地存储、网络）一律先当 `unknown`，逐项检查后再收窄，见 [05-electron.md](05-electron.md) §3。
 - 空的 `catch` 必须写一句注释说明为什么可以忽略。
 - 格式和 lint 由 Biome 管，提交前 `verify` 会跑；别为了过检查加 `biome-ignore`，除非写明原因（比如「全局函数，由别的脚本调用」）。
