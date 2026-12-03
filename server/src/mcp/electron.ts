@@ -36,7 +36,8 @@ const vault: Vault = {
 };
 
 export function createMcp(opts: {
-  configDir: string | undefined;
+  /** 专属数据目录：存盘放 configDir；桥靠 runtimeFile 找端口，写进挂载免得开发态连到正式版 */
+  home: { configDir: string; runtimeFile: string } | undefined;
   events: EventHub;
   plugins: () => PluginService | undefined;
   /** 编好的主进程所在目录：命令行在它下面的 cli/index.js */
@@ -56,8 +57,8 @@ export function createMcp(opts: {
 } {
   let port = 0;
   const service = new McpService({
-    file: new JsonFile(opts.configDir, "mcp-v1.json"),
-    secretsFile: new JsonFile(opts.configDir, "mcp-secrets-v1.json"),
+    file: new JsonFile(opts.home?.configDir, "mcp-v1.json"),
+    secretsFile: new JsonFile(opts.home?.configDir, "mcp-secrets-v1.json"),
     vault,
     events: opts.events,
     activePlugins: () =>
@@ -78,7 +79,10 @@ export function createMcp(opts: {
       bridge: () => ({
         command: process.execPath,
         args: [path.join(opts.here, "cli/index.js"), "mcp-bridge"],
-        env: { ELECTRON_RUN_AS_NODE: "1" },
+        env: {
+          ELECTRON_RUN_AS_NODE: "1",
+          ...(opts.home ? { DESKMATE_RUNTIME: opts.home.runtimeFile } : {}),
+        },
       }),
     },
     setPort(p) {

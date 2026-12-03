@@ -409,7 +409,7 @@ async function start(): Promise<void> {
   );
   // MCP 集中管理（adr-016）：插件的工具、插件声明的服务、主人加的服务，经一个网关交给 agent
   mcp = createMcp({
-    configDir: home?.configDir,
+    home,
     events,
     plugins: () => plugins,
     here: import.meta.dirname,
