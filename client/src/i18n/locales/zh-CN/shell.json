@@ -3,6 +3,7 @@
   "panels": "面板",
   "panel": {
     "home": "首页",
+    "mcp": "MCP",
     "menu": "菜单"
   },
   "pluginsMenu": {

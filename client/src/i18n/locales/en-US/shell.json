@@ -3,6 +3,7 @@
   "panels": "Panels",
   "panel": {
     "home": "Home",
+    "mcp": "MCP",
     "menu": "Menu"
   },
   "pluginsMenu": {

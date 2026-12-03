@@ -1,9 +1,11 @@
-import { Activity, Check, Globe, Music, Sparkles, X } from "lucide-react";
+import { Activity, Check, Globe, Music, Sparkles, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { transportTarget } from "../../../../server/src/contract/mcp.ts";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isUnpinnedRunner } from "../../panels/mcp/mcp-helpers.ts";
 
 /** 提交号只露前 7 位，悬停看全的 */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
@@ -44,6 +46,7 @@ export function StagedCard({
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
     m.desktop.length > 0 ? t("plugins:staged.desktop", { count: m.desktop.length }) : "",
+    m.mcp.length > 0 ? t("plugins:staged.mcpCount", { count: m.mcp.length }) : "",
     m.settings.fields.length > 0 || m.settings.page ? t("plugins:staged.settings") : "",
   ].filter(Boolean);
   const approve = t(up ? "plugins:staged.approveUpgrade" : "plugins:staged.approve");
@@ -122,6 +125,62 @@ export function StagedCard({
             <span className="text-muted-foreground">{t("plugins:staged.systemMonitorNo")}</span>
           )}
         </Line>
+        {m.permissions.tools ? (
+          <Line label={t("plugins:staged.tools")}>
+            <span className="flex items-center gap-1.5">
+              <Wrench className="size-3 shrink-0 opacity-70" aria-hidden />
+              {t("plugins:staged.toolsYes")}
+            </span>
+          </Line>
+        ) : null}
+        {m.mcp.length > 0 ? (
+          <Line label={t("plugins:staged.mcp")}>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {m.mcp.map((entry) => {
+                const isStdio = entry.transport.kind === "stdio";
+                const unpinned = isUnpinnedRunner(entry.transport);
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex flex-col gap-1.5 rounded-md bg-secondary/45 p-2 shadow-[inset_0_0_0_1px_var(--border)]"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isStdio ? (
+                        <Terminal className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                      ) : (
+                        <Globe className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                      )}
+                      <span className="font-medium text-foreground">{entry.name}</span>
+                      <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+                        {t(isStdio ? "plugins:staged.mcpStdio" : "plugins:staged.mcpHttp")}
+                      </span>
+                    </div>
+                    {entry.description ? (
+                      <p className="m-0 text-[11px] leading-snug text-muted-foreground">{entry.description}</p>
+                    ) : null}
+                    <code className="block rounded bg-background/80 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                      {transportTarget(entry.transport)}
+                    </code>
+                    {isStdio ? (
+                      <div className="flex flex-col gap-1 rounded bg-warn/12 px-2 py-1.5 text-[11px] leading-snug text-warn">
+                        <span className="flex items-start gap-1.5">
+                          <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+                          <span>{t("plugins:staged.mcpStdioWarn")}</span>
+                        </span>
+                        {unpinned ? (
+                          <span className="flex items-start gap-1.5">
+                            <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
+                            <span>{t("plugins:staged.mcpUnpinnedWarn")}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </Line>
+        ) : null}
         {contributes.length > 0 ? (
           <Line label={t("plugins:staged.adds")}>{contributes.join(t("plugins:staged.joiner"))}</Line>
         ) : null}

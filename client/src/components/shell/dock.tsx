@@ -4,6 +4,7 @@ import { readSavedDock } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
 import { PanelTab } from "./headers.tsx";
@@ -24,7 +25,15 @@ function HomeContent(_props: IDockviewPanelProps) {
   );
 }
 
-const COMPONENTS = { menu: MenuPanel, home: HomeContent, plugin: PluginPanelContent };
+function McpContent(_props: IDockviewPanelProps) {
+  return (
+    <PinGate id="mcp">
+      <McpPanel />
+    </PinGate>
+  );
+}
+
+const COMPONENTS = { menu: MenuPanel, home: HomeContent, mcp: McpContent, plugin: PluginPanelContent };
 
 /** 插件关了、卸了：它的菜单项面板从版面里收掉（插件列表还没到时不收，免得刚启动就把存着的面板关了） */
 function pruneGonePlugins(api: DockviewApi): void {

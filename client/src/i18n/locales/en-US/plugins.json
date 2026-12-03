@@ -28,6 +28,14 @@
     "systemMonitor": "System monitor",
     "systemMonitorYes": "Read-only access to CPU, GPU, memory, disk, network, battery, and top processes",
     "systemMonitorNo": "No",
+    "tools": "Agent tools",
+    "toolsYes": "Provides tools to the agent",
+    "mcp": "MCP servers",
+    "mcpCount": "MCP servers: {{count}}",
+    "mcpStdio": "Local command",
+    "mcpHttp": "URL",
+    "mcpStdioWarn": "Once installed, it runs on this computer with your own user permissions.",
+    "mcpUnpinnedWarn": "It may download new code on every launch.",
     "added": "new",
     "adds": "Adds",
     "menu": "menu items: {{count}}",
@@ -69,9 +77,19 @@
   },
   "groups": {
     "settings": "Plugin settings",
+    "mcp": "Provided MCP",
     "pet": "Dynamic Island Pet",
     "desktop": "Desktop cards",
     "page": "More settings"
+  },
+  "mcp": {
+    "title": "Provided MCP servers",
+    "note": "Switches and per-tool permissions are managed in the MCP panel from the sidebar.",
+    "openPanel": "Open MCP panel",
+    "openServer": "Inspect “{{name}}” in MCP panel",
+    "tools": "{{count}} tools",
+    "on": "On",
+    "off": "Off"
   },
   "pet": {
     "title": "Dynamic Island Pet Linkage",

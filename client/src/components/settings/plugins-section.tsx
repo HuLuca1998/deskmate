@@ -2,10 +2,13 @@ import { Blocks } from "lucide-react";
 import { useMemo } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import type { McpServerView } from "../../../../server/src/contract/mcp.ts";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
+import { useMcp } from "../../hooks/use-mcp.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { focusMcpServer } from "../../panels/mcp/mcp-helpers.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
@@ -15,6 +18,7 @@ import { PluginCard } from "./plugin-card.tsx";
 import { PluginFieldControl } from "./plugin-field.tsx";
 import { PluginInstallControl } from "./plugin-install.tsx";
 import { PluginList } from "./plugin-list.tsx";
+import { PluginMcpSection } from "./plugin-mcp-section.tsx";
 import { PluginPetSection } from "./plugin-pet-section.tsx";
 import { STATUS_DOT } from "./plugin-status.ts";
 import type { SettingItem, SettingsSection } from "./sections.ts";
@@ -82,8 +86,8 @@ function DesktopCardToggle({ plugin, card }: { plugin: PluginInfo; card: string 
   );
 }
 
-/** 单个插件的子菜单页：状态操作卡 + 插件设置 + 桌面卡片 + 自带设置页 */
-function pluginSubSection(plugin: PluginInfo): SettingsSection {
+/** 单个插件的子菜单页：状态操作卡 + 插件设置 + MCP 列表 + 桌面卡片 + 自带设置页 */
+function pluginSubSection(plugin: PluginInfo, mcpServers: readonly McpServerView[]): SettingsSection {
   const m = plugin.manifest;
   const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
   const nameKey = pluginTextKey.name(m.id);
@@ -126,6 +130,25 @@ function pluginSubSection(plugin: PluginInfo): SettingsSection {
       control: () => <SettingsPage plugin={plugin} />,
     });
   }
+  if (mcpServers.length > 0) {
+    items.push({
+      id: `plugin.${m.id}.mcp`,
+      name: "plugins:mcp.title",
+      note: "plugins:mcp.note",
+      searchExtra: nameKey,
+      group: "plugins:groups.mcp",
+      bare: true,
+      control: (env) => (
+        <PluginMcpSection
+          servers={mcpServers}
+          onOpenMcp={(serverId) => {
+            if (serverId) focusMcpServer(serverId);
+            env.openPanel?.("mcp");
+          }}
+        />
+      ),
+    });
+  }
   // 凡声明了 pet 权限的插件，在插件子菜单内自动挂载「灵动岛宠物联动」总开关与分项开关（product.md 第 79 条）
   if (m.permissions.pet) {
     items.push({
@@ -153,6 +176,7 @@ function pluginSubSection(plugin: PluginInfo): SettingsSection {
     m.settings.fields.length === 0 &&
     m.desktop.length === 0 &&
     !m.settings.page &&
+    mcpServers.length === 0 &&
     !m.permissions.media &&
     !m.permissions.pet
   ) {
@@ -196,10 +220,12 @@ const EMPTY_ITEM: SettingItem = {
   ),
 };
 
-/** 「插件」主分类 + 每个已装插件的独立子菜单：插件列表变了就重新拼 */
+/** 「插件」主分类 + 每个已装插件的独立子菜单：插件列表或 MCP 列表变了就重新拼 */
 export function usePluginsSection(): SettingsSection {
   const { plugins } = usePlugins();
+  const { view: mcpView } = useMcp();
   return useMemo(() => {
+    const servers = mcpView?.servers ?? [];
     const installedItem: SettingItem = {
       id: "plugin.list",
       name: "plugins:installed.group",
@@ -218,7 +244,12 @@ export function usePluginsSection(): SettingsSection {
           </span>
         ) : undefined,
       items: [INSTALL_ITEM, plugins.length > 0 ? installedItem : EMPTY_ITEM],
-      children: plugins.map(pluginSubSection),
+      children: plugins.map((plugin) =>
+        pluginSubSection(
+          plugin,
+          servers.filter((s) => s.source.kind === "plugin" && s.source.plugin === plugin.manifest.id),
+        ),
+      ),
     };
-  }, [plugins]);
+  }, [plugins, mcpView]);
 }

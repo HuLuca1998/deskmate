@@ -1,8 +1,8 @@
-import { House, type LucideIcon } from "lucide-react";
+import { House, type LucideIcon, Plug } from "lucide-react";
 
 /**
  * 客户端里有哪些面板。整个窗口都是 dockview（product.md 第 35 条），菜单也是其中一个面板。
- * 自带的只有首页；外来插件的菜单项在运行时加进来（下面的 pluginPanels）。
+ * 自带首页与 MCP 管理；外来插件的菜单项在运行时加进来（下面的 pluginPanels）。
  * 面板的名字是词条（shell:panel.<id>），标签和菜单都按 id 现翻，不用 dockview 存下来的 title。
  */
 export interface PanelMeta {
@@ -15,7 +15,10 @@ export interface PanelMeta {
 export const MENU_PANEL = "menu";
 
 /** 能从菜单里打开的面板 */
-export const CONTENT_PANELS: readonly PanelMeta[] = [{ id: "home", icon: House }];
+export const CONTENT_PANELS: readonly PanelMeta[] = [
+  { id: "home", icon: House },
+  { id: "mcp", icon: Plug },
+];
 
 export const PANEL_IDS: readonly string[] = [MENU_PANEL, ...CONTENT_PANELS.map((p) => p.id)];
 

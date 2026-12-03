@@ -28,6 +28,14 @@
     "systemMonitor": "系统资源",
     "systemMonitorYes": "只读采集本机 CPU、GPU、内存、磁盘、网络、电池与进程占用",
     "systemMonitorNo": "不要",
+    "tools": "agent 工具",
+    "toolsYes": "给 agent 提供工具",
+    "mcp": "MCP 服务",
+    "mcpCount": "{{count}} 个 MCP 服务",
+    "mcpStdio": "本机命令",
+    "mcpHttp": "网址",
+    "mcpStdioWarn": "装上后它会以你的身份在这台电脑上运行。",
+    "mcpUnpinnedWarn": "每次启动可能下载到新代码。",
     "added": "新要的",
     "adds": "会加上",
     "menu": "{{count}} 个菜单项",
@@ -69,9 +77,19 @@
   },
   "groups": {
     "settings": "插件设置",
+    "mcp": "提供的 MCP",
     "pet": "灵动岛宠物联动",
     "desktop": "桌面卡片",
     "page": "更多设置"
+  },
+  "mcp": {
+    "title": "提供的 MCP 服务",
+    "note": "开关和单个工具的权限在侧边栏的 MCP 面板里统一管理。",
+    "openPanel": "前往 MCP 面板",
+    "openServer": "在 MCP 面板中查看「{{name}}」",
+    "tools": "{{count}} 个工具",
+    "on": "已开启",
+    "off": "已关闭"
   },
   "pet": {
     "title": "灵动岛宠物联动",

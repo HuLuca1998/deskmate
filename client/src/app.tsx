@@ -143,6 +143,10 @@ export function App({ initial, savedDock }: AppProps) {
             scheme,
             update,
             resetDock: () => controls.current?.reset(),
+            openPanel: (id) => {
+              setSettingsTab(undefined);
+              controls.current?.open(id);
+            },
           }}
           tab={settingsTab ?? lastTab.current}
           onTab={(tab) => {

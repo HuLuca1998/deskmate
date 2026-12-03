@@ -1,0 +1,125 @@
+{
+  "title": "MCP",
+  "subtitle": "统一管理插件提供的工具与自添 MCP 服务，通过单一网关交给 agent。",
+  "addButton": "添加 MCP",
+  "search": "搜索服务或工具…",
+  "clearSearch": "清空搜索",
+  "summary": "{{enabled}}/{{total}} 个服务已开启 · {{tools}} 个工具可用",
+  "mounts": {
+    "active": "{{count}} 个会话已挂载网关",
+    "none": "暂无会话挂载"
+  },
+  "askNote": "「每次问我」目前会先拦下调用，并提示 agent 请你在这里改成「直接用」；确认弹窗上线后将直接向你发起确认。",
+  "empty": {
+    "title": "还没有 MCP 服务",
+    "note": "插件提供的工具和你自己加的 MCP 都会出现在这里。",
+    "hint": "点击上方按钮，粘贴通用配置或手动填写即可添加。"
+  },
+  "noMatch": "没有找到匹配的服务或工具。",
+  "source": {
+    "owner": "我加的"
+  },
+  "kind": {
+    "tools": "插件工具",
+    "stdio": "本机命令",
+    "http": "网址"
+  },
+  "status": {
+    "idle": "没启动",
+    "starting": "启动中",
+    "ready": "运行中",
+    "error": "出错"
+  },
+  "server": {
+    "expand": "展开「{{name}}」详情",
+    "collapse": "收起「{{name}}」详情",
+    "toggleOn": "开启「{{name}}」",
+    "toggleOff": "关闭「{{name}}」",
+    "toolCount": "{{count}} 个工具",
+    "toolCountPartial": "{{enabled}}/{{total}} 工具",
+    "missingSecrets": "缺 {{count}} 项密钥",
+    "targetCommand": "启动命令",
+    "targetUrl": "服务地址",
+    "copyTarget": "复制地址或命令",
+    "copied": "已复制",
+    "approvalLabel": "调用前",
+    "approvalMixed": "各工具单独设置",
+    "restart": "重启「{{name}}」",
+    "restarted": "已重启「{{name}}」。",
+    "remove": "删除「{{name}}」",
+    "removeAsk": "确定删除「{{name}}」？",
+    "removeNote": "删除后会从网关移除此服务及其保存的密钥。",
+    "removeCancel": "取消删除",
+    "removeConfirm": "确认删除",
+    "removed": "已删除「{{name}}」。"
+  },
+  "secrets": {
+    "title": "密钥",
+    "set": "已填写",
+    "unset": "未填写",
+    "placeholderSet": "已保存（输入新值可覆盖）",
+    "placeholderUnset": "输入密钥值",
+    "show": "显示密钥内容",
+    "hide": "隐藏密钥内容",
+    "save": "保存密钥「{{name}}」",
+    "saved": "已保存密钥「{{name}}」。"
+  },
+  "approval": {
+    "ask": "每次问我",
+    "auto": "直接用",
+    "askShort": "问我",
+    "autoShort": "直接用"
+  },
+  "effect": {
+    "label": "影响等级",
+    "read": "只看",
+    "local": "改本机",
+    "outward": "别人会看到",
+    "readNote": "只读取信息，不改动文件或对外发消息",
+    "localNote": "会修改本机文件或运行本机操作",
+    "outwardNote": "会对外发送、发布或影响其他人可见的内容"
+  },
+  "tools": {
+    "title": "工具列表",
+    "exposedAs": "agent 看到的工具名：{{name}}",
+    "expandDesc": "展开完整说明",
+    "collapseDesc": "收起说明",
+    "toggle": "开关工具「{{name}}」",
+    "emptyDisabled": "开启服务后即可查看并管理工具。",
+    "emptyStarting": "正在连接服务并读取工具列表…",
+    "emptyError": "服务连接出错，处理上方原因后重启即可读取工具。",
+    "emptyIdle": "暂未读取到工具，可点上方重启按钮连接获取。"
+  },
+  "add": {
+    "title": "添加 MCP",
+    "modeLabel": "添加方式",
+    "modePaste": "贴配置",
+    "modeForm": "填表",
+    "pasteLabel": "通用配置 JSON",
+    "pasteHint": "支持 Claude Desktop、Cursor 通用的 {\"mcpServers\": {...}} 写法，可一次添加多个服务。",
+    "pasteParsed": "识别到 {{count}} 个服务：{{names}}",
+    "pasteInvalid": "配置格式暂时无法解析，请检查 JSON 或确认只包含本机命令（stdio）与网址（http）。",
+    "name": "服务名称",
+    "namePlaceholder": "例如 filesystem 或 github",
+    "description": "说明（选填）",
+    "descriptionPlaceholder": "写给自己看的一句话",
+    "transport": "连接方式",
+    "command": "命令",
+    "commandPlaceholder": "例如 npx、uvx 或可执行文件路径",
+    "args": "参数（每行一个，选填）",
+    "argsPlaceholder": "-y\n@modelcontextprotocol/server-filesystem@1.0.0\n/path/to/dir",
+    "url": "服务网址",
+    "urlPlaceholder": "https://mcp.example.com/mcp",
+    "env": "环境变量（选填）",
+    "headers": "请求头（选填）",
+    "keyPlaceholder": "名称",
+    "valuePlaceholder": "值",
+    "addPair": "加一行",
+    "removePair": "删掉这一行",
+    "noticeExec": "本机命令会以你自己的身份在这台电脑上运行，不在沙箱里。",
+    "noticeEncrypt": "环境变量和请求头的值会加密保存。",
+    "cancel": "取消",
+    "submit": "添加",
+    "added": "已添加 MCP 服务。"
+  }
+}

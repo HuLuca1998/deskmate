@@ -1,0 +1,125 @@
+{
+  "title": "MCP",
+  "subtitle": "Manage plugin tools and your own MCP servers through one gateway for the agent.",
+  "addButton": "Add MCP",
+  "search": "Search servers or tools…",
+  "clearSearch": "Clear search",
+  "summary": "{{enabled}}/{{total}} enabled · {{tools}} tools available",
+  "mounts": {
+    "active": "{{count}} sessions mounted",
+    "none": "No mounted sessions"
+  },
+  "askNote": "“Ask every time” currently blocks tool calls and instructs the agent to ask you to switch it to “Auto” here; interactive approval prompts will replace this once available.",
+  "empty": {
+    "title": "No MCP servers yet",
+    "note": "Tools provided by plugins and MCP servers you add will appear here.",
+    "hint": "Use the button above to paste a config or fill out a form."
+  },
+  "noMatch": "No matching servers or tools.",
+  "source": {
+    "owner": "Added by me"
+  },
+  "kind": {
+    "tools": "Plugin tools",
+    "stdio": "Local command",
+    "http": "URL"
+  },
+  "status": {
+    "idle": "Idle",
+    "starting": "Starting",
+    "ready": "Running",
+    "error": "Error"
+  },
+  "server": {
+    "expand": "Expand “{{name}}”",
+    "collapse": "Collapse “{{name}}”",
+    "toggleOn": "Enable “{{name}}”",
+    "toggleOff": "Disable “{{name}}”",
+    "toolCount": "{{count}} tools",
+    "toolCountPartial": "{{enabled}}/{{total}} tools",
+    "missingSecrets": "{{count}} secrets needed",
+    "targetCommand": "Command",
+    "targetUrl": "Endpoint URL",
+    "copyTarget": "Copy command or URL",
+    "copied": "Copied",
+    "approvalLabel": "Before calling",
+    "approvalMixed": "Set per tool",
+    "restart": "Restart “{{name}}”",
+    "restarted": "Restarted “{{name}}”.",
+    "remove": "Remove “{{name}}”",
+    "removeAsk": "Remove “{{name}}”?",
+    "removeNote": "This removes the server and its saved secrets from the gateway.",
+    "removeCancel": "Cancel removal",
+    "removeConfirm": "Confirm removal",
+    "removed": "Removed “{{name}}”."
+  },
+  "secrets": {
+    "title": "Secrets",
+    "set": "Saved",
+    "unset": "Missing",
+    "placeholderSet": "Saved (enter a new value to replace)",
+    "placeholderUnset": "Enter secret value",
+    "show": "Show secret value",
+    "hide": "Hide secret value",
+    "save": "Save secret “{{name}}”",
+    "saved": "Saved secret “{{name}}”."
+  },
+  "approval": {
+    "ask": "Ask every time",
+    "auto": "Auto allow",
+    "askShort": "Ask",
+    "autoShort": "Auto"
+  },
+  "effect": {
+    "label": "Impact level",
+    "read": "Read only",
+    "local": "Local changes",
+    "outward": "External",
+    "readNote": "Reads information without changing files or contacting others",
+    "localNote": "Changes local files or runs local actions",
+    "outwardNote": "Sends, publishes, or changes things visible to others"
+  },
+  "tools": {
+    "title": "Tools",
+    "exposedAs": "Name exposed to agent: {{name}}",
+    "expandDesc": "Show full description",
+    "collapseDesc": "Collapse description",
+    "toggle": "Toggle tool “{{name}}”",
+    "emptyDisabled": "Enable this server to inspect and manage its tools.",
+    "emptyStarting": "Connecting and fetching tools…",
+    "emptyError": "Connection failed. Resolve the error above and restart to load tools.",
+    "emptyIdle": "No tools loaded yet. Click restart above to connect."
+  },
+  "add": {
+    "title": "Add MCP",
+    "modeLabel": "Method",
+    "modePaste": "Paste config",
+    "modeForm": "Form",
+    "pasteLabel": "MCP Config JSON",
+    "pasteHint": "Accepts standard {\"mcpServers\": {...}} format (Claude Desktop, Cursor) to add one or more servers at once.",
+    "pasteParsed": "Detected {{count}} server(s): {{names}}",
+    "pasteInvalid": "Could not parse config. Check JSON syntax and make sure only stdio or HTTP servers are used.",
+    "name": "Server name",
+    "namePlaceholder": "e.g. filesystem or github",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "A short note for yourself",
+    "transport": "Connection type",
+    "command": "Command",
+    "commandPlaceholder": "e.g. npx, uvx, or executable path",
+    "args": "Arguments (one per line, optional)",
+    "argsPlaceholder": "-y\n@modelcontextprotocol/server-filesystem@1.0.0\n/path/to/dir",
+    "url": "Endpoint URL",
+    "urlPlaceholder": "https://mcp.example.com/mcp",
+    "env": "Environment variables (optional)",
+    "headers": "Request headers (optional)",
+    "keyPlaceholder": "Key",
+    "valuePlaceholder": "Value",
+    "addPair": "Add row",
+    "removePair": "Remove row",
+    "noticeExec": "Local commands run on this computer with your own user permissions (outside the sandbox).",
+    "noticeEncrypt": "Environment variable and header values are encrypted before saving.",
+    "cancel": "Cancel",
+    "submit": "Add",
+    "added": "Added MCP server."
+  }
+}

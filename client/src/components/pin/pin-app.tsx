@@ -6,6 +6,7 @@ import { usePins } from "../../hooks/use-pins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
 import { PluginPanelBody } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId } from "../../plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "../../plugins/use-plugin-panels.ts";
@@ -34,6 +35,8 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
       <main className="size-full animate-[enter-rise_var(--dur-3)_var(--ease-pop)_backwards] motion-reduce:animate-none">
         {panel === "home" ? (
           <HomePanel registry={home.registry} layout={home.layout} />
+        ) : panel === "mcp" ? (
+          <McpPanel />
         ) : isPluginPanelId(panel) ? (
           // 插件列表还没到时它自己先空着，到了再画（plugins/plugin-panel.tsx）
           <PluginPanelBody id={panel} />
