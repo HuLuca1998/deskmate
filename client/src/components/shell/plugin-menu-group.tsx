@@ -200,7 +200,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                   role="menuitem"
                   onClick={() => {
                     setOpen(false);
-                    openSettings("plugin-market");
+                    openSettings("market");
                   }}
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
