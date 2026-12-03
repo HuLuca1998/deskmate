@@ -58,3 +58,18 @@ export function wordFillPlan(word: TimedWord, clock: LyricsClock, nowMs: number)
     animate: true,
   };
 }
+
+/**
+ * 歌词组件是否应自动隐藏为完全透明（product.md 第 84 条）：
+ * - 带播控的一体化播放器（controls: true）始终留着，方便随时点播/切歌；
+ * - 纯透明歌词或无播控歌词：没有文字，或者当前未在播放（paused / rate <= 0）时隐藏为完全透明。
+ */
+export function shouldHideLyrics(
+  view: { line: { text: string }; transparent?: boolean; controls?: boolean; rate: number },
+  playing?: boolean,
+): boolean {
+  if (view.controls) return false;
+  if (!view.line.text.trim()) return true;
+  if (playing === false || view.rate <= 0) return true;
+  return false;
+}

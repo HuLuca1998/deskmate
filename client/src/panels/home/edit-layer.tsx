@@ -82,7 +82,7 @@ export function DragLayer({
           transform: `translate(${item.x * step}px, ${item.y * step}px)`,
         }}
       >
-        {spec ? <WidgetTile spec={spec} item={{ ...item, x: 0, y: 0 }} order={0} /> : null}
+        {spec ? <WidgetTile spec={spec} item={{ ...item, x: 0, y: 0 }} order={0} preview /> : null}
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lyricsPositionAt, wordFillPlan } from "./lyrics-timing.ts";
+import { lyricsPositionAt, shouldHideLyrics, wordFillPlan } from "./lyrics-timing.ts";
 
 const NOW = 1_800_000_000_000;
 
@@ -47,4 +47,18 @@ test("逐字填色计划：已唱完定在 1，未唱到按差值延迟，唱到
     durationMs: 300,
     animate: true,
   });
+});
+
+test("歌词自动隐藏：无播控歌词在无字或未播放时隐藏为透明，带播控卡片保留", () => {
+  const active = { line: { text: "晴天" }, transparent: true, rate: 1 };
+  assert.equal(shouldHideLyrics(active, true), false);
+  assert.equal(shouldHideLyrics(active, false), true, "媒体暂停时隐藏");
+  assert.equal(shouldHideLyrics({ ...active, rate: 0 }, true), true, "rate=0 时隐藏");
+  assert.equal(shouldHideLyrics({ ...active, line: { text: "   " } }, true), true, "空白无字时自动透明隐藏");
+  assert.equal(shouldHideLyrics({ line: { text: "" }, rate: 1 }, true), true, "非透明无播控且无字也自动透明");
+  assert.equal(
+    shouldHideLyrics({ line: { text: "" }, controls: true, rate: 0 }, false),
+    false,
+    "带播控的一体化卡片保留播控",
+  );
 });

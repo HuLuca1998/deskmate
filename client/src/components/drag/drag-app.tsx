@@ -105,6 +105,7 @@ export function DragApp({ initial }: { initial: Settings }) {
           spec={spec}
           item={{ key: "ghost", widget: spec.id, x: 0, y: 0, w: ghost.w, h: ghost.h }}
           order={0}
+          preview
         />
       </div>
     </div>

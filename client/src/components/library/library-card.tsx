@@ -54,7 +54,7 @@ export function LibraryCard({
       <span className="grid h-[104px] w-full place-items-center rounded-lg bg-muted/60 [background-image:var(--panel-glow)]">
         <span className="pointer-events-none block" style={{ width: width * scale, height: height * scale }}>
           <span className="grid origin-top-left" style={stage}>
-            <WidgetTile spec={spec} item={{ key: "preview", widget: spec.id, x: 0, y: 0, ...size }} order={0} />
+            <WidgetTile spec={spec} item={{ key: "preview", widget: spec.id, x: 0, y: 0, ...size }} order={0} preview />
           </span>
         </span>
       </span>

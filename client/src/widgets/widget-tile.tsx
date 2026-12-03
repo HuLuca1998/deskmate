@@ -9,6 +9,7 @@ import type { WidgetAction, WidgetContext, WidgetSpec, WidgetView } from "./regi
 import { RemoveBadge } from "./remove-badge.tsx";
 import { ResizeHandle } from "./resize-handle.tsx";
 import { LauncherView, MeterView, SliderView, ToggleView } from "./views/control-views.tsx";
+import { shouldHideLyrics } from "./views/lyrics-timing.ts";
 import { LyricsView } from "./views/lyrics-view.tsx";
 import { MediaView } from "./views/media-view.tsx";
 import { MetricsView } from "./views/metrics-view.tsx";
@@ -64,9 +65,17 @@ function Body({ view }: { view: WidgetView }) {
       </div>
     );
   }
+  const longFigure = view.value.length >= 7;
   return (
-    <div className="flex h-full flex-col justify-end gap-1 in-data-[short]:justify-center">
-      <b className="font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums [font-size:calc(min(var(--w)*11px,var(--h)*19px))]">
+    <div className="flex h-full flex-col justify-end gap-1 in-data-[short]:items-center in-data-[short]:justify-center">
+      <b
+        className={cn(
+          "font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums",
+          longFigure
+            ? "[font-size:calc(min(var(--w)*7.4px,var(--h)*16px))]"
+            : "[font-size:calc(min(var(--w)*11px,var(--h)*19px))]",
+        )}
+      >
         {view.value}
       </b>
       {view.caption ? <small className="text-xs text-muted-foreground">{view.caption}</small> : null}
@@ -74,7 +83,15 @@ function Body({ view }: { view: WidgetView }) {
   );
 }
 
-function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
+function TileView({
+  spec,
+  item,
+  showEmptyPlaceholder,
+}: {
+  spec: WidgetSpec;
+  item: HomeItem;
+  showEmptyPlaceholder: boolean;
+}) {
   const { t } = useT();
   const view = useView(spec, item);
   const act = (action: WidgetAction) => spec.act?.(action);
@@ -103,8 +120,10 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
       </div>
     );
   }
-  // 透明纯歌词：不画卡片底和描边，直接浮在桌面上或灵动岛常驻行上（product.md 第 73 条）
-  if (view.shape === "lyrics" && view.transparent) return <LyricsView view={view} size={item} />;
+  // 透明纯歌词，或无播控且无字/未播放的歌词：不画卡片底和描边，自动保持透明（product.md 第 73、84 条）
+  if (view.shape === "lyrics" && (view.transparent || shouldHideLyrics(view))) {
+    return <LyricsView view={view} size={item} emptyLabel={showEmptyPlaceholder ? t(spec.name) : undefined} />;
+  }
   // 插件的页面组件：卡片底和插件名由它自己画，不再套一层卡片
   if (view.shape === "page") return <PluginPageTile view={view} />;
   const isCircle = item.w === 1 && item.h === 1;
@@ -153,7 +172,7 @@ function TileView({ spec, item }: { spec: WidgetSpec; item: HomeItem }) {
       // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
       className={cn(
         "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100",
-        isPill ? "rounded-(--tile-pill-radius) px-3.5 py-0" : "rounded-tile px-3.5 py-3",
+        isPill ? "rounded-(--tile-pill-radius) px-2.5 py-0" : "rounded-tile px-3.5 py-3",
       )}
     >
       <Body view={view} />
@@ -195,11 +214,13 @@ export function WidgetTile({
   item,
   order,
   edit,
+  preview,
 }: {
   spec: WidgetSpec;
   item: HomeItem;
   order: number;
   edit?: TileEdit;
+  preview?: boolean;
 }) {
   const { t } = useT();
   const style = {
@@ -237,7 +258,7 @@ export function WidgetTile({
             </Card>
           }
         >
-          <TileView spec={spec} item={item} />
+          <TileView spec={spec} item={item} showEmptyPlaceholder={Boolean(edit || preview)} />
         </TileBoundary>
       </div>
       {edit && !edit.lifted ? (

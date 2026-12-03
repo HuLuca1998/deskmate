@@ -8,7 +8,7 @@ import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
 import { progressAt } from "../system/media.ts";
 import { mediaFeed } from "../system/media-feed.ts";
-import { type LyricsClock, type TimedWord, wordFillPlan } from "./lyrics-timing.ts";
+import { type LyricsClock, shouldHideLyrics, type TimedWord, wordFillPlan } from "./lyrics-timing.ts";
 import { CoverArt } from "./media-view.tsx";
 
 type Lyrics = Extract<WidgetView, { shape: "lyrics" }>;
@@ -222,7 +222,7 @@ function TransportControls({
  * - controls: true → 封面 + 切歌控制 + 逐字歌词组合卡（5×2 / 6×2 两行、6×3 / 8×3 三行舞台）
  * - 默认 → 紧凑逐字歌词卡（4×1 / 5×1 单行胶囊、5×2 / 6×2 专辑封面模糊氛围两行卡）
  */
-export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
+export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: CellSize; emptyLabel?: string }) {
   const { t } = useT();
   const media = useMediaSnapshot();
   const np = media.nowPlaying;
@@ -230,11 +230,12 @@ export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
   const words = view.line.words;
   const clock: LyricsClock = { positionMs: view.positionMs, atMs: view.atMs, rate: view.rate };
   const lineKey = view.line.text;
+  const hidden = shouldHideLyrics(view, np ? np.playing : undefined);
 
   // 换句时轻微上浮淡入，只动 opacity 和 transform（08-motion §1）
   useLayoutEffect(() => {
     const el = lineRef.current;
-    if (!el || !lineKey || reducedMotion()) return;
+    if (!el || !lineKey || hidden || reducedMotion()) return;
     const anim = el.animate(
       [
         { opacity: 0.35, transform: "translateY(4px)" },
@@ -243,7 +244,19 @@ export function LyricsView({ view, size }: { view: Lyrics; size: CellSize }) {
       { duration: DUR[2], easing: EASE.outSoft },
     );
     return () => anim.cancel();
-  }, [lineKey]);
+  }, [lineKey, hidden]);
+
+  // 未播放或无字时自动完全透明隐藏（product.md 第 84 条）；仅编辑态/组件库预览显示淡虚线占位便于拖放调整
+  if (hidden) {
+    if (!emptyLabel) return null;
+    return (
+      <div className="flex h-full min-w-0 items-center justify-center px-2">
+        <span className="truncate rounded-full border border-dashed border-foreground/22 bg-background/25 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+          {emptyLabel}
+        </span>
+      </div>
+    );
+  }
 
   const activeLine =
     words && words.length > 0
