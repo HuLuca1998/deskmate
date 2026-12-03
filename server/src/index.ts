@@ -50,6 +50,7 @@ import {
 } from "./plugins/electron.ts";
 import { systemGit } from "./plugins/git.ts";
 import { closePluginStreams } from "./plugins/plugin-api.ts";
+import { fakeChatLaunch } from "./selfcheck/chat-agent.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
@@ -404,7 +405,13 @@ async function start(): Promise<void> {
     log: (line) => console.error(line),
   });
   // 对话与项目（adr-017）：经 ACP 和 agent 对话，每个对话挂一个 MCP 网关
-  chat = createChat({ home, events, mcp, version: app.getVersion() });
+  chat = createChat({
+    home,
+    events,
+    mcp,
+    version: app.getVersion(),
+    launch: shotsDir ? fakeChatLaunch : undefined,
+  });
   handlePluginProtocol(
     plugins,
     pluginState,

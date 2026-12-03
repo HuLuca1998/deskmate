@@ -10,6 +10,7 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
+import { runChatCheck } from "./chat-check.ts";
 import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
@@ -49,7 +50,7 @@ export async function runShots(
     plugins?: PluginService;
     /** 现在开着几条推送连接 */
     streams?(): number;
-    /** 只跑其中一段：motion、edit、windows、mcp */
+    /** 只跑其中一段：motion、edit、windows、mcp、chat */
     only?: string;
   },
   dir: string,
@@ -88,6 +89,13 @@ export async function runShots(
   // --only=mcp：MCP 管理面板，加两条服务后深浅主题各截一张（selfcheck/mcp-check.ts）
   if (services.only === "mcp") {
     await runMcpCheck(win, services, shot, wait);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=chat：对话面板，假 agent 演一轮、停在提问和权限卡，深浅主题各截（selfcheck/chat-check.ts）
+  if (services.only === "chat") {
+    await runChatCheck(win, services, shot, wait);
     console.log("SHOTS_DONE");
     return;
   }

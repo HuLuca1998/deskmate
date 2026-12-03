@@ -7,7 +7,7 @@ import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
-import { isInstalled, launchProcess } from "./agent.ts";
+import { isInstalled, type Launch, launchProcess } from "./agent.ts";
 import { SessionStore } from "./store.ts";
 
 /**
@@ -33,6 +33,8 @@ export function createChat(opts: {
   events: EventHub;
   mcp: { service: McpService; endpoints: MountEndpoints };
   version: string;
+  /** 自查换成进程内的假 agent（selfcheck/chat-agent.ts）：不起主人的 codex、agy，也就都当装了 */
+  launch?: Launch;
 }): Chat {
   const data = opts.home ? path.join(opts.home.dataDir, "sessions") : undefined;
   const ownerDir = opts.home
@@ -68,10 +70,11 @@ export function createChat(opts: {
     projects: () => projects,
     owner,
     events: opts.events,
-    launch: launchProcess,
+    launch: opts.launch ?? launchProcess,
     version: opts.version,
     idleMs: IDLE_MS,
     async installed(command) {
+      if (opts.launch) return true;
       const hit = cache.get(command);
       if (hit && Date.now() - hit.at < INSTALLED_TTL) return hit.ok;
       const ok = await isInstalled(command);
