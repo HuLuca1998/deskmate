@@ -1,78 +1,187 @@
+import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
+import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
 
-/**
- * 对话面板的纯工具函数（不引 React，方便单测）：
- * 面板 id 约定为 `chat:<sessionId>`，以及相对时间、配置项排序、token 计数格式化。
- */
+/** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
 
-export const CHAT_PANEL_PREFIX = "chat:";
+const PREFIX = "chat:";
+export const chatPanelId = (sessionId: string) => `${PREFIX}${sessionId}`;
+export const isChatPanelId = (id: string) => id.startsWith(PREFIX) && id.length > PREFIX.length;
+export const sessionIdFromPanel = (id: string) => (isChatPanelId(id) ? id.slice(PREFIX.length) : undefined);
 
-export function chatPanelId(sessionId: string): string {
-  return `${CHAT_PANEL_PREFIX}${sessionId}`;
-}
-
-export function isChatPanelId(id: string): boolean {
-  return id.startsWith(CHAT_PANEL_PREFIX) && id.length > CHAT_PANEL_PREFIX.length;
-}
-
-export function sessionIdFromPanel(id: string): string | undefined {
-  return isChatPanelId(id) ? id.slice(CHAT_PANEL_PREFIX.length) : undefined;
-}
-
-/** 从存下来的 dockview 版面里挑出所有 chat:<id> 面板，重启后先放行，对话清单到了再收掉已删的 */
+/** 存下来的 dockview 版面里的对话面板：重启后先放行，对话清单到了再收掉已删的 */
 export function savedChatPanels(raw: unknown): string[] {
-  const panels = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).panels : undefined;
-  if (typeof panels !== "object" || panels === null || Array.isArray(panels)) return [];
-  return Object.keys(panels).filter(isChatPanelId);
+  const panels = (raw as { panels?: unknown } | null)?.panels;
+  return typeof panels === "object" && panels !== null && !Array.isArray(panels)
+    ? Object.keys(panels).filter(isChatPanelId)
+    : [];
 }
 
-export type RelativeTime = { key: "justNow" } | { key: "minutes" | "hours" | "days"; count: number };
-
-/** 侧栏对话右侧的简短相对时间：刚刚 / 5m / 3h / 2d */
-export function relativeTimeParts(timestamp: number, now = Date.now()): RelativeTime {
-  const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
-  if (diffSec < 60) return { key: "justNow" };
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return { key: "minutes", count: diffMin };
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return { key: "hours", count: diffHour };
-  return { key: "days", count: Math.floor(diffHour / 24) };
+/** 侧栏对话右侧的短时间：刚刚 / 5m / 3h / 2d */
+export function relativeTime(
+  at: number,
+  now: number,
+): { key: "justNow" | "minutes" | "hours" | "days"; count: number } {
+  const min = Math.floor(Math.max(0, now - at) / 60_000);
+  if (min < 1) return { key: "justNow", count: 0 };
+  if (min < 60) return { key: "minutes", count: min };
+  return min < 1440 ? { key: "hours", count: Math.floor(min / 60) } : { key: "days", count: Math.floor(min / 1440) };
 }
 
-const CATEGORY_ORDER: Record<string, number> = {
-  model: 0,
-  mode: 1,
-  thought_level: 2,
-};
+/** 用时：不到一秒回 undefined（「思考了 0 秒」没意义），否则给词条当参数 */
+export function duration(ms: number): { minutes: number; seconds: number } | undefined {
+  const total = Math.round(ms / 1000);
+  return total < 1 ? undefined : { minutes: Math.floor(total / 60), seconds: total % 60 };
+}
 
-/** 配置项排序：model、mode、thought_level 排在最前面，其余按原顺序 */
-export function sortConfigOptions(options: readonly ConfigOption[]): ConfigOption[] {
+/** 项目里的文件显示相对路径（agent 常给绝对路径） */
+export function relPath(path: string, root: string | undefined): string {
+  if (!root) return path;
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return path.startsWith(base) ? path.slice(base.length) : path;
+}
+
+/** 标题、命令里出现的项目路径都去掉（「Read file '/Users/…/app/src/a.ts'」→「Read file 'src/a.ts'」） */
+export function stripRoot(text: string, root: string | undefined): string {
+  if (!root) return text;
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return text.replaceAll(base, "");
+}
+
+/** 改动的行数：按行比较，前后相同的不算 */
+export function diffStat(old: string | null, neu: string): { added: number; removed: number } {
+  const a = old ? old.split("\n") : [];
+  const b = neu.split("\n");
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return { added: b.length - head - tail, removed: a.length - head - tail };
+}
+
+const READS = new Set(["read", "search", "fetch"]);
+const done = (t: ToolItem) => t.status === "completed" || t.status === "failed";
+
+/**
+ * 一组工具调用的一行摘要：全是命令 → 命令，全是读、搜 → 查看，别的 → 工具；
+ * 正在跑的那条的标题、失败几条、改了几个文件和增删行数。
+ */
+export function toolsSummary(tools: readonly ToolItem[]) {
+  const label = tools.every((t) => t.toolKind === "execute")
+    ? "commands"
+    : tools.every((t) => READS.has(t.toolKind))
+      ? "reads"
+      : "tools";
+  let added = 0;
+  let removed = 0;
+  const files = new Set<string>();
+  for (const t of tools)
+    for (const d of t.diffs) {
+      const s = diffStat(d.old, d.new);
+      added += s.added;
+      removed += s.removed;
+      files.add(d.path);
+    }
+  return {
+    label,
+    count: tools.length,
+    current: tools.findLast((t) => !done(t)),
+    failed: tools.filter((t) => t.status === "failed" || (t.exit !== undefined && t.exit !== 0)).length,
+    files: files.size,
+    added,
+    removed,
+  } as const;
+}
+
+const ORDER: Record<string, number> = { model: 0, mode: 1, thought_level: 2 };
+
+/** 输入框下的配置项：模型、模式、思考深度在前；别的带上名字（只写「Off」看不出是什么） */
+export function configPills(options: readonly ConfigOption[]): { option: ConfigOption; label: string }[] {
   return options
-    .map((option, index) => ({ option, index }))
-    .sort((a, b) => {
-      const ra = a.option.category !== undefined ? (CATEGORY_ORDER[a.option.category] ?? 99) : 99;
-      const rb = b.option.category !== undefined ? (CATEGORY_ORDER[b.option.category] ?? 99) : 99;
-      return ra !== rb ? ra - rb : a.index - b.index;
-    })
-    .map((entry) => entry.option);
+    .map((option, i) => ({ option, i, rank: ORDER[option.category ?? ""] ?? 9 }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(({ option, rank }) => {
+      const value = option.choices.find((c) => c.value === option.value)?.name ?? option.value;
+      return { option, label: rank < 9 ? value : `${option.name} · ${value}` };
+    });
 }
 
-/** 上下文用量数字的紧凑展示（如 32.4k / 200k） */
-export function formatTokenCount(count: number): string {
-  if (!Number.isFinite(count) || count < 0) return "0";
-  if (count >= 1_000_000) {
-    const m = count / 1_000_000;
-    return `${m >= 10 ? Math.round(m) : Number(m.toFixed(1))}M`;
-  }
-  if (count >= 1_000) {
-    const k = count / 1_000;
-    return `${k >= 100 ? Math.round(k) : Number(k.toFixed(1))}k`;
-  }
-  return String(Math.round(count));
+/** 上下文用量：32.4k / 200k，和百分比 */
+export function tokens(n: number): string {
+  if (n >= 1e6) return `${Number((n / 1e6).toFixed(1))}M`;
+  return n >= 1e3 ? `${Number((n / 1e3).toFixed(n >= 1e5 ? 0 : 1))}k` : String(Math.round(Math.max(0, n)));
+}
+export const percent = (used: number, size: number) =>
+  size > 0 ? Math.max(0, Math.min(100, Math.round((used / size) * 100))) : 0;
+
+// ---- 提问表单 ----
+
+/** 表单里正在填的：数字也先按文字存，提交时才换 */
+export type Draft = Record<string, string | boolean | string[]>;
+
+/** 一道题现在的值：没动过就用 agent 给的默认值 */
+export function draftValue(f: FormField, draft: Draft): string | boolean | string[] {
+  const v = draft[f.name] ?? f.default;
+  if (v === undefined) return f.type === "multi" ? [] : f.type === "boolean" ? false : "";
+  return typeof v === "number" ? String(v) : v;
 }
 
-/** 计算用量百分比（0–100） */
-export function usagePercent(used: number, size: number): number {
-  if (!Number.isFinite(used) || !Number.isFinite(size) || size <= 0) return 0;
-  return Math.max(0, Math.min(100, Math.round((used / size) * 100)));
+/** 补充文字框露不露：codex 选了「None of the above」才露；agy 的一直能填 */
+export function showsNote(f: FormField, draft: Draft): boolean {
+  if (f.other === undefined) return false;
+  if (f.otherOption === undefined) return true;
+  const v = draftValue(f, draft);
+  return Array.isArray(v) ? v.includes(f.otherOption) : v === f.otherOption;
+}
+
+/** 填好的表单 → 交回去的答复；必填没填、超出范围回 undefined（提交按钮灰着） */
+export function formAnswer(fields: readonly FormField[], draft: Draft): Record<string, FormValue> | undefined {
+  const out: Record<string, FormValue> = {};
+  const within = (n: number, f: FormField) =>
+    (f.min === undefined || n >= f.min) && (f.max === undefined || n <= f.max);
+  for (const f of fields) {
+    if (f.noteFor) continue;
+    const v = draftValue(f, draft);
+    if (f.type === "boolean") out[f.name] = v === true;
+    else if (Array.isArray(v)) {
+      if ((f.required && v.length === 0) || (v.length > 0 && !within(v.length, f))) return undefined;
+      if (v.length > 0 || f.required) out[f.name] = v;
+    } else if (typeof v === "string") {
+      const s = f.type === "text" ? v : v.trim();
+      if (!s.trim()) {
+        if (f.required) return undefined;
+        continue;
+      }
+      if (f.type === "number") {
+        const n = Number(s);
+        if (!Number.isFinite(n) || !within(n, f)) return undefined;
+        out[f.name] = n;
+      } else if (f.type === "text" && !within(s.length, f)) return undefined;
+      else out[f.name] = s;
+    }
+    const note = f.other && showsNote(f, draft) ? draft[f.other] : undefined;
+    if (f.other && typeof note === "string" && note.trim()) out[f.other] = note.trim();
+  }
+  return out;
+}
+
+/** 答完收成一行：每题选了什么 */
+export function formSummary(
+  fields: readonly FormField[],
+  content: Record<string, FormValue> | undefined,
+  words: { yes: string; no: string; sep: string },
+): string {
+  const label = (f: FormField, v: string) => f.options.find((o) => o.value === v)?.label ?? v;
+  const parts: string[] = [];
+  for (const f of fields) {
+    const v = content?.[f.name];
+    if (f.noteFor || v === undefined) continue;
+    if (typeof v === "boolean") parts.push(`${f.title} ${v ? words.yes : words.no}`);
+    else if (Array.isArray(v)) parts.push(v.map((x) => label(f, x)).join(words.sep));
+    else parts.push(f.secret ? "••••" : label(f, String(v)));
+    const note = f.other ? content?.[f.other] : undefined;
+    if (typeof note === "string") parts.push(note);
+  }
+  return parts.filter(Boolean).join(" · ");
 }

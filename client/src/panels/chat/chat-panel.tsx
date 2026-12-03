@@ -1,226 +1,283 @@
 import type { IDockviewPanelProps } from "dockview-react";
-import { ArrowDown, LoaderCircle, MessageSquare } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, Info, LoaderCircle } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
-import { useAgents, useChat, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
+import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
+import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { ChatComposer } from "./chat-composer.tsx";
-import { ChatHeader } from "./chat-header.tsx";
 import { sessionIdFromPanel } from "./chat-panels.ts";
-import { ChatRowView, WorkingRow } from "./chat-rows.tsx";
-import { EnvironmentCard } from "./environment-card.tsx";
-
-const BOTTOM_THRESHOLD = 72;
-
-interface ChatPanelProps {
-  sessionId: string;
-  onGone?: () => void;
-}
+import { Composer } from "./composer.tsx";
+import { Environment } from "./environment.tsx";
+import { ItemView } from "./items.tsx";
 
 /**
- * 对话面板主视图（docs/adr-017-对话与项目.md，product.md 第 90 条）：
- * 顶栏 → 消息流（含智能跟随滚动与回到底部按钮）→ 底部输入区；右上角叠加可收起的环境信息浮层。
+ * 对话面板（adr-017，product.md 第 90 条）：顶栏 → 对话 → 状态行 → 输入框；环境信息浮在右上角。
+ * 不抖的几条：条目只往后加、原地变，新来的淡入（transform/opacity）；贴着底部时内容一长就同一帧跟到底
+ * （ResizeObserver 在画之前回调）；「工作中」在输入框上面固定的一行里，不在对话里跳来跳去；
+ * 长对话只画最后一段，往上翻到顶再多画一段，位置靠浏览器的滚动锚定保持。
  */
-export function ChatPanel({ sessionId, onGone }: ChatPanelProps) {
+
+const PAGE = 80;
+const NEAR = 48;
+
+function useFeed(folded: Folded | undefined) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+  const [limit, setLimit] = useState(PAGE);
+  /** 打开时已有的条目不播入场 */
+  const initial = useRef<Set<string>>(undefined);
+  if (folded && !initial.current) initial.current = new Set(folded.items.map((i) => i.key));
+
+  const toBottom = useCallback(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+  const loaded = folded !== undefined;
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const inner = content.current;
+    if (!el || !inner || !loaded) return;
+    toBottom();
+    const ro = new ResizeObserver(() => stick.current && toBottom());
+    ro.observe(el);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [toBottom, loaded]);
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
+    stick.current = near;
+    setAtBottom(near);
+    if (el.scrollTop < 300) setLimit((l) => (folded && l < folded.items.length ? l + PAGE : l));
+  };
+  const follow = () => {
+    stick.current = true;
+    setAtBottom(true);
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+  };
+  const items = folded ? folded.items.slice(-limit) : [];
+  const fresh = (key: string) => !initial.current?.has(key);
+  return { scroller, content, onScroll, atBottom, follow, items, fresh, stick };
+}
+
+function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string): void }) {
+  const { t } = useT();
+  const [editing, setEditing] = useState(false);
+  const title = meta.title || t("chat:untitled");
+  if (!editing)
+    return (
+      <button
+        type="button"
+        title={t("chat:header.rename")}
+        onDoubleClick={() => setEditing(true)}
+        className="min-w-0 truncate rounded-md px-1 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {title}
+      </button>
+    );
+  const done = (value: string | undefined) => {
+    setEditing(false);
+    if (value !== undefined && value.trim() !== meta.title) onRename(value.trim());
+  };
+  return (
+    <input
+      // biome-ignore lint/a11y/noAutofocus: 双击标题后就是要改它
+      autoFocus
+      defaultValue={meta.title}
+      aria-label={t("chat:header.rename")}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={(e) => done(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) done(e.currentTarget.value);
+        if (e.key === "Escape") done(undefined);
+      }}
+      className="h-6 min-w-0 flex-1 rounded-md bg-secondary px-1.5 text-[13px] font-semibold outline-none ring-1 ring-primary/50 select-text"
+    />
+  );
+}
+
+/** 输入框上面的一行：工作中 N 秒 / 等你答复 / 正在启动；没事时留着位置不显示，输入框不跳 */
+function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded: Folded | undefined; agent: string }) {
+  const { t } = useT();
+  const running = folded?.running ?? false;
+  const time = useDuration(running ? folded?.turnStart : undefined);
+  const text =
+    meta.status === "waiting"
+      ? t("chat:status.waiting")
+      : meta.status === "starting"
+        ? t("chat:status.starting", { agent })
+        : running
+          ? t("chat:status.working", { duration: time ?? "" })
+          : "";
+  return (
+    <div
+      aria-live="polite"
+      className={cn(
+        "mx-auto flex h-6 w-full max-w-[760px] shrink-0 items-center gap-1.5 px-5.5 text-[12px] text-muted-foreground transition-opacity duration-(--dur-2)",
+        text ? "opacity-100" : "opacity-0",
+      )}
+    >
+      {meta.status === "waiting" ? (
+        <i aria-hidden className="size-1.5 rounded-full bg-primary" />
+      ) : (
+        <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+      )}
+      <span className="tabular-nums">{text}</span>
+    </div>
+  );
+}
+
+export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: () => void }) {
   const { t } = useT();
   const sessions = useSessions();
   const projects = useProjects();
   const agents = useAgents();
-  const { meta, folded, rows } = useChat(sessionId);
+  const { meta, folded } = useChat(sessionId);
   const actions = useChatActions();
+  const feed = useFeed(folded);
+  const [env, setEnv] = useState(false);
 
-  const [envOpen, setEnvOpen] = useState(false);
-  const [atBottom, setAtBottom] = useState(true);
-  const feedRef = useRef<HTMLDivElement>(null);
-  const stickRef = useRef(true);
-
-  // 对话清单加载后若此对话已被删，自行关闭面板
   useEffect(() => {
     if (sessions !== undefined && !meta) onGone?.();
   }, [sessions, meta, onGone]);
-
-  // Esc 收起右上角环境浮层
   useEffect(() => {
-    if (!envOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setEnvOpen(false);
+    if (!env) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setEnv(false);
+    const down = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest?.("[data-chat-env]")) setEnv(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [envOpen]);
+    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", down);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("pointerdown", down);
+    };
+  }, [env]);
 
-  const scrollToBottom = useCallback((smooth: boolean) => {
-    const el = feedRef.current;
-    if (!el) return;
-    el.scrollTo({
-      top: el.scrollHeight,
-      behavior: smooth && !reducedMotion() ? "smooth" : "auto",
-    });
-    stickRef.current = true;
-    setAtBottom(true);
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    const el = feedRef.current;
-    if (!el) return;
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
-    stickRef.current = near;
-    setAtBottom((prev) => (prev === near ? prev : near));
-  }, []);
-
-  // 流式内容更新时若仍在底部附近则自动跟到底（用 instant 避免流式抖动）
-  const streamSignature = useMemo(() => {
-    const last = folded?.items[folded.items.length - 1];
-    const tailLen = last && "text" in last ? last.text.length : last && "output" in last ? last.output.length : 0;
-    return `${folded?.count ?? 0}:${rows.length}:${tailLen}:${folded?.running ? 1 : 0}`;
-  }, [folded, rows.length]);
-
-  useEffect(() => {
-    if (!streamSignature || !stickRef.current) return;
-    const el = feedRef.current;
-    if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [streamSignature]);
-
-  const handleAnswer = useCallback(
-    (id: string, answer: AskAnswer) => {
-      void actions.answer.run(id, answer);
-    },
-    [actions.answer],
-  );
-
-  const handleSend = useCallback(
+  const answer = useCallback((id: string, a: AskAnswer) => void actions.answer.run(id, a), [actions.answer.run]);
+  const send = actions.send.run;
+  const onSend = useCallback(
     async (text: string) => {
-      stickRef.current = true;
-      setAtBottom(true);
-      const res = await actions.send.run(sessionId, text);
-      return res !== undefined;
+      feed.stick.current = true;
+      return (await send(sessionId, text)) !== undefined;
     },
-    [actions.send, sessionId],
+    [send, sessionId, feed.stick],
   );
 
-  if (sessions === undefined || !meta) {
+  if (!meta)
     return (
-      <div className="grid h-full place-items-center bg-background text-xs text-muted-foreground">
-        {sessions === undefined ? (
-          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
-        ) : (
-          <span>{t("chat:gone")}</span>
-        )}
+      <div className="grid h-full place-items-center bg-background text-[12.5px] text-muted-foreground">
+        {sessions === undefined ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : t("chat:gone")}
       </div>
     );
-  }
 
-  const projectName = projects?.find((p) => p.id === meta.projectId)?.name;
-  const agentName = agents?.find((a) => a.id === meta.agent)?.name ?? meta.agent;
-  const running = Boolean(folded?.running || meta.status === "running");
-  const lastItem = folded?.items[folded.items.length - 1];
-  const lastIsActiveThought = lastItem?.kind === "thought" && lastItem.end === undefined;
-  const showWorking = Boolean(folded?.running && !lastIsActiveThought);
-  const showEmpty = folded !== undefined && rows.length === 0 && !running;
-  const scrollLabel = t("chat:composer.scrollToBottom");
-
+  const project = projects?.find((p) => p.id === meta.projectId);
+  const agent = agents?.find((a) => a.id === meta.agent)?.name ?? meta.agent;
+  const running = folded?.running ?? false;
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-background text-foreground [background-image:var(--panel-glow)]">
-      <ChatHeader
-        meta={meta}
-        agentName={agentName}
-        envOpen={envOpen}
-        renaming={actions.update.pending}
-        onRename={(title) => void actions.update.run(sessionId, { title })}
-        onToggleEnv={() => setEnvOpen((v) => !v)}
-      />
-
-      <EnvironmentCard
-        sessionId={sessionId}
-        open={envOpen}
-        onClose={() => setEnvOpen(false)}
-        onRevealProject={() => void actions.revealProject.run(meta.projectId)}
-      />
-
-      {/* 消息流区域 */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={feedRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
-          {folded === undefined ? (
-            <div className="grid h-full place-items-center text-muted-foreground">
-              <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
-            </div>
-          ) : showEmpty ? (
-            <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-3 text-center">
-              <span className="grid size-11 place-items-center rounded-2xl bg-secondary/80 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
-                <MessageSquare className="size-5" aria-hidden />
-              </span>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                {projectName
-                  ? t("chat:empty.prompt", { project: projectName, agent: agentName })
-                  : t("chat:empty.promptFallback", { agent: agentName })}
-              </p>
-            </div>
-          ) : (
-            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3.5 pb-4">
-              {rows.map((row) => (
-                <ChatRowView
-                  key={row.kind === "group" ? row.key : row.item.key}
-                  row={row}
-                  answerPending={actions.answer.pending}
-                  onAnswer={handleAnswer}
-                />
-              ))}
-              {showWorking ? <WorkingRow start={folded.turnStart} /> : null}
-            </div>
-          )}
-        </div>
-
-        {/* 主人往上翻时右下角浮出「回到底部」图标按钮（纯 transform + opacity） */}
-        <div
-          className={cn(
-            "pointer-events-none absolute right-5 bottom-3 z-20 transition-[opacity,transform] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
-            atBottom ? "translate-y-2 scale-90 opacity-0" : "pointer-events-auto translate-y-0 scale-100 opacity-100",
-          )}
+    <div
+      data-chat-panel={sessionId}
+      className="relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
+    >
+      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
+        <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
+        <span className="shrink-0 text-[11.5px] text-muted-foreground">
+          {project ? `${project.name} · ${agent}` : agent}
+        </span>
+        {meta.status === "error" ? (
+          <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-[11px] text-destructive">
+            {t("chat:status.error")}
+          </span>
+        ) : null}
+        <Button
+          data-chat-env
+          variant={env ? "secondary" : "ghost"}
+          size="icon-sm"
+          title={t("chat:env.title")}
+          aria-label={t("chat:env.title")}
+          aria-pressed={env}
+          onClick={() => setEnv((v) => !v)}
+          className="ml-auto text-muted-foreground"
         >
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            title={scrollLabel}
-            aria-label={scrollLabel}
-            tabIndex={atBottom ? -1 : 0}
-            onClick={() => scrollToBottom(true)}
-            className="rounded-full bg-popover/95 shadow-tile ring-1 ring-border hover:bg-accent"
-          >
-            <ArrowDown className="size-4" />
-          </Button>
-        </div>
+          <Info />
+        </Button>
+      </header>
+      <div data-chat-env className="contents">
+        <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
       </div>
 
-      <ChatComposer
-        agentName={agentName}
+      <div className="relative min-h-0 flex-1">
+        <div ref={feed.scroller} onScroll={feed.onScroll} className="h-full overflow-y-auto overscroll-contain">
+          <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
+            {!folded ? (
+              <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
+            ) : folded.items.length === 0 && !running ? (
+              <p className="m-0 py-16 text-center text-[13px] text-muted-foreground">
+                {t("chat:empty", { project: project?.name ?? "", agent })}
+              </p>
+            ) : (
+              feed.items.map((item) => (
+                <div
+                  key={item.key}
+                  className={cn(
+                    "min-w-0",
+                    feed.fresh(item.key) &&
+                      "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
+                  )}
+                >
+                  <ItemView
+                    item={item}
+                    root={project?.path}
+                    answering={item.kind === "ask" && actions.answer.pending}
+                    onAnswer={answer}
+                  />
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          title={t("chat:composer.toBottom")}
+          aria-label={t("chat:composer.toBottom")}
+          tabIndex={feed.atBottom ? -1 : 0}
+          onClick={feed.follow}
+          className={cn(
+            "absolute right-4 bottom-2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform] duration-(--dur-2) ease-(--ease-out-soft)",
+            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+          )}
+        >
+          <ArrowDown />
+        </Button>
+      </div>
+
+      <StatusLine meta={meta} folded={folded} agent={agent} />
+      <Composer
+        agent={agent}
         running={running}
-        starting={meta.status === "starting"}
-        sending={actions.send.pending}
-        cancelling={actions.cancel.pending}
-        updatingConfig={actions.update.pending}
+        ready={meta.status !== "starting" && !actions.send.pending}
         config={meta.config}
         usage={meta.usage}
-        onSend={handleSend}
+        onSend={onSend}
         onCancel={() => void actions.cancel.run(sessionId)}
-        onChangeConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
+        onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
       />
     </div>
   );
 }
 
-/** dockview 面板入口：按面板 id（chat:<对话 id>）拆出 sessionId 渲染对话 */
+/** dockview 面板：面板 id 是 chat:<对话 id> */
 export function ChatPanelContent({ api }: IDockviewPanelProps) {
-  const { t } = useT();
-  const sessionId = sessionIdFromPanel(api.id);
+  const id = sessionIdFromPanel(api.id);
   const close = useCallback(() => api.close(), [api]);
-  if (!sessionId) {
-    return (
-      <div className="grid h-full place-items-center bg-background text-xs text-muted-foreground">{t("chat:gone")}</div>
-    );
-  }
-  return <ChatPanel sessionId={sessionId} onGone={close} />;
+  return id ? <ChatPanel sessionId={id} onGone={close} /> : null;
 }

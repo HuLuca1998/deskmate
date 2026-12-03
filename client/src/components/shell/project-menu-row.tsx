@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { chatPanelId, relativeTimeParts } from "../../panels/chat/chat-panels.ts";
+import { chatPanelId, relativeTime } from "../../panels/chat/chat-panels.ts";
 
 interface SessionItemProps {
   session: SessionMeta;
@@ -42,7 +42,7 @@ function SessionRow({ session, now, isOpen, isActive, waiting, onOpen, onRename,
   const { t } = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const title = session.title.trim() || t("chat:untitled");
-  const rel = relativeTimeParts(session.updatedAt, now);
+  const rel = relativeTime(session.updatedAt, now);
   const relText = rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count });
   const running = session.status === "running" || session.status === "starting";
   const failed = session.status === "error";

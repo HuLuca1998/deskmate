@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
-import type { Folded } from "../../../server/src/contract/chat/fold.ts";
+import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
 import {
   readOwnerRequests,
   readProjects,
@@ -20,7 +20,6 @@ import { readPlace, readPlacements } from "../../../server/src/contract/placemen
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readStorageSummary } from "../../../server/src/contract/storage.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
-import { applyPush } from "../lib/chat-feed.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";

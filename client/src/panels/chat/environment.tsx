@@ -1,0 +1,97 @@
+import { FolderOpen, LoaderCircle } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { useEnvironment } from "../../hooks/use-chat.ts";
+import { useT } from "../../i18n/use-t.ts";
+import { configPills, percent, tokens } from "./chat-panels.ts";
+
+/**
+ * 右上角的环境信息（adr-017 §8）：浮在对话上面、不挤正文，打开了才去取；进出只动 opacity 和 transform。
+ */
+export function Environment({ id, open, onReveal }: { id: string; open: boolean; onReveal(): void }) {
+  const { t } = useT();
+  const env = useEnvironment(id, open);
+  const row = (label: string, value: ReactNode, key = label) => (
+    <Fragment key={key}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="m-0 min-w-0 break-words select-text">{value}</dd>
+    </Fragment>
+  );
+  const pct = env?.usage ? percent(env.usage.used, env.usage.size) : 0;
+  return (
+    <aside
+      aria-label={t("chat:env.title")}
+      aria-hidden={!open}
+      inert={!open}
+      className={cn(
+        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover/95 p-3 text-[12px] text-popover-foreground shadow-dialog ring-1 ring-border backdrop-blur-md transition-[opacity,transform] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+        open ? "opacity-100" : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0",
+      )}
+    >
+      {!env ? (
+        <div className="grid h-24 place-items-center text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-label={t("chat:env.loading")} />
+        </div>
+      ) : (
+        <dl className="m-0 grid max-h-[min(70vh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto">
+          {row(t("chat:env.host"), env.host)}
+          {row(
+            t("chat:env.project"),
+            <button
+              type="button"
+              title={t("chat:env.reveal")}
+              onClick={onReveal}
+              className="flex max-w-full items-center gap-1 text-left hover:text-primary"
+            >
+              <span className="truncate">{env.project.name}</span>
+              <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
+            </button>,
+          )}
+          {row(
+            t("chat:env.path"),
+            <span className="font-mono text-[11px] text-muted-foreground">{env.project.path}</span>,
+          )}
+          {env.git
+            ? row(
+                t("chat:env.git"),
+                <span className="font-mono text-[11.5px]">
+                  {env.git.branch}
+                  {env.git.worktree ? <span className="ml-1.5 text-primary">{t("chat:env.worktree")}</span> : null}
+                </span>,
+              )
+            : null}
+          {row(
+            t("chat:env.instructions"),
+            env.instructions.length > 0 ? (
+              <span className="font-mono text-[11.5px]">{env.instructions.join(" · ")}</span>
+            ) : (
+              t("chat:env.none")
+            ),
+          )}
+          {row(t("chat:env.agent"), [env.agent.name, env.agent.version].filter(Boolean).join(" "))}
+          {configPills(env.config).map(({ option }) =>
+            row(option.name, option.choices.find((c) => c.value === option.value)?.name ?? option.value, option.id),
+          )}
+          {row(t("chat:env.mcp"), t("chat:env.mcpCount", { count: env.mcpTools }))}
+          {env.usage
+            ? row(
+                t("chat:env.context"),
+                <span className="flex items-center gap-2 tabular-nums">
+                  {tokens(env.usage.used)} / {tokens(env.usage.size)}
+                  <span className="h-1 flex-1 overflow-hidden rounded-full bg-secondary">
+                    <span
+                      className={cn(
+                        "block h-full origin-left rounded-full",
+                        pct >= 90 ? "bg-destructive" : "bg-primary",
+                      )}
+                      style={{ transform: `scaleX(${pct / 100})` }}
+                    />
+                  </span>
+                </span>,
+              )
+            : null}
+        </dl>
+      )}
+    </aside>
+  );
+}

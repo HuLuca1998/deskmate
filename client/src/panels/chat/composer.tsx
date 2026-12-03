@@ -1,0 +1,142 @@
+import { ArrowUp, ChevronDown, Square } from "lucide-react";
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
+import { useT } from "../../i18n/use-t.ts";
+import { configPills, percent, tokens } from "./chat-panels.ts";
+
+/**
+ * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
+ * 跑着时发送键换成停止。下面一行是模型、模式这些配置项和上下文用量。
+ * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
+ */
+export function Composer({
+  agent,
+  running,
+  ready,
+  config,
+  usage,
+  onSend,
+  onCancel,
+  onConfig,
+}: {
+  agent: string;
+  running: boolean;
+  /** 能发（不在启动、不在发送中） */
+  ready: boolean;
+  config: readonly ConfigOption[];
+  usage: Usage | undefined;
+  onSend(text: string): Promise<boolean>;
+  onCancel(): void;
+  onConfig(id: string, value: string): void;
+}) {
+  const { t } = useT();
+  const [text, setText] = useState("");
+  const area = useRef<HTMLTextAreaElement>(null);
+  const can = ready && !running && text.trim().length > 0;
+  const send = async () => {
+    if (!can) return;
+    const value = text.trim();
+    setText("");
+    if (!(await onSend(value))) setText((now) => now || value);
+  };
+  const pct = usage ? percent(usage.used, usage.size) : 0;
+  const usageLabel = usage
+    ? t("chat:composer.usage", { used: tokens(usage.used), size: tokens(usage.size), percent: pct })
+    : "";
+  return (
+    <div className="shrink-0 px-4 pb-3">
+      <div className="mx-auto w-full max-w-[760px]">
+        <div className="flex items-end gap-2 rounded-xl bg-card px-2.5 py-2 shadow-tile ring-1 ring-border transition-shadow duration-(--dur-1) focus-within:ring-primary/50">
+          <textarea
+            ref={area}
+            rows={1}
+            value={text}
+            placeholder={t("chat:composer.placeholder", { agent })}
+            aria-label={t("chat:composer.placeholder", { agent })}
+            onChange={(e) => setText(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              void send();
+            }}
+            className="max-h-48 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-[13.5px] leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground/70"
+          />
+          {running ? (
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              title={t("chat:composer.stop")}
+              aria-label={t("chat:composer.stop")}
+              onClick={onCancel}
+              className="rounded-lg"
+            >
+              <Square className="size-3 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              size="icon-sm"
+              title={t("chat:composer.send")}
+              aria-label={t("chat:composer.send")}
+              disabled={!can}
+              onClick={() => {
+                void send();
+                area.current?.focus();
+              }}
+              className="rounded-lg"
+            >
+              <ArrowUp />
+            </Button>
+          )}
+        </div>
+        <div className="flex h-7 items-center gap-0.5 overflow-hidden px-1 pt-1">
+          {configPills(config).map(({ option, label }) => (
+            <DropdownMenu key={option.id}>
+              <DropdownMenuTrigger
+                disabled={option.choices.length === 0}
+                title={option.name}
+                aria-label={option.name}
+                className="flex h-6 max-w-48 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="truncate">{label}</span>
+                <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="max-w-72 min-w-44">
+                <DropdownMenuRadioGroup
+                  value={option.value}
+                  onValueChange={(v) => typeof v === "string" && v !== option.value && onConfig(option.id, v)}
+                >
+                  {option.choices.map((c) => (
+                    <DropdownMenuRadioItem key={c.value} value={c.value} className="items-start">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-[12.5px]">{c.name}</span>
+                        {c.description ? (
+                          <span className="line-clamp-2 text-[11px] text-muted-foreground">{c.description}</span>
+                        ) : null}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
+          {usage ? (
+            <span
+              title={usageLabel}
+              className={`ml-auto shrink-0 pl-2 text-[11.5px] tabular-nums ${pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}
+            >
+              {t("chat:composer.context", { percent: pct })}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

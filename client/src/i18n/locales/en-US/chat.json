@@ -1,123 +1,94 @@
 {
   "untitled": "New chat",
+  "gone": "This chat was deleted.",
+  "empty": "Ask {{agent}} to do something in {{project}}",
   "status": {
-    "idle": "Idle",
-    "starting": "Starting",
-    "ready": "Ready",
+    "starting": "Starting {{agent}}",
     "running": "Working",
+    "working": "Working {{duration}}",
     "waiting": "Waiting for you",
     "error": "Error"
   },
   "header": {
-    "renameHint": "Double-click to rename",
-    "renameInput": "Chat title",
-    "environment": "Environment",
-    "closeEnvironment": "Hide environment"
+    "rename": "Double-click to rename"
   },
-  "empty": {
-    "prompt": "Ask {{agent}} to help in {{project}}",
-    "promptFallback": "Ask {{agent}} to help with something"
+  "duration": {
+    "seconds": "{{seconds}}s",
+    "minutes": "{{minutes}}m {{seconds}}s"
   },
   "thought": {
     "thinking": "Thinking {{duration}}",
     "thoughtFor": "Thought for {{duration}}",
-    "expand": "Expand thoughts",
-    "collapse": "Collapse thoughts"
-  },
-  "working": "Working {{duration}}",
-  "duration": {
-    "seconds": "{{seconds}}s",
-    "minutesSeconds": "{{minutes}}m {{seconds}}s"
-  },
-  "turn": {
-    "elapsed": "Took {{duration}}",
-    "cancelled": "Stopped",
-    "maxTokens": "Output limit reached",
-    "refusal": "Refused by agent",
-    "error": "Ended with error"
+    "done": "Thoughts"
   },
   "tool": {
     "group": {
       "commands": "Ran {{count}} commands",
-      "reads": "Viewed {{count}} files",
-      "tools": "Called {{count}} tools"
+      "reads": "Looked at {{count}} places",
+      "tools": "Used {{count}} tools"
     },
-    "exitCode": "Exit {{code}}",
-    "copy": "Copy command and output",
-    "copied": "Copied",
-    "showOutput": "Show output ({{lines}} lines)",
-    "hideOutput": "Hide output",
-    "newFile": "New",
-    "editedFile": "Edited",
-    "expandDiff": "Show file content",
-    "collapseDiff": "Hide file content",
-    "previousContent": "Before",
-    "updatedContent": "After",
-    "noTitle": "Tool call"
+    "now": "now {{what}}",
+    "failed": "{{count}} failed",
+    "exit": "exit {{code}}",
+    "newFile": "new",
+    "copy": "Copy",
+    "untitled": "Tool call",
+    "noDetail": "Nothing more to show"
   },
-  "code": {
-    "copy": "Copy code",
-    "copied": "Copied"
-  },
+  "copied": "Copied",
+  "copyCode": "Copy code",
   "plan": {
-    "title": "Task list"
+    "title": "Plan"
+  },
+  "stop": {
+    "cancelled": "Stopped",
+    "maxTokens": "Hit the output limit",
+    "refusal": "The agent refused",
+    "other": "The turn ended early ({{reason}})"
   },
   "ask": {
-    "waitingBadge": "Action needed",
-    "permissionTitle": "Permission requested",
-    "formTitle": "Input needed",
-    "otherPlaceholder": "Other / details",
-    "numberPlaceholder": "Enter a number",
-    "textPlaceholder": "Type your answer",
-    "required": "Required",
-    "multiLimit": "Up to {{max}}",
-    "multiMin": "At least {{min}}",
+    "permission": "Needs your OK",
+    "form": "Needs your answer",
+    "note": "Add a note (optional)",
+    "multiMax": "Up to {{max}}",
     "submit": "Submit",
     "decline": "Skip",
-    "answeredAllow": "Allowed: {{choice}}",
-    "answeredReject": "Rejected: {{choice}}",
-    "answeredForm": "Answered: {{summary}}",
-    "answeredDeclined": "Skipped",
-    "answeredFallback": "Answered",
-    "expired": "Expired (agent process exited)",
-    "cancelled": "Cancelled",
-    "boolYes": "Yes",
-    "boolNo": "No"
-  },
-  "error": {
-    "expandDetail": "Show details",
-    "collapseDetail": "Hide details"
+    "yes": "yes",
+    "no": "no",
+    "sep": ", ",
+    "answered": "Answered",
+    "declined": "Skipped",
+    "expired": "Expired: the agent process exited",
+    "cancelled": "Cancelled: the turn was stopped"
   },
   "composer": {
-    "placeholder": "Message {{agent}}… (Enter to send, Shift+Enter for newline)",
-    "placeholderRunning": "Agent is working. Wait for completion or stop…",
-    "send": "Send",
-    "stop": "Stop turn",
-    "scrollToBottom": "Scroll to bottom",
-    "configLabel": "Setting: {{name}}",
-    "usageTooltip": "Context usage: {{used}} / {{size}} ({{percent}}%)"
+    "placeholder": "Message {{agent}}",
+    "send": "Send (Return)",
+    "stop": "Stop this turn",
+    "toBottom": "Jump to latest",
+    "context": "Context {{percent}}%",
+    "usage": "Context {{used}} / {{size}} ({{percent}}%)"
   },
   "env": {
     "title": "Environment",
-    "loading": "Loading environment…",
-    "host": "Machine",
-    "project": "Project folder",
-    "revealProject": "Reveal project folder in Finder",
+    "loading": "Loading",
+    "host": "Computer",
+    "project": "Project",
+    "reveal": "Show in Finder",
+    "path": "Path",
     "git": "Branch",
-    "worktree": "Worktree",
+    "worktree": "worktree",
     "instructions": "Instructions",
     "none": "None",
     "agent": "Agent",
-    "config": "Active settings",
-    "mcpTools": "MCP tools",
+    "mcp": "MCP tools",
     "mcpCount": "{{count}}",
-    "context": "Context usage"
+    "context": "Context"
   },
   "time": {
     "justNow": "now",
     "minutes": "{{count}}m",
     "hours": "{{count}}h",
     "days": "{{count}}d"
-  },
-  "gone": "This chat has been deleted."
+  }
 }

@@ -1,16 +1,15 @@
 /**
- * 轻量纯函数 Markdown 解析器（无第三方依赖、不生成 HTML）：
- * 支持标题、段落、围栏代码块（含流式未闭合）、有序/无序列表、引用、分割线、表格，
- * 以及行内粗体、斜体、删除线、行内代码、安全链接（只放行 http/https）。
+ * agent 正文的 Markdown → 块表（纯函数，不生成 HTML，界面按块画成 React 元素）。
+ * 标题、段落、围栏代码（流式没闭合的也算）、列表、引用、分割线、表格；行内粗体、斜体、删除线、代码、链接。
+ * 链接只有 http(s) 能点；别的（多是项目里的文件路径）只显示文字，悬停看地址。
+ * 流式输出时整段每次都在变：splitBlocks 先按空行切成块（围栏里的空行不切），界面只重解析变了的最后一块。
  */
 
 export type Inline =
   | { kind: "text"; text: string }
   | { kind: "code"; text: string }
-  | { kind: "strong"; children: Inline[] }
-  | { kind: "em"; children: Inline[] }
-  | { kind: "strike"; children: Inline[] }
-  | { kind: "link"; text: string; href: string }
+  | { kind: "strong" | "em" | "strike"; children: Inline[] }
+  | { kind: "link"; text: string; href: string; external: boolean }
   | { kind: "break" };
 
 export type TableAlign = "left" | "center" | "right";
@@ -20,310 +19,223 @@ export type Block =
   | { kind: "paragraph"; inlines: Inline[] }
   | { kind: "code"; lang: string; code: string }
   | { kind: "list"; ordered: boolean; start: number; items: Inline[][] }
-  | { kind: "blockquote"; blocks: Block[] }
+  | { kind: "quote"; blocks: Block[] }
   | { kind: "table"; headers: Inline[][]; aligns: TableAlign[]; rows: Inline[][][] }
   | { kind: "hr" };
 
-function isSafeUrl(url: string): boolean {
-  const trimmed = url.trim();
-  return /^https?:\/\/[^\s<>"']+$/i.test(trimmed);
-}
+const EXTERNAL = /^https?:\/\/[^\s<>"']+$/i;
+const WORD = /[A-Za-z0-9]/;
+const PAIRS = [
+  ["**", "strong"],
+  ["__", "strong"],
+  ["~~", "strike"],
+] as const;
 
-/** 拆行内元素：流式输出时遇到未闭合标记按纯文本回退，不做回溯正则 */
+/** 行内：没闭合的标记按原文留着（流式输出常见），不用回溯的正则 */
 export function parseInlines(input: string, depth = 0): Inline[] {
-  if (!input) return [];
-  if (depth > 4) return [{ kind: "text", text: input }];
+  if (depth > 4) return input ? [{ kind: "text", text: input }] : [];
   const out: Inline[] = [];
   let buf = "";
-  const flush = () => {
-    if (buf) {
-      out.push({ kind: "text", text: buf });
-      buf = "";
-    }
+  const push = (node: Inline) => {
+    if (buf) out.push({ kind: "text", text: buf });
+    buf = "";
+    out.push(node);
   };
-
   let i = 0;
-  const len = input.length;
-  while (i < len) {
-    const ch = input[i];
-
-    // 换行
+  scan: while (i < input.length) {
+    const ch = input[i] ?? "";
     if (ch === "\n") {
-      flush();
-      out.push({ kind: "break" });
-      i += 1;
+      push({ kind: "break" });
+      i++;
       continue;
     }
-
-    // 反斜杠转义
-    if (ch === "\\" && i + 1 < len && /[\\`*_{}[\]()#+\-.!~|]/.test(input[i + 1] ?? "")) {
+    if (ch === "\\" && /[\\`*_{}[\]()#+\-.!~|]/.test(input[i + 1] ?? "")) {
       buf += input[i + 1];
       i += 2;
       continue;
     }
-
-    // 行内代码 `...`
     if (ch === "`") {
-      let ticks = 1;
-      while (input[i + ticks] === "`") ticks += 1;
-      const delim = "`".repeat(ticks);
-      const end = input.indexOf(delim, i + ticks);
+      let n = 1;
+      while (input[i + n] === "`") n++;
+      const end = input.indexOf("`".repeat(n), i + n);
       if (end !== -1) {
-        flush();
-        let inner = input.slice(i + ticks, end);
-        if (inner.length >= 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim().length > 0) {
-          inner = inner.slice(1, -1);
-        }
-        out.push({ kind: "code", text: inner });
-        i = end + ticks;
+        const inner = input.slice(i + n, end);
+        push({ kind: "code", text: /^ .*\S.* $/.test(inner) ? inner.slice(1, -1) : inner });
+        i = end + n;
         continue;
       }
     }
-
-    // 链接 [text](url)
     if (ch === "[") {
-      const closeBracket = input.indexOf("]", i + 1);
-      if (closeBracket !== -1 && input[closeBracket + 1] === "(") {
-        const closeParen = input.indexOf(")", closeBracket + 2);
-        if (closeParen !== -1) {
-          const label = input.slice(i + 1, closeBracket);
-          const url = input.slice(closeBracket + 2, closeParen).trim();
-          if (label && isSafeUrl(url)) {
-            flush();
-            out.push({ kind: "link", text: label, href: url });
-            i = closeParen + 1;
-            continue;
-          }
-        }
-      }
-    }
-
-    // 粗体 **...** 或 __...__
-    if ((ch === "*" && input[i + 1] === "*") || (ch === "_" && input[i + 1] === "_")) {
-      const marker = ch + ch;
-      const end = input.indexOf(marker, i + 2);
-      if (end > i + 2) {
-        flush();
-        out.push({ kind: "strong", children: parseInlines(input.slice(i + 2, end), depth + 1) });
-        i = end + 2;
-        continue;
-      }
-    }
-
-    // 删除线 ~~...~~
-    if (ch === "~" && input[i + 1] === "~") {
-      const end = input.indexOf("~~", i + 2);
-      if (end > i + 2) {
-        flush();
-        out.push({ kind: "strike", children: parseInlines(input.slice(i + 2, end), depth + 1) });
-        i = end + 2;
-        continue;
-      }
-    }
-
-    // 斜体 *...* 或 _..._（避免把标识符 foo_bar_baz 误当斜体）
-    if (ch === "*" || (ch === "_" && (i === 0 || !/[A-Za-z0-9]/.test(input[i - 1] ?? "")))) {
-      const end = input.indexOf(ch, i + 1);
-      if (end > i + 1 && input[i + 1] !== " " && input[end - 1] !== " ") {
-        const afterOk = ch === "*" || end + 1 >= len || !/[A-Za-z0-9]/.test(input[end + 1] ?? "");
-        if (afterOk) {
-          flush();
-          out.push({ kind: "em", children: parseInlines(input.slice(i + 1, end), depth + 1) });
-          i = end + 1;
+      const close = input.indexOf("]", i + 1);
+      const paren = close !== -1 && input[close + 1] === "(" ? input.indexOf(")", close + 2) : -1;
+      const href = paren === -1 ? "" : input.slice(close + 2, paren).trim();
+      if (paren !== -1 && close > i + 1 && href && !/\s/.test(href)) {
+        const external = EXTERNAL.test(href);
+        if (external || !/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("file:")) {
+          push({ kind: "link", text: input.slice(i + 1, close), href, external });
+          i = paren + 1;
           continue;
         }
       }
     }
-
+    for (const [mark, kind] of PAIRS) {
+      if (!input.startsWith(mark, i)) continue;
+      const end = input.indexOf(mark, i + 2);
+      if (end > i + 2) {
+        push({ kind, children: parseInlines(input.slice(i + 2, end), depth + 1) });
+        i = end + 2;
+        continue scan;
+      }
+    }
+    // 斜体：_ 两边不能挨着字母数字（foo_bar_baz 不是斜体）
+    if (ch === "*" || (ch === "_" && !WORD.test(input[i - 1] ?? ""))) {
+      const end = input.indexOf(ch, i + 1);
+      if (
+        end > i + 1 &&
+        input[i + 1] !== " " &&
+        input[end - 1] !== " " &&
+        (ch === "*" || !WORD.test(input[end + 1] ?? ""))
+      ) {
+        push({ kind: "em", children: parseInlines(input.slice(i + 1, end), depth + 1) });
+        i = end + 1;
+        continue;
+      }
+    }
     buf += ch;
-    i += 1;
+    i++;
   }
-
-  flush();
+  if (buf) out.push({ kind: "text", text: buf });
   return out;
 }
 
-function splitTableRow(line: string): string[] {
-  let trimmed = line.trim();
-  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
-  if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
-  return trimmed.split("|").map((c) => c.trim());
-}
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
 
-function parseTableSeparator(line: string): TableAlign[] | undefined {
-  if (!line.includes("|")) return undefined;
-  const cells = splitTableRow(line);
-  if (cells.length === 0) return undefined;
-  const aligns: TableAlign[] = [];
-  for (const cell of cells) {
-    if (!/^:?-{2,}:?$/.test(cell)) return undefined;
-    if (cell.startsWith(":") && cell.endsWith(":")) aligns.push("center");
-    else if (cell.endsWith(":")) aligns.push("right");
-    else aligns.push("left");
+function aligns(line: string | undefined): TableAlign[] | undefined {
+  if (!line?.includes("|")) return undefined;
+  const out: TableAlign[] = [];
+  for (const c of cells(line)) {
+    if (!/^:?-{2,}:?$/.test(c)) return undefined;
+    out.push(c.endsWith(":") ? (c.startsWith(":") ? "center" : "right") : "left");
   }
-  return aligns;
+  return out;
 }
 
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const HEADING_RE = /^ {0,3}(#{1,6})\s+(.*)$/;
-const HR_RE = /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
-const UL_RE = /^ {0,3}[-*+]\s+(.*)$/;
-const OL_RE = /^ {0,3}(\d+)\.\s+(.*)$/;
-const QUOTE_RE = /^ {0,3}>\s?(.*)$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/;
+const HR = /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
+const UL = /^ {0,3}[-*+]\s+(.*)$/;
+const OL = /^ {0,3}(\d+)\.\s+(.*)$/;
+const QUOTE = /^ {0,3}>\s?(.*)$/;
 
-function isBlockStart(lines: readonly string[], idx: number): boolean {
-  const line = lines[idx] ?? "";
-  if (FENCE_RE.test(line) || HEADING_RE.test(line) || HR_RE.test(line)) return true;
-  if (UL_RE.test(line) || OL_RE.test(line) || QUOTE_RE.test(line)) return true;
-  if (idx + 1 < lines.length && line.includes("|") && parseTableSeparator(lines[idx + 1] ?? "") !== undefined) {
-    return true;
+const startsBlock = (lines: readonly string[], i: number) => {
+  const l = lines[i] ?? "";
+  return [FENCE, HEADING, HR, UL, OL, QUOTE].some((re) => re.test(l)) || (l.includes("|") && !!aligns(lines[i + 1]));
+};
+
+/** 按空行切成互不相干的几块；围栏代码里的空行不切。各块分别解析的结果和整段解析一样 */
+export function splitBlocks(source: string): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  let fence: string | undefined;
+  for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
+    const m = FENCE.exec(line);
+    if (fence === undefined && m) fence = (m[1] ?? "```")[0];
+    else if (fence !== undefined && m && (m[2] ?? "").trim() === "" && m[1]?.[0] === fence) fence = undefined;
+    else if (fence === undefined && line.trim() === "") {
+      if (cur.length > 0) out.push(cur.join("\n"));
+      cur = [];
+      continue;
+    }
+    cur.push(line);
   }
-  return false;
+  if (cur.length > 0) out.push(cur.join("\n"));
+  return out;
 }
 
-/** 块级解析：把整段正文转成结构化块表 */
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   let i = 0;
-
   while (i < lines.length) {
     const line = lines[i] ?? "";
     if (line.trim() === "") {
-      i += 1;
+      i++;
       continue;
     }
-
-    // 围栏代码块
-    const fence = FENCE_RE.exec(line);
+    const fence = FENCE.exec(line);
     if (fence) {
-      const marker = fence[1] ?? "```";
-      const fenceChar = marker[0] ?? "`";
-      const lang = (fence[2] ?? "").trim().split(/\s+/)[0] ?? "";
+      const mark = fence[1] ?? "```";
       const body: string[] = [];
-      i += 1;
-      while (i < lines.length) {
-        const cur = lines[i] ?? "";
-        const trimmed = cur.trim();
-        if (trimmed.length >= marker.length && [...trimmed].every((c) => c === fenceChar)) {
-          i += 1;
+      for (i++; i < lines.length; i++) {
+        const tr = (lines[i] ?? "").trim();
+        if (tr.length >= mark.length && [...tr].every((c) => c === mark[0])) {
+          i++;
           break;
         }
-        body.push(cur);
-        i += 1;
+        body.push(lines[i] ?? "");
       }
-      blocks.push({ kind: "code", lang, code: body.join("\n") });
+      blocks.push({ kind: "code", lang: (fence[2] ?? "").trim().split(/\s+/)[0] ?? "", code: body.join("\n") });
       continue;
     }
-
-    // 标题
-    const heading = HEADING_RE.exec(line);
+    const heading = HEADING.exec(line);
     if (heading) {
-      const rawLevel = (heading[1] ?? "#").length;
-      const level = Math.min(rawLevel, 4) as 1 | 2 | 3 | 4;
-      const text = (heading[2] ?? "").replace(/\s+#+\s*$/, "").trim();
-      blocks.push({ kind: "heading", level, inlines: parseInlines(text) });
-      i += 1;
+      const level = Math.min((heading[1] ?? "#").length, 4) as 1 | 2 | 3 | 4;
+      blocks.push({
+        kind: "heading",
+        level,
+        inlines: parseInlines((heading[2] ?? "").replace(/\s+#+\s*$/, "").trim()),
+      });
+      i++;
       continue;
     }
-
-    // 分割线
-    if (HR_RE.test(line)) {
+    if (HR.test(line)) {
       blocks.push({ kind: "hr" });
-      i += 1;
+      i++;
       continue;
     }
-
-    // 表格
-    if (i + 1 < lines.length && line.includes("|")) {
-      const aligns = parseTableSeparator(lines[i + 1] ?? "");
-      if (aligns) {
-        const headers = splitTableRow(line).map((c) => parseInlines(c));
-        const rows: Inline[][][] = [];
-        i += 2;
-        while (i < lines.length) {
-          const rowLine = lines[i] ?? "";
-          if (rowLine.trim() === "" || !rowLine.includes("|")) break;
-          rows.push(splitTableRow(rowLine).map((c) => parseInlines(c)));
-          i += 1;
-        }
-        blocks.push({ kind: "table", headers, aligns, rows });
-        continue;
-      }
+    const al = line.includes("|") ? aligns(lines[i + 1]) : undefined;
+    if (al) {
+      const rows: Inline[][][] = [];
+      for (i += 2; i < lines.length && (lines[i] ?? "").includes("|") && (lines[i] ?? "").trim(); i++)
+        rows.push(cells(lines[i] ?? "").map((c) => parseInlines(c)));
+      blocks.push({ kind: "table", headers: cells(line).map((c) => parseInlines(c)), aligns: al, rows });
+      continue;
     }
-
-    // 引用块
-    if (QUOTE_RE.test(line)) {
+    if (QUOTE.test(line)) {
       const quoted: string[] = [];
-      while (i < lines.length) {
-        const m = QUOTE_RE.exec(lines[i] ?? "");
-        if (!m) break;
-        quoted.push(m[1] ?? "");
-        i += 1;
-      }
-      blocks.push({ kind: "blockquote", blocks: parseMarkdown(quoted.join("\n")) });
+      for (let m = QUOTE.exec(line); m; m = QUOTE.exec(lines[++i] ?? "")) quoted.push(m[1] ?? "");
+      blocks.push({ kind: "quote", blocks: parseMarkdown(quoted.join("\n")) });
       continue;
     }
-
-    // 无序列表
-    if (UL_RE.test(line)) {
+    const ordered = OL.exec(line);
+    if (ordered || UL.test(line)) {
+      const re = ordered ? OL : UL;
       const items: Inline[][] = [];
-      while (i < lines.length) {
-        const m = UL_RE.exec(lines[i] ?? "");
-        if (!m) break;
-        const parts = [m[1] ?? ""];
-        i += 1;
-        while (
-          i < lines.length &&
-          /^ {2,}\S/.test(lines[i] ?? "") &&
-          !UL_RE.test(lines[i] ?? "") &&
-          !OL_RE.test(lines[i] ?? "")
-        ) {
+      for (let m = re.exec(line); m; m = re.exec(lines[i] ?? "")) {
+        const parts = [(ordered ? m[2] : m[1]) ?? ""];
+        // 缩进的续行接在这一项后面
+        for (
+          i++;
+          i < lines.length && /^ {2,}\S/.test(lines[i] ?? "") && !UL.test(lines[i] ?? "") && !OL.test(lines[i] ?? "");
+          i++
+        )
           parts.push((lines[i] ?? "").trim());
-          i += 1;
-        }
         items.push(parseInlines(parts.join("\n")));
       }
-      blocks.push({ kind: "list", ordered: false, start: 1, items });
+      const start = ordered ? Math.max(1, Number.parseInt(ordered[1] ?? "1", 10) || 1) : 1;
+      blocks.push({ kind: "list", ordered: !!ordered, start, items });
       continue;
     }
-
-    // 有序列表
-    const olStart = OL_RE.exec(line);
-    if (olStart) {
-      const start = Math.max(1, Number.parseInt(olStart[1] ?? "1", 10) || 1);
-      const items: Inline[][] = [];
-      while (i < lines.length) {
-        const m = OL_RE.exec(lines[i] ?? "");
-        if (!m) break;
-        const parts = [m[2] ?? ""];
-        i += 1;
-        while (
-          i < lines.length &&
-          /^ {2,}\S/.test(lines[i] ?? "") &&
-          !UL_RE.test(lines[i] ?? "") &&
-          !OL_RE.test(lines[i] ?? "")
-        ) {
-          parts.push((lines[i] ?? "").trim());
-          i += 1;
-        }
-        items.push(parseInlines(parts.join("\n")));
-      }
-      blocks.push({ kind: "list", ordered: true, start, items });
-      continue;
-    }
-
-    // 段落
-    const para: string[] = [line];
-    i += 1;
-    while (i < lines.length) {
-      const next = lines[i] ?? "";
-      if (next.trim() === "" || isBlockStart(lines, i)) break;
-      para.push(next);
-      i += 1;
-    }
+    const para = [line];
+    for (i++; i < lines.length && (lines[i] ?? "").trim() !== "" && !startsBlock(lines, i); i++)
+      para.push(lines[i] ?? "");
     blocks.push({ kind: "paragraph", inlines: parseInlines(para.join("\n")) });
   }
-
   return blocks;
 }
