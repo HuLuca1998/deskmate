@@ -22,11 +22,14 @@ function git(cwd: string, args: string[]): Promise<string | undefined> {
 export async function gitInfo(
   dir: string,
 ): Promise<{ branch: string; worktree: boolean } | undefined> {
-  const [branch, gitDir, common] = await Promise.all([
-    git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]),
+  // symbolic-ref 认得刚 init、还没提交的分支；游离 HEAD 时它失败，退回提交号
+  const [named, gitDir, common] = await Promise.all([
+    git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]),
     git(dir, ["rev-parse", "--absolute-git-dir"]),
     git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]),
   ]);
+  if (gitDir === undefined) return undefined;
+  const branch = named ?? (await git(dir, ["rev-parse", "--short", "HEAD"]));
   if (branch === undefined) return undefined;
   // 工作树的 git 目录在主仓库的 .git/worktrees/<名字> 下，和共用目录不是同一个
   const worktree =
