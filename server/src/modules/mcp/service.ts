@@ -38,9 +38,10 @@ import type { JsonFile } from "../../store/json-file.ts";
  * 汇成一张表；开关、只读会话、免问都在这里判。不认识任何具体的插件或服务（硬规矩 2）。
  */
 
+/** 密钥加解密：Electron 的 safeStorage 异步接口，测试里换成假的 */
 export interface Vault {
-  seal(text: string): string;
-  open(sealed: string): string | undefined;
+  seal(text: string): Promise<string>;
+  open(sealed: string): Promise<string | undefined>;
 }
 
 /** 下游连接：测试里换成假的 */
@@ -194,12 +195,18 @@ export class McpService {
   }
 
   /** 主人加的服务：环境变量和请求头的值挪进密钥存储，表里只留占位 */
-  addOwners(inputs: OwnerServerInput[]): McpView {
-    for (const input of inputs) {
+  async addOwners(inputs: OwnerServerInput[]): Promise<McpView> {
+    // 先把密钥都加密好，再在同步段里起 id、写表，两次添加交错也不会撞号
+    const ready = await Promise.all(
+      inputs.map(async (input) => ({
+        input,
+        ...(await this.extractSecrets(input.transport)),
+      })),
+    );
+    for (const { input, transport, sealed } of ready) {
       let id = `owner.${slug(input.name)}`;
       for (let i = 2; this.descs().some((d) => d.id === id); i++)
         id = `owner.${slug(input.name)}-${i}`;
-      const { transport, sealed } = this.extractSecrets(input.transport);
       this.state.owners.push({
         id,
         name: input.name,
@@ -237,14 +244,16 @@ export class McpService {
     return this.view();
   }
 
-  updateSecret(id: string, name: string, value: string): McpView {
+  async updateSecret(
+    id: string,
+    name: string,
+    value: string,
+  ): Promise<McpView> {
     const desc = this.require(id);
     if (!desc.transport || !secretNames(desc.transport).includes(name))
       throw new ApiError(ERRORS.invalid, { field: "name" });
-    this.secrets[id] = {
-      ...this.secrets[id],
-      [name]: this.d.vault.seal(value),
-    };
+    const sealed = await this.d.vault.seal(value);
+    this.secrets[id] = { ...this.secrets[id], [name]: sealed };
     this.save();
     return this.restartServer(id);
   }
@@ -464,10 +473,15 @@ export class McpService {
 
   private async start(desc: Desc, rt: Runtime): Promise<void> {
     const transport = desc.transport as McpTransport;
-    const filled = fillSecrets(transport, (name) => {
+    const opened = new Map<string, string | undefined>();
+    for (const name of secretNames(transport)) {
       const sealed = this.secrets[desc.id]?.[name];
-      return sealed === undefined ? undefined : this.d.vault.open(sealed);
-    });
+      opened.set(
+        name,
+        sealed === undefined ? undefined : await this.d.vault.open(sealed),
+      );
+    }
+    const filled = fillSecrets(transport, (name) => opened.get(name));
     if (!filled) {
       rt.status = "error";
       rt.error = "err.mcp.secretMissing";
@@ -519,27 +533,31 @@ export class McpService {
     conn?.close();
   }
 
-  private extractSecrets(t: McpTransport): {
+  private async extractSecrets(t: McpTransport): Promise<{
     transport: McpTransport;
     sealed: Record<string, string>;
-  } {
+  }> {
     const sealed: Record<string, string> = {};
-    const move = (prefix: string, o: Record<string, string>) =>
-      Object.fromEntries(
-        Object.entries(o).map(([k, v]) => {
-          if (v === "" || v.includes("${secret:")) return [k, v];
-          const name = `${prefix}${k.replace(/[^A-Za-z0-9_]/g, "_")}`.slice(
-            0,
-            64,
-          );
-          sealed[name] = this.d.vault.seal(v);
-          return [k, `\${secret:${name}}`];
-        }),
-      );
+    const move = async (prefix: string, o: Record<string, string>) => {
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(o)) {
+        if (v === "" || v.includes("${secret:")) {
+          out[k] = v;
+          continue;
+        }
+        const name = `${prefix}${k.replace(/[^A-Za-z0-9_]/g, "_")}`.slice(
+          0,
+          64,
+        );
+        sealed[name] = await this.d.vault.seal(v);
+        out[k] = `\${secret:${name}}`;
+      }
+      return out;
+    };
     const transport: McpTransport =
       t.kind === "stdio"
-        ? { ...t, env: move("ENV_", t.env) }
-        : { ...t, headers: move("HDR_", t.headers) };
+        ? { ...t, env: await move("ENV_", t.env) }
+        : { ...t, headers: await move("HDR_", t.headers) };
     return { transport, sealed };
   }
 

@@ -44,8 +44,9 @@ function setup(plugins: { id: string; name: string; mcp: McpEntry[] }[] = []) {
     file: new JsonFile(undefined, "m.json"),
     secretsFile: new JsonFile(undefined, "s.json"),
     vault: {
-      seal: (t) => `sealed:${t}`,
-      open: (s) => s.replace(/^sealed:/, ""),
+      seal: async (t) => `sealed:${t}`,
+      // 没经过 seal 的值解不开，免得漏加密也能蒙混过关
+      open: async (s) => (s.startsWith("sealed:") ? s.slice(7) : undefined),
     },
     events: new EventHub(),
     activePlugins: () => plugins,
@@ -67,7 +68,7 @@ const owner = {
 
 test("主人加的服务：环境变量的值挪进密钥，启动时再填回去", async () => {
   const { service, started } = setup();
-  const view = service.addOwners([owner]);
+  const view = await service.addOwners([owner]);
   const files = view.servers.find((s) => s.id === "owner.files");
   assert.ok(files);
   assert.deepEqual(files.secrets, [{ name: "ENV_API_KEY", set: true }]);
@@ -80,7 +81,7 @@ test("主人加的服务：环境变量的值挪进密钥，启动时再填回�
 
 test("调用：默认每次问主人；设成直接用才转给下游；关掉的看不见", async () => {
   const { service, calls } = setup();
-  service.addOwners([owner]);
+  await service.addOwners([owner]);
   const mount = service.createMount("t", false);
   const names = (await service.listFor(mount)).map((t) => t.name);
   assert.deepEqual(names, ["files__search", "files__peek"]);
@@ -118,9 +119,9 @@ test("调用：默认每次问主人；设成直接用才转给下游；关掉�
   );
 });
 
-test("服务级的调用前：还没连上、没有工具时也记得，视图里看得见", () => {
+test("服务级的调用前：还没连上、没有工具时也记得，视图里看得见", async () => {
   const { service } = setup();
-  service.addOwners([owner]);
+  await service.addOwners([owner]);
   const before = service.view().servers.find((s) => s.id === "owner.files");
   assert.equal(before?.approval, "ask");
   service.updateServer("owner.files", { approval: "auto" });
@@ -130,7 +131,7 @@ test("服务级的调用前：还没连上、没有工具时也记得，视图�
 
 test("只读会话：下游自称只读不算，主人标了只看才给", async () => {
   const { service } = setup();
-  service.addOwners([owner]);
+  await service.addOwners([owner]);
   const ro = service.createMount("lan", true);
   assert.deepEqual(await service.listFor(ro), []);
   service.updateTool("owner.files", "peek", { effect: "read" });
@@ -166,7 +167,7 @@ test("插件的工具：经插件的推送流调过去，插件交回结果；�
 
 test("网关：握手、列工具、调工具；不认识的令牌回 404", async () => {
   const { service } = setup();
-  service.addOwners([owner]);
+  await service.addOwners([owner]);
   service.updateServer("owner.files", { approval: "auto" });
   const mount = service.createMount("t", false);
   const server = http.createServer((req, res) => {

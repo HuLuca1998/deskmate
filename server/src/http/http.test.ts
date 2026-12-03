@@ -183,7 +183,7 @@ const router = mountAll({
   mcp: new McpService({
     file: new JsonFile(undefined, "mcp.json"),
     secretsFile: new JsonFile(undefined, "mcp-secrets.json"),
-    vault: { seal: (t) => t, open: (t) => t },
+    vault: { seal: async (t) => t, open: async (t) => t },
     events,
     activePlugins: () => [],
   }),

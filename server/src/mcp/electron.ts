@@ -16,18 +16,20 @@ import { handleMcpHttp } from "./gateway.ts";
 
 /** 系统钥匙串不可用时（自查、没登录钥匙串）退回明文并加前缀标明，app 照常能用 */
 const vault: Vault = {
-  seal(text) {
-    return safeStorage.isEncryptionAvailable()
-      ? `enc:${safeStorage.encryptString(text).toString("base64")}`
+  async seal(text) {
+    return (await safeStorage.isAsyncEncryptionAvailable())
+      ? `enc:${(await safeStorage.encryptStringAsync(text)).toString("base64")}`
       : `plain:${text}`;
   },
-  open(sealed) {
+  async open(sealed) {
     try {
       if (sealed.startsWith("plain:")) return sealed.slice(6);
-      if (sealed.startsWith("enc:"))
-        return safeStorage.decryptString(
+      if (sealed.startsWith("enc:")) {
+        const got = await safeStorage.decryptStringAsync(
           Buffer.from(sealed.slice(4), "base64"),
         );
+        return got.result;
+      }
     } catch {
       // 换了电脑或钥匙串：解不开就当没填
     }
