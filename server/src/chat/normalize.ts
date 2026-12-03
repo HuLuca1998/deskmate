@@ -13,6 +13,7 @@ import {
   type ToolKind,
   type ToolPatch,
 } from "../contract/chat/events.ts";
+import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, Usage } from "../contract/chat/views.ts";
 
 /**
@@ -24,8 +25,6 @@ import type { ConfigOption, Usage } from "../contract/chat/views.ts";
  */
 
 type Rec = Record<string, unknown>;
-const isRec = (v: unknown): v is Rec =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined =>
   typeof v === "string" ? v : undefined;
 

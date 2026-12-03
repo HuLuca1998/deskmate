@@ -207,23 +207,21 @@ export class AgentLink {
       mcpServers: mcpServers as acp.McpServer[],
     };
     const m = acp.methods.agent.session;
-    if (this.hello.resume) {
-      const r = await this.conn.agent.request(m.resume, params);
-      return (
-        readConfigOptions(
-          (r as { configOptions?: unknown } | null)?.configOptions,
-        ) ?? []
-      );
-    }
-    if (this.hello.load) {
-      const r = await this.conn.agent.request(m.load, params);
-      return (
-        readConfigOptions(
-          (r as { configOptions?: unknown } | null)?.configOptions,
-        ) ?? []
-      );
-    }
-    throw new Error("agent cannot resume or load sessions");
+    const method = this.hello.resume
+      ? m.resume
+      : this.hello.load
+        ? m.load
+        : undefined;
+    if (!method) throw new Error("agent cannot resume or load sessions");
+    const r: unknown = await this.conn.agent.request(
+      method as typeof m.load,
+      params,
+    );
+    return (
+      readConfigOptions(
+        (r as { configOptions?: unknown } | null)?.configOptions,
+      ) ?? []
+    );
   }
 
   async prompt(sessionId: string, text: string): Promise<string> {
