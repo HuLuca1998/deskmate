@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { allBlocks } from "./blocks.ts";
 import type { ChatEvent } from "./events.ts";
 import { applyPush, type ChatItem, EMPTY_FOLD, foldChat } from "./fold.ts";
 
@@ -51,7 +52,9 @@ test("连着的思考、正文拼成一段；思考被别的事打断记下结�
   const [, thought, , , text] = f.items;
   assert.equal(thought?.kind === "thought" && thought.text, "先看目录");
   assert.equal(thought?.kind === "thought" && thought.end, 1000);
-  assert.equal(text?.kind === "text" && text.text, "有两个文件。");
+  assert.deepEqual(text?.kind === "text" && allBlocks(text.blocks), [
+    "有两个文件。",
+  ]);
   assert.equal(f.running, false);
   assert.equal(f.count, run.length);
 });

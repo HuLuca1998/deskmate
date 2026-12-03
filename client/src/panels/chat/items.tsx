@@ -18,7 +18,8 @@ function Thought({ item }: { item: Of<"thought"> }) {
   const [open, setOpen] = useState(false);
   const active = item.end === undefined;
   const time = useDuration(item.start, item.end);
-  const text = item.text.trim();
+  // 不 trim：流式时每来一小段都把整段思考扫一遍不划算
+  const text = item.text.length > 0;
   const label = active
     ? t("chat:thought.thinking", { duration: time ?? "" })
     : time
@@ -51,7 +52,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
       </button>
       {open ? (
         <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text motion-reduce:animate-none">
-          {text}
+          {item.text}
         </div>
       ) : null}
     </div>
@@ -155,7 +156,7 @@ export const ItemView = memo(function ItemView({
         </div>
       );
     case "text":
-      return <MarkdownView text={item.text} />;
+      return <MarkdownView blocks={item.blocks} />;
     case "thought":
       return <Thought item={item} />;
     case "tools":

@@ -1,8 +1,9 @@
 import { Check, Copy } from "lucide-react";
 import { createElement, memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { type Block, type Inline, parseMarkdown, splitBlocks } from "./markdown.ts";
+import { type Block, type Inline, parseBlock } from "./markdown.ts";
 
 /** 图标按钮：复制一段文字，成功了勾一下 */
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -166,17 +167,29 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 
 /** 一块：源文字没变就不重解析、不重画（流式输出时只有最后一块在变） */
 const Chunk = memo(function Chunk({ src }: { src: string }) {
-  return parseMarkdown(src).map(block);
+  return parseBlock(src).map(block);
 });
 
-/** agent 的正文（不碰 dangerouslySetInnerHTML） */
-export const MarkdownView = memo(function MarkdownView({ text }: { text: string }) {
+const PAGE = 32;
+
+/** 定下来的一页块：页满了就再也不变，memo 直接跳过 */
+const Page = memo(function Page({ done, from, to }: { done: string[]; from: number; to: number }) {
+  // biome-ignore lint/suspicious/noArrayIndexKey: 定下来的块只往后加、永不变，位置就是身份
+  return done.slice(from, to).map((src, i) => <Chunk key={from + i} src={src} />);
+});
+
+/**
+ * agent 的正文（不碰 dangerouslySetInnerHTML）。块在叠的时候就切好了：定下来的按页画，
+ * 流式时只有最后一块（tail）在变，每来一小段只重解析、重画这一块。
+ */
+export const MarkdownView = memo(function MarkdownView({ blocks }: { blocks: Blocks }) {
+  const pages: ReactNode[] = [];
+  for (let from = 0; from < blocks.count; from += PAGE)
+    pages.push(<Page key={from} done={blocks.done} from={from} to={Math.min(blocks.count, from + PAGE)} />);
   return (
     <div className="min-w-0 text-[13.5px] leading-[1.7] select-text [&>*:first-child]:mt-0">
-      {splitBlocks(text).map((src, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 块和单元格只往后加、原地变，位置就是身份
-        <Chunk key={i} src={src} />
-      ))}
+      {pages}
+      <Chunk src={blocks.tail} />
     </div>
   );
 });

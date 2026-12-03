@@ -1,3 +1,4 @@
+import { appendBlocks, type Blocks, newBlocks } from "./blocks.ts";
 import {
   type AskAnswer,
   type AskContent,
@@ -37,7 +38,8 @@ export interface ToolItem {
 
 export type ChatItem = { key: string } & (
   | { kind: "user"; text: string; t: number }
-  | { kind: "text"; text: string }
+  /** 正文按 Markdown 的块切好（blocks.ts）：流式时只有最后一块在变 */
+  | { kind: "text"; blocks: Blocks }
   /** end 没有 = 还在想 */
   | { kind: "thought"; text: string; start: number; end?: number }
   | { kind: "tools"; tools: ToolItem[] }
@@ -141,11 +143,13 @@ export function foldChat(
         break;
       case "text":
         if (last?.kind === "text")
-          items[n - 1] = {
-            ...last,
-            text: keepTail(last.text + e.text, LIMITS.text),
-          };
-        else items.push({ kind: "text", key, text: e.text });
+          items[n - 1] = { ...last, blocks: appendBlocks(last.blocks, e.text) };
+        else
+          items.push({
+            kind: "text",
+            key,
+            blocks: appendBlocks(newBlocks(), e.text),
+          });
         break;
       case "thought":
         if (last?.kind === "thought" && last.end === undefined)

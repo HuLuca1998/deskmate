@@ -1,8 +1,10 @@
+import { FENCE } from "../../../../server/src/contract/chat/blocks.ts";
+
 /**
  * agent 正文的 Markdown → 块表（纯函数，不生成 HTML，界面按块画成 React 元素）。
  * 标题、段落、围栏代码（流式没闭合的也算）、列表、引用、分割线、表格；行内粗体、斜体、删除线、代码、链接。
  * 链接只有 http(s) 能点；别的（多是项目里的文件路径）只显示文字，悬停看地址。
- * 流式输出时整段每次都在变：splitBlocks 先按空行切成块（围栏里的空行不切），界面只重解析变了的最后一块。
+ * 正文先在叠的时候按空行切成块（contract/chat/blocks.ts），这里一次只解析一块。
  */
 
 export type Inline =
@@ -126,7 +128,6 @@ function aligns(line: string | undefined): TableAlign[] | undefined {
   return out;
 }
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING = /^ {0,3}(#{1,6})\s+(.*)$/;
 const HR = /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
 const UL = /^ {0,3}[-*+]\s+(.*)$/;
@@ -137,26 +138,6 @@ const startsBlock = (lines: readonly string[], i: number) => {
   const l = lines[i] ?? "";
   return [FENCE, HEADING, HR, UL, OL, QUOTE].some((re) => re.test(l)) || (l.includes("|") && !!aligns(lines[i + 1]));
 };
-
-/** 按空行切成互不相干的几块；围栏代码里的空行不切。各块分别解析的结果和整段解析一样 */
-export function splitBlocks(source: string): string[] {
-  const out: string[] = [];
-  let cur: string[] = [];
-  let fence: string | undefined;
-  for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
-    const m = FENCE.exec(line);
-    if (fence === undefined && m) fence = (m[1] ?? "```")[0];
-    else if (fence !== undefined && m && (m[2] ?? "").trim() === "" && m[1]?.[0] === fence) fence = undefined;
-    else if (fence === undefined && line.trim() === "") {
-      if (cur.length > 0) out.push(cur.join("\n"));
-      cur = [];
-      continue;
-    }
-    cur.push(line);
-  }
-  if (cur.length > 0) out.push(cur.join("\n"));
-  return out;
-}
 
 export function parseMarkdown(source: string): Block[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
@@ -238,4 +219,20 @@ export function parseMarkdown(source: string): Block[] {
     blocks.push({ kind: "paragraph", inlines: parseInlines(para.join("\n")) });
   }
   return blocks;
+}
+
+const recent = new Map<string, Block[]>();
+
+/**
+ * 解析一块，记住最近 64 块的结果：流式时还在长的那块定下来时，内容和上一次的 tail 一样，不用再解析。
+ * 末尾的空白不算（tail 常带着后面的空行，只多了空行就不用重解析）。
+ */
+export function parseBlock(src: string): Block[] {
+  const key = src.trimEnd();
+  const hit = recent.get(key);
+  if (hit) return hit;
+  const out = parseMarkdown(key);
+  recent.set(key, out);
+  if (recent.size > 64) recent.delete(recent.keys().next().value ?? "");
+  return out;
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseInlines, parseMarkdown, splitBlocks } from "./markdown.ts";
+import { splitBlocks } from "../../../../server/src/contract/chat/blocks.ts";
+import { parseBlock, parseInlines, parseMarkdown } from "./markdown.ts";
 
 test("块：标题、段落、围栏代码（流式没闭合的也算）、列表、表格、引用、分割线", () => {
   const md = [
@@ -81,15 +82,19 @@ test("链接：http(s) 能点；文件路径只显示文字；javascript: 当原
   assert.deepEqual(parseInlines("[](https://x.com)"), [{ kind: "text", text: "[](https://x.com)" }]);
 });
 
-test("按空行切块：围栏里的空行不切；各块分开解析和整段解析一样", () => {
-  const md = "段一\n\n```\na\n\nb\n```\n\n- x\n\n- y\n\n\n| a |\n| -- |\n| 1 |";
-  const chunks = splitBlocks(md);
-  assert.deepEqual(chunks, ["段一", "```\na\n\nb\n```", "- x", "- y", "| a |\n| -- |\n| 1 |"]);
+test("各块分开解析和整段解析一样（界面一块一块画的前提）", () => {
+  const md = "段一\n\n```\na\n\nb\n```\n\n- x\n\n- y\n\n\n| a |\n| -- |\n| 1 |\n> q\n\n---";
   assert.deepEqual(
-    chunks.flatMap((c) => parseMarkdown(c)),
+    splitBlocks(md).chunks.flatMap((c) => parseMarkdown(c)),
     parseMarkdown(md),
   );
-  assert.deepEqual(splitBlocks("```\n没闭合\n\n还在里面"), ["```\n没闭合\n\n还在里面"]);
-  assert.deepEqual(splitBlocks("~~~\n```\n\nx\n~~~\n\ny"), ["~~~\n```\n\nx\n~~~", "y"]);
-  assert.deepEqual(splitBlocks("\n\n"), []);
+});
+
+test("解析一块：同样的内容（末尾空白不算）给同一份结果，最近的才记得", () => {
+  const a = parseBlock("## 第 1 步\n\n");
+  assert.equal(parseBlock("## 第 1 步"), a, "定下来时不再解析");
+  assert.deepEqual(a, parseMarkdown("## 第 1 步"));
+  for (let i = 0; i < 70; i++) parseBlock(`块 ${i}`);
+  assert.notEqual(parseBlock("## 第 1 步"), a, "太久以前的忘了，重新解析");
+  assert.deepEqual(parseBlock("```ts\nx\n"), [{ kind: "code", lang: "ts", code: "x" }]);
 });

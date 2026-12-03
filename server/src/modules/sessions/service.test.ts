@@ -6,8 +6,9 @@ import { test } from "node:test";
 import * as acp from "@agentclientprotocol/sdk";
 import type { Launch } from "../../chat/agent.ts";
 import { SessionStore } from "../../chat/store.ts";
+import { allBlocks } from "../../contract/chat/blocks.ts";
 import type { ChatEvent } from "../../contract/chat/events.ts";
-import { foldChat } from "../../contract/chat/fold.ts";
+import { type ChatItem, foldChat } from "../../contract/chat/fold.ts";
 import { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { OwnerService } from "../owner/service.ts";
@@ -259,6 +260,10 @@ async function until<T>(fn: () => T | undefined, ms = 2000): Promise<T> {
   }
 }
 
+/** 正文条目的全文（块之间隔一个空行） */
+const textOf = (i: ChatItem | undefined) =>
+  i?.kind === "text" ? allBlocks(i.blocks).join("\n\n") : undefined;
+
 const items = (s: SessionService, id: string) =>
   foldChat(s.get(id).events).items;
 
@@ -284,7 +289,7 @@ test("新建、一轮正文、标题和用量、配置项；没装的 agent 不�
     got.map((i) => i.kind),
     ["user", "text"],
   );
-  assert.equal(got[1]?.kind === "text" && got[1].text, "Hi (ask)");
+  assert.equal(textOf(got[1]), "Hi (ask)");
   const after = sessions.get(meta.id).meta;
   assert.equal(after.title, "打招呼");
   assert.deepEqual(after.usage, { used: 10, size: 1000 });
@@ -347,10 +352,7 @@ test("提问表单：答复原样交给 agent", async () => {
     sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
   );
   const text = items(sessions, meta.id).find((i) => i.kind === "text");
-  assert.equal(
-    text?.kind === "text" && text.text,
-    'got {"action":"accept","content":{"q1":"2"}}',
-  );
+  assert.equal(textOf(text), 'got {"action":"accept","content":{"q1":"2"}}');
   sessions.shutdown();
 });
 
@@ -410,10 +412,7 @@ test("进程没了：没答的卡片失效；下一句 resume 接上并重设主
   );
   assert.ok(agents.log.includes("resume acp-1"));
   const texts = items(sessions, meta.id).filter((i) => i.kind === "text");
-  assert.equal(
-    texts.at(-1)?.kind === "text" && texts.at(-1)?.text,
-    "Hi (auto)",
-  );
+  assert.equal(textOf(texts.at(-1)), "Hi (auto)");
   sessions.shutdown();
 });
 
@@ -487,7 +486,7 @@ test("轮外的话：记成隐含的一轮，期间状态是工作中，安静�
   assert.equal(types().at(-1), "turnEnd");
   assert.equal(sessions.list()[0]?.status, "ready");
   const got = items(sessions, meta.id);
-  assert.equal(got[1]?.kind === "text" && got[1].text, "later more");
+  assert.equal(textOf(got[1]), "later more");
   // 主人在轮外的话没说完时又说话：先补上 turnEnd 再开新的一轮
   sessions.send(meta.id, "aside");
   await until(() => types().filter((t) => t === "turnStart").length === 4);
