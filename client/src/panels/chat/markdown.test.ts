@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitBlocks } from "../../../../server/src/contract/chat/blocks.ts";
-import { parseBlock, parseInlines, parseMarkdown } from "./markdown.ts";
+import { parseBlock, parseInlines, parseMarkdown, parseTail } from "./markdown.ts";
 
 test("块：标题、段落、围栏代码（流式没闭合的也算）、列表、表格、引用、分割线", () => {
   const md = [
@@ -90,11 +90,57 @@ test("各块分开解析和整段解析一样（界面一块一块画的前提�
   );
 });
 
-test("解析一块：同样的内容（末尾空白不算）给同一份结果，最近的才记得", () => {
-  const a = parseBlock("## 第 1 步\n\n");
+test("解析一块：还在长的那块记住最后一次；定下来时（只差末尾空白）直接用；别的查最近的", () => {
+  const a = parseTail("## 第 1 步\n\n");
+  assert.equal(parseTail("## 第 1 步\n\n"), a, "同样的 tail 不再解析");
   assert.equal(parseBlock("## 第 1 步"), a, "定下来时不再解析");
   assert.deepEqual(a, parseMarkdown("## 第 1 步"));
+  assert.deepEqual(parseBlock("## 第"), parseMarkdown("## 第"), "只是 tail 的开头、后面还有字的，不能拿 tail 的结果");
+  const b = parseBlock("段落 b");
+  assert.equal(parseBlock("段落 b"), b, "定下来的块记在最近表里");
   for (let i = 0; i < 70; i++) parseBlock(`块 ${i}`);
-  assert.notEqual(parseBlock("## 第 1 步"), a, "太久以前的忘了，重新解析");
+  assert.notEqual(parseBlock("段落 b"), b, "太久以前的忘了，重新解析");
   assert.deepEqual(parseBlock("```ts\nx\n"), [{ kind: "code", lang: "ts", code: "x" }]);
+});
+
+test("行首缩进三格以内都算开块；四格的、行首不可能开块的是段落里的字", () => {
+  const kinds = (md: string) => parseMarkdown(md).map((b) => b.kind);
+  assert.deepEqual(kinds("   # 标题"), ["heading"]);
+  assert.deepEqual(kinds("   ~~~\nx"), ["code"]);
+  assert.deepEqual(kinds("  ***"), ["hr"]);
+  assert.deepEqual(kinds("  ___"), ["hr"]);
+  assert.deepEqual(kinds("   + 项"), ["list"]);
+  assert.deepEqual(kinds(" 12. 项"), ["list"]);
+  assert.deepEqual(kinds("  > 引"), ["quote"]);
+  assert.deepEqual(kinds("    # 不是标题"), ["paragraph"]);
+  assert.deepEqual(kinds("段落\n- 项\n续"), ["paragraph", "list", "paragraph"], "段落遇到能开块的行就断");
+  assert.deepEqual(kinds("段落\n1. 项"), ["paragraph", "list"]);
+  assert.deepEqual(kinds("段落\n> 引"), ["paragraph", "quote"]);
+  assert.deepEqual(kinds("段落\n文字 # 不在行首"), ["paragraph"]);
+});
+
+test("\\r\\n、单独的 \\r 都当换行", () => {
+  assert.deepEqual(parseMarkdown("# a\r\nb\rc"), parseMarkdown("# a\nb\nc"));
+  assert.deepEqual(parseMarkdown("```\r\nx\r\n```"), [{ kind: "code", lang: "", code: "x" }]);
+});
+
+test("行内：一长串普通字后面的每种标记都认得出来", () => {
+  const long = "这是一段很长的中文正文，里面没有任何标记".repeat(3);
+  const last = (s: string) => parseInlines(long + s).slice(1);
+  assert.deepEqual(last("\nx"), [{ kind: "break" }, { kind: "text", text: "x" }]);
+  assert.deepEqual(parseInlines(`${long}\\*`).at(-1), { kind: "text", text: `${long}*` });
+  assert.deepEqual(last("`c`"), [{ kind: "code", text: "c" }]);
+  assert.deepEqual(last("[a](https://x.com)"), [{ kind: "link", text: "a", href: "https://x.com", external: true }]);
+  assert.deepEqual(last("*e*"), [{ kind: "em", children: [{ kind: "text", text: "e" }] }]);
+  assert.deepEqual(parseInlines(`${long} _e_`).at(-1), { kind: "em", children: [{ kind: "text", text: "e" }] });
+  assert.deepEqual(last("~~s~~"), [{ kind: "strike", children: [{ kind: "text", text: "s" }] }]);
+  assert.deepEqual(last("` a `"), [{ kind: "code", text: "a" }], "两头各一个空格的代码去掉空格");
+  assert.deepEqual(last("`  `"), [{ kind: "code", text: "  " }], "全是空格的不去");
+});
+
+test("流式时没闭合的代码块：末尾的换行不多画一行；真有空行、闭合了的照原样", () => {
+  assert.deepEqual(parseTail("```\nx\n"), [{ kind: "code", lang: "", code: "x" }]);
+  assert.deepEqual(parseTail("```\nx\n\n"), [{ kind: "code", lang: "", code: "x\n" }]);
+  assert.deepEqual(parseTail("```\nx\n\n```"), [{ kind: "code", lang: "", code: "x\n" }]);
+  assert.deepEqual(parseTail("```\n"), [{ kind: "code", lang: "", code: "" }]);
 });
