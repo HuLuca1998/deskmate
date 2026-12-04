@@ -3,6 +3,7 @@ import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
+import { CODEX_SECTION } from "./components/settings/codex/codex-section.tsx";
 import { ENVIRONMENT_SECTION } from "./components/settings/environment/environment-section.tsx";
 import { GENERAL_SECTION } from "./components/settings/general-section.tsx";
 import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
@@ -34,6 +35,7 @@ const SECTIONS = [
   LOOK_SECTION,
   ISLAND_SECTION,
   ENVIRONMENT_SECTION,
+  CODEX_SECTION,
   PERMISSIONS_SECTION,
   ABOUT_SECTION,
 ];
