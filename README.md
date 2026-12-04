@@ -87,6 +87,7 @@ scripts/release-macos.sh [版本号]                                 # 构建 �
 | [docs/adr-015-资源监控与系统采集.md](docs/adr-015-资源监控与系统采集.md) | 只读系统资源采集 `ctx.system`（按需启停、非 sudo）、通用 `metrics` 组件与资源监控插件边界 |
 | [docs/adr-016-MCP集中管理.md](docs/adr-016-MCP集中管理.md) | 一张登记表、一个网关：插件和主人的 MCP 统一开关，经单一挂载交给 agent |
 | [docs/adr-017-对话与项目.md](docs/adr-017-对话与项目.md) | 第一版对话：项目即文件夹、一个对话一个 agent 进程、事件文件存记录、交互卡片落库为主人请求 |
+| [docs/adr-018-环境与依赖.md](docs/adr-018-环境与依赖.md) | 读一次主人的完整环境给子进程用、依赖表、认得多份并选用哪份、并行安装与更新 |
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
 | [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
