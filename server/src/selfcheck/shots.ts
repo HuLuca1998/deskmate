@@ -203,6 +203,20 @@ export async function runShots(
     return;
   }
 
+  // --only=environment：设置里的「环境」一深一浅（读的是本机真的环境，不装不改）
+  if (services.only === "environment") {
+    for (const mode of ["dark", "light"] as const) {
+      hub.patch({ appearance: { palette: "graphite", mode } });
+      ui.openSettings("environment");
+      await wait(1500);
+      await shot(`environment-${mode}`);
+      ui.closeSettings();
+      await wait(400);
+    }
+    console.log("SHOTS_DONE");
+    return;
+  }
+
   // --only=motion：只量客户端缩回岛、再长出来，连做三轮（调动画时用，几秒就跑完）
   if (services.only === "motion" && services.motion) {
     hub.patch(DARK);
