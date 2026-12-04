@@ -77,3 +77,53 @@ test("接口：archived 只认布尔值", async () => {
   assert.ok(((await call(true)) as { archivedAt?: number }).archivedAt);
   sessions.shutdown();
 });
+
+test("起进程途中归档：不再往下接（agent 那边不新建会话），进程关掉", async () => {
+  const { projects, sessions, agents } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  // create 回来时握手还在路上
+  await sessions.update(meta.id, { archived: true });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(
+    agents.log.filter((l) => l.startsWith("new")),
+    [],
+    "归档后没有接着新建会话",
+  );
+  assert.equal(sessions.get(meta.id).meta.status, "idle");
+});
+
+test("删掉一个正在跑的对话：之后空闲到点不出错（定时器不再找已经删了的对话）", async () => {
+  const errors: unknown[] = [];
+  const onError = (err: unknown) => errors.push(err);
+  process.on("uncaughtException", onError);
+  try {
+    const { projects, sessions, owner } = setup(undefined, undefined, 20);
+    const p = await projects.add();
+    const meta = await sessions.create(p?.id ?? "", "codex");
+    sessions.send(meta.id, "perm");
+    await until(() => owner.list()[0]);
+    sessions.delete(meta.id);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.deepEqual(errors, []);
+  } finally {
+    process.off("uncaughtException", onError);
+  }
+});
+
+test("归档带着不对的配置项：报错，什么都不变（进程不关、不算归档）", async () => {
+  const { projects, sessions } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.get(meta.id).meta.status === "ready");
+  await assert.rejects(
+    sessions.update(meta.id, {
+      archived: true,
+      config: { id: "mode", value: "nope" },
+    }),
+    /invalid/,
+  );
+  const now = sessions.get(meta.id).meta;
+  assert.equal(now.archivedAt, undefined);
+  assert.equal(now.status, "ready", "进程还连着");
+});

@@ -192,10 +192,10 @@ export class SessionService {
   ): Promise<SessionMeta> {
     let s = this.stored(id);
     if (patch.title !== undefined) s = { ...s, title: patch.title };
-    if (patch.archived === true && s.archivedAt === undefined) {
-      s = { ...s, archivedAt: Date.now() };
-      this.park(id);
-    } else if (patch.archived === false) {
+    // 先查完参数再动进程：参数不对时什么都不变
+    const archiving = patch.archived === true && s.archivedAt === undefined;
+    if (archiving) s = { ...s, archivedAt: Date.now() };
+    else if (patch.archived === false) {
       const { archivedAt: _, ...rest } = s;
       s = rest;
     }
@@ -216,6 +216,7 @@ export class SessionService {
       };
     }
     this.d.store.put(s);
+    if (archiving) this.park(id);
     if (c)
       await this.entries
         .get(id)

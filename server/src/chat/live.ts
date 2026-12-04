@@ -44,6 +44,8 @@ const QUIET_MS = 3000;
 
 export class LiveSession {
   private readonly d: LiveDeps;
+  /** 对话 id：删掉之后 stored() 会抛错，晚到的回调（定时器、收尾）用这个 */
+  private readonly id: string;
   private link: AgentLink | undefined;
   private opening: Promise<AgentLink> | undefined;
   private running = false;
@@ -58,6 +60,7 @@ export class LiveSession {
 
   constructor(deps: LiveDeps) {
     this.d = deps;
+    this.id = deps.stored().id;
   }
 
   get busy(): boolean {
@@ -94,7 +97,12 @@ export class LiveSession {
       d.version,
     );
     opened = link;
+    // 主人在起进程途中归档、删掉了（close()）：不再往下接，进程关掉
+    const alive = () => {
+      if (this.closing) throw new Error("closed while opening");
+    };
     try {
+      alive();
       const servers = d.mcpServers(link.hello.http);
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
@@ -111,9 +119,11 @@ export class LiveSession {
             key: "err.chat.contextLost",
           });
       }
+      alive();
       if (config) d.meta({ config });
       else {
         const got = await link.newSession(d.cwd(), servers);
+        alive();
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
@@ -130,6 +140,7 @@ export class LiveSession {
         const next: ConfigOption[] | undefined = await link
           .setConfig(this.acpId, id, value)
           .catch(() => undefined);
+        alive();
         if (next) {
           current = next;
           d.meta({ config: next });
@@ -210,7 +221,7 @@ export class LiveSession {
   async cancel(): Promise<void> {
     this.endAside();
     if (!this.running) return;
-    this.d.owner.settleSession(this.d.stored().id, "cancelled");
+    this.d.owner.settleSession(this.id, "cancelled");
     await this.link?.cancel(this.acpId).catch(() => undefined);
   }
 
@@ -225,10 +236,12 @@ export class LiveSession {
     this.closing = true;
     this.link?.close();
     this.link = undefined;
-    this.d.owner.settleSession(this.d.stored().id, "expired");
+    this.d.owner.settleSession(this.id, "expired");
   }
 
+  /** 关掉之后（归档、删除）不再起定时器：这个 LiveSession 已经没人管了 */
   private armIdle(): void {
+    if (this.closing) return;
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {
       if (this.running || this.waiting > 0) return;
@@ -243,7 +256,7 @@ export class LiveSession {
     if (!link || this.link !== link) return;
     this.link = undefined;
     this.endAside();
-    this.d.owner.settleSession(this.d.stored().id, "expired");
+    this.d.owner.settleSession(this.id, "expired");
     if (!this.closing)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
@@ -276,7 +289,7 @@ export class LiveSession {
   /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
   private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
     const d = this.d;
-    const { id, settled } = d.owner.open(d.stored().id, ask);
+    const { id, settled } = d.owner.open(this.id, ask);
     d.record({ t: Date.now(), type: "ask", id, ask }, true);
     this.waiting += 1;
     this.report();

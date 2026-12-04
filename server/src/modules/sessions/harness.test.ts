@@ -210,6 +210,7 @@ export function fakeAgents(
 export function setup(
   dir?: string,
   can?: { resume?: boolean; load?: boolean },
+  idleMs = 60_000,
 ) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
@@ -237,7 +238,7 @@ export function setup(
     launch: agents.launch,
     installed: async (cmd) => cmd !== "agy",
     version: "0.0.0",
-    idleMs: 60_000,
+    idleMs,
     quietMs: 60,
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
