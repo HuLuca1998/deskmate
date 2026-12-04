@@ -169,14 +169,17 @@ export async function runChatCheck(
     await wait(900);
     await shot(`chat-demo-${mode}`);
   }
-  // 往上翻到开头：思考、任务清单、展开的命令组
+  // 往上翻到开头：思考、任务清单、展开的命令组。等展开播完再翻：同一刻翻的话，
+  // 卡片还在长、对话还跟着底，会被拉回底部（截出来的不是开头）
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})("[data-tool-group]")?.click()`,
+  );
+  await wait(700);
   await win.webContents.executeJavaScript(`(() => {
-    const pick = ${VISIBLE};
-    pick("[data-tool-group]")?.click();
-    const feed = pick("[data-tool-group]")?.closest(".overflow-y-auto");
+    const feed = (${VISIBLE})("[data-tool-group]")?.closest(".overflow-y-auto");
     if (feed) feed.scrollTop = 0;
   })()`);
-  await wait(700);
+  await wait(500);
   await shot("chat-demo-light-top");
 
   // 右上角的环境信息
