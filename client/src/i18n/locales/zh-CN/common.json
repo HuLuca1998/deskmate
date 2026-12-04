@@ -8,8 +8,16 @@
   "disabledWidget": "已停用：{{name}}",
   "errors": {
     "panelTitle": "这一块出错了",
+    "panelHint": "别的面板照常能用，可以试着重试。",
     "rootTitle": "界面出错了",
+    "rootHint": "窗口暂时没法显示，重新加载试试；若反复出现，可以把出错信息发给开发者。",
     "retry": "重试",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "copy": "复制出错信息",
+    "copied": "已复制出错信息",
+    "showDetails": "展开出错说明",
+    "hideDetails": "收起出错说明",
+    "noMessage": "没有附带具体说明",
+    "logLabel": "运行日志"
   }
 }

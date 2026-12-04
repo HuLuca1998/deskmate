@@ -8,8 +8,16 @@
   "disabledWidget": "Disabled: {{name}}",
   "errors": {
     "panelTitle": "This panel ran into a problem",
+    "panelHint": "Other panels still work. Try reloading this one.",
     "rootTitle": "Something went wrong",
+    "rootHint": "This window couldn't finish loading. Reload to recover, or copy the details for the developer.",
     "retry": "Try again",
-    "reload": "Reload"
+    "reload": "Reload",
+    "copy": "Copy error details",
+    "copied": "Copied error details",
+    "showDetails": "Show error details",
+    "hideDetails": "Hide error details",
+    "noMessage": "No additional details provided",
+    "logLabel": "Logs"
   }
 }
