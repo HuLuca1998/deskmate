@@ -25,3 +25,37 @@ export const layoutMotion = {
     return () => listeners.delete(listen);
   },
 };
+
+/** 钉宽要用到的那点 DOM：用鸭子类型，测试里不用浏览器 */
+interface Pinned {
+  readonly offsetWidth: number;
+  style: { width: string };
+}
+interface Clip {
+  style: { overflow: string };
+}
+
+/**
+ * 版面在动的这一段把 el 的宽度钉成起止两个宽度里大的那个（现在的宽度 + 最多变宽多少），clip 裁掉多出来的；
+ * 到位后放开，el 里的东西只在最后重排一次。el 没画出来（宽度 0，比如没在前台的面板）就不钉。返回取消订阅。
+ */
+export function pinWidth(el: Pinned, clip: Clip | null | undefined): () => void {
+  let saved: string | undefined;
+  let pinned = false;
+  return layoutMotion.subscribe((motion) => {
+    if (motion.moving) {
+      if (pinned || el.offsetWidth === 0) return;
+      el.style.width = `${el.offsetWidth + motion.grow}px`;
+      pinned = true;
+      if (clip && saved === undefined) {
+        saved = clip.style.overflow;
+        clip.style.overflow = "hidden";
+      }
+      return;
+    }
+    if (pinned) el.style.width = "";
+    pinned = false;
+    if (clip && saved !== undefined) clip.style.overflow = saved;
+    saved = undefined;
+  });
+}

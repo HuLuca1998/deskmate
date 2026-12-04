@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
-import { layoutMotion } from "../lib/layout-motion.ts";
+import { pinWidth } from "../lib/layout-motion.ts";
 
 /**
  * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
@@ -116,22 +116,7 @@ function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
   // 到位后放开，插件页面只在最后重排一次（不钉时换档掉 4～7 帧到 27ms，审查实测）
   useEffect(() => {
     const frame = ref.current;
-    if (!frame) return;
-    let parentOverflow: string | undefined;
-    return layoutMotion.subscribe((motion) => {
-      const parent = frame.parentElement;
-      if (motion.moving) {
-        frame.style.width = `${frame.offsetWidth + motion.grow}px`;
-        if (parent && parentOverflow === undefined) {
-          parentOverflow = parent.style.overflow;
-          parent.style.overflow = "hidden";
-        }
-        return;
-      }
-      frame.style.width = "";
-      if (parent && parentOverflow !== undefined) parent.style.overflow = parentOverflow;
-      parentOverflow = undefined;
-    });
+    return frame ? pinWidth(frame, frame.parentElement) : undefined;
   }, []);
 
   return (
