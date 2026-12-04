@@ -32,12 +32,15 @@ function useFeed(folded: Folded | undefined) {
   const initial = useRef<Set<string>>(undefined);
   if (folded && !initial.current) initial.current = new Set(folded.items.map((i) => i.key));
 
-  const toBottom = useCallback(() => {
-    const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, []);
   /** 滚了或长了以后重新判断跟不跟着底（判断规则在 keepFollowing） */
   const lastTop = useRef(0);
+  const toBottom = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    // 跟到底的位置马上记下：滚动事件到之前主人往上翻一点，也认得出是往上翻
+    lastTop.current = el.scrollTop;
+  }, []);
   const recheck = useCallback(() => {
     const el = scroller.current;
     if (!el) return;

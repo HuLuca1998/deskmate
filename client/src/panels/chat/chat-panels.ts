@@ -132,6 +132,14 @@ export const configWords = (t: Translate): ConfigWords => ({
       : (o.choices.find((c) => c.value === v)?.name ?? v),
 });
 
+/**
+ * 权限按钮的字：按种类翻成主人的语言；同一种出现不止一个时（比如作用域不同的两个「总是允许」）
+ * 翻出来一模一样看不出区别，用 agent 的原话
+ */
+export function permLabel(o: { kind: string; name: string }, all: readonly { kind: string }[], t: Translate): string {
+  return all.filter((x) => x.kind === o.kind).length > 1 ? o.name : t(`chat:perm.${o.kind}`);
+}
+
 /** 输入框下的配置项：模型、模式、思考深度在前；别的带上名字（只写「Off」看不出是什么） */
 export function configPills(
   options: readonly ConfigOption[],

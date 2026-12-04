@@ -8,7 +8,7 @@ import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { describeForm, type FormField } from "../../../../server/src/contract/chat/form.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { type Draft, draftValue, formAnswer, formSummary, showsNote } from "./chat-panels.ts";
+import { type Draft, draftValue, formAnswer, formSummary, permLabel, showsNote } from "./chat-panels.ts";
 import { toolIcon } from "./tools.tsx";
 
 /**
@@ -182,7 +182,7 @@ export const AskCard = memo(function AskCard({
     if (ask.kind === "permission" && answer?.kind === "permission") {
       const o = ask.options.find((x) => x.id === answer.optionId);
       yes = !o || ALLOW.has(o.kind);
-      text = `${ask.title} · ${o ? t(`chat:perm.${o.kind}`) : answer.optionId}`;
+      text = `${ask.title} · ${o ? permLabel(o, ask.options, t) : answer.optionId}`;
     } else if (ask.kind === "form" && answer?.kind === "form") {
       yes = answer.action === "accept";
       text = yes
@@ -233,7 +233,7 @@ export const AskCard = memo(function AskCard({
                 onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
               >
                 {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
-                {t(`chat:perm.${o.kind}`)}
+                {permLabel(o, ask.options, t)}
               </Button>
             ))}
           </div>

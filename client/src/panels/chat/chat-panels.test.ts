@@ -15,6 +15,7 @@ import {
   keepFollowing,
   NEAR_BOTTOM,
   percent,
+  permLabel,
   relativeTime,
   relPath,
   savedChatPanels,
@@ -235,4 +236,15 @@ test("跟着底：到底就跟；主人往上翻才松开；内容在长、拉�
   assert.equal(keepFollowing(true, 1200, box(1300, 2600)), true, "往下走但还没到底：照旧跟着");
   assert.equal(keepFollowing(false, 1200, box(1300, 2600)), false, "没跟着的往下走一点也不跟");
   assert.equal(keepFollowing(false, 300, box(0, 400)), true, "收起后一屏放得下：回到底上");
+});
+
+test("权限按钮的字：按种类翻；同一种有两个时用 agent 的原话分开", () => {
+  const t = ((key: string) => `T(${key})`) as Parameters<typeof permLabel>[2];
+  const once = { kind: "allow_once", name: "Yes" };
+  const a = { kind: "allow_always", name: "Always for this file" };
+  const b = { kind: "allow_always", name: "Always for this folder" };
+  assert.equal(permLabel(once, [once, a], t), "T(chat:perm.allow_once)");
+  assert.equal(permLabel(a, [once, a], t), "T(chat:perm.allow_always)");
+  assert.equal(permLabel(a, [once, a, b], t), "Always for this file");
+  assert.equal(permLabel(b, [once, a, b], t), "Always for this folder");
 });
