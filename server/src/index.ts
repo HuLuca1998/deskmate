@@ -55,6 +55,7 @@ import { closePluginStreams } from "./plugins/plugin-api.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
+import { installLogFile } from "./store/log-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
 import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
 import { MacSystemCollector } from "./system-monitor/collector.ts";
@@ -130,6 +131,7 @@ let stopSystemShell: (() => void) | undefined;
 let quitting = false;
 // 专属数据目录（docs/adr-014、product.md 第 87 条）：正式版 ~/.deskmate/，开发态自动 ~/.deskmate-dev/，自查不落盘
 const home = mode.homeDir ? createDeskmateHome(mode.homeDir) : undefined;
+installLogFile(home?.logsDir, app.getVersion());
 if (home && mode.migrateLegacy) {
   migrateLegacyUserData(app.getPath("userData"), home);
 }
@@ -545,6 +547,7 @@ async function start(): Promise<void> {
 
 if (!mode.skipSingleInstanceLock && !app.requestSingleInstanceLock()) {
   // 已经开着一个了：把那个叫到前面来，这个直接退
+  console.log("another instance holds the lock; exiting");
   app.exit(0);
 } else {
   app.on("second-instance", showClient);
