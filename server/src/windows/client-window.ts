@@ -2,6 +2,7 @@ import path from "node:path";
 import { BrowserWindow, nativeTheme, screen, shell } from "electron";
 import type { Settings } from "../contract/settings.ts";
 import { resolveTheme } from "../contract/theme/themes.ts";
+import { logRenderer } from "./renderer-log.ts";
 
 /**
  * 客户端窗口：不透明（product.md 第 40 条），没有单独的标题栏——
@@ -53,6 +54,7 @@ export function createClientWindow(
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
+  logRenderer(win.webContents, "client");
   void win.loadFile(path.join(here, "../../client/index.html"));
   return win;
 }
