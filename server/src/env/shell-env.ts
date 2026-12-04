@@ -11,6 +11,17 @@ const MARK = "__DESKMATE_ENV_5c1e__";
 /** shell 自己的变量：子进程不该继承这些 */
 const DROP = new Set(["PWD", "OLDPWD", "SHLVL", "_", "DESKMATE_READING_ENV"]);
 
+/**
+ * app 自己被 npm 起时（开发态 `npm run start`）带着的 npm_* 变量：nvm 见到 npm_config_prefix 就不肯启用，
+ * PATH 里就没有 nvm 的目录。读 shell 和给子进程的环境里都不带它们
+ */
+export function withoutNpmVars(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env))
+    if (v !== undefined && !k.toLowerCase().startsWith("npm_")) out[k] = v;
+  return out;
+}
+
 export function shellCommand(): string {
   return `printf '%s' '${MARK}'; /usr/bin/env -0; printf '%s' '${MARK}'`;
 }
@@ -46,7 +57,7 @@ export function readShellEnv(
     };
     const proc = spawn(shell, ["-ilc", shellCommand()], {
       env: {
-        ...process.env,
+        ...withoutNpmVars(process.env),
         DESKMATE_READING_ENV: "1",
         // oh-my-zsh 的 tmux 插件会在交互 shell 里自动起 tmux，读环境时不要
         ZSH_TMUX_AUTOSTART: "false",
@@ -160,9 +171,7 @@ export function childEnvFrom(opts: {
   fallback: readonly string[];
   tail: readonly string[];
 }): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(opts.base))
-    if (v !== undefined) env[k] = v;
+  const env = withoutNpmVars(opts.base);
   if (opts.shell) Object.assign(env, opts.shell);
   const head = opts.shell
     ? splitPath(opts.shell.PATH)

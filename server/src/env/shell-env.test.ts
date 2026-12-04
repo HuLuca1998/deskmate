@@ -39,7 +39,13 @@ test("拼 PATH：去重、去空，先到先得", () => {
 
 test("子进程环境：读到了 shell 就用它的变量和 PATH，工具目录排最后", () => {
   const env = childEnvFrom({
-    base: { PATH: "/usr/bin", KEEP: "1", KEY: "old" },
+    base: {
+      PATH: "/usr/bin",
+      KEEP: "1",
+      KEY: "old",
+      npm_config_prefix: "/x",
+      NPM_TOKEN_X: "y",
+    },
     shell: { PATH: "/nvm/bin:/usr/bin", KEY: "new" },
     fallback: ["/opt/homebrew/bin"],
     tail: ["/tools/node/bin"],
@@ -47,6 +53,12 @@ test("子进程环境：读到了 shell 就用它的变量和 PATH，工具目�
   assert.equal(env.PATH, "/nvm/bin:/usr/bin:/tools/node/bin");
   assert.equal(env.KEEP, "1");
   assert.equal(env.KEY, "new");
+  assert.equal(
+    env.npm_config_prefix,
+    undefined,
+    "npm 带进来的变量不给子进程（nvm 见了不肯启用）",
+  );
+  assert.equal(env.NPM_TOKEN_X, undefined);
 });
 
 test("子进程环境：没读到 shell 就用 app 的 PATH 加常见目录兜底", () => {
