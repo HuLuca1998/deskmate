@@ -5,5 +5,11 @@
   "widgetFailed": "这个组件出错了",
   "stub": "占位",
   "stubHint": "样子做好了，还没接上系统",
-  "disabledWidget": "已停用：{{name}}"
+  "disabledWidget": "已停用：{{name}}",
+  "errors": {
+    "panelTitle": "这一块出错了",
+    "rootTitle": "界面出错了",
+    "retry": "重试",
+    "reload": "重新加载"
+  }
 }

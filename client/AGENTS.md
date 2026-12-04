@@ -11,6 +11,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/components/settings/` | 设置对话框和各个分类 |
 | `src/components/library/` | 组件库窗口的页面（地址带 `?view=library`）：搜索、分类、活小样，点一下放到首页 |
 | `src/components/permissions/` | 缺系统权限时的申请弹窗，和权限的图标、状态显示（设置里的「权限」也用） |
+| `src/components/errors/` | 错误边界：渲染出错只坏那一块（根、每个面板、首页每一格各一层），出错经过记进运行日志；出错时的样子在 `fallbacks.tsx` |
 | `src/components/drag/` | 拖组件时的影子层（地址带 `?view=drag`）：整屏、永远穿透，只画跟着鼠标的影子 |
 | `src/components/island/` | 灵动岛的页面（地址带 `?view=island`）：顶上黑条、鼠标进出、岛上的格子 |
 | `src/components/stage/` | 开关客户端时的形变舞台（地址带 `?view=stage`）：岛长成客户端、客户端缩回岛 |

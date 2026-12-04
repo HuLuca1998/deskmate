@@ -8,6 +8,8 @@ import { getSettings } from "./api/settings.ts";
 import { App } from "./app.tsx";
 import { DesktopApp } from "./components/desktop/desktop-app.tsx";
 import { DragApp } from "./components/drag/drag-app.tsx";
+import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
+import { RootFallback } from "./components/errors/fallbacks.tsx";
 import { IslandApp } from "./components/island/island-app.tsx";
 import { LibraryApp } from "./components/library/library-app.tsx";
 import { PinApp } from "./components/pin/pin-app.tsx";
@@ -39,6 +41,8 @@ const desktop = view === "desktop" ? { plugin: query.get("plugin") ?? "", card: 
 const desktopOk = desktop && PLUGIN_ID.test(desktop.plugin) && /^[a-z][a-z0-9-]{0,31}$/.test(desktop.card);
 const pinned = readPanelId(query.get("pin") ?? undefined);
 if (island || stage || drag || desktop) document.documentElement.dataset.view = view ?? "";
+/** 盖在桌面上的透明窗口（岛、舞台、拖影、桌面卡片）出错时什么都不画，别在桌面上糊一块错误页 */
+const overlay = island || stage || drag || Boolean(desktop);
 
 /** 先从本机服务拿到设置和上次的版面，再画；版面没拿到就用默认的 */
 async function boot(): Promise<void> {
@@ -51,23 +55,25 @@ async function boot(): Promise<void> {
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        {desktop ? (
-          desktopOk ? (
-            <DesktopApp initial={settings} plugin={desktop.plugin} card={desktop.card} />
-          ) : null
-        ) : drag ? (
-          <DragApp initial={settings} />
-        ) : library ? (
-          <LibraryApp initial={settings} />
-        ) : stage ? (
-          <StageApp initial={settings} />
-        ) : island ? (
-          <IslandApp initial={settings} />
-        ) : pinned ? (
-          <PinApp panel={pinned} initial={settings} />
-        ) : (
-          <App initial={settings} savedDock={dock} />
-        )}
+        <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
+          {desktop ? (
+            desktopOk ? (
+              <DesktopApp initial={settings} plugin={desktop.plugin} card={desktop.card} />
+            ) : null
+          ) : drag ? (
+            <DragApp initial={settings} />
+          ) : library ? (
+            <LibraryApp initial={settings} />
+          ) : stage ? (
+            <StageApp initial={settings} />
+          ) : island ? (
+            <IslandApp initial={settings} />
+          ) : pinned ? (
+            <PinApp panel={pinned} initial={settings} />
+          ) : (
+            <App initial={settings} savedDock={dock} />
+          )}
+        </ErrorBoundary>
         <Toaster position="bottom-right" />
       </QueryClientProvider>
     </I18nextProvider>,

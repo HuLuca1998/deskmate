@@ -1,7 +1,8 @@
-import { Component, type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { ErrorBoundary } from "../components/errors/error-boundary.tsx";
 import { useT } from "../i18n/use-t.ts";
 import type { CellSize, HomeItem } from "../panels/home/grid.ts";
 import { PluginPageTile } from "../plugins/plugin-page-tile.tsx";
@@ -183,19 +184,6 @@ function TileView({
   );
 }
 
-/** 出错兜底：组件的 view() 抛错时，只把这一格换成一句「出错了」 */
-class TileBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
 /** 编辑时这一格要的：拿掉、按下开始拖、右下角拖拽/单点换尺寸、是不是正被拖着（原地只留一块淡影） */
 export interface TileEdit {
   onRemove(): void;
@@ -252,7 +240,9 @@ export function WidgetTile({
     >
       {/* data-tile-body：撑满的空壳，本身不画东西（灵动岛判断空白处要不要穿透，components/island/island-hit.ts） */}
       <div data-tile-body="" className={cn("h-full", edit && !edit.leaving && "pointer-events-none")}>
-        <TileBoundary
+        {/* 出错兜底：组件的 view() 抛错时，只把这一格换成一句「出错了」 */}
+        <ErrorBoundary
+          scope={`widget:${spec.id}`}
           fallback={
             <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
               {t("common:widgetFailed")}
@@ -260,7 +250,7 @@ export function WidgetTile({
           }
         >
           <TileView spec={spec} item={item} showEmptyPlaceholder={Boolean(edit || preview)} />
-        </TileBoundary>
+        </ErrorBoundary>
       </div>
       {edit && !edit.lifted ? (
         <RemoveBadge label={t("shell:home.remove", { name })} leaving={edit.leaving} onRemove={edit.onRemove} />

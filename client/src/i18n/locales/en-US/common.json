@@ -5,5 +5,11 @@
   "widgetFailed": "This widget failed",
   "stub": "Placeholder",
   "stubHint": "Looks only; not connected to the system yet",
-  "disabledWidget": "Disabled: {{name}}"
+  "disabledWidget": "Disabled: {{name}}",
+  "errors": {
+    "panelTitle": "This panel ran into a problem",
+    "rootTitle": "Something went wrong",
+    "retry": "Try again",
+    "reload": "Reload"
+  }
 }

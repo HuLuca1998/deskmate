@@ -1,5 +1,5 @@
 import { type DockviewApi, DockviewReact, type DockviewReadyEvent, type IDockviewPanelProps } from "dockview-react";
-import { useCallback, useEffect, useRef } from "react";
+import { type FunctionComponent, useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
@@ -10,6 +10,8 @@ import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
+import { ErrorBoundary } from "../errors/error-boundary.tsx";
+import { PanelFallback } from "../errors/fallbacks.tsx";
 import { PanelTab } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
@@ -48,13 +50,24 @@ function SessionsContent({ containerApi }: IDockviewPanelProps) {
   return <SessionsPanel api={containerApi} />;
 }
 
+/** 每个面板各包一层错误边界：一个面板出错只坏它自己，侧栏和别的面板照常（2026-12-04 黑屏） */
+function guarded(Content: FunctionComponent<IDockviewPanelProps>): FunctionComponent<IDockviewPanelProps> {
+  return function Guarded(props: IDockviewPanelProps) {
+    return (
+      <ErrorBoundary scope={`panel:${props.api.id}`} fallback={PanelFallback}>
+        <Content {...props} />
+      </ErrorBoundary>
+    );
+  };
+}
+
 const COMPONENTS = {
-  menu: MenuPanel,
-  home: HomeContent,
-  mcp: McpContent,
-  sessions: SessionsContent,
-  plugin: PluginPanelContent,
-  chat: ChatPanelContent,
+  menu: guarded(MenuPanel),
+  home: guarded(HomeContent),
+  mcp: guarded(McpContent),
+  sessions: guarded(SessionsContent),
+  plugin: guarded(PluginPanelContent),
+  chat: guarded(ChatPanelContent),
 };
 
 /** 插件关了、卸了：它的菜单项面板从版面里收掉（插件列表还没到时不收，免得刚启动就把存着的面板关了） */
