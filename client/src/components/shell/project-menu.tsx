@@ -25,6 +25,7 @@ import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
+import { useShell } from "./shell-context.ts";
 
 /**
  * 侧栏「项目」区块（adr-017，product.md 第 90 条），在插件分组下面（product.md 第 90 条，2026-12-04 用户定插件在上）。完整档直接列出项目和缩进的对话；
@@ -268,11 +269,12 @@ function ProjectRow(p: RowProps) {
   const { t } = useT();
   const [menus, setMenus] = useState(0);
   const track = (open: boolean) => setMenus((n) => Math.max(0, n + (open ? 1 : -1)));
-  const installed = p.agents.filter((a) => a.installed);
+  const { openSettings } = useShell();
   const newChat = t("shell:projects.newChat", { name: p.project.name });
   const more = t("shell:projects.more");
   const FolderIcon = p.collapsed ? Folder : FolderOpen;
-  const only = installed.length === 1 ? installed[0] : undefined;
+  // 只认识一家且装着才直接开；有没装的也列出来，点它去设置的「环境」装（product.md 第 91 条）
+  const only = p.agents.length === 1 && p.agents[0]?.installed ? p.agents[0] : undefined;
   return (
     <div className="flex flex-col gap-0.5">
       <div className="group/project relative flex h-[30px] items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55">
@@ -352,14 +354,14 @@ function ProjectRow(p: RowProps) {
                 p.agents.map((agent) => (
                   <DropdownMenuItem
                     key={agent.id}
-                    disabled={!agent.installed || p.creating}
-                    onClick={() => p.onCreate(agent.id)}
+                    disabled={p.creating}
+                    onClick={() => (agent.installed ? p.onCreate(agent.id) : openSettings("environment"))}
                     className="justify-between"
                   >
-                    <span className="truncate">{agent.name}</span>
+                    <span className={cn("truncate", !agent.installed && "text-muted-foreground")}>{agent.name}</span>
                     {agent.installed ? null : (
                       <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                        {t("shell:projects.notInstalled")}
+                        {t("shell:projects.installInSettings")}
                       </span>
                     )}
                   </DropdownMenuItem>

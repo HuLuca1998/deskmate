@@ -9,7 +9,8 @@
     "about": "About & updates",
     "island": "Island",
     "permissions": "Permissions",
-    "discord": "Discord"
+    "discord": "Discord",
+    "environment": "Environment"
   },
   "general": {
     "group": {
@@ -259,6 +260,115 @@
       "name": "Custom Application ID",
       "note": "Leave blank to use the built-in default; enter a 17–22 digit Discord App ID to customize.",
       "placeholder": "Leave blank for built-in default"
+    }
+  },
+  "env": {
+    "title": "This Mac",
+    "note": "The terminal environment Deskmate read, and where each dependency lives and which version",
+    "shellOk": "Read your terminal environment",
+    "shellFallback": "Couldn't read your terminal environment; looking in common places",
+    "checkedAt": "Checked for updates {{when}}",
+    "notChecked": "Haven't checked for updates yet",
+    "refresh": "Check again",
+    "updateAll": "Update all ({{count}})",
+    "installPicked": "Install the {{count}} picked",
+    "pick": "Pick {{name}} to install",
+    "unpick": "Don't install {{name}}",
+    "inTerminal": "Install {{name}} in Terminal (asks for your password)",
+    "openLink": "Open the {{name}} website",
+    "auto": "Automatic",
+    "autoNote": "Like your terminal: the first one on PATH",
+    "using": "In use",
+    "offPath": "Not on PATH",
+    "pin": "Always use this one",
+    "pinnedMissing": "The copy you picked is gone; using automatic for now",
+    "updateTo": "Update to {{version}}",
+    "remove": "Remove",
+    "removeTitle": "Remove the {{name}} Deskmate installed?",
+    "removeNote": "Only the copy in Deskmate's own folder is deleted; others stay. You can install it again later.",
+    "confirmTitle": "These commands will run",
+    "confirmNote": "After you confirm they run in the background; unrelated ones run at the same time.",
+    "planning": "Working out the commands…",
+    "after": "after {{names}}",
+    "cancel": "Cancel",
+    "start": "Start",
+    "cancelJob": "Stop {{name}}",
+    "depFailed": "Something it depends on failed",
+    "action": {
+      "install": "install",
+      "update": "update"
+    },
+    "job": {
+      "queued": "queued",
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "state": {
+      "ok": "Installed",
+      "update": "Update available",
+      "missing": "Not installed",
+      "installing": "Installing…"
+    },
+    "login": {
+      "in": "Signed in",
+      "out": "Not signed in",
+      "go": "Sign in to {{name}} in Terminal"
+    },
+    "group": {
+      "agent": "Agents",
+      "base": "Basics",
+      "mcp": "MCP runners",
+      "feature": "Features"
+    },
+    "source": {
+      "brew": "Homebrew",
+      "npm": "npm global",
+      "npmNvm": "npm · nvm {{version}}",
+      "deskmate": "Installed by Deskmate",
+      "app": "Bundled with the app",
+      "nvm": "nvm",
+      "fnm": "fnm",
+      "volta": "Volta",
+      "asdf": "asdf",
+      "mise": "mise",
+      "system": "System",
+      "other": "Manual install"
+    },
+    "tool": {
+      "codexAcp": {
+        "name": "Codex adapter",
+        "why": "Needed to pick Codex for a new chat (codex-acp)"
+      },
+      "codex": {
+        "name": "Codex CLI",
+        "why": "Signs in to your Codex account; also works in the terminal"
+      },
+      "agy": {
+        "name": "Antigravity",
+        "why": "Needed to pick Antigravity for a new chat"
+      },
+      "brew": {
+        "name": "Homebrew",
+        "why": "Installs Antigravity, media-control and uv"
+      },
+      "node": {
+        "name": "Node.js",
+        "why": "Codex and many MCP servers (npx) run on it"
+      },
+      "git": {
+        "name": "git",
+        "why": "Installs plugins from git and shows the branch in chats"
+      },
+      "uv": {
+        "name": "uv",
+        "why": "Starts Python MCP servers with uvx"
+      },
+      "mediaControl": {
+        "name": "media-control",
+        "why": "Reads what's playing (lyrics, Now Playing widget)"
+      }
     }
   }
 }

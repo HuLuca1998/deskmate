@@ -22,7 +22,6 @@
     "noSessions": "暂无对话",
     "newChat": "在「{{name}}」中新建对话",
     "chooseAgent": "选择 Agent",
-    "notInstalled": "没装",
     "noInstalledAgents": "没有已安装的 agent",
     "more": "更多操作",
     "copyName": "复制项目名",
@@ -47,7 +46,8 @@
     "archiveSession": "归档",
     "archivedToast": "已归档「{{name}}」",
     "viewAll": "查看全部对话",
-    "viewProject": "查看这个项目的全部对话"
+    "viewProject": "查看这个项目的全部对话",
+    "installInSettings": "没装 · 去装"
   },
   "closePanel": "关闭{{name}}",
   "owner": {

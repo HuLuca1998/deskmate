@@ -22,7 +22,6 @@
     "noSessions": "No chats yet",
     "newChat": "New chat in “{{name}}”",
     "chooseAgent": "Choose agent",
-    "notInstalled": "Not installed",
     "noInstalledAgents": "No installed agents",
     "more": "More actions",
     "copyName": "Copy project name",
@@ -47,7 +46,8 @@
     "archiveSession": "Archive",
     "archivedToast": "Archived “{{name}}”",
     "viewAll": "View all chats",
-    "viewProject": "View all chats in this project"
+    "viewProject": "View all chats in this project",
+    "installInSettings": "Not installed · Install"
   },
   "closePanel": "Close {{name}}",
   "owner": {

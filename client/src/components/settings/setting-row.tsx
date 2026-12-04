@@ -7,7 +7,16 @@ import type { SettingItem, SettingsEnv } from "./sections.ts";
 export function SettingRow({ item, env, last = false }: { item: SettingItem; env: SettingsEnv; last?: boolean }) {
   const { t } = useT();
   if (item.bare) {
-    return <div className={cn("py-2", !last && "mb-1")}>{item.control(env) as ReactNode}</div>;
+    return (
+      <div
+        className={cn(
+          item.divided ? "py-3" : "py-2",
+          !last && (item.divided ? "shadow-[inset_0_-1px_0_var(--border)]" : "mb-1"),
+        )}
+      >
+        {item.control(env) as ReactNode}
+      </div>
+    );
   }
   return (
     <div

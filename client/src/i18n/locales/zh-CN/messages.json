@@ -66,10 +66,15 @@
       "sessionNotFound": "找不到这个对话。",
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
       "busy": "这一轮还在跑，等它结束或先停下。",
-      "agentMissing": "没找到 {{command}} 命令，先装好再来。",
+      "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",
       "agentFailed": "agent 没能启动或回应：{{detail}}",
       "agentExited": "agent 进程退出了，下一句话会重新连上。",
       "contextLost": "agent 接不上之前的会话，开了个新的：之前说过的它不记得了。"
+    },
+    "env": {
+      "noCopy": "这一份已经找不到了，刷新一下再选。",
+      "notRemovable": "只有 Deskmate 自己装的那份能在这里卸掉。",
+      "nothingToRun": "选的这几项都没法在这里装或更新，看看它们的官方页面。"
     }
   },
   "update": {

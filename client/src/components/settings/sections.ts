@@ -48,6 +48,8 @@ export interface SettingItem {
   block?: boolean;
   /** 独立卡片块：不重复画左边的 name/note，只画控件本身（name/note 仍参与搜索） */
   bare?: boolean;
+  /** bare 的项也画行与行之间的细线（和普通的一行一样的留白） */
+  divided?: boolean;
   /** 不给就总是显示；给了按当前设置决定显不显示 */
   visible?(env: SettingsEnv): boolean;
   control(env: SettingsEnv): ReactNode;

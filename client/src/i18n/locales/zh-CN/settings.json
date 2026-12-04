@@ -9,7 +9,8 @@
     "about": "关于与更新",
     "island": "灵动岛",
     "permissions": "权限",
-    "discord": "Discord"
+    "discord": "Discord",
+    "environment": "环境"
   },
   "general": {
     "group": {
@@ -259,6 +260,115 @@
       "name": "自定义 Application ID",
       "note": "留空即使用内置默认，开箱即用；如需在 Discord 显示自定义应用名，可填自己的 17～22 位纯数字 ID。",
       "placeholder": "留空使用内置默认"
+    }
+  },
+  "env": {
+    "title": "本机环境",
+    "note": "Deskmate 读到的终端环境，以及各项依赖装在哪、什么版本",
+    "shellOk": "已读到你的终端环境",
+    "shellFallback": "没读到你的终端环境，先按常见位置找",
+    "checkedAt": "{{when}} 查过新版本",
+    "notChecked": "还没查过新版本",
+    "refresh": "重新检查",
+    "updateAll": "全部更新（{{count}} 项）",
+    "installPicked": "装上勾选的 {{count}} 项",
+    "pick": "勾上 {{name}}，一起装",
+    "unpick": "不装 {{name}} 了",
+    "inTerminal": "在终端里装 {{name}}（要输入密码）",
+    "openLink": "打开 {{name}} 的官方页面",
+    "auto": "自动",
+    "autoNote": "跟终端一样，用 PATH 里第一份",
+    "using": "在用",
+    "offPath": "不在 PATH 里",
+    "pin": "固定用这一份",
+    "pinnedMissing": "之前固定的那份找不到了，先按自动来",
+    "updateTo": "更新到 {{version}}",
+    "remove": "卸掉",
+    "removeTitle": "卸掉 Deskmate 装的 {{name}}？",
+    "removeNote": "只删 Deskmate 自己目录里的这一份，别处装的不动，之后还能再装。",
+    "confirmTitle": "要跑这些命令",
+    "confirmNote": "确认后在后台一起跑，互不相干的同时进行。",
+    "planning": "正在算要跑的命令…",
+    "after": "等 {{names}} 装好",
+    "cancel": "取消",
+    "start": "开始",
+    "cancelJob": "停下 {{name}}",
+    "depFailed": "它依赖的那项没成功",
+    "action": {
+      "install": "安装",
+      "update": "更新"
+    },
+    "job": {
+      "queued": "排队中",
+      "running": "进行中",
+      "done": "完成",
+      "failed": "失败",
+      "cancelled": "已取消"
+    },
+    "state": {
+      "ok": "装着",
+      "update": "有新版",
+      "missing": "没装",
+      "installing": "正在装…"
+    },
+    "login": {
+      "in": "已登录",
+      "out": "没登录",
+      "go": "在终端里登录 {{name}}"
+    },
+    "group": {
+      "agent": "Agent",
+      "base": "基础",
+      "mcp": "MCP 运行器",
+      "feature": "功能"
+    },
+    "source": {
+      "brew": "Homebrew",
+      "npm": "npm 全局",
+      "npmNvm": "npm · nvm {{version}}",
+      "deskmate": "Deskmate 装的",
+      "app": "随 app 自带",
+      "nvm": "nvm",
+      "fnm": "fnm",
+      "volta": "Volta",
+      "asdf": "asdf",
+      "mise": "mise",
+      "system": "系统自带",
+      "other": "手动装的"
+    },
+    "tool": {
+      "codexAcp": {
+        "name": "Codex 适配",
+        "why": "新对话里选 Codex 要它（codex-acp）"
+      },
+      "codex": {
+        "name": "Codex 命令行",
+        "why": "登录 Codex 账号，终端里也能用"
+      },
+      "agy": {
+        "name": "Antigravity",
+        "why": "新对话里选 Antigravity 要它"
+      },
+      "brew": {
+        "name": "Homebrew",
+        "why": "Antigravity、media-control、uv 用它装"
+      },
+      "node": {
+        "name": "Node.js",
+        "why": "Codex 和很多 MCP 服务（npx）跑在它上面"
+      },
+      "git": {
+        "name": "git",
+        "why": "从 git 仓库装插件、对话里显示分支"
+      },
+      "uv": {
+        "name": "uv",
+        "why": "Python 写的 MCP 服务用 uvx 起"
+      },
+      "mediaControl": {
+        "name": "media-control",
+        "why": "读系统的正在播放（歌词、正在播放组件）"
+      }
     }
   }
 }

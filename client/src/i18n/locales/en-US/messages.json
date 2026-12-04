@@ -66,10 +66,15 @@
       "sessionNotFound": "This conversation no longer exists.",
       "askNotFound": "This request is no longer waiting (answered, expired, or the turn was stopped).",
       "busy": "A turn is still running. Wait for it or stop it first.",
-      "agentMissing": "Command {{command}} was not found. Install it first.",
+      "agentMissing": "{{command}} was not found; install it under Settings → Environment.",
       "agentFailed": "The agent failed to start or respond: {{detail}}",
       "agentExited": "The agent process exited. Your next message will reconnect.",
       "contextLost": "The agent could not resume the previous session and started a new one; it no longer remembers the earlier context."
+    },
+    "env": {
+      "noCopy": "That copy is no longer there; refresh and pick again.",
+      "notRemovable": "Only the copy Deskmate installed itself can be removed here.",
+      "nothingToRun": "None of these can be installed or updated from here; see their official pages."
     }
   },
   "update": {

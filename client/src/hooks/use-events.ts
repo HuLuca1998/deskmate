@@ -6,6 +6,7 @@ import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.t
 import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
+import { readEnvironment } from "../../../server/src/contract/environment.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readMcpView } from "../../../server/src/contract/mcp.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
@@ -54,6 +55,8 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
   const [status, setStatus] = useState<StreamStatus>("connecting");
   const ui = useRef(handlers);
   ui.current = handlers;
+  /** 「环境」里每项用的是哪份：变了才重取 agent 列表 */
+  const envUsing = useRef("");
 
   useEffect(() => {
     let stopped = false;
@@ -156,6 +159,18 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           // 中间缺了几条（断线、坏数据）：整个重取
           if (next) queryClient.setQueryData(key, next);
           else void queryClient.invalidateQueries({ queryKey: key });
+          break;
+        }
+        case "environment.changed": {
+          const view = readEnvironment(event.payload);
+          if (!view) break;
+          queryClient.setQueryData(qk.envTools, view);
+          // 装好、卸掉、换了用哪份：新对话的 agent 列表跟着重取（任务输出的推送很密，只在用哪份变了时取）
+          const using = view.tools.map((t) => `${t.id}:${t.active ?? ""}`).join("|");
+          if (using !== envUsing.current) {
+            envUsing.current = using;
+            void queryClient.invalidateQueries({ queryKey: qk.agents });
+          }
           break;
         }
         case "storage.changed": {
