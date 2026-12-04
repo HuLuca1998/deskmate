@@ -121,6 +121,7 @@
    - 技术做法见 [adr-018](adr-018-环境与依赖.md)。
 92. **Codex 有自己的设置页，改 codex 自己的配置**（2026-12-04 定）。用户原话「codex 需要一个单独的设置页面用于修改codex 配置」「主要管理/Users/luca/.codex/auth.json /Users/luca/.codex/config.toml OPENAI_API_KEY 以及 主要的这些配置」，后面贴了自己 `config.toml` 的一段：`model_catalog_json`、`model`、`model_provider`、`model_reasoning_effort`，和一个 `[model_providers.<名字>]` 表（`name`、`base_url`、`wire_api`、`supports_websockets`）。贴的内容里有私有地址，这里不抄。
    - Claude 的理解：改的是主人电脑上 codex 自己的文件（终端里的 codex 也跟着变），不是 Deskmate 另存一份；`CODEX_HOME` 设了就跟着它走。
+   - 2026-12-04 同一天，用户看了 Claude 写的「环境」页后说「还是让gemini设计前端哦，你的前端写的太垃圾了」：重申第 90 条的分工，界面交给 Gemini（本机的 `agy`），Claude 做后端、接口和数据层。
    - 以下是 Claude 定的做法，用户还没看过：放在设置「环境」下面单独一页「Codex」；只改这几项，文件里别的内容一字不动；写之前留一份 `.bak`；密钥只显示末尾几位，换的时候整串重填。
 
 ## 默认采用，未被明确确认
