@@ -186,7 +186,14 @@ export function normalizeUpdate(update: unknown, t: number): Normalized {
       if (!text) return none;
       const type =
         update.sessionUpdate === "agent_message_chunk" ? "text" : "thought";
-      return { events: [{ t, type, text }], meta: {} };
+      // 哪条消息的：换了 id 界面另起一段，不和上一条连成一句
+      const msg = str(update.messageId);
+      return {
+        events: [
+          msg && msg.length <= 200 ? { t, type, text, msg } : { t, type, text },
+        ],
+        meta: {},
+      };
     }
     case "tool_call":
     case "tool_call_update": {

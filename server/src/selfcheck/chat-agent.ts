@@ -35,6 +35,8 @@ export const greet = (name = process.env.NAME ?? "world") => \`hello, \${name}\`
 Next you could:
 1. Add a test for \`greet\`
 2. Document the default in the README`;
+/** 演示里紧跟的第二条消息：没分段的话会接在列表最后一项后面 */
+const FOLLOW_UP = "Want me to add that test now?";
 
 export const fakeChatLaunch: Launch = () => {
   const exits: ((d: string) => void)[] = [];
@@ -180,9 +182,16 @@ export const fakeChatLaunch: Launch = () => {
           await update({
             sessionUpdate: "agent_message_chunk",
             content: { type: "text", text: piece },
+            messageId: "reply-1",
           });
           await wait(20);
         }
+        // 紧跟着的第二条消息（换了 messageId）：界面上该另起一段，不接在上一句后面
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: FOLLOW_UP },
+          messageId: "reply-2",
+        });
         await update({
           sessionUpdate: "usage_update",
           used: 41_200,

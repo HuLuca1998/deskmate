@@ -70,3 +70,24 @@ test("工具：后来的整个换了输出，前面攒的追加作废；不同 i
     undefined,
   );
 });
+
+test("正文、思考：同一条消息的才并，换了 messageId 的分开存", () => {
+  const a: ChatEvent = { t: 1, type: "text", text: "a", msg: "m1" };
+  assert.deepEqual(merge(a, { t: 2, type: "text", text: "b", msg: "m1" }), {
+    t: 1,
+    type: "text",
+    text: "ab",
+    msg: "m1",
+  });
+  assert.equal(
+    merge(a, { t: 2, type: "text", text: "b", msg: "m2" }),
+    undefined,
+  );
+  assert.equal(
+    merge(
+      { t: 1, type: "thought", text: "a", msg: "r1" },
+      { t: 2, type: "thought", text: "b", msg: "r2" },
+    ),
+    undefined,
+  );
+});

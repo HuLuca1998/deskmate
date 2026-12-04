@@ -266,3 +266,31 @@ test("一轮结束时没报结果的工具记下结束时刻；有结果的、�
     true,
   );
 });
+
+test("换了 messageId 的正文、思考空一行另起一段；同一条的、没带 id 的照旧接着", () => {
+  const f = foldChat([
+    { t: 0, type: "thought", text: "先看", msg: "r1" },
+    { t: 1, type: "thought", text: "目录", msg: "r1" },
+    { t: 2, type: "thought", text: "再改", msg: "r2" },
+    { t: 3, type: "text", text: "我一起问。", msg: "m1" },
+    { t: 4, type: "text", text: "选哪个？", msg: "m2" },
+    { t: 5, type: "text", text: "还有", msg: "m2" },
+    { t: 6, type: "text", text: "一句" },
+    { t: 7, type: "text", text: "最后", msg: "m3" },
+  ]);
+  const [thought, text] = f.items;
+  assert.equal(thought?.kind === "thought" && thought.text, "先看目录\n\n再改");
+  assert.equal(thought?.kind === "thought" && thought.msg, "r2");
+  assert.deepEqual(text?.kind === "text" && allBlocks(text.blocks), [
+    "我一起问。",
+    "选哪个？还有一句最后",
+  ]);
+  assert.equal(f.items.length, 2);
+  // 没带 id 的那块之后不拿旧 id 去比
+  assert.equal(text?.kind === "text" && text.msg, "m3");
+  const plain = foldChat([
+    { t: 0, type: "text", text: "a" },
+    { t: 1, type: "text", text: "b" },
+  ]).items[0];
+  assert.equal(plain?.kind === "text" && "msg" in plain, false);
+});

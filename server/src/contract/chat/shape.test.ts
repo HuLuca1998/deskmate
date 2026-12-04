@@ -200,3 +200,23 @@ test("推送：一批里有一条坏的整批不认；视图的可选项缺了�
   assert.deepEqual(env?.instructions, ["AGENTS.md"]);
   assert.equal(env?.git, undefined);
 });
+
+test("正文、思考读回时留着消息 id；不是字符串的 id 丢掉、那条照留", () => {
+  assert.deepEqual(
+    readChatEvent({ t: 1, type: "text", text: "a", msg: "m1" }),
+    {
+      t: 1,
+      type: "text",
+      text: "a",
+      msg: "m1",
+    },
+  );
+  assert.deepEqual(
+    readChatEvent({ t: 1, type: "thought", text: "a", msg: 3 }),
+    {
+      t: 1,
+      type: "thought",
+      text: "a",
+    },
+  );
+});

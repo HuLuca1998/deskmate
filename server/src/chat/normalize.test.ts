@@ -252,3 +252,34 @@ test("提问表单：只认 form 模式，带上 toolCallId", () => {
   );
   assert.equal(formAsk({ mode: "url", url: "https://x" }), undefined);
 });
+
+test("正文、思考带着 ACP 的 messageId；没有、不是字符串、太长的不记", () => {
+  const chunk = (messageId: unknown) =>
+    normalizeUpdate(
+      {
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "hi" },
+        messageId,
+      },
+      1,
+    ).events;
+  assert.deepEqual(chunk("m1"), [
+    { t: 1, type: "text", text: "hi", msg: "m1" },
+  ]);
+  assert.deepEqual(chunk(undefined), [{ t: 1, type: "text", text: "hi" }]);
+  assert.deepEqual(chunk(7), [{ t: 1, type: "text", text: "hi" }]);
+  assert.deepEqual(chunk("x".repeat(201)), [
+    { t: 1, type: "text", text: "hi" },
+  ]);
+  assert.deepEqual(
+    normalizeUpdate(
+      {
+        sessionUpdate: "agent_thought_chunk",
+        content: { type: "text", text: "嗯" },
+        messageId: "r1",
+      },
+      1,
+    ).events,
+    [{ t: 1, type: "thought", text: "嗯", msg: "r1" }],
+  );
+});
