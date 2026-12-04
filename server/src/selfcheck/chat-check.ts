@@ -192,7 +192,7 @@ export async function runChatCheck(
   await win.webContents.executeJavaScript(
     `(${VISIBLE})("button[aria-pressed]")?.click()`,
   );
-  await runChatLayoutCheck(win, shot, wait);
+  await runChatLayoutCheck(win, "demo", shot, wait);
 
   for (const [name, mode] of [
     ["ask", "light"],
@@ -202,6 +202,7 @@ export async function runChatCheck(
     console.log(`CHAT opened ${name}: ${await open(win, ids[name] ?? "")}`);
     await wait(1200);
     await shot(`chat-${name}-${mode}`);
+    await runChatLayoutCheck(win, name, shot, wait);
   }
   // 换成英文再看一遍：权限按钮、配置胶囊、环境信息里 agent 给的字都按主人的语言来
   const language = services.settings.get().language;
@@ -219,6 +220,14 @@ export async function runChatCheck(
     `(${VISIBLE})("button[aria-pressed]")?.click()`,
   );
   services.settings.patch({ language });
+  // 答过的权限卡：点「允许一次」，卡片收成一行摘要，再查一遍版面
+  console.log(`CHAT opened perm: ${await open(win, ids.perm ?? "")}`);
+  await wait(900);
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})('[data-permission-kind="allow_once"]')?.click()`,
+  );
+  await wait(1200);
+  await runChatLayoutCheck(win, "perm-answered", shot, wait);
   await runChatMenuCheck(win, services.settings, demo, shot, wait);
   await runChatLongCheck(
     win,

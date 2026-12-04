@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron";
 
 /**
  * 自查 --only=chat 的版面：把对话里能展开的都展开（思考、命令组、每条命令、改文件），
+ * 演示的一整轮、提问卡、权限卡、答过的权限卡各来一遍，
  * 在当前尺寸和最小窗口各查一遍「伸出对话区又没被裁住」的元素，各截一张。
  * 横向能滚的（代码块、表格）和裁住的不算：只抓真正画到对话区外面去的。
  */
@@ -45,6 +46,8 @@ const OVERFLOW = `(() => {
 
 export async function runChatLayoutCheck(
   win: BrowserWindow,
+  /** 哪个对话、什么状态：写进日志和截图名 */
+  name: string,
   shot: Shot,
   wait: (ms: number) => Promise<unknown>,
 ): Promise<void> {
@@ -52,7 +55,7 @@ export async function runChatLayoutCheck(
   await wait(500);
   const wide = await win.webContents.executeJavaScript(OVERFLOW);
   console.log(
-    `CHAT layout ${JSON.stringify({ size: "normal", opened, ...wide })}`,
+    `CHAT layout ${JSON.stringify({ name, size: "normal", opened, ...wide })}`,
   );
   const [w, h] = win.getSize();
   const [minW, minH] = win.getMinimumSize();
@@ -60,15 +63,17 @@ export async function runChatLayoutCheck(
   await wait(900);
   const narrow = await win.webContents.executeJavaScript(OVERFLOW);
   console.log(
-    `CHAT layout ${JSON.stringify({ size: "min", opened, ...narrow })}`,
+    `CHAT layout ${JSON.stringify({ name, size: "min", opened, ...narrow })}`,
   );
-  await shot("chat-min-expanded-light");
-  // 翻到展开的命令详情（输出、改动）再截一张
-  await win.webContents.executeJavaScript(
-    `document.querySelector("[data-chat-feed] [data-tool-group]")?.scrollIntoView({ block: "start" })`,
+  await shot(`chat-min-${name}`);
+  // 有命令组的翻到展开的命令详情（输出、改动）再截一张
+  const group = await win.webContents.executeJavaScript(
+    `(() => { const g = [...document.querySelectorAll("[data-chat-feed] [data-tool-group]")].find((e) => e.getClientRects().length > 0); g?.scrollIntoView({ block: "start" }); return Boolean(g); })()`,
   );
-  await wait(400);
-  await shot("chat-min-expanded-tools-light");
+  if (group) {
+    await wait(400);
+    await shot(`chat-min-${name}-tools`);
+  }
   win.setSize(w ?? 1240, h ?? 800);
   await wait(600);
 }
