@@ -8,7 +8,7 @@ import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { keepFollowing, sessionIdFromPanel } from "./chat-panels.ts";
+import { keepFollowing, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
@@ -115,7 +115,7 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
 /** 输入框上面的一行：工作中 N 秒 / 等你答复 / 正在启动；没事时留着位置不显示，输入框不跳 */
 function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded: Folded | undefined; agent: string }) {
   const { t } = useT();
-  const running = folded?.running ?? false;
+  const running = turnBusy(meta.status, folded?.running ?? false);
   const time = useDuration(running ? folded?.turnStart : undefined);
   const text =
     meta.status === "waiting"
@@ -190,7 +190,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
 
   const project = projects?.find((p) => p.id === meta.projectId);
   const agent = agents?.find((a) => a.id === meta.agent)?.name ?? meta.agent;
-  const running = folded?.running ?? false;
+  const running = turnBusy(meta.status, folded?.running ?? false);
   return (
     <div
       data-chat-panel={sessionId}

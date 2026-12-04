@@ -49,6 +49,8 @@ export class LiveSession {
   private link: AgentLink | undefined;
   private opening: Promise<AgentLink> | undefined;
   private running = false;
+  /** 这一轮的 turnEnd 已经记了（主人关掉时当场记的），收尾时不再记 */
+  private ended = false;
   /** 轮外的话正在来：quiet 到点记 turnEnd */
   private quiet: NodeJS.Timeout | undefined;
   /** load 回放期间的消息不记（记录我们自己存着） */
@@ -193,6 +195,7 @@ export class LiveSession {
   async prompt(text: string): Promise<void> {
     const d = this.d;
     this.running = true;
+    this.ended = false;
     clearTimeout(this.idle);
     let stop = "error";
     try {
@@ -211,7 +214,7 @@ export class LiveSession {
         });
     } finally {
       this.running = false;
-      d.record({ t: Date.now(), type: "turnEnd", stop }, true);
+      if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
     }
@@ -233,6 +236,14 @@ export class LiveSession {
   close(): void {
     clearTimeout(this.idle);
     this.endAside();
+    // 一轮跑到一半被关（归档、删除、退出）：当场记下停下，不等进程那边慢慢断开（那之前打开对话会以为还没收尾）
+    if (this.running && !this.ended) {
+      this.ended = true;
+      this.d.record(
+        { t: Date.now(), type: "turnEnd", stop: "cancelled" },
+        true,
+      );
+    }
     this.closing = true;
     this.link?.close();
     this.link = undefined;

@@ -6,6 +6,7 @@ import type { ChatEvent } from "../../contract/chat/events.ts";
 import { foldChat } from "../../contract/chat/fold.ts";
 import { describeForm } from "../../contract/chat/form.ts";
 import { items, setup, textOf, until } from "./harness.test.ts";
+import { openTurn } from "./service.ts";
 
 /**
  * 整条对话的流程（adr-017）：用进程内的假 agent（harness.test.ts）代替 codex、agy，
@@ -320,4 +321,57 @@ test("存盘里更早的表单卡（没有 _meta.deskmate）：读出来时按�
   const ask = again.sessions.get(meta.id).events.find((e) => e.type === "ask");
   assert.ok(ask?.type === "ask" && ask.ask.kind === "form");
   assert.equal(describeForm(ask.ask.schema)[1]?.noteFor, "q");
+});
+
+test("一轮没收尾、进程却没在跑（app 重启时正好在跑）：打开时补记停下；真在跑的不动", async () => {
+  const first = setup();
+  const p = await first.projects.add();
+  const meta = await first.sessions.create(p?.id ?? "", "codex");
+  await until(() => first.sessions.get(meta.id).meta.status === "ready");
+  first.sessions.shutdown();
+  first.projects.flush();
+  new SessionStore(path.join(first.root, "sessions")).append(meta.id, [
+    { t: 1, type: "user", text: "hi" },
+    { t: 1, type: "turnStart" },
+  ]);
+  const again = setup(first.root);
+  const events = again.sessions.get(meta.id).events;
+  assert.deepEqual(events.at(-1), {
+    t: events.at(-1)?.t,
+    type: "turnEnd",
+    stop: "cancelled",
+  });
+  assert.equal(foldChat(events).running, false);
+  assert.equal(
+    again.sessions.get(meta.id).events.filter((e) => e.type === "turnEnd")
+      .length,
+    1,
+    "再打开不重复补",
+  );
+  // 真在跑（等主人答复）的那一轮不补
+  again.sessions.send(meta.id, "perm");
+  await until(() => again.owner.list()[0]);
+  const live = again.sessions.get(meta.id).events;
+  assert.equal(live.at(-1)?.type === "turnEnd", false);
+  assert.equal(foldChat(live).running, true);
+});
+
+test("openTurn：从后往前，先碰到 turnStart 才算没收尾", () => {
+  const t = 0;
+  assert.equal(openTurn([]), false);
+  assert.equal(
+    openTurn([
+      { t, type: "turnStart" },
+      { t, type: "text", text: "x" },
+    ]),
+    true,
+  );
+  assert.equal(
+    openTurn([
+      { t, type: "turnStart" },
+      { t, type: "turnEnd", stop: "end_turn" },
+      { t, type: "text", text: "x" },
+    ]),
+    false,
+  );
 });

@@ -24,6 +24,7 @@ import {
   stripRoot,
   tokens,
   toolsSummary,
+  turnBusy,
 } from "./chat-panels.ts";
 
 test("面板 id：chat:<对话 id>，空 id 不算", () => {
@@ -247,4 +248,14 @@ test("权限按钮的字：按种类翻；同一种有两个时用 agent 的原�
   assert.equal(permLabel(a, [once, a], t), "T(chat:perm.allow_always)");
   assert.equal(permLabel(a, [once, a, b], t), "Always for this file");
   assert.equal(permLabel(b, [once, a, b], t), "Always for this folder");
+});
+
+test("在不在跑以服务端状态为准：记录里没收尾不算；在等答复算；启动时看记录", () => {
+  assert.equal(turnBusy("running", false), true);
+  assert.equal(turnBusy("waiting", false), true, "等主人答复也是这一轮还没完");
+  assert.equal(turnBusy("ready", true), false, "记录里没收尾，但进程已经不在跑");
+  assert.equal(turnBusy("idle", true), false);
+  assert.equal(turnBusy("error", true), false);
+  assert.equal(turnBusy("starting", true), true, "发了话正在起进程");
+  assert.equal(turnBusy("starting", false), false, "刚新建、还没说话");
 });

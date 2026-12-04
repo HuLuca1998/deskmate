@@ -121,7 +121,14 @@ export class SessionService {
 
   get(id: string): SessionDetail {
     const s = this.stored(id);
-    this.entries.get(id)?.recorder.flush();
+    const e = this.entries.get(id);
+    e?.recorder.flush();
+    // 记录里有一轮没收尾、进程却没在跑（app 重启、进程被关时正好在跑）：补记停下，界面不再一直「工作中」
+    const inTurn =
+      e !== undefined &&
+      (e.live.busy || e.status === "running" || e.status === "waiting");
+    if (!inTurn && openTurn(this.d.store.read(id)))
+      this.append(id, [{ t: Date.now(), type: "turnEnd", stop: "cancelled" }]);
     const events = hintAsks(this.d.store.read(id), AGENTS[s.agent]);
     return { meta: this.view(s), events };
   }
@@ -352,4 +359,14 @@ export class SessionService {
       this.d.events.publish("sessions.changed", this.list());
     });
   }
+}
+
+/** 最后一轮开了还没收尾（从后往前找，先碰到 turnStart） */
+export function openTurn(events: readonly ChatEvent[]): boolean {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const type = events[i]?.type;
+    if (type === "turnEnd") return false;
+    if (type === "turnStart") return true;
+  }
+  return false;
 }

@@ -1,7 +1,7 @@
 import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
 import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
-import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
+import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
 
 /** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
@@ -33,6 +33,16 @@ export interface ScrollBox {
 export function keepFollowing(following: boolean, lastTop: number, box: ScrollBox): boolean {
   if (box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM) return true;
   return box.scrollTop < lastTop ? false : following;
+}
+
+/**
+ * 这一轮在不在跑：以服务端的实时状态为准（agent 进程真在跑、或在等主人答复）。
+ * 记录里的 turnStart 只作参考：app 重启、进程被关时那一轮可能没记下结束，不能凭它一直显示「工作中」。
+ * 正在启动时看记录：发了话正在起进程算在跑；刚新建、还没说话的不算
+ */
+export function turnBusy(status: SessionStatus, recordOpen: boolean): boolean {
+  if (status === "running" || status === "waiting") return true;
+  return status === "starting" && recordOpen;
 }
 
 /** 侧栏对话右侧的短时间：刚刚 / 5m / 3h / 2d */
