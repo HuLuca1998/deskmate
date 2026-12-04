@@ -48,6 +48,12 @@ export function sessionsView(
   return { rows, counts };
 }
 
+/** 真正按哪个项目筛：筛着的项目被移除了就退回看全部；项目表还没取回来时照旧 */
+export function scopeOf(projectId: string | undefined, projects: readonly Project[] | undefined): string | undefined {
+  if (!projectId || projects === undefined) return projectId;
+  return projects.some((p) => p.id === projectId) ? projectId : undefined;
+}
+
 // ---- 从别处（侧栏项目的「查看全部对话」）打开这一页时带上要筛的项目 ----
 
 let pending: { projectId: string | undefined } | undefined;

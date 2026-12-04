@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { matches, requestSessionsScope, sessionsView, subscribeSessionsScope, takeSessionsScope } from "./sessions.ts";
+import {
+  matches,
+  requestSessionsScope,
+  scopeOf,
+  sessionsView,
+  subscribeSessionsScope,
+  takeSessionsScope,
+} from "./sessions.ts";
 
 const project = (id: string, name: string): Project => ({ id, name, path: `/p/${id}`, addedAt: 0 });
 const session = (
@@ -80,4 +87,11 @@ test("从侧栏请求只看某个项目：通知一次，取一次就没了", ()
   requestSessionsScope("b");
   assert.equal(heard, 2, "退订后不再通知");
   takeSessionsScope();
+});
+
+test("按项目筛：项目被移除了退回看全部；项目表还没取回来时照旧", () => {
+  assert.equal(scopeOf("a", projects), "a");
+  assert.equal(scopeOf("gone", projects), undefined, "不然筛选条没了、列表一直是空的");
+  assert.equal(scopeOf("gone", undefined), "gone");
+  assert.equal(scopeOf(undefined, projects), undefined);
 });

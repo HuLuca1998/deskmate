@@ -14,6 +14,7 @@ import { chatPanelId, relativeTime } from "../chat/chat-panels.ts";
 import {
   type SessionRowData,
   type SessionsTab,
+  scopeOf,
   sessionsView,
   subscribeSessionsScope,
   takeSessionsScope,
@@ -48,11 +49,13 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
   }, [applyScope]);
 
   const untitled = t("chat:untitled");
-  const view = useMemo(
-    () => sessionsView(sessions, projects, { tab, query, projectId, untitled }),
-    [sessions, projects, tab, query, projectId, untitled],
-  );
   const scoped = projectId ? projects?.find((p) => p.id === projectId) : undefined;
+  // 筛着的项目被移除了：退回看全部（不然筛选条没了、列表一直是空的）
+  const scope = scopeOf(projectId, projects);
+  const view = useMemo(
+    () => sessionsView(sessions, projects, { tab, query, projectId: scope, untitled }),
+    [sessions, projects, tab, query, scope, untitled],
+  );
   const archive = (s: SessionMeta, archived: boolean) => void actions.update.run(s.id, { archived });
 
   return (
@@ -79,9 +82,9 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
                 data-sessions-tab={id}
                 onClick={() => setTab(id)}
                 className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[background-color,color,box-shadow] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[background-color,color] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tab === id
-                    ? "bg-background text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.12),inset_0_0_0_1px_var(--border)]"
+                    ? "bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
