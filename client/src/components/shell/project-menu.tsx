@@ -13,7 +13,12 @@ import {
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
@@ -347,26 +352,31 @@ function ProjectRow(p: RowProps) {
             </button>
           ) : (
             <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={track} disabled={p.creating}>
-              <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>
-              {p.agents.length === 0 ? (
-                <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("shell:projects.noInstalledAgents")}</div>
-              ) : (
-                p.agents.map((agent) => (
-                  <DropdownMenuItem
-                    key={agent.id}
-                    disabled={p.creating}
-                    onClick={() => (agent.installed ? p.onCreate(agent.id) : openSettings("environment"))}
-                    className="justify-between"
-                  >
-                    <span className={cn("truncate", !agent.installed && "text-muted-foreground")}>{agent.name}</span>
-                    {agent.installed ? null : (
-                      <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                        {t("shell:projects.installInSettings")}
-                      </span>
-                    )}
-                  </DropdownMenuItem>
-                ))
-              )}
+              {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>
+                {p.agents.length === 0 ? (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {t("shell:projects.noInstalledAgents")}
+                  </div>
+                ) : (
+                  p.agents.map((agent) => (
+                    <DropdownMenuItem
+                      key={agent.id}
+                      disabled={p.creating}
+                      onClick={() => (agent.installed ? p.onCreate(agent.id) : openSettings("environment"))}
+                      className="justify-between"
+                    >
+                      <span className={cn("truncate", !agent.installed && "text-muted-foreground")}>{agent.name}</span>
+                      {agent.installed ? null : (
+                        <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {t("shell:projects.installInSettings")}
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  ))
+                )}
+              </DropdownMenuGroup>
             </Menu>
           )}
         </div>
