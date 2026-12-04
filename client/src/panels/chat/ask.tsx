@@ -182,7 +182,7 @@ export const AskCard = memo(function AskCard({
     if (ask.kind === "permission" && answer?.kind === "permission") {
       const o = ask.options.find((x) => x.id === answer.optionId);
       yes = !o || ALLOW.has(o.kind);
-      text = `${ask.title} · ${o?.name ?? answer.optionId}`;
+      text = `${ask.title} · ${o ? t(`chat:perm.${o.kind}`) : answer.optionId}`;
     } else if (ask.kind === "form" && answer?.kind === "form") {
       yes = answer.action === "accept";
       text = yes
@@ -226,12 +226,14 @@ export const AskCard = memo(function AskCard({
                 key={o.id}
                 size="sm"
                 data-permission-kind={o.kind}
+                // 按种类翻成主人的语言；agent 的原话（可能更具体）悬停看
+                title={o.name}
                 variant={o.kind === "allow_once" ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
                 disabled={pending}
                 onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
               >
                 {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
-                {o.name}
+                {t(`chat:perm.${o.kind}`)}
               </Button>
             ))}
           </div>

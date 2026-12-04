@@ -5,6 +5,7 @@ import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import {
   chatPanelId,
   configPills,
+  configWords,
   diffStat,
   draftValue,
   duration,
@@ -95,6 +96,9 @@ test("工具组摘要：种类、正在跑的、失败数、改动", () => {
   );
 });
 
+/** 假的翻译：键原样包一层，看得出走没走词条 */
+const tr = (key: string) => `<${key}>`;
+
 test("配置胶囊：模型、模式、思考在前；别的带名字", () => {
   const opt = (id: string, category: string | undefined, value: string) => ({
     id,
@@ -103,12 +107,45 @@ test("配置胶囊：模型、模式、思考在前；别的带名字", () => {
     choices: [{ value, name: `${value}!` }],
     ...(category ? { category } : {}),
   });
-  const pills = configPills([opt("fast", "speed", "off"), opt("m", "model", "g"), opt("x", undefined, "v")]);
+  const words = configWords(tr);
+  const pills = configPills([opt("fast", "speed", "off"), opt("m", "model", "g"), opt("x", undefined, "v")], words);
   assert.deepEqual(
     pills.map((p) => p.label),
     ["g!", "FAST · off!", "X · v!"],
   );
-  assert.equal(configPills([{ id: "a", name: "A", value: "gone", choices: [], category: "mode" }])[0]?.label, "gone");
+  assert.equal(
+    configPills([{ id: "a", name: "A", value: "gone", choices: [], category: "mode" }], words)[0]?.label,
+    "gone",
+  );
+  assert.deepEqual(
+    configPills([opt("t", "toString", "z"), opt("m", "mode", "y")], words).map((p) => p.label),
+    ["y!", "T · z!"],
+    "原型上的名字不当成认识的类",
+  );
+});
+
+test("配置项的名字和取值：认识的按词条翻，模型名和不认识的照 agent 原文", () => {
+  const w = configWords(tr);
+  const o = (category: string | undefined, value: string) => ({
+    id: "id",
+    name: "Agent Name",
+    value,
+    choices: [{ value, name: "Agent Value" }],
+    ...(category ? { category } : {}),
+  });
+  assert.equal(w.name(o("mode", "x")), "<chat:config.mode>");
+  assert.equal(w.name(o("thought_level", "x")), "<chat:config.thought_level>");
+  assert.equal(w.name(o("model", "x")), "<chat:config.model>");
+  assert.equal(w.name(o("speed", "x")), "Agent Name");
+  assert.equal(w.name(o(undefined, "x")), "Agent Name");
+  assert.equal(w.name(o("toString", "x")), "Agent Name", "原型上的名字不算认识");
+  assert.equal(w.value(o("mode", "read-only"), "read-only"), "<chat:config.value.read-only>");
+  assert.equal(w.value(o("thought_level", "high"), "high"), "<chat:config.value.high>");
+  assert.equal(w.value(o("model", "high"), "high"), "Agent Value", "模型名不翻");
+  assert.equal(w.value(o("mode", "agent-full-access"), "agent-full-access"), "<chat:config.value.agent-full-access>");
+  assert.equal(w.value(o("speed", "agent"), "agent"), "Agent Value", "别的类里同名的值不翻");
+  assert.equal(w.value(o("mode", "default"), "default"), "Agent Value", "不认识的模式照原文");
+  assert.equal(w.value(o("mode", "x"), "gone"), "gone", "选项里没有就显示值本身");
 });
 
 test("用量：紧凑数字和百分比", () => {

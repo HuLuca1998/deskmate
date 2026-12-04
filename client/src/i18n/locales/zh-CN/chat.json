@@ -90,5 +90,26 @@
     "minutes": "{{count}}m",
     "hours": "{{count}}h",
     "days": "{{count}}d"
+  },
+  "config": {
+    "model": "模型",
+    "mode": "模式",
+    "thought_level": "推理强度",
+    "value": {
+      "read-only": "只读",
+      "agent": "可改文件",
+      "agent-full-access": "完全放开",
+      "minimal": "最低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "超高"
+    }
+  },
+  "perm": {
+    "allow_once": "允许一次",
+    "allow_always": "总是允许",
+    "reject_once": "拒绝",
+    "reject_always": "总是拒绝"
   }
 }

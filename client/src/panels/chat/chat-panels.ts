@@ -2,6 +2,7 @@ import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
 import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
+import type { Translate } from "../../i18n/use-t.ts";
 
 /** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
 
@@ -95,14 +96,40 @@ export function toolsSummary(tools: readonly ToolItem[]) {
 }
 
 const ORDER: Record<string, number> = { model: 0, mode: 1, thought_level: 2 };
+/**
+ * 能按词条翻的值：codex 的三档模式（acpp adr-001 实测）和思考深度；
+ * 模型名、别的 agent 不认识的值照 agent 的原文
+ */
+const VALUES = new Set(["read-only", "agent", "agent-full-access", "minimal", "low", "medium", "high", "xhigh"]);
+
+/** agent 的配置项名字和取值怎么显示（codex 只给英文，界面跟着主人选的语言） */
+export interface ConfigWords {
+  name(option: ConfigOption): string;
+  value(option: ConfigOption, value: string): string;
+}
+
+export const configWords = (t: Translate): ConfigWords => ({
+  name: (o) => (o.category !== undefined && Object.hasOwn(ORDER, o.category) ? t(`chat:config.${o.category}`) : o.name),
+  value: (o, v) =>
+    (o.category === "mode" || o.category === "thought_level") && VALUES.has(v)
+      ? t(`chat:config.value.${v}`)
+      : (o.choices.find((c) => c.value === v)?.name ?? v),
+});
 
 /** 输入框下的配置项：模型、模式、思考深度在前；别的带上名字（只写「Off」看不出是什么） */
-export function configPills(options: readonly ConfigOption[]): { option: ConfigOption; label: string }[] {
+export function configPills(
+  options: readonly ConfigOption[],
+  words: ConfigWords,
+): { option: ConfigOption; label: string }[] {
   return options
-    .map((option, i) => ({ option, i, rank: ORDER[option.category ?? ""] ?? 9 }))
+    .map((option, i) => ({
+      option,
+      i,
+      rank: Object.hasOwn(ORDER, option.category ?? "") ? (ORDER[option.category ?? ""] ?? 9) : 9,
+    }))
     .sort((a, b) => a.rank - b.rank || a.i - b.i)
     .map(({ option, rank }) => {
-      const value = option.choices.find((c) => c.value === option.value)?.name ?? option.value;
+      const value = words.value(option, option.value);
       return { option, label: rank < 9 ? value : `${option.name} · ${value}` };
     });
 }

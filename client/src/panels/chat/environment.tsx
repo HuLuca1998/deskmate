@@ -3,13 +3,14 @@ import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { configPills, percent, tokens } from "./chat-panels.ts";
+import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 
 /**
  * 右上角的环境信息（adr-017 §8）：浮在对话上面、不挤正文，打开了才去取；进出只动 opacity 和 transform。
  */
 export function Environment({ id, open, onReveal }: { id: string; open: boolean; onReveal(): void }) {
   const { t } = useT();
+  const words = configWords(t);
   const env = useEnvironment(id, open);
   const row = (label: string, value: ReactNode, key = label) => (
     <Fragment key={key}>
@@ -69,8 +70,8 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
             ),
           )}
           {row(t("chat:env.agent"), [env.agent.name, env.agent.version].filter(Boolean).join(" "))}
-          {configPills(env.config).map(({ option }) =>
-            row(option.name, option.choices.find((c) => c.value === option.value)?.name ?? option.value, option.id),
+          {configPills(env.config, words).map(({ option }) =>
+            row(words.name(option), words.value(option, option.value), option.id),
           )}
           {row(t("chat:env.mcp"), t("chat:env.mcpCount", { count: env.mcpTools }))}
           {env.usage

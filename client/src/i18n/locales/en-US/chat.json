@@ -90,5 +90,26 @@
     "minutes": "{{count}}m",
     "hours": "{{count}}h",
     "days": "{{count}}d"
+  },
+  "config": {
+    "model": "Model",
+    "mode": "Mode",
+    "thought_level": "Reasoning",
+    "value": {
+      "read-only": "Read only",
+      "agent": "Can edit",
+      "agent-full-access": "Full access",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high"
+    }
+  },
+  "perm": {
+    "allow_once": "Allow once",
+    "allow_always": "Always allow",
+    "reject_once": "Deny",
+    "reject_always": "Always deny"
   }
 }

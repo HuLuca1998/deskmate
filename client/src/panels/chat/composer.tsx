@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { configPills, percent, tokens } from "./chat-panels.ts";
+import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
@@ -38,6 +38,7 @@ export function Composer({
   onConfig(id: string, value: string): void;
 }) {
   const { t } = useT();
+  const words = configWords(t);
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const can = ready && !running && text.trim().length > 0;
@@ -97,12 +98,12 @@ export function Composer({
           )}
         </div>
         <div className="flex h-7 items-center gap-0.5 overflow-hidden px-1 pt-1">
-          {configPills(config).map(({ option, label }) => (
+          {configPills(config, words).map(({ option, label }) => (
             <DropdownMenu key={option.id}>
               <DropdownMenuTrigger
                 disabled={option.choices.length === 0}
-                title={option.name}
-                aria-label={option.name}
+                title={words.name(option)}
+                aria-label={words.name(option)}
                 className="flex h-6 max-w-48 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="truncate">{label}</span>
@@ -116,7 +117,7 @@ export function Composer({
                   {option.choices.map((c) => (
                     <DropdownMenuRadioItem key={c.value} value={c.value} className="items-start">
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-[12.5px]">{c.name}</span>
+                        <span className="truncate text-[12.5px]">{words.value(option, c.value)}</span>
                         {c.description ? (
                           <span className="line-clamp-2 text-[11px] text-muted-foreground">{c.description}</span>
                         ) : null}
