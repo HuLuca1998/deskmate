@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EnvironmentView, ToolCopy, ToolView } from "../../../../../server/src/contract/environment.ts";
-import { attention, homeOf, installRequests, sourceLabel, tilde, updates } from "./env-view.ts";
+import {
+  activeCopyOf,
+  attention,
+  envSummary,
+  homeOf,
+  installRequests,
+  lastLogLine,
+  selectableMissing,
+  sourceLabel,
+  tilde,
+  updatableCopiesOf,
+  updates,
+} from "./env-view.ts";
 
 const copy = (over: Partial<ToolCopy>): ToolCopy => ({
   path: "/opt/homebrew/bin/x",
@@ -80,4 +92,70 @@ test("菜单上的数：缺的 agent 加上有新版的项", () => {
   ]);
   assert.equal(attention(env), 2);
   assert.equal(attention(undefined), 0);
+});
+
+test("当前在用的那份：按 active 找，对不上退回第一份，没装回 undefined", () => {
+  const a = copy({ real: "/a", version: "1.0.0" });
+  const b = copy({ real: "/b", version: "2.0.0" });
+  assert.equal(activeCopyOf(tool({ copies: [a, b], active: "/b" })), b);
+  assert.equal(activeCopyOf(tool({ copies: [a, b], active: "/gone" })), a);
+  assert.equal(activeCopyOf(tool({ copies: [] })), undefined);
+});
+
+test("可更新的份数：只留同时有 latest 且 updatable 的", () => {
+  const up = copy({ real: "/a", latest: "2.0.0", updatable: true });
+  const locked = copy({ real: "/b", latest: "2.0.0", updatable: false });
+  const fresh = copy({ real: "/c", updatable: true });
+  assert.deepEqual(updatableCopiesOf(tool({ copies: [up, locked, fresh] })), [up]);
+});
+
+test("能勾选批量装的缺失项：排除已装、不可在这里装、和正在装的", () => {
+  const env: EnvironmentView = {
+    ...view([
+      tool({ id: "node", installable: true }),
+      tool({ id: "codexAcp", installable: true }),
+      tool({ id: "brew", installable: false, terminal: true }),
+      tool({ id: "git", copies: [copy({})] }),
+    ]),
+    jobs: [{ id: "j1", tool: "node", action: "install", command: "node", state: "running", log: "", after: [] }],
+  };
+  assert.deepEqual(selectableMissing(env), ["codexAcp"]);
+  assert.deepEqual(selectableMissing(undefined), []);
+});
+
+test("页头总览计数：统计已装、缺失、可更新份数和进行中任务", () => {
+  const env: EnvironmentView = {
+    ...view([
+      tool({
+        id: "codex",
+        copies: [copy({ real: "/a", latest: "2.0.0" }), copy({ real: "/b", latest: "2.0.0", updatable: false })],
+      }),
+      tool({ id: "git", copies: [copy({ real: "/g" })] }),
+      tool({ id: "uv" }),
+    ]),
+    jobs: [
+      { id: "j1", tool: "uv", action: "install", command: "brew install uv", state: "queued", log: "", after: [] },
+      { id: "j2", tool: "git", action: "update", command: "brew upgrade git", state: "done", log: "", after: [] },
+    ],
+  };
+  assert.deepEqual(envSummary(env), {
+    total: 3,
+    installed: 2,
+    missing: 1,
+    updatableCopies: 1,
+    activeJobs: 1,
+  });
+  assert.deepEqual(envSummary(undefined), {
+    total: 0,
+    installed: 0,
+    missing: 0,
+    updatableCopies: 0,
+    activeJobs: 0,
+  });
+});
+
+test("任务日志尾巴：忽略尾部空行并兼容回车覆盖进度", () => {
+  assert.equal(lastLogLine("line1\nline2\n   \n"), "line2");
+  assert.equal(lastLogLine("downloading 10%\rdownloading 80%\r"), "downloading 80%");
+  assert.equal(lastLogLine("   \n\r  "), "");
 });

@@ -1,282 +1,242 @@
-import { ArrowUpCircle, Check, CircleDashed, ExternalLink, LogIn, SquareTerminal, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpCircle, ChevronRight, LogIn, Pin, Trash2, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { ToolCopy, ToolId, ToolView } from "../../../../../server/src/contract/environment.ts";
+import type { ToolId } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
-import { busy, homeOf, installable, sourceLabel, tilde } from "./env-view.ts";
+import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf } from "./env-view.ts";
+import { ToolDetailsDrawer } from "./environment-copies.tsx";
+import { MissingActions, StatusMedallion, ToolIconBtn } from "./environment-tool-parts.tsx";
 
 /**
- * 「环境」里的一项（product.md 第 91 条）：名字、谁要它、现在的状态；
- * 下面列出找到的每一份（来源、路径、版本、新版），装了多份时可以选用哪一份。
+ * 「环境」里的一项依赖卡片（product.md 第 91 条）：
+ * 折起态一眼看清状态、名称、命令、来源、登录态、版本与快捷动作；
+ * 点开展开路径详情（单份）或多份版本单选切换。
  */
-
-function IconBtn(props: {
-  icon: React.ReactNode;
-  label: string;
-  onClick(): void;
-  disabled?: boolean;
-  tone?: "primary";
-}) {
-  return (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      title={props.label}
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className={cn("shrink-0", props.tone === "primary" && "text-primary hover:text-primary")}
-    >
-      {props.icon}
-    </Button>
-  );
-}
-
-/** 一个圆点：装着（绿）、有新版（强调色）、缺（空心虚线） */
-function StatusMark({ tool }: { tool: ToolView }) {
-  const { t } = useT();
-  if (tool.copies.length === 0)
-    return (
-      <CircleDashed className="size-4 shrink-0 text-muted-foreground/60" aria-label={t("settings:env.state.missing")} />
-    );
-  const update = tool.copies.some((c) => c.latest && c.updatable);
-  return (
-    <span
-      className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-full",
-        update ? "bg-primary/15 text-primary" : "bg-ok/15 text-ok",
-      )}
-      role="img"
-      aria-label={t(update ? "settings:env.state.update" : "settings:env.state.ok")}
-    >
-      {update ? <ArrowUpCircle className="size-3" /> : <Check className="size-3" />}
-    </span>
-  );
-}
-
-/** 右边：缺的时候怎么补；装着的时候显示在用那份的版本，要登录的显示登没登 */
-function Actions({ tool }: { tool: ToolView }) {
-  const { t } = useT();
-  const { terminal } = useEnvironment();
+export function ToolCard({ id }: { id: ToolId }) {
+  const { t, locale } = useT();
+  const { env, terminal, remove } = useEnvironment();
   const { selected } = useEnvStore();
-  const env = useEnvironment().env;
-  const name = t(`settings:env.tool.${tool.id}.name`);
-  if (tool.copies.length === 0) {
-    if (busy(env, tool.id))
-      return <span className="text-[12px] text-muted-foreground">{t("settings:env.state.installing")}</span>;
-    if (installable(tool)) {
-      const on = selected.has(tool.id);
-      const label = t(on ? "settings:env.unpick" : "settings:env.pick", { name });
-      return (
-        <label
-          title={label}
-          className="grid size-5 shrink-0 cursor-pointer place-items-center transition-transform duration-(--dur-1) active:scale-[0.92]"
-        >
-          <input
-            type="checkbox"
-            className="peer sr-only"
-            checked={on}
-            aria-label={label}
-            onChange={() => envStore.toggle(tool.id)}
-          />
-          <span
-            aria-hidden
-            className={cn(
-              "grid size-5 place-items-center rounded-md ring-1 transition-colors duration-(--dur-1) peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
-              on ? "bg-primary text-primary-foreground ring-primary" : "ring-border hover:ring-muted-foreground/50",
-            )}
-          >
-            <Check className={cn("size-3.5 transition-opacity duration-(--dur-1)", on ? "opacity-100" : "opacity-0")} />
-          </span>
-        </label>
-      );
-    }
-    if (tool.terminal)
-      return (
-        <IconBtn
-          icon={<SquareTerminal />}
-          label={t("settings:env.inTerminal", { name })}
-          onClick={() => void terminal.run(tool.id, "install")}
-        />
-      );
-    return (
-      <IconBtn
-        icon={<ExternalLink />}
-        label={t("settings:env.openLink", { name })}
-        onClick={() => tool.link && window.open(tool.link, "_blank", "noopener")}
-      />
-    );
-  }
-  const active = tool.copies.find((c) => c.real === tool.active);
-  return (
-    <div className="flex shrink-0 items-center gap-1.5">
-      {tool.login ? (
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[11px]",
-            tool.login === "in" ? "bg-ok/12 text-ok" : "bg-warn/15 text-warn",
-          )}
-        >
-          {t(`settings:env.login.${tool.login}`)}
-        </span>
-      ) : null}
-      {tool.login === "out" ? (
-        <IconBtn
-          icon={<LogIn />}
-          label={t("settings:env.login.go", { name })}
-          onClick={() => void terminal.run(tool.id, "login")}
-        />
-      ) : null}
-      {active?.version ? (
-        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">{active.version}</span>
-      ) : null}
-    </div>
-  );
-}
+  const tool = env?.tools.find((x) => x.id === id);
 
-function CopyRow(props: { tool: ToolView; copy: ToolCopy; home: string | undefined; multi: boolean }) {
-  const { t } = useT();
-  const { choose, remove } = useEnvironment();
-  const [confirm, setConfirm] = useState(false);
-  const { tool, copy: c } = props;
-  const using = c.real === tool.active;
-  const picked = tool.pinned === c.real;
-  const src = sourceLabel(c);
-  const label = (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="flex items-center gap-1.5 text-[12px]">
-        <span className="font-medium text-foreground">{t(src.key, src.params)}</span>
-        {props.multi && using ? (
-          <span className="rounded-full bg-primary/12 px-1.5 text-[10.5px] text-primary">
-            {t("settings:env.using")}
-          </span>
-        ) : null}
-        {c.onPath ? null : <span className="text-[11px] text-muted-foreground">{t("settings:env.offPath")}</span>}
+  const [expanded, setExpanded] = useState(false);
+  const [confirmSingleRemove, setConfirmSingleRemove] = useState(false);
+
+  // 之前固定的那份不见了时自动展开，方便主人直接改选
+  const pinnedMissing = tool?.pinnedMissing ?? false;
+  useEffect(() => {
+    if (pinnedMissing) setExpanded(true);
+  }, [pinnedMissing]);
+
+  if (!tool) return <div className="-my-1.5 h-[60px] rounded-xl bg-secondary/25" />;
+
+  const name = t(`settings:env.tool.${id}.name`);
+  const why = t(`settings:env.tool.${id}.why`);
+  const missing = tool.copies.length === 0;
+  const multi = tool.copies.length > 1;
+  const isBusy = busy(env, tool.id);
+  const picked = selected.has(tool.id);
+  const activeCopy = activeCopyOf(tool);
+  const updatable = updatableCopiesOf(tool);
+  const home = homeOf(tool.copies.map((c) => c.path));
+  const activeSrc = activeCopy ? sourceLabel(activeCopy) : undefined;
+  const activeSrcText = activeSrc ? t(activeSrc.key, activeSrc.params) : undefined;
+  // 来源和工具同名（比如 Homebrew 自己）且没固定时，折起行不重复贴一遍来源标签
+  const showSourceChip = Boolean(activeSrcText && (tool.pinned || activeSrcText !== name));
+  const activeUpdatable = Boolean(activeCopy?.latest && activeCopy.updatable);
+  const hasOtherUpdates = updatable.some((c) => c.real !== activeCopy?.real);
+
+  const missingDeps = missing
+    ? tool.needs.filter((dep) => (env?.tools.find((x) => x.id === dep)?.copies.length ?? 0) === 0)
+    : [];
+  const depFormatter = missingDeps.length > 0 ? new Intl.ListFormat(locale, { type: "conjunction" }) : undefined;
+  const toggleLabel = t(expanded ? "settings:env.collapseTool" : "settings:env.expandTool", { name });
+
+  const headerContent = (
+    <>
+      <StatusMedallion tool={tool} activeCopy={activeCopy} isBusy={isBusy} picked={picked} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <b className="truncate text-[13px] font-semibold text-foreground">{name}</b>
+          <code className="shrink-0 font-mono text-[11px] leading-none text-muted-foreground/85">{tool.bin}</code>
+          {showSourceChip ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-[10.5px] leading-none text-muted-foreground">
+              {tool.pinned ? (
+                <Pin className="size-2.5 shrink-0 text-primary" aria-label={t("settings:env.pinnedBadge")} />
+              ) : null}
+              <span>{activeSrcText}</span>
+            </span>
+          ) : null}
+          {!missing && activeCopy && !activeCopy.onPath ? (
+            <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+              {t("settings:env.offPath")}
+            </span>
+          ) : null}
+          {tool.login ? (
+            <span
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] leading-none font-medium",
+                tool.login === "in" ? "bg-ok/12 text-ok" : "bg-warn/15 text-warn",
+              )}
+            >
+              <i aria-hidden className={cn("size-1.5 rounded-full", tool.login === "in" ? "bg-ok" : "bg-warn")} />
+              {t(`settings:env.login.${tool.login}`)}
+            </span>
+          ) : null}
+          {missingDeps.length > 0 && depFormatter ? (
+            <span className="shrink-0 rounded-full bg-secondary/70 px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+              {t("settings:env.needsDeps", {
+                names: depFormatter.format(missingDeps.map((d) => t(`settings:env.tool.${d}.name`))),
+              })}
+            </span>
+          ) : null}
+        </span>
+        <span className="truncate text-xs leading-snug text-muted-foreground">{why}</span>
       </span>
-      <span className="truncate font-mono text-[11px] text-muted-foreground select-text" title={c.real}>
-        {tilde(c.path, props.home)}
-      </span>
-    </span>
+    </>
   );
+
   return (
-    <li className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors duration-(--dur-1) hover:bg-muted/45">
-      {props.multi ? (
-        <label
-          title={t("settings:env.pin")}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left"
-        >
-          <input
-            type="radio"
-            name={`env-${tool.id}`}
-            className="peer sr-only"
-            checked={picked}
-            onChange={() => void choose.run(tool.id, c.real)}
-          />
-          <Radio on={picked} />
-          {label}
-        </label>
-      ) : (
-        label
+    <article
+      className={cn(
+        "-my-1.5 overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-1)",
+        missing &&
+          picked &&
+          "bg-primary/[0.04] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_45%,transparent)]",
+        tool.pinnedMissing && "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_45%,transparent)]",
       )}
-      <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground tabular-nums">{c.version ?? "?"}</span>
-      {c.latest ? (
-        <span className="shrink-0 font-mono text-[11.5px] text-primary tabular-nums">→ {c.latest}</span>
+    >
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5">
+        {missing ? (
+          <div className="flex min-w-0 flex-1 items-center gap-3">{headerContent}</div>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={toggleLabel}
+            onClick={() => setExpanded((v) => !v)}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {headerContent}
+          </button>
+        )}
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {missing ? (
+            <MissingActions tool={tool} isBusy={isBusy} picked={picked} />
+          ) : (
+            <>
+              {activeCopy?.latest ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary tabular-nums">
+                  <span>{activeCopy.version ?? "?"}</span>
+                  <span aria-hidden>→</span>
+                  <span>{activeCopy.latest}</span>
+                </span>
+              ) : activeCopy?.version ? (
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">{activeCopy.version}</span>
+              ) : null}
+
+              {tool.login === "out" ? (
+                <ToolIconBtn
+                  variant="secondary"
+                  tone="warn"
+                  icon={<LogIn />}
+                  label={t("settings:env.login.go", { name })}
+                  onClick={() => void terminal.run(tool.id, "login")}
+                />
+              ) : null}
+
+              {activeUpdatable && activeCopy?.latest ? (
+                <ToolIconBtn
+                  tone="primary"
+                  icon={<ArrowUpCircle />}
+                  label={t("settings:env.updateTo", { version: activeCopy.latest })}
+                  onClick={() => envStore.ask([{ tool: tool.id, action: "update", copy: activeCopy.real }])}
+                />
+              ) : null}
+
+              {!multi && activeCopy?.removable ? (
+                <ToolIconBtn
+                  tone="danger"
+                  icon={<Trash2 />}
+                  label={t("settings:env.remove")}
+                  onClick={() => setConfirmSingleRemove(true)}
+                />
+              ) : null}
+
+              {multi ? (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  title={toggleLabel}
+                  aria-label={toggleLabel}
+                  onClick={() => setExpanded((v) => !v)}
+                  className={cn(
+                    "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    expanded
+                      ? "bg-accent text-foreground"
+                      : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {hasOtherUpdates ? <i aria-hidden className="size-1.5 rounded-full bg-primary" /> : null}
+                  <span className="tabular-nums">{t("settings:env.copiesCount", { count: tool.copies.length })}</span>
+                  <ChevronRight
+                    aria-hidden
+                    className={cn(
+                      "size-3 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-90",
+                    )}
+                  />
+                </button>
+              ) : (
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  title={toggleLabel}
+                  aria-label={toggleLabel}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((v) => !v)}
+                  className="text-muted-foreground/75 hover:text-foreground"
+                >
+                  <ChevronRight
+                    className={cn(
+                      "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-90",
+                    )}
+                  />
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {tool.pinnedMissing ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 border-t border-warn/25 bg-warn/10 px-3.5 py-2 text-[11.5px] text-warn"
+        >
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+          <span>{t("settings:env.pinnedMissing")}</span>
+        </div>
       ) : null}
-      {c.latest && c.updatable ? (
-        <IconBtn
-          tone="primary"
-          icon={<ArrowUpCircle />}
-          label={t("settings:env.updateTo", { version: c.latest })}
-          onClick={() => envStore.ask([{ tool: tool.id, action: "update", copy: c.real }])}
-        />
-      ) : null}
-      {c.removable ? (
-        <IconBtn icon={<Trash2 />} label={t("settings:env.remove")} onClick={() => setConfirm(true)} />
-      ) : null}
-      {c.removable ? (
+
+      {expanded && !missing ? <ToolDetailsDrawer tool={tool} activeCopy={activeCopy} home={home} /> : null}
+
+      {!multi && activeCopy?.removable ? (
         <ConfirmDialog
-          open={confirm}
+          open={confirmSingleRemove}
           pending={remove.pending}
-          onClose={() => setConfirm(false)}
-          title={t("settings:env.removeTitle", { name: t(`settings:env.tool.${tool.id}.name`) })}
+          onClose={() => setConfirmSingleRemove(false)}
+          title={t("settings:env.removeTitle", { name })}
           note={t("settings:env.removeNote")}
           confirm={t("settings:env.remove")}
-          onConfirm={() => void remove.run(tool.id).then(() => setConfirm(false))}
+          onConfirm={() => void remove.run(tool.id).then(() => setConfirmSingleRemove(false))}
         />
       ) : null}
-    </li>
-  );
-}
-
-function Radio({ on }: { on: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid size-3.5 shrink-0 place-items-center rounded-full ring-1 transition-colors duration-(--dur-1) peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
-        on ? "ring-primary" : "ring-muted-foreground/45",
-      )}
-    >
-      <span
-        className={cn(
-          "size-1.5 rounded-full bg-primary transition-[transform,translate,scale,opacity] duration-(--dur-1)",
-          on ? "scale-100 opacity-100" : "scale-50 opacity-0",
-        )}
-      />
-    </span>
-  );
-}
-
-export function ToolCard({ id }: { id: ToolId }) {
-  const { t } = useT();
-  const { env, choose } = useEnvironment();
-  const tool = env?.tools.find((x) => x.id === id);
-  if (!tool) return <div className="h-[54px]" />;
-  const multi = tool.copies.length > 1;
-  const home = homeOf(tool.copies.map((c) => c.path));
-  return (
-    <div className="flex flex-col">
-      <div className="flex min-h-[30px] items-center gap-3">
-        <StatusMark tool={tool} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-baseline gap-2">
-            <b className="text-[13px] font-medium text-foreground">{t(`settings:env.tool.${id}.name`)}</b>
-            <code className="font-mono text-[11px] text-muted-foreground">{tool.bin}</code>
-          </span>
-          <small className="text-xs leading-[1.45] text-muted-foreground">{t(`settings:env.tool.${id}.why`)}</small>
-        </div>
-        <Actions tool={tool} />
-      </div>
-      {tool.copies.length > 0 ? (
-        <ul className="m-0 mt-2 ml-5.5 flex list-none flex-col gap-0.5 p-0">
-          {multi ? (
-            <li className="flex items-center rounded-lg px-1.5 py-1 transition-colors duration-(--dur-1) hover:bg-muted/45">
-              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left text-[12px]">
-                <input
-                  type="radio"
-                  name={`env-${tool.id}`}
-                  className="peer sr-only"
-                  checked={!tool.pinned}
-                  onChange={() => void choose.run(tool.id, null)}
-                />
-                <Radio on={!tool.pinned} />
-                <span className="font-medium">{t("settings:env.auto")}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{t("settings:env.autoNote")}</span>
-              </label>
-            </li>
-          ) : null}
-          {tool.copies.map((c) => (
-            <CopyRow key={c.real} tool={tool} copy={c} home={home} multi={multi} />
-          ))}
-          {tool.pinnedMissing ? (
-            <li className="px-1.5 py-1 text-[11.5px] text-warn">{t("settings:env.pinnedMissing")}</li>
-          ) : null}
-        </ul>
-      ) : null}
-    </div>
+    </article>
   );
 }
