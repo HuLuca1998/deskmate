@@ -11,6 +11,7 @@ import type { SettingsService } from "../modules/settings/service.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { runChatCheck } from "./chat-check.ts";
+import { writeCodexSample } from "./codex-sample.ts";
 import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
@@ -204,12 +205,18 @@ export async function runShots(
   }
 
   // --only=environment：设置里的「环境」一深一浅（读的是本机真的环境，不装不改）
-  if (services.only === "environment") {
+  // --only=codex：「Codex」那页，读的是样例配置（主人真的配置里有私有地址，不进截图）
+  if (services.only === "environment" || services.only === "codex") {
+    const section = services.only;
+    if (section === "codex")
+      process.env.DESKMATE_CODEX_HOME = writeCodexSample(
+        path.join(dir, "codex-sample"),
+      );
     for (const mode of ["dark", "light"] as const) {
       hub.patch({ appearance: { palette: "graphite", mode } });
-      ui.openSettings("environment");
+      ui.openSettings(section);
       await wait(1500);
-      await shot(`environment-${mode}`);
+      await shot(`${section}-${mode}`);
       ui.closeSettings();
       await wait(400);
     }

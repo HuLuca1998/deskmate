@@ -36,7 +36,12 @@ export function createAgentStack(opts: {
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),
-    env: readyChildEnv,
+    // DESKMATE_CODEX_HOME：自查换成样例配置（同 DESKMATE_HOME 的做法）
+    env: async () => {
+      const env = await readyChildEnv();
+      const sample = process.env.DESKMATE_CODEX_HOME;
+      return sample ? { ...env, CODEX_HOME: sample } : env;
+    },
     events: opts.events,
   });
   return { environment, mcp, chat, codex };
