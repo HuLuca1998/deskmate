@@ -1,9 +1,10 @@
 import type { BrowserWindow } from "electron";
+import { runChatLayoutCheck } from "./chat-layout-check.ts";
 
 /**
  * 自查 --only=chat 加 DESKMATE_CHAT_REAL=1：接主人本机真的 codex（adr-017），像主人一样用：
  * 在输入框里打字、回车发出去；出了权限卡点第一个「允许」，出了提问表单每题选第一项再提交。
- * 一轮跑着时每隔几秒截一张，全程逐帧记间隔和长任务（看流式输出抖不抖、卡不卡）。
+ * 一轮跑着时每隔几秒截一张，全程逐帧记间隔和长任务（看流式输出抖不抖、卡不卡）；最后把卡片全展开查一遍版面。
  */
 
 type Shot = (name: string, from?: BrowserWindow) => Promise<void>;
@@ -131,4 +132,6 @@ export async function runRealChat(
     );
     await shot(`real-${n + 1}-done`);
   }
+  // 真 codex 给的卡片（命令、改文件、表格、提问）全展开，正常和最小窗口各查一遍有没有伸出对话区
+  await runChatLayoutCheck(win, "real", shot, wait);
 }
