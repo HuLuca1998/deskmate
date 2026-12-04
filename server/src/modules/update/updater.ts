@@ -9,6 +9,7 @@ import {
   type UpdateProgress,
   type UpdateState,
 } from "../../contract/update-state.ts";
+import { logPath } from "../../store/log-file.ts";
 import type { BuildInfo } from "./build-info.ts";
 import { download } from "./download.ts";
 import { relaunchAfterExit, replace, unpack } from "./install.ts";
@@ -229,9 +230,11 @@ export class Updater {
         phase: "restarting",
         message: msg("update.progress.restarting"),
       });
-      (this.deps.relaunch ?? ((b) => relaunchAfterExit(b, process.pid)))(
-        bundle,
-      );
+      (
+        this.deps.relaunch ??
+        ((b) =>
+          relaunchAfterExit(b, process.pid, { log: logPath("relaunch.log") }))
+      )(bundle);
       setTimeout(() => this.deps.quit(), 300);
     } catch (err) {
       if (job.signal.reason === DISCARD) return;
@@ -324,6 +327,12 @@ export class Updater {
   }
 
   private setProgress(patch: Partial<UpdateProgress>): void {
+    // 换阶段记一行日志（下载中的字节进度不记）：更新出了事能查到走到哪一步
+    if (patch.phase && patch.phase !== this.progress.phase)
+      console.log(
+        `update: ${patch.phase} ${patch.version ?? this.progress.version ?? ""}`,
+        patch.error ? JSON.stringify(patch.error) : "",
+      );
     this.progress = { ...this.progress, ...patch };
     this.emit();
   }

@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -53,13 +53,63 @@ export async function replace(fresh: string, bundle: string): Promise<void> {
 }
 
 /**
- * 等这个进程退出后打开新的 .app。用一个脱离出去的 sh 等：自己退出了就没人能拉起自己了。
- * 路径作为参数传进去（$0），不拼进命令里，免得路径里的空格、引号出事。
+ * 等旧进程退出后打开新的 .app，并确认它真的起来了（没起来隔一秒再开，最多 5 次）。
+ * 用一个脱离出去的 sh 等：自己退出了就没人能拉起自己了。每一步记进 logs/relaunch.log，
+ * 「更新后没重启」时能查到卡在哪一步。参数都按位置传（$1…），不拼进命令里，免得路径里的空格、引号出事。
  */
-export function relaunchAfterExit(bundle: string, pid: number): void {
-  const script = `while kill -0 ${pid} 2>/dev/null; do sleep 0.2; done; open "$0"`;
-  spawn("/bin/sh", ["-c", script, bundle], {
+export const RELAUNCH_SCRIPT = `pid=$1; app=$2; log=$3; opener=$4; checks=$5; pause=$6; tick=$7; exe="$app/Contents/MacOS/"
+say() { printf '%s %s\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$log"; }
+say "waiting for pid $pid to exit, then open $app"
+n=0
+while kill -0 "$pid" 2>/dev/null; do
+  n=$((n + 1))
+  if [ "$n" -ge 600 ]; then say "pid $pid still running after 120s, opening anyway"; break; fi
+  sleep 0.2
+done
+say "pid $pid gone"
+try=1
+while [ "$try" -le 5 ]; do
+  sleep "$pause"
+  out=$("$opener" "$app" 2>&1)
+  say "open try $try exit $? $out"
+  w=0
+  while [ "$w" -lt "$checks" ]; do
+    if pgrep -f -- "$exe" >/dev/null 2>&1; then say "new version is running"; exit 0; fi
+    sleep "$tick"
+    w=$((w + 1))
+  done
+  try=$((try + 1))
+done
+say "gave up: new version did not start"
+exit 1`;
+
+/** 测试换掉 open、把等的时间调短；正式用默认：每次开完最多看 5 秒（tick 0.5 秒看一次，看 checks 10 次），隔 pause 1 秒再开 */
+export interface RelaunchOptions {
+  log?: string;
+  opener?: string;
+  checks?: number;
+  pause?: number;
+  tick?: number;
+}
+
+export function relaunchAfterExit(
+  bundle: string,
+  pid: number,
+  opts: RelaunchOptions = {},
+): ChildProcess {
+  const args = [
+    String(pid),
+    bundle,
+    opts.log ?? "/dev/null",
+    opts.opener ?? "/usr/bin/open",
+    String(opts.checks ?? 10),
+    String(opts.pause ?? 1),
+    String(opts.tick ?? 0.5),
+  ];
+  const child = spawn("/bin/sh", ["-c", RELAUNCH_SCRIPT, "relaunch", ...args], {
     detached: true,
     stdio: "ignore",
-  }).unref();
+  });
+  child.unref();
+  return child;
 }
