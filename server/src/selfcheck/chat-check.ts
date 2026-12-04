@@ -121,7 +121,8 @@ export async function runChatCheck(
   console.log(`CHAT opened demo: ${await open(win, demo)}`);
   await wait(1200);
 
-  // 量帧：命令组（「已运行 3 个命令」）展开、收起各三次，逐帧记间隔（docs/rules/08-motion.md §2，看 slowFrames）
+  // 量帧：命令组（「已运行 3 个命令」）展开、收起各三次，逐帧记间隔（docs/rules/08-motion.md §2，看 slowFrames）；
+  // 收起后还在底上，「回到底部」按钮该藏着（toBottom: hidden）
   const frames = await win.webContents.executeJavaScript(`(async () => {
     const pick = ${VISIBLE};
     const deltas = [];
@@ -132,11 +133,36 @@ export async function runChatCheck(
     run = false;
     const sorted = [...deltas].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
-    return { found: Boolean(pick("[data-tool-group]")), frames: deltas.length, medianMs: +median.toFixed(1), maxMs: +(sorted.at(-1) ?? 0).toFixed(1), slowFrames: deltas.filter((d) => d > median * 1.5).length };
+    await new Promise((r) => setTimeout(r, 600));
+    const toBottom = pick("[data-to-bottom]")?.dataset.toBottom;
+    return { found: Boolean(pick("[data-tool-group]")), toBottom, frames: deltas.length, medianMs: +median.toFixed(1), maxMs: +(sorted.at(-1) ?? 0).toFixed(1), slowFrames: deltas.filter((d) => d > median * 1.5).length };
   })()`);
   console.log(
     `FRAMES ${JSON.stringify({ label: "chat-tool-group", ...frames })}`,
   );
+
+  // 内容一直在长时还跟着底：每帧加一截，再在「拉到底」的滚动事件到之前又加一截（流式输出、卡片展开就是这样），
+  // 结束时离底该是 0、按钮藏着。只看离底多远的旧判断在这里会松开（gap 变大、toBottom: shown）
+  const grow = await win.webContents.executeJavaScript(`(async () => {
+    const pick = ${VISIBLE};
+    const feed = pick("[data-chat-panel] .overflow-y-auto");
+    const content = feed?.firstElementChild;
+    if (!content) return { found: false };
+    const spacers = [];
+    const add = () => { const d = document.createElement("div"); d.style.height = "160px"; content.appendChild(d); spacers.push(d); };
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      add();
+      setTimeout(add, 0);
+    }
+    await new Promise((r) => setTimeout(r, 400));
+    const gap = Math.round(feed.scrollHeight - feed.scrollTop - feed.clientHeight);
+    const toBottom = pick("[data-to-bottom]")?.dataset.toBottom;
+    for (const d of spacers) d.remove();
+    await new Promise((r) => setTimeout(r, 300));
+    return { found: true, gap, toBottom, after: pick("[data-to-bottom]")?.dataset.toBottom };
+  })()`);
+  console.log(`CHAT follow-grow ${JSON.stringify(grow)}`);
 
   for (const mode of ["dark", "light"] as const) {
     services.settings.patch({ appearance: { palette: "graphite", mode } });
