@@ -2,14 +2,16 @@ import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AGENTS, AgentLink, type Launch } from "./agent.ts";
+import { AgentLink } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
   normalizeUpdate,
   permissionAsk,
   toolPatch,
-} from "./normalize.ts";
+} from "./acp/normalize.ts";
+import type { Launch } from "./acp/process.ts";
+import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { StoredSession } from "./store.ts";
 
 /**
@@ -82,7 +84,7 @@ export class LiveSession {
     d.status("starting");
     let opened: AgentLink | undefined;
     const link = await AgentLink.open(
-      d.launch(AGENTS[s.agent], d.cwd()),
+      d.launch(this.agent, d.cwd()),
       {
         update: (p) => this.onUpdate(p),
         permission: (p, signal) => this.onPermission(p, signal),
@@ -142,6 +144,11 @@ export class LiveSession {
     this.report();
     this.armIdle();
     return link;
+  }
+
+  /** 这个对话用的那家 agent 的适配（怎么起、标准之外的写法） */
+  private get agent(): AgentAdapter {
+    return AGENTS[this.d.stored().agent];
   }
 
   private get acpId(): string {
@@ -247,7 +254,11 @@ export class LiveSession {
 
   private onUpdate(params: unknown): void {
     if (this.replaying || !isRec(params)) return;
-    const { events, meta } = normalizeUpdate(params.update, Date.now());
+    const { events, meta } = normalizeUpdate(
+      params.update,
+      Date.now(),
+      this.agent,
+    );
     if (events.length > 0 && !this.running) {
       if (!this.quiet)
         this.d.record({ t: Date.now(), type: "turnStart" }, true);
@@ -287,12 +298,12 @@ export class LiveSession {
 
   private async onPermission(params: unknown, signal: AbortSignal) {
     const cancelled = { outcome: { outcome: "cancelled" } };
-    const ask = permissionAsk(params);
+    const ask = permissionAsk(params, this.agent);
     if (!ask) return cancelled;
     // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
     const tool =
       isRec(params) && isRec(params.toolCall)
-        ? toolPatch(params.toolCall)
+        ? toolPatch(params.toolCall, this.agent)
         : undefined;
     if (tool) this.d.record({ t: Date.now(), type: "tool", tool });
     const got = await this.ask(ask, signal);
@@ -302,7 +313,7 @@ export class LiveSession {
   }
 
   private async onElicit(params: unknown, signal: AbortSignal) {
-    const ask = formAsk(params);
+    const ask = formAsk(params, this.agent);
     if (!ask) return { action: "decline" };
     const got = await this.ask(ask, signal);
     if (got.state !== "answered" || got.answer.kind !== "form")

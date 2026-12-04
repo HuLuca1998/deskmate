@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
+import { SessionStore } from "../../chat/store.ts";
 import type { ChatEvent } from "../../contract/chat/events.ts";
 import { foldChat } from "../../contract/chat/fold.ts";
+import { describeForm } from "../../contract/chat/form.ts";
 import { items, setup, textOf, until } from "./harness.test.ts";
 
 /**
@@ -287,4 +290,34 @@ test("轮外的话：记成隐含的一轮，期间状态是工作中，安静�
     2,
   );
   sessions.shutdown();
+});
+
+test("存盘里更早的表单卡（没有 _meta.deskmate）：读出来时按这个对话的 agent 补上提示", async () => {
+  const first = setup();
+  const p = await first.projects.add();
+  const meta = await first.sessions.create(p?.id ?? "", "codex");
+  first.sessions.shutdown();
+  first.projects.flush();
+  const schema = {
+    type: "object",
+    properties: {
+      q: { type: "string", oneOf: [{ const: "a", title: "A" }] },
+      q_note: {
+        type: "string",
+        _meta: { codex: { role: "user_note", questionId: "q" } },
+      },
+    },
+  };
+  new SessionStore(path.join(first.root, "sessions")).append(meta.id, [
+    {
+      t: 1,
+      type: "ask",
+      id: "old",
+      ask: { kind: "form", message: "", schema },
+    },
+  ]);
+  const again = setup(first.root);
+  const ask = again.sessions.get(meta.id).events.find((e) => e.type === "ask");
+  assert.ok(ask?.type === "ask" && ask.ask.kind === "form");
+  assert.equal(describeForm(ask.ask.schema)[1]?.noteFor, "q");
 });

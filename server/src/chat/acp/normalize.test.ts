@@ -1,84 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { ChatEvent } from "../../contract/chat/events.ts";
 import {
+  type Dialect,
   formAsk,
+  hintAsks,
   normalizeUpdate,
   permissionAsk,
   readConfigOptions,
+  toolPatch,
+  withHints,
 } from "./normalize.ts";
 
-// 帧取自 2026-12 实测（adr-002）：codex-acp 2.13、agy 1.5
-
-test("codex：命令输出在 _meta.terminal_output_delta 里，接到输出后面；退出码在 rawOutput", () => {
-  const { events } = normalizeUpdate(
-    {
-      sessionUpdate: "tool_call_update",
-      toolCallId: "exec-1",
-      status: "completed",
-      rawOutput: { exit_code: 0 },
-      _meta: {
-        terminal_output_delta: { data: "hello.txt\n", terminal_id: "exec-1" },
-      },
-    },
-    5,
-  );
-  assert.deepEqual(events, [
-    {
-      t: 5,
-      type: "tool",
-      tool: {
-        id: "exec-1",
-        status: "completed",
-        append: "hello.txt\n",
-        exit: 0,
-      },
-    },
-  ]);
-});
-
-test("codex：_meta.terminal_exit 给退出码；content 只有 terminal 时不清空输出", () => {
-  const { events } = normalizeUpdate(
-    {
-      sessionUpdate: "tool_call_update",
-      toolCallId: "exec-1",
-      content: [{ type: "terminal", terminalId: "exec-1" }],
-      _meta: { terminal_exit: { exit_code: 2, signal: null } },
-    },
-    1,
-  );
-  const e = events[0];
-  assert.ok(e?.type === "tool");
-  assert.equal(e.tool.exit, 2);
-  assert.equal(e.tool.output, undefined);
-});
-
-test("agy：rawOutput {output, exit_code}；命令行在 rawInput.CommandLine", () => {
-  const { events } = normalizeUpdate(
-    {
-      sessionUpdate: "tool_call",
-      toolCallId: "call_1",
-      kind: "execute",
-      title: "ls -la",
-      status: "completed",
-      rawInput: { CommandLine: "ls -la", WaitMsBeforeAsync: 5000 },
-      rawOutput: { output: "total 0\n", exit_code: 0 },
-      locations: [{ path: "/tmp/a" }],
-    },
-    1,
-  );
-  const e = events[0];
-  assert.ok(e?.type === "tool");
-  assert.deepEqual(e.tool, {
-    id: "call_1",
-    title: "ls -la",
-    kind: "execute",
-    status: "completed",
-    input: "ls -la",
-    output: "total 0\n",
-    exit: 0,
-    paths: ["/tmp/a"],
-  });
-});
+// 只测 ACP 标准字段（各家的写法在 agents/agents.test.ts）
+const plain: Dialect = {};
 
 test("改文件的 diff、文字内容、认不得的工具种类", () => {
   const { events } = normalizeUpdate(
@@ -92,6 +27,7 @@ test("改文件的 diff、文字内容、认不得的工具种类", () => {
       ],
     },
     1,
+    plain,
   );
   const e = events[0];
   assert.ok(e?.type === "tool");
@@ -108,6 +44,7 @@ test("正文、思考、计划；标题、用量、配置项进元数据；别�
         content: { type: "text", text: "hi" },
       },
       1,
+      plain,
     ).events,
     [{ t: 1, type: "text", text: "hi" }],
   );
@@ -118,6 +55,7 @@ test("正文、思考、计划；标题、用量、配置项进元数据；别�
         content: { type: "text", text: "嗯" },
       },
       1,
+      plain,
     ).events,
     [{ t: 1, type: "thought", text: "嗯" }],
   );
@@ -128,6 +66,7 @@ test("正文、思考、计划；标题、用量、配置项进元数据；别�
         entries: [{ content: "a", priority: "high", status: "in_progress" }],
       },
       1,
+      plain,
     ).events,
     [
       {
@@ -141,12 +80,16 @@ test("正文、思考、计划；标题、用量、配置项进元数据；别�
     normalizeUpdate(
       { sessionUpdate: "session_info_update", title: "列文件" },
       1,
+      plain,
     ).meta,
     { title: "列文件" },
   );
   assert.deepEqual(
-    normalizeUpdate({ sessionUpdate: "usage_update", used: 10, size: 100 }, 1)
-      .meta,
+    normalizeUpdate(
+      { sessionUpdate: "usage_update", used: 10, size: 100 },
+      1,
+      plain,
+    ).meta,
     {
       usage: { used: 10, size: 100 },
     },
@@ -158,6 +101,7 @@ test("正文、思考、计划；标题、用量、配置项进元数据；别�
         content: { type: "text", text: "x" },
       },
       1,
+      plain,
     ),
     {
       events: [],
@@ -201,22 +145,25 @@ test("配置项：分组拍平，当前值、说明、种类", () => {
   ]);
 });
 
-test("权限请求 → 权限卡：codex 的命令行、选项", () => {
-  const ask = permissionAsk({
-    sessionId: "s",
-    toolCall: {
-      toolCallId: "exec-2",
-      title: "printf hi > a",
-      rawInput: { command: "printf hi > a", cwd: "/w" },
-      kind: "execute",
-      status: "pending",
+test("权限请求 → 权限卡：标准的 rawInput.command、选项", () => {
+  const ask = permissionAsk(
+    {
+      sessionId: "s",
+      toolCall: {
+        toolCallId: "exec-2",
+        title: "printf hi > a",
+        rawInput: { command: "printf hi > a", cwd: "/w" },
+        kind: "execute",
+        status: "pending",
+      },
+      options: [
+        { optionId: "allow_once", name: "Yes, proceed", kind: "allow_once" },
+        { optionId: "cancel", name: "No", kind: "reject_once" },
+        { optionId: "x", name: "坏的", kind: "maybe" },
+      ],
     },
-    options: [
-      { optionId: "allow_once", name: "Yes, proceed", kind: "allow_once" },
-      { optionId: "cancel", name: "No", kind: "reject_once" },
-      { optionId: "x", name: "坏的", kind: "maybe" },
-    ],
-  });
+    plain,
+  );
   assert.deepEqual(ask, {
     kind: "permission",
     title: "printf hi > a",
@@ -229,7 +176,7 @@ test("权限请求 → 权限卡：codex 的命令行、选项", () => {
     ],
   });
   assert.equal(
-    permissionAsk({ toolCall: { toolCallId: "a" }, options: [] }),
+    permissionAsk({ toolCall: { toolCallId: "a" }, options: [] }, plain),
     undefined,
   );
 });
@@ -237,12 +184,15 @@ test("权限请求 → 权限卡：codex 的命令行、选项", () => {
 test("提问表单：只认 form 模式，带上 toolCallId", () => {
   const schema = { type: "object", properties: {} };
   assert.deepEqual(
-    formAsk({
-      mode: "form",
-      message: "?",
-      requestedSchema: schema,
-      toolCallId: "c",
-    }),
+    formAsk(
+      {
+        mode: "form",
+        message: "?",
+        requestedSchema: schema,
+        toolCallId: "c",
+      },
+      plain,
+    ),
     {
       kind: "form",
       message: "?",
@@ -250,5 +200,42 @@ test("提问表单：只认 form 模式，带上 toolCallId", () => {
       toolId: "c",
     },
   );
-  assert.equal(formAsk({ mode: "url", url: "https://x" }), undefined);
+  assert.equal(formAsk({ mode: "url", url: "https://x" }, plain), undefined);
+});
+
+test("命令行：标准的 command（字符串或数组）、cmd；都没有就整个参数转成文字", () => {
+  const input = (rawInput: unknown) =>
+    toolPatch({ toolCallId: "a", rawInput }, plain)?.input;
+  assert.equal(input({ command: "ls" }), "ls");
+  assert.equal(input({ command: ["git", "status"] }), "git status");
+  assert.equal(input({ cmd: "pwd" }), "pwd");
+  assert.equal(
+    input({ CommandLine: "ls" }),
+    '{"CommandLine":"ls"}',
+    "某一家自己的字段这里不认",
+  );
+});
+
+test("withHints：按这家的写法给每道题写提示，不改原来的；hintAsks 只动表单卡", () => {
+  const schema = {
+    properties: { a: { type: "string" }, b: { _meta: { x: 1 } } },
+  };
+  const dialect: Dialect = {
+    formHint: (name) => (name === "b" ? { secret: true } : {}),
+  };
+  const out = withHints(schema, dialect);
+  assert.deepEqual(out.properties, {
+    a: { type: "string" },
+    b: { _meta: { x: 1, deskmate: { secret: true } } },
+  });
+  assert.deepEqual(schema.properties.b, { _meta: { x: 1 } }, "原来的没改");
+  assert.equal(withHints(schema, plain), schema, "没有 formHint 原样回");
+  const events: ChatEvent[] = [
+    { t: 1, type: "text", text: "hi" },
+    { t: 2, type: "ask", id: "q", ask: { kind: "form", message: "", schema } },
+  ];
+  const [text, ask] = hintAsks(events, dialect);
+  assert.equal(text, events[0]);
+  assert.ok(ask?.type === "ask" && ask.ask.kind === "form");
+  assert.deepEqual(ask.ask.schema, out);
 });

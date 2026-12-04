@@ -1,8 +1,9 @@
 /**
  * agent 发来的提问表单（ACP elicitation，JSON Schema 的一个子集）→ 界面直接能画的字段表（adr-017 §5）。
  * 卡片种类由字段决定：有选项的单选是决策卡，array 是多选卡，字符串是填空，可以几样一起。
- * 「其他」的补充文字两家写法不同（adr-002 补记）：agy 是 `<题>_other`，codex 是 `<题>_note`（`_meta.codex.role: "user_note"`）；
- * 这里认出来挂到那道题上（other），界面画在题目下面，不单独成一题。
+ * 各家 agent 在标准之外的提示（密码、「其他」、补充文字是哪道题的）由服务端的适配文件（server/src/chat/agents/）
+ * 认出来，写进每道题的 `_meta.deskmate`（FormHint）；这里只读它，不认识哪一家。
+ * 补充文字挂到那道题上（other），界面画在题目下面，不单独成一题。
  */
 
 export type FieldType = "single" | "multi" | "text" | "number" | "boolean";
@@ -24,7 +25,7 @@ export interface FormField {
   other?: string;
   /** 这一项本身是别的题的补充文字，不单独画 */
   noteFor?: string;
-  /** 选了这个选项才要补充文字（codex 的最后一项「None of the above」）；没有就是补充文字一直可填 */
+  /** 选了这个选项才要补充文字（比如最后一项「None of the above」）；没有就是补充文字一直可填 */
   otherOption?: string;
   default?: string | number | boolean | string[];
   min?: number;
@@ -32,6 +33,18 @@ export interface FormField {
   /** 密码之类：输入框不回显 */
   secret?: boolean;
 }
+
+/** 服务端写进每道题 `_meta.deskmate` 的提示 */
+export interface FormHint {
+  /** 密码之类，不回显 */
+  secret?: true;
+  /** 最后一个选项是「其他」：选了它才要补充文字 */
+  otherIsLast?: true;
+  /** 这一项是这道题的补充文字 */
+  noteFor?: string;
+}
+
+export const HINT_KEY = "deskmate";
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec =>
@@ -71,9 +84,15 @@ function readOptions(prop: Rec): FormOption[] {
   return out;
 }
 
-function codexMeta(prop: Rec): Rec | undefined {
-  const meta = isRec(prop._meta) ? prop._meta : undefined;
-  return meta && isRec(meta.codex) ? meta.codex : undefined;
+/** 读服务端写的提示，逐项检查（存盘读回来的旧记录也走这里） */
+export function hintOf(prop: Rec): FormHint {
+  const meta = isRec(prop._meta) ? prop._meta[HINT_KEY] : undefined;
+  if (!isRec(meta)) return {};
+  const hint: FormHint = {};
+  if (meta.secret === true) hint.secret = true;
+  if (meta.otherIsLast === true) hint.otherIsLast = true;
+  if (typeof meta.noteFor === "string") hint.noteFor = meta.noteFor;
+  return hint;
 }
 
 function readField(name: string, prop: Rec, required: boolean): FormField {
@@ -109,30 +128,11 @@ function readField(name: string, prop: Rec, required: boolean): FormField {
     }
     if (typeof prop.default === "string") field.default = prop.default;
   }
-  const meta = codexMeta(prop);
-  if (meta?.isSecret === true || prop.format === "password")
-    field.secret = true;
+  const hint = hintOf(prop);
+  if (hint.secret || prop.format === "password") field.secret = true;
   const last = field.options.at(-1);
-  if (meta?.isOther === true && last) field.otherOption = last.value;
+  if (hint.otherIsLast && last) field.otherOption = last.value;
   return field;
-}
-
-/** 补充文字是哪道题的：codex 明说（questionId），agy 看名字后缀 */
-function noteTarget(
-  name: string,
-  prop: Rec,
-  names: Set<string>,
-): string | undefined {
-  const meta = codexMeta(prop);
-  if (meta?.role === "user_note" && typeof meta.questionId === "string")
-    return names.has(meta.questionId) ? meta.questionId : undefined;
-  for (const suffix of ["_other", "_note"]) {
-    if (name.endsWith(suffix)) {
-      const base = name.slice(0, -suffix.length);
-      if (names.has(base)) return base;
-    }
-  }
-  return undefined;
 }
 
 export function describeForm(schema: Record<string, unknown>): FormField[] {
@@ -142,7 +142,6 @@ export function describeForm(schema: Record<string, unknown>): FormField[] {
       ? schema.required.filter((r): r is string => typeof r === "string")
       : [],
   );
-  const names = new Set(Object.keys(props));
   const fields: FormField[] = [];
   for (const [name, prop] of Object.entries(props)) {
     if (!isRec(prop)) continue;
@@ -151,7 +150,7 @@ export function describeForm(schema: Record<string, unknown>): FormField[] {
   for (const f of fields) {
     const prop = props[f.name];
     if (f.type !== "text" || !isRec(prop)) continue;
-    const target = noteTarget(f.name, prop, names);
+    const target = hintOf(prop).noteFor;
     const base = fields.find((x) => x.name === target);
     if (!target || !base || base.type === "text") continue;
     f.noteFor = target;

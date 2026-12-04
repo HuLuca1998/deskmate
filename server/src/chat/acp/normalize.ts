@@ -12,17 +12,20 @@ import {
   type ToolDiff,
   type ToolKind,
   type ToolPatch,
-} from "../contract/chat/events.ts";
-import { isRec } from "../contract/chat/shape.ts";
-import type { ConfigOption, Usage } from "../contract/chat/views.ts";
+} from "../../contract/chat/events.ts";
+import { HINT_KEY } from "../../contract/chat/form.ts";
+import { isRec } from "../../contract/chat/shape.ts";
+import type { ConfigOption, Usage } from "../../contract/chat/views.ts";
+import type { AgentAdapter } from "../agents/adapter.ts";
 
 /**
- * ACP 的原始消息 → 对话事件（adr-017 §4）。两家的差异在这里抹平（adr-002 实测）：
- * - codex 执行命令的输出在 `_meta.terminal_output_delta.data`（一段段接上），退出码在 `_meta.terminal_exit`；
- * - agy 的在 `rawOutput: {output, exit_code}`；
- * - 命令行 codex 在 `rawInput.command`，agy 在 `rawInput.CommandLine`。
+ * ACP 的原始消息 → 对话事件（adr-017 §4）。这里只读 ACP 标准字段；各家在标准之外的写法
+ * （命令输出放哪、表单的提示）交给传进来的适配（agents/），这里不认识哪一家。
  * 纯函数，测试直接喂录下来的帧。
  */
+
+/** 归一化只用到适配的这两样 */
+export type Dialect = Pick<AgentAdapter, "tool" | "formHint">;
 
 type Rec = Record<string, unknown>;
 const str = (v: unknown): string | undefined =>
@@ -80,7 +83,7 @@ export function readConfigOptions(raw: unknown): ConfigOption[] | undefined {
 export function inputOf(raw: unknown): string | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (isRec(raw)) {
-    const cmd = raw.command ?? raw.CommandLine ?? raw.cmd;
+    const cmd = raw.command ?? raw.cmd;
     if (typeof cmd === "string") return cmd.slice(0, LIMITS.input);
     if (Array.isArray(cmd) && cmd.every((c) => typeof c === "string"))
       return cmd.join(" ").slice(0, LIMITS.input);
@@ -96,7 +99,7 @@ const kindOf = (v: unknown): ToolKind | undefined =>
   v === undefined ? undefined : (TOOL_KINDS.find((k) => k === v) ?? "other");
 
 /** tool_call / tool_call_update（还有权限请求里带的 toolCall）→ 一次更新 */
-export function toolPatch(u: Rec): ToolPatch | undefined {
+export function toolPatch(u: Rec, dialect: Dialect): ToolPatch | undefined {
   const id = str(u.toolCallId);
   if (!id) return undefined;
   const p: ToolPatch = { id };
@@ -140,24 +143,7 @@ export function toolPatch(u: Rec): ToolPatch | undefined {
       .filter((x): x is string => x !== undefined);
     if (paths.length > 0) p.paths = paths;
   }
-  // agy：rawOutput {output, exit_code}；codex 的 rawOutput 只有 exit_code
-  if (isRec(u.rawOutput)) {
-    const out = str(u.rawOutput.output);
-    if (out !== undefined && p.output === undefined)
-      p.output = keepTail(out, LIMITS.output);
-    if (typeof u.rawOutput.exit_code === "number")
-      p.exit = u.rawOutput.exit_code;
-  }
-  // codex：输出在 _meta 里一段段来
-  const meta = isRec(u._meta) ? u._meta : undefined;
-  if (meta && isRec(meta.terminal_output_delta)) {
-    const data = str(meta.terminal_output_delta.data);
-    if (data) p.append = data;
-  }
-  if (meta && isRec(meta.terminal_exit)) {
-    const code = meta.terminal_exit.exit_code;
-    if (typeof code === "number") p.exit = code;
-  }
+  dialect.tool?.(u, p);
   return p;
 }
 
@@ -175,7 +161,11 @@ function planOf(raw: unknown): PlanEntry[] {
 }
 
 /** 一条 session/update 的 update 字段 */
-export function normalizeUpdate(update: unknown, t: number): Normalized {
+export function normalizeUpdate(
+  update: unknown,
+  t: number,
+  dialect: Dialect,
+): Normalized {
   const none: Normalized = { events: [], meta: {} };
   if (!isRec(update)) return none;
   switch (update.sessionUpdate) {
@@ -190,7 +180,7 @@ export function normalizeUpdate(update: unknown, t: number): Normalized {
     }
     case "tool_call":
     case "tool_call_update": {
-      const tool = toolPatch(update);
+      const tool = toolPatch(update, dialect);
       return tool ? { events: [{ t, type: "tool", tool }], meta: {} } : none;
     }
     case "plan":
@@ -221,14 +211,17 @@ export function normalizeUpdate(update: unknown, t: number): Normalized {
 }
 
 /** session/request_permission 的参数 → 权限卡 */
-export function permissionAsk(params: unknown): AskContent | undefined {
+export function permissionAsk(
+  params: unknown,
+  dialect: Dialect,
+): AskContent | undefined {
   if (
     !isRec(params) ||
     !isRec(params.toolCall) ||
     !Array.isArray(params.options)
   )
     return undefined;
-  const tool = toolPatch(params.toolCall);
+  const tool = toolPatch(params.toolCall, dialect);
   const options: { id: string; name: string; kind: PermissionKind }[] = [];
   for (const o of params.options) {
     if (!isRec(o)) continue;
@@ -248,14 +241,52 @@ export function permissionAsk(params: unknown): AskContent | undefined {
   return ask;
 }
 
+/**
+ * 表单的每道题按这家的写法认出提示，写进 `_meta.deskmate`（contract/chat/form.ts 只读这个）。
+ * 不改传进来的对象；已经写过的照旧（存盘里的旧记录再过一遍也一样）
+ */
+export function withHints(schema: Rec, dialect: Dialect): Rec {
+  const props = isRec(schema.properties) ? schema.properties : undefined;
+  if (!props || !dialect.formHint) return schema;
+  const names = new Set(Object.keys(props));
+  const out: Rec = {};
+  for (const [name, prop] of Object.entries(props)) {
+    const hint = isRec(prop) ? dialect.formHint(name, prop, names) : undefined;
+    out[name] =
+      hint && isRec(prop) && Object.keys(hint).length > 0
+        ? {
+            ...prop,
+            _meta: {
+              ...(isRec(prop._meta) ? prop._meta : {}),
+              [HINT_KEY]: hint,
+            },
+          }
+        : prop;
+  }
+  return { ...schema, properties: out };
+}
+
+/** 存盘里的表单卡读出来时也过一遍（2026-12-04 之前记下的没有 `_meta.deskmate`） */
+export function hintAsks(events: ChatEvent[], dialect: Dialect): ChatEvent[] {
+  if (!dialect.formHint) return events;
+  return events.map((e) =>
+    e.type === "ask" && e.ask.kind === "form"
+      ? { ...e, ask: { ...e.ask, schema: withHints(e.ask.schema, dialect) } }
+      : e,
+  );
+}
+
 /** elicitation/create 的参数 → 表单卡；只认 form 模式 */
-export function formAsk(params: unknown): AskContent | undefined {
+export function formAsk(
+  params: unknown,
+  dialect: Dialect,
+): AskContent | undefined {
   if (!isRec(params) || params.mode !== "form") return undefined;
   if (!isRec(params.requestedSchema)) return undefined;
   const ask: AskContent = {
     kind: "form",
     message: (str(params.message) ?? "").slice(0, 10_000),
-    schema: params.requestedSchema,
+    schema: withHints(params.requestedSchema, dialect),
   };
   const toolId = str(params.toolCallId);
   if (toolId) ask.toolId = toolId;

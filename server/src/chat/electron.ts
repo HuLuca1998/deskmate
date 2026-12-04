@@ -7,7 +7,7 @@ import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
-import { isInstalled, type Launch, launchProcess } from "./agent.ts";
+import { isInstalled, type Launch, launchProcess } from "./acp/process.ts";
 import { SessionStore } from "./store.ts";
 
 /**

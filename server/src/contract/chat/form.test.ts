@@ -2,78 +2,52 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describeForm } from "./form.ts";
 
-// 2026-12-03 实测录下的两家表单（adr-002 补记）
-const AGY = {
+// 提示由服务端按 agent 写进 _meta.deskmate（各家的写法测在 server/src/chat/agents/agents.test.ts）
+const hinted = {
   type: "object",
   properties: {
-    q1: {
-      type: "string",
-      title: "这个新项目用哪种语言？",
-      oneOf: [
-        { const: "1", title: "Python" },
-        { const: "2", title: "Go" },
-      ],
-    },
-    q1_other: {
-      type: "string",
-      title: "Other",
-      description: "Optional free-form answer to: 这个新项目用哪种语言？",
-    },
-  },
-};
-
-const CODEX = {
-  type: "object",
-  properties: {
-    question_0: {
-      title: "这个新项目用哪种语言？",
-      _meta: { codex: { isOther: true, isSecret: false } },
+    lang: {
       type: "string",
       oneOf: [
-        { const: "Python", title: "Python" },
         { const: "Go", title: "Go" },
-        {
-          const: "None of the above",
-          title: "None of the above",
-          description: "Provide a different answer in the note field.",
-        },
+        { const: "other", title: "None of the above" },
       ],
+      _meta: { deskmate: { otherIsLast: true } },
     },
-    question_0_note: {
-      type: "string",
-      title: "Additional answer or note",
-      _meta: {
-        codex: { questionId: "question_0", role: "user_note", isSecret: false },
-      },
-    },
+    extra: { type: "string", _meta: { deskmate: { noteFor: "lang" } } },
+    pin: { type: "string", _meta: { deskmate: { secret: true } } },
   },
 };
 
-test("agy：单选题，_other 挂到题上", () => {
-  const [q, other] = describeForm(AGY);
-  assert.equal(q?.type, "single");
-  assert.deepEqual(
-    q?.options.map((o) => [o.value, o.label]),
-    [
-      ["1", "Python"],
-      ["2", "Go"],
-    ],
-  );
-  assert.equal(q?.other, "q1_other");
-  assert.equal(other?.noteFor, "q1");
+test("读 _meta.deskmate：补充文字挂到题上、选了最后一项才要、密码不回显", () => {
+  const [lang, extra, pin] = describeForm(hinted);
+  assert.equal(lang?.other, "extra");
+  assert.equal(extra?.noteFor, "lang");
+  assert.equal(lang?.otherOption, "other");
+  assert.equal(pin?.secret, true);
+  assert.equal(pin?.noteFor, undefined);
 });
 
-test("codex：单选题，user_note 按 questionId 挂上，选项说明留着", () => {
-  const [q, note] = describeForm(CODEX);
-  assert.equal(q?.type, "single");
-  assert.equal(
-    q?.options[2]?.description,
-    "Provide a different answer in the note field.",
+test("提示是坏的、指向不存在或不是选择题的题：当普通字段", () => {
+  const fields = describeForm({
+    type: "object",
+    properties: {
+      a: {
+        type: "string",
+        _meta: { deskmate: { noteFor: "nope", secret: "yes" } },
+      },
+      b: { type: "string", _meta: { deskmate: { noteFor: "a" } } },
+      c: { type: "string", _meta: { deskmate: "坏的" } },
+    },
+  });
+  assert.deepEqual(
+    fields.map((f) => [f.noteFor, f.other, f.secret]),
+    [
+      [undefined, undefined, undefined],
+      [undefined, undefined, undefined],
+      [undefined, undefined, undefined],
+    ],
   );
-  assert.equal(q?.other, "question_0_note");
-  assert.equal(note?.noteFor, "question_0");
-  assert.equal(q?.otherOption, "None of the above");
-  assert.equal(describeForm(AGY)[0]?.otherOption, undefined);
 });
 
 test("多选、填空、数字、开关、必填、密码", () => {
@@ -124,25 +98,13 @@ test("多选、填空、数字、开关、必填、密码", () => {
   assert.equal(by.count?.title, "count");
 });
 
-test("后缀像补充文字但没有对应的题：当普通填空", () => {
-  const [f] = describeForm({
-    type: "object",
-    properties: { x_note: { type: "string" } },
-  });
-  assert.equal(f?.noteFor, undefined);
-});
-
-test("codex 的补充文字按 questionId 认，不靠名字后缀", () => {
+test("没有提示时名字后缀不算数（那是某一家的写法）", () => {
   const fields = describeForm({
     type: "object",
     properties: {
-      lang: { type: "string", oneOf: [{ const: "Go", title: "Go" }] },
-      extra: {
-        type: "string",
-        _meta: { codex: { questionId: "lang", role: "user_note" } },
-      },
+      q: { type: "string", oneOf: [{ const: "1", title: "1" }] },
+      q_other: { type: "string" },
     },
   });
-  assert.equal(fields[0]?.other, "extra");
-  assert.equal(fields[1]?.noteFor, "lang");
+  assert.equal(fields[1]?.noteFor, undefined);
 });

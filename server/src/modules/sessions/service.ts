@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { AGENTS, type Launch } from "../../chat/agent.ts";
+import { hintAsks } from "../../chat/acp/normalize.ts";
+import type { Launch } from "../../chat/acp/process.ts";
+import { AGENTS } from "../../chat/agents/index.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { LiveSession, message } from "../../chat/live.ts";
 import { Recorder } from "../../chat/recorder.ts";
@@ -120,7 +122,8 @@ export class SessionService {
   get(id: string): SessionDetail {
     const s = this.stored(id);
     this.entries.get(id)?.recorder.flush();
-    return { meta: this.view(s), events: this.d.store.read(id) };
+    const events = hintAsks(this.d.store.read(id), AGENTS[s.agent]);
+    return { meta: this.view(s), events };
   }
 
   async environment(id: string): Promise<Environment> {

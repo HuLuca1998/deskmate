@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as acp from "@agentclientprotocol/sdk";
-import type { Launch } from "../../chat/agent.ts";
+import type { Launch } from "../../chat/acp/process.ts";
 import { SessionStore } from "../../chat/store.ts";
 import { allBlocks } from "../../contract/chat/blocks.ts";
 import { type ChatItem, foldChat } from "../../contract/chat/fold.ts";
@@ -134,7 +134,9 @@ export function fakeAgents(
               sessionUpdate: "tool_call_update",
               toolCallId: "t1",
               status: ok ? "completed" : "failed",
-              rawOutput: { output: ok ? "removed" : "", exit_code: ok ? 0 : 1 },
+              // codex 的写法：输出在 _meta 里一段段来，退出码在 rawOutput
+              rawOutput: { exit_code: ok ? 0 : 1 },
+              _meta: { terminal_output_delta: { data: ok ? "removed" : "" } },
             },
           });
           return { stopReason: "end_turn" };

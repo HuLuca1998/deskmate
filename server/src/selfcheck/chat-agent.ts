@@ -1,9 +1,10 @@
 import * as acp from "@agentclientprotocol/sdk";
-import type { Launch } from "../chat/agent.ts";
+import type { Launch } from "../chat/acp/process.ts";
 
 /**
  * 自查 --only=chat 用的假 agent（进程内，不起 codex、agy）：按发来的话演一段固定的戏，
  * 好让截图里每种条目、每种卡片都出现，而且每次都一样。真 agent 的实测见 adr-017 补记。
+ * 对话登记成 codex，帧也照 codex 的写法发（命令输出在 _meta.terminal_output_delta，agents/codex.ts）。
  * - 「demo」：思考 → 任务清单 → 三条命令（收成一组）→ 改一个文件 → Markdown 正文
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
@@ -141,7 +142,8 @@ export const fakeChatLaunch: Launch = () => {
             sessionUpdate: "tool_call_update",
             toolCallId: id,
             status: "completed",
-            rawOutput: { output: out, exit_code: 0 },
+            rawOutput: { exit_code: 0 },
+            _meta: { terminal_output_delta: { data: out } },
           });
         }
         await plan(1);
@@ -169,10 +171,11 @@ export const fakeChatLaunch: Launch = () => {
           kind: "execute",
           status: "completed",
           rawInput: { command: "npm test" },
-          rawOutput: {
-            output:
-              "✔ greet (0.4ms)\n✔ greet env (0.1ms)\n✔ greet default (0.1ms)\nℹ pass 3\n",
-            exit_code: 0,
+          rawOutput: { exit_code: 0 },
+          _meta: {
+            terminal_output_delta: {
+              data: "✔ greet (0.4ms)\n✔ greet env (0.1ms)\n✔ greet default (0.1ms)\nℹ pass 3\n",
+            },
           },
         });
         await plan(3);
@@ -200,7 +203,8 @@ export const fakeChatLaunch: Launch = () => {
           kind: "execute",
           status: "completed",
           rawInput: { command: `npm test -- ${text}` },
-          rawOutput: { output: "3 passed\n", exit_code: 0 },
+          rawOutput: { exit_code: 0 },
+          _meta: { terminal_output_delta: { data: "3 passed\n" } },
         });
         for (const piece of [
           `### ${text}\n\nChecked **${text}**: the \`greet\` call still returns a string.\n\n`,

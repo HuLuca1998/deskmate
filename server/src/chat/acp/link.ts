@@ -1,91 +1,12 @@
-import { spawn } from "node:child_process";
-import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
-import type { AgentId, ConfigOption } from "../contract/chat/views.ts";
+import type { ConfigOption } from "../../contract/chat/views.ts";
 import { readConfigOptions } from "./normalize.ts";
+import type { Transport } from "./process.ts";
 
 /**
- * 和一个 agent 进程的 ACP 连接（adr-017 §2、§3）。认识的 agent 是一张内置的表；
- * 进程经主人的登录 shell 起（和 MCP 下游一样），程序坞打开的 app 也找得到 Homebrew、nvm 装的命令。
- * 不认识 Electron，测试里换成进程内的假 agent（acp.agent()）。
+ * 和一个 agent 进程的 ACP 连接（adr-017 §2、§3）：握手、新建或接上会话、跑一轮、改配置项。
+ * 只讲标准 ACP，不认识哪一家；各家的差别在 agents/。不认识 Electron。
  */
-
-export interface AgentSpec {
-  id: AgentId;
-  name: string;
-  command: string;
-  args: string[];
-}
-
-export const AGENTS: Record<AgentId, AgentSpec> = {
-  codex: { id: "codex", name: "Codex", command: "codex-acp", args: [] },
-  agy: { id: "agy", name: "Antigravity", command: "agy", args: ["acp"] },
-};
-
-const STDERR_KEEP = 4000;
-
-/** 起好的一个 agent：ACP 流（或进程内的假 agent）、怎么杀、退出时告诉谁 */
-export interface Transport {
-  target: acp.Stream | acp.AgentApp;
-  kill(): void;
-  onExit(cb: (detail: string) => void): void;
-}
-
-export type Launch = (spec: AgentSpec, cwd: string) => Transport;
-
-const loginShell = () => process.env.SHELL || "/bin/zsh";
-
-/** 真起进程：stdout 走 ACP，stderr 留最后一截，出错时给主人看 */
-export const launchProcess: Launch = (spec, cwd) => {
-  const proc = spawn(
-    loginShell(),
-    ["-lc", 'exec "$0" "$@"', spec.command, ...spec.args],
-    { cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"] },
-  );
-  let stderr = "";
-  proc.stderr.setEncoding("utf8");
-  proc.stderr.on("data", (c: string) => {
-    stderr = (stderr + c).slice(-STDERR_KEEP);
-  });
-  const exits: ((detail: string) => void)[] = [];
-  let gone = false;
-  const done = (reason: string) => {
-    if (gone) return;
-    gone = true;
-    const detail = stderr.trim().split("\n").slice(-4).join("\n") || reason;
-    for (const cb of exits) cb(detail);
-  };
-  proc.on("error", (err) => done(err.message));
-  proc.on("exit", (code, signal) => done(`exit ${code ?? signal ?? ""}`));
-  return {
-    target: acp.ndJsonStream(
-      Writable.toWeb(proc.stdin) as WritableStream<Uint8Array>,
-      Readable.toWeb(proc.stdout) as ReadableStream<Uint8Array>,
-    ),
-    kill: () => {
-      if (!gone) proc.kill();
-    },
-    onExit: (cb) => exits.push(cb),
-  };
-};
-
-/** 主人的登录 shell 里有没有这个命令 */
-export function isInstalled(command: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const proc = spawn(loginShell(), ["-lc", 'command -v "$0"', command], {
-      stdio: "ignore",
-    });
-    const timer = setTimeout(() => {
-      proc.kill();
-      resolve(false);
-    }, 8000);
-    proc.on("error", () => resolve(false));
-    proc.on("exit", (code) => {
-      clearTimeout(timer);
-      resolve(code === 0);
-    });
-  });
-}
 
 /** agent 反过来问客户端的事：交给会话那一层 */
 export interface LinkHandlers {
