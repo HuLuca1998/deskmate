@@ -234,7 +234,10 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
                 <div
                   key={item.key}
                   className={cn(
-                    "min-w-0",
+                    // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                    // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                    // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                    "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
                     feed.fresh(item.key) &&
                       "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
                   )}
