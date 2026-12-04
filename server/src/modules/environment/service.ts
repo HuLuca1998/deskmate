@@ -302,7 +302,12 @@ export class EnvironmentService {
     );
     const copies: ToolCopy[] = list.map((c) => {
       const version = this.versions.get(c.real);
-      const latest = this.latest.get(c.real);
+      // 查新版时记下的；更新完重扫后版本追上了就不再标（不等下一次查）
+      const found = this.latest.get(c.real);
+      const latest =
+        found && (!version || compareVersions(found, version) > 0)
+          ? found
+          : undefined;
       return {
         path: c.path,
         real: c.real,

@@ -10,7 +10,7 @@ import { EnvironmentService } from "./service.ts";
  * 一台假的电脑：两个 nvm 版本各装了一份 codex-acp（一份在 PATH 里），
  * Deskmate 自己的目录里也装了一份 codex（npm 包）。
  */
-function machine() {
+function machine(fetcher?: (url: string) => Promise<Response>) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "dm-env-"));
   const nvm = (v: string) => path.join(root, ".nvm", "versions", "node", v);
   const tools = path.join(root, ".deskmate", "tools");
@@ -57,7 +57,7 @@ function machine() {
     tools,
     store: { read: () => stored, write: (v) => (stored = v) },
     events: { publish: (_t, v) => published.push(v) },
-    fetch: () => Promise.reject(new Error("offline")),
+    fetch: fetcher ?? (() => Promise.reject(new Error("offline"))),
     arch: "arm64",
     shell: "/bin/zsh",
     openInTerminal: async () => {},
@@ -165,4 +165,27 @@ test("环境：经别的目录的软链找到的 npm 那份，起进程时它那
     ),
     "那一版的 node 排在前面",
   );
+});
+
+test("环境：更新完重扫，版本追上了新版就不再标「有新版」（不用等第二天再查）", async () => {
+  const m = machine(async (url) =>
+    Response.json({
+      version: url.includes("codex-acp") ? "2.13.0" : "0.170.0",
+    }),
+  );
+  await m.svc.refresh(true);
+  const old = () =>
+    tool(m.svc, "codexAcp")?.copies.find((c) => c.real.includes("v22."));
+  assert.deepEqual([old()?.version, old()?.latest], ["1.1.7", "2.13.0"]);
+  // 像 npm install -g 那样把这份换成新版，再重扫（不重新查新版）
+  const pkg = path.join(
+    m.nvm("v22.0.0"),
+    "lib",
+    "node_modules",
+    "@agentclientprotocol/codex-acp",
+    "package.json",
+  );
+  fs.writeFileSync(pkg, JSON.stringify({ version: "2.13.0" }));
+  await m.svc.refresh(false);
+  assert.deepEqual([old()?.version, old()?.latest], ["2.13.0", undefined]);
 });
