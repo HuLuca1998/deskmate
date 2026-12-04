@@ -60,7 +60,7 @@ export const configOption = obj({
   choices: (raw: unknown) => arr(configChoice, 500)(raw) ?? [],
 });
 const usage = obj({ used: num, size: num });
-/** error：status 为 error 时，词条的键 */
+/** error：status 为 error 时，词条的键；archivedAt：归档的时间（侧栏不列，「会话」页的「已归档」里列） */
 const sessionMeta = obj({
   id,
   projectId: id,
@@ -72,6 +72,7 @@ const sessionMeta = obj({
   config: many(configOption),
   usage: opt(usage),
   error: opt(str(200)),
+  archivedAt: opt(num),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

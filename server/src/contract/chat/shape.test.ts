@@ -189,6 +189,14 @@ test("推送：一批里有一条坏的整批不认；视图的可选项缺了�
     { value: "a", name: "A" },
   ]);
   assert.equal(readSessionMeta({ ...meta, agent: "claude" }), undefined);
+  assert.equal(
+    readSessionMeta({ ...meta, archivedAt: 9 })?.archivedAt,
+    9,
+    "归档时间带得过来",
+  );
+  const bad = readSessionMeta({ ...meta, archivedAt: "x" });
+  assert.equal(bad?.archivedAt, undefined, "归档时间不是数字就当没归档");
+  assert.equal(bad?.id, "s", "别的照读");
   const env = readEnvironment({
     host: "h",
     project: { name: "n", path: "/p" },

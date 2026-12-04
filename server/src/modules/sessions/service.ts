@@ -20,7 +20,7 @@ import type { OwnerService } from "../owner/service.ts";
 import type { ProjectService } from "../projects/service.ts";
 
 /**
- * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置；每个开着的对话一个 LiveSession。
+ * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
  * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；元数据变了推整张 sessions.changed（同一拍里的多次并成一次）。
  */
 
@@ -156,8 +156,10 @@ export class SessionService {
     if (live.busy) throw new ApiError(ERRORS.chatBusy);
     live.endAside();
     const now = Date.now();
+    // 归档的对话再说话就回到活跃里
+    const { archivedAt: _, ...rest } = s;
     this.d.store.put({
-      ...s,
+      ...rest,
       title: s.title || text.replace(/\s+/g, " ").trim().slice(0, 80),
       updatedAt: now,
     });
@@ -173,13 +175,27 @@ export class SessionService {
     await this.entries.get(id)?.live.cancel();
   }
 
-  /** 改标题或某个配置项；配置项记下主人的选择，进程重开时重设 */
+  /**
+   * 改标题、某个配置项或归档；配置项记下主人的选择，进程重开时重设。
+   * 归档：记下时间、关掉进程（没答的卡片失效），记录留着；取消归档只去掉时间，下一句再起进程
+   */
   async update(
     id: string,
-    patch: { title?: string; config?: { id: string; value: string } },
+    patch: {
+      title?: string;
+      config?: { id: string; value: string };
+      archived?: boolean;
+    },
   ): Promise<SessionMeta> {
     let s = this.stored(id);
     if (patch.title !== undefined) s = { ...s, title: patch.title };
+    if (patch.archived === true && s.archivedAt === undefined) {
+      s = { ...s, archivedAt: Date.now() };
+      this.park(id);
+    } else if (patch.archived === false) {
+      const { archivedAt: _, ...rest } = s;
+      s = rest;
+    }
     const c = patch.config;
     if (c) {
       if (
@@ -230,12 +246,17 @@ export class SessionService {
   }
 
   private drop(s: StoredSession): void {
-    const e = this.entries.get(s.id);
-    e?.recorder.flush();
-    e?.live.close();
-    this.entries.delete(s.id);
+    this.park(s.id);
     if (s.mount) this.d.mounts.remove(s.mount);
     this.d.store.remove(s.id);
+  }
+
+  /** 关掉进程、写完手里的记录；对话本身留着（归档、删除都先走这一步） */
+  private park(id: string): void {
+    const e = this.entries.get(id);
+    e?.recorder.flush();
+    e?.live.close();
+    this.entries.delete(id);
   }
 
   private stored(id: string): StoredSession {
