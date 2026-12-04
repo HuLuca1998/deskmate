@@ -281,7 +281,9 @@ test("轮外的话：记成隐含的一轮，期间状态是工作中，安静�
       sessions.list()[0]?.status === "ready",
     3000,
   );
-  // 清单的推送同一拍里并成一次
+  // 清单的推送同一拍里并成一次。先等上一轮晚到的元数据（用量这类）推完再数，
+  // 不然它正好落在两次改名中间会多数一次（verify 满载时出现过）
+  await new Promise((r) => setTimeout(r, 200));
   const before = pushed.filter((e) => e.type === "sessions.changed").length;
   await sessions.update(meta.id, { title: "a" });
   await sessions.update(meta.id, { title: "b" });
