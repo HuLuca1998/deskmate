@@ -15,7 +15,7 @@ import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 
 /**
- * 侧栏「项目」区块（adr-017，product.md 第 90 条），在固定面板和插件分组之间。完整档直接列出项目和缩进的对话；
+ * 侧栏「项目」区块（adr-017，product.md 第 90 条），在插件分组下面（product.md 第 90 条，2026-12-04 用户定插件在上）。完整档直接列出项目和缩进的对话；
  * 仅图标档收成一个按钮，点开在旁边浮出同一张清单。对话行前的标记看对话状态（有卡片在等、在跑、出错）。
  */
 

@@ -155,12 +155,6 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
             </div>
           );
         })}
-        <ProjectMenuGroup
-          containerApi={containerApi}
-          compact={compact}
-          openPanels={state.open}
-          activePanel={state.active}
-        />
         <PluginMenuGroup
           containerApi={containerApi}
           compact={compact}
@@ -170,6 +164,13 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
           openPanels={state.open}
           activePanel={state.active}
           onTogglePin={togglePin}
+        />
+        {/* 插件在项目上面（用户 2026-12-04 定） */}
+        <ProjectMenuGroup
+          containerApi={containerApi}
+          compact={compact}
+          openPanels={state.open}
+          activePanel={state.active}
         />
       </nav>
       <div className={cn("w-full pt-2", compact && "flex justify-center")}>
