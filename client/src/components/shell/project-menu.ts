@@ -2,10 +2,11 @@ import type { SessionMeta, SessionStatus } from "../../../../server/src/contract
 
 /** 侧栏「项目」区块的纯逻辑（不引 React，有测试）：按项目分对话、折叠状态的存取、状态标记、浮层位置 */
 
-/** 对话按项目分好（清单本身已按最近动过排好，组内保持这个顺序） */
+/** 对话按项目分好（清单本身已按最近动过排好，组内保持这个顺序）；归档的不列，在「对话」页的「已归档」里 */
 export function byProject(sessions: readonly SessionMeta[] | undefined): Map<string, SessionMeta[]> {
   const map = new Map<string, SessionMeta[]>();
   for (const s of sessions ?? []) {
+    if (s.archivedAt !== undefined) continue;
     const list = map.get(s.projectId);
     if (list) list.push(s);
     else map.set(s.projectId, [s]);

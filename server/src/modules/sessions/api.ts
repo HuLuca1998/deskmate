@@ -27,8 +27,11 @@ export const sessionsApi = (service: SessionService) => ({
     service.environment(idOf(query.get("id")))) satisfies Handler,
   updateSession: (({ body: raw }) => {
     const b = body(raw);
-    const patch: { title?: string; config?: { id: string; value: string } } =
-      {};
+    const patch: {
+      title?: string;
+      config?: { id: string; value: string };
+      archived?: boolean;
+    } = {};
     if (b.title !== undefined) {
       if (typeof b.title !== "string" || b.title.length > 200)
         throw new ApiError(ERRORS.invalid, { field: "title" });
@@ -39,6 +42,11 @@ export const sessionsApi = (service: SessionService) => ({
       if (typeof c.id !== "string" || typeof c.value !== "string")
         throw new ApiError(ERRORS.invalid, { field: "config" });
       patch.config = { id: c.id, value: c.value };
+    }
+    if (b.archived !== undefined) {
+      if (typeof b.archived !== "boolean")
+        throw new ApiError(ERRORS.invalid, { field: "archived" });
+      patch.archived = b.archived;
     }
     return service.update(idOf(b.id), patch);
   }) satisfies Handler,

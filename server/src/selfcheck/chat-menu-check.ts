@@ -20,7 +20,7 @@ const esc = (win: BrowserWindow) =>
   );
 
 /** 点菜单里第 n 项（0 起） */
-const item = (win: BrowserWindow, n: number) =>
+export const item = (win: BrowserWindow, n: number) =>
   js(
     win,
     `(() => { const i = document.querySelectorAll("[data-slot='dropdown-menu-item']")[${n}]; i?.click(); return Boolean(i); })()`,
@@ -55,7 +55,8 @@ export async function runChatMenuCheck(
     `${row}?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`,
   );
   await wait(400);
-  console.log(`CHAT menu delete: ${await item(win, 1)}`);
+  // 菜单：重命名、归档、删除
+  console.log(`CHAT menu delete: ${await item(win, 2)}`);
   await wait(600);
   settings.patch({ appearance: { palette: "graphite", mode: "light" } });
   await wait(900);

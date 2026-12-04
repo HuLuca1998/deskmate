@@ -4,7 +4,8 @@
   "panel": {
     "home": "首页",
     "mcp": "MCP",
-    "menu": "菜单"
+    "menu": "菜单",
+    "sessions": "对话"
   },
   "pluginsMenu": {
     "label": "插件",
@@ -42,7 +43,11 @@
     "deleteSessionNote": "删除后无法恢复这条对话记录。",
     "deleteConfirm": "删除",
     "expandProject": "展开项目「{{name}}」",
-    "collapseProject": "折叠项目「{{name}}」"
+    "collapseProject": "折叠项目「{{name}}」",
+    "archiveSession": "归档",
+    "archivedToast": "已归档「{{name}}」",
+    "viewAll": "查看全部对话",
+    "viewProject": "查看这个项目的全部对话"
   },
   "closePanel": "关闭{{name}}",
   "owner": {
@@ -91,5 +96,24 @@
     "full": "首页放不下了，先拿掉几个",
     "added": "已放到首页：{{name}}",
     "hint": "点一下放到首页，或按住拖过去；带这个标记的也能拖到灵动岛"
+  },
+  "sessions": {
+    "title": "对话",
+    "subtitle": "所有项目的对话，归档的收在「已归档」里，随时能取回。",
+    "active": "活跃",
+    "archived": "已归档",
+    "search": "搜索标题或项目",
+    "clearSearch": "清空搜索",
+    "onlyProject": "只看「{{name}}」",
+    "allProjects": "看全部项目",
+    "archive": "归档",
+    "unarchive": "取消归档",
+    "delete": "删除对话",
+    "open": "打开对话",
+    "archivedAt": "归档于 {{time}}",
+    "noProject": "项目已移除",
+    "emptyActive": "还没有对话。在侧栏的项目上点「+」新建一个。",
+    "emptyArchived": "没有归档的对话。对话的「⋯」菜单里可以归档。",
+    "noMatch": "没有符合的对话"
   }
 }

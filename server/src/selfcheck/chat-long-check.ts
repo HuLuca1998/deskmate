@@ -102,13 +102,14 @@ export async function runChatLongCheck(
     await shot("chat-min-hover-dark");
     win.webContents.sendInputEvent({ type: "mouseMove", x: 400, y: 300 });
   }
-  settings.patch({
-    appearance: { palette: "graphite", mode: "light" },
-    menu: { mode: "icons" },
-  });
+  // 换主题和收菜单分开做：菜单的帧（menu-full-icons）只量菜单自己，不混进整页换色
+  settings.patch({ appearance: { palette: "graphite", mode: "light" } });
+  await wait(900);
+  settings.patch({ menu: { mode: "icons" } });
   await wait(1200);
   await shot("chat-min-icons-light");
   settings.patch({ menu: { mode: "full" } });
+  await wait(900);
   win.setSize(w ?? 1240, h ?? 800);
   await wait(600);
 }

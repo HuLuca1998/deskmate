@@ -21,6 +21,7 @@ import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
+import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
@@ -82,6 +83,9 @@ export function App({ initial, savedDock }: AppProps) {
 
   // 主题和语言；换了方案或明暗就重播入场（08-motion §4）
   const scheme = useLook(settings, playEnter);
+
+  // 鼠标点过的按钮不留焦点：之后按个键不会凭空出现一圈焦点环（lib/blur-buttons.ts）
+  useEffect(() => blurAfterMouseClick(document, document), []);
 
   // 窗口藏着的时候内容也藏着；一露面，面板再一块接一块地入场
   useEffect(() => {

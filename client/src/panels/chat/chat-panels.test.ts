@@ -12,6 +12,8 @@ import {
   formAnswer,
   formSummary,
   isChatPanelId,
+  keepFollowing,
+  NEAR_BOTTOM,
   percent,
   relativeTime,
   relPath,
@@ -223,4 +225,20 @@ test("表单摘要：选项写名字，多选用顿号，开关写是否，密�
     "TS · 新项目 · MAC、WIN · 继续 是 · ••••",
   );
   assert.equal(formSummary(fields, undefined, { yes: "是", no: "否", sep: "、" }), "");
+});
+
+test("跟着底：到底就跟；主人往上翻才松开；内容在长、拉到底晚到的滚动事件不松开", () => {
+  const box = (scrollTop: number, scrollHeight = 2000, clientHeight = 500) => ({
+    scrollTop,
+    scrollHeight,
+    clientHeight,
+  });
+  assert.equal(keepFollowing(false, 0, box(1500)), true, "到底了");
+  assert.equal(keepFollowing(false, 0, box(1500 - NEAR_BOTTOM + 1)), true, "差一点也算到底");
+  assert.equal(keepFollowing(false, 0, box(1500 - NEAR_BOTTOM)), false, "差满一截就不算");
+  assert.equal(keepFollowing(true, 1500, box(1200)), false, "往上翻走了");
+  assert.equal(keepFollowing(true, 1500, box(1500, 2600)), true, "没动，内容长高了：照旧跟着");
+  assert.equal(keepFollowing(true, 1200, box(1300, 2600)), true, "往下走但还没到底：照旧跟着");
+  assert.equal(keepFollowing(false, 1200, box(1300, 2600)), false, "没跟着的往下走一点也不跟");
+  assert.equal(keepFollowing(false, 300, box(0, 400)), true, "收起后一屏放得下：回到底上");
 });

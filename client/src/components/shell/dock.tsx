@@ -7,6 +7,7 @@ import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
 import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
+import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
 import { PanelTab } from "./headers.tsx";
@@ -43,10 +44,15 @@ function McpContent(_props: IDockviewPanelProps) {
   );
 }
 
+function SessionsContent({ containerApi }: IDockviewPanelProps) {
+  return <SessionsPanel api={containerApi} />;
+}
+
 const COMPONENTS = {
   menu: MenuPanel,
   home: HomeContent,
   mcp: McpContent,
+  sessions: SessionsContent,
   plugin: PluginPanelContent,
   chat: ChatPanelContent,
 };

@@ -19,6 +19,22 @@ export function savedChatPanels(raw: unknown): string[] {
     : [];
 }
 
+/** 离底不到这么多就算在底上 */
+export const NEAR_BOTTOM = 48;
+export interface ScrollBox {
+  scrollTop: number;
+  scrollHeight: number;
+  clientHeight: number;
+}
+/**
+ * 滚动后还跟不跟着底：到底了就跟；主人往上翻了才不跟；别的（内容在长、程序拉到底晚到一帧的滚动事件）照旧。
+ * 只看「离底多远」会在卡片展开、流式输出长得快时误判成主人翻走了。
+ */
+export function keepFollowing(following: boolean, lastTop: number, box: ScrollBox): boolean {
+  if (box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM) return true;
+  return box.scrollTop < lastTop ? false : following;
+}
+
 /** 侧栏对话右侧的短时间：刚刚 / 5m / 3h / 2d */
 export function relativeTime(
   at: number,

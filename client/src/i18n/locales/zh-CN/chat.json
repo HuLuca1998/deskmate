@@ -111,5 +111,9 @@
     "allow_always": "总是允许",
     "reject_once": "拒绝",
     "reject_always": "总是拒绝"
+  },
+  "archived": {
+    "note": "此对话已归档。",
+    "restore": "取消归档，回到活跃"
   }
 }

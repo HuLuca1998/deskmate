@@ -1,4 +1,4 @@
-import { AlertCircle, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, Archive, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   DropdownMenu,
@@ -15,9 +15,9 @@ import { badgeOf } from "./project-menu.ts";
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
 export const ICON_BTN =
-  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
+  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
 
-const BADGES = {
+export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
   running: (
     <LoaderCircle
@@ -36,6 +36,7 @@ export function SessionRow(p: {
   active: boolean;
   onOpen(): void;
   onRename(): void;
+  onArchive(): void;
   onDelete(): void;
 }) {
   const { t } = useT();
@@ -63,7 +64,7 @@ export function SessionRow(p: {
           setMenu(true);
         }}
         className={cn(
-          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
           p.active
             ? "font-medium text-sidebar-foreground"
             : p.open
@@ -103,6 +104,10 @@ export function SessionRow(p: {
         <DropdownMenuItem onClick={p.onRename}>
           <Pencil />
           {t("shell:projects.renameSession")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={p.onArchive}>
+          <Archive />
+          {t("shell:projects.archiveSession")}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={p.onDelete}>
           <Trash2 />

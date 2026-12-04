@@ -26,7 +26,8 @@ const sessionId = (v: unknown) =>
 
 /**
  * acpId：agent 那边的会话 id，进程重开时 resume 用；chosen：主人选过的配置项，接上会话后重设一遍（resume 后回默认值，adr-002）；
- * config：最后一次知道的配置项，没进程时也能显示；mount：MCP 网关的挂载令牌，进程重开沿用，删对话时撤掉
+ * config：最后一次知道的配置项，没进程时也能显示；mount：MCP 网关的挂载令牌，进程重开沿用，删对话时撤掉；
+ * archivedAt：归档的时间，没有就是没归档
  */
 const stored = obj({
   id: sessionId,
@@ -40,6 +41,7 @@ const stored = obj({
   config: (v: unknown) => arr(configOption, 100)(v) ?? [],
   usage: opt(obj({ used: num, size: num })),
   mount: opt(str(500)),
+  archivedAt: opt(num),
 });
 export type StoredSession = Out<typeof stored>;
 

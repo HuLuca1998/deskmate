@@ -1,4 +1,4 @@
-import { House, type LucideIcon, Plug } from "lucide-react";
+import { House, type LucideIcon, MessagesSquare, Plug } from "lucide-react";
 import type { SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 
 /**
@@ -23,7 +23,11 @@ export const CONTENT_PANELS: readonly PanelMeta[] = [
   { id: "mcp", icon: Plug },
 ];
 
-export const PANEL_IDS: readonly string[] = [MENU_PANEL, ...CONTENT_PANELS.map((p) => p.id)];
+/** 不在菜单里列、从别处打开的面板：「对话」页从侧栏项目区的「查看全部」进 */
+export const SESSIONS_PANEL = "sessions";
+const OTHER_PANELS: readonly PanelMeta[] = [{ id: SESSIONS_PANEL, icon: MessagesSquare }];
+
+export const PANEL_IDS: readonly string[] = [MENU_PANEL, ...[...CONTENT_PANELS, ...OTHER_PANELS].map((p) => p.id)];
 
 /**
  * 开着的插件的菜单项（docs/adr-009-外来插件与热安装.md §5）：插件随时会装、卸、开、关，
@@ -82,6 +86,7 @@ export const getChatPanels = () => chatPanels;
 export function panelMeta(id: string): PanelMeta | undefined {
   return (
     CONTENT_PANELS.find((p) => p.id === id) ??
+    OTHER_PANELS.find((p) => p.id === id) ??
     pluginPanels.list.find((p) => p.id === id) ??
     chatPanels.list.find((p) => p.id === id)
   );

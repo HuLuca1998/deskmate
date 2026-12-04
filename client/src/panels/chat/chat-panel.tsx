@@ -1,5 +1,5 @@
 import type { IDockviewPanelProps } from "dockview-react";
-import { ArrowDown, Info, LoaderCircle } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, Info, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { sessionIdFromPanel } from "./chat-panels.ts";
+import { keepFollowing, sessionIdFromPanel } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
@@ -21,7 +21,6 @@ import { ItemView } from "./items.tsx";
  */
 
 const PAGE = 80;
-const NEAR = 48;
 
 function useFeed(folded: Folded | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -37,25 +36,32 @@ function useFeed(folded: Folded | undefined) {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, []);
+  /** 滚了或长了以后重新判断跟不跟着底（判断规则在 keepFollowing） */
+  const lastTop = useRef(0);
+  const recheck = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    stick.current = keepFollowing(stick.current, lastTop.current, el);
+    lastTop.current = el.scrollTop;
+    setAtBottom(stick.current);
+  }, []);
   const loaded = folded !== undefined;
   useLayoutEffect(() => {
     const el = scroller.current;
     const inner = content.current;
     if (!el || !inner || !loaded) return;
     toBottom();
-    const ro = new ResizeObserver(() => stick.current && toBottom());
+    // 不跟着底时内容缩到一屏放得下（收起卡片），也算回到底上
+    const ro = new ResizeObserver(() => (stick.current ? toBottom() : recheck()));
     ro.observe(el);
     ro.observe(inner);
     return () => ro.disconnect();
-  }, [toBottom, loaded]);
+  }, [toBottom, recheck, loaded]);
 
   const onScroll = () => {
-    const el = scroller.current;
-    if (!el) return;
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
-    stick.current = near;
-    setAtBottom(near);
-    if (el.scrollTop < 300) setLimit((l) => (folded && l < folded.items.length ? l + PAGE : l));
+    recheck();
+    const top = scroller.current?.scrollTop ?? Number.POSITIVE_INFINITY;
+    if (top < 300) setLimit((l) => (folded && l < folded.items.length ? l + PAGE : l));
   };
   const follow = () => {
     stick.current = true;
@@ -250,6 +256,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
           title={t("chat:composer.toBottom")}
           aria-label={t("chat:composer.toBottom")}
           tabIndex={feed.atBottom ? -1 : 0}
+          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
           onClick={feed.follow}
           className={cn(
             "absolute right-4 bottom-2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform] duration-(--dur-2) ease-(--ease-out-soft)",
@@ -261,16 +268,37 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
       </div>
 
       <StatusLine meta={meta} folded={folded} agent={agent} />
-      <Composer
-        agent={agent}
-        running={running}
-        ready={meta.status !== "starting" && !actions.send.pending}
-        config={meta.config}
-        usage={meta.usage}
-        onSend={onSend}
-        onCancel={() => void actions.cancel.run(sessionId)}
-        onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
-      />
+      {meta.archivedAt !== undefined ? (
+        <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
+      ) : (
+        <Composer
+          agent={agent}
+          running={running}
+          ready={meta.status !== "starting" && !actions.send.pending}
+          config={meta.config}
+          usage={meta.usage}
+          onSend={onSend}
+          onCancel={() => void actions.cancel.run(sessionId)}
+          onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
+        />
+      )}
+    </div>
+  );
+}
+
+/** 归档的对话：输入框的位置换成一条说明和「取消归档」（参考 Claude 桌面版），取消后输入框回来 */
+function ArchivedBar({ onRestore }: { onRestore(): void }) {
+  const { t } = useT();
+  const label = t("chat:archived.restore");
+  return (
+    <div className="shrink-0 px-4 pb-3" data-chat-archived>
+      <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border motion-reduce:animate-none">
+        <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <p className="m-0 min-w-0 flex-1 text-[13px] text-muted-foreground">{t("chat:archived.note")}</p>
+        <Button variant="secondary" size="icon-sm" title={label} aria-label={label} onClick={onRestore}>
+          <ArchiveRestore />
+        </Button>
+      </div>
     </div>
   );
 }

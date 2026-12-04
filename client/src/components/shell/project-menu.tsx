@@ -1,5 +1,15 @@
 import type { DockviewApi } from "dockview-react";
-import { Copy, Folder, FolderKanban, FolderOpen, FolderPlus, MoreVertical, Plus, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Folder,
+  FolderKanban,
+  FolderOpen,
+  FolderPlus,
+  MessagesSquare,
+  MoreVertical,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -9,7 +19,9 @@ import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../serve
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
+import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { openPanel } from "./menu-panel.tsx";
+import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
@@ -60,6 +72,19 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
     openPanel(containerApi, chatPanelId(sessionId));
     setPopover(undefined);
   };
+  /** 打开「对话」页：给了项目就只看它（侧栏项目的「查看这个项目的全部对话」），不给是全部 */
+  const viewAll = (projectId?: string) => {
+    requestSessionsScope(projectId);
+    openPanel(containerApi, SESSIONS_PANEL);
+    setPopover(undefined);
+  };
+  const archive = (session: SessionMeta) =>
+    void actions.update
+      .run(session.id, { archived: true })
+      .then(
+        (r) =>
+          r && toast.success(t("shell:projects.archivedToast", { name: session.title.trim() || t("chat:untitled") })),
+      );
   const create = async (projectId: string, agent: AgentId) => {
     const meta = await actions.create.run(projectId, agent);
     if (!meta) return;
@@ -74,6 +99,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
 
   const add = t("shell:projects.add");
   const title = t("shell:projects.title");
+  const allLabel = t("shell:projects.viewAll");
   const addButton = (primary: boolean) => (
     <button
       type="button"
@@ -90,7 +116,19 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
         <span className="text-[11px] font-semibold tracking-wide text-muted-foreground/85">{title}</span>
-        {addButton(false)}
+        <span className="flex items-center gap-0.5">
+          <button
+            type="button"
+            title={allLabel}
+            aria-label={allLabel}
+            data-sessions-view-all
+            onClick={() => viewAll()}
+            className={ICON_BTN}
+          >
+            <MessagesSquare className="size-3.5" />
+          </button>
+          {addButton(false)}
+        </span>
       </div>
       {projects?.length === 0 ? (
         <div className="mx-1 flex flex-col items-start gap-2 rounded-xl bg-secondary/40 px-3 py-2.5 ring-1 ring-border/70">
@@ -113,8 +151,10 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
             onCreate={(agent) => void create(project.id, agent)}
             onReveal={() => void actions.revealProject.run(project.id)}
             onRemove={() => show({ kind: "remove", project })}
+            onViewAll={() => viewAll(project.id)}
             onOpen={open}
             onRename={(session) => show({ kind: "rename", session })}
+            onArchive={archive}
             onDelete={(session) => show({ kind: "delete", session })}
           />
         ))
@@ -140,7 +180,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
               setPopover((v) => (v || !rect ? undefined : popoverAt(rect, window.innerHeight, POPOVER_H)));
             }}
             className={cn(
-              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
               (chatActive || popover) && "bg-sidebar-accent text-sidebar-foreground",
             )}
           >
@@ -216,8 +256,10 @@ interface RowProps {
   onCreate(agent: AgentId): void;
   onReveal(): void;
   onRemove(): void;
+  onViewAll(): void;
   onOpen(sessionId: string): void;
   onRename(session: SessionMeta): void;
+  onArchive(session: SessionMeta): void;
   onDelete(session: SessionMeta): void;
 }
 
@@ -242,7 +284,7 @@ function ProjectRow(p: RowProps) {
             name: p.project.name,
           })}
           onClick={p.onToggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
         >
           <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
@@ -265,7 +307,7 @@ function ProjectRow(p: RowProps) {
               : "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
           )}
         >
-          <Menu label={more} icon={<MoreVertical className="size-3.5" />} onOpenChange={track} width="w-44">
+          <Menu label={more} icon={<MoreVertical className="size-3.5" />} onOpenChange={track} width="w-52">
             <DropdownMenuItem
               onClick={() =>
                 void navigator.clipboard
@@ -279,6 +321,10 @@ function ProjectRow(p: RowProps) {
             <DropdownMenuItem onClick={p.onReveal}>
               <FolderOpen />
               {t("shell:projects.revealInFinder")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={p.onViewAll}>
+              <MessagesSquare />
+              {t("shell:projects.viewProject")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={p.onRemove}>
@@ -339,6 +385,7 @@ function ProjectRow(p: RowProps) {
                   active={p.activePanel === pid}
                   onOpen={() => p.onOpen(session.id)}
                   onRename={() => p.onRename(session)}
+                  onArchive={() => p.onArchive(session)}
                   onDelete={() => p.onDelete(session)}
                 />
               );

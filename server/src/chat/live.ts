@@ -182,12 +182,15 @@ export class LiveSession {
       this.report();
       stop = await link.prompt(this.acpId, text);
     } catch (err) {
-      d.record({
-        t: Date.now(),
-        type: "error",
-        key: "err.chat.agentFailed",
-        detail: message(err),
-      });
+      // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
+      if (this.closing) stop = "cancelled";
+      else
+        d.record({
+          t: Date.now(),
+          type: "error",
+          key: "err.chat.agentFailed",
+          detail: message(err),
+        });
     } finally {
       this.running = false;
       d.record({ t: Date.now(), type: "turnEnd", stop }, true);

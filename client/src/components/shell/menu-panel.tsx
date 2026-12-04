@@ -123,7 +123,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 aria-current={active ? "page" : undefined}
                 onClick={() => openPanel(containerApi, p.id)}
                 className={cn(
-                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
                   open && "text-sidebar-foreground",
                   active && "bg-sidebar-accent text-sidebar-foreground",
                   compact && "w-11 justify-center px-0",
@@ -147,7 +147,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                   title={unpinLabel}
                   aria-label={unpinLabel}
                   onClick={() => togglePin(p.id)}
-                  className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
                 >
                   <PinOff className="size-3" />
                 </button>

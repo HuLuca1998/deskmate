@@ -111,5 +111,9 @@
     "allow_always": "Always allow",
     "reject_once": "Deny",
     "reject_always": "Always deny"
+  },
+  "archived": {
+    "note": "This chat is archived.",
+    "restore": "Unarchive and move back to Active"
   }
 }
