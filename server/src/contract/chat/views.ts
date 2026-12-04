@@ -103,12 +103,10 @@ const environment = obj({
 
 export type Project = Out<typeof project>;
 export type AgentInfo = Out<typeof agentInfo>;
-export type ConfigChoice = Out<typeof configChoice>;
 export type ConfigOption = Out<typeof configOption>;
 export type Usage = Out<typeof usage>;
 export type SessionMeta = Out<typeof sessionMeta>;
 export type SessionDetail = Out<typeof sessionDetail>;
-export type SessionEventsPush = Out<typeof eventsPush>;
 export type OwnerRequest = Out<typeof ownerRequest>;
 export type Environment = Out<typeof environment>;
 
@@ -119,6 +117,5 @@ export const readSessionMeta = sessionMeta;
 export const readSessions = many(sessionMeta);
 export const readSessionDetail = sessionDetail;
 export const readSessionEventsPush = eventsPush;
-export const readOwnerRequest = ownerRequest;
 export const readOwnerRequests = many(ownerRequest);
 export const readEnvironment = environment;

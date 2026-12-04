@@ -94,10 +94,6 @@ export const DISCORD_PLAYERS: readonly DiscordPlayerMeta[] = [
   },
 ];
 
-export const DISCORD_BROWSER_IDS: readonly string[] = DISCORD_PLAYERS.filter(
-  (p) => p.browser,
-).map((p) => p.id);
-
 export interface DiscordSettings {
   enabled: boolean;
   line1: DiscordLineField;

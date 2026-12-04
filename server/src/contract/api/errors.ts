@@ -229,8 +229,6 @@ export const ERRORS = {
   ),
 } as const satisfies Record<string, ErrorDef>;
 
-export type ErrorName = keyof typeof ERRORS;
-
 /** 码对应的 HTTP 状态：前三位 */
 export function httpStatus(code: number): number {
   return code === 0 ? 200 : Math.floor(code / 100);
