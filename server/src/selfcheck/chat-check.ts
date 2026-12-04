@@ -5,6 +5,7 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { HELLO_BEFORE } from "./chat-agent.ts";
+import { runChatArchiveCheck } from "./chat-archive-check.ts";
 import { runChatLongCheck } from "./chat-long-check.ts";
 import { runChatMenuCheck } from "./chat-menu-check.ts";
 import { runRealChat } from "./chat-real.ts";
@@ -217,6 +218,14 @@ export async function runChatCheck(
   );
   services.settings.patch({ language });
   await runChatMenuCheck(win, services.settings, demo, shot, wait);
+  await runChatArchiveCheck(
+    win,
+    services.settings,
+    demo,
+    (id) => open(win, id),
+    shot,
+    wait,
+  );
   await runChatLongCheck(
     win,
     services.settings,
