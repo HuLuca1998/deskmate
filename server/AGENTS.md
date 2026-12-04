@@ -16,6 +16,8 @@
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
 | `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘；服务和接口在 `modules/sessions/` |
+| `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
+| `src/codex/` | 按行改 TOML，只动指定的几行（product.md 第 92 条）；读写 codex 自己配置的服务和接口在 `modules/codex/` |
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
