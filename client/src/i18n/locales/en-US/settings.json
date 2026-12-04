@@ -10,7 +10,8 @@
     "island": "Island",
     "permissions": "Permissions",
     "discord": "Discord",
-    "environment": "Environment"
+    "environment": "Environment",
+    "codex": "Codex"
   },
   "general": {
     "group": {
@@ -411,5 +412,161 @@
       "dependency": "Something it needs didn't install, so it never started."
     },
     "updating": "Updating…"
+  },
+  "codex": {
+    "subtitle": "Edits Codex's own config files on this Mac; terminal codex picks up changes too",
+    "overview": {
+      "name": "Codex config folder",
+      "note": "Edits config.toml and auth.json directly for both Deskmate and terminal codex, saving a .bak backup before every write"
+    },
+    "header": {
+      "title": "Codex config folder",
+      "note": "Changes apply to terminal codex too; a .bak backup is saved before every write",
+      "copyDir": "Copy folder path",
+      "copiedDir": "Path copied",
+      "reload": "Reload files from disk",
+      "configUnreadable": "config.toml could not be read; config editing is locked until permissions or the file are fixed.",
+      "lockedNotice": "Some fields in config.toml use complex syntax and are read-only here; edit the file directly."
+    },
+    "file": {
+      "ok": "Ready",
+      "missing": "Not created",
+      "unreadable": "Unreadable"
+    },
+    "catalog": {
+      "fromFile": "Catalog · {{count}} models",
+      "fromCache": "Codex cache · {{count}} models",
+      "missingFile": "Catalog file not found",
+      "unreadable": "Catalog file unreadable",
+      "none": "No model catalog"
+    },
+    "group": {
+      "model": "Model & reasoning",
+      "providers": "Model providers",
+      "auth": "Authentication & API key"
+    },
+    "core": {
+      "name": "Model, reasoning effort & provider",
+      "note": "Configure default model, reasoning effort, provider, and model catalog path",
+      "model": {
+        "label": "Default model",
+        "placeholder": "Leave blank to use Codex default",
+        "pick": "Pick from model catalog",
+        "useDefault": "Use Codex default",
+        "hiddenGroup": "Hidden models",
+        "noCatalog": "No model catalog available; enter a model slug manually",
+        "clear": "Clear model"
+      },
+      "effort": {
+        "label": "Reasoning effort",
+        "fromModel": "Levels supported by the selected model",
+        "fromDefault": "Standard preset levels",
+        "default": "Default",
+        "defaultWith": "Default · {{effort}}",
+        "level": {
+          "minimal": "Minimal",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "xhigh": "Extra high"
+        }
+      },
+      "provider": {
+        "label": "Provider",
+        "default": "OpenAI (default)",
+        "pick": "Select provider",
+        "unknown": "No matching custom provider table found in config.toml"
+      },
+      "catalog": {
+        "label": "Model catalog file",
+        "placeholder": "Leave blank to read Codex's own models_cache.json",
+        "clear": "Clear path"
+      },
+      "locked": "Read-only",
+      "lockedHint": "Complex syntax in config.toml; edit the file directly",
+      "invalid": "Must be a single line without control characters and within length limit",
+      "unsaved": "Unsaved changes — config.toml.bak is written before saving",
+      "revert": "Revert unsaved changes",
+      "save": "Save to config.toml",
+      "saved": "Saved to config.toml."
+    },
+    "providers": {
+      "name": "Custom providers",
+      "note": "Manage custom providers, base URLs, wire API, and WebSockets in config.toml",
+      "count": "{{count}} custom providers",
+      "add": "Add provider",
+      "empty": "No custom providers configured; Codex connects to OpenAI by default.",
+      "inUse": "In use",
+      "use": "Use this provider",
+      "switched": "Switched provider to “{{name}}”.",
+      "edit": "Edit provider",
+      "delete": "Delete provider",
+      "deleteInUse": "Switch to another provider before deleting this one",
+      "deleteTitle": "Delete provider “{{name}}”?",
+      "deleteNote": "Removes this provider block from config.toml (keeping a .bak backup). Other settings stay untouched.",
+      "deleted": "Deleted provider “{{name}}”.",
+      "noBaseUrl": "No base URL configured",
+      "wsOn": "WebSockets on",
+      "wsOff": "WebSockets off",
+      "authCommandBadge": "Command auth · ignores API key",
+      "dialog": {
+        "addTitle": "Add provider",
+        "editTitle": "Edit provider",
+        "note": "Updates [model_providers.<id>] in config.toml without touching other entries.",
+        "id": "Provider ID",
+        "idPlaceholder": "e.g. proxy or local",
+        "idRequired": "Provider ID is required.",
+        "idInvalid": "Use letters, numbers, underscores, or hyphens (up to 64 chars).",
+        "idDuplicate": "A provider with this ID already exists.",
+        "name": "Display name",
+        "namePlaceholder": "Optional friendly label",
+        "nameInvalid": "Must be a single line without control characters.",
+        "baseUrl": "Base URL (base_url)",
+        "baseUrlPlaceholder": "https://api.example.com/v1",
+        "baseUrlInvalid": "Enter a valid http:// or https:// URL.",
+        "wireApi": "Wire API (wire_api)",
+        "websockets": "WebSockets",
+        "default": "Default",
+        "on": "On",
+        "off": "Off",
+        "emptyError": "Fill in at least one of name, base URL, wire API, or WebSockets.",
+        "authCommandNote": "This provider has a custom auth command block that will be preserved; it does not read OPENAI_API_KEY.",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saved": "Saved provider configuration."
+      }
+    },
+    "auth": {
+      "name": "API key & sign-in status",
+      "note": "Manage OPENAI_API_KEY in auth.json and inspect ChatGPT sign-in and shell environment status",
+      "keyTitle": "OPENAI_API_KEY",
+      "set": "Configured",
+      "unset": "Not set",
+      "shortHint": "Saved in auth.json (too short to show trailing characters)",
+      "unsetHint": "Stored in auth.json (owner-readable only); enter the full key when updating",
+      "authCommandBanner": "Active provider “{{name}}” uses an auth command and ignores OPENAI_API_KEY below.",
+      "unreadableBanner": "auth.json is not valid JSON; Deskmate will not overwrite it. Fix or move the file first.",
+      "edit": "Replace OPENAI_API_KEY",
+      "add": "Set OPENAI_API_KEY",
+      "remove": "Remove OPENAI_API_KEY",
+      "removeTitle": "Remove OPENAI_API_KEY from auth.json?",
+      "removeNote": "Only removes OPENAI_API_KEY; ChatGPT tokens and other entries remain intact with a .bak backup.",
+      "removed": "Removed OPENAI_API_KEY.",
+      "inputPlaceholder": "Paste full new API key (old key is never shown)",
+      "inputHint": "Stored in auth.json; enter full key to replace, with auth.json.bak saved before writing",
+      "showKey": "Show key",
+      "hideKey": "Hide key",
+      "saveKey": "Save API key",
+      "cancelKey": "Cancel",
+      "saved": "Updated OPENAI_API_KEY.",
+      "invalidKey": "Must be a single line without control characters (max 1000 chars).",
+      "chatgptOn": "Signed in with ChatGPT",
+      "chatgptOff": "Not signed in with ChatGPT",
+      "chatgptHint": "Read from account tokens in auth.json",
+      "envKeyOn": "Shell sets OPENAI_API_KEY",
+      "envKeyOff": "No shell OPENAI_API_KEY",
+      "envKeyOnHint": "Present in your login shell environment; terminal codex may use it",
+      "envKeyOffHint": "Not set in your login shell environment"
+    }
   }
 }

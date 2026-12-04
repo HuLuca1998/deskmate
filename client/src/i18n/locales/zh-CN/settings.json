@@ -10,7 +10,8 @@
     "island": "灵动岛",
     "permissions": "权限",
     "discord": "Discord",
-    "environment": "环境"
+    "environment": "环境",
+    "codex": "Codex"
   },
   "general": {
     "group": {
@@ -411,5 +412,161 @@
       "dependency": "它要用的另一项没装好，所以没有开始"
     },
     "updating": "正在更新…"
+  },
+  "codex": {
+    "subtitle": "直接修改本机 Codex 配置文件，终端里的 codex 也会同步生效",
+    "overview": {
+      "name": "Codex 配置目录",
+      "note": "修改 config.toml 和 auth.json，终端里的 codex 同步生效，写前自动留 .bak 备份"
+    },
+    "header": {
+      "title": "本机配置目录",
+      "note": "直接改这里的文件，终端里的 codex 同步生效；每次写入前自动保留 .bak 备份",
+      "copyDir": "复制目录路径",
+      "copiedDir": "已复制路径",
+      "reload": "重新读取文件",
+      "configUnreadable": "config.toml 无法读取，相关配置已暂时锁定；请先检查文件权限或修复该文件。",
+      "lockedNotice": "部分配置项在 config.toml 中写法较复杂，已设为只读，请直接编辑文件修改。"
+    },
+    "file": {
+      "ok": "正常",
+      "missing": "未创建",
+      "unreadable": "无法读取"
+    },
+    "catalog": {
+      "fromFile": "模型表 · {{count}} 个模型",
+      "fromCache": "Codex 缓存 · {{count}} 个模型",
+      "missingFile": "找不到指定的模型表文件",
+      "unreadable": "模型表文件无法读取",
+      "none": "无模型表"
+    },
+    "group": {
+      "model": "模型与推理",
+      "providers": "服务商",
+      "auth": "身份与密钥"
+    },
+    "core": {
+      "name": "模型、思考强度与服务商",
+      "note": "设置默认模型、思考强度、服务商和模型表路径",
+      "model": {
+        "label": "默认模型",
+        "placeholder": "留空使用 Codex 默认模型",
+        "pick": "从模型表选择模型",
+        "useDefault": "使用 Codex 默认",
+        "hiddenGroup": "隐藏模型",
+        "noCatalog": "未找到模型表，可直接手动输入模型名",
+        "clear": "清空模型"
+      },
+      "effort": {
+        "label": "思考强度",
+        "fromModel": "来自当前模型支持的档位",
+        "fromDefault": "通用预设档位",
+        "default": "默认",
+        "defaultWith": "默认 · {{effort}}",
+        "level": {
+          "minimal": "极简",
+          "low": "低",
+          "medium": "中",
+          "high": "高",
+          "xhigh": "极高"
+        }
+      },
+      "provider": {
+        "label": "服务商",
+        "default": "OpenAI（默认）",
+        "pick": "选择服务商",
+        "unknown": "config.toml 中未找到对应的自定义服务商定义"
+      },
+      "catalog": {
+        "label": "模型表文件",
+        "placeholder": "留空时读取 Codex 自带缓存 models_cache.json",
+        "clear": "清空路径"
+      },
+      "locked": "只读",
+      "lockedHint": "config.toml 里该项写法较复杂，请直接改文件",
+      "invalid": "不能包含换行或控制字符，或超出长度限制",
+      "unsaved": "有未保存的更改，保存前会自动生成 config.toml.bak",
+      "revert": "还原未保存的更改",
+      "save": "保存到 config.toml",
+      "saved": "已保存到 config.toml。"
+    },
+    "providers": {
+      "name": "自定义服务商",
+      "note": "管理 config.toml 里的模型服务商、接口地址、协议和 WebSockets",
+      "count": "已配置 {{count}} 个自定义服务商",
+      "add": "添加服务商",
+      "empty": "还没有自定义服务商，默认直连 OpenAI。点右上角加号可新增。",
+      "inUse": "使用中",
+      "use": "切换为当前服务商",
+      "switched": "已切换服务商为「{{name}}」。",
+      "edit": "编辑服务商",
+      "delete": "删除服务商",
+      "deleteInUse": "正在使用该服务商，请先换成别的再删",
+      "deleteTitle": "删除服务商「{{name}}」？",
+      "deleteNote": "会从 config.toml 中移除该服务商配置（写前留 .bak 备份），其余内容不受影响。",
+      "deleted": "已删除服务商「{{name}}」。",
+      "noBaseUrl": "未设置接口地址",
+      "wsOn": "WebSockets 开",
+      "wsOff": "WebSockets 关",
+      "authCommandBadge": "命令取密钥 · 不用 API Key",
+      "dialog": {
+        "addTitle": "添加服务商",
+        "editTitle": "编辑服务商",
+        "note": "写入 config.toml 的 [model_providers.<id>]，其余配置保持不动。",
+        "id": "标识（ID）",
+        "idPlaceholder": "例如 proxy 或 local",
+        "idRequired": "请填写服务商标识。",
+        "idInvalid": "只能包含字母、数字、下划线或连字符（最多 64 位）。",
+        "idDuplicate": "这个标识已经存在了。",
+        "name": "显示名称",
+        "namePlaceholder": "可选，便于界面识别",
+        "nameInvalid": "不能包含换行或控制字符。",
+        "baseUrl": "接口地址（base_url）",
+        "baseUrlPlaceholder": "https://api.example.com/v1",
+        "baseUrlInvalid": "请输入合法的 http:// 或 https:// 地址。",
+        "wireApi": "接口协议（wire_api）",
+        "websockets": "WebSockets",
+        "default": "默认",
+        "on": "开启",
+        "off": "关闭",
+        "emptyError": "请至少填写名称、接口地址、协议或 WebSockets 中的一项。",
+        "authCommandNote": "该服务商配置了独立的取密钥命令（auth），保存时会原样保留，且不读取 OPENAI_API_KEY。",
+        "cancel": "取消",
+        "save": "保存",
+        "saved": "已保存服务商配置。"
+      }
+    },
+    "auth": {
+      "name": "API Key 与登录状态",
+      "note": "管理 auth.json 的 OPENAI_API_KEY，查看 ChatGPT 账号和终端环境变量状态",
+      "keyTitle": "OPENAI_API_KEY",
+      "set": "已设置",
+      "unset": "未设置",
+      "shortHint": "已写入 auth.json（密钥较短，不展示末尾几位）",
+      "unsetHint": "存放在 auth.json（仅本人可读权限），更换时需整串重新填写",
+      "authCommandBanner": "当前服务商「{{name}}」通过命令获取密钥，不会使用这里的 OPENAI_API_KEY。",
+      "unreadableBanner": "auth.json 不是有效的 JSON，Deskmate 不会覆盖它；请先手动修复或挪开该文件。",
+      "edit": "更换 OPENAI_API_KEY",
+      "add": "设置 OPENAI_API_KEY",
+      "remove": "删除 OPENAI_API_KEY",
+      "removeTitle": "删除 auth.json 里的 OPENAI_API_KEY？",
+      "removeNote": "只删除 OPENAI_API_KEY 字段，ChatGPT 登录态等其余内容不受影响，写前留 .bak 备份。",
+      "removed": "已删除 OPENAI_API_KEY。",
+      "inputPlaceholder": "输入完整的新密钥（不回显旧值）",
+      "inputHint": "保存在 auth.json 中，更换时整串重填，写前自动留 auth.json.bak",
+      "showKey": "显示明文",
+      "hideKey": "隐藏明文",
+      "saveKey": "保存密钥",
+      "cancelKey": "取消",
+      "saved": "已更新 OPENAI_API_KEY。",
+      "invalidKey": "密钥不能包含换行或控制字符，且不超过 1000 个字符。",
+      "chatgptOn": "已登录 ChatGPT 账号",
+      "chatgptOff": "未登录 ChatGPT 账号",
+      "chatgptHint": "读取自 auth.json 中的账号令牌",
+      "envKeyOn": "终端环境已设 OPENAI_API_KEY",
+      "envKeyOff": "终端环境未设 OPENAI_API_KEY",
+      "envKeyOnHint": "你的 shell 环境里存在该变量，终端运行时可能会优先使用",
+      "envKeyOffHint": "当前登录 shell 中未检测到该环境变量"
+    }
   }
 }
