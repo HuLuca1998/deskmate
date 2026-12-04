@@ -20,9 +20,14 @@ test("鼠标点完放掉按钮上的焦点；键盘点的、焦点已挪走的�
   assert.equal(shouldDrop(el("BUTTON")), true);
   assert.equal(shouldDrop(el("A")), true);
   assert.equal(shouldDrop(el("DIV", { role: "tab" })), true);
+  assert.equal(shouldDrop(el("SUMMARY")), true);
+  assert.equal(shouldDrop(el("DIV", { role: "menuitem" })), true);
+  for (const role of ["dialog", "slider", "textbox", "listbox"])
+    assert.equal(shouldDrop(el("DIV", { role })), false, `${role} 不放（对话框点空白、滑杆按方向键）`);
+  assert.equal(shouldDrop(el("DIV")), false, "不认得的元素不放");
+  assert.equal(shouldDrop(el("BUTTON", { role: "slider" })), false, "按 role 算，不按标签");
   for (const keep of ["INPUT", "TEXTAREA", "SELECT", "IFRAME", "BODY"]) assert.equal(shouldDrop(el(keep)), false, keep);
   assert.equal(shouldDrop(el("DIV", { editable: true })), false);
-  assert.equal(shouldDrop(el("DIV", { role: "textbox" })), false);
   assert.equal(shouldDrop(null), false);
 
   const listeners = new Map<string, (e: unknown) => void>();

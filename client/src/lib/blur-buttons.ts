@@ -12,12 +12,30 @@ interface Focused {
   blur?(): void;
 }
 
-const KEEP = new Set(["INPUT", "TEXTAREA", "SELECT", "IFRAME"]);
+/** 点一下就完事的东西才放：按钮、链接、标签页、菜单项、开关这类 */
+const TAGS = new Set(["BUTTON", "A", "SUMMARY"]);
+const ROLES = new Set([
+  "button",
+  "link",
+  "tab",
+  "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "option",
+  "switch",
+  "checkbox",
+  "radio",
+  "treeitem",
+]);
 
-/** 这个元素要不要放掉焦点：打字的地方和 iframe（插件页面自己管焦点）不放 */
+/**
+ * 这个元素要不要放掉焦点：只放点一下就完事的（白名单）。打字的地方、iframe、滑杆（点完还要按方向键）、
+ * 对话框本身（点它里面的空白，焦点不能掉回页面）都不在单子上
+ */
 export function shouldDrop(el: Focused | null | undefined): boolean {
-  if (!el || el.tagName === "BODY" || KEEP.has(el.tagName) || el.isContentEditable) return false;
-  return el.getAttribute("role") !== "textbox";
+  if (!el || el.isContentEditable) return false;
+  const role = el.getAttribute("role");
+  return role ? ROLES.has(role) : TAGS.has(el.tagName);
 }
 
 /**
