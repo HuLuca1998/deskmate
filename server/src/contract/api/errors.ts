@@ -237,6 +237,21 @@ export const ERRORS = {
     "err.env.nothingToRun",
     "None of the requested items can be installed or updated from here; see the tool's link instead.",
   ),
+  codexLocked: def(
+    40906,
+    "err.codex.locked",
+    "This key in config.toml is written in a form Deskmate does not edit (params.key: multi-line, array or inline table); edit the file by hand.",
+  ),
+  codexProviderInUse: def(
+    40907,
+    "err.codex.providerInUse",
+    "This provider (params.id) is the one model_provider points at; switch model_provider first, then remove it.",
+  ),
+  codexAuthUnreadable: def(
+    40908,
+    "err.codex.authUnreadable",
+    "The codex auth.json exists but is not a JSON object; Deskmate will not overwrite it. Fix or move the file first.",
+  ),
   chatAgentFailed: def(
     50210,
     "err.chat.agentFailed",

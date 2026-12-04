@@ -399,7 +399,7 @@ async function start(): Promise<void> {
     new MacSystemCollector(home?.binDir),
   );
   // 环境 → MCP 网关 → 对话（adr-018、016、017）
-  ({ environment, mcp, chat } = createAgentStack({
+  const stack = createAgentStack({
     home,
     events,
     packaged: build.packaged,
@@ -407,7 +407,8 @@ async function start(): Promise<void> {
     here: import.meta.dirname,
     version: app.getVersion(),
     fakeChat: Boolean(shotsDir) && !process.env.DESKMATE_CHAT_REAL,
-  }));
+  });
+  ({ environment, mcp, chat } = stack);
   handlePluginProtocol(
     plugins,
     pluginState,
@@ -445,6 +446,7 @@ async function start(): Promise<void> {
     mcp: mcp.service,
     mcpEndpoints: mcp.endpoints,
     environment,
+    codex: stack.codex,
     chat,
   });
 

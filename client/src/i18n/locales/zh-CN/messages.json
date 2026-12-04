@@ -75,6 +75,11 @@
       "noCopy": "这一份已经找不到了，刷新一下再选。",
       "notRemovable": "只有 Deskmate 自己装的那份能在这里卸掉。",
       "nothingToRun": "选的这几项都没法在这里装或更新，看看它们的官方页面。"
+    },
+    "codex": {
+      "locked": "config.toml 里这一项（{{key}}）的写法这里改不了，请直接改文件。",
+      "providerInUse": "现在用的就是这个服务商（{{id}}），先换成别的再删。",
+      "authUnreadable": "auth.json 不是有效的 JSON，Deskmate 不去覆盖它；先修好或挪开这个文件。"
     }
   },
   "update": {

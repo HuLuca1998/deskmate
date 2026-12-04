@@ -1,6 +1,9 @@
+import os from "node:os";
 import { createChat } from "./chat/electron.ts";
+import { readyChildEnv } from "./env/child-env.ts";
 import type { EventHub } from "./http/events-hub.ts";
 import { createMcp } from "./mcp/electron.ts";
+import { CodexService } from "./modules/codex/service.ts";
 import { createEnvironment } from "./modules/environment/create.ts";
 import type { PluginService } from "./modules/plugins/service.ts";
 import { fakeChatLaunch } from "./selfcheck/chat-agent.ts";
@@ -30,5 +33,11 @@ export function createAgentStack(opts: {
     resolve: (bin) => environment.resolve(bin),
     launch: opts.fakeChat ? fakeChatLaunch : undefined,
   });
-  return { environment, mcp, chat };
+  // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
+  const codex = new CodexService({
+    home: os.homedir(),
+    env: readyChildEnv,
+    events: opts.events,
+  });
+  return { environment, mcp, chat, codex };
 }

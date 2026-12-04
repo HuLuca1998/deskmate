@@ -99,6 +99,9 @@ export const ROUTES = {
   environmentCancelJob: route("POST", "/api/v1/environment/cancelJob"),
   environmentOpenTerminal: route("POST", "/api/v1/environment/openTerminal"),
   environmentDeleteTool: route("DELETE", "/api/v1/environment/deleteTool"),
+  codexGet: route("GET", "/api/v1/codex/getCodex"),
+  codexUpdateConfig: route("PUT", "/api/v1/codex/updateConfig"),
+  codexUpdateApiKey: route("PUT", "/api/v1/codex/updateApiKey"),
   eventsStream: route("GET", "/api/v1/events/stream"),
   /** 推送的 WebSocket：窗口都走它（SSE 那条留给命令行），见 docs/rules/15-api.md §6 */
   eventsSocket: route("GET", "/api/v1/events/socket"),

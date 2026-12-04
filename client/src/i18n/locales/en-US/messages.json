@@ -75,6 +75,11 @@
       "noCopy": "That copy is no longer there; refresh and pick again.",
       "notRemovable": "Only the copy Deskmate installed itself can be removed here.",
       "nothingToRun": "None of these can be installed or updated from here; see their official pages."
+    },
+    "codex": {
+      "locked": "This setting ({{key}}) is written in a form that can't be edited here; edit config.toml by hand.",
+      "providerInUse": "This provider ({{id}}) is the one in use; switch to another before removing it.",
+      "authUnreadable": "auth.json isn't valid JSON, so Deskmate won't overwrite it; fix or move the file first."
     }
   },
   "update": {

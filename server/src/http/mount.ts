@@ -1,5 +1,7 @@
 import { mountApp } from "../modules/app/router.ts";
 import type { AppService } from "../modules/app/service.ts";
+import { mountCodex } from "../modules/codex/router.ts";
+import type { CodexService } from "../modules/codex/service.ts";
 import { mountDiag } from "../modules/diag/router.ts";
 import type { DiagService } from "../modules/diag/service.ts";
 import { mountDiscord } from "../modules/discord/router.ts";
@@ -77,6 +79,8 @@ export interface Services {
   mcp: McpService;
   /** 环境与依赖（adr-018） */
   environment: EnvironmentService;
+  /** Codex 自己的配置（product.md 第 92 条） */
+  codex: CodexService;
   mcpEndpoints: MountEndpoints;
   /** 对话与项目（adr-017）：内核的会话、找主人 */
   chat: {
@@ -107,6 +111,7 @@ export function mountAll(services: Services): Router {
   mountDiscord(router, services.discord);
   mountMcp(router, services.mcp, services.mcpEndpoints);
   mountEnvironment(router, services.environment);
+  mountCodex(router, services.codex);
   mountProjects(router, services.chat.projects);
   mountSessions(router, services.chat.sessions);
   mountOwner(router, services.chat.owner);

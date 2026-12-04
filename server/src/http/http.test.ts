@@ -9,6 +9,7 @@ import { readEnvelope } from "../contract/api/envelope.ts";
 import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { AppService } from "../modules/app/service.ts";
+import { memoryCodex } from "../modules/codex/memory.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DiscordService } from "../modules/discord/service.ts";
 import { DockService } from "../modules/dock/service.ts";
@@ -194,6 +195,7 @@ const router = mountAll({
     bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
   },
   environment: memoryEnvironment(events),
+  codex: memoryCodex(events),
   chat: memoryChat(events),
 });
 
