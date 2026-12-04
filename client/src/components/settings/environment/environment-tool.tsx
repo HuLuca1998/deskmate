@@ -1,4 +1,4 @@
-import { ArrowUpCircle, ChevronRight, LogIn, Pin, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowUpCircle, ChevronRight, LoaderCircle, LogIn, Pin, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,7 @@ import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
-import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf } from "./env-view.ts";
+import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf, updating } from "./env-view.ts";
 import { ToolDetailsDrawer } from "./environment-copies.tsx";
 import { MissingActions, StatusMedallion, ToolIconBtn } from "./environment-tool-parts.tsx";
 
@@ -149,7 +149,15 @@ export function ToolCard({ id }: { id: ToolId }) {
                 />
               ) : null}
 
-              {activeUpdatable && activeCopy?.latest ? (
+              {activeCopy && updating(env, tool.id, activeCopy.real) ? (
+                <ToolIconBtn
+                  tone="primary"
+                  disabled
+                  icon={<LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+                  label={t("settings:env.updating")}
+                  onClick={() => {}}
+                />
+              ) : activeUpdatable && activeCopy?.latest ? (
                 <ToolIconBtn
                   tone="primary"
                   icon={<ArrowUpCircle />}

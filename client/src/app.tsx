@@ -17,6 +17,7 @@ import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { useAppInfo } from "./hooks/use-app-info.ts";
 import { useEditing } from "./hooks/use-editing.ts";
+import { useEnvNotices } from "./hooks/use-env-notices.ts";
 import { useEvents } from "./hooks/use-events.ts";
 import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
@@ -113,6 +114,8 @@ export function App({ initial, savedDock }: AppProps) {
     setSettingsTab(tab ?? lastTab.current);
   }, []);
 
+  // 「环境」里装、更新的开始和结果弹提示
+  useEnvNotices();
   // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
   const stream = useEvents({
     openSettings,

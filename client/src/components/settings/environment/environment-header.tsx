@@ -1,10 +1,20 @@
-import { ArrowUpCircle, Clock, Download, ListChecks, RefreshCw, SquareTerminal, TriangleAlert, X } from "lucide-react";
+import {
+  ArrowUpCircle,
+  Clock,
+  Download,
+  ListChecks,
+  LoaderCircle,
+  RefreshCw,
+  SquareTerminal,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { envStore, useEnvStore } from "./env-store.ts";
-import { envSummary, installRequests, selectableMissing, updates } from "./env-view.ts";
+import { envSummary, installRequests, selectableMissing, updates, updating } from "./env-view.ts";
 import { ConfirmJobsDialog, JobsPanel } from "./environment-jobs.tsx";
 
 /**
@@ -119,16 +129,21 @@ export function EnvironmentHeader() {
                 <span className="font-mono text-[11.5px] tabular-nums">{installs.length}</span>
               </Button>
             ) : null}
-            {ups.length > 0 ? (
+            {ups.length > 0 || updating(env) ? (
               <Button
                 size="sm"
                 variant="secondary"
                 title={updateAllLabel}
                 aria-label={updateAllLabel}
                 onClick={() => envStore.ask(ups)}
+                disabled={ups.length === 0}
                 className="h-7 gap-1 px-2 shadow-[inset_0_0_0_1px_var(--border)]"
               >
-                <ArrowUpCircle className="size-3.5 text-primary" />
+                {updating(env) ? (
+                  <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" />
+                ) : (
+                  <ArrowUpCircle className="size-3.5 text-primary" />
+                )}
                 <span className="font-mono text-[11.5px] font-medium text-foreground tabular-nums">{ups.length}</span>
               </Button>
             ) : null}

@@ -390,6 +390,26 @@
         "name": "media-control",
         "why": "Reads what's playing (lyrics, Now Playing widget)"
       }
-    }
+    },
+    "notice": {
+      "running": {
+        "install": "Installing {{name}}…",
+        "update": "Updating {{name}}…"
+      },
+      "done": {
+        "install": "{{name}} is installed",
+        "update": "{{name}} is up to date"
+      },
+      "failed": {
+        "install": "Couldn't install {{name}}",
+        "update": "Couldn't update {{name}}"
+      },
+      "cancelled": {
+        "install": "Cancelled installing {{name}}",
+        "update": "Cancelled updating {{name}}"
+      },
+      "dependency": "Something it needs didn't install, so it never started."
+    },
+    "updating": "Updating…"
   }
 }

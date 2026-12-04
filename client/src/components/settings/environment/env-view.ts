@@ -38,8 +38,11 @@ export function homeOf(paths: readonly string[]): string | undefined {
 /** 能更新的每一份（全部更新用） */
 export function updates(env: EnvironmentView | undefined): JobRequest[] {
   const out: JobRequest[] = [];
+  // 已经在更新的不再算进去：接着点「全部更新」只开剩下的，和正在跑的一起并发
   for (const t of env?.tools ?? [])
-    for (const c of t.copies) if (c.latest && c.updatable) out.push({ tool: t.id, action: "update", copy: c.real });
+    for (const c of t.copies)
+      if (c.latest && c.updatable && !updating(env, t.id, c.real))
+        out.push({ tool: t.id, action: "update", copy: c.real });
   return out;
 }
 
@@ -58,6 +61,20 @@ export function installRequests(env: EnvironmentView | undefined, selected: Read
 /** 这一项有没有任务在跑或在排 */
 export function busy(env: EnvironmentView | undefined, id: ToolId): boolean {
   return (env?.jobs ?? []).some((j) => j.tool === id && (j.state === "queued" || j.state === "running"));
+}
+
+/**
+ * 正在更新：给了 copy 只看那一份，不给看这一项的任何一份；id 不给看所有项。
+ * 点了更新、确认开始以后，按钮换成转圈直到跑完（2026-12-04 主人：「应该显示转圈图标，不然我以为我刚才点错了」）
+ */
+export function updating(env: EnvironmentView | undefined, id?: ToolId, copy?: string): boolean {
+  return (env?.jobs ?? []).some(
+    (j) =>
+      j.action === "update" &&
+      (j.state === "queued" || j.state === "running") &&
+      (!id || j.tool === id) &&
+      (!copy || j.copy === copy),
+  );
 }
 
 /** 左边菜单上的小标记：要留意的项数（缺的 agent + 有新版的） */

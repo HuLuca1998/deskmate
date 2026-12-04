@@ -13,6 +13,7 @@ import {
   tilde,
   updatableCopiesOf,
   updates,
+  updating,
 } from "./env-view.ts";
 
 const copy = (over: Partial<ToolCopy>): ToolCopy => ({
@@ -158,4 +159,29 @@ test("任务日志尾巴：忽略尾部空行并兼容回车覆盖进度", () =>
   assert.equal(lastLogLine("line1\nline2\n   \n"), "line2");
   assert.equal(lastLogLine("downloading 10%\rdownloading 80%\r"), "downloading 80%");
   assert.equal(lastLogLine("   \n\r  "), "");
+});
+
+test("正在更新：按那一份、那一项、或任何一项看；只算排着和跑着的更新；全部更新跳过已经在更新的", () => {
+  const job = (state: "running" | "queued" | "done", copyReal: string, action: "update" | "install" = "update") => ({
+    id: `${copyReal}-${state}`,
+    tool: "codex" as const,
+    action,
+    command: "x",
+    state,
+    log: "",
+    after: [],
+    copy: copyReal,
+  });
+  const env: EnvironmentView = {
+    ...view([tool({ id: "codex", copies: [copy({ real: "/a", latest: "2" }), copy({ real: "/b", latest: "2" })] })]),
+    jobs: [job("running", "/a"), job("done", "/b")],
+  };
+  assert.equal(updating(env, "codex", "/a"), true);
+  assert.equal(updating(env, "codex", "/b"), false, "跑完的不算");
+  assert.equal(updating(env, "codex"), true);
+  assert.equal(updating(env, "node"), false);
+  assert.equal(updating(env), true);
+  assert.equal(updating({ ...env, jobs: [job("queued", "/a", "install")] }), false, "装新的不算更新");
+  assert.equal(updating({ ...env, jobs: [job("queued", "/b")] }, "codex", "/b"), true, "排着的也算");
+  assert.deepEqual(updates(env), [{ tool: "codex", action: "update", copy: "/b" }]);
 });

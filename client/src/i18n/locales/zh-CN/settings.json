@@ -390,6 +390,26 @@
         "name": "media-control",
         "why": "读系统的正在播放（歌词、正在播放组件）"
       }
-    }
+    },
+    "notice": {
+      "running": {
+        "install": "正在安装 {{name}}…",
+        "update": "正在更新 {{name}}…"
+      },
+      "done": {
+        "install": "{{name}} 装好了",
+        "update": "{{name}} 已更新到最新版"
+      },
+      "failed": {
+        "install": "{{name}} 没装上",
+        "update": "{{name}} 更新失败"
+      },
+      "cancelled": {
+        "install": "已取消安装 {{name}}",
+        "update": "已取消更新 {{name}}"
+      },
+      "dependency": "它要用的另一项没装好，所以没有开始"
+    },
+    "updating": "正在更新…"
   }
 }

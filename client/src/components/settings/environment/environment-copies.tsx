@@ -1,4 +1,4 @@
-import { ArrowUpCircle, Check, Copy, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, Copy, LoaderCircle, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,7 +7,7 @@ import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
 import { envStore } from "./env-store.ts";
-import { sourceLabel, tilde } from "./env-view.ts";
+import { sourceLabel, tilde, updating } from "./env-view.ts";
 import { ToolIconBtn } from "./environment-tool-parts.tsx";
 
 /**
@@ -73,7 +73,7 @@ function RadioDot({ on }: { on: boolean }) {
 /** 多份时的一行版本选择 */
 function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy; home: string | undefined }) {
   const { t } = useT();
-  const { choose, remove } = useEnvironment();
+  const { env, choose, remove } = useEnvironment();
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const using = copy.real === tool.active;
@@ -131,7 +131,15 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
           <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{copy.version ?? "?"}</span>
         )}
         <CopyPathBtn path={copy.path} />
-        {copy.latest && copy.updatable ? (
+        {updating(env, tool.id, copy.real) ? (
+          <ToolIconBtn
+            tone="primary"
+            disabled
+            icon={<LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+            label={t("settings:env.updating")}
+            onClick={() => {}}
+          />
+        ) : copy.latest && copy.updatable ? (
           <ToolIconBtn
             tone="primary"
             icon={<ArrowUpCircle />}
