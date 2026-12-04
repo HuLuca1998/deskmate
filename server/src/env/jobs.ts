@@ -22,6 +22,8 @@ export interface JobSpec {
   /** 给主人看的那一行 */
   command: string;
   after: string[];
+  /** 更新的是哪一份（真实路径）：界面在那一行上转圈 */
+  copy?: string;
   /** 同一条队里的一个接一个跑 */
   lane?: "brew";
   run(ctx: JobContext): Promise<void>;
@@ -56,12 +58,25 @@ export class JobRunner {
     );
   }
 
-  /** 开一批：上一批做完了的清掉，还在跑的留着 */
+  /**
+   * 开一批：上一批做完了的清掉，还在跑的留着，和新的一起并发跑（主人可以接连点好几个更新）。
+   * 同一项、同一份已经在装或在更新的不再开第二个（同一个目录同时跑两次 npm 会互相弄坏），
+   * 新批里等它的改成等正在跑的那个
+   */
   start(specs: JobSpec[]): void {
     this.jobs = this.jobs.filter(
       (j) => j.view.state === "queued" || j.view.state === "running",
     );
-    for (const spec of specs) {
+    const key = (s: JobSpec) => `${s.tool}:${s.action}:${s.copy ?? ""}`;
+    const running = new Map(this.jobs.map((j) => [key(j.spec), j.spec.id]));
+    const same = new Map<string, string>();
+    for (const raw of specs) {
+      const existing = running.get(key(raw));
+      if (existing) {
+        same.set(raw.id, existing);
+        continue;
+      }
+      const spec = { ...raw, after: raw.after.map((id) => same.get(id) ?? id) };
       this.jobs.push({
         spec,
         abort: new AbortController(),
@@ -70,6 +85,7 @@ export class JobRunner {
           tool: spec.tool,
           action: spec.action,
           command: spec.command,
+          ...(spec.copy ? { copy: spec.copy } : {}),
           state: "queued",
           log: "",
           after: spec.after,
@@ -135,6 +151,11 @@ export class JobRunner {
   }
 
   private settle(job: Job, state: JobView["state"], error?: string): void {
+    // 记进 main.log：装、更新出了事能事后查（失败时带上原因）
+    console.log(
+      `env job ${job.view.tool} ${job.view.action} ${state}`,
+      error ? error.slice(0, 500) : "",
+    );
     job.view = {
       ...job.view,
       state,

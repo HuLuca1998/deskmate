@@ -35,9 +35,15 @@ test("调度：没依赖的一起跑，依赖的等前一项好了再跑", async
   );
   const a = gate("a", order);
   const b = gate("b", order);
-  const c = gate("c", order, { after: ["a"] });
+  const c = gate("c", order, { after: ["a"], copy: "/x/bin/codex" });
   r.start([a.spec, b.spec, c.spec]);
   await tick();
+  assert.equal(
+    r.views().find((j) => j.id === "c")?.copy,
+    "/x/bin/codex",
+    "更新哪一份带到任务上",
+  );
+  assert.equal("copy" in (r.views().find((j) => j.id === "a") ?? {}), false);
   assert.deepEqual(order, ["a", "b"]);
   assert.equal(stateOf(r, "c"), "queued");
   a.finish();
@@ -98,4 +104,42 @@ test("取消：排着的直接取消，跑着的停下记成已取消", async ()
   assert.equal(stateOf(r, "a"), "cancelled");
   assert.equal(r.cancel("a"), false, "做完了的不能再取消");
   assert.deepEqual(order, ["a"], "取消了的不会再开始");
+});
+
+test("并发：接连开几批，新的和还在跑的一起跑；同一份已经在更新的不开第二个，等它的改等正在跑的", async () => {
+  const order: string[] = [];
+  const r = new JobRunner(
+    () => {},
+    () => {},
+  );
+  const a = gate("a", order, {
+    tool: "codexAcp",
+    action: "update",
+    copy: "/p/acp",
+  });
+  r.start([a.spec]);
+  await tick();
+  const b = gate("b", order, {
+    tool: "codex",
+    action: "update",
+    copy: "/p/codex",
+  });
+  const again = gate("a2", order, {
+    tool: "codexAcp",
+    action: "update",
+    copy: "/p/acp",
+  });
+  const c = gate("c", order, { after: ["a2"] });
+  r.start([b.spec, again.spec, c.spec]);
+  await tick();
+  assert.deepEqual(order, ["a", "b"], "第二批的 b 不等第一批的 a");
+  assert.equal(stateOf(r, "a2"), undefined, "同一份不开第二个");
+  assert.deepEqual(r.views().find((j) => j.id === "c")?.after, ["a"]);
+  assert.equal(stateOf(r, "c"), "queued");
+  a.finish();
+  await tick();
+  assert.equal(stateOf(r, "c"), "running", "正在跑的那个好了，等它的接着跑");
+  b.finish();
+  c.finish();
+  await tick();
 });

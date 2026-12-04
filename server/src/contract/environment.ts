@@ -125,6 +125,8 @@ const job = obj({
   log: str(8000),
   /** 等哪几项先好 */
   after: (raw: unknown) => arr(id, 20)(raw) ?? [],
+  /** 更新的是哪一份（真实路径）；装新的没有 */
+  copy: opt(str()),
   error: opt(str(2000)),
 });
 export type JobView = Out<typeof job>;

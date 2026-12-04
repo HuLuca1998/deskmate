@@ -112,6 +112,11 @@ test("更新 npm 装的那份：用同一个前缀的 npm，装回那个前缀",
     "用那一份自己前缀的 npm，装回那个前缀，不用别的 node",
   );
   assert.ok(!job?.command.includes(other));
+  assert.equal(
+    job?.copy,
+    copy.real,
+    "任务记着更新的是哪一份，界面在那一行转圈",
+  );
 });
 
 test("更新：指明的那份找不到就跳过，不顺手改别的；同一项只排一次", () => {

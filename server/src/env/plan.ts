@@ -193,6 +193,7 @@ export function planJobs(
         spec = npmJob(req.tool, "update", pkg, copy.prefix, copy);
       else if (copy.source === "deskmate" && req.tool === "node")
         spec = privateNode("update");
+      if (spec) spec = { ...spec, copy: copy.real };
     }
     if (spec) specs.push(spec);
   }
