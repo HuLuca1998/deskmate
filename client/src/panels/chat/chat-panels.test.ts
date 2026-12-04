@@ -88,6 +88,11 @@ test("工具组摘要：种类、正在跑的、失败数、改动", () => {
   assert.equal(toolsSummary([tool({ toolKind: "read" }), tool({ toolKind: "search" })]).label, "reads");
   const two = toolsSummary([tool({ status: "pending", title: "a" }), tool({ status: "in_progress", title: "b" })]);
   assert.equal(two.current?.title, "b", "正在跑的取最后一条");
+  const ended = toolsSummary([
+    tool({ status: "pending", title: "a" }),
+    tool({ status: "in_progress", title: "b", end: 9 }),
+  ]);
+  assert.equal(ended.current?.title, "a", "那一轮结束了还没结果的不算正在跑");
   const edit = toolsSummary([
     tool({ toolKind: "edit", diffs: [{ path: "a", old: "x", new: "y\nz" }] }),
     tool({ toolKind: "edit", status: "failed", diffs: [{ path: "a", old: null, new: "q" }] }),

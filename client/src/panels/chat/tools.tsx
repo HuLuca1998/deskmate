@@ -7,6 +7,7 @@ import {
   FileText,
   Globe,
   LoaderCircle,
+  Minus,
   Pencil,
   Search,
   SlidersHorizontal,
@@ -18,7 +19,7 @@ import {
 import { memo, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
-import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
@@ -49,6 +50,8 @@ const failed = (t: ToolItem) => t.status === "failed" || (t.exit !== undefined &
 function Status({ tool }: { tool: ToolItem }) {
   if (failed(tool)) return <X className="size-3.5 shrink-0 text-destructive" aria-hidden />;
   if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
+  // 那一轮结束了也没等到结果：不算成功也不算失败
+  if (toolSettled(tool)) return <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
   return (
     <LoaderCircle
       className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
@@ -145,7 +148,7 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
   const [open, setOpen] = useState(false);
   const Icon = ICONS[tool.toolKind];
   const command = tool.toolKind === "execute";
-  const time = useDuration(tool.start, tool.end, tool.status !== "completed" && tool.status !== "failed");
+  const time = useDuration(tool.start, tool.end, !toolSettled(tool));
   const stat = tool.diffs.reduce(
     (s, d) => {
       const x = diffStat(d.old, d.new);

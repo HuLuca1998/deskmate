@@ -98,6 +98,10 @@ function applyTool(item: ToolItem, p: ToolPatch, t: number): ToolItem {
   return next;
 }
 
+/** 工具有结果了，或者它那一轮已经结束（没等到结果）：不再算「正在跑」 */
+export const toolSettled = (t: ToolItem): boolean =>
+  t.status === "completed" || t.status === "failed" || t.end !== undefined;
+
 const newTool = (id: string, t: number): ToolItem => ({
   id,
   title: "",
@@ -220,6 +224,18 @@ export function foldChat(
         plan = undefined;
         break;
       case "turnEnd":
+        // 这一轮里没报结果就结束的工具（agent 没发收尾、被停掉）记下结束时刻：界面不再转圈计时
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          if (it?.kind === "user") break;
+          if (it?.kind === "tools" && !it.tools.every(toolSettled))
+            items[i] = {
+              ...it,
+              tools: it.tools.map((x) =>
+                toolSettled(x) ? x : { ...x, end: e.t },
+              ),
+            };
+        }
         if (e.stop !== "end_turn")
           items.push({ kind: "stop", key, stop: e.stop });
         running = false;
