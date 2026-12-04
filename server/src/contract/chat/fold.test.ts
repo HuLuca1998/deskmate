@@ -57,6 +57,11 @@ test("连着的思考、正文拼成一段；思考被别的事打断记下结�
   ]);
   assert.equal(f.running, false);
   assert.equal(f.count, run.length);
+  // 条目的名字是开它的那个事件的序号，后来接上的不改名（界面按名字认行）
+  assert.deepEqual(
+    f.items.map((i) => i.key),
+    ["e1", "e3", "e5", "e6", "e11"],
+  );
 });
 
 test("连着的工具调用从一开始就在同一条里，更新按 id 并进去、位置不变", () => {

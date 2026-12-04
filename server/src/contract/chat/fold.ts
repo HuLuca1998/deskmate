@@ -126,7 +126,8 @@ export function foldChat(
   };
 
   for (const e of events) {
-    const key = `e${++seq}`;
+    // 条目的名字（事件序号）只在新开一条时才拼：流式正文绝大多数是接在上一条后面
+    const no = ++seq;
     const n = items.length;
     let last = items[n - 1];
     // 别的事来了：还开着的思考就此结束
@@ -139,15 +140,19 @@ export function foldChat(
     }
     switch (e.type) {
       case "user":
-        items.push({ kind: "user", key, text: e.text, t: e.t });
+        items.push({ kind: "user", key: `e${no}`, text: e.text, t: e.t });
         break;
       case "text":
         if (last?.kind === "text")
-          items[n - 1] = { ...last, blocks: appendBlocks(last.blocks, e.text) };
+          items[n - 1] = {
+            kind: "text",
+            key: last.key,
+            blocks: appendBlocks(last.blocks, e.text),
+          };
         else
           items.push({
             kind: "text",
-            key,
+            key: `e${no}`,
             blocks: appendBlocks(newBlocks(), e.text),
           });
         break;
@@ -157,7 +162,13 @@ export function foldChat(
             ...last,
             text: keepTail(last.text + e.text, LIMITS.text),
           };
-        else items.push({ kind: "thought", key, text: e.text, start: e.t });
+        else
+          items.push({
+            kind: "thought",
+            key: `e${no}`,
+            text: e.text,
+            start: e.t,
+          });
         break;
       case "tool": {
         const i = at(`tool:${e.tool.id}`);
@@ -179,7 +190,7 @@ export function foldChat(
             items[n - 1] = { ...last, tools: [...last.tools, tool] };
             index.set(`tool:${e.tool.id}`, n - 1);
           } else {
-            items.push({ kind: "tools", key, tools: [tool] });
+            items.push({ kind: "tools", key: `e${no}`, tools: [tool] });
             index.set(`tool:${e.tool.id}`, n);
           }
         }
@@ -191,7 +202,7 @@ export function foldChat(
           items[plan] = { ...old, entries: e.entries };
         else {
           plan = n;
-          items.push({ kind: "plan", key, entries: e.entries });
+          items.push({ kind: "plan", key: `e${no}`, entries: e.entries });
         }
         break;
       }
@@ -199,7 +210,7 @@ export function foldChat(
         index.set(`ask:${e.id}`, n);
         items.push({
           kind: "ask",
-          key,
+          key: `e${no}`,
           id: e.id,
           ask: e.ask,
           state: "pending",
@@ -221,15 +232,20 @@ export function foldChat(
         break;
       case "turnEnd":
         if (e.stop !== "end_turn")
-          items.push({ kind: "stop", key, stop: e.stop });
+          items.push({ kind: "stop", key: `e${no}`, stop: e.stop });
         running = false;
         turnStart = undefined;
         break;
       case "error":
         items.push(
           e.detail === undefined
-            ? { kind: "error", key, errorKey: e.key }
-            : { kind: "error", key, errorKey: e.key, detail: e.detail },
+            ? { kind: "error", key: `e${no}`, errorKey: e.key }
+            : {
+                kind: "error",
+                key: `e${no}`,
+                errorKey: e.key,
+                detail: e.detail,
+              },
         );
         break;
     }
@@ -252,6 +268,6 @@ export function applyPush(
   events: readonly ChatEvent[],
 ): Folded | undefined {
   if (from > prev.count) return undefined;
-  const fresh = events.slice(prev.count - from);
+  const fresh = from === prev.count ? events : events.slice(prev.count - from);
   return fresh.length === 0 ? prev : foldChat(fresh, prev);
 }
