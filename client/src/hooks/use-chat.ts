@@ -33,6 +33,8 @@ export function useChat(id: string): { meta: SessionMeta | undefined; folded: Fo
     queryKey: qk.session(id),
     queryFn: async () => foldChat((await api.getSession(id)).events, EMPTY_FOLD),
     staleTime: forever,
+    // 叠的结果没变的条目本来就原样复用；默认的深比较每推一批都把几百条连正文走一遍（100 轮时 12 µs → 2.5 µs）
+    structuralSharing: false,
   });
   return { meta, folded };
 }

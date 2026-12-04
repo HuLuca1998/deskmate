@@ -79,6 +79,9 @@ test("一个字一个字接上去：每一步的块都和整段切的一样；�
   feed("段\n \n  x\n\t\ny");
   feed("老式\r\r换行\rz\r");
   assert.equal(b.count, 4, "前面四块定下来了");
+  // 停在半截、又不换行：只接字，还是半截（下一段接着走快路）
+  const half = appendBlocks(appendBlocks(newBlocks(), "ab"), "cd");
+  assert.deepEqual([half.tail, half.inLine, half.count], ["abcd", true, 0]);
   assert.equal(b.tail.startsWith("~~~\n```"), true, "只有最后一块在长");
   // 一次接一大段也一样
   assert.deepEqual(

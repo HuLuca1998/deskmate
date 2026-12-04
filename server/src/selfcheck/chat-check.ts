@@ -6,6 +6,7 @@ import type { BrowserWindow } from "electron";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { HELLO_BEFORE } from "./chat-agent.ts";
 import { runChatArchiveCheck } from "./chat-archive-check.ts";
+import { runChatLiveCheck } from "./chat-live-check.ts";
 import { runChatLongCheck } from "./chat-long-check.ts";
 import { runChatMenuCheck } from "./chat-menu-check.ts";
 import { runRealChat } from "./chat-real.ts";
@@ -15,7 +16,7 @@ import { runFocusCheck } from "./focus-check.ts";
  * 自查 --only=chat：对话面板（adr-017）。自查态下 agent 是进程内的假 agent（selfcheck/chat-agent.ts），
  * 演一段固定的戏。经本机接口加一个临时项目（git 仓库、带 AGENTS.md），开三个对话：
  * 「demo」跑完一整轮（思考、任务清单、命令组、改文件、正文），「ask」停在提问表单，「perm」停在权限卡；
- * 再用侧栏的对话行把它们开成面板，深浅主题各截一张，量命令组展开收起的帧；再过一遍侧栏的项目菜单（chat-menu-check.ts），最后攒一个几百轮的长对话量滚动、缩到最小窗口截图（chat-long-check.ts）。
+ * 再用侧栏的对话行把它们开成面板，深浅主题各截一张，量命令组展开收起的帧；再过一遍侧栏的项目菜单（chat-menu-check.ts）、归档（chat-archive-check.ts），面板开着时流正文、冒出权限卡量布局（chat-live-check.ts），最后攒一个几百轮的长对话量滚动、缩到最小窗口截图（chat-long-check.ts）。
  */
 
 type Shot = (name: string, from?: BrowserWindow) => Promise<void>;
@@ -222,6 +223,17 @@ export async function runChatCheck(
     win,
     services.settings,
     demo,
+    (id) => open(win, id),
+    shot,
+    wait,
+  );
+  services.settings.patch({
+    appearance: { palette: "graphite", mode: "dark" },
+  });
+  await runChatLiveCheck(
+    win,
+    projectId,
+    (m, r, b) => call(win, m, r, b),
     (id) => open(win, id),
     shot,
     wait,

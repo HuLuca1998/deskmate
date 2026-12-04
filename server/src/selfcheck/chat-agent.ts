@@ -193,6 +193,37 @@ export const fakeChatLaunch: Launch = () => {
         });
         return { stopReason: "end_turn" };
       }
+      // 「live」：面板开着时流一段正文（几个字一推），跑一条命令，紧接着要权限：量卡片冒出来那一刻的布局
+      if (text === "live") {
+        for (let i = 0; i < REPLY.length; i += 6) {
+          await update({
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: REPLY.slice(i, i + 6) },
+          });
+          await wait(16);
+        }
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: "live-1",
+          title: "rm -rf dist/",
+          kind: "execute",
+          status: "pending",
+          rawInput: { command: "rm -rf dist/" },
+        });
+        await ctx.client.request(m.client.session.requestPermission, {
+          sessionId,
+          toolCall: {
+            toolCallId: "live-1",
+            title: "rm -rf dist/",
+            kind: "execute",
+          },
+          options: [
+            { optionId: "allow", name: "Allow once", kind: "allow_once" },
+            { optionId: "deny", name: "Deny", kind: "reject_once" },
+          ],
+        });
+        return { stopReason: "end_turn" };
+      }
       // 「long N」：长对话用，一条命令加一段带代码、列表的正文，不停顿（攒几百轮量滚动）
       if (text.startsWith("long")) {
         const id = `long-${text}`;

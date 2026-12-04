@@ -3,7 +3,7 @@ import { createElement, memo, type ReactNode, useEffect, useRef, useState } from
 import { Button } from "@/components/ui/button";
 import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { type Block, type Inline, parseBlock } from "./markdown.ts";
+import { type Block, type Inline, parseBlock, parseTail } from "./markdown.ts";
 
 /** 图标按钮：复制一段文字，成功了勾一下 */
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -165,9 +165,9 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   );
 }
 
-/** 一块：源文字没变就不重解析、不重画（流式输出时只有最后一块在变） */
-const Chunk = memo(function Chunk({ src }: { src: string }) {
-  return parseBlock(src).map(block);
+/** 一块：源文字没变就不重解析、不重画（流式输出时只有最后一块在变，live 的那块） */
+const Chunk = memo(function Chunk({ src, live = false }: { src: string; live?: boolean }) {
+  return (live ? parseTail(src) : parseBlock(src)).map(block);
 });
 
 const PAGE = 32;
@@ -189,7 +189,7 @@ export const MarkdownView = memo(function MarkdownView({ blocks }: { blocks: Blo
   return (
     <div className="min-w-0 text-[13.5px] leading-[1.7] select-text [&>*:first-child]:mt-0">
       {pages}
-      <Chunk src={blocks.tail} />
+      <Chunk src={blocks.tail} live />
     </div>
   );
 });

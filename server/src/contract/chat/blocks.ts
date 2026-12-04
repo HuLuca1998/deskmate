@@ -76,7 +76,7 @@ export const newBlocks = (): Blocks => ({
 export function appendBlocks(b: Blocks, piece: string): Blocks {
   // 停在有字的半截上、这一段又不换行：只是这一行变长，分不出新块，不用重切（流式时绝大多数是这样）
   if (b.inLine && !piece.includes("\n") && !piece.includes("\r"))
-    return { ...b, tail: b.tail + piece };
+    return { done: b.done, count: b.count, tail: b.tail + piece, inLine: true };
   // 从旧版本接着叠（共用表里已经有别的版本加的块）：复制一份自己的
   const done = b.count === b.done.length ? b.done : b.done.slice(0, b.count);
   const s = splitBlocks(b.tail + piece);

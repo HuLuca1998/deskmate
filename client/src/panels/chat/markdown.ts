@@ -27,28 +27,36 @@ export type Block =
 
 const EXTERNAL = /^https?:\/\/[^\s<>"']+$/i;
 const WORD = /[A-Za-z0-9]/;
-const SPECIAL = /[\n\\`[*_~]/g;
+/** 从 i 起第一个可能是行内标记开头的字（换行 \ ` [ * _ ~）；按字符码比，不用正则：exec 每次都要分配一个结果 */
+function nextSpecial(input: string, i: number): number {
+  for (; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    if (c === 10 || c === 92 || c === 96 || c === 91 || c === 42 || c === 95 || c === 126) return i;
+  }
+  return i;
+}
 const PAIRS = [
   ["**", "strong"],
   ["__", "strong"],
   ["~~", "strike"],
 ] as const;
 
+/** 先把攒着的普通字收成一段，再放 node；回空串当新的 buf（不用闭包：每次解析都要新建一个） */
+function put(out: Inline[], buf: string, node: Inline): string {
+  if (buf) out.push({ kind: "text", text: buf });
+  out.push(node);
+  return "";
+}
+
 /** 行内：没闭合的标记按原文留着（流式输出常见），不用回溯的正则 */
 export function parseInlines(input: string, depth = 0): Inline[] {
   if (depth > 4) return input ? [{ kind: "text", text: input }] : [];
   const out: Inline[] = [];
   let buf = "";
-  const push = (node: Inline) => {
-    if (buf) out.push({ kind: "text", text: buf });
-    buf = "";
-    out.push(node);
-  };
   let i = 0;
   scan: while (i < input.length) {
     // 普通字一段段地收，只在可能是标记的字上停（逐字判断是流式时解析最大的开销）
-    SPECIAL.lastIndex = i;
-    const next = SPECIAL.exec(input)?.index ?? input.length;
+    const next = nextSpecial(input, i);
     if (next > i) {
       buf += input.slice(i, next);
       i = next;
@@ -56,7 +64,7 @@ export function parseInlines(input: string, depth = 0): Inline[] {
     }
     const ch = input[i] ?? "";
     if (ch === "\n") {
-      push({ kind: "break" });
+      buf = put(out, buf, { kind: "break" });
       i++;
       continue;
     }
@@ -71,7 +79,10 @@ export function parseInlines(input: string, depth = 0): Inline[] {
       const end = input.indexOf("`".repeat(n), i + n);
       if (end !== -1) {
         const inner = input.slice(i + n, end);
-        push({ kind: "code", text: /^ .*\S.* $/.test(inner) ? inner.slice(1, -1) : inner });
+        buf = put(out, buf, {
+          kind: "code",
+          text: inner.startsWith(" ") && /^ .*\S.* $/.test(inner) ? inner.slice(1, -1) : inner,
+        });
         i = end + n;
         continue;
       }
@@ -83,7 +94,7 @@ export function parseInlines(input: string, depth = 0): Inline[] {
       if (paren !== -1 && close > i + 1 && href && !/\s/.test(href)) {
         const external = EXTERNAL.test(href);
         if (external || !/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("file:")) {
-          push({ kind: "link", text: input.slice(i + 1, close), href, external });
+          buf = put(out, buf, { kind: "link", text: input.slice(i + 1, close), href, external });
           i = paren + 1;
           continue;
         }
@@ -93,7 +104,7 @@ export function parseInlines(input: string, depth = 0): Inline[] {
       if (!input.startsWith(mark, i)) continue;
       const end = input.indexOf(mark, i + 2);
       if (end > i + 2) {
-        push({ kind, children: parseInlines(input.slice(i + 2, end), depth + 1) });
+        buf = put(out, buf, { kind, children: parseInlines(input.slice(i + 2, end), depth + 1) });
         i = end + 2;
         continue scan;
       }
@@ -107,7 +118,7 @@ export function parseInlines(input: string, depth = 0): Inline[] {
         input[end - 1] !== " " &&
         (ch === "*" || !WORD.test(input[end + 1] ?? ""))
       ) {
-        push({ kind: "em", children: parseInlines(input.slice(i + 1, end), depth + 1) });
+        buf = put(out, buf, { kind: "em", children: parseInlines(input.slice(i + 1, end), depth + 1) });
         i = end + 1;
         continue;
       }
@@ -119,13 +130,13 @@ export function parseInlines(input: string, depth = 0): Inline[] {
   return out;
 }
 
-const cells = (line: string) =>
-  line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((c) => c.trim());
+/** 表格一行拆成格：去掉两头的竖线再按竖线切 */
+function cells(line: string): string[] {
+  let t = line.trim();
+  if (t.startsWith("|")) t = t.slice(1);
+  if (t.endsWith("|")) t = t.slice(0, -1);
+  return t.split("|").map((c) => c.trim());
+}
 
 function aligns(line: string | undefined): TableAlign[] | undefined {
   if (!line?.includes("|")) return undefined;
@@ -143,13 +154,24 @@ const UL = /^ {0,3}[-*+]\s+(.*)$/;
 const OL = /^ {0,3}(\d+)\.\s+(.*)$/;
 const QUOTE = /^ {0,3}>\s?(.*)$/;
 
+const STARTS = [FENCE, HEADING, HR, UL, OL, QUOTE];
+/** 上面几种块的行首只可能是这些字 */
+const MAYBE = /^ {0,3}[`~#*_+>\d-]/;
 const startsBlock = (lines: readonly string[], i: number) => {
   const l = lines[i] ?? "";
-  return [FENCE, HEADING, HR, UL, OL, QUOTE].some((re) => re.test(l)) || (l.includes("|") && !!aligns(lines[i + 1]));
+  return (MAYBE.test(l) && STARTS.some((re) => re.test(l))) || (l.includes("|") && !!aligns(lines[i + 1]));
 };
 
+/** 围栏的结束行：至少和开头一样长、全是同一个字（``` 或 ~~~） */
+function closes(line: string, mark: string): boolean {
+  const tr = line.trim();
+  if (tr.length < mark.length) return false;
+  for (let k = 0; k < tr.length; k++) if (tr[k] !== mark[0]) return false;
+  return true;
+}
+
 export function parseMarkdown(source: string): Block[] {
-  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const lines = (source.includes("\r") ? source.replace(/\r\n?/g, "\n") : source).split("\n");
   const blocks: Block[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -158,22 +180,27 @@ export function parseMarkdown(source: string): Block[] {
       i++;
       continue;
     }
-    const fence = FENCE.exec(line);
+    // 行首不可能开块的（绝大多数正文行）就不用把下面几条正则挨个试一遍
+    const maybe = MAYBE.test(line);
+    const fence = maybe ? FENCE.exec(line) : null;
     if (fence) {
       const mark = fence[1] ?? "```";
       const body: string[] = [];
+      let open = true;
       for (i++; i < lines.length; i++) {
-        const tr = (lines[i] ?? "").trim();
-        if (tr.length >= mark.length && [...tr].every((c) => c === mark[0])) {
+        if (closes(lines[i] ?? "", mark)) {
           i++;
+          open = false;
           break;
         }
         body.push(lines[i] ?? "");
       }
+      // 流式时还没闭合：末尾的换行只是这一行写完了，不多画一行空的（不然每换一行代码块都先长一下再缩回去）
+      if (open && body.at(-1) === "") body.pop();
       blocks.push({ kind: "code", lang: (fence[2] ?? "").trim().split(/\s+/)[0] ?? "", code: body.join("\n") });
       continue;
     }
-    const heading = HEADING.exec(line);
+    const heading = maybe ? HEADING.exec(line) : null;
     if (heading) {
       const level = Math.min((heading[1] ?? "#").length, 4) as 1 | 2 | 3 | 4;
       blocks.push({
@@ -184,7 +211,7 @@ export function parseMarkdown(source: string): Block[] {
       i++;
       continue;
     }
-    if (HR.test(line)) {
+    if (maybe && HR.test(line)) {
       blocks.push({ kind: "hr" });
       i++;
       continue;
@@ -197,14 +224,14 @@ export function parseMarkdown(source: string): Block[] {
       blocks.push({ kind: "table", headers: cells(line).map((c) => parseInlines(c)), aligns: al, rows });
       continue;
     }
-    if (QUOTE.test(line)) {
+    if (maybe && QUOTE.test(line)) {
       const quoted: string[] = [];
       for (let m = QUOTE.exec(line); m; m = QUOTE.exec(lines[++i] ?? "")) quoted.push(m[1] ?? "");
       blocks.push({ kind: "quote", blocks: parseMarkdown(quoted.join("\n")) });
       continue;
     }
-    const ordered = OL.exec(line);
-    if (ordered || UL.test(line)) {
+    const ordered = maybe ? OL.exec(line) : null;
+    if (ordered || (maybe && UL.test(line))) {
       const re = ordered ? OL : UL;
       const items: Inline[][] = [];
       for (let m = re.exec(line); m; m = re.exec(lines[i] ?? "")) {
@@ -230,18 +257,35 @@ export function parseMarkdown(source: string): Block[] {
   return blocks;
 }
 
+/** 还在长的最后一块最近一次的结果（几个对话同时在流也只是少命中几次，结果不会错） */
+let last: { src: string; out: Block[] } | undefined;
+
+/**
+ * 还在长的最后一块：每来一小段都不一样，直接解析（拿它当缓存的键只会白算一遍哈希、白占一格）。
+ * 记住最后一次的结果，这块定下来时多半用得上。
+ * 试过「最后一行只接了普通字就把上次结果接长」的快路：agent 正文的标记很密，多数时候断不定，
+ * 判断的开销比省下的还多（100 轮压测 0.86 → 0.99 µs），所以不做。
+ */
+export function parseTail(src: string): Block[] {
+  if (last?.src === src) return last.out;
+  const out = parseMarkdown(src);
+  last = { src, out };
+  return out;
+}
+
 const recent = new Map<string, Block[]>();
 
 /**
- * 解析一块，记住最近 64 块的结果：流式时还在长的那块定下来时，内容和上一次的 tail 一样，不用再解析。
- * 末尾的空白不算（tail 常带着后面的空行，只多了空行就不用重解析）。
+ * 定下来的一块：和上一次的 tail 只差末尾的空白（流式时块就是这么定下来的）就直接用那次的结果；
+ * 否则查最近 64 块（重开面板、往上翻时同一块再画一次）。
  */
 export function parseBlock(src: string): Block[] {
-  const key = src.trimEnd();
-  const hit = recent.get(key);
+  const t = last;
+  if (t?.src.startsWith(src) && t.src.slice(src.length).trim() === "") return t.out;
+  const hit = recent.get(src);
   if (hit) return hit;
-  const out = parseMarkdown(key);
-  recent.set(key, out);
+  const out = parseMarkdown(src);
+  recent.set(src, out);
   if (recent.size > 64) recent.delete(recent.keys().next().value ?? "");
   return out;
 }
