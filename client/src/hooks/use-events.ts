@@ -4,6 +4,7 @@ import { readEvent, type ServerEvent } from "../../../server/src/contract/api/ev
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
 import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
+import { readCodex } from "../../../server/src/contract/codex.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readEnvironment } from "../../../server/src/contract/environment.ts";
@@ -171,6 +172,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
             envUsing.current = using;
             void queryClient.invalidateQueries({ queryKey: qk.agents });
           }
+          break;
+        }
+        case "codex.changed": {
+          const view = readCodex(event.payload);
+          if (view) queryClient.setQueryData(qk.codex, view);
           break;
         }
         case "storage.changed": {

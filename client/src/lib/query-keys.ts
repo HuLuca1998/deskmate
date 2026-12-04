@@ -15,6 +15,7 @@ export const qk = {
   environment: (id: string) => ["sessions", "env", id] as const,
   /** 「环境」：本机依赖和安装任务（adr-018） */
   envTools: ["environment"] as const,
+  codex: ["codex"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,
