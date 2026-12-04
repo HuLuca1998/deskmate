@@ -109,6 +109,24 @@ const newTool = (id: string, t: number): ToolItem => ({
   start: t,
 });
 
+/**
+ * 一轮结束了，这一轮里 agent 没报完的工具调用（停掉、出错时常见）也就不在跑了：记下结束时间，界面不再转圈。
+ * 从末尾往前找到这一轮主人说的那句为止。
+ */
+function closeTools(items: ChatItem[], t: number): void {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (!item || item.kind === "user") return;
+    if (item.kind === "tools" && item.tools.some((x) => x.end === undefined))
+      items[i] = {
+        ...item,
+        tools: item.tools.map((x) =>
+          x.end === undefined ? { ...x, end: t } : x,
+        ),
+      };
+  }
+}
+
 /** events 是 prev 之后新来的那些；prev 不给就从头叠 */
 export function foldChat(
   events: readonly ChatEvent[],
@@ -231,6 +249,7 @@ export function foldChat(
         plan = undefined;
         break;
       case "turnEnd":
+        closeTools(items, e.t);
         if (e.stop !== "end_turn")
           items.push({ kind: "stop", key: `e${no}`, stop: e.stop });
         running = false;

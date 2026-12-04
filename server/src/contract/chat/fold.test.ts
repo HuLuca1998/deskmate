@@ -74,7 +74,8 @@ test("连着的工具调用从一开始就在同一条里，更新按 id 并进�
   );
   assert.deepEqual(
     [c2?.title, c2?.status, c2?.end],
-    ["cat a.txt", "in_progress", undefined],
+    ["cat a.txt", "in_progress", 2000],
+    "agent 没报完，这一轮结束时记下结束时间",
   );
   // 只到 c2 出现时：两条已经在一组里；之后 c1 跑完不会让它们挪位置
   const mid = foldChat(run.slice(0, 8));
@@ -174,7 +175,8 @@ test("接着叠和一次叠完结果一样；没变的条目原样复用", () =>
   for (const e of run) f = foldChat([e], f);
   assert.deepEqual(f.items, whole.items);
   const before = foldChat(run.slice(0, 11));
-  const after = foldChat(run.slice(11), before);
+  // 只接一段正文（一轮结束会收尾没报完的工具，那条会换新）
+  const after = foldChat(run.slice(11, 12), before);
   assert.equal(after.items[0], before.items[0]);
   assert.equal(after.items[3], before.items[3]);
   assert.notEqual(after.items[4], before.items[4]);
@@ -215,4 +217,43 @@ test("长输出、长正文只留尾巴", () => {
   const out = tools(f.items[0])[0]?.output ?? "";
   assert.equal(out.length, 64_000);
   assert.ok(out.startsWith("…"));
+});
+
+test("一轮结束时 agent 没报完的工具调用记下结束时间（不再算在跑）；上一轮的不动", () => {
+  const f = foldChat([
+    { t: 0, type: "user", text: "a" },
+    { t: 0, type: "turnStart" },
+    tool(10, "x", { title: "old", status: "in_progress" }),
+    { t: 20, type: "turnEnd", stop: "end_turn" },
+    { t: 30, type: "user", text: "b" },
+    { t: 30, type: "turnStart" },
+    tool(40, "y", { title: "ls", status: "completed" }),
+    tool(50, "z", { title: "rm", status: "pending" }),
+    { t: 60, type: "text", text: "说到一半" },
+    { t: 70, type: "turnEnd", stop: "cancelled" },
+  ]);
+  const [, first, , second] = f.items;
+  assert.deepEqual(
+    tools(first).map((x) => x.end),
+    [20],
+    "上一轮自己那次结束时收的",
+  );
+  assert.deepEqual(
+    tools(second).map((x) => [x.title, x.status, x.end]),
+    [
+      ["ls", "completed", 40],
+      ["rm", "pending", 70],
+    ],
+  );
+  // 只收这一轮的：上一轮没收到结束（agent 掉线之类）留下的不归这次管
+  const orphan = foldChat([
+    tool(0, "o", { status: "pending" }),
+    { t: 5, type: "user", text: "c" },
+    { t: 5, type: "turnStart" },
+    { t: 9, type: "turnEnd", stop: "end_turn" },
+  ]);
+  assert.equal(tools(orphan.items[0])[0]?.end, undefined);
+  // 都收过了的不换新对象
+  const again = foldChat([{ t: 80, type: "turnEnd", stop: "end_turn" }], f);
+  assert.equal(again.items[3], f.items[3]);
 });
