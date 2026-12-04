@@ -172,6 +172,22 @@ export async function runChatCheck(
     await wait(1200);
     await shot(`chat-${name}-${mode}`);
   }
+  // 换成英文再看一遍：权限按钮、配置胶囊、环境信息里 agent 给的字都按主人的语言来
+  const language = services.settings.get().language;
+  services.settings.patch({ language: "en-US" });
+  await wait(900);
+  await shot("chat-perm-dark-en");
+  console.log(`CHAT opened demo: ${await open(win, demo)}`);
+  await wait(900);
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})("button[aria-pressed]")?.click()`,
+  );
+  await wait(900);
+  await shot("chat-env-dark-en");
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})("button[aria-pressed]")?.click()`,
+  );
+  services.settings.patch({ language });
   await runChatMenuCheck(win, services.settings, demo, shot, wait);
   await runChatLongCheck(
     win,
