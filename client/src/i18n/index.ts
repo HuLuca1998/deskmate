@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
+import enChat from "./locales/en-US/chat.json";
 import enCommon from "./locales/en-US/common.json";
 import enMcp from "./locales/en-US/mcp.json";
 import enMessages from "./locales/en-US/messages.json";
@@ -9,6 +10,7 @@ import enShell from "./locales/en-US/shell.json";
 import enTheme from "./locales/en-US/theme.json";
 import enUpdate from "./locales/en-US/update.json";
 import enWidgets from "./locales/en-US/widgets.json";
+import zhChat from "./locales/zh-CN/chat.json";
 import zhCommon from "./locales/zh-CN/common.json";
 import zhMcp from "./locales/zh-CN/mcp.json";
 import zhMessages from "./locales/zh-CN/messages.json";
@@ -27,6 +29,7 @@ import zhWidgets from "./locales/zh-CN/widgets.json";
  */
 export const resources = {
   "zh-CN": {
+    chat: zhChat,
     common: zhCommon,
     mcp: zhMcp,
     messages: zhMessages,
@@ -38,6 +41,7 @@ export const resources = {
     widgets: zhWidgets,
   },
   "en-US": {
+    chat: enChat,
     common: enCommon,
     mcp: enMcp,
     messages: enMessages,

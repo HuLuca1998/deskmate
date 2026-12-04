@@ -21,6 +21,7 @@ import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
+import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
@@ -47,6 +48,8 @@ export function App({ initial, savedDock }: AppProps) {
   const pins = usePins();
   // 开着的插件的菜单项进菜单；插件没了，它的面板收掉、固定在桌面的小窗口放回来
   usePluginPanelSync(pins);
+  // 对话清单同步进动态面板表：标题实时跟进，删掉的对话面板自动收掉
+  useChatPanelSync();
   const rootRef = useRef<HTMLDivElement>(null);
   const controls = useRef<DockControls | undefined>(undefined);
   /** 设置对话框停在哪个分类；undefined 是没开 */

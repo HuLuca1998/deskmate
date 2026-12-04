@@ -1,0 +1,230 @@
+import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
+import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { FormField } from "../../../../server/src/contract/chat/form.ts";
+import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
+import type { Translate } from "../../i18n/use-t.ts";
+
+/** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
+
+const PREFIX = "chat:";
+export const chatPanelId = (sessionId: string) => `${PREFIX}${sessionId}`;
+export const isChatPanelId = (id: string) => id.startsWith(PREFIX) && id.length > PREFIX.length;
+export const sessionIdFromPanel = (id: string) => (isChatPanelId(id) ? id.slice(PREFIX.length) : undefined);
+
+/** 存下来的 dockview 版面里的对话面板：重启后先放行，对话清单到了再收掉已删的 */
+export function savedChatPanels(raw: unknown): string[] {
+  const panels = (raw as { panels?: unknown } | null)?.panels;
+  return typeof panels === "object" && panels !== null && !Array.isArray(panels)
+    ? Object.keys(panels).filter(isChatPanelId)
+    : [];
+}
+
+/** 离底不到这么多就算在底上 */
+export const NEAR_BOTTOM = 48;
+export interface ScrollBox {
+  scrollTop: number;
+  scrollHeight: number;
+  clientHeight: number;
+}
+/**
+ * 滚动后还跟不跟着底：到底了就跟；主人往上翻了才不跟；别的（内容在长、程序拉到底晚到一帧的滚动事件）照旧。
+ * 只看「离底多远」会在卡片展开、流式输出长得快时误判成主人翻走了。
+ */
+export function keepFollowing(following: boolean, lastTop: number, box: ScrollBox): boolean {
+  if (box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM) return true;
+  return box.scrollTop < lastTop ? false : following;
+}
+
+/** 侧栏对话右侧的短时间：刚刚 / 5m / 3h / 2d */
+export function relativeTime(
+  at: number,
+  now: number,
+): { key: "justNow" | "minutes" | "hours" | "days"; count: number } {
+  const min = Math.floor(Math.max(0, now - at) / 60_000);
+  if (min < 1) return { key: "justNow", count: 0 };
+  if (min < 60) return { key: "minutes", count: min };
+  return min < 1440 ? { key: "hours", count: Math.floor(min / 60) } : { key: "days", count: Math.floor(min / 1440) };
+}
+
+/** 用时：不到一秒回 undefined（「思考了 0 秒」没意义），否则给词条当参数 */
+export function duration(ms: number): { minutes: number; seconds: number } | undefined {
+  const total = Math.round(ms / 1000);
+  return total < 1 ? undefined : { minutes: Math.floor(total / 60), seconds: total % 60 };
+}
+
+/** 项目里的文件显示相对路径（agent 常给绝对路径） */
+export function relPath(path: string, root: string | undefined): string {
+  if (!root) return path;
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return path.startsWith(base) ? path.slice(base.length) : path;
+}
+
+/** 标题、命令里出现的项目路径都去掉（「Read file '/Users/…/app/src/a.ts'」→「Read file 'src/a.ts'」） */
+export function stripRoot(text: string, root: string | undefined): string {
+  if (!root) return text;
+  const base = root.endsWith("/") ? root : `${root}/`;
+  return text.replaceAll(base, "");
+}
+
+/** 改动的行数：按行比较，前后相同的不算 */
+export function diffStat(old: string | null, neu: string): { added: number; removed: number } {
+  const a = old ? old.split("\n") : [];
+  const b = neu.split("\n");
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return { added: b.length - head - tail, removed: a.length - head - tail };
+}
+
+const READS = new Set(["read", "search", "fetch"]);
+const done = (t: ToolItem) => t.status === "completed" || t.status === "failed";
+
+/**
+ * 一组工具调用的一行摘要：全是命令 → 命令，全是读、搜 → 查看，别的 → 工具；
+ * 正在跑的那条的标题、失败几条、改了几个文件和增删行数。
+ */
+export function toolsSummary(tools: readonly ToolItem[]) {
+  const label = tools.every((t) => t.toolKind === "execute")
+    ? "commands"
+    : tools.every((t) => READS.has(t.toolKind))
+      ? "reads"
+      : "tools";
+  let added = 0;
+  let removed = 0;
+  const files = new Set<string>();
+  for (const t of tools)
+    for (const d of t.diffs) {
+      const s = diffStat(d.old, d.new);
+      added += s.added;
+      removed += s.removed;
+      files.add(d.path);
+    }
+  return {
+    label,
+    count: tools.length,
+    current: tools.findLast((t) => !done(t)),
+    failed: tools.filter((t) => t.status === "failed" || (t.exit !== undefined && t.exit !== 0)).length,
+    files: files.size,
+    added,
+    removed,
+  } as const;
+}
+
+const ORDER: Record<string, number> = { model: 0, mode: 1, thought_level: 2 };
+/**
+ * 能按词条翻的值：codex 的三档模式（acpp adr-001 实测）和思考深度；
+ * 模型名、别的 agent 不认识的值照 agent 的原文
+ */
+const VALUES = new Set(["read-only", "agent", "agent-full-access", "minimal", "low", "medium", "high", "xhigh"]);
+
+/** agent 的配置项名字和取值怎么显示（codex 只给英文，界面跟着主人选的语言） */
+export interface ConfigWords {
+  name(option: ConfigOption): string;
+  value(option: ConfigOption, value: string): string;
+}
+
+export const configWords = (t: Translate): ConfigWords => ({
+  name: (o) => (o.category !== undefined && Object.hasOwn(ORDER, o.category) ? t(`chat:config.${o.category}`) : o.name),
+  value: (o, v) =>
+    (o.category === "mode" || o.category === "thought_level") && VALUES.has(v)
+      ? t(`chat:config.value.${v}`)
+      : (o.choices.find((c) => c.value === v)?.name ?? v),
+});
+
+/** 输入框下的配置项：模型、模式、思考深度在前；别的带上名字（只写「Off」看不出是什么） */
+export function configPills(
+  options: readonly ConfigOption[],
+  words: ConfigWords,
+): { option: ConfigOption; label: string }[] {
+  return options
+    .map((option, i) => ({
+      option,
+      i,
+      rank: Object.hasOwn(ORDER, option.category ?? "") ? (ORDER[option.category ?? ""] ?? 9) : 9,
+    }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(({ option, rank }) => {
+      const value = words.value(option, option.value);
+      return { option, label: rank < 9 ? value : `${option.name} · ${value}` };
+    });
+}
+
+/** 上下文用量：32.4k / 200k，和百分比 */
+export function tokens(n: number): string {
+  if (n >= 1e6) return `${Number((n / 1e6).toFixed(1))}M`;
+  return n >= 1e3 ? `${Number((n / 1e3).toFixed(n >= 1e5 ? 0 : 1))}k` : String(Math.round(Math.max(0, n)));
+}
+export const percent = (used: number, size: number) =>
+  size > 0 ? Math.max(0, Math.min(100, Math.round((used / size) * 100))) : 0;
+
+// ---- 提问表单 ----
+
+/** 表单里正在填的：数字也先按文字存，提交时才换 */
+export type Draft = Record<string, string | boolean | string[]>;
+
+/** 一道题现在的值：没动过就用 agent 给的默认值 */
+export function draftValue(f: FormField, draft: Draft): string | boolean | string[] {
+  const v = draft[f.name] ?? f.default;
+  if (v === undefined) return f.type === "multi" ? [] : f.type === "boolean" ? false : "";
+  return typeof v === "number" ? String(v) : v;
+}
+
+/** 补充文字框露不露：codex 选了「None of the above」才露；agy 的一直能填 */
+export function showsNote(f: FormField, draft: Draft): boolean {
+  if (f.other === undefined) return false;
+  if (f.otherOption === undefined) return true;
+  const v = draftValue(f, draft);
+  return Array.isArray(v) ? v.includes(f.otherOption) : v === f.otherOption;
+}
+
+/** 填好的表单 → 交回去的答复；必填没填、超出范围回 undefined（提交按钮灰着） */
+export function formAnswer(fields: readonly FormField[], draft: Draft): Record<string, FormValue> | undefined {
+  const out: Record<string, FormValue> = {};
+  const within = (n: number, f: FormField) =>
+    (f.min === undefined || n >= f.min) && (f.max === undefined || n <= f.max);
+  for (const f of fields) {
+    if (f.noteFor) continue;
+    const v = draftValue(f, draft);
+    if (f.type === "boolean") out[f.name] = v === true;
+    else if (Array.isArray(v)) {
+      if ((f.required && v.length === 0) || (v.length > 0 && !within(v.length, f))) return undefined;
+      if (v.length > 0 || f.required) out[f.name] = v;
+    } else if (typeof v === "string") {
+      const s = f.type === "text" ? v : v.trim();
+      if (!s.trim()) {
+        if (f.required) return undefined;
+        continue;
+      }
+      if (f.type === "number") {
+        const n = Number(s);
+        if (!Number.isFinite(n) || !within(n, f)) return undefined;
+        out[f.name] = n;
+      } else if (f.type === "text" && !within(s.length, f)) return undefined;
+      else out[f.name] = s;
+    }
+    const note = f.other && showsNote(f, draft) ? draft[f.other] : undefined;
+    if (f.other && typeof note === "string" && note.trim()) out[f.other] = note.trim();
+  }
+  return out;
+}
+
+/** 答完收成一行：每题选了什么 */
+export function formSummary(
+  fields: readonly FormField[],
+  content: Record<string, FormValue> | undefined,
+  words: { yes: string; no: string; sep: string },
+): string {
+  const label = (f: FormField, v: string) => f.options.find((o) => o.value === v)?.label ?? v;
+  const parts: string[] = [];
+  for (const f of fields) {
+    const v = content?.[f.name];
+    if (f.noteFor || v === undefined) continue;
+    if (typeof v === "boolean") parts.push(`${f.title} ${v ? words.yes : words.no}`);
+    else if (Array.isArray(v)) parts.push(v.map((x) => label(f, x)).join(words.sep));
+    else parts.push(f.secret ? "••••" : label(f, String(v)));
+    const note = f.other ? content?.[f.other] : undefined;
+    if (typeof note === "string") parts.push(note);
+  }
+  return parts.filter(Boolean).join(" · ");
+}

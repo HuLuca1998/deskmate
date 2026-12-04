@@ -1,0 +1,264 @@
+import {
+  ArrowRightLeft,
+  Brain,
+  Check,
+  ChevronRight,
+  FileSearch,
+  FileText,
+  Globe,
+  LoaderCircle,
+  Pencil,
+  Search,
+  SlidersHorizontal,
+  Terminal,
+  Trash2,
+  Wrench,
+  X,
+} from "lucide-react";
+import { memo, type ReactNode, useState } from "react";
+import { cn } from "@/lib/utils";
+import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
+import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import { useDuration } from "../../hooks/use-chat.ts";
+import { useT } from "../../i18n/use-t.ts";
+import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
+import { CopyButton } from "./markdown-view.tsx";
+
+/**
+ * 工具调用（adr-017 §4）。每条都只占一行、高度从出现到跑完不变，点开才露出命令、输出和改动：
+ * 连着的几条收成一组，组头是一行摘要（「已运行 3 个命令 · 正在 npm test」），默认收着。
+ */
+
+const ICONS: Record<ToolKind, typeof Terminal> = {
+  execute: Terminal,
+  read: FileText,
+  edit: Pencil,
+  delete: Trash2,
+  move: ArrowRightLeft,
+  search: Search,
+  fetch: Globe,
+  think: Brain,
+  switch_mode: SlidersHorizontal,
+  other: Wrench,
+};
+export const toolIcon = (kind: ToolKind) => ICONS[kind];
+const GROUP_ICONS = { commands: Terminal, reads: FileSearch, tools: Wrench } as const;
+
+const failed = (t: ToolItem) => t.status === "failed" || (t.exit !== undefined && t.exit !== 0);
+
+function Status({ tool }: { tool: ToolItem }) {
+  if (failed(tool)) return <X className="size-3.5 shrink-0 text-destructive" aria-hidden />;
+  if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
+  return (
+    <LoaderCircle
+      className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+      aria-hidden
+    />
+  );
+}
+
+/** 改动行数：+3 −1 */
+export function Stat({ added, removed }: { added: number; removed: number }) {
+  if (added + removed === 0) return null;
+  return (
+    <span className="shrink-0 font-mono text-[11px] tabular-nums">
+      {added > 0 ? <span className="text-ok">+{added}</span> : null}
+      {removed > 0 ? <span className="ml-1 text-destructive">−{removed}</span> : null}
+    </span>
+  );
+}
+
+/** 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform） */
+function Row({
+  icon,
+  title,
+  mono,
+  meta,
+  open,
+  onToggle,
+  children,
+  ...data
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  mono?: boolean;
+  meta: ReactNode;
+  open: boolean;
+  onToggle(): void;
+  children?: ReactNode;
+  "data-tool-group"?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        {...data}
+        className="group/row flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {icon}
+        <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-[12px]")}>{title}</span>
+        {meta}
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
+        />
+      </button>
+      {open ? (
+        <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const PRE =
+  "m-0 max-h-64 overflow-auto rounded-md bg-secondary/45 px-2.5 py-2 font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap break-all select-text";
+
+function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const stat = diffStat(diff.old, diff.new);
+  return (
+    <Row
+      icon={<FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />}
+      title={relPath(diff.path, root)}
+      mono
+      meta={
+        diff.old === null ? <span className="text-[11px] text-ok">{t("chat:tool.newFile")}</span> : <Stat {...stat} />
+      }
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+    >
+      <pre className={cn(PRE, "mt-1")}>
+        <code>{diff.new}</code>
+      </pre>
+    </Row>
+  );
+}
+
+/** 一条工具调用：一行；点开看命令、输出、改了的文件 */
+export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; root: string | undefined }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const Icon = ICONS[tool.toolKind];
+  const command = tool.toolKind === "execute";
+  const time = useDuration(tool.start, tool.end, tool.status !== "completed" && tool.status !== "failed");
+  const stat = tool.diffs.reduce(
+    (s, d) => {
+      const x = diffStat(d.old, d.new);
+      return { added: s.added + x.added, removed: s.removed + x.removed };
+    },
+    { added: 0, removed: 0 },
+  );
+  const title = stripRoot((command && tool.input) || tool.title, root) || t("chat:tool.untitled");
+  const extra = tool.paths.filter((p) => !tool.diffs.some((d) => d.path === p));
+  return (
+    <Row
+      icon={<Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />}
+      title={tool.diffs.length === 1 && !command ? relPath(tool.diffs[0]?.path ?? "", root) : title}
+      mono={command || tool.diffs.length === 1}
+      meta={
+        <>
+          <Stat {...stat} />
+          {tool.exit !== undefined && tool.exit !== 0 ? (
+            <span className="shrink-0 font-mono text-[11px] text-destructive">
+              {t("chat:tool.exit", { code: tool.exit })}
+            </span>
+          ) : null}
+          {time ? <span className="shrink-0 text-[11px] tabular-nums opacity-70">{time}</span> : null}
+          <Status tool={tool} />
+        </>
+      }
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+    >
+      <div className="flex flex-col gap-1.5 py-1.5 pl-6">
+        {tool.input ? (
+          <div className="flex items-start gap-1 rounded-md bg-secondary/45 py-1 pr-1 pl-2.5">
+            <code className="min-w-0 flex-1 py-0.5 font-mono text-[11.5px] break-all whitespace-pre-wrap select-text">
+              {command ? `$ ${tool.input}` : tool.input}
+            </code>
+            <CopyButton text={tool.input} label={t("chat:tool.copy")} />
+          </div>
+        ) : null}
+        {tool.output ? (
+          <pre className={PRE}>
+            <code>{tool.output}</code>
+          </pre>
+        ) : null}
+        {tool.diffs.map((d, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 同一个文件可能改两次，位置就是身份
+          <Diff key={i} diff={d} root={root} />
+        ))}
+        {extra.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {extra.map((p) => (
+              <span
+                key={p}
+                className="max-w-full truncate rounded bg-secondary/60 px-1.5 font-mono text-[11px] select-text"
+              >
+                {relPath(p, root)}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {!tool.input && !tool.output && tool.diffs.length === 0 && extra.length === 0 ? (
+          <span className="text-[11.5px] text-muted-foreground">{t("chat:tool.noDetail")}</span>
+        ) : null}
+      </div>
+    </Row>
+  );
+});
+
+/** 连着的几条工具调用：一条就是一行；两条以上一行摘要，点开逐条列出 */
+export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolItem[]; root: string | undefined }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const only = tools.length === 1 ? tools[0] : undefined;
+  if (only) return <ToolRow tool={only} root={root} />;
+  const s = toolsSummary(tools);
+  const Icon = GROUP_ICONS[s.label];
+  return (
+    <Row
+      data-tool-group
+      icon={<Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />}
+      title={
+        <>
+          {t(`chat:tool.group.${s.label}`, { count: s.count })}
+          {s.current ? (
+            <span className="opacity-70">
+              {" · "}
+              {t("chat:tool.now", {
+                what:
+                  stripRoot((s.current.toolKind === "execute" && s.current.input) || s.current.title, root) ||
+                  t("chat:tool.untitled"),
+              })}
+            </span>
+          ) : null}
+        </>
+      }
+      meta={
+        <>
+          <Stat added={s.added} removed={s.removed} />
+          {s.failed > 0 ? (
+            <span className="shrink-0 text-[11px] text-destructive">{t("chat:tool.failed", { count: s.failed })}</span>
+          ) : null}
+          {s.current ? (
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : null}
+        </>
+      }
+      open={open}
+      onToggle={() => setOpen((v) => !v)}
+    >
+      <div className="ml-[11px] border-l border-border pl-2.5">
+        {tools.map((tool) => (
+          <ToolRow key={tool.id} tool={tool} root={root} />
+        ))}
+      </div>
+    </Row>
+  );
+});

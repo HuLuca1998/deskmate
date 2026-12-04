@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../../../server/src/contract/checks.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
+import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
+import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
@@ -11,7 +13,15 @@ import { PanelTab } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
-import { getPluginPanels, MENU_PANEL, PANEL_IDS, panelMeta, subscribePluginPanels } from "./panels.ts";
+import {
+  getChatPanels,
+  getPluginPanels,
+  MENU_PANEL,
+  PANEL_IDS,
+  panelMeta,
+  subscribeChatPanels,
+  subscribePluginPanels,
+} from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
 import { useShell } from "./shell-context.ts";
 import "./dockview.css";
@@ -33,13 +43,27 @@ function McpContent(_props: IDockviewPanelProps) {
   );
 }
 
-const COMPONENTS = { menu: MenuPanel, home: HomeContent, mcp: McpContent, plugin: PluginPanelContent };
+const COMPONENTS = {
+  menu: MenuPanel,
+  home: HomeContent,
+  mcp: McpContent,
+  plugin: PluginPanelContent,
+  chat: ChatPanelContent,
+};
 
 /** 插件关了、卸了：它的菜单项面板从版面里收掉（插件列表还没到时不收，免得刚启动就把存着的面板关了） */
 function pruneGonePlugins(api: DockviewApi): void {
   if (!getPluginPanels().loaded) return;
   for (const panel of [...api.panels]) {
     if (isPluginPanelId(panel.id) && !panelMeta(panel.id)) panel.api.close();
+  }
+}
+
+/** 对话删了：对应的对话面板从版面里收掉（对话清单还没到时不收） */
+function pruneGoneChats(api: DockviewApi): void {
+  if (!getChatPanels().loaded) return;
+  for (const panel of [...api.panels]) {
+    if (isChatPanelId(panel.id) && !panelMeta(panel.id)) panel.api.close();
   }
 }
 
@@ -116,8 +140,12 @@ export function DockShell(props: DockShellProps) {
     (event: DockviewReadyEvent) => {
       const api = event.api;
       apiRef.current = api;
-      // 存下来的插件面板先放行（这时插件列表还没到），到了再收掉已经没有的（pruneGonePlugins）
-      const saved = readSavedDock(props.savedDock, [...PANEL_IDS, ...savedPluginPanels(props.savedDock)]);
+      // 存下来的插件与对话面板先放行（这时清单还没到），到了再收掉已经没有的
+      const saved = readSavedDock(props.savedDock, [
+        ...PANEL_IDS,
+        ...savedPluginPanels(props.savedDock),
+        ...savedChatPanels(props.savedDock),
+      ]);
       let restored = false;
       if (saved) {
         try {
@@ -141,7 +169,9 @@ export function DockShell(props: DockShellProps) {
       api.getPanel("home")?.api.setActive();
       settle(api);
       pruneGonePlugins(api);
+      pruneGoneChats(api);
       subscribePluginPanels(() => pruneGonePlugins(api));
+      subscribeChatPanels(() => pruneGoneChats(api));
 
       let saveTimer: ReturnType<typeof setTimeout> | undefined;
       api.onDidLayoutChange(() => {

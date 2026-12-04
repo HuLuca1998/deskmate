@@ -262,6 +262,17 @@
   }
 }
 
+/* 思考中、工作中的柔和呼吸感（只动 opacity，08-motion §1） */
+@keyframes dm-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
 [data-enter] [data-enter-group] {
   animation: enter-fade var(--dur-4) var(--ease-out-soft) backwards;
   animation-delay: calc(var(--enter-i, 0) * 45ms);

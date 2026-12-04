@@ -29,6 +29,10 @@ export const EVENT_TYPES = [
   "plugins.desktopChanged",
   "storage.changed",
   "mcp.changed",
+  "projects.changed",
+  "sessions.changed",
+  "sessions.event",
+  "owner.changed",
   "reset",
   "ping",
 ] as const;

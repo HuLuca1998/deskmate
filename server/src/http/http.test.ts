@@ -4,6 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { memoryChat } from "../chat/memory.ts";
 import { readEnvelope } from "../contract/api/envelope.ts";
 import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
@@ -191,6 +192,7 @@ const router = mountAll({
     base: () => "http://127.0.0.1:0/mcp/",
     bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
   },
+  chat: memoryChat(events),
 });
 
 before(async () => {

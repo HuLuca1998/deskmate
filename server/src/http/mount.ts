@@ -15,6 +15,8 @@ import { mountMcp } from "../modules/mcp/router.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { mountMedia } from "../modules/media/router.ts";
 import type { MediaService } from "../modules/media/service.ts";
+import { mountOwner } from "../modules/owner/router.ts";
+import type { OwnerService } from "../modules/owner/service.ts";
 import { mountPermissions } from "../modules/permissions/router.ts";
 import type { PermissionService } from "../modules/permissions/service.ts";
 import { mountPet } from "../modules/pet/router.ts";
@@ -27,6 +29,10 @@ import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import { mountPlugins } from "../modules/plugins/router.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
+import { mountProjects } from "../modules/projects/router.ts";
+import type { ProjectService } from "../modules/projects/service.ts";
+import { mountSessions } from "../modules/sessions/router.ts";
+import type { SessionService } from "../modules/sessions/service.ts";
 import { mountSettings } from "../modules/settings/router.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { mountStage } from "../modules/stage/router.ts";
@@ -68,6 +74,12 @@ export interface Services {
   systemMonitor: SystemMonitorService;
   mcp: McpService;
   mcpEndpoints: MountEndpoints;
+  /** 对话与项目（adr-017）：内核的会话、找主人 */
+  chat: {
+    projects: ProjectService;
+    sessions: SessionService;
+    owner: OwnerService;
+  };
 }
 
 export function mountAll(services: Services): Router {
@@ -90,6 +102,9 @@ export function mountAll(services: Services): Router {
   mountMedia(router, services.media);
   mountDiscord(router, services.discord);
   mountMcp(router, services.mcp, services.mcpEndpoints);
+  mountProjects(router, services.chat.projects);
+  mountSessions(router, services.chat.sessions);
+  mountOwner(router, services.chat.owner);
   mountPlugins(
     router,
     services.plugins,

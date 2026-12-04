@@ -3,6 +3,7 @@ import { PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
+import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
 import { markGroups } from "./mark-groups.ts";
 import { partitionPluginPanels, togglePinnedPlugin } from "./menu-plugins.ts";
 import { OwnerMenu } from "./owner-menu.tsx";
@@ -15,6 +16,7 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PluginMenuGroup } from "./plugin-menu-group.tsx";
+import { ProjectMenuGroup } from "./project-menu.tsx";
 import { useShell } from "./shell-context.ts";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
@@ -24,13 +26,14 @@ export function openPanel(api: DockviewApi, id: string): void {
     existing.api.setActive();
     return;
   }
+  const isChat = isChatPanelId(id);
   const meta = panelMeta(id);
-  if (!meta) return;
+  if (!meta && !isChat) return;
   const anchor = api.panels.find((panel) => panel.id !== MENU_PANEL);
   api.addPanel({
     id,
-    // 插件的菜单项都是同一种面板（plugins/plugin-panel.tsx），按面板名去取是哪个插件的哪一页
-    component: meta.plugin ? "plugin" : id,
+    // 插件的菜单项都是同一种面板（plugins/plugin-panel.tsx），对话面板共用 panels/chat/chat-panel.tsx
+    component: isChat ? "chat" : meta?.plugin ? "plugin" : id,
     title: id,
     position: anchor
       ? { referencePanel: anchor.id, direction: "within" }
@@ -161,6 +164,13 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
           openPanels={state.open}
           activePanel={state.active}
           onTogglePin={togglePin}
+        />
+        {/* 插件在项目上面（用户 2026-12-04 定） */}
+        <ProjectMenuGroup
+          containerApi={containerApi}
+          compact={compact}
+          openPanels={state.open}
+          activePanel={state.active}
         />
       </nav>
       <div className={cn("w-full pt-2", compact && "flex justify-center")}>

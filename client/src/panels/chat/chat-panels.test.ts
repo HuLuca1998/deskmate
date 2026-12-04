@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { FormField } from "../../../../server/src/contract/chat/form.ts";
+import {
+  chatPanelId,
+  configPills,
+  configWords,
+  diffStat,
+  draftValue,
+  duration,
+  formAnswer,
+  formSummary,
+  isChatPanelId,
+  keepFollowing,
+  NEAR_BOTTOM,
+  percent,
+  relativeTime,
+  relPath,
+  savedChatPanels,
+  sessionIdFromPanel,
+  showsNote,
+  stripRoot,
+  tokens,
+  toolsSummary,
+} from "./chat-panels.ts";
+
+test("面板 id：chat:<对话 id>，空 id 不算", () => {
+  assert.equal(chatPanelId("s1"), "chat:s1");
+  assert.equal(isChatPanelId("chat:"), false);
+  assert.equal(isChatPanelId("home"), false);
+  assert.equal(sessionIdFromPanel("chat:s1"), "s1");
+  assert.equal(sessionIdFromPanel("home"), undefined);
+  assert.deepEqual(savedChatPanels({ panels: { home: {}, "chat:a": {}, "chat:": {} } }), ["chat:a"]);
+  assert.deepEqual(savedChatPanels({ panels: [] }), []);
+  assert.deepEqual(savedChatPanels(null), []);
+});
+
+test("相对时间和用时：不到一秒的用时不显示", () => {
+  const now = 10 * 86_400_000;
+  assert.deepEqual(relativeTime(now - 30_000, now), { key: "justNow", count: 0 });
+  assert.deepEqual(relativeTime(now - 5 * 60_000, now), { key: "minutes", count: 5 });
+  assert.deepEqual(relativeTime(now - 3 * 3_600_000, now), { key: "hours", count: 3 });
+  assert.deepEqual(relativeTime(now - 2 * 86_400_000, now), { key: "days", count: 2 });
+  assert.deepEqual(relativeTime(now + 1000, now), { key: "justNow", count: 0 });
+  assert.equal(duration(400), undefined);
+  assert.deepEqual(duration(47_000), { minutes: 0, seconds: 47 });
+  assert.deepEqual(duration(65_400), { minutes: 1, seconds: 5 });
+});
+
+test("相对路径：项目里的去掉前缀，项目外的原样", () => {
+  assert.equal(relPath("/a/b/src/x.ts", "/a/b"), "src/x.ts");
+  assert.equal(relPath("/a/b/src/x.ts", "/a/b/"), "src/x.ts");
+  assert.equal(relPath("/a/bc/x.ts", "/a/b"), "/a/bc/x.ts");
+  assert.equal(relPath("/a/x.ts", undefined), "/a/x.ts");
+  assert.equal(stripRoot("Read '/a/b/x.ts' and /a/b/y", "/a/b"), "Read 'x.ts' and y");
+  assert.equal(stripRoot("cd /a/bc", "/a/b"), "cd /a/bc");
+  assert.equal(stripRoot("x", undefined), "x");
+});
+
+test("改动行数：只算中间变了的；新建的全算新增", () => {
+  assert.deepEqual(diffStat("a\nb\nc", "a\nB\nc"), { added: 1, removed: 1 });
+  assert.deepEqual(diffStat("a\nb", "a\nb\nc\nd"), { added: 2, removed: 0 });
+  assert.deepEqual(diffStat(null, "x\ny"), { added: 2, removed: 0 });
+  assert.deepEqual(diffStat("same", "same"), { added: 0, removed: 0 });
+  assert.deepEqual(diffStat("a\na", "a\na\na"), { added: 1, removed: 0 }, "前后相同的部分不重算");
+});
+
+const tool = (over: Partial<ToolItem>): ToolItem => ({
+  id: "t",
+  title: "",
+  toolKind: "execute",
+  status: "completed",
+  output: "",
+  paths: [],
+  diffs: [],
+  start: 0,
+  ...over,
+});
+
+test("工具组摘要：种类、正在跑的、失败数、改动", () => {
+  const s = toolsSummary([
+    tool({ id: "a", exit: 0 }),
+    tool({ id: "b", exit: 2 }),
+    tool({ id: "c", status: "in_progress", title: "npm test" }),
+  ]);
+  assert.deepEqual([s.label, s.count, s.current?.title, s.failed], ["commands", 3, "npm test", 1]);
+  assert.equal(toolsSummary([tool({ toolKind: "read" }), tool({ toolKind: "search" })]).label, "reads");
+  const two = toolsSummary([tool({ status: "pending", title: "a" }), tool({ status: "in_progress", title: "b" })]);
+  assert.equal(two.current?.title, "b", "正在跑的取最后一条");
+  const edit = toolsSummary([
+    tool({ toolKind: "edit", diffs: [{ path: "a", old: "x", new: "y\nz" }] }),
+    tool({ toolKind: "edit", status: "failed", diffs: [{ path: "a", old: null, new: "q" }] }),
+  ]);
+  assert.deepEqual(
+    [edit.label, edit.files, edit.added, edit.removed, edit.failed, edit.current],
+    ["tools", 1, 3, 1, 1, undefined],
+  );
+});
+
+/** 假的翻译：键原样包一层，看得出走没走词条 */
+const tr = (key: string) => `<${key}>`;
+
+test("配置胶囊：模型、模式、思考在前；别的带名字", () => {
+  const opt = (id: string, category: string | undefined, value: string) => ({
+    id,
+    name: id.toUpperCase(),
+    value,
+    choices: [{ value, name: `${value}!` }],
+    ...(category ? { category } : {}),
+  });
+  const words = configWords(tr);
+  const pills = configPills([opt("fast", "speed", "off"), opt("m", "model", "g"), opt("x", undefined, "v")], words);
+  assert.deepEqual(
+    pills.map((p) => p.label),
+    ["g!", "FAST · off!", "X · v!"],
+  );
+  assert.equal(
+    configPills([{ id: "a", name: "A", value: "gone", choices: [], category: "mode" }], words)[0]?.label,
+    "gone",
+  );
+  assert.deepEqual(
+    configPills([opt("t", "toString", "z"), opt("m", "mode", "y")], words).map((p) => p.label),
+    ["y!", "T · z!"],
+    "原型上的名字不当成认识的类",
+  );
+});
+
+test("配置项的名字和取值：认识的按词条翻，模型名和不认识的照 agent 原文", () => {
+  const w = configWords(tr);
+  const o = (category: string | undefined, value: string) => ({
+    id: "id",
+    name: "Agent Name",
+    value,
+    choices: [{ value, name: "Agent Value" }],
+    ...(category ? { category } : {}),
+  });
+  assert.equal(w.name(o("mode", "x")), "<chat:config.mode>");
+  assert.equal(w.name(o("thought_level", "x")), "<chat:config.thought_level>");
+  assert.equal(w.name(o("model", "x")), "<chat:config.model>");
+  assert.equal(w.name(o("speed", "x")), "Agent Name");
+  assert.equal(w.name(o(undefined, "x")), "Agent Name");
+  assert.equal(w.name(o("toString", "x")), "Agent Name", "原型上的名字不算认识");
+  assert.equal(w.value(o("mode", "read-only"), "read-only"), "<chat:config.value.read-only>");
+  assert.equal(w.value(o("thought_level", "high"), "high"), "<chat:config.value.high>");
+  assert.equal(w.value(o("model", "high"), "high"), "Agent Value", "模型名不翻");
+  assert.equal(w.value(o("mode", "agent-full-access"), "agent-full-access"), "<chat:config.value.agent-full-access>");
+  assert.equal(w.value(o("speed", "agent"), "agent"), "Agent Value", "别的类里同名的值不翻");
+  assert.equal(w.value(o("mode", "default"), "default"), "Agent Value", "不认识的模式照原文");
+  assert.equal(w.value(o("mode", "x"), "gone"), "gone", "选项里没有就显示值本身");
+});
+
+test("用量：紧凑数字和百分比", () => {
+  assert.deepEqual(
+    [tokens(500), tokens(32_400), tokens(200_000), tokens(1_250_000), tokens(-3)],
+    ["500", "32.4k", "200k", "1.3M", "0"],
+  );
+  assert.deepEqual([percent(50, 200), percent(300, 200), percent(1, 0)], [25, 100, 0]);
+});
+
+const field = (over: Partial<FormField> & Pick<FormField, "name" | "type">): FormField => ({
+  title: over.name,
+  required: false,
+  options: [],
+  ...over,
+});
+const opts = (...v: string[]) => v.map((value) => ({ value, label: value.toUpperCase() }));
+
+test("表单：默认值、必填、范围；数字提交时才换；补充文字只在该露时带上", () => {
+  const lang = field({
+    name: "lang",
+    type: "single",
+    required: true,
+    options: opts("ts", "go", "none"),
+    other: "lang_note",
+    otherOption: "none",
+  });
+  const note = field({ name: "lang_note", type: "text", noteFor: "lang" });
+  const os = field({ name: "os", type: "multi", options: opts("mac", "win", "linux"), max: 2, default: ["mac"] });
+  const n = field({ name: "n", type: "number", min: 1, max: 9 });
+  const ok = field({ name: "ok", type: "boolean" });
+  const fields = [lang, note, os, n, ok];
+  assert.equal(formAnswer(fields, {}), undefined, "必填没填");
+  assert.deepEqual(formAnswer(fields, { lang: "ts", lang_note: "忽略" }), { lang: "ts", os: ["mac"], ok: false });
+  assert.equal(showsNote(lang, { lang: "ts" }), false);
+  assert.equal(showsNote(lang, { lang: "none" }), true);
+  assert.deepEqual(formAnswer(fields, { lang: "none", lang_note: " Rust ", n: " 3 " }), {
+    lang: "none",
+    lang_note: "Rust",
+    os: ["mac"],
+    n: 3,
+    ok: false,
+  });
+  assert.equal(formAnswer(fields, { lang: "ts", n: "12" }), undefined, "超出范围");
+  assert.equal(formAnswer(fields, { lang: "ts", n: "x" }), undefined, "不是数字");
+  assert.equal(formAnswer([field({ name: "m", type: "number" })], { m: "x" }), undefined, "没有范围也得是数字");
+  assert.equal(formAnswer(fields, { lang: "ts", os: ["mac", "win", "linux"] }), undefined, "多选超过上限");
+  assert.deepEqual(draftValue(field({ name: "d", type: "number", default: 5 }), {}), "5");
+  assert.equal(showsNote(field({ name: "q", type: "single", other: "q_other" }), {}), true, "agy 的补充一直能填");
+  const text = field({ name: "t", type: "text", max: 3 });
+  assert.equal(formAnswer([text], { t: "abcd" }), undefined);
+  assert.deepEqual(formAnswer([text], { t: "  " }), {});
+});
+
+test("表单摘要：选项写名字，多选用顿号，开关写是否，密码遮住，补充接在后面", () => {
+  const fields = [
+    field({ name: "lang", type: "single", options: opts("ts"), other: "lang_note" }),
+    field({ name: "lang_note", type: "text", noteFor: "lang" }),
+    field({ name: "os", type: "multi", options: opts("mac", "win") }),
+    field({ name: "ok", type: "boolean", title: "继续" }),
+    field({ name: "pw", type: "text", secret: true }),
+  ];
+  assert.equal(
+    formSummary(
+      fields,
+      { lang: "ts", lang_note: "新项目", os: ["mac", "win"], ok: true, pw: "x" },
+      { yes: "是", no: "否", sep: "、" },
+    ),
+    "TS · 新项目 · MAC、WIN · 继续 是 · ••••",
+  );
+  assert.equal(formSummary(fields, undefined, { yes: "是", no: "否", sep: "、" }), "");
+});
+
+test("跟着底：到底就跟；主人往上翻才松开；内容在长、拉到底晚到的滚动事件不松开", () => {
+  const box = (scrollTop: number, scrollHeight = 2000, clientHeight = 500) => ({
+    scrollTop,
+    scrollHeight,
+    clientHeight,
+  });
+  assert.equal(keepFollowing(false, 0, box(1500)), true, "到底了");
+  assert.equal(keepFollowing(false, 0, box(1500 - NEAR_BOTTOM + 1)), true, "差一点也算到底");
+  assert.equal(keepFollowing(false, 0, box(1500 - NEAR_BOTTOM)), false, "差满一截就不算");
+  assert.equal(keepFollowing(true, 1500, box(1200)), false, "往上翻走了");
+  assert.equal(keepFollowing(true, 1500, box(1500, 2600)), true, "没动，内容长高了：照旧跟着");
+  assert.equal(keepFollowing(true, 1200, box(1300, 2600)), true, "往下走但还没到底：照旧跟着");
+  assert.equal(keepFollowing(false, 1200, box(1300, 2600)), false, "没跟着的往下走一点也不跟");
+  assert.equal(keepFollowing(false, 300, box(0, 400)), true, "收起后一屏放得下：回到底上");
+});

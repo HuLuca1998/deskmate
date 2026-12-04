@@ -1,0 +1,315 @@
+import * as acp from "@agentclientprotocol/sdk";
+import type { Launch } from "../chat/agent.ts";
+
+/**
+ * 自查 --only=chat 用的假 agent（进程内，不起 codex、agy）：按发来的话演一段固定的戏，
+ * 好让截图里每种条目、每种卡片都出现，而且每次都一样。真 agent 的实测见 adr-017 补记。
+ * - 「demo」：思考 → 任务清单 → 三条命令（收成一组）→ 改一个文件 → Markdown 正文
+ * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
+ * - 「perm」：一张权限卡，一直等主人
+ * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
+ */
+
+const m = acp.methods;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 演示里 src/hello.ts 改前、改后的内容（是文件内容，不是模板字符串） */
+export const HELLO_BEFORE =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: 写进文件的源码原文
+  'export const greet = (name = "world") => `hello, ${name}`;\n';
+const HELLO_AFTER =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: 写进文件的源码原文
+  'export const greet = (name = process.env.NAME ?? "world") => `hello, ${name}`;\n';
+
+const REPLY = `Done. \`hello.ts\` now reads the **environment variable** \`NAME\` and falls back to a default:
+
+\`\`\`ts
+export const greet = (name = process.env.NAME ?? "world") => \`hello, \${name}\`;
+\`\`\`
+
+| Command | Result |
+| --- | --- |
+| \`npm test\` | 3 passed |
+| \`npm run lint\` | clean |
+
+Next you could:
+1. Add a test for \`greet\`
+2. Document the default in the README`;
+
+export const fakeChatLaunch: Launch = () => {
+  const exits: ((d: string) => void)[] = [];
+  const app = acp
+    .agent({ name: "selfcheck" })
+    .onRequest(m.agent.initialize, () => ({
+      protocolVersion: acp.PROTOCOL_VERSION,
+      agentCapabilities: { sessionCapabilities: { resume: {} } },
+      agentInfo: { name: "Codex", version: "2.13.0" },
+    }))
+    .onRequest(m.agent.session.new, () => ({
+      sessionId: `selfcheck-${Date.now()}`,
+      configOptions: [
+        {
+          id: "model",
+          name: "Model",
+          category: "model",
+          type: "select" as const,
+          currentValue: "gpt-6.2-sol",
+          options: [
+            { value: "gpt-6.2-sol", name: "GPT-6.2 Sol" },
+            { value: "gpt-6.2-mini", name: "GPT-6.2 Mini" },
+          ],
+        },
+        {
+          id: "mode",
+          name: "Mode",
+          category: "mode",
+          type: "select" as const,
+          currentValue: "agent",
+          options: [
+            { value: "read-only", name: "Read only" },
+            { value: "agent", name: "Agent" },
+          ],
+        },
+        {
+          id: "reasoning_effort",
+          name: "Reasoning",
+          category: "thought_level",
+          type: "select" as const,
+          currentValue: "high",
+          options: [
+            { value: "low", name: "Low" },
+            { value: "high", name: "High" },
+          ],
+        },
+      ],
+    }))
+    .onRequest(m.agent.session.prompt, async (ctx) => {
+      const sessionId = ctx.params.sessionId;
+      const first = ctx.params.prompt[0];
+      const text = first?.type === "text" ? first.text : "";
+      const update = (u: Record<string, unknown>) =>
+        ctx.client.notify(m.client.session.update, {
+          sessionId,
+          update: u as never,
+        });
+      if (text === "demo") {
+        await update({
+          sessionUpdate: "session_info_update",
+          title: "Make greet read an env var",
+        });
+        for (const piece of [
+          "Let me look at how hello.ts is written, ",
+          "then decide what to change.",
+        ]) {
+          await update({
+            sessionUpdate: "agent_thought_chunk",
+            content: { type: "text", text: piece },
+          });
+          await wait(400);
+        }
+        const plan = (done: number) =>
+          update({
+            sessionUpdate: "plan",
+            entries: [
+              "Read hello.ts",
+              "Read the env var instead",
+              "Run tests and lint",
+            ].map((content, i) => ({
+              content,
+              priority: "medium",
+              status:
+                i < done ? "completed" : i === done ? "in_progress" : "pending",
+            })),
+          });
+        await plan(0);
+        const commands = [
+          ["ls src", "hello.ts\nindex.ts\n"],
+          ["cat src/hello.ts", HELLO_BEFORE],
+          ["git status --short", ""],
+        ] as const;
+        for (const [i, [cmd, out]] of commands.entries()) {
+          const id = `cmd-${i}`;
+          await update({
+            sessionUpdate: "tool_call",
+            toolCallId: id,
+            title: cmd,
+            kind: "execute",
+            status: "in_progress",
+            rawInput: { command: cmd },
+          });
+          await update({
+            sessionUpdate: "tool_call_update",
+            toolCallId: id,
+            status: "completed",
+            rawOutput: { output: out, exit_code: 0 },
+          });
+        }
+        await plan(1);
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: "edit-1",
+          title: "Edit src/hello.ts",
+          kind: "edit",
+          status: "completed",
+          locations: [{ path: "src/hello.ts" }],
+          content: [
+            {
+              type: "diff",
+              path: "src/hello.ts",
+              oldText: HELLO_BEFORE,
+              newText: HELLO_AFTER,
+            },
+          ],
+        });
+        await plan(2);
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: "test-1",
+          title: "npm test",
+          kind: "execute",
+          status: "completed",
+          rawInput: { command: "npm test" },
+          rawOutput: {
+            output:
+              "✔ greet (0.4ms)\n✔ greet env (0.1ms)\n✔ greet default (0.1ms)\nℹ pass 3\n",
+            exit_code: 0,
+          },
+        });
+        await plan(3);
+        for (const piece of REPLY.match(/[\s\S]{1,40}/g) ?? []) {
+          await update({
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: piece },
+          });
+          await wait(20);
+        }
+        await update({
+          sessionUpdate: "usage_update",
+          used: 41_200,
+          size: 400_000,
+        });
+        return { stopReason: "end_turn" };
+      }
+      // 「long N」：长对话用，一条命令加一段带代码、列表的正文，不停顿（攒几百轮量滚动）
+      if (text.startsWith("long")) {
+        const id = `long-${text}`;
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: id,
+          title: `npm test -- ${text}`,
+          kind: "execute",
+          status: "completed",
+          rawInput: { command: `npm test -- ${text}` },
+          rawOutput: { output: "3 passed\n", exit_code: 0 },
+        });
+        for (const piece of [
+          `### ${text}\n\nChecked **${text}**: the \`greet\` call still returns a string.\n\n`,
+          "```ts\nconst out = greet();\nconsole.log(out);\n```\n\n",
+          "- tests pass\n- lint is clean\n",
+        ])
+          await update({
+            sessionUpdate: "agent_message_chunk",
+            content: { type: "text", text: piece },
+          });
+        return { stopReason: "end_turn" };
+      }
+      if (text === "ask") {
+        await update({
+          sessionUpdate: "agent_thought_chunk",
+          content: {
+            type: "text",
+            text: "I should ask about preferences first.",
+          },
+        });
+        await wait(300);
+        const r = await ctx.client.request(m.client.elicitation.create, {
+          sessionId,
+          mode: "form",
+          message: "A few things before I start",
+          requestedSchema: {
+            type: "object",
+            required: ["lang"],
+            properties: {
+              lang: {
+                type: "string",
+                title: "Which language for the new project?",
+                oneOf: [
+                  {
+                    const: "ts",
+                    title: "TypeScript",
+                    description: "Matches the rest of the repo",
+                  },
+                  {
+                    const: "go",
+                    title: "Go",
+                    description: "Single binary, easy to ship",
+                  },
+                ],
+              },
+              lang_other: { type: "string", title: "Other" },
+              targets: {
+                type: "array",
+                title: "Which platforms should it support?",
+                items: {
+                  anyOf: [
+                    { const: "mac", title: "macOS" },
+                    { const: "win", title: "Windows" },
+                    { const: "linux", title: "Linux" },
+                  ],
+                },
+              },
+              name: {
+                type: "string",
+                title: "What should the project be called?",
+              },
+            },
+          },
+        } as never);
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `Got it: ${JSON.stringify(r)}` },
+        });
+        return { stopReason: "end_turn" };
+      }
+      if (text === "perm") {
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: "rm-1",
+          title: "rm -rf build/",
+          kind: "execute",
+          status: "pending",
+          rawInput: { command: "rm -rf build/" },
+        });
+        const r = await ctx.client.request(m.client.session.requestPermission, {
+          sessionId,
+          toolCall: {
+            toolCallId: "rm-1",
+            title: "rm -rf build/",
+            kind: "execute",
+            rawInput: { command: "rm -rf build/" },
+          },
+          options: [
+            { optionId: "allow", name: "Allow once", kind: "allow_once" },
+            { optionId: "always", name: "Always allow", kind: "allow_always" },
+            { optionId: "deny", name: "Deny", kind: "reject_once" },
+          ],
+        });
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: {
+            type: "text",
+            text: `Permission result: ${JSON.stringify(r.outcome)}`,
+          },
+        });
+        return { stopReason: "end_turn" };
+      }
+      return { stopReason: "end_turn" };
+    });
+  return {
+    target: app,
+    kill: () => {
+      for (const cb of exits.splice(0)) cb("killed");
+    },
+    onExit: (cb) => exits.push(cb),
+  };
+};

@@ -2,6 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
+import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
@@ -134,6 +136,26 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "mcp.changed": {
           const view = readMcpView(event.payload);
           if (view) queryClient.setQueryData(qk.mcp, view);
+          break;
+        }
+        case "projects.changed":
+          queryClient.setQueryData(qk.projects, readProjects(event.payload));
+          break;
+        case "sessions.changed":
+          queryClient.setQueryData(qk.sessions, readSessions(event.payload));
+          // 配置项、用量变了：环境信息跟着重取（只有开着浮层的那个会真去取）
+          void queryClient.invalidateQueries({ queryKey: ["sessions", "env"] });
+          break;
+        case "sessions.event": {
+          const push = readSessionEventsPush(event.payload);
+          if (!push) break;
+          const key = qk.session(push.sessionId);
+          const prev = queryClient.getQueryData<Folded>(key);
+          if (!prev) break;
+          const next = applyPush(prev, push.from, push.events);
+          // 中间缺了几条（断线、坏数据）：整个重取
+          if (next) queryClient.setQueryData(key, next);
+          else void queryClient.invalidateQueries({ queryKey: key });
           break;
         }
         case "storage.changed": {

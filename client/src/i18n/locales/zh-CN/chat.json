@@ -1,0 +1,115 @@
+{
+  "untitled": "新对话",
+  "gone": "这个对话已被删除。",
+  "empty": "在 {{project}} 里让 {{agent}} 帮你做点什么",
+  "status": {
+    "starting": "正在启动 {{agent}}",
+    "running": "工作中",
+    "working": "工作中 {{duration}}",
+    "waiting": "等你答复",
+    "error": "出错"
+  },
+  "header": {
+    "rename": "双击重命名"
+  },
+  "duration": {
+    "seconds": "{{seconds}} 秒",
+    "minutes": "{{minutes}} 分 {{seconds}} 秒"
+  },
+  "thought": {
+    "thinking": "思考中 {{duration}}",
+    "thoughtFor": "思考了 {{duration}}",
+    "done": "思考过程"
+  },
+  "tool": {
+    "group": {
+      "commands": "已运行 {{count}} 个命令",
+      "reads": "已查看 {{count}} 处",
+      "tools": "已调用 {{count}} 个工具"
+    },
+    "now": "正在 {{what}}",
+    "failed": "{{count}} 个失败",
+    "exit": "退出码 {{code}}",
+    "newFile": "新建",
+    "copy": "复制",
+    "untitled": "工具调用",
+    "noDetail": "没有更多内容"
+  },
+  "copied": "已复制",
+  "copyCode": "复制代码",
+  "plan": {
+    "title": "计划"
+  },
+  "stop": {
+    "cancelled": "已停止",
+    "maxTokens": "达到输出上限，停了",
+    "refusal": "agent 拒绝了这个请求",
+    "other": "这一轮没正常结束（{{reason}}）"
+  },
+  "ask": {
+    "permission": "要你点头",
+    "form": "要你回答",
+    "note": "补充说明（可不填）",
+    "multiMax": "最多选 {{max}} 项",
+    "submit": "提交",
+    "decline": "跳过",
+    "yes": "是",
+    "no": "否",
+    "sep": "、",
+    "answered": "已答复",
+    "declined": "已跳过",
+    "expired": "已失效：agent 进程已经退出",
+    "cancelled": "已取消：这一轮被停了"
+  },
+  "composer": {
+    "placeholder": "发消息给 {{agent}}",
+    "send": "发送（回车）",
+    "stop": "停止这一轮",
+    "toBottom": "回到最新",
+    "context": "上下文 {{percent}}%",
+    "usage": "上下文用量 {{used}} / {{size}}（{{percent}}%）"
+  },
+  "env": {
+    "title": "环境信息",
+    "loading": "正在读取",
+    "host": "电脑",
+    "project": "项目",
+    "reveal": "在访达中显示",
+    "path": "路径",
+    "git": "分支",
+    "worktree": "工作树",
+    "instructions": "指令文件",
+    "none": "无",
+    "agent": "Agent",
+    "mcp": "MCP 工具",
+    "mcpCount": "{{count}} 个",
+    "context": "上下文"
+  },
+  "time": {
+    "justNow": "刚刚",
+    "minutes": "{{count}}m",
+    "hours": "{{count}}h",
+    "days": "{{count}}d"
+  },
+  "config": {
+    "model": "模型",
+    "mode": "模式",
+    "thought_level": "推理强度",
+    "value": {
+      "read-only": "只读",
+      "agent": "可改文件",
+      "agent-full-access": "完全放开",
+      "minimal": "最低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "超高"
+    }
+  },
+  "perm": {
+    "allow_once": "允许一次",
+    "allow_always": "总是允许",
+    "reject_once": "拒绝",
+    "reject_always": "总是拒绝"
+  }
+}

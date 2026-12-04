@@ -1,15 +1,18 @@
 import { House, type LucideIcon, Plug } from "lucide-react";
+import type { SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 
 /**
  * 客户端里有哪些面板。整个窗口都是 dockview（product.md 第 35 条），菜单也是其中一个面板。
- * 自带首页与 MCP 管理；外来插件的菜单项在运行时加进来（下面的 pluginPanels）。
- * 面板的名字是词条（shell:panel.<id>），标签和菜单都按 id 现翻，不用 dockview 存下来的 title。
+ * 自带首页与 MCP 管理；外来插件的菜单项与对话面板在运行时加进来（pluginPanels、chatPanels）。
+ * 面板的名字通常是词条（shell:panel.<id>），对话面板除外（直接显示对话标题）。
  */
 export interface PanelMeta {
   id: string;
   icon: LucideIcon;
   /** 插件菜单项的面板：哪个插件、页面地址（plugins/use-plugin-panels.ts 按插件列表填） */
   plugin?: { id: string; src: string };
+  /** 对话面板：对应哪个对话、当前标题与状态（panels/chat/use-chat-panels.ts 按对话清单填） */
+  chat?: { sessionId: string; title: string; status: SessionStatus };
 }
 
 export const MENU_PANEL = "menu";
@@ -31,7 +34,13 @@ let pluginPanels: { list: readonly PanelMeta[]; loaded: boolean } = { list: [], 
 const pluginListeners = new Set<() => void>();
 
 const sameMeta = (a: PanelMeta, b: PanelMeta | undefined) =>
-  a.id === b?.id && a.icon === b.icon && a.plugin?.id === b.plugin?.id && a.plugin?.src === b.plugin?.src;
+  a.id === b?.id &&
+  a.icon === b.icon &&
+  a.plugin?.id === b.plugin?.id &&
+  a.plugin?.src === b.plugin?.src &&
+  a.chat?.sessionId === b.chat?.sessionId &&
+  a.chat?.title === b.chat?.title &&
+  a.chat?.status === b.chat?.status;
 
 export function setPluginPanels(list: readonly PanelMeta[]): void {
   // 和现在的一样就不通知：外面每次重画都会来填一次，别让菜单、标签跟着白画
@@ -49,8 +58,33 @@ export function subscribePluginPanels(notify: () => void): () => void {
 
 export const getPluginPanels = () => pluginPanels;
 
+/**
+ * 动态对话面板表（docs/adr-017-对话与项目.md）：与插件面板同一套机制。
+ * loaded 为 false 时对话清单还没取到，不收掉重启前留下的对话面板。
+ */
+let chatPanels: { list: readonly PanelMeta[]; loaded: boolean } = { list: [], loaded: false };
+const chatListeners = new Set<() => void>();
+
+export function setChatPanels(list: readonly PanelMeta[]): void {
+  const old = chatPanels;
+  if (old.loaded && old.list.length === list.length && list.every((p, i) => sameMeta(p, old.list[i]))) return;
+  chatPanels = { list, loaded: true };
+  for (const notify of chatListeners) notify();
+}
+
+export function subscribeChatPanels(notify: () => void): () => void {
+  chatListeners.add(notify);
+  return () => chatListeners.delete(notify);
+}
+
+export const getChatPanels = () => chatPanels;
+
 export function panelMeta(id: string): PanelMeta | undefined {
-  return CONTENT_PANELS.find((p) => p.id === id) ?? pluginPanels.list.find((p) => p.id === id);
+  return (
+    CONTENT_PANELS.find((p) => p.id === id) ??
+    pluginPanels.list.find((p) => p.id === id) ??
+    chatPanels.list.find((p) => p.id === id)
+  );
 }
 
 /** 面板名字的词条键 */

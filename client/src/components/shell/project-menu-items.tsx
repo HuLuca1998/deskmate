@@ -1,0 +1,143 @@
+import { AlertCircle, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
+import { useT } from "../../i18n/use-t.ts";
+import { relativeTime } from "../../panels/chat/chat-panels.ts";
+import { badgeOf } from "./project-menu.ts";
+
+/** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
+
+export const ICON_BTN =
+  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
+
+const BADGES = {
+  waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
+  running: (
+    <LoaderCircle
+      aria-hidden
+      className="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
+    />
+  ),
+  error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
+};
+
+/** 一个对话：状态标记、标题、相对时间；悬停或右键露出操作菜单 */
+export function SessionRow(p: {
+  session: SessionMeta;
+  now: number;
+  open: boolean;
+  active: boolean;
+  onOpen(): void;
+  onRename(): void;
+  onDelete(): void;
+}) {
+  const { t } = useT();
+  const [menu, setMenu] = useState(false);
+  const title = p.session.title.trim() || t("chat:untitled");
+  const rel = relativeTime(p.session.updatedAt, p.now);
+  const badge = badgeOf(p.session.status);
+  return (
+    <div
+      className={cn(
+        "group/session relative flex h-[30px] items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
+        p.active
+          ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+          : "hover:bg-sidebar-accent/65",
+      )}
+    >
+      <button
+        type="button"
+        title={title}
+        data-chat-session={p.session.id}
+        aria-current={p.active ? "page" : undefined}
+        onClick={p.onOpen}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setMenu(true);
+        }}
+        className={cn(
+          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+          p.active
+            ? "font-medium text-sidebar-foreground"
+            : p.open
+              ? "text-sidebar-foreground/90"
+              : "text-muted-foreground group-hover/session:text-sidebar-foreground",
+        )}
+      >
+        {badge ? (
+          <>
+            {BADGES[badge]}
+            <span className="sr-only">{t(`chat:status.${badge}`)}</span>
+          </>
+        ) : null}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+      </button>
+      {/* 平时显示相对时间，悬停或开着菜单时淡出，露出操作按钮 */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute right-2 text-[11px] text-muted-foreground/75 tabular-nums transition-opacity duration-(--dur-1)",
+          menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
+        )}
+      >
+        {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
+      </span>
+      <Menu
+        label={t("shell:projects.sessionMore")}
+        icon={<MoreHorizontal className="size-3.5" />}
+        open={menu}
+        onOpenChange={setMenu}
+        width="w-36"
+        className={cn(
+          "absolute right-1",
+          menu ? "opacity-100" : "opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
+        )}
+      >
+        <DropdownMenuItem onClick={p.onRename}>
+          <Pencil />
+          {t("shell:projects.renameSession")}
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={p.onDelete}>
+          <Trash2 />
+          {t("shell:projects.deleteSession")}
+        </DropdownMenuItem>
+      </Menu>
+    </div>
+  );
+}
+
+/** 图标按钮 + 往右弹的下拉菜单 */
+export function Menu(p: {
+  label: string;
+  icon: ReactNode;
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange(open: boolean): void;
+  disabled?: boolean;
+  width?: string;
+  className?: string;
+}) {
+  return (
+    <DropdownMenu open={p.open} onOpenChange={p.onOpenChange}>
+      <DropdownMenuTrigger
+        title={p.label}
+        aria-label={p.label}
+        disabled={p.disabled}
+        onClick={(e) => e.stopPropagation()}
+        className={cn(ICON_BTN, p.className)}
+      >
+        {p.icon}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="start" className={p.width ?? "w-48"}>
+        {p.children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

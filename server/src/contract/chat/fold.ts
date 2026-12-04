@@ -1,0 +1,257 @@
+import { appendBlocks, type Blocks, newBlocks } from "./blocks.ts";
+import {
+  type AskAnswer,
+  type AskContent,
+  type AskState,
+  type ChatEvent,
+  keepTail,
+  LIMITS,
+  type PlanEntry,
+  type ToolDiff,
+  type ToolKind,
+  type ToolPatch,
+  type ToolStatus,
+} from "./events.ts";
+
+/**
+ * 把对话事件叠成界面上的一条条（adr-017 §4）。纯函数，server 和界面共用：
+ * - 连着的正文、思考小块拼成一段；思考被别的事打断就算结束，记下起止（「思考了 47 秒」）。
+ * - 连着的工具调用从第一次出现起就收在同一条 tools 里，跑没跑完都不挪位置：界面不会因为一条跑完了被收进组而跳。
+ * - 一轮的计划清单只有一张，后来的整个换掉前面的（ACP 每次发全量）。
+ * - 提问带着状态，答了、失效了在原地改。一轮正常结束不占一条，停了、出错了才有。
+ * 接着上一次的结果叠（prev），没变的条目原样复用，界面按引用比较就知道哪条要重画。
+ */
+
+export interface ToolItem {
+  id: string;
+  title: string;
+  toolKind: ToolKind;
+  status: ToolStatus;
+  input?: string;
+  output: string;
+  exit?: number;
+  paths: string[];
+  diffs: ToolDiff[];
+  start: number;
+  end?: number;
+}
+
+export type ChatItem = { key: string } & (
+  | { kind: "user"; text: string; t: number }
+  /** 正文按 Markdown 的块切好（blocks.ts）：流式时只有最后一块在变 */
+  | { kind: "text"; blocks: Blocks }
+  /** end 没有 = 还在想 */
+  | { kind: "thought"; text: string; start: number; end?: number }
+  | { kind: "tools"; tools: ToolItem[] }
+  | { kind: "plan"; entries: PlanEntry[] }
+  | {
+      kind: "ask";
+      id: string;
+      ask: AskContent;
+      state: AskState;
+      answer?: AskAnswer;
+    }
+  /** 一轮没正常结束：cancelled、max_tokens、error…… */
+  | { kind: "stop"; stop: string }
+  | { kind: "error"; errorKey: string; detail?: string }
+);
+
+export interface Folded {
+  items: ChatItem[];
+  /** 已经叠进来的事件条数：推送带着 from，对得上才接着叠 */
+  count: number;
+  /** 一轮正在跑：从 turnStart 到 turnEnd */
+  running: boolean;
+  turnStart?: number;
+  /**
+   * 工具调用、提问的 id → 条目下标。条目只往后加、原地换，下标永不变，所以各版本共用一张只增的表，
+   * 每推一批不用整张复制（长对话里这是每次推送最大的开销）。
+   */
+  index: Map<string, number>;
+  /** 这一轮的计划清单在哪一条 */
+  plan?: number;
+}
+
+export const EMPTY_FOLD: Folded = {
+  items: [],
+  count: 0,
+  running: false,
+  index: new Map(),
+};
+
+function applyTool(item: ToolItem, p: ToolPatch, t: number): ToolItem {
+  const next = { ...item };
+  if (p.title !== undefined) next.title = p.title;
+  if (p.kind) next.toolKind = p.kind;
+  if (p.status) next.status = p.status;
+  if (
+    (p.status === "completed" || p.status === "failed") &&
+    next.end === undefined
+  )
+    next.end = t;
+  if (p.input !== undefined) next.input = p.input;
+  if (p.output !== undefined) next.output = p.output;
+  if (p.append) next.output = keepTail(next.output + p.append, LIMITS.output);
+  if (p.exit !== undefined) next.exit = p.exit;
+  if (p.paths) next.paths = p.paths;
+  if (p.diffs) next.diffs = p.diffs;
+  return next;
+}
+
+const newTool = (id: string, t: number): ToolItem => ({
+  id,
+  title: "",
+  toolKind: "other",
+  status: "pending",
+  output: "",
+  paths: [],
+  diffs: [],
+  start: t,
+});
+
+/** events 是 prev 之后新来的那些；prev 不给就从头叠 */
+export function foldChat(
+  events: readonly ChatEvent[],
+  prev: Folded = EMPTY_FOLD,
+): Folded {
+  // 从头叠的一份不能往空表的共用索引里写
+  const index = prev.count === 0 ? new Map<string, number>() : prev.index;
+  const items = prev.items.slice();
+  let { running, turnStart, plan } = prev;
+  let seq = prev.count;
+  /** 下标落在这一份里才算（从旧版本接着叠时，共用索引里可能指向它没有、或别的条目；用的地方再核对 id） */
+  const at = (key: string) => {
+    const i = index.get(key);
+    return i !== undefined && i < items.length ? i : undefined;
+  };
+
+  for (const e of events) {
+    const key = `e${++seq}`;
+    const n = items.length;
+    let last = items[n - 1];
+    // 别的事来了：还开着的思考就此结束
+    if (
+      e.type !== "thought" &&
+      last?.kind === "thought" &&
+      last.end === undefined
+    ) {
+      last = items[n - 1] = { ...last, end: e.t };
+    }
+    switch (e.type) {
+      case "user":
+        items.push({ kind: "user", key, text: e.text, t: e.t });
+        break;
+      case "text":
+        if (last?.kind === "text")
+          items[n - 1] = { ...last, blocks: appendBlocks(last.blocks, e.text) };
+        else
+          items.push({
+            kind: "text",
+            key,
+            blocks: appendBlocks(newBlocks(), e.text),
+          });
+        break;
+      case "thought":
+        if (last?.kind === "thought" && last.end === undefined)
+          items[n - 1] = {
+            ...last,
+            text: keepTail(last.text + e.text, LIMITS.text),
+          };
+        else items.push({ kind: "thought", key, text: e.text, start: e.t });
+        break;
+      case "tool": {
+        const i = at(`tool:${e.tool.id}`);
+        const item = i === undefined ? undefined : items[i];
+        if (
+          i !== undefined &&
+          item?.kind === "tools" &&
+          item.tools.some((x) => x.id === e.tool.id)
+        ) {
+          items[i] = {
+            ...item,
+            tools: item.tools.map((x) =>
+              x.id === e.tool.id ? applyTool(x, e.tool, e.t) : x,
+            ),
+          };
+        } else {
+          const tool = applyTool(newTool(e.tool.id, e.t), e.tool, e.t);
+          if (last?.kind === "tools") {
+            items[n - 1] = { ...last, tools: [...last.tools, tool] };
+            index.set(`tool:${e.tool.id}`, n - 1);
+          } else {
+            items.push({ kind: "tools", key, tools: [tool] });
+            index.set(`tool:${e.tool.id}`, n);
+          }
+        }
+        break;
+      }
+      case "plan": {
+        const old = plan === undefined ? undefined : items[plan];
+        if (plan !== undefined && old?.kind === "plan")
+          items[plan] = { ...old, entries: e.entries };
+        else {
+          plan = n;
+          items.push({ kind: "plan", key, entries: e.entries });
+        }
+        break;
+      }
+      case "ask":
+        index.set(`ask:${e.id}`, n);
+        items.push({
+          kind: "ask",
+          key,
+          id: e.id,
+          ask: e.ask,
+          state: "pending",
+        });
+        break;
+      case "answer": {
+        const i = at(`ask:${e.id}`);
+        const old = i === undefined ? undefined : items[i];
+        if (i !== undefined && old?.kind === "ask" && old.id === e.id)
+          items[i] = e.answer
+            ? { ...old, state: e.state, answer: e.answer }
+            : { ...old, state: e.state };
+        break;
+      }
+      case "turnStart":
+        running = true;
+        turnStart = e.t;
+        plan = undefined;
+        break;
+      case "turnEnd":
+        if (e.stop !== "end_turn")
+          items.push({ kind: "stop", key, stop: e.stop });
+        running = false;
+        turnStart = undefined;
+        break;
+      case "error":
+        items.push(
+          e.detail === undefined
+            ? { kind: "error", key, errorKey: e.key }
+            : { kind: "error", key, errorKey: e.key, detail: e.detail },
+        );
+        break;
+    }
+  }
+  const out: Folded = {
+    items,
+    count: prev.count + events.length,
+    running,
+    index,
+  };
+  if (turnStart !== undefined) out.turnStart = turnStart;
+  if (plan !== undefined) out.plan = plan;
+  return out;
+}
+
+/** 推送 sessions.event 的 from 是这批第一条的序号：接得上就接着叠，有重叠跳过重的，中间缺了回 undefined 让调用方整个重取 */
+export function applyPush(
+  prev: Folded,
+  from: number,
+  events: readonly ChatEvent[],
+): Folded | undefined {
+  if (from > prev.count) return undefined;
+  const fresh = events.slice(prev.count - from);
+  return fresh.length === 0 ? prev : foldChat(fresh, prev);
+}

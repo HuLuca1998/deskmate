@@ -1,0 +1,123 @@
+import { readAskContent, readChatEvent } from "./events.ts";
+import {
+  arr,
+  bool,
+  lit,
+  num,
+  type Out,
+  obj,
+  opt,
+  type Shape,
+  str,
+} from "./shape.ts";
+
+/**
+ * 项目、对话、主人请求在接口和推送里长什么样（adr-017 §9）。形状声明一遍，检查和类型都从它来。
+ * 事件本身在 events.ts，叠成界面条目在 fold.ts。
+ */
+
+/** 认识的 agent（adr-017 §2）；claude 先不接 */
+export const AGENT_IDS = ["codex", "agy"] as const;
+export type AgentId = (typeof AGENT_IDS)[number];
+
+/** idle 没进程；starting 起进程、握手、接会话；ready 等主人说话；running 一轮在跑；waiting 有没答的卡片；error 起不来 */
+export const SESSION_STATUSES = [
+  "idle",
+  "starting",
+  "ready",
+  "running",
+  "waiting",
+  "error",
+] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+const id = str(100);
+const many =
+  <T>(s: Shape<T>) =>
+  (raw: unknown) =>
+    arr(s)(raw) ?? [];
+
+/** 项目：本机的一个文件夹（绝对路径） */
+const project = obj({ id, name: str(500), path: str(), addedAt: num });
+/** installed：主人的登录 shell 里找得到 command */
+const agentInfo = obj({
+  id: lit(AGENT_IDS),
+  name: str(200),
+  command: str(500),
+  installed: bool,
+});
+const configChoice = obj({
+  value: str(500),
+  name: str(500),
+  description: opt(str(2000)),
+});
+/** agent 给的一个配置项（模型、模式、思考深度……），ACP 的 configOptions 拍平分组后的样子；category 给界面挑图标 */
+export const configOption = obj({
+  id: str(200),
+  name: str(500),
+  category: opt(str(100)),
+  value: str(500),
+  choices: (raw: unknown) => arr(configChoice, 500)(raw) ?? [],
+});
+const usage = obj({ used: num, size: num });
+/** error：status 为 error 时，词条的键 */
+const sessionMeta = obj({
+  id,
+  projectId: id,
+  agent: lit(AGENT_IDS),
+  title: str(1000),
+  createdAt: num,
+  updatedAt: num,
+  status: lit(SESSION_STATUSES),
+  config: many(configOption),
+  usage: opt(usage),
+  error: opt(str(200)),
+});
+/** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
+const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });
+/** sessions.event 推送：一批新事件，from 是第一条的序号；有一条坏的整批不认（序号会对不上，让界面整个重取） */
+const eventsPush = obj({
+  sessionId: id,
+  from: num,
+  events: arr(readChatEvent, 100_000, true),
+});
+/** 一条没答的主人请求（adr-017 §5） */
+const ownerRequest = obj({
+  id,
+  sessionId: id,
+  ask: readAskContent,
+  createdAt: num,
+});
+/** 对话面板右上角的环境信息（adr-017 §8）：instructions 是项目里给 agent 的指令文件，mcpTools 是网关给了几个工具 */
+const environment = obj({
+  host: str(500),
+  project: obj({ name: str(500), path: str() }),
+  git: opt(obj({ branch: str(500), worktree: bool })),
+  instructions: many(str(200)),
+  agent: obj({ id: lit(AGENT_IDS), name: str(200), version: opt(str(100)) }),
+  config: many(configOption),
+  mcpTools: num,
+  usage: opt(usage),
+});
+
+export type Project = Out<typeof project>;
+export type AgentInfo = Out<typeof agentInfo>;
+export type ConfigChoice = Out<typeof configChoice>;
+export type ConfigOption = Out<typeof configOption>;
+export type Usage = Out<typeof usage>;
+export type SessionMeta = Out<typeof sessionMeta>;
+export type SessionDetail = Out<typeof sessionDetail>;
+export type SessionEventsPush = Out<typeof eventsPush>;
+export type OwnerRequest = Out<typeof ownerRequest>;
+export type Environment = Out<typeof environment>;
+
+export const readProject = project;
+export const readProjects = many(project);
+export const readAgents = many(agentInfo);
+export const readSessionMeta = sessionMeta;
+export const readSessions = many(sessionMeta);
+export const readSessionDetail = sessionDetail;
+export const readSessionEventsPush = eventsPush;
+export const readOwnerRequest = ownerRequest;
+export const readOwnerRequests = many(ownerRequest);
+export const readEnvironment = environment;

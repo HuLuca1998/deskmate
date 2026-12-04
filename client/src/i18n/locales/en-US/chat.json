@@ -1,0 +1,115 @@
+{
+  "untitled": "New chat",
+  "gone": "This chat was deleted.",
+  "empty": "Ask {{agent}} to do something in {{project}}",
+  "status": {
+    "starting": "Starting {{agent}}",
+    "running": "Working",
+    "working": "Working {{duration}}",
+    "waiting": "Waiting for you",
+    "error": "Error"
+  },
+  "header": {
+    "rename": "Double-click to rename"
+  },
+  "duration": {
+    "seconds": "{{seconds}}s",
+    "minutes": "{{minutes}}m {{seconds}}s"
+  },
+  "thought": {
+    "thinking": "Thinking {{duration}}",
+    "thoughtFor": "Thought for {{duration}}",
+    "done": "Thoughts"
+  },
+  "tool": {
+    "group": {
+      "commands": "Ran {{count}} commands",
+      "reads": "Looked at {{count}} places",
+      "tools": "Used {{count}} tools"
+    },
+    "now": "now {{what}}",
+    "failed": "{{count}} failed",
+    "exit": "exit {{code}}",
+    "newFile": "new",
+    "copy": "Copy",
+    "untitled": "Tool call",
+    "noDetail": "Nothing more to show"
+  },
+  "copied": "Copied",
+  "copyCode": "Copy code",
+  "plan": {
+    "title": "Plan"
+  },
+  "stop": {
+    "cancelled": "Stopped",
+    "maxTokens": "Hit the output limit",
+    "refusal": "The agent refused",
+    "other": "The turn ended early ({{reason}})"
+  },
+  "ask": {
+    "permission": "Needs your OK",
+    "form": "Needs your answer",
+    "note": "Add a note (optional)",
+    "multiMax": "Up to {{max}}",
+    "submit": "Submit",
+    "decline": "Skip",
+    "yes": "yes",
+    "no": "no",
+    "sep": ", ",
+    "answered": "Answered",
+    "declined": "Skipped",
+    "expired": "Expired: the agent process exited",
+    "cancelled": "Cancelled: the turn was stopped"
+  },
+  "composer": {
+    "placeholder": "Message {{agent}}",
+    "send": "Send (Return)",
+    "stop": "Stop this turn",
+    "toBottom": "Jump to latest",
+    "context": "Context {{percent}}%",
+    "usage": "Context {{used}} / {{size}} ({{percent}}%)"
+  },
+  "env": {
+    "title": "Environment",
+    "loading": "Loading",
+    "host": "Computer",
+    "project": "Project",
+    "reveal": "Show in Finder",
+    "path": "Path",
+    "git": "Branch",
+    "worktree": "worktree",
+    "instructions": "Instructions",
+    "none": "None",
+    "agent": "Agent",
+    "mcp": "MCP tools",
+    "mcpCount": "{{count}}",
+    "context": "Context"
+  },
+  "time": {
+    "justNow": "now",
+    "minutes": "{{count}}m",
+    "hours": "{{count}}h",
+    "days": "{{count}}d"
+  },
+  "config": {
+    "model": "Model",
+    "mode": "Mode",
+    "thought_level": "Reasoning",
+    "value": {
+      "read-only": "Read only",
+      "agent": "Can edit",
+      "agent-full-access": "Full access",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high"
+    }
+  },
+  "perm": {
+    "allow_once": "Allow once",
+    "allow_always": "Always allow",
+    "reject_once": "Deny",
+    "reject_always": "Always deny"
+  }
+}
