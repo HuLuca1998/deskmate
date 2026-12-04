@@ -5,6 +5,7 @@ import path from "node:path";
 import type { BrowserWindow } from "electron";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { HELLO_BEFORE } from "./chat-agent.ts";
+import { runChatLayoutCheck } from "./chat-layout-check.ts";
 import { runChatLongCheck } from "./chat-long-check.ts";
 import { runChatMenuCheck } from "./chat-menu-check.ts";
 import { runRealChat } from "./chat-real.ts";
@@ -191,6 +192,7 @@ export async function runChatCheck(
   await win.webContents.executeJavaScript(
     `(${VISIBLE})("button[aria-pressed]")?.click()`,
   );
+  await runChatLayoutCheck(win, shot, wait);
 
   for (const [name, mode] of [
     ["ask", "light"],

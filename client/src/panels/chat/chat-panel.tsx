@@ -221,7 +221,12 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div ref={feed.scroller} onScroll={feed.onScroll} className="h-full overflow-y-auto overscroll-contain">
+        <div
+          ref={feed.scroller}
+          data-chat-feed
+          onScroll={feed.onScroll}
+          className="h-full overflow-y-auto overscroll-contain"
+        >
           <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
             {!folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
@@ -262,7 +267,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
           data-to-bottom={feed.atBottom ? "hidden" : "shown"}
           onClick={feed.follow}
           className={cn(
-            "absolute right-4 bottom-2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform] duration-(--dur-2) ease-(--ease-out-soft)",
+            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
             feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
           )}
         >
