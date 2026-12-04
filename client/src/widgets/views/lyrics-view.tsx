@@ -165,7 +165,7 @@ function TransportControls({
       <button
         type="button"
         className={cn(
-          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
+          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
           btn,
         )}
         title={t("widgets:media.prev")}
@@ -179,7 +179,7 @@ function TransportControls({
       <button
         type="button"
         className={cn(
-          "grid place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
+          "grid place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
           btn,
           playing && !disabled
             ? "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -201,7 +201,7 @@ function TransportControls({
       <button
         type="button"
         className={cn(
-          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
+          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
           btn,
         )}
         title={t("widgets:media.next")}
@@ -324,7 +324,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
           <button
             type="button"
             className={cn(
-              "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
+              "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
               np?.playing && media.available
                 ? "bg-primary text-primary-foreground hover:bg-primary/90"
                 : "bg-secondary/80 text-foreground hover:bg-accent",
@@ -378,7 +378,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
             <button
               type="button"
               className={cn(
-                "relative z-10 grid size-6 shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
+                "relative z-10 grid size-6 shrink-0 place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
                 np?.playing && media.available
                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
                   : "bg-secondary/80 text-foreground hover:bg-accent",

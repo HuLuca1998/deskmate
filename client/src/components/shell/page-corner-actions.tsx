@@ -43,7 +43,7 @@ export function PageCornerActions({ id }: { id: string }) {
   return (
     <div
       className={cn(
-        "absolute right-3.5 bottom-3.5 z-30 flex items-center gap-1 rounded-full bg-card/65 p-1 shadow-tile ring-1 ring-foreground/15 backdrop-blur-xl transition-[opacity,transform] duration-(--dur-2) ease-out-soft motion-reduce:transition-none",
+        "absolute right-3.5 bottom-3.5 z-30 flex items-center gap-1 rounded-full bg-card/65 p-1 shadow-tile ring-1 ring-foreground/15 backdrop-blur-xl transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft motion-reduce:transition-none",
         editing
           ? "scale-100 opacity-95 hover:opacity-100"
           : "scale-[0.95] opacity-25 hover:scale-100 hover:opacity-100 focus-within:scale-100 focus-within:opacity-100",

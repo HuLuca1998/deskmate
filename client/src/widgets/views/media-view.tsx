@@ -94,7 +94,7 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
     <button
       type="button"
       className={cn(
-        "grid place-items-center rounded-full transition-[background-color,color,transform] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
+        "grid place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
         compact ? "size-7" : "size-8",
         view.playing && !off
           ? "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -122,7 +122,7 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
       <button
         type="button"
         className={cn(
-          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
+          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35 motion-reduce:transition-none",
           compact ? "size-6" : "size-7",
         )}
         title={label}

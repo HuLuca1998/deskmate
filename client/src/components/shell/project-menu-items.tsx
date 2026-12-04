@@ -15,7 +15,7 @@ import { badgeOf } from "./project-menu.ts";
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
 export const ICON_BTN =
-  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
+  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
 
 const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,

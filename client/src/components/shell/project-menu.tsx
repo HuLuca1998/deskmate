@@ -140,7 +140,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
               setPopover((v) => (v || !rect ? undefined : popoverAt(rect, window.innerHeight, POPOVER_H)));
             }}
             className={cn(
-              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
               (chatActive || popover) && "bg-sidebar-accent text-sidebar-foreground",
             )}
           >
