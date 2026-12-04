@@ -5,7 +5,7 @@ import { badgeOf, byProject, parseCollapsed, popoverAt, toggled } from "./projec
 
 const s = (id: string, projectId: string) => ({ id, projectId }) as SessionMeta;
 
-test("byProject：按项目分，组内保持原来的先后", () => {
+test("byProject：按项目分，组内保持原来的先后；归档的不列", () => {
   const got = byProject([s("a", "p1"), s("b", "p2"), s("c", "p1")]);
   assert.deepEqual([...got.keys()], ["p1", "p2"]);
   assert.deepEqual(
@@ -13,6 +13,20 @@ test("byProject：按项目分，组内保持原来的先后", () => {
     ["a", "c"],
   );
   assert.equal(byProject(undefined).size, 0);
+  const archived = { ...s("d", "p1"), archivedAt: 5 } as SessionMeta;
+  assert.deepEqual(
+    byProject([s("a", "p1"), archived, { ...s("e", "p3"), archivedAt: 0 } as SessionMeta])
+      .get("p1")
+      ?.map((x) => x.id),
+    ["a"],
+    "归档的不列（归档时间是 0 也算归档）",
+  );
+  assert.equal(byProject([archived]).has("p1"), false, "只剩归档的项目不留空组");
+  assert.equal(
+    byProject([{ ...s("e", "p3"), archivedAt: 0 } as SessionMeta]).has("p3"),
+    false,
+    "归档时间是 0 也算归档",
+  );
 });
 
 test("badgeOf：在等 > 在跑（含起进程）> 出错，别的不标", () => {

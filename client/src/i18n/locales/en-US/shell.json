@@ -4,7 +4,8 @@
   "panel": {
     "home": "Home",
     "mcp": "MCP",
-    "menu": "Menu"
+    "menu": "Menu",
+    "sessions": "Chats"
   },
   "pluginsMenu": {
     "label": "Plugins",
@@ -42,7 +43,11 @@
     "deleteSessionNote": "This chat history will be permanently deleted.",
     "deleteConfirm": "Delete",
     "expandProject": "Expand project “{{name}}”",
-    "collapseProject": "Collapse project “{{name}}”"
+    "collapseProject": "Collapse project “{{name}}”",
+    "archiveSession": "Archive",
+    "archivedToast": "Archived “{{name}}”",
+    "viewAll": "View all chats",
+    "viewProject": "View all chats in this project"
   },
   "closePanel": "Close {{name}}",
   "owner": {
@@ -91,5 +96,24 @@
     "full": "Home is full; remove something first",
     "added": "Added to Home: {{name}}",
     "hint": "Click to add to Home or drag it; marked ones can also go on the island"
+  },
+  "sessions": {
+    "title": "Chats",
+    "subtitle": "Chats from every project. Archived ones stay under Archived and can be restored anytime.",
+    "active": "Active",
+    "archived": "Archived",
+    "search": "Search titles or projects",
+    "clearSearch": "Clear search",
+    "onlyProject": "Only “{{name}}”",
+    "allProjects": "Show all projects",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "delete": "Delete chat",
+    "open": "Open chat",
+    "archivedAt": "Archived {{time}}",
+    "noProject": "Project removed",
+    "emptyActive": "No chats yet. Click “+” on a project in the sidebar to start one.",
+    "emptyArchived": "No archived chats. Archive one from its “⋯” menu.",
+    "noMatch": "No matching chats"
   }
 }

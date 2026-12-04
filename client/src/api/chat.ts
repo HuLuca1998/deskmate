@@ -80,10 +80,10 @@ export async function getEnvironment(id: string): Promise<Environment> {
   return must(readEnvironment(await request(ROUTES.sessionsGetEnvironment, { query: { id } })));
 }
 
-/** 改标题，或者改一个配置项（模型、模式、思考深度……，值要是这个配置项给的选项之一） */
+/** 改标题、改一个配置项（模型、模式、思考深度……，值要是这个配置项给的选项之一），或者归档 / 取消归档 */
 export async function updateSession(
   id: string,
-  patch: { title?: string; config?: { id: string; value: string } },
+  patch: { title?: string; config?: { id: string; value: string }; archived?: boolean },
 ): Promise<SessionMeta> {
   return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch } })));
 }
