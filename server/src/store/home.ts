@@ -28,6 +28,8 @@ export interface DeskmateHome {
   readonly dataDir: string;
   /** 本机辅助工具目录：bin/ */
   readonly binDir: string;
+  /** Deskmate 自己装的依赖（node、npm 包）：tools/（adr-018） */
+  readonly toolsDir: string;
   /** 运行日志目录：logs/ */
   readonly logsDir: string;
   /** 运行态文件：runtime.json（0600，退出时删除） */
@@ -79,6 +81,7 @@ export function createDeskmateHome(root: string): DeskmateHome {
     pluginsCacheDir: path.join(cacheDir, "plugins"),
     dataDir: path.join(resolved, "data"),
     binDir: path.join(resolved, "bin"),
+    toolsDir: path.join(resolved, "tools"),
     logsDir: path.join(resolved, "logs"),
     runtimeFile: path.join(resolved, "runtime.json"),
     files: {
@@ -105,6 +108,7 @@ export function ensureHomeDirs(home: DeskmateHome): void {
     home.pluginsCacheDir,
     home.dataDir,
     home.binDir,
+    home.toolsDir,
     home.logsDir,
   ]) {
     fs.mkdirSync(dir, { recursive: true });

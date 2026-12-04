@@ -8,6 +8,8 @@ import { mountDock } from "../modules/dock/router.ts";
 import type { DockService } from "../modules/dock/service.ts";
 import { mountDrag } from "../modules/drag/router.ts";
 import type { DragService } from "../modules/drag/service.ts";
+import { mountEnvironment } from "../modules/environment/router.ts";
+import type { EnvironmentService } from "../modules/environment/service.ts";
 import { mountIsland } from "../modules/island/router.ts";
 import type { IslandService } from "../modules/island/service.ts";
 import type { MountEndpoints } from "../modules/mcp/api.ts";
@@ -73,6 +75,8 @@ export interface Services {
   storage: StorageService;
   systemMonitor: SystemMonitorService;
   mcp: McpService;
+  /** 环境与依赖（adr-018） */
+  environment: EnvironmentService;
   mcpEndpoints: MountEndpoints;
   /** 对话与项目（adr-017）：内核的会话、找主人 */
   chat: {
@@ -102,6 +106,7 @@ export function mountAll(services: Services): Router {
   mountMedia(router, services.media);
   mountDiscord(router, services.discord);
   mountMcp(router, services.mcp, services.mcpEndpoints);
+  mountEnvironment(router, services.environment);
   mountProjects(router, services.chat.projects);
   mountSessions(router, services.chat.sessions);
   mountOwner(router, services.chat.owner);

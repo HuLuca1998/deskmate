@@ -33,6 +33,7 @@ export const EVENT_TYPES = [
   "sessions.changed",
   "sessions.event",
   "owner.changed",
+  "environment.changed",
   "reset",
   "ping",
 ] as const;

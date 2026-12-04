@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { McpTransport } from "../contract/mcp.ts";
+import { readyChildEnv } from "../env/child-env.ts";
 
 /**
  * 内核连下游 MCP 服务的客户端（adr-016 §6）：stdio 起子进程，http 走 streamable HTTP。
@@ -97,7 +98,12 @@ export class Downstream {
 
   /** 连上并握手；失败抛错，错误里带 stderr 的最后几行 */
   async start(): Promise<void> {
-    if (this.transport.kind === "stdio") this.spawn(this.transport);
+    if (this.transport.kind === "stdio") {
+      // 启动时主人的环境还在读：等它读完，npx、uvx 才找得到（adr-018 §1）
+      const env = await readyChildEnv();
+      if (this.closed) throw new Error("closed");
+      this.spawn(this.transport, env);
+    }
     await this.request(
       "initialize",
       {
@@ -143,12 +149,13 @@ export class Downstream {
     return this.stderr.trim().split("\n").slice(-4).join("\n");
   }
 
-  private spawn(t: Extract<McpTransport, { kind: "stdio" }>): void {
-    // 从程序坞打开的 app 的 PATH 很短：经主人的登录 shell 起，npx、uvx 才找得到。
-    // 不加 -i：交互 shell 会往 stdout 打字，搅乱 JSON-RPC
-    const shell = process.env.SHELL || "/bin/zsh";
-    const proc = spawn(shell, ["-lc", 'exec "$0" "$@"', t.command, ...t.args], {
-      env: { ...process.env, ...t.env },
+  private spawn(
+    t: Extract<McpTransport, { kind: "stdio" }>,
+    env: Record<string, string>,
+  ): void {
+    // 直接起，不包 shell：环境是启动时读到的主人的完整环境，PATH 里有 nvm、Homebrew（adr-018）
+    const proc = spawn(t.command, t.args, {
+      env: { ...env, ...t.env },
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.proc = proc;

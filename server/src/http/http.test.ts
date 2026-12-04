@@ -13,6 +13,7 @@ import { DiagService } from "../modules/diag/service.ts";
 import { DiscordService } from "../modules/discord/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import { DragService } from "../modules/drag/service.ts";
+import { memoryEnvironment } from "../modules/environment/memory.ts";
 import { IslandService } from "../modules/island/service.ts";
 import { McpService } from "../modules/mcp/service.ts";
 import { MediaService } from "../modules/media/service.ts";
@@ -192,6 +193,7 @@ const router = mountAll({
     base: () => "http://127.0.0.1:0/mcp/",
     bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
   },
+  environment: memoryEnvironment(events),
   chat: memoryChat(events),
 });
 

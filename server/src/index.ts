@@ -8,7 +8,8 @@ import {
   screen,
   shell,
 } from "electron";
-import { type Chat, createChat } from "./chat/electron.ts";
+import { createAgentStack } from "./agent-stack.ts";
+import type { Chat } from "./chat/electron.ts";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
 import { islandLayout } from "./contract/island.ts";
@@ -16,13 +17,14 @@ import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
 import { createApiServer, listenPlan, newToken } from "./http/server.ts";
-import { createMcp } from "./mcp/electron.ts";
+import type { createMcp } from "./mcp/electron.ts";
 import { startNowPlaying } from "./media/start.ts";
 import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import type { DiscordService } from "./modules/discord/service.ts";
 import { DockService } from "./modules/dock/service.ts";
 import { DragService } from "./modules/drag/service.ts";
+import type { EnvironmentService } from "./modules/environment/service.ts";
 import { IslandService } from "./modules/island/service.ts";
 import type { MediaService } from "./modules/media/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
@@ -50,7 +52,6 @@ import {
 } from "./plugins/electron.ts";
 import { systemGit } from "./plugins/git.ts";
 import { closePluginStreams } from "./plugins/plugin-api.ts";
-import { fakeChatLaunch } from "./selfcheck/chat-agent.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
@@ -119,6 +120,7 @@ let pet: PetService | undefined;
 let systemMonitor: SystemMonitorService | undefined;
 let mcp: ReturnType<typeof createMcp> | undefined;
 let chat: Chat | undefined;
+let environment: EnvironmentService | undefined;
 let cards: ReturnType<typeof desktopCardWindows> | undefined;
 let pluginState: PluginState | undefined;
 let hosts: ReturnType<typeof pluginHosts> | undefined;
@@ -156,6 +158,7 @@ function shutdown(): void {
   pet?.stop();
   systemMonitor?.stop();
   chat?.shutdown();
+  environment?.stop();
   mcp?.service.stopAll();
   discord?.stop();
   media?.stop();
@@ -395,24 +398,16 @@ async function start(): Promise<void> {
   systemMonitor = new SystemMonitorService(
     new MacSystemCollector(home?.binDir),
   );
-  // MCP 集中管理（adr-016）：插件的工具、插件声明的服务、主人加的服务，经一个网关交给 agent
-  mcp = createMcp({
+  // 环境 → MCP 网关 → 对话（adr-018、016、017）
+  ({ environment, mcp, chat } = createAgentStack({
     home,
     events,
+    packaged: build.packaged,
     plugins: () => plugins,
     here: import.meta.dirname,
     version: app.getVersion(),
-    log: (line) => console.error(line),
-  });
-  // 对话与项目（adr-017）：经 ACP 和 agent 对话，每个对话挂一个 MCP 网关
-  chat = createChat({
-    home,
-    events,
-    mcp,
-    version: app.getVersion(),
-    launch:
-      shotsDir && !process.env.DESKMATE_CHAT_REAL ? fakeChatLaunch : undefined,
-  });
+    fakeChat: Boolean(shotsDir) && !process.env.DESKMATE_CHAT_REAL,
+  }));
   handlePluginProtocol(
     plugins,
     pluginState,
@@ -449,6 +444,7 @@ async function start(): Promise<void> {
     systemMonitor,
     mcp: mcp.service,
     mcpEndpoints: mcp.endpoints,
+    environment,
     chat,
   });
 

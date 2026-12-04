@@ -1,5 +1,6 @@
 import path from "node:path";
 import { BrowserWindow, dialog, shell } from "electron";
+import { readyChildEnv } from "../env/child-env.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
@@ -7,7 +8,7 @@ import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
-import { isInstalled, type Launch, launchProcess } from "./acp/process.ts";
+import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { SessionStore } from "./store.ts";
 
 /**
@@ -18,8 +19,6 @@ import { SessionStore } from "./store.ts";
 
 /** 进程闲 10 分钟就关（adr-017 §3） */
 const IDLE_MS = 10 * 60_000;
-/** 装没装的结果记一会儿：列 agent 时不用每次都起登录 shell */
-const INSTALLED_TTL = 60_000;
 
 export interface Chat {
   projects: ProjectService;
@@ -33,6 +32,8 @@ export function createChat(opts: {
   events: EventHub;
   mcp: { service: McpService; endpoints: MountEndpoints };
   version: string;
+  /** 命令找哪一份、用什么环境（环境服务，adr-018） */
+  resolve: Resolve;
   /** 自查换成进程内的假 agent（selfcheck/chat-agent.ts）：不起主人的 codex、agy，也就都当装了 */
   launch?: Launch;
 }): Chat {
@@ -44,7 +45,6 @@ export function createChat(opts: {
     new JsonFile(ownerDir, "requests-v1.json"),
     opts.events,
   );
-  const cache = new Map<string, { ok: boolean; at: number }>();
   let sessions: SessionService | undefined;
   const projects = new ProjectService(
     new JsonFile(opts.home?.configDir, "projects-v1.json"),
@@ -70,16 +70,14 @@ export function createChat(opts: {
     projects: () => projects,
     owner,
     events: opts.events,
-    launch: opts.launch ?? launchProcess,
+    launch: opts.launch ?? processLauncher(opts.resolve),
     version: opts.version,
     idleMs: IDLE_MS,
     async installed(command) {
       if (opts.launch) return true;
-      const hit = cache.get(command);
-      if (hit && Date.now() - hit.at < INSTALLED_TTL) return hit.ok;
-      const ok = await isInstalled(command);
-      cache.set(command, { ok, at: Date.now() });
-      return ok;
+      // 启动时环境还在读：等读完再答，不然刚打开就列 agent 会全是「没装」
+      await readyChildEnv();
+      return opts.resolve(command) !== undefined;
     },
     mounts: {
       ensure: (label, token) =>

@@ -220,7 +220,22 @@ export const ERRORS = {
   chatAgentMissing: def(
     42202,
     "err.chat.agentMissing",
-    "The agent command (params.command) was not found in the login shell; install it first.",
+    "The agent command (params.command) was not found; install it under Settings → Environment.",
+  ),
+  envNoCopy: def(
+    40407,
+    "err.env.noCopy",
+    "That path is not one of the copies found for this tool (params.tool); rescan with POST /api/v1/environment/checkEnvironment.",
+  ),
+  envNotRemovable: def(
+    40905,
+    "err.env.notRemovable",
+    "Only the copy Deskmate installed itself can be removed here (params.tool).",
+  ),
+  envNothingToRun: def(
+    42203,
+    "err.env.nothingToRun",
+    "None of the requested items can be installed or updated from here; see the tool's link instead.",
   ),
   chatAgentFailed: def(
     50210,

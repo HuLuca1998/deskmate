@@ -46,6 +46,7 @@ test("createDeskmateHome 与 ensureHomeDirs：生成标准目录树并隔离插�
     home.pluginsCacheDir,
     home.dataDir,
     home.binDir,
+    home.toolsDir,
     home.logsDir,
   ]) {
     assert.ok(fs.existsSync(dir), `目录应存在：${dir}`);
