@@ -38,7 +38,9 @@
   "copied": "已复制",
   "copyCode": "复制代码",
   "plan": {
-    "title": "计划"
+    "title": "计划",
+    "collapse": "收起计划",
+    "expand": "展开计划"
   },
   "stop": {
     "cancelled": "已停止",

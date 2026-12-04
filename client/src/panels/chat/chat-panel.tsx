@@ -8,10 +8,11 @@ import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { keepFollowing, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
+import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
+import { PinnedPlan } from "./plan.tsx";
 
 /**
  * 对话面板（adr-017，product.md 第 90 条）：顶栏 → 对话 → 状态行 → 输入框；环境信息浮在右上角。
@@ -191,6 +192,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const project = projects?.find((p) => p.id === meta.projectId);
   const agent = agents?.find((a) => a.id === meta.agent)?.name ?? meta.agent;
   const running = turnBusy(meta.status, folded?.running ?? false);
+  const pinned = pinnedPlan(folded, running);
   return (
     <div
       data-chat-panel={sessionId}
@@ -238,26 +240,28 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
                 {t("chat:empty", { project: project?.name ?? "", agent })}
               </p>
             ) : (
-              feed.items.map((item) => (
-                <div
-                  key={item.key}
-                  className={cn(
-                    // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                    // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                    // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                    "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                    feed.fresh(item.key) &&
-                      "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
-                  )}
-                >
-                  <ItemView
-                    item={item}
-                    root={project?.path}
-                    answering={item.kind === "ask" && actions.answer.pending}
-                    onAnswer={answer}
-                  />
-                </div>
-              ))
+              feed.items.map((item) =>
+                item === pinned ? null : (
+                  <div
+                    key={item.key}
+                    className={cn(
+                      // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                      // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                      // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                      "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                      feed.fresh(item.key) &&
+                        "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
+                    )}
+                  >
+                    <ItemView
+                      item={item}
+                      root={project?.path}
+                      answering={item.kind === "ask" && actions.answer.pending}
+                      onAnswer={answer}
+                    />
+                  </div>
+                ),
+              )
             )}
           </div>
         </div>
@@ -278,6 +282,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
         </Button>
       </div>
 
+      {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
       <StatusLine meta={meta} folded={folded} agent={agent} />
       {meta.archivedAt !== undefined ? (
         <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />

@@ -1,5 +1,5 @@
-import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
-import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
+import type { FormValue, PlanEntry } from "../../../../server/src/contract/chat/events.ts";
+import { type ChatItem, type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
@@ -43,6 +43,28 @@ export function keepFollowing(following: boolean, lastTop: number, box: ScrollBo
 export function turnBusy(status: SessionStatus, recordOpen: boolean): boolean {
   if (status === "running" || status === "waiting") return true;
   return status === "starting" && recordOpen;
+}
+
+type PlanItem = Extract<ChatItem, { kind: "plan" }>;
+
+/**
+ * 钉在输入框上方的计划：这一轮还在跑、这一轮发过计划（fold 的 plan 只指这一轮的）。
+ * 钉着的那张对话里先不画，一轮结束就回到对话里原来的位置
+ */
+export function pinnedPlan(
+  folded: { items: readonly ChatItem[]; plan?: number } | undefined,
+  busy: boolean,
+): PlanItem | undefined {
+  if (!busy || folded?.plan === undefined) return undefined;
+  const item = folded.items[folded.plan];
+  return item?.kind === "plan" && item.entries.length > 0 ? item : undefined;
+}
+
+/** 计划的进度：做完几项；眼下这项是正在做的那项，没标正在做就取第一项没做完的 */
+export function planProgress(entries: readonly PlanEntry[]) {
+  const done = entries.filter((e) => e.status === "completed").length;
+  const current = entries.find((e) => e.status === "in_progress") ?? entries.find((e) => e.status !== "completed");
+  return { done, total: entries.length, current };
 }
 
 /** 侧栏对话右侧的短时间：刚刚 / 5m / 3h / 2d */

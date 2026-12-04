@@ -251,6 +251,8 @@ export async function runChatCheck(
     (id) => open(win, id),
     shot,
     wait,
+    (mode) =>
+      services.settings.patch({ appearance: { palette: "graphite", mode } }),
   );
   await runChatLongCheck(
     win,

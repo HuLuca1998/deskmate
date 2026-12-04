@@ -38,7 +38,9 @@
   "copied": "Copied",
   "copyCode": "Copy code",
   "plan": {
-    "title": "Plan"
+    "title": "Plan",
+    "collapse": "Collapse plan",
+    "expand": "Expand plan"
   },
   "stop": {
     "cancelled": "Stopped",

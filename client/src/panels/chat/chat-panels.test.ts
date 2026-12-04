@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import {
   chatPanelId,
@@ -16,6 +16,8 @@ import {
   NEAR_BOTTOM,
   percent,
   permLabel,
+  pinnedPlan,
+  planProgress,
   relativeTime,
   relPath,
   savedChatPanels,
@@ -264,4 +266,35 @@ test("在不在跑以服务端状态为准：记录里没收尾不算；在等�
   assert.equal(turnBusy("error", true), false);
   assert.equal(turnBusy("starting", true), true, "发了话正在起进程");
   assert.equal(turnBusy("starting", false), false, "刚新建、还没说话");
+});
+
+test("钉住的计划：只在这一轮还在跑、这一轮发过计划时；空计划、指错的不钉", () => {
+  const plan: ChatItem = {
+    kind: "plan",
+    key: "e3",
+    entries: [
+      { content: "读代码", status: "completed" },
+      { content: "改", status: "in_progress" },
+    ],
+  };
+  const items: ChatItem[] = [{ kind: "user", key: "e1", text: "a", t: 0 }, plan];
+  assert.equal(pinnedPlan({ items, plan: 1 }, true), plan);
+  assert.equal(pinnedPlan({ items, plan: 1 }, false), undefined, "一轮结束：收回对话里");
+  assert.equal(pinnedPlan({ items }, true), undefined, "这一轮没发计划（上一轮的不算）");
+  assert.equal(pinnedPlan({ items, plan: 0 }, true), undefined, "指到的不是计划");
+  assert.equal(pinnedPlan(undefined, true), undefined);
+  const empty: ChatItem[] = [{ kind: "plan", key: "e1", entries: [] }];
+  assert.equal(pinnedPlan({ items: empty, plan: 0 }, true), undefined, "空计划不占位置");
+});
+
+test("计划进度：做完几项；眼下这项先取正在做的，没有就取第一项没做完的", () => {
+  const e = (content: string, status: "pending" | "in_progress" | "completed") => ({ content, status });
+  assert.deepEqual(planProgress([e("a", "completed"), e("b", "pending"), e("c", "in_progress")]), {
+    done: 1,
+    total: 3,
+    current: e("c", "in_progress"),
+  });
+  assert.equal(planProgress([e("a", "completed"), e("b", "pending")]).current?.content, "b");
+  assert.equal(planProgress([e("a", "completed")]).current, undefined, "都做完了");
+  assert.deepEqual(planProgress([]), { done: 0, total: 0, current: undefined });
 });

@@ -1,4 +1,4 @@
-import { AlertCircle, Check, ChevronRight, Circle, LoaderCircle, OctagonX, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronRight, OctagonX, Sparkles } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
@@ -7,6 +7,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
 import { MarkdownView } from "./markdown-view.tsx";
+import { Plan } from "./plan.tsx";
 import { ToolsItem } from "./tools.tsx";
 
 /** 对话里的一条（fold.ts 的 ChatItem）怎么画。条目没变（引用相同）就不重画 */
@@ -56,46 +57,6 @@ function Thought({ item }: { item: Of<"thought"> }) {
         </div>
       ) : null}
     </div>
-  );
-}
-
-function Plan({ item }: { item: Of<"plan"> }) {
-  const { t } = useT();
-  const done = item.entries.filter((e) => e.status === "completed").length;
-  return (
-    <section aria-label={t("chat:plan.title")} className="rounded-lg px-3 py-2.5 ring-1 ring-border">
-      <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-muted-foreground">
-        {t("chat:plan.title")}
-        <span className="tabular-nums">
-          {done}/{item.entries.length}
-        </span>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
-        {item.entries.map((e, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整张换，位置就是身份
-          <li key={i} className="flex items-start gap-2">
-            {e.status === "completed" ? (
-              <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
-            ) : e.status === "in_progress" ? (
-              <LoaderCircle
-                className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                aria-hidden
-              />
-            ) : (
-              <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
-            )}
-            <span
-              className={cn(
-                "min-w-0 break-words select-text",
-                e.status === "completed" && "text-muted-foreground line-through decoration-muted-foreground/40",
-              )}
-            >
-              {e.content}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -162,7 +123,7 @@ export const ItemView = memo(function ItemView({
     case "tools":
       return <ToolsItem tools={item.tools} root={root} />;
     case "plan":
-      return <Plan item={item} />;
+      return <Plan entries={item.entries} />;
     case "ask":
       return <AskCard item={item} pending={answering} onAnswer={onAnswer} />;
     case "stop":

@@ -204,6 +204,19 @@ export const fakeChatLaunch: Launch = () => {
       }
       // 「live」：面板开着时流一段正文（几个字一推），跑一条命令，紧接着要权限：量卡片冒出来那一刻的布局
       if (text === "live") {
+        // 一轮里发了计划、又停在等权限：计划钉在输入框上方
+        await update({
+          sessionUpdate: "plan",
+          entries: [
+            ["Read the build script", "completed"],
+            ["Clean the dist folder", "in_progress"],
+            ["Rebuild and run the tests", "pending"],
+          ].map(([content, status]) => ({
+            content,
+            priority: "medium",
+            status,
+          })),
+        });
         for (let i = 0; i < REPLY.length; i += 6) {
           await update({
             sessionUpdate: "agent_message_chunk",
