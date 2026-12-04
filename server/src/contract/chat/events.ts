@@ -132,11 +132,13 @@ const askAnswer = tagged("kind", {
 
 const t = num;
 const text = obj({ t, text: str(LIMITS.text) });
+/** agent 说的话、想的：msg 是 ACP 的 messageId，同一条消息的小块共用一个，换了就是新的一条 */
+const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
 const chatEvent = tagged("type", {
   user: text,
-  text,
-  thought: text,
+  text: said,
+  thought: said,
   tool: obj({ t, tool: toolPatch }),
   plan: obj({ t, entries: arr(planEntry, 500, true) }),
   ask: obj({ t, id, ask: askContent }),

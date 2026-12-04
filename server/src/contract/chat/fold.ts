@@ -39,9 +39,10 @@ export interface ToolItem {
 export type ChatItem = { key: string } & (
   | { kind: "user"; text: string; t: number }
   /** 正文按 Markdown 的块切好（blocks.ts）：流式时只有最后一块在变 */
-  | { kind: "text"; blocks: Blocks }
+  /** msg：最后一小块是哪条消息的（ACP messageId），换了就空一行另起一段 */
+  | { kind: "text"; blocks: Blocks; msg?: string }
   /** end 没有 = 还在想 */
-  | { kind: "thought"; text: string; start: number; end?: number }
+  | { kind: "thought"; text: string; start: number; end?: number; msg?: string }
   | { kind: "tools"; tools: ToolItem[] }
   | { kind: "plan"; entries: PlanEntry[] }
   | {
@@ -98,6 +99,10 @@ function applyTool(item: ToolItem, p: ToolPatch, t: number): ToolItem {
   return next;
 }
 
+/** 工具有结果了，或者它那一轮已经结束（没等到结果）：不再算「正在跑」 */
+export const toolSettled = (t: ToolItem): boolean =>
+  t.status === "completed" || t.status === "failed" || t.end !== undefined;
+
 const newTool = (id: string, t: number): ToolItem => ({
   id,
   title: "",
@@ -117,14 +122,29 @@ function closeTools(items: ChatItem[], t: number): void {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (!item || item.kind === "user") return;
-    if (item.kind === "tools" && item.tools.some((x) => x.end === undefined))
+    if (item.kind === "tools" && !item.tools.every(toolSettled))
       items[i] = {
         ...item,
-        tools: item.tools.map((x) =>
-          x.end === undefined ? { ...x, end: t } : x,
-        ),
+        tools: item.tools.map((x) => (toolSettled(x) ? x : { ...x, end: t })),
       };
   }
+}
+
+/** 上一小块和这一块分属两条消息（都带 id 且不同）：中间空一行，Markdown 里就是新的一段 */
+const apart = (prev: string | undefined, next: string | undefined): string =>
+  prev !== undefined && next !== undefined && prev !== next ? "\n\n" : "";
+
+const msgOf = (msg: string | undefined) => (msg === undefined ? {} : { msg });
+
+/** 记下最后一小块的消息 id；这块没带就把旧的去掉，不拿旧 id 去比后来的 */
+function withMsg<T extends { msg?: string }>(
+  item: T,
+  msg: string | undefined,
+): T {
+  if (msg !== undefined) return { ...item, msg };
+  if (item.msg === undefined) return item;
+  const { msg: _drop, ...rest } = item;
+  return rest as T;
 }
 
 /** events 是 prev 之后新来的那些；prev 不给就从头叠 */
@@ -165,27 +185,36 @@ export function foldChat(
           items[n - 1] = {
             kind: "text",
             key: last.key,
-            blocks: appendBlocks(last.blocks, e.text),
+            blocks: appendBlocks(last.blocks, apart(last.msg, e.msg) + e.text),
+            ...msgOf(e.msg),
           };
         else
           items.push({
             kind: "text",
             key: `e${no}`,
             blocks: appendBlocks(newBlocks(), e.text),
+            ...msgOf(e.msg),
           });
         break;
       case "thought":
         if (last?.kind === "thought" && last.end === undefined)
-          items[n - 1] = {
-            ...last,
-            text: keepTail(last.text + e.text, LIMITS.text),
-          };
+          items[n - 1] = withMsg(
+            {
+              ...last,
+              text: keepTail(
+                last.text + apart(last.msg, e.msg) + e.text,
+                LIMITS.text,
+              ),
+            },
+            e.msg,
+          );
         else
           items.push({
             kind: "thought",
             key: `e${no}`,
             text: e.text,
             start: e.t,
+            ...msgOf(e.msg),
           });
         break;
       case "tool": {

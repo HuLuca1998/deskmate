@@ -49,9 +49,10 @@ function mergeTool(a: ToolPatch, b: ToolPatch): ToolPatch {
 
 /** 能并就回并好的那条，不能回 undefined */
 export function merge(a: ChatEvent, b: ChatEvent): ChatEvent | undefined {
-  if (a.type === "text" && b.type === "text")
+  // 不是同一条消息的不并：并了就分不出两条的边界
+  if (a.type === "text" && b.type === "text" && a.msg === b.msg)
     return { ...a, text: a.text + b.text };
-  if (a.type === "thought" && b.type === "thought")
+  if (a.type === "thought" && b.type === "thought" && a.msg === b.msg)
     return { ...a, text: a.text + b.text };
   if (a.type === "tool" && b.type === "tool" && a.tool.id === b.tool.id)
     return { t: a.t, type: "tool", tool: mergeTool(a.tool, b.tool) };

@@ -239,3 +239,36 @@ test("withHints：按这家的写法给每道题写提示，不改原来的；hi
   assert.ok(ask?.type === "ask" && ask.ask.kind === "form");
   assert.deepEqual(ask.ask.schema, out);
 });
+
+test("正文、思考带着 ACP 的 messageId；没有、不是字符串、太长的不记", () => {
+  const chunk = (messageId: unknown) =>
+    normalizeUpdate(
+      {
+        sessionUpdate: "agent_message_chunk",
+        content: { type: "text", text: "hi" },
+        messageId,
+      },
+      1,
+      plain,
+    ).events;
+  assert.deepEqual(chunk("m1"), [
+    { t: 1, type: "text", text: "hi", msg: "m1" },
+  ]);
+  assert.deepEqual(chunk(undefined), [{ t: 1, type: "text", text: "hi" }]);
+  assert.deepEqual(chunk(7), [{ t: 1, type: "text", text: "hi" }]);
+  assert.deepEqual(chunk("x".repeat(201)), [
+    { t: 1, type: "text", text: "hi" },
+  ]);
+  assert.deepEqual(
+    normalizeUpdate(
+      {
+        sessionUpdate: "agent_thought_chunk",
+        content: { type: "text", text: "嗯" },
+        messageId: "r1",
+      },
+      1,
+      plain,
+    ).events,
+    [{ t: 1, type: "thought", text: "嗯", msg: "r1" }],
+  );
+});

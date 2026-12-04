@@ -104,7 +104,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
           else show(false);
         }}
         className={cn(
-          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
           groupedOpen && "text-sidebar-foreground",
           (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
           props.compact && "w-11 justify-center px-0",
@@ -179,7 +179,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                             props.onTogglePin(p.id);
                           }}
                           className={cn(
-                            "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[opacity,color,background-color,transform] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]",
+                            "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[opacity,color,background-color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]",
                             isPinned
                               ? "text-primary opacity-100"
                               : "opacity-40 group-hover:opacity-100 focus-visible:opacity-100",

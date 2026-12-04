@@ -6,6 +6,7 @@ import type { BrowserWindow } from "electron";
 import type { SettingsService } from "../modules/settings/service.ts";
 import { HELLO_BEFORE } from "./chat-agent.ts";
 import { runChatArchiveCheck } from "./chat-archive-check.ts";
+import { runChatLayoutCheck } from "./chat-layout-check.ts";
 import { runChatLiveCheck } from "./chat-live-check.ts";
 import { runChatLongCheck } from "./chat-long-check.ts";
 import { runChatMenuCheck } from "./chat-menu-check.ts";
@@ -173,14 +174,17 @@ export async function runChatCheck(
     await wait(900);
     await shot(`chat-demo-${mode}`);
   }
-  // 往上翻到开头：思考、任务清单、展开的命令组
+  // 往上翻到开头：思考、任务清单、展开的命令组。等展开播完再翻：同一刻翻的话，
+  // 卡片还在长、对话还跟着底，会被拉回底部（截出来的不是开头）
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})("[data-tool-group]")?.click()`,
+  );
+  await wait(700);
   await win.webContents.executeJavaScript(`(() => {
-    const pick = ${VISIBLE};
-    pick("[data-tool-group]")?.click();
-    const feed = pick("[data-tool-group]")?.closest(".overflow-y-auto");
+    const feed = (${VISIBLE})("[data-tool-group]")?.closest(".overflow-y-auto");
     if (feed) feed.scrollTop = 0;
   })()`);
-  await wait(700);
+  await wait(500);
   await shot("chat-demo-light-top");
 
   // 右上角的环境信息
@@ -192,6 +196,7 @@ export async function runChatCheck(
   await win.webContents.executeJavaScript(
     `(${VISIBLE})("button[aria-pressed]")?.click()`,
   );
+  await runChatLayoutCheck(win, "demo", shot, wait);
 
   for (const [name, mode] of [
     ["ask", "light"],
@@ -201,6 +206,7 @@ export async function runChatCheck(
     console.log(`CHAT opened ${name}: ${await open(win, ids[name] ?? "")}`);
     await wait(1200);
     await shot(`chat-${name}-${mode}`);
+    await runChatLayoutCheck(win, name, shot, wait);
   }
   // 换成英文再看一遍：权限按钮、配置胶囊、环境信息里 agent 给的字都按主人的语言来
   const language = services.settings.get().language;
@@ -218,6 +224,14 @@ export async function runChatCheck(
     `(${VISIBLE})("button[aria-pressed]")?.click()`,
   );
   services.settings.patch({ language });
+  // 答过的权限卡：点「允许一次」，卡片收成一行摘要，再查一遍版面
+  console.log(`CHAT opened perm: ${await open(win, ids.perm ?? "")}`);
+  await wait(900);
+  await win.webContents.executeJavaScript(
+    `(${VISIBLE})('[data-permission-kind="allow_once"]')?.click()`,
+  );
+  await wait(1200);
+  await runChatLayoutCheck(win, "perm-answered", shot, wait);
   await runChatMenuCheck(win, services.settings, demo, shot, wait);
   await runChatArchiveCheck(
     win,

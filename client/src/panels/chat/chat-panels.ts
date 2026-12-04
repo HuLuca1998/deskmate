@@ -1,5 +1,5 @@
 import type { FormValue } from "../../../../server/src/contract/chat/events.ts";
-import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
@@ -88,8 +88,6 @@ export function diffStat(old: string | null, neu: string): { added: number; remo
 }
 
 const READS = new Set(["read", "search", "fetch"]);
-/** 跑完了：报了成功失败，或者这一轮已经结束（agent 没报完的也不在跑了） */
-export const toolDone = (t: ToolItem) => t.status === "completed" || t.status === "failed" || t.end !== undefined;
 
 /**
  * 一组工具调用的一行摘要：全是命令 → 命令，全是读、搜 → 查看，别的 → 工具；
@@ -114,7 +112,7 @@ export function toolsSummary(tools: readonly ToolItem[]) {
   return {
     label,
     count: tools.length,
-    current: tools.findLast((t) => !toolDone(t)),
+    current: tools.findLast((t) => !toolSettled(t)),
     failed: tools.filter((t) => t.status === "failed" || (t.exit !== undefined && t.exit !== 0)).length,
     files: files.size,
     added,

@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allBlocks } from "./blocks.ts";
 import type { ChatEvent } from "./events.ts";
-import { applyPush, type ChatItem, EMPTY_FOLD, foldChat } from "./fold.ts";
+import {
+  applyPush,
+  type ChatItem,
+  EMPTY_FOLD,
+  foldChat,
+  type ToolItem,
+  toolSettled,
+} from "./fold.ts";
 
 const tool = (t: number, id: string, rest: object = {}): ChatEvent => ({
   t,
@@ -180,6 +187,10 @@ test("接着叠和一次叠完结果一样；没变的条目原样复用", () =>
   assert.equal(after.items[0], before.items[0]);
   assert.equal(after.items[3], before.items[3]);
   assert.notEqual(after.items[4], before.items[4]);
+  // 一轮结束：还有一条没结果的工具组换新（收尾），别的照旧
+  const ended = foldChat(run.slice(12), after);
+  assert.notEqual(ended.items[3], after.items[3]);
+  assert.equal(ended.items[4], after.items[4]);
 });
 
 test("从头叠不碰别人的索引；旧版本里没有的下标不当真", () => {
@@ -219,32 +230,34 @@ test("长输出、长正文只留尾巴", () => {
   assert.ok(out.startsWith("…"));
 });
 
-test("一轮结束时 agent 没报完的工具调用记下结束时间（不再算在跑）；上一轮的不动", () => {
+test("一轮结束时没报结果的工具记下结束时刻；有结果的、上一轮的不动", () => {
   const f = foldChat([
-    { t: 0, type: "user", text: "a" },
-    { t: 0, type: "turnStart" },
-    tool(10, "x", { title: "old", status: "in_progress" }),
-    { t: 20, type: "turnEnd", stop: "end_turn" },
-    { t: 30, type: "user", text: "b" },
-    { t: 30, type: "turnStart" },
-    tool(40, "y", { title: "ls", status: "completed" }),
-    tool(50, "z", { title: "rm", status: "pending" }),
-    { t: 60, type: "text", text: "说到一半" },
-    { t: 70, type: "turnEnd", stop: "cancelled" },
+    { t: 0, type: "user", text: "一" },
+    { t: 1, type: "turnStart" },
+    tool(2, "old", { status: "in_progress" }),
+    { t: 3, type: "turnEnd", stop: "end_turn" },
+    { t: 10, type: "user", text: "二" },
+    { t: 11, type: "turnStart" },
+    tool(12, "done", { status: "completed" }),
+    tool(13, "hang", { status: "in_progress" }),
+    { t: 14, type: "text", text: "中间一段" },
+    tool(15, "wait", { status: "pending" }),
+    { t: 20, type: "turnEnd", stop: "cancelled" },
   ]);
-  const [, first, , second] = f.items;
-  assert.deepEqual(
-    tools(first).map((x) => x.end),
-    [20],
-    "上一轮自己那次结束时收的",
+  const all = f.items.flatMap((i) => (i.kind === "tools" ? i.tools : []));
+  const by = (id: string) => all.find((x) => x.id === id) as ToolItem;
+  assert.equal(all.length, 4, "真读到了工具");
+  assert.equal(by("old").end, 3, "上一轮的在上一轮结束时收尾");
+  assert.equal(by("done").end, 12, "有结果的结束时刻不改");
+  assert.equal(by("hang").end, 20);
+  assert.equal(
+    by("hang").status,
+    "in_progress",
+    "状态照 agent 给的，不编成成功或失败",
   );
-  assert.deepEqual(
-    tools(second).map((x) => [x.title, x.status, x.end]),
-    [
-      ["ls", "completed", 40],
-      ["rm", "pending", 70],
-    ],
-  );
+  assert.equal(by("wait").end, 20, "隔着正文的也收尾");
+  assert.equal(all.every(toolSettled), true);
+  assert.equal(f.running, false);
   // 只收这一轮的：上一轮没收到结束（agent 掉线之类）留下的不归这次管
   const orphan = foldChat([
     tool(0, "o", { status: "pending" }),
@@ -253,7 +266,45 @@ test("一轮结束时 agent 没报完的工具调用记下结束时间（不再�
     { t: 9, type: "turnEnd", stop: "end_turn" },
   ]);
   assert.equal(tools(orphan.items[0])[0]?.end, undefined);
-  // 都收过了的不换新对象
-  const again = foldChat([{ t: 80, type: "turnEnd", stop: "end_turn" }], f);
-  assert.equal(again.items[3], f.items[3]);
+  // 工具全有结果的一轮结束：那条原样复用，界面不用重画
+  const a = foldChat([
+    { t: 0, type: "user", text: "三" },
+    { t: 1, type: "turnStart" },
+    tool(2, "x", { status: "completed" }),
+  ]);
+  const b = foldChat([{ t: 3, type: "turnEnd", stop: "end_turn" }], a);
+  assert.equal(b.items[1], a.items[1]);
+  assert.equal(toolSettled({ ...by("hang"), end: undefined }), false);
+  assert.equal(
+    toolSettled({ ...by("hang"), end: undefined, status: "failed" }),
+    true,
+  );
+});
+
+test("换了 messageId 的正文、思考空一行另起一段；同一条的、没带 id 的照旧接着", () => {
+  const f = foldChat([
+    { t: 0, type: "thought", text: "先看", msg: "r1" },
+    { t: 1, type: "thought", text: "目录", msg: "r1" },
+    { t: 2, type: "thought", text: "再改", msg: "r2" },
+    { t: 3, type: "text", text: "我一起问。", msg: "m1" },
+    { t: 4, type: "text", text: "选哪个？", msg: "m2" },
+    { t: 5, type: "text", text: "还有", msg: "m2" },
+    { t: 6, type: "text", text: "一句" },
+    { t: 7, type: "text", text: "最后", msg: "m3" },
+  ]);
+  const [thought, text] = f.items;
+  assert.equal(thought?.kind === "thought" && thought.text, "先看目录\n\n再改");
+  assert.equal(thought?.kind === "thought" && thought.msg, "r2");
+  assert.deepEqual(text?.kind === "text" && allBlocks(text.blocks), [
+    "我一起问。",
+    "选哪个？还有一句最后",
+  ]);
+  assert.equal(f.items.length, 2);
+  // 没带 id 的那块之后不拿旧 id 去比
+  assert.equal(text?.kind === "text" && text.msg, "m3");
+  const plain = foldChat([
+    { t: 0, type: "text", text: "a" },
+    { t: 1, type: "text", text: "b" },
+  ]).items[0];
+  assert.equal(plain?.kind === "text" && "msg" in plain, false);
 });

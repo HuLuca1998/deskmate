@@ -46,7 +46,7 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
       </main>
       {/* 顶部隐形拖动条（拖窗口位置），操作按钮统一放在右下角悬浮、移出虚化隐藏（product.md 第 70、80 条） */}
       <div className="absolute inset-x-0 top-0 z-20 h-7 select-none [-webkit-app-region:drag]" />
-      <div className="pointer-events-none absolute right-3 bottom-3 z-20 flex items-center rounded-full bg-card/80 p-1 opacity-0 shadow-tile ring-1 ring-border/80 backdrop-blur-xl transition-[opacity,transform] duration-(--dur-2) ease-out-soft scale-[0.94] group-hover:pointer-events-auto group-hover:opacity-35 hover:!opacity-100 hover:!scale-100 focus-within:pointer-events-auto focus-within:opacity-100 focus-within:scale-100 motion-reduce:transition-none [-webkit-app-region:no-drag]">
+      <div className="pointer-events-none absolute right-3 bottom-3 z-20 flex items-center rounded-full bg-card/80 p-1 opacity-0 shadow-tile ring-1 ring-border/80 backdrop-blur-xl transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft scale-[0.94] group-hover:pointer-events-auto group-hover:opacity-35 hover:!opacity-100 hover:!scale-100 focus-within:pointer-events-auto focus-within:opacity-100 focus-within:scale-100 motion-reduce:transition-none [-webkit-app-region:no-drag]">
         <button
           type="button"
           className="grid size-6 place-items-center rounded-full text-primary transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"

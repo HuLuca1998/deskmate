@@ -174,7 +174,7 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
 }
 
 const ROW_BTN =
-  "grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] duration-(--dur-1) hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]";
+  "grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform,translate,scale] duration-(--dur-1) hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]";
 
 /** 一行：标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
 function Row(p: {
