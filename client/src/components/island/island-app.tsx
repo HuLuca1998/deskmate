@@ -71,7 +71,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const island = settings.island;
   // 编辑时岛一直展开（主进程也让它一直接收点击）：减号能点、组件库能拖过来（product.md 第 49 条）
   const { editing, setEditing } = useEditing();
-  const open = useIslandHover(layout, island.expanded || editing);
+  const open = useIslandHover(layout, island.expanded || editing, island.background === "panel");
   const gridRef = useRef<HTMLDivElement>(null);
   useMeasure(open);
   const toggle = useAction(toggleClient);

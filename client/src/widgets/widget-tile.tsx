@@ -250,7 +250,8 @@ export function WidgetTile({
       style={style}
       onPointerDown={edit?.onGrab}
     >
-      <div className={cn("h-full", edit && !edit.leaving && "pointer-events-none")}>
+      {/* data-tile-body：撑满的空壳，本身不画东西（灵动岛判断空白处要不要穿透，components/island/island-hit.ts） */}
+      <div data-tile-body="" className={cn("h-full", edit && !edit.leaving && "pointer-events-none")}>
         <TileBoundary
           fallback={
             <Card className="h-full justify-center rounded-tile border-0 px-3.5 text-xs text-destructive shadow-tile ring-0">
