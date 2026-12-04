@@ -8,6 +8,7 @@ import { HELLO_BEFORE } from "./chat-agent.ts";
 import { runChatLongCheck } from "./chat-long-check.ts";
 import { runChatMenuCheck } from "./chat-menu-check.ts";
 import { runRealChat } from "./chat-real.ts";
+import { runFocusCheck } from "./focus-check.ts";
 
 /**
  * 自查 --only=chat：对话面板（adr-017）。自查态下 agent 是进程内的假 agent（selfcheck/chat-agent.ts），
@@ -82,6 +83,7 @@ export async function runChatCheck(
   })) as { project?: { id: string } } | undefined;
   const projectId = added?.project?.id;
   if (!projectId) return;
+  await runFocusCheck(win, wait);
   if (process.env.DESKMATE_CHAT_REAL) {
     await runRealChat(
       win,

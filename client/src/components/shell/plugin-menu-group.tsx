@@ -104,7 +104,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
           else show(false);
         }}
         className={cn(
-          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.97]",
+          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
           groupedOpen && "text-sidebar-foreground",
           (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
           props.compact && "w-11 justify-center px-0",
