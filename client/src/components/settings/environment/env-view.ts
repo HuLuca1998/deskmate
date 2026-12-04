@@ -69,3 +69,51 @@ export function attention(env: EnvironmentView | undefined): number {
   }
   return n;
 }
+
+/** 这一项当前正在用的那一份；active 没对上时退回第一份 */
+export function activeCopyOf(tool: ToolView): ToolCopy | undefined {
+  return tool.copies.find((c) => c.real === tool.active) ?? tool.copies[0];
+}
+
+/** 这一项里有新版且能原地更新的份数 */
+export function updatableCopiesOf(tool: ToolView): ToolCopy[] {
+  return tool.copies.filter((c) => Boolean(c.latest && c.updatable));
+}
+
+/** 当前能勾选批量装的缺失项（排除已在排队或安装中的） */
+export function selectableMissing(env: EnvironmentView | undefined): ToolId[] {
+  return (env?.tools ?? []).filter((t) => installable(t) && !busy(env, t.id)).map((t) => t.id);
+}
+
+/** 页头总览用的几项计数 */
+export interface EnvSummary {
+  total: number;
+  installed: number;
+  missing: number;
+  updatableCopies: number;
+  activeJobs: number;
+}
+
+export function envSummary(env: EnvironmentView | undefined): EnvSummary {
+  const tools = env?.tools ?? [];
+  let installed = 0;
+  let missing = 0;
+  let updatableCopies = 0;
+  for (const t of tools) {
+    if (t.copies.length > 0) installed++;
+    else missing++;
+    for (const c of t.copies) if (c.latest && c.updatable) updatableCopies++;
+  }
+  const activeJobs = (env?.jobs ?? []).filter((j) => j.state === "queued" || j.state === "running").length;
+  return { total: tools.length, installed, missing, updatableCopies, activeJobs };
+}
+
+/** 从任务日志取最后一行非空输出（兼容终端回车覆盖进度行） */
+export function lastLogLine(log: string): string {
+  const lines = log.split(/[\r\n]+/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]?.trim();
+    if (line) return line;
+  }
+  return "";
+}
