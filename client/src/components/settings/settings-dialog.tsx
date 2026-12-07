@@ -155,7 +155,7 @@ export function SettingsDialog(props: DialogProps) {
                       onClick={() => pickTab(s.id)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0",
+                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
@@ -175,7 +175,7 @@ export function SettingsDialog(props: DialogProps) {
                               onClick={() => pickTab(child.id)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-[12.5px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0",
+                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-[12.5px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
@@ -234,7 +234,7 @@ export function SettingsDialog(props: DialogProps) {
                       <span className="text-foreground/80">{t(current.title)}</span>
                     </div>
                   ) : null}
-                  <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground">
+                  <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
                     {current.icon}
                     <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
                   </div>

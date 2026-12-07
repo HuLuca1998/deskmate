@@ -25,6 +25,7 @@ import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
+import { AgentIcon } from "../agent-icon.tsx";
 import { openPanel } from "./menu-panel.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
@@ -367,7 +368,15 @@ function ProjectRow(p: RowProps) {
                       onClick={() => (agent.installed ? p.onCreate(agent.id) : openSettings("environment"))}
                       className="justify-between"
                     >
-                      <span className={cn("truncate", !agent.installed && "text-muted-foreground")}>{agent.name}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <AgentIcon
+                          icon={agent.icon}
+                          className={cn("size-3.5", !agent.installed && "text-muted-foreground opacity-70")}
+                        />
+                        <span className={cn("truncate", !agent.installed && "text-muted-foreground")}>
+                          {agent.name}
+                        </span>
+                      </span>
                       {agent.installed ? null : (
                         <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
                           {t("shell:projects.installInSettings")}

@@ -1,5 +1,6 @@
-import { SquareTerminal } from "lucide-react";
 import { useCodex } from "../../../hooks/use-codex.ts";
+import { AgentIconById } from "../../agent-icon.tsx";
+import { AgentCatalogSection } from "../agent/agent-catalog-section.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { CodexAuthCard } from "./codex-auth-card.tsx";
 import { CodexCoreCard } from "./codex-core-card.tsx";
@@ -22,7 +23,7 @@ export const CODEX_SECTION: SettingsSection = {
   id: "codex",
   title: "settings:section.codex",
   subtitle: "settings:codex.subtitle",
-  icon: <SquareTerminal />,
+  icon: <AgentIconById id="codex" />,
   badge: <CodexBadge />,
   items: [
     {
@@ -31,6 +32,15 @@ export const CODEX_SECTION: SettingsSection = {
       note: "settings:codex.overview.note",
       bare: true,
       control: () => <CodexHeader />,
+    },
+    {
+      id: "codex-catalog",
+      group: "settings:agent.group",
+      name: "settings:agent.item.name",
+      note: "settings:agent.item.note",
+      searchExtra: "settings:section.codex",
+      bare: true,
+      control: (env) => <AgentCatalogSection agentId="codex" openEnvironment={() => env.openTab?.("environment")} />,
     },
     {
       id: "codex-core",

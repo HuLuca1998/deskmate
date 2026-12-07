@@ -1,10 +1,11 @@
-import { Check, Copy, Lock, RefreshCw, ShieldCheck, SquareTerminal, TriangleAlert } from "lucide-react";
+import { Check, Copy, Lock, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CodexView } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { AgentIconById } from "../../agent-icon.tsx";
 import { codexNeedsAttention, tildeDir } from "./codex-view.ts";
 
 /**
@@ -82,11 +83,7 @@ export function CodexHeader() {
                 : "bg-ok/12 text-ok shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ok)_24%,transparent)]",
             )}
           >
-            {warn ? (
-              <TriangleAlert className="size-4" aria-hidden />
-            ) : (
-              <SquareTerminal className="size-4" aria-hidden />
-            )}
+            {warn ? <TriangleAlert className="size-4" aria-hidden /> : <AgentIconById id="codex" className="size-4" />}
           </span>
 
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">

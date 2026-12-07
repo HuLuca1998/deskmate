@@ -11,7 +11,8 @@
     "permissions": "Permissions",
     "discord": "Discord",
     "environment": "Environment",
-    "codex": "Codex"
+    "codex": "Codex",
+    "agy": "Antigravity"
   },
   "general": {
     "group": {
@@ -567,6 +568,63 @@
       "envKeyOff": "No shell OPENAI_API_KEY",
       "envKeyOnHint": "Present in your login shell environment; terminal codex may use it",
       "envKeyOffHint": "Not set in your login shell environment"
+    }
+  },
+  "agy": {
+    "subtitle": "Inspect Antigravity status and cached models, and choose defaults for new chats",
+    "overview": {
+      "name": "Antigravity status",
+      "note": "New Antigravity chats start with the defaults below; you can still change them per chat"
+    }
+  },
+  "agent": {
+    "group": "Model catalog & new-chat defaults",
+    "item": {
+      "name": "Model catalog & new-chat defaults",
+      "note": "Fetch and cache available models and reasoning levels, and set defaults for new chats"
+    },
+    "status": {
+      "installed": "Installed",
+      "missing": "Not installed"
+    },
+    "notInstalled": "{{name}} is not installed on this Mac. Install it in Environment to load models and set defaults.",
+    "goEnvironment": "Open Environment settings",
+    "refresh": "Refresh model catalog",
+    "refreshing": "Fetching model catalog…",
+    "fetchedAt": "Updated {{when}}",
+    "noCatalogShort": "No cached catalog yet",
+    "fetchingHint": "Fetching available models and reasoning levels from {{name}} — takes a few seconds and uses no quota…",
+    "emptyCatalog": "No cached model catalog yet. Click refresh above to fetch it.",
+    "fetchError": "Failed to fetch model catalog",
+    "copyError": "Copy error details",
+    "copiedError": "Copied error details",
+    "pickOption": "Select {{name}}",
+    "followDefault": "Follow agent default",
+    "followDefaultShort": "Default",
+    "defaultWith": "Default · {{value}}",
+    "agentDefaultIs": "Agent default: {{value}}",
+    "agentDefaultTag": "Default",
+    "newChatNote": "Applied automatically to new chats",
+    "thoughtForModel": "Levels supported by {{model}}",
+    "thoughtUnsupported": "No reasoning levels",
+    "thoughtUnsupportedFor": "{{model}} does not support reasoning levels",
+    "thoughtUnknown": "Reasoning levels unknown",
+    "time": {
+      "justNow": "just now",
+      "minutes": "{{count}} min ago",
+      "hours": "{{count}} hr ago",
+      "days": "{{count}}d ago"
+    },
+    "models": {
+      "title": "Available models",
+      "count": "{{count}} models",
+      "expand": "Expand model catalog",
+      "collapse": "Collapse model catalog",
+      "collapsedHint": "Default: {{model}}",
+      "search": "Filter models by name or description",
+      "clearSearch": "Clear filter",
+      "noMatch": "No matching models.",
+      "customDefaultTag": "New-chat default"
     }
   }
 }

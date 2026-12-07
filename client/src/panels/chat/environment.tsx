@@ -1,6 +1,7 @@
 import { FolderOpen, LoaderCircle } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { AgentIconById } from "../../components/agent-icon.tsx";
 import { useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
@@ -69,7 +70,13 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
               t("chat:env.none")
             ),
           )}
-          {row(t("chat:env.agent"), [env.agent.name, env.agent.version].filter(Boolean).join(" "))}
+          {row(
+            t("chat:env.agent"),
+            <span className="inline-flex items-center gap-1.5">
+              <AgentIconById id={env.agent.id} className="size-3.5 text-muted-foreground" />
+              <span>{[env.agent.name, env.agent.version].filter(Boolean).join(" ")}</span>
+            </span>,
+          )}
           {configPills(env.config, words).map(({ option }) =>
             row(words.name(option), words.value(option, option.value), option.id),
           )}

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
+import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
@@ -190,7 +191,8 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
     );
 
   const project = projects?.find((p) => p.id === meta.projectId);
-  const agent = agents?.find((a) => a.id === meta.agent)?.name ?? meta.agent;
+  const agentInfo = agents?.find((a) => a.id === meta.agent);
+  const agent = agentInfo?.name ?? meta.agent;
   const running = turnBusy(meta.status, folded?.running ?? false);
   const pinned = pinnedPlan(folded, running);
   return (
@@ -200,8 +202,12 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
     >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
         <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
-        <span className="shrink-0 text-[11.5px] text-muted-foreground">
-          {project ? `${project.name} · ${agent}` : agent}
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          {project ? <span>{project.name} ·</span> : null}
+          <span className="inline-flex items-center gap-1">
+            <AgentIcon icon={agentInfo?.icon} className="size-3.5" />
+            <span>{agent}</span>
+          </span>
         </span>
         {meta.status === "error" ? (
           <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-[11px] text-destructive">

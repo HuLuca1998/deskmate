@@ -11,7 +11,8 @@
     "permissions": "权限",
     "discord": "Discord",
     "environment": "环境",
-    "codex": "Codex"
+    "codex": "Codex",
+    "agy": "Antigravity"
   },
   "general": {
     "group": {
@@ -567,6 +568,63 @@
       "envKeyOff": "终端环境未设 OPENAI_API_KEY",
       "envKeyOnHint": "你的 shell 环境里存在该变量，终端运行时可能会优先使用",
       "envKeyOffHint": "当前登录 shell 中未检测到该环境变量"
+    }
+  },
+  "agy": {
+    "subtitle": "查看 Antigravity 状态与可用模型表，设置新建对话时的默认选项",
+    "overview": {
+      "name": "Antigravity 状态",
+      "note": "新建 Antigravity 对话时自动套用下面的默认设置，对话里仍可随时切换"
+    }
+  },
+  "agent": {
+    "group": "模型表与新对话默认",
+    "item": {
+      "name": "模型表与新对话默认",
+      "note": "拉取和缓存可用模型、思考等级，设置新建对话时的默认模型、思考等级与模式"
+    },
+    "status": {
+      "installed": "已安装",
+      "missing": "未安装"
+    },
+    "notInstalled": "本机未检测到 {{name}}，请先去「环境」里安装后再拉取模型表和设置默认值。",
+    "goEnvironment": "前往「环境」安装",
+    "refresh": "重新拉取模型表",
+    "refreshing": "正在拉取模型表…",
+    "fetchedAt": "{{when}}拉取",
+    "noCatalogShort": "尚未拉取模型表",
+    "fetchingHint": "正在向 {{name}} 获取可用模型和思考等级，通常需要几秒，不消耗额度…",
+    "emptyCatalog": "还没有缓存模型表，点右上角刷新即可拉取。",
+    "fetchError": "拉取模型表失败",
+    "copyError": "复制错误信息",
+    "copiedError": "已复制错误信息",
+    "pickOption": "选择{{name}}",
+    "followDefault": "跟随 agent 默认",
+    "followDefaultShort": "跟随默认",
+    "defaultWith": "默认 · {{value}}",
+    "agentDefaultIs": "agent 默认：{{value}}",
+    "agentDefaultTag": "默认",
+    "newChatNote": "新建对话时自动使用此项",
+    "thoughtForModel": "{{model}} 支持的档位",
+    "thoughtUnsupported": "不支持思考等级",
+    "thoughtUnsupportedFor": "{{model}} 不支持思考等级",
+    "thoughtUnknown": "未获取到思考等级",
+    "time": {
+      "justNow": "刚刚",
+      "minutes": "{{count}} 分钟前",
+      "hours": "{{count}} 小时前",
+      "days": "{{count}} 天前"
+    },
+    "models": {
+      "title": "可用模型表",
+      "count": "{{count}} 个模型",
+      "expand": "展开模型表",
+      "collapse": "收起模型表",
+      "collapsedHint": "当前默认：{{model}}",
+      "search": "筛选模型名称或说明",
+      "clearSearch": "清空筛选",
+      "noMatch": "没有匹配的模型。",
+      "customDefaultTag": "新对话默认"
     }
   }
 }
