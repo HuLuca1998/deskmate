@@ -174,6 +174,10 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           }
           break;
         }
+        case "agents.changed":
+          // 模型表、默认值、拉取状态变了：设置页重取
+          void queryClient.invalidateQueries({ queryKey: qk.agentSettings });
+          break;
         case "codex.changed": {
           const view = readCodex(event.payload);
           if (view) queryClient.setQueryData(qk.codex, view);

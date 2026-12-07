@@ -16,6 +16,7 @@ export const qk = {
   /** 「环境」：本机依赖和安装任务（adr-018） */
   envTools: ["environment"] as const,
   codex: ["codex"] as const,
+  agentSettings: ["agents", "settings"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
   update: ["update", "state"] as const,
