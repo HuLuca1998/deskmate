@@ -246,7 +246,7 @@ function eventStream(
       const unsubscribeMedia = media?.subscribe((s) =>
         send({ type: "media.changed", ...s }),
       );
-      // 只有声明了 systemMonitor 的插件才触发系统采集（按需启停，零订阅零开销）
+      // 只有声明了 systemMonitor 的插件才触发系统采集。注意：现在是每条流都订，插件后台常驻一条流时采集就一直开着；按主题订阅见 adr-021 §4
       const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
         send({ type: "system.changed", snapshot }),
       );

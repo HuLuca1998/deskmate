@@ -38,16 +38,18 @@ deskmate-plugin-<id>/
   "name": "资源监控",
   "description": "实时监控本机 CPU、GPU、内存、磁盘、网络与各资源 Top 进程",
   "version": "0.1.0",
-  "engines": { "deskmate": "^1.3" },
+  "engines": { "deskmate": "^1.5" },
   "main": "dist/main.js",
   "ui": "dist/ui",
   "permissions": {
     "hosts": [],          // 最小化声明：仅列出确实需要访问的域名，禁止 *.com 顶级通配
     "media": false,       // 读取/控制本机正在播放
-    "pet": false          // 联动灵动岛宠物（adr-013）：默认不开启，仅在用户明确要求时声明
+    "pet": false,         // 联动灵动岛宠物（adr-013）：默认不开启，仅在用户明确要求时声明
+    "systemMonitor": true,// 只读本机资源快照（adr-015），SDK 里叫 ctx.system
+    "tools": true         // 用 ctx.tools 给 agent 提供工具（adr-016），必须有 main
   },
   "contributes": {
-    "menu": [             // 客户端侧边栏（默认聚合在「插件」入口里，支持固定外层）
+    "menu": [             // 可选。有自己要看的内容才声明；只有设置的插件不声明，设置照样按 fields 生成（product.md 第 101 条）
       { "id": "main", "title": "资源监控", "icon": "activity", "page": "index.html" }
     ],
     "widgets": [          // 首页与灵动岛组件（写清 description 供 AI 自动编排）
@@ -76,6 +78,12 @@ deskmate-plugin-<id>/
   - `^1.1`：`ctx.data.read/write` 按键读写
   - `^1.2`：`ctx.pet` 灵动岛宠物联动与 `contributes.petEvents`
   - `^1.3`：`ctx.cache` 独立可清理插件缓存与 `setting.json` 默认配置规范
+  - `^1.4`：`permissions.systemMonitor` 与 `ctx.system`（adr-015）
+  - `^1.5`：`permissions.tools` 与 `ctx.tools`、`contributes.mcp`（adr-016）
+  - `^1.6`（在做）：按主题订阅、`ctx.ui.onVisibility` / `onFrame`、`ctx.onPresence`、`ctx.broadcast`、`ctx.settings.set`、`ctx.onDispose`、`ctx.api` 能力表，以及工作区（adr-020 §4、adr-021）
+- **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
+- **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。
+- **名字对照**（为了不弄坏已装的插件，不改名）：清单的 `systemMonitor` = SDK 的 `ctx.system`；组件 `sizes` 是格数 `[宽, 高]`，桌面卡片 `width` / `height` 是像素。
 
 ---
 
@@ -127,6 +135,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
+6. **看不见就停**：页面看不见时停动画、停轮询（1.6 起听 `ctx.ui.onVisibility`，之前看 `document.visibilityState`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `data.changed`，不各自轮询、不各自重算一份。
 5. **宠物联动默认不开启（product.md 第 83 条）**：除非用户明确提出需要宠物联动，新插件**一律不声明 `permissions.pet` 与 `contributes.petEvents`**。仅在用户明确要求的插件里接入 `ctx.pet`，且高频日常刷新不得弹气泡，仅重要通知或决策等待使用，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
 
 ---
