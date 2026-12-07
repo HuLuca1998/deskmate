@@ -12,10 +12,11 @@ import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
 import { ErrorBoundary } from "../errors/error-boundary.tsx";
 import { PanelFallback } from "../errors/fallbacks.tsx";
-import { PanelTab } from "./headers.tsx";
+import { closeContentPanel, GroupRightActions, PanelTab, snapshotDock } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
+import { resolveCloseAction } from "./panel-close.ts";
 import {
   getChatPanels,
   getPluginPanels,
@@ -120,6 +121,8 @@ export interface DockControls {
   reset(): void;
   /** 打开或切到指定面板（供宠物决策/通知点击跳转） */
   open(id: string): void;
+  /** 关当前激活组里亮着的内容面板（绝不关菜单组）；只剩最后一个内容面板时返回 false */
+  closeActive(): boolean;
 }
 
 /**
@@ -130,6 +133,8 @@ export function DockShell(props: DockShellProps) {
   const { settings, patch, controls } = props;
   const apiRef = useRef<DockviewApi | undefined>(undefined);
   const hostRef = useRef<HTMLDivElement>(null);
+  /** 最近一次激活过的内容面板：焦点落到菜单组时 ⌘W 用它回退 */
+  const lastContentPanelRef = useRef<string | undefined>(undefined);
   /** 菜单现在停在哪一档、是不是正在换档 */
   const menuAt = useRef<{
     mode: Settings["menu"]["mode"] | undefined;
@@ -186,11 +191,21 @@ export function DockShell(props: DockShellProps) {
         });
       }
       api.getPanel("home")?.api.setActive();
+      lastContentPanelRef.current = "home";
       settle(api);
       pruneGonePlugins(api);
       pruneGoneChats(api);
       subscribePluginPanels(() => pruneGonePlugins(api));
       subscribeChatPanels(() => pruneGoneChats(api));
+
+      api.onDidActivePanelChange((changed) => {
+        const id = changed?.panel?.id;
+        if (id && id !== MENU_PANEL) lastContentPanelRef.current = id;
+      });
+      // 关掉或合并走一组后同步重算贴顶、data-lead 与 --lead-pad，左边那组关掉右边补上来时不闪一帧
+      api.onDidRemoveGroup(() => {
+        if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
+      });
 
       let saveTimer: ReturnType<typeof setTimeout> | undefined;
       api.onDidLayoutChange(() => {
@@ -291,6 +306,15 @@ export function DockShell(props: DockShellProps) {
         const api = apiRef.current;
         if (api) openPanel(api, id);
       },
+      closeActive: () => {
+        const api = apiRef.current;
+        if (!api) return false;
+        const action = resolveCloseAction(snapshotDock(api, lastContentPanelRef.current));
+        if (action.kind !== "close-panel") return false;
+        return closeContentPanel(api, action.panelId, () => {
+          if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
+        });
+      },
     };
   }, [controls, settle]);
 
@@ -299,6 +323,7 @@ export function DockShell(props: DockShellProps) {
       <DockviewReact
         components={COMPONENTS}
         defaultTabComponent={PanelTab}
+        rightHeaderActionsComponent={GroupRightActions}
         onReady={onReady}
         theme={{
           name: "deskmate",

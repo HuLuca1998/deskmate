@@ -7,7 +7,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | 目录 | 管什么 |
 | --- | --- |
 | `src/main.tsx` `src/app.tsx` | 入口：取设置和版面、套主题、装外壳 |
-| `src/components/shell/` | 外壳：dockview、顶部栏、菜单 |
+| `src/components/shell/` | 外壳：dockview、顶部栏、菜单、面板标签与关闭（单独组右端叉与 ⌘W 决策在 `panel-close.ts`） |
 | `src/components/settings/` | 设置对话框和各个分类 |
 | `src/components/library/` | 组件库窗口的页面（地址带 `?view=library`）：搜索、分类、活小样，点一下放到首页 |
 | `src/components/permissions/` | 缺系统权限时的申请弹窗，和权限的图标、状态显示（设置里的「权限」也用） |

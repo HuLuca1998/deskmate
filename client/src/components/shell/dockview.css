@@ -125,7 +125,7 @@
   background-color: color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
-/* 组里只有一个面板时，页签上的叉收起来：那一块就是这个面板，不能关（用户 2026-12-01 定） */
+/* 组里只有一个面板时，页签上的叉收起来：关闭按钮改放在这一组标签栏最右端（product.md 第 59 条 2026-12-07） */
 .dv-tab:only-child .dm-tab-close {
   display: none;
 }
@@ -136,6 +136,17 @@
 
 .dv-active-tab .dm-tab-close {
   opacity: 0.65;
+}
+
+.dv-tabs-and-actions-container:hover .dm-group-close {
+  opacity: 0.7;
+}
+
+.dv-tabs-and-actions-container .dm-group-close:hover,
+.dv-tabs-and-actions-container .dm-group-close:focus-visible,
+.dv-tab .dm-tab-close:hover,
+.dv-tab .dm-tab-close:focus-visible {
+  opacity: 1;
 }
 
 /* 组里只有一个面板时，那一格是标题、不是页签：不画页签的圆角小块，字用正文色 */
@@ -157,7 +168,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dm-actions .dm-btn,
+  .dm-group-close,
   .dm-tab-close,
   .dockview-theme-deskmate .dv-tab {
     transition: none;

@@ -130,6 +130,13 @@ export function App({ initial, savedDock }: AppProps) {
       setSettingsTab(undefined);
       controls.current?.open(pluginPanelId(plugin, menu));
     },
+    closePanel: () => {
+      if (settingsTab !== undefined) {
+        setSettingsTab(undefined);
+        return;
+      }
+      if (!controls.current?.closeActive()) window.close();
+    },
   });
 
   const shell: ShellContext = {
