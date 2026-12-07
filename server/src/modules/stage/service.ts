@@ -197,3 +197,16 @@ export class ClientMotion {
     this.hideStage();
   }
 }
+
+/** 岛和 ⌘W 叫客户端开、切、收的三个口子；motion 建得比岛晚，所以每次现取 */
+export function clientControls(motion: () => ClientMotion | undefined): {
+  openClient(): void;
+  toggleClient(): void;
+  closeClient(): void;
+} {
+  return {
+    openClient: () => motion()?.open(),
+    toggleClient: () => void motion()?.toggle(),
+    closeClient: () => void motion()?.close(),
+  };
+}

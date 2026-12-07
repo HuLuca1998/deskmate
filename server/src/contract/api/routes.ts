@@ -39,6 +39,7 @@ export const ROUTES = {
   islandReportHover: route("POST", "/api/v1/island/reportHover"),
   islandOpenClient: route("POST", "/api/v1/island/openClient"),
   islandToggleClient: route("POST", "/api/v1/island/toggleClient"),
+  islandCloseClient: route("POST", "/api/v1/island/closeClient"),
   petGetState: route("GET", "/api/v1/pet/getState"),
   petGetLinkage: route("GET", "/api/v1/pet/getLinkage"),
   petUpdateLinkage: route("PUT", "/api/v1/pet/updateLinkage"),

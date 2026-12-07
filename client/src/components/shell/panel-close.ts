@@ -88,7 +88,7 @@ function hasPanel(groups: readonly DockGroupSnapshot[], panelId: string): boolea
 /**
  * ⌘W 该关什么（product.md 第 59 条 2026-12-07）：
  * 1. 设置对话框开着 → 关设置对话框，不关面板；
- * 2. 整窗只剩最后一个内容面板（或 0 个） → 收起客户端窗口（window.close()）；
+ * 2. 整窗只剩最后一个内容面板（或 0 个） → 收起客户端窗口（island/closeClient，收回灵动岛）；
  * 3. 否则关当前激活组里亮着的那个内容面板（绝不关菜单组）；
  *    若焦点落在菜单组或无激活组，依次回退到最近的内容面板、第一个内容组里亮着的内容面板。
  */

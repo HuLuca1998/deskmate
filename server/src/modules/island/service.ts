@@ -37,6 +37,7 @@ export class IslandService {
     window: IslandWindow;
     openClient(): void;
     toggleClient(): void;
+    closeClient(): void;
   };
   private last = "";
   private lastVisible: boolean | undefined;
@@ -102,5 +103,10 @@ export class IslandService {
 
   toggleClient(): void {
     this.deps.toggleClient();
+  }
+
+  /** 收回岛上（⌘W 关到只剩最后一个面板时界面调它；页面自己 window.close() 会把窗口销毁掉） */
+  closeClient(): void {
+    this.deps.closeClient();
   }
 }

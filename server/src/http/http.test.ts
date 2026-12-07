@@ -77,6 +77,7 @@ const island = new IslandService(events, {
   },
   openClient: () => islandCalls.push("openClient"),
   toggleClient: () => islandCalls.push("toggleClient"),
+  closeClient: () => islandCalls.push("closeClient"),
 });
 const pins = new PinService(events, {
   open: (panel, onGone) => opened.set(panel, onGone),
@@ -387,10 +388,12 @@ test("灵动岛：取摆法、报鼠标进出切穿透、打开客户端；设�
   const bad = await post("islandReportHover", { inside: "yes" });
   assert.deepEqual([bad?.code, bad?.params], [40001, { field: "inside" }]);
   assert.equal((await post("islandOpenClient"))?.code, 0);
-  assert.deepEqual(islandCalls.slice(-3), [
+  assert.equal((await post("islandCloseClient"))?.code, 0);
+  assert.deepEqual(islandCalls.slice(-4), [
     "interactive true",
     "interactive false",
     "openClient",
+    "closeClient",
   ]);
 
   const seen: ServerEvent[] = [];

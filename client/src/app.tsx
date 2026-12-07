@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
+import { closeClient } from "./api/island.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
 import { AGY_SECTION } from "./components/settings/agent/agy-section.tsx";
@@ -17,6 +18,7 @@ import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
+import { useAction } from "./hooks/use-action.ts";
 import { useAppInfo } from "./hooks/use-app-info.ts";
 import { useEditing } from "./hooks/use-editing.ts";
 import { useEnvNotices } from "./hooks/use-env-notices.ts";
@@ -118,6 +120,8 @@ export function App({ initial, savedDock }: AppProps) {
     setSettingsTab(tab ?? lastTab.current);
   }, []);
 
+  // ⌘W 关到只剩最后一个面板：收回灵动岛（product.md 第 59 条）
+  const hideClient = useAction(closeClient);
   // 「环境」里装、更新的开始和结果弹提示
   useEnvNotices();
   // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
@@ -135,7 +139,7 @@ export function App({ initial, savedDock }: AppProps) {
         setSettingsTab(undefined);
         return;
       }
-      if (!controls.current?.closeActive()) window.close();
+      if (!controls.current?.closeActive()) void hideClient.run();
     },
   });
 

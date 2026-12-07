@@ -36,7 +36,7 @@ import { DesktopCards } from "./modules/plugins/desktop.ts";
 import { PluginService } from "./modules/plugins/service.ts";
 import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
-import { ClientMotion } from "./modules/stage/service.ts";
+import { ClientMotion, clientControls } from "./modules/stage/service.ts";
 import { StorageService } from "./modules/storage/service.ts";
 import { SystemMonitorService } from "./modules/system-monitor/service.ts";
 import { UiService } from "./modules/ui/service.ts";
@@ -270,8 +270,7 @@ async function start(): Promise<void> {
     settings: () => settings.get().island,
     visible: () => mode.allowIsland && settings.get().island.enabled,
     window: islandSetup.control,
-    openClient: () => motion?.open(),
-    toggleClient: () => motion?.toggle(),
+    ...clientControls(() => motion),
   });
   islandVisible = () => island.isVisible();
   // 客户端的开和关：岛长成客户端、客户端缩回岛（舞台上画，contract/stage.ts）

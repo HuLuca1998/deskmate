@@ -25,6 +25,7 @@ function setup(initial: Partial<IslandSettings> = {}) {
     },
     openClient: () => calls.push("open"),
     toggleClient: () => calls.push("toggle"),
+    closeClient: () => calls.push("close"),
   });
   return {
     service,

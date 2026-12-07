@@ -17,6 +17,11 @@ export async function openClient(): Promise<void> {
   await request(ROUTES.islandOpenClient);
 }
 
+/** ⌘W 关到只剩最后一个面板：收回岛上（页面自己 window.close() 会把窗口销毁掉，不能用） */
+export async function closeClient(): Promise<void> {
+  await request(ROUTES.islandCloseClient);
+}
+
 /** 岛上的按钮：客户端藏着就打开，在最前面就收回岛上 */
 export async function toggleClient(): Promise<void> {
   await request(ROUTES.islandToggleClient);
