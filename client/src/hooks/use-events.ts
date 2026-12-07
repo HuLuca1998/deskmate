@@ -38,6 +38,8 @@ export interface UiHandlers {
   permissionNeeded?(id: PermissionId): void;
   /** 客户端窗口才接：点击宠物决策/通知气泡后打开对应插件面板 */
   openPluginPanel?(plugin: string, menu: string): void;
+  /** 客户端窗口才接：⌘W（应用菜单）关当前面板，只剩最后一个时收起窗口（product.md 第 59 条 2026-12-07） */
+  closePanel?(): void;
 }
 
 /** 重连的间隔：1、2、5 秒，之后一直 5 秒 */
@@ -201,6 +203,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         case "ui.resetDock":
           ui.current.resetDock();
+          break;
+        case "ui.closePanel":
+          ui.current.closePanel?.();
           break;
         case "reset":
           void queryClient.invalidateQueries();
