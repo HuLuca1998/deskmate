@@ -1,0 +1,49 @@
+# ADR-019 agent 设置：模型表缓存、新对话的默认值、各家图标
+
+- 日期：2026-12-07
+- 状态：已定（范围用户同意，见 product.md 第 93 条；技术做法 Claude 定）
+- 相关：[adr-017](adr-017-对话与项目.md)（对话、ACP 的配置项）、[adr-014](adr-014-专属数据目录与缓存隔离.md)（专属目录）、[adr-018](adr-018-环境与依赖.md)（起进程用的环境）
+
+## 背景
+
+对话里的模型、思考等级、权限模式都是 ACP 的 `configOptions`，只有建了会话 agent 才给（adr-017）。不打开对话就不知道有哪些模型，每个新对话都从 agent 自己的默认值开始。用户要每个 agent 一页设置：看模型表、刷新、定新对话的默认值，并用各家自己的图标（product.md 第 93 条）。
+
+2026-12-07 实测（codex-acp 2.13.0、agy 1.5.23）：
+
+- `session/new` 回 `configOptions`：codex 有 model（26 个，来自主人 codex 配置里的服务商）、reasoning_effort、fast-mode、mode、collaboration_mode；agy 有 model（8 个）、thought_level、mode。两家另外还回老式的 `models`、`modes`，内容和 configOptions 重复，不用。
+- **思考等级跟着模型变**：`session/set_config_option` 换了模型，回的 configOptions 里 category 为 `thought_level` 的那项换成这个模型能选的档（codex 有 6、5、3 档的；agy 有 4、3 档的，orchestrator 几个模型没有这一项）。
+- `session/new` 不调用模型、不花额度；起进程到拿到列表一两秒，切 26 个模型也只要几秒。
+- 握手回 `agentInfo.version`；codex 另推 `_auth/status_update`（登录方式），agy 在 `session/new` 的 `_meta.antigravity.tier` 给账号等级。
+
+## 决定
+
+### 1. 模型表：起一次 agent 问出来，存缓存
+
+- 「拉模型表」= 起这家 agent，在一个空的临时目录（`os.tmpdir()/deskmate-catalog`）`session/new`，记下全部 configOptions；再把 model 的每个选项 `set_config_option` 一遍，记下每个模型的思考等级那一项（没有就记 `null`）；然后关进程。超时 60 秒。
+- 存在 `cache/agent-catalogs-v1.json`（缓存，丢了能重拉），每家一份：拉的时间、agent 版本、configOptions、每个模型的思考等级。
+- 什么时候重拉：设置页上点刷新；没有缓存时打开设置页；agent 版本变了（任何一次握手看到的版本和缓存里的不同）；Codex 页改了 codex 的配置（模型表、服务商都可能变）。同一家同时只拉一次。
+- 平时对话里 agent 回的 configOptions 顺手并进缓存：会话级的选项照新的，当前模型的思考等级也记上。不另起进程。
+
+### 2. 新对话的默认值
+
+- 存在 `config/agent-defaults-v1.json`，每家一张「配置项 id → 值」。
+- 设的时候按缓存检查：值得在那一项的选项里；思考等级按默认模型（没设就按缓存里 agent 自己的当前模型）能选的档检查。换了默认模型，旧的思考等级不在新模型的档里就去掉。
+- 新建对话时把默认值放进对话的 `chosen`（主人在对话里选过的配置），模型排第一个、思考等级第二个。已有的「会话建好后把 chosen 一项项设上，不在选项里的跳过」（adr-017）原样生效，不另加一套。
+
+### 3. 图标：运行时从主人装的 app 里读
+
+- 各家 agent 的适配文件（`chat/agents/`）写明图标在哪个 app 的哪里：Codex 取 ChatGPT.app 的 `chatgptTemplate@2x.png`（codex 命令行本身不带图标），Antigravity 取 Antigravity.app 里 `app.asar` 内的 `trayTemplate@2x.png`（asar 的目录表是文件头里的一段 JSON，按偏移读出来，不引新依赖）。`/Applications` 和 `~/Applications` 都找。
+- 都是 macOS 菜单栏用的单色模板图（只有透明度），界面拿它当遮罩、填 `currentColor`，跟着主题变色。
+- 不放进仓库、不打进安装包：是别家的商标，只在主人自己装了那个 app 时显示。读不到就没有图标，界面用通用图标。读到的转成 `data:` 地址放进 agent 列表，进程里缓存一份；限 64 KB。
+
+### 4. 接口
+
+- `agents/listSettings`：每家的名字、装没装、版本、图标、缓存、默认值、是否正在拉、上次拉失败的原因。没有缓存的家（装了的）这时在后台开始拉。
+- `agents/refreshCatalog {agent}`：后台重拉，马上回。
+- `agents/updateDefault {agent, id, value | null}`：设或清一项默认值。
+- 推送 `agents.changed`：缓存、默认值、拉取状态变了。
+
+## 没做的
+
+- 临时会话拉完不删：两家都支持 `session/close`，但 codex 的会话在第一轮之前不落盘，agy 的会话列表也只在 agy 自己的界面里看得到。以后要是在主人那边留下了痕迹再处理。
+- Claude：还没接这家 agent，图标的取法（Claude.app 的 `TrayIconTemplate@3x.png`）先记在这里。
