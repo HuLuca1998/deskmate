@@ -26,6 +26,17 @@ export function holdMenuWidth(api: DockviewApi, mode: MenuMode, savedWidth: numb
   group.api.setConstraints({ minimumWidth: width, maximumWidth: width });
 }
 
+/**
+ * 关掉或合并走一组之后，把菜单放回这一档该有的宽度。dockview 会把腾出来的宽度按比例分给剩下的每一栏，
+ * 菜单也分到一份；在 onDidRemoveGroup 里同步改回去，同一帧里完成，看不到菜单变宽再缩回。
+ */
+export function restoreMenuWidth(api: DockviewApi, mode: MenuMode, savedWidth: number): void {
+  const panel = api.getPanel(MENU_PANEL);
+  if (!panel || mode === "hidden" || !panel.group.api.isVisible) return;
+  const width = menuWidthFor(mode, savedWidth, window.innerWidth);
+  if (Math.round(panel.api.width) !== width) panel.api.setSize({ width });
+}
+
 /** 这一档的宽度限制：图标那一档定死；图标加文字那一档能拖，但在最小宽度和窗口 20% 之间 */
 export function applyMenuConstraints(api: DockviewApi, mode: MenuMode): void {
   const group = api.getPanel(MENU_PANEL)?.group;

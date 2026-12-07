@@ -14,7 +14,7 @@ import { ErrorBoundary } from "../errors/error-boundary.tsx";
 import { PanelFallback } from "../errors/fallbacks.tsx";
 import { closeContentPanel, GroupRightActions, PanelTab, snapshotDock } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
-import { applyMenuConstraints, holdMenuWidth, switchMenu } from "./menu-motion.ts";
+import { applyMenuConstraints, holdMenuWidth, restoreMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
 import { resolveCloseAction } from "./panel-close.ts";
 import {
@@ -202,9 +202,13 @@ export function DockShell(props: DockShellProps) {
         const id = changed?.panel?.id;
         if (id && id !== MENU_PANEL) lastContentPanelRef.current = id;
       });
-      // 关掉或合并走一组后同步重算贴顶、data-lead 与 --lead-pad，左边那组关掉右边补上来时不闪一帧
+      // 关掉或合并走一组后：菜单放回原来的宽度，再同步重算贴顶、data-lead 与 --lead-pad，
+      // 左边那组关掉右边补上来时不闪一帧
       api.onDidRemoveGroup(() => {
-        if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
+        const at = menuAt.current;
+        if (at.busy) return;
+        if (at.mode) restoreMenuWidth(api, at.mode, latest.current.menu.width);
+        if (hostRef.current) markGroups(hostRef.current);
       });
 
       let saveTimer: ReturnType<typeof setTimeout> | undefined;
