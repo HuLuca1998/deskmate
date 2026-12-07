@@ -35,7 +35,13 @@ const LEVELS: Record<string, string[] | undefined> = {
 };
 
 /** 进程内的假 agent：model 三个、思考等级按模型变、还有一个 mode */
-function fakeAgent(opts: { die?: boolean } = {}) {
+function fakeAgent(
+  opts: {
+    die?: boolean;
+    caps?: { delete?: object; close?: object };
+    failDelete?: boolean;
+  } = {},
+) {
   const calls: string[] = [];
   let killed = 0;
   const launch: Launch = () => {
@@ -79,9 +85,20 @@ function fakeAgent(opts: { die?: boolean } = {}) {
       .agent({ name: "fake" })
       .onRequest(m.agent.initialize, () => ({
         protocolVersion: acp.PROTOCOL_VERSION,
-        agentCapabilities: {},
+        agentCapabilities: {
+          sessionCapabilities: opts.caps ?? { delete: {}, close: {} },
+        },
         agentInfo: { name: "fake", version: "9.9.9" },
       }))
+      .onRequest(m.agent.session.delete, (ctx) => {
+        calls.push(`delete ${ctx.params.sessionId}`);
+        if (opts.failDelete) throw new Error("no such session");
+        return {};
+      })
+      .onRequest(m.agent.session.close, (ctx) => {
+        calls.push(`close ${ctx.params.sessionId}`);
+        return {};
+      })
       .onRequest(m.agent.session.new, (ctx) => {
         calls.push(`new ${ctx.params.cwd} mcp=${ctx.params.mcpServers.length}`);
         if (opts.die) {
@@ -137,8 +154,27 @@ test("拉模型表：每个模型切一遍记下思考等级，没有的记 null
     "set model=big",
     "set model=small",
     "set model=orch",
+    "delete s1",
   ]);
   assert.equal(fake.killed(), 1);
+});
+
+test("拉模型表的临时会话：能删就删，只能关就关，都不支持不动；删失败不影响结果", async () => {
+  const run = async (fake: ReturnType<typeof fakeAgent>) => {
+    const cat = await probeCatalog({
+      launch: fake.launch,
+      spec: { command: "fake", args: [] },
+      cwd: "/tmp/x",
+      version: "1.0.0",
+    });
+    assert.equal(cat.efforts.length, 3);
+    return fake.calls.filter(
+      (c) => !c.startsWith("set ") && !c.startsWith("new "),
+    );
+  };
+  assert.deepEqual(await run(fakeAgent({ caps: { close: {} } })), ["close s1"]);
+  assert.deepEqual(await run(fakeAgent({ caps: {} })), []);
+  assert.deepEqual(await run(fakeAgent({ failDelete: true })), ["delete s1"]);
 });
 
 test("拉模型表：卡住超时、agent 出错，都报错，并带上 agent 退出时说的话", async () => {

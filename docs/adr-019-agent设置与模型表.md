@@ -45,5 +45,12 @@
 
 ## 没做的
 
-- 临时会话拉完不删：两家都支持 `session/close`，但 codex 的会话在第一轮之前不落盘，agy 的会话列表也只在 agy 自己的界面里看得到。以后要是在主人那边留下了痕迹再处理。
+- 临时会话：见下面的补记。
 - Claude：还没接这家 agent，图标的取法（Claude.app 的 `TrayIconTemplate@3x.png`）先记在这里。
+
+## 补记（2026-12-07）：拉模型表的临时会话
+
+- ACP 没有「不开会话就列模型」的方法：配置项只在 `session/new`（和 `session/resume`）的回复里给，所以临时会话省不掉。
+- 用完按 agent 声明的能力收拾：声明了 `sessionCapabilities.delete` 就 `session/delete`，只声明 `close` 就 `session/close`，都没有就不动；收拾失败不影响拉到的模型表。
+- 实测：codex-acp 2.13.0 声明了 delete，删完 `~/.codex/sessions` 里没有记录。agy 1.5.23 只声明了 close：关了之后 `~/.gemini/antigravity-cli/conversations/` 里还是留下一个空对话（0 步、约 400 KB），agy 的 `session/list` 不列它。
+- 没用「续上上次的临时会话」来避免 agy 留记录：续上的会话停在上次切到的那个模型，就看不出 agy 自己的默认模型是哪个了。拉模型表只在第一次、手动刷新、agy 升级时跑，留下的不多；agy 以后支持 delete 会自动用上。

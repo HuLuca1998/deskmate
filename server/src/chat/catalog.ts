@@ -82,6 +82,8 @@ export async function probeCatalog(opts: {
       efforts,
     };
     if (link.hello.version) out.version = link.hello.version;
+    // 临时会话用完就删（codex 支持）；agy 只能关，它会留一条 0 步的空对话（adr-019 补记）
+    await link.discard(got.sessionId).catch(() => "kept");
     return out;
   };
   try {

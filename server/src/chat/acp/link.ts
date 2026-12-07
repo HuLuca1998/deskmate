@@ -24,6 +24,9 @@ export interface AgentHello {
   http: boolean;
   resume: boolean;
   load: boolean;
+  /** 能删会话（session/delete）、能关会话（session/close）：拉模型表的临时会话用完收拾掉 */
+  delete: boolean;
+  close: boolean;
 }
 
 export class AgentLink {
@@ -91,6 +94,8 @@ export class AgentLink {
         http: caps.mcpCapabilities?.http === true,
         resume: Boolean(sc?.resume),
         load: caps.loadSession === true,
+        delete: Boolean(sc?.delete),
+        close: Boolean(sc?.close),
       };
       if (init.agentInfo?.name) hello.name = init.agentInfo.name;
       if (init.agentInfo?.version) hello.version = init.agentInfo.version;
@@ -169,6 +174,23 @@ export class AgentLink {
       { sessionId, configId, value },
     );
     return readConfigOptions(r?.configOptions);
+  }
+
+  /** 不再要的会话：能删就删（agent 那边不留记录），不能删能关就关；都不支持就不动 */
+  async discard(sessionId: string): Promise<"deleted" | "closed" | "kept"> {
+    if (this.hello.delete) {
+      await this.conn.agent.request(acp.methods.agent.session.delete, {
+        sessionId,
+      });
+      return "deleted";
+    }
+    if (this.hello.close) {
+      await this.conn.agent.request(acp.methods.agent.session.close, {
+        sessionId,
+      });
+      return "closed";
+    }
+    return "kept";
   }
 
   close(): void {
