@@ -83,6 +83,16 @@
     },
     "agents": {
       "noCatalog": "还没拉到这个 agent 的模型表，先刷新一下"
+    },
+    "workspace": {
+      "badPath": "路径不在这个项目里：{{path}}。",
+      "notFound": "项目里没有 {{path}}。",
+      "notFile": "{{path}} 不是普通文件，没法打开。"
+    },
+    "git": {
+      "notRepo": "这个项目不在 git 仓库里。",
+      "failed": "git 出错了：{{detail}}",
+      "timeout": "git 太久没有回应。"
     }
   },
   "update": {

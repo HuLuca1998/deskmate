@@ -1,0 +1,252 @@
+import { realpath } from "node:fs/promises";
+import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import {
+  parseLog,
+  parseNumstat,
+  parseRefs,
+  parseStashes,
+  parseStatus,
+  parseWorktrees,
+} from "./git-parse.ts";
+import { runGit } from "./git-run.ts";
+import { fileError, relativePath } from "./paths.ts";
+
+/** 项目根与 worktree、共用元数据的真实路径。 */
+export interface RepoInfo {
+  root: string;
+  toplevel: string;
+  gitDir: string;
+  commonDir: string;
+  subdir: boolean;
+  linked: boolean;
+}
+/** 只提供具体的只读操作，不向外部暴露任意 git 参数。 */
+export class GitReader {
+  private options: { git?: string; env?: NodeJS.ProcessEnv };
+  constructor(o: { git?: string; env?: NodeJS.ProcessEnv }) {
+    this.options = o;
+  }
+  private async query(r: RepoInfo, args: string[], whole = false) {
+    if (whole && r.subdir) throw new ApiError(ERRORS.gitNotRepo);
+    return (await runGit("query", args, { ...this.options, cwd: r.root }))
+      .stdout;
+  }
+  private async filterConfig(r: RepoInfo): Promise<[string, string][]> {
+    let stdout: Buffer;
+    try {
+      const result = await runGit(
+        "query",
+        ["config", "--null", "--get-regexp", "^filter\\."],
+        { ...this.options, cwd: r.root },
+      );
+      if (result.truncated)
+        throw new ApiError(ERRORS.gitFailed, {
+          detail: "Filter configuration exceeded the output limit.",
+        });
+      stdout = result.stdout;
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.def === ERRORS.gitFailed &&
+        error.params.exitCode === 1
+      )
+        return [];
+      throw error;
+    }
+    const names = new Set<string>();
+    for (const record of stdout.toString().split("\0")) {
+      // --null 配置输出是 key\nvalue\0；变量值本身也允许包含换行。
+      const key = record.split("\n", 1)[0] ?? "";
+      const first = key.indexOf(".");
+      const last = key.lastIndexOf(".");
+      if (first !== -1 && last > first + 1)
+        names.add(key.slice(first + 1, last));
+    }
+    const config: [string, string][] = [];
+    for (const name of names) {
+      for (const variable of ["clean", "smudge", "process"])
+        config.push([`filter.${name}.${variable}`, ""]);
+      config.push([`filter.${name}.required`, "false"]);
+    }
+    return config;
+  }
+  /** 一次 rev-parse 找到三个根，避免假设 .git 是目录。 */
+  async repo(rootReal: string): Promise<RepoInfo> {
+    let output: Buffer;
+    try {
+      output = (
+        await runGit(
+          "query",
+          [
+            "rev-parse",
+            "--show-toplevel",
+            "--absolute-git-dir",
+            "--path-format=absolute",
+            "--git-common-dir",
+          ],
+          { ...this.options, cwd: rootReal },
+        )
+      ).stdout;
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.def === ERRORS.gitFailed &&
+        /not a git repository|must be run in a work tree/.test(
+          String(error.params.detail),
+        )
+      )
+        throw new ApiError(ERRORS.gitNotRepo);
+      throw error;
+    }
+    const lines = output.toString().trimEnd().split("\n");
+    if (lines.length !== 3) throw new ApiError(ERRORS.gitNotRepo);
+    try {
+      const [root, toplevel, gitDir, commonDir] = await Promise.all(
+        [rootReal, ...lines].map((p) => realpath(p)),
+      );
+      if (!root || !toplevel || !gitDir || !commonDir)
+        throw new ApiError(ERRORS.gitNotRepo);
+      return {
+        root,
+        toplevel,
+        gitDir,
+        commonDir,
+        subdir: toplevel !== root,
+        linked: gitDir !== commonDir,
+      };
+    } catch (error) {
+      throw fileError(error, rootReal);
+    }
+  }
+  /** 目录内工作区状态。 */
+  async status(r: RepoInfo): Promise<ReturnType<typeof parseStatus>> {
+    return parseStatus(
+      (
+        await runGit(
+          "query",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "-z",
+            "--untracked-files=all",
+            ...(r.subdir ? ["--", "."] : []),
+          ],
+          { ...this.options, cwd: r.root, config: await this.filterConfig(r) },
+        )
+      ).stdout,
+    );
+  }
+  /** 整仓库的提交历史，引用不允许成为选项。 */
+  async log(
+    r: RepoInfo,
+    o?: { ref?: string; skip?: number; limit?: number },
+  ): Promise<ReturnType<typeof parseLog>> {
+    if (r.subdir) throw new ApiError(ERRORS.gitNotRepo);
+    if (
+      o?.ref !== undefined &&
+      (!/^[A-Za-z0-9._/@{}^~-]{1,200}$/.test(o.ref) || o.ref.startsWith("-"))
+    )
+      throw new ApiError(ERRORS.invalid, { field: "ref" });
+    const limit = o?.limit ?? 50;
+    const skip = o?.skip ?? 0;
+    if (!Number.isInteger(limit) || limit < 1)
+      throw new ApiError(ERRORS.invalid, { field: "limit" });
+    if (!Number.isInteger(skip) || skip < 0)
+      throw new ApiError(ERRORS.invalid, { field: "skip" });
+    return parseLog(
+      await this.query(
+        r,
+        [
+          "log",
+          "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x1e",
+          `--max-count=${Math.min(limit, 200)}`,
+          `--skip=${skip}`,
+          "--end-of-options",
+          ...(o?.ref ? [o.ref] : []),
+        ],
+        true,
+      ),
+    );
+  }
+  /** 分支及跟踪关系。 */
+  async refs(r: RepoInfo): Promise<ReturnType<typeof parseRefs>> {
+    return parseRefs(
+      await this.query(
+        r,
+        [
+          "for-each-ref",
+          "--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%1e",
+          "refs/heads",
+          "refs/remotes",
+        ],
+        true,
+      ),
+    );
+  }
+  /** 工作树列表。 */
+  async worktrees(r: RepoInfo): Promise<ReturnType<typeof parseWorktrees>> {
+    return parseWorktrees(
+      await this.query(r, ["worktree", "list", "--porcelain", "-z"], true),
+    );
+  }
+  /** stash 列表。 */
+  async stashes(r: RepoInfo): Promise<ReturnType<typeof parseStashes>> {
+    return parseStashes(
+      await this.query(
+        r,
+        ["stash", "list", "--format=%gd%x00%H%x00%at%x00%gs%x1e"],
+        true,
+      ),
+    );
+  }
+  /** 目录内增删行数。 */
+  async numstat(
+    r: RepoInfo,
+    o?: { staged?: boolean },
+  ): Promise<ReturnType<typeof parseNumstat>> {
+    return parseNumstat(
+      (
+        await runGit(
+          "diff",
+          [
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--numstat",
+            "-z",
+            ...(o?.staged ? ["--cached"] : []),
+            ...(r.subdir ? ["--", "."] : []),
+          ],
+          { ...this.options, cwd: r.root, config: await this.filterConfig(r) },
+        )
+      ).stdout,
+    );
+  }
+  /** 已删除文件也可查看补丁；路径只做字符串边界校验。 */
+  async diff(
+    r: RepoInfo,
+    rel: string,
+    o?: { staged?: boolean; maxBytes?: number },
+  ): Promise<{ patch: string; truncated: boolean }> {
+    const normalized = relativePath(rel);
+    const result = await runGit(
+      "diff",
+      [
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        ...(o?.staged ? ["--cached"] : []),
+        "--",
+        normalized,
+      ],
+      {
+        ...this.options,
+        cwd: r.root,
+        config: await this.filterConfig(r),
+        maxBytes: o?.maxBytes ?? 1024 ** 2,
+      },
+    );
+    return { patch: result.stdout.toString(), truncated: result.truncated };
+  }
+}

@@ -83,6 +83,16 @@
     },
     "agents": {
       "noCatalog": "The model list for this agent hasn't been fetched yet. Refresh it first."
+    },
+    "workspace": {
+      "badPath": "This path is not inside this project: {{path}}.",
+      "notFound": "There is no {{path}} in this project.",
+      "notFile": "{{path}} is not a regular file and cannot be opened."
+    },
+    "git": {
+      "notRepo": "This project is not inside a git repository.",
+      "failed": "git failed: {{detail}}",
+      "timeout": "git took too long to respond."
     }
   },
   "update": {

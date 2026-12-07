@@ -262,6 +262,32 @@ export const ERRORS = {
     "err.chat.agentFailed",
     "The agent failed to start or answer (params.detail).",
   ),
+  workspaceBadPath: def(
+    40005,
+    "err.workspace.badPath",
+    "Path is not a relative path inside the project (params.path).",
+  ),
+  workspaceNotFound: def(
+    40408,
+    "err.workspace.notFound",
+    "No file or folder at params.path in this project.",
+  ),
+  workspaceNotFile: def(
+    42204,
+    "err.workspace.notFile",
+    "Params.path is not a regular file (folder, device, FIFO or socket).",
+  ),
+  gitNotRepo: def(
+    42205,
+    "err.git.notRepo",
+    "The project folder is not inside a git work tree.",
+  ),
+  gitFailed: def(
+    50211,
+    "err.git.failed",
+    "Git exited with an error; params.detail has the last line of stderr.",
+  ),
+  gitTimeout: def(50401, "err.git.timeout", "Git did not finish in time."),
 } as const satisfies Record<string, ErrorDef>;
 
 /** 码对应的 HTTP 状态：前三位 */
