@@ -9,6 +9,7 @@ import {
   satisfiesRange,
 } from "../../contract/plugins/version.ts";
 import type { EventHub } from "../../http/events-hub.ts";
+import { forgetPluginFiles } from "../../plugins/files.ts";
 import type { GitRunner } from "../../plugins/git.ts";
 import {
   type InstalledRecord,
@@ -64,6 +65,19 @@ interface Staged {
 /** 检查过的插件留多久等主人点头 */
 const STAGE_TTL_MS = 10 * 60_000;
 
+/** 对象键顺序不算清单变化，数组顺序和每个字段的 JSON 值都参与比较。 */
+function mcpJson(
+  entry: PluginManifest["mcp"][number] | undefined,
+): string | undefined {
+  return JSON.stringify(entry, (_key, value: unknown) => {
+    if (value && typeof value === "object" && !Array.isArray(value))
+      return Object.fromEntries(
+        Object.entries(value).sort(([a], [b]) => a.localeCompare(b)),
+      );
+    return value;
+  });
+}
+
 /**
  * 外来插件的安装、更新、开关、卸载（docs/adr-009-外来插件与热安装.md §4）。全程不重启 app：
  * 装好就起沙箱进程，推 plugins.changed，界面上的菜单、组件库、设置当场刷新。
@@ -105,7 +119,7 @@ export class PluginService {
   }
 
   stopAll(): void {
-    for (const id of this.loaded.keys()) this.d.hosts.stop(id);
+    for (const id of this.loaded.keys()) this.stopPlugin(id);
   }
 
   list(): { plugins: unknown[] } {
@@ -130,7 +144,9 @@ export class PluginService {
   }
 
   /** 正在用的插件的清单：协议那边按它发文件、拼 CSP；没装、关着、坏的回 undefined */
-  active(id: string): { manifest: PluginManifest; dir: string } | undefined {
+  active(
+    id: string,
+  ): { manifest: PluginManifest; dir: string; commit: string } | undefined {
     const p = this.loaded.get(id);
     if (
       !p?.manifest ||
@@ -140,7 +156,11 @@ export class PluginService {
     ) {
       return undefined;
     }
-    return { manifest: p.manifest, dir: path.join(this.d.root, id) };
+    return {
+      manifest: p.manifest,
+      dir: path.join(this.d.root, id),
+      commit: p.record.commit,
+    };
   }
 
   /** 正在用的全部插件（MCP 登记表按它列插件的工具和服务，adr-016） */
@@ -201,6 +221,19 @@ export class PluginService {
           addedHosts: manifest.permissions.hosts.filter(
             (h) => !existing.manifest?.permissions.hosts.includes(h),
           ),
+          addedTools:
+            manifest.permissions.tools && !existing.manifest.permissions.tools,
+          mcpChanged: [
+            ...new Set(
+              [...manifest.mcp, ...existing.manifest.mcp].map((e) => e.id),
+            ),
+          ]
+            .filter((id) => {
+              const before = existing.manifest?.mcp.find((e) => e.id === id);
+              const after = manifest.mcp.find((e) => e.id === id);
+              return mcpJson(before) !== mcpJson(after);
+            })
+            .sort(),
           addedMedia:
             manifest.permissions.media && !existing.manifest.permissions.media,
           addedPet:
@@ -343,6 +376,7 @@ export class PluginService {
 
   /** 停掉沙箱进程，关掉它的桌面卡片 */
   private stopPlugin(id: string): void {
+    forgetPluginFiles(id);
     this.d.hosts.stop(id);
     this.d.lifecycle?.stopped(id);
   }

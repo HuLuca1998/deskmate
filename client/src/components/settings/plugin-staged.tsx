@@ -40,7 +40,12 @@ export function StagedCard({
   const up = staged.upgrade;
   const added = (host: string) => up?.addedHosts.includes(host) ?? false;
   const moreAsked = up
-    ? up.addedHosts.length > 0 || up.addedMedia || Boolean(up.addedPet) || Boolean(up.addedSystemMonitor)
+    ? up.addedHosts.length > 0 ||
+      up.addedMedia ||
+      Boolean(up.addedPet) ||
+      Boolean(up.addedSystemMonitor) ||
+      Boolean(up.addedTools) ||
+      Boolean(up.mcpChanged?.length)
     : false;
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
@@ -125,6 +130,16 @@ export function StagedCard({
             <span className="text-muted-foreground">{t("plugins:staged.systemMonitorNo")}</span>
           )}
         </Line>
+        {up?.addedTools ? (
+          <Line label={t("plugins:staged.tools")}>
+            <span className="text-warn">{t("plugins:staged.addedTools")}</span>
+          </Line>
+        ) : null}
+        {up?.mcpChanged?.length ? (
+          <Line label={t("plugins:staged.mcp")}>
+            <span className="text-warn">{t("plugins:staged.mcpChanged", { ids: up.mcpChanged.join(", ") })}</span>
+          </Line>
+        ) : null}
         {m.permissions.tools ? (
           <Line label={t("plugins:staged.tools")}>
             <span className="flex items-center gap-1.5">

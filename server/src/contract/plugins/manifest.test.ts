@@ -312,3 +312,19 @@ test("清单：通配只许落在至少两段的域名上；桌面卡片不能�
   assert.deepEqual(errorsOf(card(641, 200)), ["contributes.desktop.0"]);
   assert.deepEqual(errorsOf(card(400, 361)), ["contributes.desktop.0"]);
 });
+
+test("tools 权限必须有后台 main", () => {
+  const base = {
+    id: "sample",
+    name: "sample",
+    description: "d",
+    version: "1.0.0",
+    engines: { deskmate: "^1.0" },
+    permissions: { tools: true },
+  };
+  assert.deepEqual(readManifest(base), {
+    ok: false,
+    errors: ["permissions.tools"],
+  });
+  assert.equal(readManifest({ ...base, main: "main.js" }).ok, true);
+});

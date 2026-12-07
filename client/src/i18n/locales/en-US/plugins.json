@@ -43,6 +43,8 @@
     "desktop": "desktop cards: {{count}}",
     "settings": "settings",
     "joiner": ", ",
+    "addedTools": "New permission: provide tools to the agent",
+    "mcpChanged": "Changed MCP services to start: {{ids}}",
     "moreAsked": "This update asks for more than before; the new permissions are highlighted.",
     "ask": "Install it?",
     "approve": "Yes, install",

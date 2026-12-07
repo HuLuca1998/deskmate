@@ -1,7 +1,26 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
-import { resolveInside } from "./installed.ts";
+
+const FILE_MAX = 4 * 1024 * 1024;
+const CACHE_MAX = 32 * 1024 * 1024;
+const files = new Map<
+  string,
+  { bytes: Uint8Array<ArrayBuffer>; type: string }
+>();
+const generations = new Map<string, number>();
+let cachedBytes = 0;
+
+/** 停用、卸载、更新后释放该插件的文件缓存，阻止旧读请求重新填充。 */
+export function forgetPluginFiles(id: string): void {
+  generations.set(id, (generations.get(id) ?? 0) + 1);
+  for (const [key, value] of files) {
+    if (key.startsWith(`${id}@`)) {
+      files.delete(key);
+      cachedBytes -= value.bytes.byteLength;
+    }
+  }
+}
 
 /**
  * 插件来源下的文件（docs/adr-009-外来插件与热安装.md §3、§5 和补记）：
@@ -79,7 +98,7 @@ export function hostPage(m: PluginManifest): { html: string; js: string } {
     js: [
       `import { connect } from "${VIRTUAL_PREFIX}sdk.js";`,
       "try {",
-      "  const ctx = await connect();",
+      '  const ctx = await connect({ role: "main" });',
       `  const mod = await import(${JSON.stringify(main)});`,
       '  if (typeof mod.activate !== "function") throw new Error("plugin main has no activate(ctx)");',
       "  await mod.activate(ctx);",
@@ -93,9 +112,9 @@ export function hostPage(m: PluginManifest): { html: string; js: string } {
 }
 
 /** 编好的 sdk：和本文件编在同一个目录（build/server/plugins/sdk-runtime.js） */
-export function readSdk(): string {
+export async function readSdk(): Promise<string> {
   try {
-    return fs.readFileSync(
+    return await fs.promises.readFile(
       path.join(import.meta.dirname, "sdk-runtime.js"),
       "utf8",
     );
@@ -110,12 +129,15 @@ export function readSdk(): string {
  * 页面的地址由界面拼成「ui 目录/页面」（pageUrl）。插件本来就能读自己仓库里的东西，这样不放宽什么；
  * 跳出插件目录的（.. 或指到外面的符号链接）一律 404。
  */
-export function servePluginFile(
+export async function servePluginFile(
   url: URL,
   m: PluginManifest,
   dir: string,
-  sdk: () => string = readSdk,
-): Response {
+  sdk: () => string | Promise<string> = readSdk,
+  commit = "",
+  read: (file: string) => Promise<Uint8Array<ArrayBuffer>> = async (file) =>
+    new Uint8Array(await fs.promises.readFile(file)),
+): Promise<Response> {
   let pathname: string;
   try {
     pathname = decodeURIComponent(url.pathname);
@@ -134,11 +156,50 @@ export function servePluginFile(
       : respond(page.js, TYPES[".js"] ?? "", m);
   }
   if (pathname === `${VIRTUAL_PREFIX}sdk.js`)
-    return respond(sdk(), TYPES[".js"] ?? "", m);
+    return respond(await sdk(), TYPES[".js"] ?? "", m);
   const relative = pathname.replace(/^\/+/, "");
-  const file = resolveInside(dir, relative);
   const type = TYPES[path.extname(relative).toLowerCase()];
-  if (!file || !type || !fs.statSync(file).isFile())
+  if (!type) return respond("not found", "text/plain", m, 404);
+  const key = `${m.id}@${commit}:${relative}`;
+  const hit = files.get(key);
+  if (hit) {
+    files.delete(key);
+    files.set(key, hit);
+    return respond(hit.bytes, hit.type, m);
+  }
+  const generation = generations.get(m.id) ?? 0;
+  try {
+    const target = path.resolve(dir, `./${relative}`);
+    if (!target.startsWith(dir + path.sep))
+      return respond("not found", "text/plain", m, 404);
+    const [file, root] = await Promise.all([
+      fs.promises.realpath(target),
+      fs.promises.realpath(dir),
+    ]);
+    if (
+      !file.startsWith(root + path.sep) ||
+      !(await fs.promises.stat(file)).isFile()
+    )
+      return respond("not found", "text/plain", m, 404);
+    const bytes = await read(file);
+    if (
+      bytes.byteLength <= FILE_MAX &&
+      generation === (generations.get(m.id) ?? 0)
+    ) {
+      const previous = files.get(key);
+      if (previous) cachedBytes -= previous.bytes.byteLength;
+      files.delete(key);
+      files.set(key, { bytes, type });
+      cachedBytes += bytes.byteLength;
+      while (cachedBytes > CACHE_MAX) {
+        const oldest = files.entries().next().value;
+        if (!oldest) break;
+        files.delete(oldest[0]);
+        cachedBytes -= oldest[1].bytes.byteLength;
+      }
+    }
+    return respond(bytes, type, m);
+  } catch {
     return respond("not found", "text/plain", m, 404);
-  return respond(new Uint8Array(fs.readFileSync(file)), type, m);
+  }
 }

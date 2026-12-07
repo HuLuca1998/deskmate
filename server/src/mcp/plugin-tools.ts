@@ -135,7 +135,7 @@ export class PluginToolHub {
           resolve(r);
         },
       });
-      for (const fn of fns) fn({ type: "tool.call", callId, name, args });
+      [...fns].at(-1)?.({ type: "tool.call", callId, name, args });
     });
   }
 

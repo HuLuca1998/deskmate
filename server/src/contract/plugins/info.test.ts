@@ -132,3 +132,31 @@ test("清单坏了但标着出错的插件：用只有 id 的空清单列出来�
     [],
   );
 });
+
+test("升级的 tools 与 MCP 字段逐项检查，坏数组整份回退", () => {
+  const base = {
+    token: "abcdefgh",
+    manifest: {
+      id: "sample",
+      name: "sample",
+      description: "d",
+      version: "1.0.0",
+      engines: { deskmate: "^1.0" },
+    },
+    source: "https://example.com/a",
+    commit: "a".repeat(40),
+  };
+  const upgrade = { from: "b".repeat(40), addedHosts: [], addedMedia: false };
+  const good = readStagedPlugin({
+    ...base,
+    upgrade: { ...upgrade, addedTools: true, mcpChanged: ["a", "b"] },
+  });
+  assert.equal(good?.upgrade?.addedTools, true);
+  assert.deepEqual(good?.upgrade?.mcpChanged, ["a", "b"]);
+  const bad = readStagedPlugin({
+    ...base,
+    upgrade: { ...upgrade, addedTools: "yes", mcpChanged: ["a", 1] },
+  });
+  assert.equal(bad?.upgrade?.addedTools, false);
+  assert.deepEqual(bad?.upgrade?.mcpChanged, []);
+});

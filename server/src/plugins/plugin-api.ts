@@ -6,6 +6,7 @@ import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import type { SystemSnapshot } from "../contract/system-monitor.ts";
+import { sseStream } from "../http/sse-queue.ts";
 import {
   type PluginToolHub,
   readPluginTools,
@@ -223,80 +224,48 @@ function eventStream(
   tools: PluginToolHub | undefined,
   signal: AbortSignal,
 ): Response {
-  const enc = new TextEncoder();
   let stop = (): void => {};
-  const body = new ReadableStream<Uint8Array>({
-    start(c) {
-      const send = (
-        e:
-          | PluginEvent
-          | { type: "ping" }
-          | ({ type: "media.changed" } & MediaState)
-          | { type: "system.changed"; snapshot: SystemSnapshot }
-          | ToolCallEvent,
-      ): void => {
-        c.enqueue(
-          enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`),
-        );
-      };
-      send({ type: "ping" });
-      const timer = setInterval(() => send({ type: "ping" }), 15_000);
-      const unsubscribe = state.subscribe(id, send);
-      // 只有声明了 media 的插件才收得到正在播放（调用方已查过，没声明时 media 是 undefined）
-      const unsubscribeMedia = media?.subscribe((s) =>
-        send({ type: "media.changed", ...s }),
-      );
-      // 只有声明了 systemMonitor 的插件才触发系统采集。注意：现在是每条流都订，插件后台常驻一条流时采集就一直开着；按主题订阅见 adr-021 §4
-      const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
-        send({ type: "system.changed", snapshot }),
-      );
-      // 网关转来的工具调用（adr-016）：只推给声明了 tools 的插件
-      const unsubscribeTools = tools?.subscribe(id, send);
-      stop = () => {
-        clearInterval(timer);
-        unsubscribe();
-        unsubscribeTools?.();
-        unsubscribeMedia?.();
-        unsubscribeSystem?.();
-      };
-      const close = (): void => {
-        stop();
-        try {
-          c.close();
-        } catch {
-          // 已经关了
-        }
-      };
-      let set = streams.get(id);
-      if (!set) {
-        set = new Set();
-        streams.set(id, set);
-      }
-      set.add(close);
-      const forget = stop;
-      stop = () => {
-        forget();
-        streams.get(id)?.delete(close);
-      };
-      signal.addEventListener("abort", () => {
-        stop();
-        try {
-          c.close();
-        } catch {
-          // 已经关了：页面先断的
-        }
-      });
-    },
-    cancel() {
-      stop();
-    },
-  });
-  return new Response(body, {
-    headers: {
-      "content-type": "text/event-stream",
-      "cache-control": "no-cache",
-    },
-  });
+  const stream = sseStream({ onCancel: () => stop() });
+  const send = (
+    e:
+      | PluginEvent
+      | ({ type: "media.changed" } & MediaState)
+      | { type: "system.changed"; snapshot: SystemSnapshot }
+      | ToolCallEvent,
+  ): void => stream.send(e.type, e);
+  stream.ping();
+  const timer = setInterval(() => stream.ping(), 15_000);
+  const unsubscribe = state.subscribe(id, send);
+  const unsubscribeMedia = media?.subscribe((s) =>
+    send({ type: "media.changed", ...s }),
+  );
+  const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
+    send({ type: "system.changed", snapshot }),
+  );
+  const unsubscribeTools = tools?.subscribe(id, send);
+  const close = (): void => {
+    stop();
+    stream.close();
+  };
+  let set = streams.get(id);
+  if (!set) {
+    set = new Set();
+    streams.set(id, set);
+  }
+  set.add(close);
+  stop = () => {
+    clearInterval(timer);
+    unsubscribe();
+    unsubscribeMedia?.();
+    unsubscribeSystem?.();
+    unsubscribeTools?.();
+    set.delete(close);
+    if (!set.size) streams.delete(id);
+    signal.removeEventListener("abort", close);
+  };
+  signal.addEventListener("abort", close, { once: true });
+  if (signal.aborted) close();
+  return stream.response();
 }
 
 /** 正在播放：插件没声明 media 就不给；本机用不了也报 mediaUnavailable，让 ctx.media.now() 抛错而不是误报「没在放」（adr-010 §3） */
@@ -358,7 +327,10 @@ export async function handlePluginApi(
             deps.state,
             m.permissions.media ? deps.media : undefined,
             m.permissions.systemMonitor ? deps.systemMonitor : undefined,
-            m.permissions.tools ? deps.tools : undefined,
+            m.permissions.tools &&
+              new URL(req.url).searchParams.get("role") === "main"
+              ? deps.tools
+              : undefined,
             req.signal,
           );
         case "getMedia":

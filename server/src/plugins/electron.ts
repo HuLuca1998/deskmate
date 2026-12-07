@@ -56,7 +56,13 @@ export function handlePluginProtocol(
         ...(systemMonitor ? { systemMonitor } : {}),
         ...(tools ? { tools } : {}),
       });
-    return servePluginFile(url, active.manifest, active.dir);
+    return await servePluginFile(
+      url,
+      active.manifest,
+      active.dir,
+      undefined,
+      active.commit,
+    );
   });
 }
 

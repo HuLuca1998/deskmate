@@ -270,7 +270,9 @@ if (page.parent && page.parent !== globalThis) {
   ).postMessage({ type: "deskmate:ready" }, "*");
 }
 
-export async function connect(): Promise<PluginContext> {
+export async function connect(opts?: {
+  role?: "main" | "page";
+}): Promise<PluginContext> {
   const g = globalThis as unknown as PageGlobals;
   const info = (await call("getContext")) as {
     id: string;
@@ -279,7 +281,9 @@ export async function connect(): Promise<PluginContext> {
   };
   let values = info.settings;
   const settingsFns = new Set<(v: Values) => void>();
-  const es = new g.EventSource("/__api/v1/events");
+  const es = new g.EventSource(
+    `/__api/v1/events?role=${opts?.role === "main" ? "main" : "page"}`,
+  );
   es.addEventListener("settings.changed", (e) => {
     values = (JSON.parse(e.data) as { values: Values }).values;
     for (const fn of settingsFns) fn(values);
@@ -306,6 +310,26 @@ export async function connect(): Promise<PluginContext> {
     const s = (JSON.parse(e.data) as { snapshot?: Record<string, unknown> })
       .snapshot;
     if (s) for (const fn of systemFns) fn(s);
+  });
+
+  es.addEventListener("resync", () => {
+    void (async () => {
+      values = ((await call("getContext")) as { settings: Values }).settings;
+      for (const fn of settingsFns) fn(values);
+      if (mediaFns.size) {
+        const s = (await call("getMedia")) as {
+          nowPlaying: NowPlaying | null;
+          available: boolean;
+        };
+        for (const fn of mediaFns) fn(s.nowPlaying, s.available);
+      }
+      if (systemFns.size) {
+        const s = (await call("getSystem")) as Record<string, unknown>;
+        for (const fn of systemFns) fn(s);
+      }
+    })().catch(() => {
+      /* 宿主已停用时忽略这次重取，连接由浏览器处理。 */
+    });
   });
 
   // 网关转来的工具调用：只有登记过这个工具的页面回答（一般是后台）

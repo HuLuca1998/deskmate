@@ -51,6 +51,8 @@ export interface StagedPlugin {
     addedMedia: boolean;
     addedPet?: boolean;
     addedSystemMonitor?: boolean;
+    addedTools: boolean;
+    mcpChanged: string[];
   };
 }
 
@@ -164,6 +166,12 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
       from,
       addedHosts: hosts,
       addedMedia: u.addedMedia,
+      addedTools: u.addedTools === true,
+      mcpChanged:
+        Array.isArray(u.mcpChanged) &&
+        u.mcpChanged.every((id) => typeof id === "string")
+          ? u.mcpChanged
+          : [],
       ...(typeof u.addedPet === "boolean" ? { addedPet: u.addedPet } : {}),
       ...(typeof u.addedSystemMonitor === "boolean"
         ? { addedSystemMonitor: u.addedSystemMonitor }

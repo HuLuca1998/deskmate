@@ -303,8 +303,9 @@ test("CSP：只放自己和声明的地址，不许嵌别人、不许提交表�
   assert.doesNotMatch(csp, /unsafe-eval/);
 });
 
-test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插件目录的 404", () => {
+test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插件目录的 404", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-files-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, "dist", "ui"), { recursive: true });
   fs.writeFileSync(
     path.join(dir, "dist", "main.js"),
@@ -313,6 +314,7 @@ test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插�
   fs.writeFileSync(path.join(dir, "dist", "ui", "index.html"), "<p>hi</p>");
   fs.writeFileSync(path.join(dir, "secret.txt"), "no");
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   fs.writeFileSync(path.join(outside, "id_rsa.js"), "private");
   fs.symlinkSync(
     path.join(outside, "id_rsa.js"),
@@ -325,23 +327,31 @@ test("发文件：页面在 ui 目录、后台代码按清单路径；跳出插�
       dir,
       () => "sdk",
     );
-  assert.equal(get("/dist/ui/index.html").status, 200);
-  assert.ok(get("/dist/ui/index.html").headers.get("content-security-policy"));
-  assert.equal(get("/index.html").status, 404, "页面地址要带上 ui 目录");
-  assert.equal(get("/dist/main.js").status, 200);
-  assert.equal(get("/dist/ui/key.js").status, 404, "符号链接指到外面");
-  assert.equal(get("/../../secret.txt").status, 404);
-  assert.equal(get("/%2e%2e/%2e%2e/secret.txt").status, 404);
-  assert.equal(get("/nope.html").status, 404);
-  assert.equal(get("/__deskmate/host.html").status, 200);
-  assert.equal(get("/__deskmate/sdk.js").status, 200);
+  assert.equal((await get("/dist/ui/index.html")).status, 200);
+  assert.ok(
+    (await get("/dist/ui/index.html")).headers.get("content-security-policy"),
+  );
+  assert.equal(
+    (await get("/index.html")).status,
+    404,
+    "页面地址要带上 ui 目录",
+  );
+  assert.equal((await get("/dist/main.js")).status, 200);
+  assert.equal((await get("/dist/ui/key.js")).status, 404, "符号链接指到外面");
+  assert.equal((await get("/../../secret.txt")).status, 404);
+  assert.equal((await get("/%2e%2e/%2e%2e/secret.txt")).status, 404);
+  assert.equal((await get("/nope.html")).status, 404);
+  assert.equal((await get("/__deskmate/host.html")).status, 200);
+  assert.equal((await get("/__deskmate/sdk.js")).status, 200);
   const noMain = { ...manifest };
   delete noMain.main;
   assert.equal(
-    servePluginFile(
-      new URL("deskmate-plugin://lyrics/__deskmate/host.html"),
-      noMain,
-      dir,
+    (
+      await servePluginFile(
+        new URL("deskmate-plugin://lyrics/__deskmate/host.html"),
+        noMain,
+        dir,
+      )
     ).status,
     404,
   );
@@ -458,4 +468,49 @@ test("插件隔离缓存 ctx.cache：按键读写、清空后不动 data 并推 
     "清缓存不动持久数据",
   );
   assert.ok(events.includes("cache.cleared"));
+});
+
+test("工具调用只给 main，两个 page 和非法 role 都收不到", {
+  timeout: 2000,
+}, async (t) => {
+  const { PluginToolHub } = await import("../mcp/plugin-tools.ts");
+  const tools = new PluginToolHub(() => {});
+  const d = deps();
+  const m = {
+    ...manifest,
+    permissions: { ...manifest.permissions, tools: true },
+  };
+  const service = {
+    active: () => ({ manifest: m, dir: "/tmp" }),
+  } as unknown as PluginService;
+  const readers = [];
+  t.after(() => {
+    closePluginStreams("lyrics");
+    tools.clear("lyrics");
+  });
+  for (const role of ["main", "page", "page", "bad"]) {
+    const res = await handlePluginApi(
+      new Request(`deskmate-plugin://lyrics/__api/v1/events?role=${role}`),
+      "lyrics",
+      { ...d, service, tools },
+    );
+    const reader = res.body?.getReader();
+    assert.ok(reader);
+    await reader.read();
+    readers.push(reader);
+  }
+  const call = tools.call("lyrics", "hello", {});
+  closePluginStreams("lyrics");
+  const main = readers[0];
+  assert.ok(main);
+  const first = await main.read();
+  assert.equal(first.done, false, "main 必须收到工具事件");
+  const text = new TextDecoder().decode(first.value);
+  assert.match(text, /event: tool.call/);
+  const ev = JSON.parse(text.split("data: ")[1] ?? "{}");
+  tools.answer("lyrics", { callId: ev.callId, result: { content: [] } });
+  await call;
+  closePluginStreams("lyrics");
+  for (const reader of readers.slice(1))
+    assert.equal((await reader.read()).done, true);
 });

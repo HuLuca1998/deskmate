@@ -43,6 +43,8 @@
     "desktop": "{{count}} 张桌面卡片",
     "settings": "设置项",
     "joiner": "、",
+    "addedTools": "新要了：给 agent 提供工具",
+    "mcpChanged": "改了要启动的 MCP：{{ids}}",
     "moreAsked": "这次更新比原来多要了权限，标黄的是新要的。",
     "ask": "装不装？",
     "approve": "同意，装上",

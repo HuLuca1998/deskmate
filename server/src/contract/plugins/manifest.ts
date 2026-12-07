@@ -390,6 +390,7 @@ export function readManifest(raw: unknown): ManifestResult {
   const ui = r.ui === undefined ? "" : relPath(r.ui);
   if (ui === undefined) errors.push("ui");
   const permissions = readPermissions(r.permissions, errors);
+  if (permissions.tools && !main) errors.push("permissions.tools");
   const contributes = r.contributes === undefined ? {} : record(r.contributes);
   if (!contributes) errors.push("contributes");
   const c = contributes ?? {};
