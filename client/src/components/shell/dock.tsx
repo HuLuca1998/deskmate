@@ -6,7 +6,6 @@ import { saveLayout } from "../../api/dock.ts";
 import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
 import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
-import { McpPanel } from "../../panels/mcp/mcp-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
@@ -27,6 +26,7 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
+import { pruneRetiredPanels } from "./saved-dock.ts";
 import { useShell } from "./shell-context.ts";
 import "./dockview.css";
 
@@ -35,14 +35,6 @@ function HomeContent(_props: IDockviewPanelProps) {
   return (
     <PinGate id="home">
       <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={shell.homeEdit} />
-    </PinGate>
-  );
-}
-
-function McpContent(_props: IDockviewPanelProps) {
-  return (
-    <PinGate id="mcp">
-      <McpPanel />
     </PinGate>
   );
 }
@@ -65,7 +57,6 @@ function guarded(Content: FunctionComponent<IDockviewPanelProps>): FunctionCompo
 const COMPONENTS = {
   menu: guarded(MenuPanel),
   home: guarded(HomeContent),
-  mcp: guarded(McpContent),
   sessions: guarded(SessionsContent),
   plugin: guarded(PluginPanelContent),
   chat: guarded(ChatPanelContent),
@@ -164,11 +155,13 @@ export function DockShell(props: DockShellProps) {
     (event: DockviewReadyEvent) => {
       const api = event.api;
       apiRef.current = api;
+      // 老版面里若有已下线的面板（如搬进设置的 mcp），读之前先收掉，不报错、不留空组；
       // 存下来的插件与对话面板先放行（这时清单还没到），到了再收掉已经没有的
-      const saved = readSavedDock(props.savedDock, [
+      const cleanedDock = pruneRetiredPanels(props.savedDock);
+      const saved = readSavedDock(cleanedDock, [
         ...PANEL_IDS,
-        ...savedPluginPanels(props.savedDock),
-        ...savedChatPanels(props.savedDock),
+        ...savedPluginPanels(cleanedDock),
+        ...savedChatPanels(cleanedDock),
       ]);
       let restored = false;
       if (saved) {
@@ -195,6 +188,7 @@ export function DockShell(props: DockShellProps) {
       settle(api);
       pruneGonePlugins(api);
       pruneGoneChats(api);
+      if (cleanedDock !== props.savedDock) void saveLayout(api.toJSON()).catch(() => {});
       subscribePluginPanels(() => pruneGonePlugins(api));
       subscribeChatPanels(() => pruneGoneChats(api));
 

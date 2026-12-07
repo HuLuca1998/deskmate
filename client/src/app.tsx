@@ -10,6 +10,7 @@ import { ENVIRONMENT_SECTION } from "./components/settings/environment/environme
 import { GENERAL_SECTION } from "./components/settings/general-section.tsx";
 import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
 import { LOOK_SECTION } from "./components/settings/look-section.tsx";
+import { MCP_SECTION } from "./components/settings/mcp/mcp-section.tsx";
 import { PERMISSIONS_SECTION } from "./components/settings/permissions-section.tsx";
 import { PLUGIN_MARKET_SECTION } from "./components/settings/plugin-market-section.tsx";
 import { usePluginsSection } from "./components/settings/plugins-section.tsx";
@@ -41,6 +42,7 @@ const SECTIONS = [
   ENVIRONMENT_SECTION,
   CODEX_SECTION,
   AGY_SECTION,
+  MCP_SECTION,
   PERMISSIONS_SECTION,
   ABOUT_SECTION,
 ];
@@ -176,10 +178,6 @@ export function App({ initial, savedDock }: AppProps) {
             scheme,
             update,
             resetDock: () => controls.current?.reset(),
-            openPanel: (id) => {
-              setSettingsTab(undefined);
-              controls.current?.open(id);
-            },
           }}
           tab={settingsTab ?? lastTab.current}
           onTab={(tab) => {

@@ -8,12 +8,13 @@ import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
 import { useMcp } from "../../hooks/use-mcp.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { focusMcpServer } from "../../panels/mcp/mcp-helpers.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { DiscordPanel } from "./discord-section.tsx";
+import { focusMcpServer } from "./mcp/mcp-helpers.ts";
+import { MCP_SECTION_ID } from "./mcp/mcp-section.tsx";
 import { PluginCard } from "./plugin-card.tsx";
 import { PluginFieldControl } from "./plugin-field.tsx";
 import { PluginInstallControl } from "./plugin-install.tsx";
@@ -143,7 +144,7 @@ function pluginSubSection(plugin: PluginInfo, mcpServers: readonly McpServerView
           servers={mcpServers}
           onOpenMcp={(serverId) => {
             if (serverId) focusMcpServer(serverId);
-            env.openPanel?.("mcp");
+            env.openTab?.(MCP_SECTION_ID);
           }}
         />
       ),

@@ -84,9 +84,9 @@
   },
   "mcp": {
     "title": "Provided MCP servers",
-    "note": "Switches and per-tool permissions are managed in the MCP panel from the sidebar.",
-    "openPanel": "Open MCP panel",
-    "openServer": "Inspect “{{name}}” in MCP panel",
+    "note": "Switches and per-tool permissions are managed in Settings → MCP.",
+    "openSettings": "Open MCP settings",
+    "openServer": "Inspect “{{name}}” in MCP settings",
     "tools": "{{count}} tools",
     "on": "On",
     "off": "Off"

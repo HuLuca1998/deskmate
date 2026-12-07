@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { readPastedConfig } from "../../../../server/src/contract/mcp.ts";
-import { Segmented } from "../../components/settings/segmented.tsx";
-import { useT } from "../../i18n/use-t.ts";
+import { readPastedConfig } from "../../../../../server/src/contract/mcp.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { Segmented } from "../segmented.tsx";
 import { type KeyValueRow, parseArgsLines, parseKeyValues } from "./mcp-helpers.ts";
 
 type AddMode = "paste" | "form";

@@ -27,10 +27,8 @@ export interface SettingsEnv {
   scheme: Scheme;
   /** 关于与更新；还没取到时是 undefined */
   update?: UpdateControls;
-  /** 跳到另一个分类或插件子菜单（比如从「插件」列表点进某个插件） */
+  /** 跳到另一个分类或插件子菜单（比如从「插件」列表点进某个插件、或从插件详情跳到 MCP 分类） */
   openTab?(tab: string): void;
-  /** 关闭设置并打开指定的客户端面板（比如从插件详情跳到 MCP 面板） */
-  openPanel?(id: string): void;
 }
 
 export interface SettingItem {

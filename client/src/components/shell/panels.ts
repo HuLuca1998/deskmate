@@ -1,9 +1,9 @@
-import { House, type LucideIcon, MessagesSquare, Plug } from "lucide-react";
+import { House, type LucideIcon, MessagesSquare } from "lucide-react";
 import type { SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 
 /**
  * 客户端里有哪些面板。整个窗口都是 dockview（product.md 第 35 条），菜单也是其中一个面板。
- * 自带首页与 MCP 管理；外来插件的菜单项与对话面板在运行时加进来（pluginPanels、chatPanels）。
+ * 自带首页；外来插件的菜单项与对话面板在运行时加进来（pluginPanels、chatPanels）。
  * 面板的名字通常是词条（shell:panel.<id>），对话面板除外（直接显示对话标题）。
  */
 export interface PanelMeta {
@@ -18,10 +18,7 @@ export interface PanelMeta {
 export const MENU_PANEL = "menu";
 
 /** 能从菜单里打开的面板 */
-export const CONTENT_PANELS: readonly PanelMeta[] = [
-  { id: "home", icon: House },
-  { id: "mcp", icon: Plug },
-];
+export const CONTENT_PANELS: readonly PanelMeta[] = [{ id: "home", icon: House }];
 
 /** 不在菜单里列、从别处打开的面板：「对话」页从侧栏项目区的「查看全部」进 */
 export const SESSIONS_PANEL = "sessions";

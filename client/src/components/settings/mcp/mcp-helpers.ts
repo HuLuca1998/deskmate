@@ -1,9 +1,9 @@
-import type { McpServerView, McpTransport } from "../../../../server/src/contract/mcp.ts";
-import type { Translate } from "../../i18n/use-t.ts";
+import type { McpServerView, McpToolView, McpTransport } from "../../../../../server/src/contract/mcp.ts";
+import type { Translate } from "../../../i18n/use-t.ts";
 
 /**
  * MCP 界面纯逻辑（docs/adr-016-MCP集中管理.md）：
- * 审批卡未钉版本检查、整服务调用前状态推导、出错原因翻词条、表单参数与键值整理、设置跳转定位。
+ * 审批卡未钉版本检查、整服务调用前状态推导、出错原因翻词条、表单参数与键值整理、列表与工具搜索、设置跳转定位。
  */
 
 /** 命令里用了 npx / uvx，且参数里没有带 @数字 版本号时返回 true（审批卡加提示） */
@@ -50,6 +50,18 @@ export function parseKeyValues(rows: readonly Pick<KeyValueRow, "key" | "value">
   return out;
 }
 
+/** 单个工具搜索：工具名、显示名、暴露名或说明命中即可 */
+export function matchesToolQuery(tool: McpToolView, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    tool.name.toLowerCase().includes(q) ||
+    (tool.title?.toLowerCase().includes(q) ?? false) ||
+    tool.description.toLowerCase().includes(q) ||
+    tool.exposedAs.toLowerCase().includes(q)
+  );
+}
+
 /** MCP 列表搜索：服务名、来源名、说明、地址/命令、或任一工具名与说明命中即可 */
 export function matchesServerQuery(server: McpServerView, sourceName: string, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -62,16 +74,10 @@ export function matchesServerQuery(server: McpServerView, sourceName: string, qu
   ) {
     return true;
   }
-  return server.tools.some(
-    (tool) =>
-      tool.name.toLowerCase().includes(q) ||
-      (tool.title?.toLowerCase().includes(q) ?? false) ||
-      tool.description.toLowerCase().includes(q) ||
-      tool.exposedAs.toLowerCase().includes(q),
-  );
+  return server.tools.some((tool) => matchesToolQuery(tool, q));
 }
 
-/** 从插件设置跳到 MCP 面板时，顺带记住要点开哪一行服务 */
+/** 从插件设置子菜单跳到「设置 → MCP」时，顺带记住要点开哪一行服务 */
 let pendingFocusId: string | undefined;
 const focusListeners = new Set<() => void>();
 

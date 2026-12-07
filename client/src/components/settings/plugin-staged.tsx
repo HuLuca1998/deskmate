@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { transportTarget } from "../../../../server/src/contract/mcp.ts";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { isUnpinnedRunner } from "../../panels/mcp/mcp-helpers.ts";
+import { isUnpinnedRunner } from "./mcp/mcp-helpers.ts";
 
 /** 提交号只露前 7 位，悬停看全的 */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
