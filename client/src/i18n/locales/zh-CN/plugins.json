@@ -86,9 +86,9 @@
   },
   "mcp": {
     "title": "提供的 MCP 服务",
-    "note": "开关和单个工具的权限在侧边栏的 MCP 面板里统一管理。",
-    "openPanel": "前往 MCP 面板",
-    "openServer": "在 MCP 面板中查看「{{name}}」",
+    "note": "开关和单个工具的权限在「设置 → MCP」里统一管理。",
+    "openSettings": "前往 MCP 设置",
+    "openServer": "在 MCP 设置中查看「{{name}}」",
     "tools": "{{count}} 个工具",
     "on": "已开启",
     "off": "已关闭"

@@ -88,9 +88,9 @@ export async function runShots(
     return;
   }
 
-  // --only=mcp：MCP 管理面板，加两条服务后深浅主题各截一张（selfcheck/mcp-check.ts）
+  // --only=mcp：设置里的 MCP 分类，加两条服务后深浅主题各截一张（selfcheck/mcp-check.ts）
   if (services.only === "mcp") {
-    await runMcpCheck(win, services, shot, wait);
+    await runMcpCheck(win, { settings: hub, ui }, shot, wait);
     console.log("SHOTS_DONE");
     return;
   }

@@ -1,9 +1,16 @@
 {
   "title": "MCP",
   "subtitle": "Manage plugin tools and your own MCP servers through one gateway for the agent.",
+  "searchKeywords": "MCP tools gateway plugins secrets add server approval stdio http",
   "addButton": "Add MCP",
   "search": "Search servers or tools…",
   "clearSearch": "Clear search",
+  "filter": {
+    "label": "Filter by source",
+    "all": "All",
+    "plugin": "Plugins",
+    "owner": "Mine"
+  },
   "summary": "{{enabled}}/{{total}} enabled · {{tools}} tools available",
   "mounts": {
     "active": "{{count}} sessions mounted",
@@ -85,6 +92,8 @@
     "expandDesc": "Show full description",
     "collapseDesc": "Collapse description",
     "toggle": "Toggle tool “{{name}}”",
+    "filterPlaceholder": "Filter tools…",
+    "noMatch": "No matching tools.",
     "emptyDisabled": "Enable this server to inspect and manage its tools.",
     "emptyStarting": "Connecting and fetching tools…",
     "emptyError": "Connection failed. Resolve the error above and restart to load tools.",

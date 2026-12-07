@@ -2,13 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BrowserWindow } from "electron";
-import type { PinService } from "../modules/pins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
+import type { UiService } from "../modules/ui/service.ts";
 
 /**
- * 自查 --only=mcp：MCP 管理面板（adr-016）。自查态的数据目录是空的，先经本机接口加两条主人的服务——
+ * 自查 --only=mcp：设置里的 MCP 分类（adr-016 2026-12-07 补记）。自查态的数据目录是空的，先经本机接口加两条主人的服务——
  * 一条是 app 自己当 Node 跑的最小 stdio 服务（能连上、有工具、带一个要加密的环境变量），
- * 一条是连不上的网址（看出错的样子）——再把 MCP 面板固定成小窗、点开第一行，深浅主题各截一张。
+ * 一条是连不上的网址（看出错的样子）——再打开设置切到 MCP 分类、点开第一行，深浅主题各截一张。
  */
 
 // 最小的 stdio MCP 服务：initialize、tools/list、tools/call 三样
@@ -31,8 +31,7 @@ export async function runMcpCheck(
   win: BrowserWindow,
   services: {
     settings: SettingsService;
-    pins: PinService;
-    pinned: { get(panel: string): BrowserWindow | undefined };
+    ui: UiService;
   },
   shot: (name: string, from?: BrowserWindow) => Promise<void>,
   wait: (ms: number) => Promise<unknown>,
@@ -43,74 +42,79 @@ export async function runMcpCheck(
     `deskmate-shots-mcp-${process.pid}.cjs`,
   );
   fs.writeFileSync(script, FAKE_SERVER);
-  const config = {
-    mcpServers: {
-      notes: {
-        command: process.execPath,
-        args: [script],
-        env: { ELECTRON_RUN_AS_NODE: "1", NOTES_TOKEN: "selfcheck" },
+  try {
+    const config = {
+      mcpServers: {
+        notes: {
+          command: process.execPath,
+          args: [script],
+          env: { ELECTRON_RUN_AS_NODE: "1", NOTES_TOKEN: "selfcheck" },
+        },
+        "remote-docs": { type: "http", url: "http://127.0.0.1:59231/mcp" },
       },
-      "remote-docs": { type: "http", url: "http://127.0.0.1:59231/mcp" },
-    },
-  };
-  const added = await win.webContents.executeJavaScript(`(async () => {
-    const e = await window.deskmate.getEndpoint();
-    const r = await fetch(e.base + "/api/v1/mcp/addServers", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + e.token, "Content-Type": "application/json" },
-      body: JSON.stringify({ config: ${JSON.stringify(JSON.stringify(config))} }),
+    };
+    const added = await win.webContents.executeJavaScript(`(async () => {
+      const e = await window.deskmate.getEndpoint();
+      const r = await fetch(e.base + "/api/v1/mcp/addServers", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + e.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ config: ${JSON.stringify(JSON.stringify(config))} }),
+      });
+      const j = await r.json();
+      return j.code === 0 ? j.data.servers.map((s) => s.id + ":" + s.status).join(",") : JSON.stringify(j);
+    })()`);
+    console.log(`MCP added: ${added}`);
+
+    services.settings.patch({
+      appearance: { palette: "graphite", mode: "dark" },
     });
-    const j = await r.json();
-    return j.code === 0 ? j.data.servers.map((s) => s.id + ":" + s.status).join(",") : JSON.stringify(j);
-  })()`);
-  console.log(`MCP added: ${added}`);
+    services.ui.openSettings("mcp");
+    await wait(2000);
 
-  services.pins.pin("mcp");
-  await wait(2500);
-  const pin = services.pinned.get("mcp");
-  if (!pin) {
-    console.log("MCP pin window missing");
-    return;
-  }
-  pin.setSize(860, 760);
-  await wait(500);
-  // 点开第一行（notes），看目标、调用前、工具列表
-  const expanded = await pin.webContents.executeJavaScript(`(() => {
-    const b = document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
-    b?.click();
-    return Boolean(b);
-  })()`);
-  console.log(`MCP expanded notes row: ${expanded}`);
-  // 量帧：展开、收起 notes 那一行各三次，期间逐帧记间隔（docs/rules/08-motion.md §2，判定看 slow 是否为 0）
-  const frames = await pin.webContents.executeJavaScript(`(async () => {
-    const btn = () => document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
-    const deltas = [];
-    let last, run = true;
-    const loop = (t) => { if (last !== undefined) deltas.push(t - last); last = t; if (run) requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-    for (let i = 0; i < 6; i++) { btn()?.click(); await new Promise((r) => setTimeout(r, 450)); }
-    run = false;
-    const sorted = [...deltas].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
-    return { frames: deltas.length, medianMs: +median.toFixed(1), maxMs: +(sorted.at(-1) ?? 0).toFixed(1), slowFrames: deltas.filter((d) => d > median * 1.5).length };
-  })()`);
-  console.log(
-    `FRAMES ${JSON.stringify({ label: "mcp-row-expand", ...frames })}`,
-  );
-  await wait(300);
+    // 点开第一行（notes），看目标、调用前、工具列表
+    const expanded = await win.webContents.executeJavaScript(`(() => {
+      const b = document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
+      b?.click();
+      return Boolean(b);
+    })()`);
+    console.log(`MCP expanded notes row: ${expanded}`);
+    await wait(500);
 
-  for (const mode of ["dark", "light"] as const) {
-    services.settings.patch({ appearance: { palette: "graphite", mode } });
+    // 量帧：展开、收起 notes 那一行各三次，期间逐帧记间隔（docs/rules/08-motion.md §2，判定看 slowFrames 是否为 0）
+    const frames = await win.webContents.executeJavaScript(`(async () => {
+      const btn = () => document.querySelector('[data-mcp-server="owner.notes"] button[aria-expanded]');
+      const deltas = [];
+      let last, run = true;
+      const loop = (t) => { if (last !== undefined) deltas.push(t - last); last = t; if (run) requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+      for (let i = 0; i < 6; i++) { btn()?.click(); await new Promise((r) => setTimeout(r, 450)); }
+      run = false;
+      const sorted = [...deltas].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+      return { frames: deltas.length, medianMs: +median.toFixed(1), maxMs: +(sorted.at(-1) ?? 0).toFixed(1), slowFrames: deltas.filter((d) => d > median * 1.5).length };
+    })()`);
+    console.log(
+      `FRAMES ${JSON.stringify({ label: "mcp-row-expand", ...frames })}`,
+    );
+    await wait(300);
+
+    for (const mode of ["dark", "light"] as const) {
+      services.settings.patch({ appearance: { palette: "graphite", mode } });
+      await wait(900);
+      await shot(`mcp-graphite-${mode}`);
+    }
+
+    // 连不上的那条：点开看出错横幅
+    await win.webContents.executeJavaScript(`(() => {
+      const row = document.querySelector('[data-mcp-server="owner.remote-docs"]');
+      row?.querySelector("button[aria-expanded]")?.click();
+      setTimeout(() => row?.scrollIntoView({ block: "end" }), 50);
+    })()`);
     await wait(900);
-    await shot(`mcp-graphite-${mode}`, pin);
+    await shot("mcp-graphite-light-error");
+    services.ui.closeSettings();
+    await wait(300);
+  } finally {
+    fs.rmSync(script, { force: true });
   }
-  // 连不上的那条：点开看出错横幅
-  await pin.webContents.executeJavaScript(`(() => {
-    const row = document.querySelector('[data-mcp-server="owner.remote-docs"]');
-    row?.querySelector("button[aria-expanded]")?.click();
-    setTimeout(() => row?.scrollIntoView({ block: "end" }), 50);
-  })()`);
-  await wait(900);
-  await shot("mcp-graphite-light-error", pin);
-  services.pins.unpin("mcp");
 }

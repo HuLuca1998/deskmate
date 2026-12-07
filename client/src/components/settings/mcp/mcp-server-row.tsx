@@ -7,14 +7,16 @@ import {
   KeyRound,
   LoaderCircle,
   RefreshCw,
+  Search,
   Terminal,
   Trash2,
   Wrench,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -24,9 +26,9 @@ import type {
   McpStatus,
   ToolApproval,
   ToolEffect,
-} from "../../../../server/src/contract/mcp.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { approvalMixed, formatMcpError } from "./mcp-helpers.ts";
+} from "../../../../../server/src/contract/mcp.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { approvalMixed, formatMcpError, matchesToolQuery } from "./mcp-helpers.ts";
 import { McpSecretsSection } from "./mcp-secrets.tsx";
 import { McpToolRow } from "./mcp-tool-row.tsx";
 
@@ -42,6 +44,11 @@ const STATUS_DOT: Record<McpStatus, string> = {
   ready: "bg-ok",
   error: "bg-destructive",
 };
+
+/** 超过该数量时工具清单启用独立限高滚动，避免单个大服务把整页设置拉得过长 */
+const SCROLL_TOOLS_THRESHOLD = 6;
+/** 超过该数量时在卡片内露出一枚迷你搜索框，方便在几十个工具里快速定位 */
+const FILTER_TOOLS_THRESHOLD = 8;
 
 interface McpServerRowProps {
   server: McpServerView;
@@ -63,20 +70,28 @@ interface McpServerRowProps {
   onRemove(): Promise<boolean>;
 }
 
-/** 单行 MCP 服务卡片：折起看摘要与总开关，点开展开目标地址、密钥、整体策略、重启/删除与工具清单 */
+/**
+ * 单行 MCP 服务卡片（适配设置对话框宽度）：
+ * 折起时两行紧凑展示名称、来源、类型、状态与总开关；
+ * 点开后在微色调底板上依次列出错误提示、目标命令/地址、调用前策略、重启/删除、密钥与限高可筛工具列表。
+ */
 export function McpServerRow(props: McpServerRowProps) {
   const { server, sourceLabel, expanded, highlighted, pending } = props;
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [toolQuery, setToolQuery] = useState("");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(copyTimer.current), []);
 
-  // 收起卡片时顺手关掉删除确认条
+  // 收起卡片时顺手关掉删除确认条与工具筛选词
   useEffect(() => {
-    if (!expanded) setConfirmRemove(false);
+    if (!expanded) {
+      setConfirmRemove(false);
+      setToolQuery("");
+    }
   }, [expanded]);
 
   const KindIcon = KIND_ICON[server.kind];
@@ -86,6 +101,11 @@ export function McpServerRow(props: McpServerRowProps) {
   const mixedApproval = approvalMixed(server);
   const errorInfo = server.error ? formatMcpError(server.error, t) : undefined;
   const isOwner = server.source.kind === "owner";
+
+  const visibleTools = useMemo(
+    () => (toolQuery.trim() ? server.tools.filter((tool) => matchesToolQuery(tool, toolQuery)) : server.tools),
+    [server.tools, toolQuery],
+  );
 
   const copyTarget = () => {
     if (!server.target) return;
@@ -121,6 +141,7 @@ export function McpServerRow(props: McpServerRowProps) {
   const restartLabel = t("mcp:server.restart", { name: server.name });
   const removeLabel = t("mcp:server.remove", { name: server.name });
   const copyLabel = t(copied ? "mcp:server.copied" : "mcp:server.copyTarget");
+  const clearToolFilterLabel = t("mcp:clearSearch");
 
   return (
     <article
@@ -131,13 +152,13 @@ export function McpServerRow(props: McpServerRowProps) {
       )}
     >
       {/* 顶行摘要 */}
-      <div className="flex items-center gap-3 px-4 py-3.5">
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5 transition-colors duration-(--dur-1) hover:bg-secondary/20">
         <button
           type="button"
           aria-expanded={expanded}
           aria-label={expandLabel}
           onClick={props.onToggleExpand}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight
             aria-hidden
@@ -148,7 +169,7 @@ export function McpServerRow(props: McpServerRowProps) {
           />
           <span
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-lg shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-1)",
+              "grid size-8 shrink-0 place-items-center rounded-lg shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-1)",
               server.kind === "tools" ? "bg-primary/12 text-primary" : "bg-secondary/85 text-foreground/85",
               !server.enabled && "opacity-55",
             )}
@@ -157,27 +178,27 @@ export function McpServerRow(props: McpServerRowProps) {
           </span>
           <span
             className={cn(
-              "flex min-w-0 flex-1 flex-col gap-1 transition-opacity duration-(--dur-1)",
+              "flex min-w-0 flex-1 flex-col gap-0.5 transition-opacity duration-(--dur-1)",
               !server.enabled && "opacity-60",
             )}
           >
             <span className="flex flex-wrap items-center gap-1.5">
-              <b className="truncate text-[13.5px] font-semibold text-foreground">{server.name}</b>
-              <span className="inline-flex max-w-40 items-center truncate rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <b className="truncate text-[13px] font-semibold text-foreground">{server.name}</b>
+              <span className="inline-flex max-w-36 items-center truncate rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                 {sourceLabel}
               </span>
-              <span className="rounded-full bg-background/75 px-2 py-0.5 text-[11px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+              <span className="rounded-full bg-background/75 px-1.5 py-0.5 text-[10.5px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                 {t(`mcp:kind.${server.kind}`)}
               </span>
               {missingSecrets > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn/14 px-2 py-0.5 text-[11px] font-medium text-warn">
-                  <KeyRound className="size-3 shrink-0" aria-hidden />
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-[10.5px] font-medium text-warn">
+                  <KeyRound className="size-2.5 shrink-0" aria-hidden />
                   {t("mcp:server.missingSecrets", { count: missingSecrets })}
                 </span>
               ) : null}
             </span>
-            <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <i aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[server.status])} />
+            <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <i aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[server.status])} />
               <span className={cn("shrink-0 font-medium", server.status === "error" && "text-destructive")}>
                 {t(`mcp:status.${server.status}`)}
               </span>
@@ -186,7 +207,7 @@ export function McpServerRow(props: McpServerRowProps) {
                   <span aria-hidden className="text-muted-foreground/40">
                     ·
                   </span>
-                  <span className={cn("truncate", !server.description && "font-mono text-[11.5px]")}>
+                  <span className={cn("truncate", !server.description && "font-mono text-[11px]")}>
                     {server.description || server.target}
                   </span>
                 </>
@@ -195,8 +216,8 @@ export function McpServerRow(props: McpServerRowProps) {
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-2.5">
-          <span className="inline-flex rounded-full bg-secondary/75 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="inline-flex rounded-full bg-secondary/75 px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
             {toolBadgeText}
           </span>
           <Switch
@@ -210,17 +231,17 @@ export function McpServerRow(props: McpServerRowProps) {
 
       {/* 展开详情 */}
       {expanded ? (
-        <div className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 border-t border-border/75 px-4 pt-3.5 pb-4 motion-reduce:animate-none">
+        <div className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 border-t border-border/75 bg-secondary/15 px-3.5 pt-3 pb-3.5 motion-reduce:animate-none">
           {errorInfo ? (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+              className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <p
                 className={cn(
-                  "m-0 min-w-0 flex-1 break-words select-text",
-                  errorInfo.raw && "font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap",
+                  "m-0 max-h-32 min-w-0 flex-1 overflow-y-auto break-words select-text",
+                  errorInfo.raw && "font-mono text-[11px] leading-relaxed whitespace-pre-wrap",
                 )}
               >
                 {errorInfo.text}
@@ -229,37 +250,37 @@ export function McpServerRow(props: McpServerRowProps) {
           ) : null}
 
           {/* 连接目标 + 整体策略 + 重启 / 删除 */}
-          <div className="flex flex-col gap-2.5 rounded-lg bg-secondary/35 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
+          <div className="flex flex-col gap-2.5 rounded-lg bg-card/85 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
             {server.target ? (
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t(server.kind === "http" ? "mcp:server.targetUrl" : "mcp:server.targetCommand")}
-                  </span>
-                  <code className="block rounded-md bg-background/75 px-2.5 py-1.5 font-mono text-xs leading-relaxed break-all text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {t(server.kind === "http" ? "mcp:server.targetUrl" : "mcp:server.targetCommand")}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-[11.5px] leading-snug whitespace-nowrap text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
                     {server.target}
                   </code>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="shrink-0"
+                    title={copyLabel}
+                    aria-label={copyLabel}
+                    onClick={copyTarget}
+                  >
+                    {copied ? <Check className="text-ok" /> : <Copy />}
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="mt-5 shrink-0"
-                  title={copyLabel}
-                  aria-label={copyLabel}
-                  onClick={copyTarget}
-                >
-                  {copied ? <Check className="text-ok" /> : <Copy />}
-                </Button>
               </div>
             ) : null}
 
             <div
               className={cn(
-                "flex flex-wrap items-center justify-between gap-3",
-                server.target && "border-t border-border/65 pt-2.5",
+                "flex flex-wrap items-center justify-between gap-2.5",
+                server.target && "border-t border-border/65 pt-2",
               )}
             >
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-muted-foreground">{t("mcp:server.approvalLabel")}</span>
                 <ToggleGroup
                   variant="outline"
@@ -292,10 +313,10 @@ export function McpServerRow(props: McpServerRowProps) {
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Button
                   variant="secondary"
-                  size="icon-sm"
+                  size="icon-xs"
                   title={restartLabel}
                   aria-label={restartLabel}
                   disabled={restarting || pending.restart}
@@ -306,7 +327,7 @@ export function McpServerRow(props: McpServerRowProps) {
                 {isOwner ? (
                   <Button
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon-xs"
                     className="text-muted-foreground hover:text-destructive"
                     title={removeLabel}
                     aria-label={removeLabel}
@@ -321,16 +342,16 @@ export function McpServerRow(props: McpServerRowProps) {
           </div>
 
           {confirmRemove && isOwner ? (
-            <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-3 rounded-lg bg-destructive/8 px-3.5 py-2.5 motion-reduce:animate-none">
+            <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-2.5 rounded-lg bg-destructive/8 px-3 py-2 motion-reduce:animate-none">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <b className="text-xs font-semibold text-foreground">
                   {t("mcp:server.removeAsk", { name: server.name })}
                 </b>
-                <small className="text-xs text-muted-foreground">{t("mcp:server.removeNote")}</small>
+                <small className="text-[11.5px] text-muted-foreground">{t("mcp:server.removeNote")}</small>
               </div>
               <Button
                 variant="secondary"
-                size="icon-sm"
+                size="icon-xs"
                 title={t("mcp:server.removeCancel")}
                 aria-label={t("mcp:server.removeCancel")}
                 onClick={() => setConfirmRemove(false)}
@@ -339,7 +360,7 @@ export function McpServerRow(props: McpServerRowProps) {
               </Button>
               <Button
                 variant="destructive"
-                size="icon-sm"
+                size="icon-xs"
                 title={t("mcp:server.removeConfirm")}
                 aria-label={t("mcp:server.removeConfirm")}
                 disabled={pending.remove}
@@ -352,26 +373,64 @@ export function McpServerRow(props: McpServerRowProps) {
 
           <McpSecretsSection secrets={server.secrets} pending={pending.secret} onSave={props.onUpdateSecret} />
 
-          {/* 工具列表 */}
+          {/* 工具列表：超过 6 项独立限高滚动，超过 8 项自带迷你筛选框 */}
           <section className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              <h4 className="text-[11px] font-semibold tracking-wider text-muted-foreground">{t("mcp:tools.title")}</h4>
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{toolBadgeText}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-2">
+                <h4 className="text-[11px] font-semibold tracking-wider text-muted-foreground">
+                  {t("mcp:tools.title")}
+                </h4>
+                <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">{toolBadgeText}</span>
+              </div>
+              {server.tools.length >= FILTER_TOOLS_THRESHOLD ? (
+                <div className="relative w-44">
+                  <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={toolQuery}
+                    placeholder={t("mcp:tools.filterPlaceholder")}
+                    aria-label={t("mcp:tools.filterPlaceholder")}
+                    className={cn("h-6.5 pl-6.5 text-[11px] select-text md:text-[11px]", toolQuery && "pr-6")}
+                    onChange={(event) => setToolQuery(event.currentTarget.value)}
+                  />
+                  {toolQuery ? (
+                    <button
+                      type="button"
+                      title={clearToolFilterLabel}
+                      aria-label={clearToolFilterLabel}
+                      onClick={() => setToolQuery("")}
+                      className="absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {server.tools.length > 0 ? (
-              <div className="divide-y divide-border/70 overflow-hidden rounded-lg bg-background/60 shadow-[inset_0_0_0_1px_var(--border)]">
-                {server.tools.map((tool) => (
-                  <McpToolRow
-                    key={tool.name}
-                    tool={tool}
-                    serverEnabled={server.enabled}
-                    pending={pending.tool}
-                    onUpdate={(patch) => props.onUpdateTool(tool.name, patch)}
-                  />
-                ))}
-              </div>
+              visibleTools.length > 0 ? (
+                <div
+                  className={cn(
+                    "divide-y divide-border/65 rounded-lg bg-card/85 shadow-[inset_0_0_0_1px_var(--border)]",
+                    server.tools.length > SCROLL_TOOLS_THRESHOLD ? "max-h-[300px] overflow-y-auto" : "overflow-hidden",
+                  )}
+                >
+                  {visibleTools.map((tool) => (
+                    <McpToolRow
+                      key={tool.name}
+                      tool={tool}
+                      serverEnabled={server.enabled}
+                      pending={pending.tool}
+                      onUpdate={(patch) => props.onUpdateTool(tool.name, patch)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="m-0 rounded-lg bg-card/60 px-3 py-3.5 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+                  {t("mcp:tools.noMatch")}
+                </p>
+              )
             ) : (
-              <p className="m-0 rounded-lg bg-secondary/25 px-3.5 py-4 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+              <p className="m-0 rounded-lg bg-card/60 px-3 py-3.5 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                 {t(
                   !server.enabled
                     ? "mcp:tools.emptyDisabled"

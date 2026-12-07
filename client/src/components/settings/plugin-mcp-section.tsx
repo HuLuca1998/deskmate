@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Plug } from "lucide-react";
+import { ArrowRight, ChevronRight, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { McpServerView } from "../../../../server/src/contract/mcp.ts";
@@ -11,14 +11,14 @@ interface PluginMcpSectionProps {
 
 /**
  * 单个插件设置子菜单里的「提供的 MCP」只读清单（docs/adr-016 §7）：
- * 列出此插件提供的每个 MCP 服务的名字、工具数与开关状态，点图标按钮或行跳到 MCP 面板统一管理；
- * 开关只在 MCP 面板那一处，这里只看不改。
+ * 列出此插件提供的每个 MCP 服务的名字、工具数与开关状态，点图标按钮或行跳到「设置 → MCP」统一管理；
+ * 开关只在「设置 → MCP」那一处，这里只看不改。
  */
 export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) {
   const { t } = useT();
   if (servers.length === 0) return null;
 
-  const openPanelLabel = t("plugins:mcp.openPanel");
+  const openSettingsLabel = t("plugins:mcp.openSettings");
 
   return (
     <div className="flex flex-col gap-2.5 rounded-lg bg-secondary/45 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
@@ -33,11 +33,11 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
         <Button
           variant="secondary"
           size="icon-sm"
-          title={openPanelLabel}
-          aria-label={openPanelLabel}
+          title={openSettingsLabel}
+          aria-label={openSettingsLabel}
           onClick={() => onOpenMcp(servers[0]?.id)}
         >
-          <ArrowUpRight />
+          <ArrowRight />
         </Button>
       </div>
 

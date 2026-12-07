@@ -1,9 +1,16 @@
 {
   "title": "MCP",
   "subtitle": "统一管理插件提供的工具与自添 MCP 服务，通过单一网关交给 agent。",
+  "searchKeywords": "MCP 工具 网关 插件 密钥 添加 服务 调用前 stdio http",
   "addButton": "添加 MCP",
   "search": "搜索服务或工具…",
   "clearSearch": "清空搜索",
+  "filter": {
+    "label": "按来源筛选",
+    "all": "全部",
+    "plugin": "插件",
+    "owner": "我加的"
+  },
   "summary": "{{enabled}}/{{total}} 个服务已开启 · {{tools}} 个工具可用",
   "mounts": {
     "active": "{{count}} 个会话已挂载网关",
@@ -85,6 +92,8 @@
     "expandDesc": "展开完整说明",
     "collapseDesc": "收起说明",
     "toggle": "开关工具「{{name}}」",
+    "filterPlaceholder": "筛选工具…",
+    "noMatch": "没有匹配的工具。",
     "emptyDisabled": "开启服务后即可查看并管理工具。",
     "emptyStarting": "正在连接服务并读取工具列表…",
     "emptyError": "服务连接出错，处理上方原因后重启即可读取工具。",
