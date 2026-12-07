@@ -1,23 +1,30 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-/**
- * 存在用户数据目录里的一个 JSON 文件。
- * 读回来的东西是 unknown，由用它的一方逐项检查（docs/rules/05-electron.md §3）；
- * 写的时候先写临时文件再改名，写到一半断电也不会留下半个文件。
- * 文件名带版本号（…-v1.json），改了存的东西的形状就升版本，不兼容旧的。
- */
+/** 原子 JSON 存盘：定时合批异步写，退出时同步 flush；收的一端校验 read 的 unknown。 */
 export class JsonFile {
   private timer: NodeJS.Timeout | undefined;
   private pending: unknown;
-
+  private latest: unknown;
+  private version = 0;
+  private generation = 0;
+  private serial: Promise<void> = Promise.resolve();
+  private sequence = 0;
+  private readonly instance = randomUUID();
   private readonly dir: string | undefined;
   private readonly name: string;
+  private readonly compact: boolean;
 
-  /** dir 为 undefined 时什么都不读不写（自查脚本用，免得动到主人的存盘） */
-  constructor(dir: string | undefined, name: string) {
+  /** 不给目录时只放内存；compact 用于可能很大的插件数据。 */
+  constructor(
+    dir: string | undefined,
+    name: string,
+    opts?: { compact?: boolean },
+  ) {
     this.dir = dir;
     this.name = name;
+    this.compact = opts?.compact === true;
   }
 
   read(): unknown {
@@ -27,35 +34,80 @@ export class JsonFile {
         fs.readFileSync(path.join(this.dir, this.name), "utf8"),
       );
     } catch {
-      // 没有这个文件或读坏了：当作没存过，由调用方退回默认值
-      return null;
+      return null; /* 不存在或损坏的存盘由调用方回退默认值。 */
     }
   }
 
-  /** 攒 200ms 再写：拖颜色、拖宽度时一秒会改很多次 */
+  /** 200ms 内只落最后一份；同一个文件的异步写串行。 */
   write(value: unknown): void {
     this.pending = value;
+    this.latest = value;
+    this.version++;
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.flush(), 200);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      if (!this.dir || this.pending === undefined) return;
+      const value = this.pending;
+      this.pending = undefined;
+      const generation = this.generation;
+      const version = this.version;
+      const file = path.join(this.dir, this.name);
+      const temp = `${file}.${this.instance}.${++this.sequence}.tmp`;
+      this.serial = this.serial
+        .then(async () => {
+          if (generation !== this.generation) return;
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          try {
+            await fs.promises.writeFile(
+              temp,
+              JSON.stringify(value, null, this.compact ? undefined : 2),
+            );
+            if (generation !== this.generation) return;
+            // 代数检查和改名同步完成，discard / flush 不能在中间插入。
+            fs.renameSync(temp, file);
+            if (version === this.version && generation === this.generation)
+              this.latest = undefined;
+          } finally {
+            fs.rmSync(temp, { force: true });
+            if (generation !== this.generation) {
+              try {
+                fs.rmdirSync(path.dirname(file));
+              } catch {
+                // 目录不空或已被清理都无需处理，不能删掉新一代写入的内容。
+              }
+            }
+          }
+        })
+        .catch(() => {
+          /* 与其他存盘隔离；下一次 write/退出 flush 仍可继续。 */
+        });
+    }, 200);
   }
 
-  /** 丢弃尚未落盘的缓存写入（清理缓存或卸载删除文件前调用，避免定时器事后把旧文件写回来） */
+  /** 清缓存、卸载之前使排队和正在写的旧代失效。 */
   discard(): void {
+    this.generation++;
     clearTimeout(this.timer);
     this.timer = undefined;
     this.pending = undefined;
+    this.latest = undefined;
   }
 
-  /** 退出前调用，把还没写下去的那一份写掉 */
+  /** 退出时同步写最终值，并使旧异步写不能覆盖它。 */
   flush(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
-    if (!this.dir || this.pending === undefined) return;
+    if (!this.dir || this.latest === undefined) return;
+    this.generation++;
     const file = path.join(this.dir, this.name);
-    const temp = `${file}.tmp`;
+    const temp = `${file}.flush.tmp`;
     fs.mkdirSync(this.dir, { recursive: true });
-    fs.writeFileSync(temp, JSON.stringify(this.pending, null, 2));
+    fs.writeFileSync(
+      temp,
+      JSON.stringify(this.latest, null, this.compact ? undefined : 2),
+    );
     fs.renameSync(temp, file);
     this.pending = undefined;
+    this.latest = undefined;
   }
 }

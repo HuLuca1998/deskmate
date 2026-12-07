@@ -64,6 +64,55 @@ export class PluginState {
   private readonly dataMem = new Map<string, Record<string, unknown>>();
   private readonly cacheMem = new Map<string, Record<string, unknown>>();
 
+  private readonly dataBytes = new Map<string, Map<string, number>>();
+  private readonly cacheBytes = new Map<string, Map<string, number>>();
+  private readonly totals = new WeakMap<Map<string, number>, number>();
+
+  private indexBytes(r: Record<string, unknown>): Map<string, number> {
+    const sizes = new Map<string, number>();
+    let total = 0;
+    for (const [key, value] of Object.entries(r)) {
+      const bytes = Buffer.byteLength(JSON.stringify(value));
+      sizes.set(key, bytes);
+      total += Buffer.byteLength(JSON.stringify(key)) + bytes + 2;
+    }
+    this.totals.set(sizes, total);
+    return sizes;
+  }
+
+  private patch(
+    r: Record<string, unknown>,
+    sizes: Map<string, number>,
+    key: string,
+    value: unknown,
+    max: number,
+  ): void {
+    const old = sizes.get(key);
+    const bytes =
+      value === null ? undefined : Buffer.byteLength(JSON.stringify(value));
+    const overhead = Buffer.byteLength(JSON.stringify(key)) + 2;
+    const total =
+      (this.totals.get(sizes) ?? 0) -
+      (old === undefined ? 0 : old + overhead) +
+      (bytes === undefined ? 0 : bytes + overhead);
+    const count =
+      sizes.size - (old === undefined ? 0 : 1) + (bytes === undefined ? 0 : 1);
+    if (total + (count ? 1 : 2) > max) throw new ApiError(ERRORS.tooLarge);
+    if (bytes === undefined) {
+      delete r[key];
+      sizes.delete(key);
+    } else {
+      Object.defineProperty(r, key, {
+        value,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+      sizes.set(key, bytes);
+    }
+    this.totals.set(sizes, total);
+  }
+
   constructor(dirs: PluginStorageDirs, events: EventHub) {
     this.dirs = dirs;
     this.events = events;
@@ -91,6 +140,7 @@ export class PluginState {
           ? path.join(this.dirs.stateDir, safeId(id))
           : undefined,
         "data.json",
+        { compact: true },
       );
       this.dataFiles.set(id, f);
     }
@@ -105,6 +155,7 @@ export class PluginState {
           ? path.join(this.dirs.cacheDir, safeId(id))
           : undefined,
         "cache.json",
+        { compact: true },
       );
       this.cacheFiles.set(id, f);
     }
@@ -205,6 +256,7 @@ export class PluginState {
     if (!cur) {
       cur = record(this.dataFile(id).read()) ?? {};
       this.dataMem.set(id, cur);
+      this.dataBytes.set(id, this.indexBytes(cur));
     }
     return cur;
   }
@@ -216,18 +268,20 @@ export class PluginState {
   patchData(id: string, key: string, value: unknown): void {
     if (!/^[A-Za-z0-9_.-]{1,64}$/.test(key))
       throw new ApiError(ERRORS.invalid, { field: "key" });
-    const next = { ...this.data(id) };
-    if (value === null) delete next[key];
-    else next[key] = value;
-    this.saveData(id, next);
+    const r = this.data(id);
+    const sizes = this.dataBytes.get(id);
+    if (!sizes) throw new Error("missing byte index");
+    this.patch(r, sizes, key, value, PLUGIN_DATA_MAX_BYTES);
+    this.dataFile(id).write(r);
   }
 
   saveData(id: string, value: unknown): void {
     const r = record(value);
     if (!r) throw new ApiError(ERRORS.invalid, { field: "data" });
-    if (JSON.stringify(r).length > PLUGIN_DATA_MAX_BYTES)
+    if (Buffer.byteLength(JSON.stringify(r)) > PLUGIN_DATA_MAX_BYTES)
       throw new ApiError(ERRORS.tooLarge);
     this.dataMem.set(id, r);
+    this.dataBytes.set(id, this.indexBytes(r));
     this.dataFile(id).write(r);
   }
 
@@ -237,6 +291,7 @@ export class PluginState {
     if (!cur) {
       cur = record(this.cacheFile(id).read()) ?? {};
       this.cacheMem.set(id, cur);
+      this.cacheBytes.set(id, this.indexBytes(cur));
     }
     return cur;
   }
@@ -244,18 +299,20 @@ export class PluginState {
   patchCache(id: string, key: string, value: unknown): void {
     if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(key))
       throw new ApiError(ERRORS.invalid, { field: "key" });
-    const next = { ...this.cache(id) };
-    if (value === null) delete next[key];
-    else next[key] = value;
-    this.saveCache(id, next);
+    const r = this.cache(id);
+    const sizes = this.cacheBytes.get(id);
+    if (!sizes) throw new Error("missing byte index");
+    this.patch(r, sizes, key, value, PLUGIN_CACHE_MAX_BYTES);
+    this.cacheFile(id).write(r);
   }
 
   saveCache(id: string, value: unknown): void {
     const r = record(value);
     if (!r) throw new ApiError(ERRORS.invalid, { field: "cache" });
-    if (JSON.stringify(r).length > PLUGIN_CACHE_MAX_BYTES)
+    if (Buffer.byteLength(JSON.stringify(r)) > PLUGIN_CACHE_MAX_BYTES)
       throw new ApiError(ERRORS.tooLarge);
     this.cacheMem.set(id, r);
+    this.cacheBytes.set(id, this.indexBytes(r));
     this.cacheFile(id).write(r);
   }
 
@@ -265,6 +322,7 @@ export class PluginState {
     this.cacheFiles.get(valid)?.discard();
     this.cacheFiles.delete(valid);
     this.cacheMem.set(valid, {});
+    this.cacheBytes.set(valid, this.indexBytes({}));
     if (this.dirs.cacheDir) {
       fs.rmSync(path.join(this.dirs.cacheDir, valid), {
         recursive: true,
@@ -329,7 +387,9 @@ export class PluginState {
     this.cacheFiles.delete(valid);
     this.settingsMem.delete(valid);
     this.dataMem.delete(valid);
+    this.dataBytes.delete(valid);
     this.cacheMem.delete(valid);
+    this.cacheBytes.delete(valid);
     if (this.dirs.stateDir) {
       fs.rmSync(path.join(this.dirs.stateDir, valid), {
         recursive: true,
