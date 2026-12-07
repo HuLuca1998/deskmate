@@ -3,6 +3,7 @@ import type { FormHint } from "../../contract/chat/form.ts";
 import { isRec } from "../../contract/chat/shape.ts";
 import type { AgentId } from "../../contract/chat/views.ts";
 import type { Command } from "../acp/process.ts";
+import type { AgentIcon } from "./icon.ts";
 
 export type Rec = Record<string, unknown>;
 
@@ -19,6 +20,8 @@ export interface AgentAdapter extends Command {
   id: AgentId;
   /** 握手前、没装时显示的名字；握手后以 agent 自报的为准 */
   name: string;
+  /** 图标在主人装的哪个 app 里（adr-019 §3）；没有就用通用图标 */
+  icon?: AgentIcon;
   /**
    * 工具调用里这家自己的字段：命令行、输出、退出码。标准字段（title、kind、content、locations……）
    * 已经读进 patch，这里只补、只改这家特有的

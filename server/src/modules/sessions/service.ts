@@ -49,6 +49,16 @@ export interface SessionDeps {
   idleMs: number;
   /** 轮外的话安静多久算说完（测试调短） */
   quietMs?: number;
+  /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
+  agentSettings?: {
+    chosenFor(agent: AgentId): Record<string, string>;
+    observe(
+      agent: AgentId,
+      config: SessionMeta["config"],
+      version?: string,
+    ): void;
+    icon(agent: AgentId): string | undefined;
+  };
 }
 
 interface Entry {
@@ -77,12 +87,15 @@ export class SessionService {
     return Promise.all(
       AGENT_IDS.map(async (id) => {
         const { name, command } = AGENTS[id];
-        return {
+        const info: AgentInfo = {
           id,
           name,
           command,
           installed: await this.d.installed(command),
         };
+        const icon = this.d.agentSettings?.icon(id);
+        if (icon) info.icon = icon;
+        return info;
       }),
     );
   }
@@ -108,7 +121,8 @@ export class SessionService {
       title: "",
       createdAt: now,
       updatedAt: now,
-      chosen: {},
+      // 新对话的默认值（adr-019 §2）：会话建好后照「主人选过的」一项项设上
+      chosen: this.d.agentSettings?.chosenFor(agent) ?? {},
       config: [],
     };
     this.d.store.put(s);
@@ -308,6 +322,12 @@ export class SessionService {
         record: (e, now) => recorder.add(e, now),
         meta: (patch) => {
           put(patch);
+          if (patch.config)
+            this.d.agentSettings?.observe(
+              this.stored(id).agent,
+              patch.config,
+              entry.live.hello?.version,
+            );
           this.changed();
         },
         status: (status) => {

@@ -15,6 +15,11 @@ export const codex: AgentAdapter = {
   name: "Codex",
   command: "codex-acp",
   args: [],
+  // codex 命令行不带图标，用 ChatGPT 桌面版菜单栏的那个
+  icon: {
+    app: "ChatGPT.app",
+    file: "Contents/Resources/chatgptTemplate@2x.png",
+  },
 
   tool(raw, p) {
     const exit = rawExitCode(raw);

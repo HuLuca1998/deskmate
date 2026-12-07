@@ -15,6 +15,11 @@ export const agy: AgentAdapter = {
   name: "Antigravity",
   command: "agy",
   args: ["acp"],
+  icon: {
+    app: "Antigravity.app",
+    file: "Contents/Resources/app.asar",
+    asarEntry: "trayTemplate@2x.png",
+  },
 
   tool(raw, p) {
     const line = isRec(raw.rawInput) ? raw.rawInput.CommandLine : undefined;

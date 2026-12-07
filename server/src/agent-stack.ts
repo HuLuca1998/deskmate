@@ -44,5 +44,9 @@ export function createAgentStack(opts: {
     },
     events: opts.events,
   });
+  // 改了 codex 的配置（模型表、服务商）：Codex 的模型表重拉（adr-019 §1）
+  opts.events.subscribe((e) => {
+    if (e.type === "codex.changed") chat.agents.refreshIfCached("codex");
+  });
   return { environment, mcp, chat, codex };
 }

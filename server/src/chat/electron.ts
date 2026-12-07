@@ -1,7 +1,9 @@
 import path from "node:path";
 import { BrowserWindow, dialog, shell } from "electron";
+import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { EventHub } from "../http/events-hub.ts";
+import { AgentSettingsService } from "../modules/agents/service.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
@@ -9,6 +11,9 @@ import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
+import { readIcon } from "./agents/icon.ts";
+import { AGENTS } from "./agents/index.ts";
+import { catalogDir, probeCatalog } from "./catalog.ts";
 import { SessionStore } from "./store.ts";
 
 /**
@@ -24,11 +29,13 @@ export interface Chat {
   projects: ProjectService;
   sessions: SessionService;
   owner: OwnerService;
+  /** 每个 agent 的设置（adr-019） */
+  agents: AgentSettingsService;
   shutdown(): void;
 }
 
 export function createChat(opts: {
-  home: { configDir: string; dataDir: string } | undefined;
+  home: { configDir: string; dataDir: string; cacheDir: string } | undefined;
   events: EventHub;
   mcp: { service: McpService; endpoints: MountEndpoints };
   version: string;
@@ -65,19 +72,51 @@ export function createChat(opts: {
     },
   );
   const mcp = opts.mcp.service;
+  const launch = opts.launch ?? processLauncher(opts.resolve);
+  const installed = async (command: string) => {
+    if (opts.launch) return true;
+    // 启动时环境还在读：等读完再答，不然刚打开就列 agent 会全是「没装」
+    await readyChildEnv();
+    return opts.resolve(command) !== undefined;
+  };
+  // 图标从主人装的 app 里读一次就留着（adr-019 §3）
+  const icons = new Map<AgentId, string | undefined>();
+  const icon = (id: AgentId) => {
+    if (!icons.has(id)) {
+      const where = AGENTS[id].icon;
+      icons.set(id, where ? readIcon(where) : undefined);
+    }
+    return icons.get(id);
+  };
+  const agents = new AgentSettingsService({
+    catalogs: new JsonFile(opts.home?.cacheDir, "agent-catalogs-v1.json"),
+    defaults: new JsonFile(opts.home?.configDir, "agent-defaults-v1.json"),
+    events: opts.events,
+    name: (id) => AGENTS[id].name,
+    installed: (id) => installed(AGENTS[id].command),
+    icon,
+    probe: (id) =>
+      probeCatalog({
+        launch,
+        spec: AGENTS[id],
+        cwd: catalogDir(),
+        version: opts.version,
+      }),
+  });
   sessions = new SessionService({
     store: new SessionStore(data),
     projects: () => projects,
     owner,
     events: opts.events,
-    launch: opts.launch ?? processLauncher(opts.resolve),
+    launch,
     version: opts.version,
     idleMs: IDLE_MS,
-    async installed(command) {
-      if (opts.launch) return true;
-      // 启动时环境还在读：等读完再答，不然刚打开就列 agent 会全是「没装」
-      await readyChildEnv();
-      return opts.resolve(command) !== undefined;
+    installed,
+    agentSettings: {
+      chosenFor: (agent) => agents.chosenFor(agent),
+      observe: (agent, config, version) =>
+        agents.observe(agent, config, version),
+      icon,
     },
     mounts: {
       ensure: (label, token) =>
@@ -101,10 +140,12 @@ export function createChat(opts: {
     projects,
     sessions,
     owner,
+    agents,
     shutdown() {
       sessions?.shutdown();
       projects.flush();
       owner.flush();
+      agents.flush();
     },
   };
 }

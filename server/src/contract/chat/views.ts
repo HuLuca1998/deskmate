@@ -39,12 +39,14 @@ const many =
 
 /** 项目：本机的一个文件夹（绝对路径） */
 const project = obj({ id, name: str(500), path: str(), addedAt: num });
-/** installed：主人的登录 shell 里找得到 command */
+/** installed：主人的环境里找得到 command */
 const agentInfo = obj({
   id: lit(AGENT_IDS),
   name: str(200),
   command: str(500),
   installed: bool,
+  /** 本机装的那个 app 里读出来的单色图标（data: 地址，adr-019 §3）；读不到就没有 */
+  icon: opt(str(100_000)),
 });
 const configChoice = obj({
   value: str(500),

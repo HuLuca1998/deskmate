@@ -10,7 +10,7 @@ import { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { OwnerService } from "../owner/service.ts";
 import { ProjectService } from "../projects/service.ts";
-import { SessionService } from "./service.ts";
+import { type SessionDeps, SessionService } from "./service.ts";
 
 /**
  * 会话服务测试共用的装配（这个文件里没有测试）：进程内的假 agent（acp.agent()）代替 codex、agy，
@@ -211,6 +211,7 @@ export function setup(
   dir?: string,
   can?: { resume?: boolean; load?: boolean },
   idleMs = 60_000,
+  agentSettings?: SessionDeps["agentSettings"],
 ) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
@@ -240,6 +241,7 @@ export function setup(
     version: "0.0.0",
     idleMs,
     quietMs: 60,
+    ...(agentSettings ? { agentSettings } : {}),
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
       remove: (token) => mounts.push(`removed ${token}`),

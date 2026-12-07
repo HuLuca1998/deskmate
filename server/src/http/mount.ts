@@ -1,3 +1,5 @@
+import { mountAgents } from "../modules/agents/router.ts";
+import type { AgentSettingsService } from "../modules/agents/service.ts";
 import { mountApp } from "../modules/app/router.ts";
 import type { AppService } from "../modules/app/service.ts";
 import { mountCodex } from "../modules/codex/router.ts";
@@ -87,6 +89,8 @@ export interface Services {
     projects: ProjectService;
     sessions: SessionService;
     owner: OwnerService;
+    /** 每个 agent 的设置（adr-019） */
+    agents: AgentSettingsService;
   };
 }
 
@@ -115,6 +119,7 @@ export function mountAll(services: Services): Router {
   mountProjects(router, services.chat.projects);
   mountSessions(router, services.chat.sessions);
   mountOwner(router, services.chat.owner);
+  mountAgents(router, services.chat.agents);
   mountPlugins(
     router,
     services.plugins,

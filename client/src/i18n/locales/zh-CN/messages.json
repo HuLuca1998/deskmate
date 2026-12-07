@@ -80,6 +80,9 @@
       "locked": "config.toml 里这一项（{{key}}）的写法这里改不了，请直接改文件。",
       "providerInUse": "现在用的就是这个服务商（{{id}}），先换成别的再删。",
       "authUnreadable": "auth.json 不是有效的 JSON，Deskmate 不去覆盖它；先修好或挪开这个文件。"
+    },
+    "agents": {
+      "noCatalog": "还没拉到这个 agent 的模型表，先刷新一下"
     }
   },
   "update": {

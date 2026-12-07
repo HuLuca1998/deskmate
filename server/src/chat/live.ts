@@ -48,6 +48,8 @@ export class LiveSession {
   private readonly id: string;
   private link: AgentLink | undefined;
   private opening: Promise<AgentLink> | undefined;
+  /** 握过手、还在接会话的那条连接（只为读 hello） */
+  private handshaken: AgentLink | undefined;
   private running = false;
   /** 这一轮的 turnEnd 已经记了（主人关掉时当场记的），收尾时不再记 */
   private ended = false;
@@ -69,8 +71,9 @@ export class LiveSession {
     return this.running;
   }
 
+  /** 握手回的信息；正在接会话、设配置项时（link 还没登记）也拿得到 */
   get hello(): AgentLink["hello"] | undefined {
-    return this.link?.hello;
+    return (this.link ?? this.handshaken)?.hello;
   }
 
   /** 连上（已经连着就直接回）：起进程、握手、新建或接上会话、重设主人选过的配置项 */
@@ -99,6 +102,7 @@ export class LiveSession {
       d.version,
     );
     opened = link;
+    this.handshaken = link;
     // 主人在起进程途中归档、删掉了（close()）：不再往下接，进程关掉
     const alive = () => {
       if (this.closing) throw new Error("closed while opening");

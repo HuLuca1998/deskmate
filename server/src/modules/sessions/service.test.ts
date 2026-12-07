@@ -13,6 +13,32 @@ import { openTurn } from "./service.ts";
  * 走握手、新建、一轮、权限卡、提问表单、停下、进程退出、resume 后重设配置、app 重启后的失效。
  */
 
+test("新对话用这家的默认值（会话建好后设上），agent 回的配置项连同版本交给 agent 设置", async () => {
+  const seen: string[] = [];
+  const { projects, sessions } = setup(undefined, undefined, undefined, {
+    chosenFor: (agent): Record<string, string> =>
+      agent === "codex" ? { mode: "auto" } : {},
+    observe: (agent, config, version) =>
+      seen.push(
+        `${agent} ${config.map((c) => `${c.id}=${c.value}`).join(",")} ${version}`,
+      ),
+    icon: (agent) =>
+      agent === "codex" ? "data:image/png;base64,AA==" : undefined,
+  });
+  const p = await projects.add();
+  assert.ok(p);
+  await sessions.create(p.id, "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  assert.equal(sessions.list()[0]?.config[0]?.value, "auto");
+  assert.deepEqual(seen, ["codex mode=ask 1.2.3", "codex mode=auto 1.2.3"]);
+  const listed = await sessions.listAgents();
+  assert.equal(
+    listed.find((a) => a.id === "codex")?.icon,
+    "data:image/png;base64,AA==",
+  );
+  assert.equal(listed.find((a) => a.id === "agy")?.icon, undefined);
+});
+
 test("新建、一轮正文、标题和用量、配置项；没装的 agent 不让建", async () => {
   const { projects, sessions, agents } = setup();
   const p = await projects.add();

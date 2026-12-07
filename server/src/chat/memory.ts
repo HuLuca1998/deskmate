@@ -1,12 +1,14 @@
 import type { EventHub } from "../http/events-hub.ts";
+import { AgentSettingsService } from "../modules/agents/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import { AGENTS } from "./agents/index.ts";
 import { SessionStore } from "./store.ts";
 
 /**
- * 只放内存、起不了 agent 的对话三件套：接口测试挂路由用（选文件夹回取消、没有 agent 装着）。
+ * 只放内存、起不了 agent 的对话这几样：接口测试挂路由用（选文件夹回取消、没有 agent 装着）。
  * 真用的在 electron.ts 的 createChat。
  */
 export function memoryChat(events: EventHub) {
@@ -39,5 +41,16 @@ export function memoryChat(events: EventHub) {
     version: "0.0.0",
     idleMs: 60_000,
   });
-  return { projects, sessions, owner };
+  const agents = new AgentSettingsService({
+    catalogs: new JsonFile(undefined, "c.json"),
+    defaults: new JsonFile(undefined, "d.json"),
+    events,
+    name: (id) => AGENTS[id].name,
+    installed: async () => false,
+    icon: () => undefined,
+    probe: async () => {
+      throw new Error("no agents in memory chat");
+    },
+  });
+  return { projects, sessions, owner, agents };
 }

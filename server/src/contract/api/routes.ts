@@ -102,6 +102,9 @@ export const ROUTES = {
   codexGet: route("GET", "/api/v1/codex/getCodex"),
   codexUpdateConfig: route("PUT", "/api/v1/codex/updateConfig"),
   codexUpdateApiKey: route("PUT", "/api/v1/codex/updateApiKey"),
+  agentsListSettings: route("GET", "/api/v1/agents/listSettings"),
+  agentsRefreshCatalog: route("POST", "/api/v1/agents/refreshCatalog"),
+  agentsUpdateDefault: route("PUT", "/api/v1/agents/updateDefault"),
   eventsStream: route("GET", "/api/v1/events/stream"),
   /** 推送的 WebSocket：窗口都走它（SSE 那条留给命令行），见 docs/rules/15-api.md §6 */
   eventsSocket: route("GET", "/api/v1/events/socket"),

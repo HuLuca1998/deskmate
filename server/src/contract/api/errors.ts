@@ -252,6 +252,11 @@ export const ERRORS = {
     "err.codex.authUnreadable",
     "The codex auth.json exists but is not a JSON object; Deskmate will not overwrite it. Fix or move the file first.",
   ),
+  agentNoCatalog: def(
+    40909,
+    "err.agents.noCatalog",
+    "The model list for this agent (params.agent) has not been fetched yet; refresh it first.",
+  ),
   chatAgentFailed: def(
     50210,
     "err.chat.agentFailed",

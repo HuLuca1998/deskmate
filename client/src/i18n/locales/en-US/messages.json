@@ -80,6 +80,9 @@
       "locked": "This setting ({{key}}) is written in a form that can't be edited here; edit config.toml by hand.",
       "providerInUse": "This provider ({{id}}) is the one in use; switch to another before removing it.",
       "authUnreadable": "auth.json isn't valid JSON, so Deskmate won't overwrite it; fix or move the file first."
+    },
+    "agents": {
+      "noCatalog": "The model list for this agent hasn't been fetched yet. Refresh it first."
     }
   },
   "update": {
