@@ -93,6 +93,7 @@ scripts/release-macos.sh [版本号]                                 # 构建 �
 | [docs/adr-018-环境与依赖.md](docs/adr-018-环境与依赖.md) | 读一次主人的完整环境给子进程用、依赖表、认得多份并选用哪份、并行安装与更新 |
 | [docs/adr-019-agent设置与模型表.md](docs/adr-019-agent设置与模型表.md) | 每家 agent 的模型表（含每个模型的思考等级）从 ACP 拉来缓存、什么时候重拉、新对话的默认值、图标从本机 app 里读 |
 | [docs/adr-020-工作区与工作台.md](docs/adr-020-工作区与工作台.md) | 文件、Git、对话里点文件的方案（还没动工）：宿主的工作区服务（读、监听、git、「打开」中介）+ 外来插件「工作区」画界面；授权按插件 × 项目 × 能力；git 怎么安全地跑；不建持久索引 |
+| [docs/对标.md](docs/对标.md) | 工作台对标 Codex、Claude、Antigravity 三家桌面 app：逐项「有 / 缺 / 不做」和在哪一步做 |
 | [docs/adr-005-正式骨架的构建.md](docs/adr-005-正式骨架的构建.md) | 正式骨架怎么构建：React + Vite、dockview 的 React 版、主进程用 tsc 编、测试直接跑 `.ts` |
 | [docs/adr-006-版本与更新.md](docs/adr-006-版本与更新.md) | 版本、更新检查与一键更新：为什么自己写、打包和发布脚本、验证到了哪一步 |
 | [AGENTS.md](AGENTS.md) | 所有 AI 代理的入口：原则、硬规矩、开工收工、命令（Claude 与 Codex 共用） |
