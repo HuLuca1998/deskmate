@@ -130,7 +130,7 @@
    - 新对话的默认值：模型、思考等级（只列这个模型支持的）、权限模式，Codex 再加 Fast mode、协作模式；新建对话自动设好，对话里照样能改。
    - 显示版本、登录方式、账号等级。
    - 图标运行时从本机装的 app 里读（单色模板图，跟着主题变色），不放进仓库；没装就用通用图标。Claude 的图标先备着，接不接 Claude 另说。
-94. **Deskmate 只管在 Deskmate 里开的对话，不列 agent 自己的其它会话**（2026-12-07 定）。Claude 查到 codex、agy 都能经 ACP 列出它们自己的会话（终端里 `agy`、`codex` 开的），提议同步进侧栏；用户原话「我们不需要展示其他会话」「这个软件只管理在这里开展的对话」。反过来，在 Deskmate 里和 agy 聊过的对话本来就是 agy 命令行的会话，`agy conversations list` 里看得到；Antigravity 桌面 app 的对话另存一份，看不到。
+94. **Deskmate 只管在 Deskmate 里开的对话，不列 agent 自己的其它会话**（2026-12-07 定）。Claude 查到 codex、agy 都能经 ACP 列出它们自己的会话（终端里 `agy`、`codex` 开的），提议同步进侧栏；用户原话「我们不需要展示其他会话」「这个软件只管理在这里开展的对话」。反过来，用户又说「但是我希望，可以在原生app内看到在我们这里的对话」，Claude 实测（2026-12-07）：Codex app 侧栏的「最近」里已经列着 Deskmate 开的 codex 对话（不挂在它的项目下面），`codex://threads/<id>` 能直接打开某一条；Deskmate 里和 agy 聊过的对话是 agy 命令行那份数据里的会话，`agy conversations list` 看得到，Antigravity 桌面 app 把它们收进了搜索索引，但侧栏只列它自己那份数据里的对话，所以看不到。怎么让 Antigravity 也看得到还没定。
 
 ## 默认采用，未被明确确认
 
