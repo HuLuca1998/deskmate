@@ -41,6 +41,7 @@ const SPLIT = `(async () => {
 const COUNT = `(() => ({
   groups: [...document.querySelectorAll(".dv-groupview")].filter((g) => !g.hasAttribute("data-menu") && g.getBoundingClientRect().width > 0).length,
   closes: document.querySelectorAll(".dm-group-close").length,
+  menu: Math.round(document.querySelector(".dv-groupview[data-menu]")?.getBoundingClientRect().width ?? 0),
 }))()`;
 
 export async function runSplitCheck(
