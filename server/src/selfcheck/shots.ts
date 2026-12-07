@@ -16,6 +16,7 @@ import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
 import { runPluginCheck } from "./plugin-check.ts";
+import { runSplitCheck } from "./split-check.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -90,6 +91,13 @@ export async function runShots(
   // --only=mcp：MCP 管理面板，加两条服务后深浅主题各截一张（selfcheck/mcp-check.ts）
   if (services.only === "mcp") {
     await runMcpCheck(win, services, shot, wait);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=split：分屏出来的单独面板能关，点叉和 ⌘W 各走一遍（selfcheck/split-check.ts）
+  if (services.only === "split") {
+    await runSplitCheck(win, { settings: hub, ui }, shot, wait);
     console.log("SHOTS_DONE");
     return;
   }
