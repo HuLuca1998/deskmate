@@ -7,6 +7,7 @@ export const EVENT_TYPES = [
   "update.changed",
   "ui.openSettings",
   "ui.closeSettings",
+  "ui.closePanel",
   "ui.resetDock",
   "ui.editingChanged",
   "ui.openPluginPanel",

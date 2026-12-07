@@ -11,7 +11,11 @@ type MenuKey =
   | "unhide"
   | "quit"
   | "edit"
-  | "window";
+  | "window"
+  | "minimize"
+  | "zoom"
+  | "close"
+  | "front";
 
 /**
  * macOS 顶上的应用菜单和菜单栏图标的小菜单是主进程画的（不在界面里），它们的文字放这里，中英两份
@@ -36,6 +40,10 @@ export const APP_MENU_LABELS: Record<
     quit: "退出 Deskmate",
     edit: "编辑",
     window: "窗口",
+    minimize: "最小化",
+    zoom: "缩放",
+    close: "关闭",
+    front: "全部置于顶层",
   },
   "en-US": {
     open: "Open Deskmate",
@@ -49,6 +57,10 @@ export const APP_MENU_LABELS: Record<
     quit: "Quit Deskmate",
     edit: "Edit",
     window: "Window",
+    minimize: "Minimize",
+    zoom: "Zoom",
+    close: "Close",
+    front: "Bring All to Front",
   },
 };
 

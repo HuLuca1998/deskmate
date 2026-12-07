@@ -1,7 +1,8 @@
-import { app, powerSaveBlocker } from "electron";
+import { app, type BaseWindow, powerSaveBlocker } from "electron";
 import type { Settings } from "../contract/settings.ts";
 import { menuLabels } from "../i18n/app-menu.ts";
 import { installAppMenu } from "./app-menu.ts";
+import { closeKeyTarget } from "./close-key.ts";
 import { shouldShowDock } from "./dock-visibility.ts";
 import {
   createDockIconSync,
@@ -20,6 +21,9 @@ export interface SystemShellDeps {
   openClient(): void;
   openSettings(): void;
   isClientOpen(): boolean;
+  getClient(): BaseWindow | undefined;
+  /** ⌘W 时客户端在前：交给界面关当前面板 */
+  closePanel(): void;
 }
 
 /**
@@ -64,13 +68,20 @@ export function createSystemShell(deps: SystemShellDeps) {
     }
   };
 
+  // ⌘W：按哪个窗口在前分派（close-key.ts）
+  const onCloseKey = (focused: BaseWindow | undefined): void => {
+    const target = closeKeyTarget(focused, deps.getClient());
+    if (target === "panel") deps.closePanel();
+    else if (target === "window") focused?.close();
+  };
+
   const syncMenu = (): void => {
     const cur = deps.getSettings();
     const nextKey = `${cur.language}|${cur.general.hideMenubarIcon}|${cur.island.enabled}`;
     if (nextKey === menuKey) return;
     menuKey = nextKey;
     const labels = menuLabels(cur.language, app.getLocale());
-    installAppMenu(labels, deps.openSettings);
+    installAppMenu(labels, deps.openSettings, onCloseKey);
     if (!deps.selfCheck) {
       if (cur.general.hideMenubarIcon) removeMenubar();
       else

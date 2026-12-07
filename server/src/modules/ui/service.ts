@@ -36,6 +36,11 @@ export class UiService {
     this.events.publish("ui.closeSettings");
   }
 
+  /** ⌘W 在客户端窗口里：关当前面板，只剩最后一个时界面自己收起窗口（product.md 第 59 条 2026-12-07） */
+  closePanel(): void {
+    this.events.publish("ui.closePanel");
+  }
+
   resetDock(): void {
     this.events.publish("ui.resetDock");
   }

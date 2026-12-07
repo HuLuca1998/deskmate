@@ -190,9 +190,7 @@ let syncIsland = (): void => {};
 let syncGeneral = (): void => {};
 
 /** 打开客户端：藏着就从岛上长出来（ClientMotion） */
-function showClient(): void {
-  motion?.open();
-}
+const showClient = (): void => motion?.open();
 
 async function start(): Promise<void> {
   const events = new EventHub();
@@ -222,6 +220,8 @@ async function start(): Promise<void> {
       ui.openSettings();
     },
     isClientOpen: () => clientOpen,
+    getClient: () => client,
+    closePanel: () => ui.closePanel(),
   });
   stopSystemShell = sysShell.stop;
   syncGeneral = sysShell.syncGeneral;
