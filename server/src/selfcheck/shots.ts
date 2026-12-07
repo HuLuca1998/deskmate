@@ -206,7 +206,12 @@ export async function runShots(
 
   // --only=environment：设置里的「环境」一深一浅（读的是本机真的环境，不装不改）
   // --only=codex：「Codex」那页，读的是样例配置（主人真的配置里有私有地址，不进截图）
-  if (services.only === "environment" || services.only === "codex") {
+  // --only=agy：「Antigravity」那页（模型表是本机真的 agy 拉来的）
+  if (
+    services.only === "environment" ||
+    services.only === "codex" ||
+    services.only === "agy"
+  ) {
     const section = services.only;
     if (section === "codex")
       process.env.DESKMATE_CODEX_HOME = writeCodexSample(
@@ -215,7 +220,8 @@ export async function runShots(
     for (const mode of ["dark", "light"] as const) {
       hub.patch({ appearance: { palette: "graphite", mode } });
       ui.openSettings(section);
-      await wait(1500);
+      // agent 的页第一次打开要现拉模型表（agy 要三秒左右），等它拉完再截
+      await wait(section === "environment" ? 1500 : 6000);
       await shot(`${section}-${mode}`);
       ui.closeSettings();
       await wait(400);

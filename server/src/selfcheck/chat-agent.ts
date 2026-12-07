@@ -14,6 +14,63 @@ import type { Launch } from "../chat/acp/process.ts";
 const m = acp.methods;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** 假 agent 的配置项：三个模型，思考等级各不相同，路由那个没有思考等级 */
+function fakeConfig(model: string) {
+  const efforts: Record<string, string[]> = {
+    "gpt-6.2-sol": ["low", "high"],
+    "gpt-6.2-mini": ["low", "medium", "high"],
+  };
+  const levels = efforts[model];
+  return [
+    {
+      id: "model",
+      name: "Model",
+      category: "model",
+      type: "select" as const,
+      currentValue: model,
+      options: [
+        { value: "gpt-6.2-sol", name: "GPT-6.2 Sol", description: "Flagship" },
+        {
+          value: "gpt-6.2-mini",
+          name: "GPT-6.2 Mini",
+          description: "Fast and small",
+        },
+        {
+          value: "gpt-6.2-router",
+          name: "GPT-6.2 Router",
+          description: "Picks a model for you",
+        },
+      ],
+    },
+    {
+      id: "mode",
+      name: "Mode",
+      category: "mode",
+      type: "select" as const,
+      currentValue: "agent",
+      options: [
+        { value: "read-only", name: "Read only" },
+        { value: "agent", name: "Agent" },
+      ],
+    },
+    ...(levels
+      ? [
+          {
+            id: "reasoning_effort",
+            name: "Reasoning",
+            category: "thought_level",
+            type: "select" as const,
+            currentValue: "high",
+            options: levels.map((v) => ({
+              value: v,
+              name: v[0]?.toUpperCase() + v.slice(1),
+            })),
+          },
+        ]
+      : []),
+  ];
+}
+
 /** 演示里 src/hello.ts 改前、改后的内容（是文件内容，不是模板字符串） */
 export const HELLO_BEFORE =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: 写进文件的源码原文
@@ -50,41 +107,15 @@ export const fakeChatLaunch: Launch = () => {
     }))
     .onRequest(m.agent.session.new, () => ({
       sessionId: `selfcheck-${Date.now()}`,
-      configOptions: [
-        {
-          id: "model",
-          name: "Model",
-          category: "model",
-          type: "select" as const,
-          currentValue: "gpt-6.2-sol",
-          options: [
-            { value: "gpt-6.2-sol", name: "GPT-6.2 Sol" },
-            { value: "gpt-6.2-mini", name: "GPT-6.2 Mini" },
-          ],
-        },
-        {
-          id: "mode",
-          name: "Mode",
-          category: "mode",
-          type: "select" as const,
-          currentValue: "agent",
-          options: [
-            { value: "read-only", name: "Read only" },
-            { value: "agent", name: "Agent" },
-          ],
-        },
-        {
-          id: "reasoning_effort",
-          name: "Reasoning",
-          category: "thought_level",
-          type: "select" as const,
-          currentValue: "high",
-          options: [
-            { value: "low", name: "Low" },
-            { value: "high", name: "High" },
-          ],
-        },
-      ],
+      configOptions: fakeConfig("gpt-6.2-sol"),
+    }))
+    // 设置里拉模型表（adr-019）要一个个切模型看思考等级
+    .onRequest(m.agent.session.setConfigOption, (ctx) => ({
+      configOptions: fakeConfig(
+        ctx.params.configId === "model"
+          ? String(ctx.params.value)
+          : "gpt-6.2-sol",
+      ),
     }))
     .onRequest(m.agent.session.prompt, async (ctx) => {
       const sessionId = ctx.params.sessionId;
