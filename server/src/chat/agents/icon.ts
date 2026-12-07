@@ -20,12 +20,19 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** 从 asar 里取一个文件（不解压）；格式不对、太大、找不到都回 undefined */
+/**
+ * 从 asar 里取一个文件（不解压）；格式不对、太大、找不到都回 undefined。
+ * Electron 的 fs 把 .asar 当目录，打开它会失败：读的这一下关掉 asar 支持（同步读完马上恢复）。
+ * 单测在 Node 里跑没有这层，量到 2026-12-07 自查截图里 Antigravity 图标退回了通用图标。
+ */
 export function readAsarEntry(
   asar: string,
   entry: string,
   max = MAX_BYTES,
 ): Buffer | undefined {
+  const proc = process as { noAsar?: boolean };
+  const noAsar = proc.noAsar;
+  proc.noAsar = true;
   let fd: number | undefined;
   try {
     fd = fs.openSync(asar, "r");
@@ -50,6 +57,7 @@ export function readAsarEntry(
     return undefined;
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
+    proc.noAsar = noAsar;
   }
 }
 

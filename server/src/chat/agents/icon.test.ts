@@ -111,3 +111,24 @@ test("图标：先找第一个根目录，再找第二个；只认 PNG；asar �
     "没装",
   );
 });
+
+test("读 asar 时临时关掉 Electron 的 asar 支持，读完（成功、失败都）恢复原值", () => {
+  const proc = process as { noAsar?: boolean };
+  const before = proc.noAsar;
+  const file = path.join(tmp(), "app.asar");
+  writeAsar(file, { "a.txt": Buffer.from("hi") });
+  try {
+    for (const was of [false, undefined]) {
+      proc.noAsar = was;
+      assert.equal(readAsarEntry(file, "a.txt")?.toString(), "hi");
+      assert.equal(proc.noAsar, was);
+      assert.equal(
+        readAsarEntry(path.join(tmp(), "none.asar"), "a.txt"),
+        undefined,
+      );
+      assert.equal(proc.noAsar, was);
+    }
+  } finally {
+    proc.noAsar = before;
+  }
+});
