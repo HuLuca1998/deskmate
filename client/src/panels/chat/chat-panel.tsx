@@ -14,9 +14,10 @@ import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
-import { followTarget } from "./open-file.ts";
+import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
+import { TurnFiles } from "./turn-files.tsx";
 
 /**
  * 对话面板（adr-017，product.md 第 90 条）：顶栏 → 对话 → 状态行 → 输入框；环境信息浮在右上角。
@@ -28,6 +29,7 @@ import { PinnedPlan } from "./plan.tsx";
 const PAGE = 80;
 /** 跟随 agent 的合批时间（设计稿 A 第 5 条） */
 const FOLLOW_MS = 400;
+const EMPTY_TURN_FILES: readonly TurnFile[] = [];
 
 function useFeed(folded: Folded | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -220,6 +222,15 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
     return () => clearTimeout(timer);
   }, [followKey, sessionId]);
 
+  // 轮末「本轮涉及 N 个文件」：流式进行中不算，只在工具调用数变了且本轮结束时算一次
+  const turnSig = busy || !projectId || !folded ? "" : turnFilesKey(folded.items);
+  const itemsRef = useRef(folded?.items);
+  itemsRef.current = folded?.items;
+  const touched = useMemo(
+    () => (turnSig && projectId && itemsRef.current ? turnFiles(itemsRef.current, projectId, root) : EMPTY_TURN_FILES),
+    [turnSig, projectId, root],
+  );
+
   if (!meta)
     return (
       <div className="grid h-full place-items-center bg-background text-[12.5px] text-muted-foreground">
@@ -307,6 +318,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
                   ),
                 )
               )}
+              {touched.length > 0 ? <TurnFiles files={touched} /> : null}
             </div>
           </div>
           <Button

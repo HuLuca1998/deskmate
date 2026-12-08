@@ -24,7 +24,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
-import { FileRef } from "./open-file-context.tsx";
+import { FileRef, useFileTarget } from "./open-file-context.tsx";
 
 /**
  * 工具调用（adr-017 §4）。每条都只占一行、高度从出现到跑完不变，点开才露出命令、输出和改动：
@@ -72,10 +72,14 @@ export function Stat({ added, removed }: { added: number; removed: number }) {
   );
 }
 
-/** 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform） */
+/**
+ * 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform）。
+ * 带 filePath 且落在项目内时，把行头拆成左右两个兄弟按钮（不嵌套）：点文件名在右侧打开，点行尾空白/统计/箭头展开。
+ */
 function Row({
   icon,
   title,
+  filePath,
   mono,
   meta,
   open,
@@ -85,6 +89,7 @@ function Row({
 }: {
   icon: ReactNode;
   title: ReactNode;
+  filePath?: string;
   mono?: boolean;
   meta: ReactNode;
   open: boolean;
@@ -92,23 +97,54 @@ function Row({
   children?: ReactNode;
   "data-tool-group"?: boolean;
 }) {
+  const { t } = useT();
+  const target = useFileTarget(filePath, "link");
+  const toggleTip = open ? t("chat:tool.collapse") : t("chat:tool.expand");
   return (
     <div className="min-w-0">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        {...data}
-        className="group/row flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {icon}
-        <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-[12px]")}>{title}</span>
-        {meta}
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-        />
-      </button>
+      {filePath && target ? (
+        <div
+          {...data}
+          className="group/row flex h-7 w-full min-w-0 items-center rounded-md text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) hover:bg-secondary/60 hover:text-foreground"
+        >
+          <FileRef raw={filePath} mode="link" variant="row" icon={icon} fallback={null}>
+            {title}
+          </FileRef>
+          <button
+            type="button"
+            aria-expanded={open}
+            title={toggleTip}
+            aria-label={toggleTip}
+            onClick={onToggle}
+            className="flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {meta}
+            <ChevronRight
+              aria-hidden
+              className={cn(
+                "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
+                open && "rotate-90",
+              )}
+            />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          {...data}
+          className="group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {icon}
+          <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-[12px]")}>{title}</span>
+          {meta}
+          <ChevronRight
+            aria-hidden
+            className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
+          />
+        </button>
+      )}
       {open ? (
         <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none">
           {children}
@@ -129,6 +165,7 @@ function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
     <Row
       icon={<FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />}
       title={relPath(diff.path, root)}
+      filePath={diff.path}
       mono
       meta={
         diff.old === null ? <span className="text-[11px] text-ok">{t("chat:tool.newFile")}</span> : <Stat {...stat} />
@@ -159,11 +196,13 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
   );
   const title = stripRoot((command && tool.input) || tool.title, root) || t("chat:tool.untitled");
   const extra = tool.paths.filter((p) => !tool.diffs.some((d) => d.path === p));
+  const singleDiff = tool.diffs.length === 1 && !command ? tool.diffs[0]?.path : undefined;
   return (
     <Row
       icon={<Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />}
-      title={tool.diffs.length === 1 && !command ? relPath(tool.diffs[0]?.path ?? "", root) : title}
-      mono={command || tool.diffs.length === 1}
+      title={singleDiff ? relPath(singleDiff, root) : title}
+      filePath={singleDiff}
+      mono={command || singleDiff !== undefined}
       meta={
         <>
           <Stat {...stat} />
@@ -198,21 +237,22 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
           <Diff key={i} diff={d} root={root} />
         ))}
         {extra.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {extra.map((p) => {
-              const chip = "max-w-full truncate rounded bg-secondary/60 px-1.5 font-mono text-[11px] select-text";
+              const label = relPath(p, root);
               return (
                 <FileRef
                   key={p}
                   raw={p}
                   mode="link"
-                  className={cn(
-                    chip,
-                    "cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  )}
-                  fallback={<span className={chip}>{relPath(p, root)}</span>}
+                  variant="chip"
+                  fallback={
+                    <span className="max-w-full truncate rounded-sm bg-secondary/60 px-1.5 py-0.5 font-mono text-[11px] select-text">
+                      {label}
+                    </span>
+                  }
                 >
-                  {relPath(p, root)}
+                  {label}
                 </FileRef>
               );
             })}

@@ -43,14 +43,14 @@ function inline(n: Inline, i: number): ReactNode {
       return <br key={i} />;
     case "code": {
       const code = (
-        <code key={i} className="rounded-[5px] bg-secondary/85 px-1 py-px font-mono text-[0.9em]">
+        <code key={i} className="rounded-sm bg-secondary/85 px-1 py-px font-mono text-[0.9em]">
           {n.text}
         </code>
       );
       // 反引号里写的是项目里的文件（`src/a.ts:12`）：点一下在右侧打开（adr-022 §5）
       return (
-        <FileRef key={i} raw={n.text} mode="code" fallback={code}>
-          {code}
+        <FileRef key={i} raw={n.text} mode="code" variant="code" fallback={code}>
+          {n.text}
         </FileRef>
       );
     }
@@ -84,6 +84,7 @@ function inline(n: Inline, i: number): ReactNode {
           key={i}
           raw={n.href}
           mode="link"
+          variant="link"
           fallback={
             <span title={n.href} className="font-medium text-primary">
               {n.text}
