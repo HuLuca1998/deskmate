@@ -28,5 +28,20 @@
     "author": "HuLuca1998",
     "icon": "activity",
     "tags": ["system", "monitor", "performance"]
+  },
+  {
+    "id": "workspace",
+    "name": {
+      "zh-CN": "工作区",
+      "en-US": "Workspace"
+    },
+    "summary": {
+      "zh-CN": "只读查看项目：文件树与代码、图片预览，改动实时刷新；Git 改动分组、行内 diff、提交历史、分支、worktree 与 stash。按项目经你点头才能读。",
+      "en-US": "Read-only project view: file tree with code and image preview that refreshes live; Git changes, inline diffs, history, branches, worktrees and stashes. Reads a project only after you allow it."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-workspace",
+    "author": "HuLuca1998",
+    "icon": "folder-git",
+    "tags": ["files", "git", "workspace"]
   }
 ]

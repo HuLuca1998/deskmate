@@ -10,7 +10,10 @@ import {
   Cloud,
   Code,
   Cpu,
+  Folder,
+  FolderGit2,
   Gamepad2,
+  GitBranch,
   Globe,
   Hand,
   Headphones,
@@ -73,6 +76,9 @@ const ICONS: Record<string, LucideIcon> = {
   timer: Timer,
   cpu: Cpu,
   activity: Activity,
+  folder: Folder,
+  "folder-git": FolderGit2,
+  "git-branch": GitBranch,
 };
 
 export function pluginIcon(name: string): LucideIcon {
