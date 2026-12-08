@@ -26,7 +26,7 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover/95 p-3 text-xs text-popover-foreground shadow-dialog ring-1 ring-border backdrop-blur-md transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover p-3 text-xs text-popover-foreground shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
         open ? "opacity-100" : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0",
       )}
     >
