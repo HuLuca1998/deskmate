@@ -31,6 +31,11 @@ export interface AgentAdapter extends Command {
    * 提问表单里每道题这家自己的提示：密码、哪个选项要补充文字、这一项是哪道题的补充文字。
    * 服务端写进题目的 `_meta.deskmate`，界面（contract/chat/form.ts）只读那个
    */
+  /**
+   * 这次工具调用是不是在调 Deskmate 自己的 MCP 网关：是的话这家 agent 自己发来的权限请求直接放行，
+   * 由网关按主人在 MCP 页的设置把关（adr-016 补记）
+   */
+  gatewayTool?(raw: Rec): boolean;
   formHint?(
     name: string,
     prop: Rec,

@@ -7,7 +7,11 @@ import { LiveSession, message } from "../../chat/live.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
-import type { ChatEvent } from "../../contract/chat/events.ts";
+import {
+  type ChatEvent,
+  keepTail,
+  LIMITS,
+} from "../../contract/chat/events.ts";
 import {
   AGENT_IDS,
   type AgentId,
@@ -25,6 +29,12 @@ import type { ProjectService } from "../projects/service.ts";
  * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
  * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；元数据变了推整张 sessions.changed（同一拍里的多次并成一次）。
  */
+
+/**
+ * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
+ * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
+ */
+const TOOL_ASK_MS = 45_000;
 
 /** 每个对话的 MCP 挂载（adr-016）：令牌存在对话里，app 重启后挂载没了就重发一个 */
 export interface Mounts {
@@ -106,6 +116,44 @@ export class SessionService {
   ): { session: string; project: string } | undefined {
     const s = this.d.store.list().find((x) => x.mount === token);
     return s ? { session: s.id, project: s.projectId } : undefined;
+  }
+
+  /**
+   * MCP 网关要主人点头（工具没设成「直接用」）：在调用它的那个对话里开一张权限卡。
+   * 挂载不属于哪个连着进程的对话（命令行挂的）回 undefined，网关照旧让主人去设置里放行。
+   */
+  async askTool(
+    token: string,
+    tool: {
+      title: string;
+      effect: "read" | "local" | "outward";
+      args: unknown;
+    },
+    waitMs = TOOL_ASK_MS,
+  ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
+    const session = this.originOfMount(token)?.session;
+    const live = session ? this.entries.get(session)?.live : undefined;
+    if (!live) return undefined;
+    const got = await live.askOwner(
+      {
+        kind: "permission",
+        title: tool.title.slice(0, LIMITS.title),
+        toolKind: tool.effect === "read" ? "read" : "other",
+        input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
+        options: [
+          { id: "once", name: "Allow once", kind: "allow_once" },
+          { id: "always", name: "Always allow", kind: "allow_always" },
+          { id: "deny", name: "Reject", kind: "reject_once" },
+        ],
+      },
+      AbortSignal.timeout(waitMs),
+    );
+    if (got.state !== "answered")
+      return got.state === "cancelled" ? "timeout" : "deny";
+    return got.answer.kind === "permission" &&
+      (got.answer.optionId === "once" || got.answer.optionId === "always")
+      ? got.answer.optionId
+      : "deny";
   }
 
   list(): SessionMeta[] {

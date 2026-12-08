@@ -75,6 +75,14 @@ interface Desc {
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
+/** 要主人点头的一次工具调用：卡片上显示的那几样 */
+export interface ToolAsk {
+  title: string;
+  effect: ToolEffect;
+  args: unknown;
+}
+export type ToolAnswer = "once" | "always" | "deny" | "timeout";
+
 interface Exposure {
   exposed: string;
   desc: Desc;
@@ -101,6 +109,13 @@ export class McpService {
   readonly hub: PluginToolHub;
   /** 挂载是哪个对话的：对话那一层装好后填进来（网关不认识对话，adr-022 §4） */
   origin: ((token: string) => ToolOrigin | undefined) | undefined;
+  /**
+   * 工具没设成「直接用」时，去调用它的那个对话里问主人：这次允许 / 以后都直接用 / 不允许。
+   * 同样由对话那一层填；回 undefined 是这个挂载不属于哪个开着的对话，没处问。
+   */
+  askOwner:
+    | ((token: string, tool: ToolAsk) => Promise<ToolAnswer | undefined>)
+    | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
@@ -360,10 +375,28 @@ export class McpService {
       return errorResult(
         `Tool ${name} is not available: the Deskmate owner turned it off or it does not exist.`,
       );
-    if (e.approval !== "auto")
-      return errorResult(
-        `Tool ${name} needs the Deskmate owner's approval. Ask the owner to set it to "use directly" in Deskmate's MCP page, then try again.`,
-      );
+    if (e.approval !== "auto") {
+      // 在调用它的那个对话里就地问主人（product.md 第 107 条）；不是从对话来的挂载没处问，照旧让主人去设置里放行
+      const answer = await this.askOwner?.(mount.token, {
+        title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
+        effect: e.effect,
+        args,
+      });
+      if (answer === undefined)
+        return errorResult(
+          `Tool ${name} needs the Deskmate owner's approval. Ask the owner to set it to "use directly" in Deskmate's MCP page, then try again.`,
+        );
+      if (answer === "timeout")
+        return errorResult(
+          `The owner has not answered the approval request for ${name} yet. Do not retry now; tell the owner it is waiting for them in the chat.`,
+        );
+      if (answer === "deny")
+        return errorResult(
+          `The owner declined to let you use ${name}. Do not retry it or work around it with another tool; ask the owner what they want instead.`,
+        );
+      if (answer === "always")
+        this.updateTool(e.desc.id, e.tool.name, { approval: "auto" });
+    }
     if (e.desc.kind === "tools") {
       const plugin =
         e.desc.source.kind === "plugin" ? e.desc.source.plugin : "";

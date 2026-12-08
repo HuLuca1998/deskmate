@@ -429,3 +429,40 @@ test("进程还在起的时候点停止：这句话不再发给 agent，这一�
   assert.ok(!events.some((e) => e.type === "text"), "agent 不该答这一句");
   sessions.shutdown();
 });
+
+test("网关要主人点头：在那个对话里开一张权限卡，三个选项各回各的；等不到算没答；没连着进程的没处问", async () => {
+  const { projects, sessions, owner } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  const token = "tok1";
+  assert.equal(sessions.originOfMount(token)?.session, meta.id);
+  const tool = {
+    title: "Files · search",
+    effect: "local" as const,
+    args: { q: "x" },
+  };
+  for (const [optionId, want] of [
+    ["once", "once"],
+    ["always", "always"],
+    ["deny", "deny"],
+  ] as const) {
+    const asking = sessions.askTool(token, tool);
+    const req = await until(() => owner.list()[0]);
+    assert.equal(req.ask.kind, "permission");
+    assert.equal(
+      req.ask.kind === "permission" && req.ask.title,
+      "Files · search",
+    );
+    assert.equal(sessions.list()[0]?.status, "waiting");
+    owner.answer(req.id, { kind: "permission", optionId });
+    assert.equal(await asking, want);
+  }
+  // 主人一直没答：到点收掉这张卡，回「没答」
+  assert.equal(await sessions.askTool(token, tool, 20), "timeout");
+  assert.equal(owner.list().length, 0);
+  assert.equal(await sessions.askTool("nope", tool), undefined);
+  const cards = sessions.get(meta.id).events.filter((e) => e.type === "ask");
+  assert.equal(cards.length, 4);
+  sessions.shutdown();
+});

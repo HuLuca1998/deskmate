@@ -335,10 +335,28 @@ export class LiveSession {
     return got;
   }
 
+  /** 替别人（MCP 网关）在这个对话里开一张卡等主人；等不到就在 signal 到点时收掉 */
+  askOwner(ask: AskContent, signal: AbortSignal): Promise<Settled> {
+    return this.ask(ask, signal);
+  }
+
   private async onPermission(params: unknown, signal: AbortSignal) {
     const cancelled = { outcome: { outcome: "cancelled" } };
     const ask = permissionAsk(params, this.agent);
     if (!ask) return cancelled;
+    // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
+    if (
+      isRec(params) &&
+      isRec(params.toolCall) &&
+      this.agent.gatewayTool?.(params.toolCall)
+    ) {
+      const allow =
+        ask.kind === "permission"
+          ? ask.options.find((o) => o.kind === "allow_once")
+          : undefined;
+      if (allow)
+        return { outcome: { outcome: "selected", optionId: allow.id } };
+    }
     // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
     const tool =
       isRec(params) && isRec(params.toolCall)

@@ -34,6 +34,8 @@ export function createAgentStack(opts: {
     launch: opts.fakeLaunch,
   });
   mcp.service.origin = (token) => chat.sessions?.originOfMount(token);
+  mcp.service.askOwner = async (token, tool) =>
+    chat.sessions?.askTool(token, tool);
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),

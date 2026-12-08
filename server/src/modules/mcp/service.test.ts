@@ -245,3 +245,43 @@ test("网关：握手、列工具、调工具；不认识的令牌回 404", asyn
     server.close();
   }
 });
+
+test("没设直接用：在对话里就地问主人——这次允许只管这一次，以后都直接用会记住，不允许和没答各有各的话", async () => {
+  const { service } = setup();
+  await service.addOwners([owner]);
+  const mount = service.createMount("chat", false);
+  await service.listFor(mount);
+  const asked: { title: string; effect: string; args: unknown }[] = [];
+  let answer: "once" | "always" | "deny" | "timeout" | undefined = "once";
+  service.askOwner = async (token, tool) => {
+    assert.equal(token, mount.token);
+    asked.push(tool);
+    return answer;
+  };
+  const call = () => service.callFor(mount, "files__search", { q: "x" });
+  assert.notEqual((await call()).isError, true);
+  assert.deepEqual(asked[0]?.args, { q: "x" });
+  assert.match(asked[0]?.title ?? "", /search/);
+  // 只管这一次：下回还问
+  await call();
+  assert.equal(asked.length, 2);
+  answer = "deny";
+  const denied = await call();
+  assert.equal(denied.isError, true);
+  assert.match(JSON.stringify(denied), /declined/);
+  answer = "timeout";
+  assert.match(JSON.stringify(await call()), /has not answered/);
+  // 没处问（不是从对话来的）：照旧让主人去设置里放行
+  answer = undefined;
+  assert.match(JSON.stringify(await call()), /MCP page/);
+  // 以后都直接用：记进设置，之后不再问
+  answer = "always";
+  assert.notEqual((await call()).isError, true);
+  const before = asked.length;
+  assert.notEqual((await call()).isError, true);
+  assert.equal(asked.length, before);
+  assert.equal(
+    service.view().servers[0]?.tools.find((t) => t.name === "search")?.approval,
+    "auto",
+  );
+});
