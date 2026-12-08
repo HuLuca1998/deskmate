@@ -96,6 +96,8 @@ async function answer(
     case "tools/call": {
       if (typeof params.name !== "string")
         return rpcError(msg.id, -32602, "missing tool name");
+      if (params.arguments !== undefined && !record(params.arguments))
+        return rpcError(msg.id, -32602, "arguments must be an object");
       return ok(await mcp.callFor(mount, params.name, params.arguments ?? {}));
     }
   }

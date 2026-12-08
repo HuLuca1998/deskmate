@@ -323,7 +323,15 @@ export async function connect(opts?: {
   es.addEventListener("tool.call", (e) => {
     const ev = JSON.parse(e.data) as SDK.SdkToolCall;
     const run = toolRuns.get(ev.name);
-    if (!run) return;
+    if (!run) {
+      // 后台刚重载、还没重新登记：马上说不认识，别让 agent 干等到超时
+      if (role === "main")
+        void call("toolResult", {
+          callId: ev.callId,
+          error: `Unknown tool: ${ev.name}`,
+        }).catch(() => {});
+      return;
+    }
     const args =
       typeof ev.args === "object" && ev.args !== null
         ? (ev.args as Record<string, unknown>)

@@ -132,7 +132,7 @@ export function createChat(opts: {
       },
       async toolCount(token) {
         const mount = mcp.mountOf(token);
-        return mount ? (await mcp.listFor(mount)).length : 0;
+        return mount ? mcp.countFor(mount) : 0;
       },
     },
   });

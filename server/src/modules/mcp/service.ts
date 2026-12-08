@@ -22,6 +22,7 @@ import {
   type ToolResult,
 } from "../../mcp/downstream.ts";
 import {
+  capResult,
   errorResult,
   PluginToolHub,
   type ToolOrigin,
@@ -99,6 +100,14 @@ interface Exposure {
 
 const MAX_MOUNTS = 200;
 const LIST_WAIT_MS = 20_000;
+
+/** 影响等级 → 发给 agent 的 MCP 标注（等级是主人改标过的或工具自报的，adr-016 §5） */
+const HINTS = {
+  read: { readOnlyHint: true, openWorldHint: false },
+  local: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  outward: { readOnlyHint: false, openWorldHint: true },
+} as const;
+const why = (error: string | undefined) => (error ? ` (${error})` : "");
 
 export class McpService {
   readonly hub: PluginToolHub;
@@ -243,7 +252,6 @@ export class McpService {
   restartServer(id: string): McpView {
     const desc = this.require(id);
     this.stop(id);
-    this.runtime.delete(id);
     void this.ensure(desc);
     this.changed();
     return this.view();
@@ -273,14 +281,14 @@ export class McpService {
     };
     this.state.mounts = [...this.state.mounts, mount].slice(-MAX_MOUNTS);
     this.save();
-    this.changed();
+    this.viewChanged();
     return mount;
   }
 
   deleteMount(token: string): McpView {
     this.state.mounts = this.state.mounts.filter((m) => m.token !== token);
     this.save();
-    this.changed();
+    this.viewChanged();
     return this.view();
   }
 
@@ -294,7 +302,6 @@ export class McpService {
     for (const id of [...this.runtime.keys()]) {
       if (live.has(id)) continue;
       this.stop(id);
-      this.runtime.delete(id);
     }
     this.changed();
   }
@@ -319,17 +326,27 @@ export class McpService {
   /** 一个会话现在拿得到的工具；开着没连上的先连（最多等一会儿，连不上用上次存的清单） */
   async listFor(mount: Mount): Promise<Record<string, unknown>[]> {
     const waits = this.descs().map((d) => this.ensure(d));
+    let timer: NodeJS.Timeout | undefined;
     await Promise.race([
       Promise.allSettled(waits),
-      new Promise((r) => setTimeout(r, LIST_WAIT_MS)),
+      new Promise((r) => {
+        timer = setTimeout(r, LIST_WAIT_MS);
+      }),
     ]);
+    clearTimeout(timer);
     return this.visible(mount).map((e) => ({
       name: e.exposed,
       title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
       description: e.tool.description,
       inputSchema: e.tool.inputSchema,
-      ...(e.effect === "read" ? { annotations: { readOnlyHint: true } } : {}),
+      // 不带的话协议按「有破坏性、会碰外面」算，agent 自己那层会按最坏情况拦
+      annotations: HINTS[e.effect],
     }));
+  }
+
+  /** 一个会话现在看得到几个工具：只数，不为了数去连下游（对话的环境卡片用） */
+  countFor(mount: Mount): number {
+    return this.visible(mount).length;
   }
 
   /** 调一个工具：每次现查开关、会话类型、免问（adr-016 §5） */
@@ -361,8 +378,10 @@ export class McpService {
       await this.ensure(e.desc);
       const conn = this.runtime.get(e.desc.id)?.conn;
       if (!conn)
-        return errorResult(`MCP server ${e.desc.name} is not running.`);
-      return await conn.callTool(e.tool.name, args);
+        return errorResult(
+          `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
+        );
+      return capResult(await conn.callTool(e.tool.name, args));
     } catch (err) {
       return errorResult(
         `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
@@ -496,7 +515,7 @@ export class McpService {
     }
     rt.status = "starting";
     delete rt.error;
-    this.changed();
+    this.viewChanged();
     const make = this.d.connect ?? ((t, onExit) => new Downstream(t, onExit));
     const conn = make(filled, (reason) => {
       if (rt.conn !== conn) return;
@@ -537,6 +556,7 @@ export class McpService {
     rt.status = "idle";
     delete rt.error;
     conn?.close();
+    this.runtime.delete(id);
   }
 
   private save(): void {
@@ -544,8 +564,14 @@ export class McpService {
     this.d.secretsFile.write(this.secrets);
   }
 
-  private changed(): void {
+  /** 只是管理器里看到的变了（挂载数、正在启动） */
+  private viewChanged(): void {
     this.d.events.publish("mcp.changed", this.view());
+  }
+
+  /** agent 拿得到的工具可能变了：管理器更新，开着的会话各推一条 list_changed */
+  private changed(): void {
+    this.viewChanged();
     for (const fn of this.toolListeners) fn();
   }
 }

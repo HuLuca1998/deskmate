@@ -157,7 +157,7 @@ export class PluginToolHub {
     });
   }
 
-  /** 插件交回结果；不是它发起的、已经答过的不收。几个页面都收到调用时，先到的算数 */
+  /** 插件交回结果；不是它发起的、已经答过的不收。调用只发给最后连上的那条后台流 */
   answer(plugin: string, raw: unknown): boolean {
     const r = record(raw);
     const callId = typeof r?.callId === "string" ? r.callId : "";
@@ -175,9 +175,9 @@ export function errorResult(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-/** 插件交回来的结果太大就截断：免得一次塞满 agent 的上下文 */
-function capResult(r: ToolResult): ToolResult {
+/** 工具的结果太大就换成一句错误：免得一次塞满 agent 的上下文（插件的、下游服务的都过这一道） */
+export function capResult(r: ToolResult): ToolResult {
   return JSON.stringify(r).length > 200_000
-    ? errorResult("The plugin returned a result larger than 200 KB.")
+    ? errorResult("The tool returned a result larger than 200 KB.")
     : r;
 }

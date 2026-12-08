@@ -12,6 +12,8 @@ export const PROTOCOL_VERSION = "2025-06-18";
 const CALL_TIMEOUT_MS = 120_000;
 const START_TIMEOUT_MS = 30_000;
 const STDERR_KEEP = 2000;
+/** 下游一行最长多少字（一条 JSON-RPC）；超了当它坏了 */
+const MAX_LINE = 4 * 1024 ** 2;
 
 export interface DownstreamTool {
   name: string;
@@ -162,6 +164,8 @@ export class Downstream {
     proc.stdout?.setEncoding("utf8");
     proc.stdout?.on("data", (chunk: string) => {
       this.buffer += chunk;
+      // 下游一直不换行：别让它把内存吃光
+      if (this.buffer.length > MAX_LINE) return this.gone("line too long");
       let nl = this.buffer.indexOf("\n");
       while (nl >= 0) {
         const line = this.buffer.slice(0, nl).trim();
@@ -174,6 +178,8 @@ export class Downstream {
     proc.stderr?.on("data", (chunk: string) => {
       this.stderr = (this.stderr + chunk).slice(-STDERR_KEEP);
     });
+    // 子进程刚死、exit 还没到时往 stdin 写会冒 EPIPE：接住，不然是主进程的未捕获异常
+    proc.stdin?.on("error", (err) => this.gone(err.message));
     proc.on("error", (err) => this.gone(err.message));
     proc.on("exit", (code, signal) =>
       this.gone(`exit ${code ?? signal ?? ""}`.trim()),
