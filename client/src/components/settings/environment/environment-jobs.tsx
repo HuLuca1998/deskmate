@@ -119,9 +119,17 @@ export function ConfirmJobsDialog() {
         </ol>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => envStore.close()} disabled={run.pending}>
-            {t("settings:env.cancel")}
+          <Button
+            variant="secondary"
+            size="icon"
+            title={t("settings:env.cancel")}
+            aria-label={t("settings:env.cancel")}
+            onClick={() => envStore.close()}
+            disabled={run.pending}
+          >
+            <X />
           </Button>
+          {/* 执行本机安装/更新命令属于带系统副作用的最终确认，保留动词文字（adr-018 §4） */}
           <Button onClick={() => void start()} disabled={!jobs || run.pending}>
             {run.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
             {t("settings:env.start")}

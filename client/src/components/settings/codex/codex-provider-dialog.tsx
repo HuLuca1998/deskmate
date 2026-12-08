@@ -1,4 +1,4 @@
-import { LoaderCircle, Server, Terminal } from "lucide-react";
+import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -237,12 +237,24 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={save.pending}>
-            {t("settings:codex.providers.dialog.cancel")}
+          <Button
+            variant="secondary"
+            size="icon"
+            title={t("settings:codex.providers.dialog.cancel")}
+            aria-label={t("settings:codex.providers.dialog.cancel")}
+            onClick={onClose}
+            disabled={save.pending}
+          >
+            <X />
           </Button>
-          <Button onClick={() => void submit()} disabled={!canSubmit}>
-            {save.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
-            {t("settings:codex.providers.dialog.save")}
+          <Button
+            size="icon"
+            title={t("settings:codex.providers.dialog.save")}
+            aria-label={t("settings:codex.providers.dialog.save")}
+            onClick={() => void submit()}
+            disabled={!canSubmit}
+          >
+            {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
           </Button>
         </DialogFooter>
       </DialogContent>
