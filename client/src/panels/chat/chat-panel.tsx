@@ -7,8 +7,8 @@ import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
-import { useShell } from "../../components/shell/shell-context.ts";
-import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useOpenTarget } from "../../components/shell/shell-context.ts";
+import { useAgents, useChat, useChatActions, useDuration, useProjects } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
@@ -154,17 +154,16 @@ function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded: Folded
 
 export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: () => void }) {
   const { t } = useT();
-  const sessions = useSessions();
   const projects = useProjects();
   const agents = useAgents();
-  const { meta, folded } = useChat(sessionId);
+  const { meta, listed, folded } = useChat(sessionId);
   const actions = useChatActions();
   const feed = useFeed(folded);
   const [env, setEnv] = useState(false);
 
   useEffect(() => {
-    if (sessions !== undefined && !meta) onGone?.();
-  }, [sessions, meta, onGone]);
+    if (listed && !meta) onGone?.();
+  }, [listed, meta, onGone]);
   useEffect(() => {
     if (!env) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setEnv(false);
@@ -191,9 +190,10 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   );
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
-  const shell = useShell();
-  const openTarget = useRef(shell.openTarget);
-  openTarget.current = shell.openTarget;
+  // 只拿「打开」这一个动作（它是稳定的）：不订整个外壳上下文，App 重画时对话面板不陪着重画
+  const open = useOpenTarget();
+  const openTarget = useRef(open);
+  openTarget.current = open;
   const projectId = meta?.projectId;
   const root = projects?.find((p) => p.id === projectId)?.path;
   const files = useMemo<ChatFiles | null>(
@@ -234,7 +234,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   if (!meta)
     return (
       <div className="grid h-full place-items-center bg-background text-[12.5px] text-muted-foreground">
-        {sessions === undefined ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : t("chat:gone")}
+        {!listed ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : t("chat:gone")}
       </div>
     );
 

@@ -37,6 +37,13 @@ export interface ShellContext {
 
 export const Shell = createContext<ShellContext | null>(null);
 
+/**
+ * 「打开」单独一个上下文：它的值是稳定的函数。只要这一个动作的（对话面板）订这里，
+ * 外壳上下文每次 App 重画都是新对象，订它的都会跟着重画。
+ */
+export const OpenTarget = createContext<ShellContext["openTarget"]>(() => undefined);
+export const useOpenTarget = () => useContext(OpenTarget);
+
 export function useShell(): ShellContext {
   const shell = useContext(Shell);
   if (!shell) throw new Error("useShell() called outside <Shell.Provider>");

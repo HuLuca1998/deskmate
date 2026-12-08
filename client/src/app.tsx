@@ -21,7 +21,7 @@ import { SettingsDialog } from "./components/settings/settings-dialog.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
-import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
+import { OpenTarget, Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
 import { useAction } from "./hooks/use-action.ts";
@@ -66,6 +66,15 @@ interface AppProps {
  * 客户端窗口的页面。颜色全部来自主题：themeVars 推出来的变量写在 <html> 上（shadcn 那一套名字），
  * 组件里只用对应的 Tailwind 类（docs/rules/07-color.md）。
  */
+/**
+ * 对话清单同步进动态面板表（标题实时跟进，删掉的对话面板自动收掉）。单独一个不画东西的组件：
+ * 清单在对话进行中推得很密（状态、用量），放在 App 里会让整个外壳每次都跟着重画。
+ */
+function ChatPanelSync(): null {
+  useChatPanelSync();
+  return null;
+}
+
 export function App({ initial, savedDock }: AppProps) {
   const queryClient = useQueryClient();
   const { settings, patch } = useSettings(initial);
@@ -74,8 +83,6 @@ export function App({ initial, savedDock }: AppProps) {
   const pins = usePins();
   // 开着的插件的菜单项进菜单；插件没了，它的面板收掉、固定在桌面的小窗口放回来
   usePluginPanelSync(pins);
-  // 对话清单同步进动态面板表：标题实时跟进，删掉的对话面板自动收掉
-  useChatPanelSync();
   const rootRef = useRef<HTMLDivElement>(null);
   const controls = useRef<DockControls | undefined>(undefined);
   /** 设置对话框停在哪个分类；undefined 是没开 */
@@ -199,8 +206,11 @@ export function App({ initial, savedDock }: AppProps) {
       className="relative h-full text-foreground [background:var(--app-bg)]"
     >
       <Shell.Provider value={shell}>
+        <ChatPanelSync />
         <TopBarBackground />
-        <DockShell settings={settings} savedDock={savedDock} patch={patch} onFresh={playEnter} controls={controls} />
+        <OpenTarget.Provider value={openTarget}>
+          <DockShell settings={settings} savedDock={savedDock} patch={patch} onFresh={playEnter} controls={controls} />
+        </OpenTarget.Provider>
         <TopBarButtons />
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <WorkspaceGrantDialog />
