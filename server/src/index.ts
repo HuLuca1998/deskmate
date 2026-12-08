@@ -1,18 +1,10 @@
 import os from "node:os";
 import path from "node:path";
-import {
-  app,
-  type BrowserWindow,
-  ipcMain,
-  nativeTheme,
-  screen,
-  shell,
-} from "electron";
+import { app, type BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
 import { createAgentStack } from "./agent-stack.ts";
 import type { Chat } from "./chat/electron.ts";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
-import { islandLayout } from "./contract/island.ts";
 import { EventHub } from "./http/events-hub.ts";
 import { mountAll } from "./http/mount.ts";
 import { removeRuntime, writeRuntime } from "./http/runtime-file.ts";
@@ -23,21 +15,17 @@ import { AppService } from "./modules/app/service.ts";
 import { DiagService } from "./modules/diag/service.ts";
 import type { DiscordService } from "./modules/discord/service.ts";
 import { DockService } from "./modules/dock/service.ts";
-import { DragService } from "./modules/drag/service.ts";
 import type { EnvironmentService } from "./modules/environment/service.ts";
-import { IslandService } from "./modules/island/service.ts";
 import type { MediaService } from "./modules/media/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
 import { macPermissions } from "./modules/permissions/system.ts";
 import { PetService } from "./modules/pet/service.ts";
-import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { DesktopCards } from "./modules/plugins/desktop.ts";
 import { settleWithin } from "./modules/plugins/restart.ts";
 import { PluginService } from "./modules/plugins/service.ts";
 import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
-import { ClientMotion, clientControls } from "./modules/stage/service.ts";
 import { StorageService } from "./modules/storage/service.ts";
 import { SystemMonitorService } from "./modules/system-monitor/service.ts";
 import { UiService } from "./modules/ui/service.ts";
@@ -57,21 +45,13 @@ import { installLogFile } from "./store/log-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
 import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
 import { MacSystemCollector } from "./system-monitor/collector.ts";
-import {
-  applyColorMode,
-  createClientWindow,
-  windowBackground,
-} from "./windows/client-window.ts";
+import { applyColorMode, createClientWindow } from "./windows/client-window.ts";
+import { createDeskWindows } from "./windows/desk-windows.ts";
 import { desktopCardWindows } from "./windows/desktop-card-window.ts";
-import { createIslandWindow, primaryScreen } from "./windows/island-window.ts";
-import { libraryWindow } from "./windows/library-window.ts";
-import { createOverlayWindow } from "./windows/overlay-window.ts";
-import { pinWindows } from "./windows/pin-window.ts";
-import { clientOps, createStageWindow } from "./windows/stage-window.ts";
 import { createSystemShell } from "./windows/system-shell.ts";
 
 /**
- * 主进程入口：客户端窗口、灵动岛、固定到桌面的小窗口、菜单栏图标；菜单栏的面板、内核与插件都还没有。
+ * 主进程入口：把各个服务和窗口装起来——设置、插件、MCP 网关、对话、工作区、本机接口服务，客户端窗口和它之外的几扇窗。
  * 关掉客户端窗口是收回灵动岛（app 还开着），退出走 ⌘Q。
  * 界面和命令行都经本机 HTTP 服务和推送流跟这里说话（docs/rules/15-api.md、adr-008）；
  * Electron 跨进程消息只剩一条：把服务的地址和令牌交给 preload。
@@ -104,13 +84,7 @@ if (mode.userDataDir) {
 }
 
 let client: BrowserWindow | undefined;
-let islandWin: BrowserWindow | undefined;
-let stageWin: BrowserWindow | undefined;
-let motion: ClientMotion | undefined;
-let library: ReturnType<typeof libraryWindow> | undefined;
-let dragWin: BrowserWindow | undefined;
-let drag: DragService | undefined;
-let pinned: ReturnType<typeof pinWindows> | undefined;
+let desk: ReturnType<typeof createDeskWindows> | undefined;
 let updater: Updater | undefined;
 let plugins: PluginService | undefined;
 let media: MediaService | undefined;
@@ -168,13 +142,7 @@ async function shutdown(): Promise<void> {
   stopSystemShell?.();
   stopServer?.();
   removeRuntime(runtimeFile);
-  for (const win of pinned?.all() ?? []) win.destroy();
-  motion?.stop();
-  if (islandWin && !islandWin.isDestroyed()) islandWin.destroy();
-  if (stageWin && !stageWin.isDestroyed()) stageWin.destroy();
-  library?.get()?.destroy();
-  drag?.stop();
-  if (dragWin && !dragWin.isDestroyed()) dragWin.destroy();
+  desk?.destroy();
   if (client && !client.isDestroyed()) client.destroy();
   // stdout 接到管道上时是攒着写的，直接退出会丢掉最后几行（自查的 FRAMES 实测丢过）：写完再退
   process.stdout.write("", () => app.exit(0));
@@ -188,7 +156,7 @@ let syncIsland = (): void => {};
 let syncGeneral = (): void => {};
 
 /** 打开客户端：藏着就从岛上长出来（ClientMotion） */
-const showClient = (): void => motion?.open();
+const showClient = (): void => desk?.motion?.open();
 
 async function start(): Promise<void> {
   const events = new EventHub();
@@ -235,96 +203,27 @@ async function start(): Promise<void> {
     quit: () => void shutdown(),
   });
   const placements = new PlacementService(placementsFile, events);
-  // 进编辑开组件库窗口、退出编辑关掉；直接关掉组件库窗口也算编辑完了（product.md 第 48 条）
-  library = libraryWindow({
-    background: () => windowBackground(settings.get()),
-    beside: () => client,
-    onClosed: () => {
-      if (!quitting) ui.setEditing(false);
-    },
-    quitting: () => quitting,
-  });
-  // 空闲时先把组件库窗口建好藏着：第一次进编辑时不用现建（现建那一帧卡到 146ms）
-  setTimeout(() => library?.prepare(), 2_000);
-  ui.onEditing = (editing) => {
-    island.setEditing(editing);
-    if (editing) library?.open();
-    else library?.close();
-  };
-  pinned = pinWindows(() => windowBackground(settings.get()));
-  const pins = new PinService(events, pinned);
-  const islandSetup = createIslandWindow(
-    islandLayout(primaryScreen(), settings.get().island).window,
-    mode.allowIsland && settings.get().island.enabled,
-  );
-  islandWin = islandSetup.win;
-  islandWin.on("closed", () => {
-    islandWin = undefined;
-  });
-  const stageSetup = createStageWindow();
-  stageWin = stageSetup.win;
-  const island = new IslandService(events, {
-    screen: primaryScreen,
-    settings: () => settings.get().island,
-    visible: () => mode.allowIsland && settings.get().island.enabled,
-    window: islandSetup.control,
-    ...clientControls(() => motion),
-  });
-  islandVisible = () => island.isVisible();
-  // 客户端的开和关：岛长成客户端、客户端缩回岛（舞台上画，contract/stage.ts）
-  motion = new ClientMotion(
+  // 客户端之外的几扇窗：组件库、固定小窗、灵动岛、舞台、拖影（windows/desk-windows.ts）
+  desk = createDeskWindows({
+    settings,
     events,
-    {
-      client: clientOps(() => client),
-      stage: stageSetup.ops,
-      island: () => {
-        const win =
-          islandWin && !islandWin.isDestroyed()
-            ? islandWin.getBounds()
-            : { x: 0, y: 0 };
-        const { rest } = island.getLayout();
-        return { ...rest, x: win.x + rest.x, y: win.y + rest.y };
-      },
-      islandVisible: () => island.isVisible(),
-      onVisibilityChange: (open) => {
-        clientOpen = open;
-        sysShell.syncDock();
-      },
-      log: (line) => console.log(line),
+    ui,
+    allowIsland: mode.allowIsland,
+    startHidden,
+    client: () => client,
+    quitting: () => quitting,
+    onClientVisibility: (open) => {
+      clientOpen = open;
+      sysShell.syncDock();
     },
-    startHidden ? "closed" : "open",
-  );
-  // 屏幕变了（接显示器、改分辨率、菜单栏自动隐藏）：岛重新摆
-  screen.on("display-metrics-changed", () => island.sync());
-  screen.on("display-added", () => island.sync());
-  screen.on("display-removed", () => island.sync());
+  });
+  const { island, pins, drag, motion } = desk;
+  islandVisible = () => island.isVisible();
   syncIsland = () => {
     island.sync();
     sysShell.syncDock();
   };
-  syncBackgrounds = () => {
-    const color = windowBackground(settings.get());
-    for (const win of [client, library?.get(), ...(pinned?.all() ?? [])]) {
-      if (win && !win.isDestroyed()) win.setBackgroundColor(color);
-    }
-  };
-  // 从组件库拖组件：影子画在整屏、永远穿透的影子层上（排在岛上面一级，拖到岛上时影子盖在岛上）
-  const dragLayer = createOverlayWindow("drag", 4);
-  dragWin = dragLayer.win;
-  drag = new DragService(events, {
-    layer: dragLayer.ops,
-    islandPanel: () => {
-      if (!island.isVisible() || !islandWin || islandWin.isDestroyed())
-        return undefined;
-      const win = islandWin.getBounds();
-      const { panel } = island.getLayout();
-      return { ...panel, x: win.x + panel.x, y: win.y + panel.y };
-    },
-    clientBounds: () =>
-      client && !client.isDestroyed() && client.isVisible()
-        ? client.getBounds()
-        : undefined,
-  });
+  syncBackgrounds = desk.syncBackgrounds;
   // 外来插件（adr-009、adr-014）：自查不起插件；三层存储各自隔离在 plugins/state 与 cache/plugins
   pluginState = new PluginState(
     {
@@ -451,7 +350,7 @@ async function start(): Promise<void> {
     chat,
   });
 
-  // 本机 HTTP 服务：只听 127.0.0.1、随机端口、每次启动一个新令牌
+  // 本机 HTTP 服务：只听 127.0.0.1、端口在固定的一段里挑、每次启动一个新令牌
   const token = newToken();
   const server = createApiServer({
     token,
@@ -497,7 +396,7 @@ async function start(): Promise<void> {
   client.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
-    void motion?.close();
+    void desk?.motion?.close();
   });
   client.on("closed", () => {
     client = undefined;
@@ -527,8 +426,8 @@ async function start(): Promise<void> {
         settings,
         ui,
         pins,
-        pinned,
-        islandWin,
+        pinned: desk.pinned,
+        islandWin: desk.islandWin(),
         motion,
         placements,
         islandLayout: () => island.getLayout(),
