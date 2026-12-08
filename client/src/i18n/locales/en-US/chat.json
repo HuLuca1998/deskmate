@@ -33,7 +33,12 @@
     "newFile": "new",
     "copy": "Copy",
     "untitled": "Tool call",
-    "noDetail": "Nothing more to show"
+    "noDetail": "Nothing more to show",
+    "expand": "Expand details",
+    "collapse": "Collapse details"
+  },
+  "file": {
+    "openInSide": "Open {{path}} on the right"
   },
   "copied": "Copied",
   "copyCode": "Copy code",

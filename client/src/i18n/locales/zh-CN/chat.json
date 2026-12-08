@@ -33,7 +33,12 @@
     "newFile": "新建",
     "copy": "复制",
     "untitled": "工具调用",
-    "noDetail": "没有更多内容"
+    "noDetail": "没有更多内容",
+    "expand": "展开详情",
+    "collapse": "收起详情"
+  },
+  "file": {
+    "openInSide": "在右侧打开 {{path}}"
   },
   "copied": "已复制",
   "copyCode": "复制代码",

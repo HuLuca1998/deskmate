@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
-import { codeTarget, followTarget, turnFiles } from "./open-file.ts";
+import { codeTarget, followTarget, splitRefLabel, turnFiles } from "./open-file.ts";
 
 const ROOT = "/Users/me/app";
+
+test("拆分行号尾巴：支持 :行、:行:列、#L、括号，不合法行号或纯文件名不拆", () => {
+  assert.deepEqual(splitRefLabel("server/src/a.ts:228"), { main: "server/src/a.ts", suffix: ":228" });
+  assert.deepEqual(splitRefLabel("server/src/a.ts:228:4"), { main: "server/src/a.ts", suffix: ":228:4" });
+  assert.deepEqual(splitRefLabel("package.json#L3-L10"), { main: "package.json", suffix: "#L3-L10" });
+  assert.deepEqual(splitRefLabel("tools.tsx(42)"), { main: "tools.tsx", suffix: "(42)" });
+  assert.deepEqual(splitRefLabel("README.md"), { main: "README.md" });
+  assert.deepEqual(splitRefLabel("a.ts:0"), { main: "a.ts:0" });
+  assert.deepEqual(splitRefLabel(":12"), { main: ":12" });
+});
 
 test("行内代码像文件才点得开：带目录要有扩展名，不带目录要是常见扩展名，行号照认", () => {
   const path = (text: string) => {

@@ -1,10 +1,19 @@
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
-import { fileTarget, type OpenTarget } from "../../../../server/src/contract/open.ts";
+import { fileTarget, type OpenTarget, splitLine } from "../../../../server/src/contract/open.ts";
 
 /**
  * 对话里哪些文字点得开、agent 正碰哪个文件（docs/adr-022-打开中介与对话联动.md §5、§6）。纯函数。
  * 对话不认识谁来显示：只把「项目 + 项目内路径 + 行号」交给外壳的打开中介。
  */
+
+/**
+ * 拆分展示文字里的行号尾巴（`a.ts:228`、`a.ts#L12-L20`、`a.ts(12)`），界面把行号弱化显示。
+ * 复用 contract 的 splitLine，和打开目标的行号认法完全一致。
+ */
+export function splitRefLabel(text: string): { main: string; suffix?: string } {
+  const { path, line } = splitLine(text);
+  return line === undefined ? { main: text } : { main: path, suffix: text.slice(path.length) };
+}
 
 /** 不带目录时也认作文件名的常见扩展名：`ctx.open`、`e.g` 这种不该变成链接 */
 const KNOWN_EXT =
