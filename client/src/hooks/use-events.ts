@@ -189,14 +189,20 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         case "sessions.event": {
           const push = readSessionEventsPush(event.payload);
-          if (!push) break;
+          if (!push) {
+            // 这一批里有界面不认的：丢掉它之后条数就对不上了，直接整份重取那个对话
+            if (typeof payload?.sessionId === "string")
+              void queryClient.invalidateQueries({ queryKey: qk.session(payload.sessionId) }, { cancelRefetch: false });
+            break;
+          }
           const key = qk.session(push.sessionId);
           const prev = queryClient.getQueryData<Folded>(key);
           if (!prev) break;
           const next = applyPush(prev, push.from, push.events);
           // 中间缺了几条（断线、坏数据）：整个重取
           if (next) queryClient.setQueryData(key, next);
-          else void queryClient.invalidateQueries({ queryKey: key });
+          // 流式时一秒十批：正在取的那一次别取消重来，不然流不停就永远取不完
+          else void queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
           break;
         }
         case "environment.changed": {

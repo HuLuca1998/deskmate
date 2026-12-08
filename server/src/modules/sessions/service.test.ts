@@ -170,10 +170,12 @@ test("进程没了：没答的卡片失效；下一句 resume 接上并重设主
   );
   const ask = items(sessions, meta.id).find((i) => i.kind === "ask");
   assert.equal(ask?.kind === "ask" && ask.state, "expired");
-  assert.ok(
-    items(sessions, meta.id).some(
-      (i) => i.kind === "error" && i.errorKey === "err.chat.agentExited",
-    ),
+  // 进程退出只记一条：不再跟一条「agent 出错」
+  assert.deepEqual(
+    items(sessions, meta.id)
+      .filter((i) => i.kind === "error")
+      .map((i) => i.kind === "error" && i.errorKey),
+    ["err.chat.agentExited"],
   );
   // 下一句：新进程 resume 旧会话，mode 回到默认后重设成 auto
   sessions.send(meta.id, "hello");
@@ -402,4 +404,28 @@ test("openTurn：从后往前，先碰到 turnStart 才算没收尾", () => {
     ]),
     false,
   );
+});
+
+test("进程还在起的时候点停止：这句话不再发给 agent，这一轮以 cancelled 结束", async () => {
+  const { projects, sessions, agents } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  agents.killAll();
+  await until(() => sessions.list()[0]?.status !== "ready");
+  // 进程没了：发话会重新起一个；起好之前就停
+  sessions.send(meta.id, "hello");
+  await sessions.cancel(meta.id);
+  await until(() =>
+    sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
+  );
+  const events = sessions.get(meta.id).events;
+  assert.equal(
+    events.findLast(
+      (e): e is Extract<ChatEvent, { type: "turnEnd" }> => e.type === "turnEnd",
+    )?.stop,
+    "cancelled",
+  );
+  assert.ok(!events.some((e) => e.type === "text"), "agent 不该答这一句");
+  sessions.shutdown();
 });
