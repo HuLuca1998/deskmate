@@ -56,6 +56,8 @@ test("跟随：取最后一条读、改、挪的调用；搜索、跑命令不�
   });
   assert.equal(followTarget([tools(tool("t5", "read", ["/tmp/x"]))], "p", ROOT), undefined);
   assert.equal(followTarget([], "p", ROOT), undefined);
+  // 主人又说了一句、这一轮还没碰文件：不跳回上一轮的
+  assert.equal(followTarget([...items, { key: "u2", kind: "user", text: "next", t: 1 }], "p", ROOT), undefined);
 });
 
 test("本轮涉及的文件：只算最后一条主人的话之后的，不重复，读过后来又改的算改过，搜索和命令不算", () => {

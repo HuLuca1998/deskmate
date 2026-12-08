@@ -27,7 +27,8 @@ export function codeTarget(text: string, project: string, root: string | undefin
 const FOLLOWED = new Set(["read", "edit", "move"]);
 
 /**
- * agent 最近碰的那个文件：从后往前找第一条读、改、挪的工具调用，取它的第一个项目内路径。
+ * agent 这一轮最近碰的那个文件：从后往前、到主人上一句话为止，找第一条读、改、挪的工具调用，
+ * 取它的第一个项目内路径。不越过主人的话：不然每次发话都被拉回上一轮的文件。
  * key 是那条调用的 id：同一条调用只跟一次。
  */
 export function followTarget(
@@ -37,6 +38,7 @@ export function followTarget(
 ): { key: string; target: OpenTarget } | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
+    if (item?.kind === "user") return undefined;
     if (item?.kind !== "tools") continue;
     for (let j = item.tools.length - 1; j >= 0; j--) {
       const tool = item.tools[j];

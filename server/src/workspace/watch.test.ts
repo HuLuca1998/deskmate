@@ -67,7 +67,7 @@ test("监听：懒启动、独立订阅、最后退订立刻关闭", async (t) =
   assert.equal(f.opened.length, 2);
   off3();
 });
-test("监听：普通文件合批去重、父目录、默认忽略仅匹配首段", async (t) => {
+test("监听：普通文件合批去重、父目录、默认忽略的目录在哪一层都丢", async (t) => {
   const f = fakeWatch(t);
   f.subscribe();
   const s = f.opened[0]?.stream;
@@ -79,7 +79,9 @@ test("监听：普通文件合批去重、父目录、默认忽略仅匹配首�
     "node_modules/x",
     "dist/x",
     ".cache/x",
-    "a/node_modules/keep",
+    "a/node_modules/drop",
+    "packages/x/build/out.js",
+    "a/node_modules_not/keep",
   ])
     s.change(name);
   assert.equal(f.notices.length, 0);
@@ -88,9 +90,13 @@ test("监听：普通文件合批去重、父目录、默认忽略仅匹配首�
   assert.deepEqual(f.notices[0]?.invalidatedFiles, [
     "a/file",
     "rootfile",
-    "a/node_modules/keep",
+    "a/node_modules_not/keep",
   ]);
-  assert.deepEqual(f.notices[0]?.invalidatedDirs, ["a", "", "a/node_modules"]);
+  assert.deepEqual(f.notices[0]?.invalidatedDirs, [
+    "a",
+    "",
+    "a/node_modules_not",
+  ]);
   assert.deepEqual(f.notices[0]?.git, { worktree: true, shared: false });
   assert.equal(f.notices[0]?.dirsOnly, false);
 });
@@ -315,4 +321,34 @@ test("监听真通路：主仓库建分支传到链接工作树，共用流捕�
     (n) => n.git.worktree,
   );
   assert.deepEqual(n.invalidatedFiles, []);
+});
+
+test("监听：名字像 objects、logs、.new 的分支照样算分支变了；真的 objects、logs、锁文件才丢", async (t) => {
+  const f = fakeWatch(t);
+  f.subscribe();
+  const s = f.opened[0]?.stream;
+  assert.ok(s);
+  for (const name of [
+    ".git/objects/ab/cdef",
+    ".git/logs/HEAD",
+    ".git/index.lock",
+    ".git/refs/heads/main.lock",
+    ".git/worktrees/w1/logs/HEAD",
+  ])
+    s.change(name);
+  await batch();
+  assert.equal(f.notices.length, 0);
+  for (const name of [
+    ".git/refs/heads/fix/objects",
+    ".git/refs/heads/logs",
+    ".git/refs/heads/x.new/y",
+  ]) {
+    s.change(name);
+    await batch();
+    assert.deepEqual(
+      f.notices.pop()?.git,
+      { worktree: false, shared: true },
+      name,
+    );
+  }
 });
