@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { EVENT_TYPES } from "../../../server/src/contract/api/events.ts";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import { readManifest } from "../../../server/src/contract/plugins/manifest.ts";
 import {
   classifyPluginError,
   createEventReplayGuard,
+  ONE_SHOT,
   pluginFailedTarget,
   readPluginFailed,
   retrySecondsLeft,
@@ -90,4 +92,14 @@ test("重连补发守卫：首次连接实时事件放行；重连后 ping 之�
   guard.onConnect(true);
   assert.equal(guard.onEvent({ type: "reset", seq: 0 }), false);
   assert.equal(guard.onEvent({ type: "plugins.failed", seq: 50 }), true);
+});
+
+test("一次性指令的名单：都是认识的事件，都不是状态类（.changed）", () => {
+  assert.ok(ONE_SHOT.size >= 8);
+  for (const type of ONE_SHOT) {
+    assert.ok((EVENT_TYPES as readonly string[]).includes(type), type);
+    assert.ok(!type.endsWith("hanged"), type);
+  }
+  for (const type of ["ui.openTarget", "ui.closePanel", "ui.resetDock", "plugins.failed"] as const)
+    assert.ok(ONE_SHOT.has(type), type);
 });

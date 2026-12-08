@@ -37,7 +37,7 @@ export function PluginPanelBody({ id }: { id: string }) {
       <PluginFrame
         plugin={meta.plugin.id}
         src={meta.plugin.src}
-        openKey={meta.plugin.src}
+        openKey={id}
         title={t(panelTitleKey(id))}
         className="size-full"
       />

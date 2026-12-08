@@ -31,7 +31,12 @@ import {
   type WorkspaceGrantsState,
 } from "../lib/workspace-grants.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
-import { createEventReplayGuard, type PluginFailedPayload, readPluginFailed } from "../plugins/plugin-error.ts";
+import {
+  createEventReplayGuard,
+  ONE_SHOT,
+  type PluginFailedPayload,
+  readPluginFailed,
+} from "../plugins/plugin-error.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
 import { useMediaFeed } from "./use-media.ts";
 
@@ -86,6 +91,8 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
       const isLiveEvent = replay.onEvent(event);
       if (event.seq > 0) lastSeq = event.seq;
       const payload = event.payload as Record<string, unknown> | null;
+      // 叫界面做一件事的指令只在当时有效：断线重连补发回来的（几分钟前的「关面板」「打开文件」）不再执行
+      if (!isLiveEvent && ONE_SHOT.has(event.type)) return;
       switch (event.type) {
         case "settings.changed":
           queryClient.setQueryData(qk.settings, readSettings(event.payload));
@@ -155,7 +162,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         case "plugins.failed": {
           // 重连补发（?since=）的旧事件不补弹提示，只响应实时新事件
-          if (!isLiveEvent) break;
           const failed = readPluginFailed(event.payload);
           if (failed) ui.current.pluginFailed?.(failed);
           break;

@@ -1,4 +1,4 @@
-import type { ServerEvent } from "../../../server/src/contract/api/events.ts";
+import type { EventType, ServerEvent } from "../../../server/src/contract/api/events.ts";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import { PLUGIN_ID } from "../../../server/src/contract/plugins/manifest.ts";
 import { pluginPanelId } from "./plugin-panels.ts";
@@ -67,6 +67,21 @@ export interface EventReplayGuard {
  * 会先同步补发断线期间漏掉的事件（或发 reset），紧接着发一条 ping，之后才是实时推送。
  * 因此重连后在第一条 ping / reset 到达之前收到的都是旧事件，不补弹一次性提示（如 plugins.failed）。
  */
+/**
+ * 一次性的事件：叫界面当时做一件事（开关设置、关面板、打开文件、弹提示）。断线重连补发回来的不再执行——
+ * 那是几分钟前的指令。状态类的事件（xxx.changed）不在这里，补发回来照常写进缓存。
+ */
+export const ONE_SHOT: ReadonlySet<EventType> = new Set([
+  "ui.openSettings",
+  "ui.closeSettings",
+  "ui.closePanel",
+  "ui.resetDock",
+  "ui.openPluginPanel",
+  "ui.openTarget",
+  "permissions.needed",
+  "plugins.failed",
+]);
+
 export function createEventReplayGuard(): EventReplayGuard {
   let replaying = false;
   let maxSeq = 0;

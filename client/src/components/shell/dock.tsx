@@ -9,6 +9,7 @@ import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
 import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
+import { dropOpen } from "../../plugins/open-bus.ts";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
 import { ErrorBoundary } from "../errors/error-boundary.tsx";
@@ -131,6 +132,13 @@ export function DockShell(props: DockShellProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   /** 最近一次激活过的内容面板：焦点落到菜单组时 ⌘W 用它回退 */
   const lastContentPanelRef = useRef<string | undefined>(undefined);
+  /** 菜单换档期间到的「打开」请求：留最后一个，换完档补上 */
+  const heldOpen = useRef<{ request: OpenRequest; plugins: readonly PluginInfo[] } | undefined>(undefined);
+  const flushOpen = useCallback(() => {
+    const held = heldOpen.current;
+    heldOpen.current = undefined;
+    if (held && apiRef.current) routeOpen(apiRef.current, held.request, held.plugins);
+  }, []);
   /** 菜单现在停在哪一档、是不是正在换档 */
   const menuAt = useRef<{
     mode: Settings["menu"]["mode"] | undefined;
@@ -144,17 +152,21 @@ export function DockShell(props: DockShellProps) {
   const fresh = useRef(props.onFresh);
   fresh.current = props.onFresh;
 
-  const settle = useCallback((api: DockviewApi) => {
-    const menu = latest.current.menu;
-    menuAt.current = { mode: undefined, busy: true };
-    switchMenu(api, undefined, menu.mode, menu.width, () => {
-      menuAt.current = { mode: menu.mode, busy: false };
-    });
-    lockMenu(api);
-    requestAnimationFrame(() => {
-      if (hostRef.current) markGroups(hostRef.current);
-    });
-  }, []);
+  const settle = useCallback(
+    (api: DockviewApi) => {
+      const menu = latest.current.menu;
+      menuAt.current = { mode: undefined, busy: true };
+      switchMenu(api, undefined, menu.mode, menu.width, () => {
+        menuAt.current = { mode: menu.mode, busy: false };
+        flushOpen();
+      });
+      lockMenu(api);
+      requestAnimationFrame(() => {
+        if (hostRef.current) markGroups(hostRef.current);
+      });
+    },
+    [flushOpen],
+  );
 
   const onReady = useCallback(
     (event: DockviewReadyEvent) => {
@@ -197,6 +209,8 @@ export function DockShell(props: DockShellProps) {
       subscribePluginPanels(() => pruneGonePlugins(api));
       subscribeChatPanels(() => pruneGoneChats(api));
 
+      // 面板关了：留着没送进它页面的「打开」目标不要了，免得下次开出来跳到很久以前点的文件
+      api.onDidRemovePanel((panel) => dropOpen(panel.id));
       api.onDidActivePanelChange((changed) => {
         const id = changed?.panel?.id;
         if (id && id !== MENU_PANEL) lastContentPanelRef.current = id;
@@ -262,12 +276,13 @@ export function DockShell(props: DockShellProps) {
       latest.current.menu.width,
       () => {
         menuAt.current = { mode: want, busy: false };
+        flushOpen();
         mark();
         followRef.current();
       },
       (width) => shiftLeads(neighbours, width),
     );
-  }, []);
+  }, [flushOpen]);
   const followRef = useRef(follow);
   followRef.current = follow;
   useEffect(() => {
@@ -311,7 +326,13 @@ export function DockShell(props: DockShellProps) {
       },
       openTarget: (request, plugins) => {
         const api = apiRef.current;
-        if (!api || menuAt.current.busy) return undefined;
+        // 插件面板表还没到：不是「没有插件能处理」，先不答
+        if (!api || !getPluginPanels().loaded) return undefined;
+        if (menuAt.current.busy) {
+          // 菜单正在换档：版面每帧在变，这时加面板会打断动画。留最后一个，换完档补上；跟随的不留
+          if (request.source !== "follow") heldOpen.current = { request, plugins };
+          return undefined;
+        }
         return routeOpen(api, request, plugins);
       },
       closeActive: () => {

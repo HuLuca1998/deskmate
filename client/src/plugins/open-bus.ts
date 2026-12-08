@@ -2,8 +2,8 @@ import type { OpenSource, OpenTarget } from "../../../server/src/contract/open.t
 
 /**
  * 「打开」的目标怎么从外壳走到插件页面（docs/adr-022-打开中介与对话联动.md §3）：
- * 外壳按页面地址把目标放进来，那个页面的 iframe（plugin-frame.tsx）听着，报过 ready 就 postMessage 进去。
- * 面板刚开、iframe 还没挂上时目标先留着（每个页面只留最后一个），挂上就取走。
+ * 外壳按面板 id 把目标放进来，那个面板的 iframe（plugin-frame.tsx）听着，报过 ready 就 postMessage 进去。
+ * 面板刚开、iframe 还没挂上时目标先留着（每个面板只留最后一个），挂上就取走；面板关了就丢掉。
  * follow（agent 顺带碰到的文件）不留：页面没开着就当没发生，不为它攒东西。
  */
 export interface OpenDelivery {

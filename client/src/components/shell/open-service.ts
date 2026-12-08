@@ -37,10 +37,9 @@ export function routeOpen(api: DockviewApi, request: OpenRequest, plugins: reado
     request.target,
   );
   const id = opener ? pluginPanelId(opener.plugin, opener.menu) : undefined;
-  const page = id ? panelMeta(id)?.plugin?.src : undefined;
-  if (!id || !page) return "noHandler";
+  if (!id || !panelMeta(id)?.plugin) return "noHandler";
   const delivery = { target: request.target, source: request.source };
-  if (request.source === "follow") return sendOpen(page, delivery) ? "followed" : "skipped";
+  if (request.source === "follow") return sendOpen(id, delivery) ? "followed" : "skipped";
 
   const reference = referencePanel(api, request.session);
   const place = placeOpen(
@@ -57,7 +56,12 @@ export function routeOpen(api: DockviewApi, request: OpenRequest, plugins: reado
     case "move": {
       const panel = api.getPanel(id);
       const to = api.getPanel(place.into ?? place.reference);
-      if (panel && to) panel.api.moveTo({ group: to.group, position: place.into ? "center" : "right" });
+      // 挪到对话右边另起一组也要守住两边的保底宽度：分不出来就留在原地、只切过去
+      const width = place.into ? undefined : sideWidth(to?.api.width ?? 0);
+      if (panel && to && (place.into || width !== undefined)) {
+        panel.api.moveTo({ group: to.group, position: place.into ? "center" : "right" });
+        if (width !== undefined) panel.group.api.setSize({ width });
+      }
       panel?.api.setActive();
       break;
     }
@@ -84,6 +88,6 @@ export function routeOpen(api: DockviewApi, request: OpenRequest, plugins: reado
     case "default":
       openPanel(api, id);
   }
-  sendOpen(page, delivery);
+  sendOpen(id, delivery);
   return "opened";
 }

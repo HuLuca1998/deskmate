@@ -141,7 +141,8 @@ export function App({ initial, savedDock }: AppProps) {
     (request: OpenRequest) => {
       const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
       const result = controls.current?.openTarget(request, plugins);
-      if (result === "opened") setSettingsTab(undefined);
+      // 主人自己点的才收起设置；agent 开的不打断主人正在设置里做的事
+      if (result === "opened" && request.source === "user") setSettingsTab(undefined);
       if (result === "noHandler" && request.source !== "follow")
         toast(i18n.t("shell:open.noHandler"), { id: "open-no-handler", description: i18n.t("shell:open.findPlugin") });
       return result;

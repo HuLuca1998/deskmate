@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { patchSettings, type Settings } from "../../../server/src/contract/settings.ts";
-import { updateSettings } from "../api/settings.ts";
+import { getSettings, updateSettings } from "../api/settings.ts";
 import { qk } from "../lib/query-keys.ts";
 
 /**
@@ -13,7 +13,8 @@ export function useSettings(initial: Settings): { settings: Settings; patch(patc
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: qk.settings,
-    queryFn: () => initial,
+    // 作废后重取的是 server 现在的值；交回 initial 的话，一次失败或断线重置就整份跳回启动时的样子
+    queryFn: getSettings,
     initialData: initial,
     staleTime: Number.POSITIVE_INFINITY,
   });
