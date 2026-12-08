@@ -51,7 +51,6 @@ import {
   registerPluginScheme,
 } from "./plugins/electron.ts";
 import { systemGit } from "./plugins/git.ts";
-import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
 import { installLogFile } from "./store/log-file.ts";
@@ -152,12 +151,8 @@ async function shutdown(): Promise<void> {
   // 先把存盘落下去：等插件收尾最多 3.5 秒，这期间被强杀（关机、强制退出）也不丢 200ms 合批里的改动
   JsonFile.flushAll();
   await settleWithin(async () => plugins?.stopAll(), 3500);
-  settingsFile.flush();
-  dockFile.flush();
-  placementsFile.flush();
-  pluginsFile.flush();
-  discordFile.flush();
-  petLinkagesFile.flush();
+  // 插件收尾时可能又写了东西：再落一遍
+  JsonFile.flushAll();
   pluginState?.flush();
   pet?.stop();
   systemMonitor?.stop();
@@ -407,7 +402,11 @@ async function start(): Promise<void> {
     plugins: () => plugins,
     here: import.meta.dirname,
     version: app.getVersion(),
-    fakeChat: Boolean(shotsDir) && !process.env.DESKMATE_CHAT_REAL,
+    // 自查的代码（几千行）只在自查时加载：正式启动不解析它
+    fakeLaunch:
+      shotsDir && !process.env.DESKMATE_CHAT_REAL
+        ? (await import("./selfcheck/chat-agent.ts")).fakeChatLaunch
+        : undefined,
   });
   ({ environment, mcp, chat } = stack);
   workspace.mount({
@@ -521,6 +520,7 @@ async function start(): Promise<void> {
   }
 
   if (shotsDir) {
+    const { runShots } = await import("./selfcheck/shots.ts");
     await runShots(
       client,
       {
