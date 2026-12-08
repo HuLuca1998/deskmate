@@ -1,56 +1,201 @@
-import { ArrowRight, Check, Download, ExternalLink, LoaderCircle, Store } from "lucide-react";
+import { ArrowRight, ArrowUpCircle, Check, Download, ExternalLink, LoaderCircle, RefreshCw, Store } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import { cn } from "@/lib/utils";
+import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import rawMarket from "../../plugins/plugin-market.json";
 import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
 import { StagedCard } from "./plugin-staged.tsx";
+import {
+  CheckErrorStrip,
+  notifyBatchOutcomes,
+  notifySingleOutcome,
+  UpdateErrorStrip,
+  UpdateStatusBadge,
+} from "./plugin-update-feedback.tsx";
+import {
+  applyUpdateOutcomes,
+  type CardFeedback,
+  type MarketUpdateSummary,
+  type PluginUpdateView,
+  resolvePluginUpdateView,
+  summarizeMarketUpdates,
+} from "./plugin-update-view.ts";
 import { pluginSectionId } from "./plugins-section.tsx";
 import type { SettingsEnv, SettingsSection } from "./sections.ts";
 
 /**
- * 插件市场（product.md 第 75 条）：
- * 清单来自随 App 发布的 plugin-market.json；每个插件可点击跳转 GitHub 仓库或一键检查并安装，
- * 已安装的插件提供直接跳转其独立设置子菜单的入口。
+ * 插件市场（product.md 第 75、103 条）：
+ * 清单来自随 App 发布的 plugin-market.json；已装插件展示版本号与短提交号，
+ * 有新版本时标出并支持单张或一键全部更新；多要权限的新版在卡片内展开审批卡。
  */
 const MARKET_ENTRIES = readMarketRegistry(rawMarket);
+
+function MarketHeader(props: {
+  summary: MarketUpdateSummary;
+  checking: boolean;
+  onUpdateAll(): void;
+  onRecheck(): void;
+}) {
+  const { t } = useT();
+  const { summary, checking } = props;
+  const showUpdateAll = summary.actionableIds.length > 0 || summary.updatingCount > 0;
+  const updateCount = summary.updatingCount > 0 ? summary.updatingCount : summary.actionableIds.length;
+  const updateAllLabel = t("plugins:upgrade.updateAll", { count: updateCount });
+  const recheckLabel = t("plugins:upgrade.recheck");
+
+  return (
+    <div
+      data-market-header=""
+      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+    >
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <i
+            aria-hidden
+            className={cn("size-1.5 rounded-full", summary.installedCount > 0 ? "bg-ok" : "bg-muted-foreground/50")}
+          />
+          <span className="tabular-nums">
+            {t("plugins:market.summaryInstalled", { installed: summary.installedCount, total: summary.total })}
+          </span>
+        </span>
+
+        {summary.installedCount > 0 ? (
+          summary.updatingCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+              <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              <span className="tabular-nums">
+                {t("plugins:market.summaryUpdating", { count: summary.updatingCount })}
+              </span>
+            </span>
+          ) : checking ? (
+            <span className="inline-flex items-center gap-1.5">
+              <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              <span>{t("plugins:market.summaryChecking")}</span>
+            </span>
+          ) : summary.actionableIds.length > 0 ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+              <i aria-hidden className="size-1.5 rounded-full bg-primary" />
+              <span className="tabular-nums">
+                {t("plugins:market.summaryUpdates", { count: summary.actionableIds.length })}
+              </span>
+            </span>
+          ) : summary.reviewCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-warn">
+              <i aria-hidden className="size-1.5 rounded-full bg-warn" />
+              <span className="tabular-nums">{t("plugins:market.summaryReview", { count: summary.reviewCount })}</span>
+            </span>
+          ) : summary.checkErrorCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden className="size-1.5 rounded-full bg-muted-foreground/60" />
+              <span className="tabular-nums">
+                {t("plugins:market.summaryCheckFailed", { count: summary.checkErrorCount })}
+              </span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden className="size-1.5 rounded-full bg-ok" />
+              <span>{t("plugins:market.summaryAllLatest")}</span>
+            </span>
+          )
+        ) : null}
+
+        {summary.actionableIds.length > 0 && summary.reviewCount > 0 && summary.updatingCount === 0 ? (
+          <span className="inline-flex items-center gap-1.5 font-medium text-warn">
+            <i aria-hidden className="size-1.5 rounded-full bg-warn" />
+            <span className="tabular-nums">{t("plugins:market.summaryReview", { count: summary.reviewCount })}</span>
+          </span>
+        ) : null}
+      </div>
+
+      {summary.installedCount > 0 ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showUpdateAll ? (
+            <Button
+              size="sm"
+              variant="default"
+              data-market-update-all=""
+              title={updateAllLabel}
+              aria-label={updateAllLabel}
+              disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
+              onClick={props.onUpdateAll}
+              className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 px-2.5 motion-reduce:animate-none"
+            >
+              {summary.updatingCount > 0 ? (
+                <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+              ) : (
+                <ArrowUpCircle className="size-3.5" />
+              )}
+              <span className="font-mono text-[11.5px] font-semibold tabular-nums">{updateCount}</span>
+            </Button>
+          ) : null}
+          <Button
+            size="icon-sm"
+            variant="secondary"
+            data-market-recheck=""
+            title={recheckLabel}
+            aria-label={recheckLabel}
+            disabled={checking || summary.updatingCount > 0}
+            onClick={props.onRecheck}
+          >
+            <RefreshCw className={cn(checking && "animate-spin motion-reduce:animate-none")} />
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function MarketCard({
   entry,
   installed,
+  view,
+  checkingUpdates,
   onOpenInstalled,
+  onUpdate,
+  onApproveUpdate,
+  onDismissUpdate,
+  onDismissError,
+  onRecheck,
 }: {
   entry: MarketEntry;
-  installed: boolean;
+  installed: PluginInfo | undefined;
+  view: PluginUpdateView;
+  checkingUpdates: boolean;
   onOpenInstalled(): void;
+  onUpdate(): void;
+  onApproveUpdate(): void;
+  onDismissUpdate(): void;
+  onDismissError(): void;
+  onRecheck(): void;
 }) {
   const { t, locale } = useT();
   const actions = usePluginActions();
   const [staged, setStaged] = useState<StagedPlugin | undefined>(undefined);
-  const [checking, setChecking] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
 
   const Icon = pluginIcon(entry.icon);
   const name = pickMarketText(entry.name, locale);
   const summary = pickMarketText(entry.summary, locale);
 
   const startInstall = async () => {
-    if (checking) return;
-    setChecking(true);
+    if (inspecting) return;
+    setInspecting(true);
     setStaged(undefined);
     try {
       const got = await actions.inspect.run(entry.repo, entry.ref);
       if (got) setStaged(got);
     } finally {
-      setChecking(false);
+      setInspecting(false);
     }
   };
 
-  const approve = async () => {
+  const approveInstall = async () => {
     if (!staged) return;
     const list = await actions.install.run(staged.token);
     if (!list) return;
@@ -58,22 +203,48 @@ function MarketCard({
     setStaged(undefined);
   };
 
+  const showUpdateBtn = Boolean(installed && (view.busy || (view.hasUpdate && !view.review)));
+  const updateOneLabel = t("plugins:upgrade.updateOne", { name });
+
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-card/75 p-4 shadow-[inset_0_0_0_1px_var(--border)]">
+    <div
+      data-market-card={entry.id}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl bg-card/75 p-4 shadow-[inset_0_0_0_1px_var(--border)]",
+        view.review
+          ? "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_42%,transparent)]"
+          : view.hasUpdate
+            ? "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_36%,transparent)]"
+            : null,
+      )}
+    >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <b className="text-[14px] font-semibold text-foreground">{name}</b>
             <span className="font-mono text-[11px] text-muted-foreground">@{entry.author}</span>
             {installed ? (
-              <Badge variant="secondary" className="gap-1 text-ok">
-                <Check className="size-3" />
-                {t("plugins:market.installed")}
-              </Badge>
+              <span
+                data-market-version={installed.manifest.version}
+                data-market-commit={view.shortCommit}
+                title={t("plugins:upgrade.versionTitle", {
+                  version: installed.manifest.version,
+                  commit: view.shortCommit,
+                })}
+                className="inline-flex h-5 items-center gap-1 rounded-full bg-secondary/90 px-2 font-mono text-[11px] leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] tabular-nums"
+              >
+                <Check className="size-3 shrink-0 text-ok" aria-hidden />
+                <span>v{installed.manifest.version}</span>
+                <span aria-hidden className="text-muted-foreground/45">
+                  ·
+                </span>
+                <span className="text-muted-foreground">{view.shortCommit}</span>
+              </span>
             ) : null}
+            <UpdateStatusBadge view={view} />
           </div>
           <p className="m-0 text-xs leading-relaxed text-muted-foreground">{summary}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -108,25 +279,44 @@ function MarketCard({
             <ExternalLink className="size-4" />
           </Button>
           {installed ? (
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              title={t("plugins:installed.open", { name })}
-              aria-label={t("plugins:installed.open", { name })}
-              onClick={onOpenInstalled}
-            >
-              <ArrowRight className="size-4" />
-            </Button>
+            <>
+              {showUpdateBtn ? (
+                <Button
+                  variant="default"
+                  size="icon-sm"
+                  data-market-update={entry.id}
+                  disabled={view.busy}
+                  title={updateOneLabel}
+                  aria-label={updateOneLabel}
+                  onClick={onUpdate}
+                >
+                  {view.busy ? (
+                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+                  ) : (
+                    <ArrowUpCircle className="size-4" />
+                  )}
+                </Button>
+              ) : null}
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                title={t("plugins:installed.open", { name })}
+                aria-label={t("plugins:installed.open", { name })}
+                onClick={onOpenInstalled}
+              >
+                <ArrowRight className="size-4" />
+              </Button>
+            </>
           ) : (
             <Button
               variant="default"
               size="icon-sm"
-              disabled={checking}
+              disabled={inspecting}
               title={t("plugins:market.install", { name })}
               aria-label={t("plugins:market.install", { name })}
               onClick={() => void startInstall()}
             >
-              {checking ? (
+              {inspecting ? (
                 <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
               ) : (
                 <Download className="size-4" />
@@ -135,11 +325,22 @@ function MarketCard({
           )}
         </div>
       </div>
-      {staged ? (
+
+      {view.checkError ? (
+        <CheckErrorStrip pluginId={entry.id} error={view.checkError} checking={checkingUpdates} onRecheck={onRecheck} />
+      ) : null}
+
+      {view.updateError ? (
+        <UpdateErrorStrip pluginId={entry.id} error={view.updateError} onDismiss={onDismissError} />
+      ) : null}
+
+      {view.review ? (
+        <StagedCard staged={view.review} pending={view.busy} onApprove={onApproveUpdate} onDecline={onDismissUpdate} />
+      ) : staged ? (
         <StagedCard
           staged={staged}
           pending={actions.install.pending}
-          onApprove={() => void approve()}
+          onApprove={() => void approveInstall()}
           onDecline={() => setStaged(undefined)}
         />
       ) : null}
@@ -148,23 +349,88 @@ function MarketCard({
 }
 
 function PluginMarketPanel({ env }: { env: SettingsEnv }) {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { plugins } = usePlugins();
-  const installedIds = useMemo(() => new Set(plugins.map((p) => p.manifest.id)), [plugins]);
+  const updates = usePluginUpdates();
+  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
+
+  const installedById = useMemo(() => new Map(plugins.map((p) => [p.manifest.id, p])), [plugins]);
+  const summary = useMemo(
+    () => summarizeMarketUpdates(MARKET_ENTRIES, plugins, updates.checks, updates.busy, updates.reviews),
+    [plugins, updates.checks, updates.busy, updates.reviews],
+  );
+
+  const clearFeedback = (ids: readonly string[]) => {
+    setFeedback((prev) => {
+      const next = new Map(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  };
+
+  const runUpdateOne = async (entry: MarketEntry) => {
+    clearFeedback([entry.id]);
+    const outcomes = await updates.update([entry.id]);
+    if (outcomes.length === 0) return;
+    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
+    const first = outcomes[0];
+    if (first) notifySingleOutcome(first, pickMarketText(entry.name, locale), t);
+  };
+
+  const runUpdateAll = async () => {
+    const targets = summary.actionableIds;
+    if (targets.length === 0) return;
+    clearFeedback(targets);
+    const outcomes = await updates.update(targets);
+    if (outcomes.length === 0) return;
+    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
+    notifyBatchOutcomes(outcomes, t);
+  };
+
+  const runApprove = async (entry: MarketEntry) => {
+    clearFeedback([entry.id]);
+    const outcome = await updates.approve(entry.id);
+    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
+    notifySingleOutcome(outcome, pickMarketText(entry.name, locale), t);
+  };
+
   if (MARKET_ENTRIES.length === 0) {
     return <p className="m-0 py-8 text-center text-xs text-muted-foreground">{t("plugins:market.empty")}</p>;
   }
+
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("plugins:market.note")}</p>
-      {MARKET_ENTRIES.map((entry) => (
-        <MarketCard
-          key={entry.id}
-          entry={entry}
-          installed={installedIds.has(entry.id)}
-          onOpenInstalled={() => env.openTab?.(pluginSectionId(entry.id))}
-        />
-      ))}
+      <MarketHeader
+        summary={summary}
+        checking={updates.checking}
+        onUpdateAll={() => void runUpdateAll()}
+        onRecheck={updates.recheck}
+      />
+      {MARKET_ENTRIES.map((entry) => {
+        const installed = installedById.get(entry.id);
+        const view = resolvePluginUpdateView({
+          installed,
+          check: updates.checks.get(entry.id),
+          busy: updates.busy.has(entry.id),
+          review: updates.reviews.get(entry.id),
+          feedback: feedback.get(entry.id),
+        });
+        return (
+          <MarketCard
+            key={entry.id}
+            entry={entry}
+            installed={installed}
+            view={view}
+            checkingUpdates={updates.checking}
+            onOpenInstalled={() => env.openTab?.(pluginSectionId(entry.id))}
+            onUpdate={() => void runUpdateOne(entry)}
+            onApproveUpdate={() => void runApprove(entry)}
+            onDismissUpdate={() => updates.dismiss(entry.id)}
+            onDismissError={() => clearFeedback([entry.id])}
+            onRecheck={updates.recheck}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -172,6 +438,7 @@ function PluginMarketPanel({ env }: { env: SettingsEnv }) {
 export const PLUGIN_MARKET_SECTION: SettingsSection = {
   id: "market",
   title: "plugins:market.section",
+  subtitle: "plugins:market.note",
   icon: <Store />,
   badge:
     MARKET_ENTRIES.length > 0 ? (
