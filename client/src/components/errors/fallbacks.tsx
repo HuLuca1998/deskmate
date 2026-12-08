@@ -13,7 +13,6 @@ import type { Failure } from "./failure.ts";
  * 视觉沿用设置页（环境 / Codex）的克制卡片语言：柔和告警徽标、图标动作钮、默认收起的等宽诊断条与运行日志位置提示。
  */
 
-const LOG_PATH = "~/.deskmate/logs/main.log";
 const LOG_TAG = "[client]";
 const COPIED_MS = 1600;
 
@@ -23,7 +22,7 @@ function formatSummary(failure: Failure, empty: string): string {
 }
 
 function formatReport(summary: string): string {
-  return `${summary}\nLog: ${LOG_PATH} (${LOG_TAG})`;
+  return `${summary}\nTag: ${LOG_TAG}`;
 }
 
 /** 复制出错摘要与日志位置，并在短时间内切换成已复制勾号 */
@@ -69,12 +68,6 @@ function LogHint({ className }: { className?: string }) {
     <div className={cn("flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground", className)}>
       <ScrollText className="size-3 shrink-0" aria-hidden />
       <span>{t("common:errors.logLabel")}</span>
-      <code
-        title={LOG_PATH}
-        className="max-w-full truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text"
-      >
-        {LOG_PATH}
-      </code>
       <code className="rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
         {LOG_TAG}
       </code>
