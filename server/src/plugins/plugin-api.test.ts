@@ -426,6 +426,15 @@ test("数据按键读写：只动一个键，别的键不变；null 删掉", asy
     d,
   );
   assert.deepEqual(((await one.json()) as { data: unknown }).data, { a: 200 });
+  // 不是自己的键：回 null，不回原型上的东西
+  for (const key of ["constructor", "__proto__", "nope"]) {
+    const res = await handlePluginApi(
+      new Request(`deskmate-plugin://lyrics/__api/v1/getData?key=${key}`),
+      "lyrics",
+      d,
+    );
+    assert.equal(((await res.json()) as { data: unknown }).data, null, key);
+  }
   await call("patchData", { key: "lyrics", value: null });
   assert.deepEqual(d.state.data("lyrics"), { offsets: { a: 200 } });
   assert.equal(
@@ -514,4 +523,29 @@ test("工具调用只给 main，两个 page 和非法 role 都收不到", {
   closePluginStreams("lyrics");
   for (const reader of readers.slice(1))
     assert.equal((await reader.read()).done, true);
+});
+
+test("代发：host、content-length 这类由宿主定的头插件设了也不带出去，别的头照带", async () => {
+  let seen: Record<string, string> = {};
+  const fake: typeof safeRequest = async (_url, req): Promise<SafeReply> => {
+    seen = req.headers;
+    return { status: 200, headers: {}, body: "" };
+  };
+  const res = await handlePluginApi(
+    post("fetch", {
+      url: "https://lrclib.net/ok",
+      headers: {
+        Host: "evil.com",
+        "Content-Length": "999",
+        "transfer-encoding": "chunked",
+        Connection: "upgrade",
+        Upgrade: "websocket",
+        "X-Token": "t",
+      },
+    }),
+    "lyrics",
+    deps(fake),
+  );
+  assert.equal(await codeOf(res), 0);
+  assert.deepEqual(seen, { "x-token": "t" });
 });

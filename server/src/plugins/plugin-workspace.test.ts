@@ -385,7 +385,13 @@ test("请宿主打开：要对应能力的授权，绝对路径转成项目内�
       ERRORS.invalid.code,
       path,
     );
-  assert.equal((await open(null)).code, ERRORS.workspaceNotGranted.code);
+  for (const bad of [null, "file", [1]])
+    assert.equal((await open(bad)).code, ERRORS.invalid.code);
+  assert.equal(
+    (await open({ kind: "file", path: "a.txt" }, { session: "s".repeat(129) }))
+      .code,
+    ERRORS.invalid.code,
+  );
   assert.equal(s.opened.length, 2);
 });
 

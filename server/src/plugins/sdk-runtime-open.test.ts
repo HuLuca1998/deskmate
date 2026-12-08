@@ -58,6 +58,28 @@ test("SDK 打开：页面登记前到的目标补发一次、只认父页面、�
     {},
   );
   send({ type: "deskmate:open", source: "user" });
+  // 来源、种类、字段对不上的不收（不然会顶掉上面留着的那个）
+  send({ type: "deskmate:open", target, source: "robot" });
+  send({
+    type: "deskmate:open",
+    target: { ...target, kind: "diff" },
+    source: "user",
+  });
+  send({
+    type: "deskmate:open",
+    target: { kind: "file", project: "p" },
+    source: "user",
+  });
+  send({
+    type: "deskmate:open",
+    target: { ...target, line: "3" },
+    source: "user",
+  });
+  send({
+    type: "deskmate:open",
+    target: { kind: "commit", project: "p" },
+    source: "user",
+  });
 
   const main = await connect({ role: "main" });
   const mainGot: unknown[] = [];

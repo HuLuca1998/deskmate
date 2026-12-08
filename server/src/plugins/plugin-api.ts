@@ -73,6 +73,19 @@ const reply = (body: unknown, status: number): Response =>
     headers: { "content-type": "application/json" },
   });
 
+/** 按键读一份数据：只认它自己的键（?key=constructor 不该回原型上的东西） */
+const own = (all: Record<string, unknown>, key: string): unknown =>
+  Object.hasOwn(all, key) ? all[key] : null;
+
+/** 这些头由宿主自己定，插件不许设：能改它们就能让请求和声明的地址对不上、或者把连接弄乱 */
+const FORBIDDEN_HEADERS = new Set([
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "upgrade",
+]);
+
 /**
  * 地址在不在插件声明过的清单里：协议、主机、端口都要对上；
  * 清单里的 *.example.com 只匹配子域，不匹配 example.com 本身（和 CSP 的规则一样）。
@@ -121,6 +134,7 @@ async function proxyFetch(
     if (
       typeof v === "string" &&
       /^[A-Za-z0-9-]{1,64}$/.test(k) &&
+      !FORBIDDEN_HEADERS.has(k.toLowerCase()) &&
       !/[\r\n]/.test(v)
     )
       headers[k.toLowerCase()] = v;
@@ -271,19 +285,13 @@ export async function handlePluginApi(
           // 带 ?key= 只回那一个键（插件接口 1.1），省得每次拉回整份
           const key = new URL(req.url).searchParams.get("key");
           const all = deps.state.data(id);
-          return reply(
-            ok(key === null ? all : (all[key] ?? null), traceId),
-            200,
-          );
+          return reply(ok(key === null ? all : own(all, key), traceId), 200);
         }
         case "getCache": {
           // 插件隔离缓存（插件接口 1.3，adr-014 §2.4）：可随时清理，与 data 分离
           const key = new URL(req.url).searchParams.get("key");
           const all = deps.state.cache(id);
-          return reply(
-            ok(key === null ? all : (all[key] ?? null), traceId),
-            200,
-          );
+          return reply(ok(key === null ? all : own(all, key), traceId), 200);
         }
         case "events":
           return eventStream(id, m, deps, req);

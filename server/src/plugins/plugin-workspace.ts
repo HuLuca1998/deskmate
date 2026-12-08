@@ -154,10 +154,9 @@ export async function handleWorkspaceApi(
   if (action === "workspace.open") {
     // 请宿主把一个目标开给主人看（adr-022 §3）。不给权限：这种目标要的能力没授权就不开，
     // 插件借「打开」探不出没授权的项目里有什么。agent 常给绝对路径，项目根里面的转成相对的
-    const t: Record<string, unknown> = {
-      ...(r.target as Record<string, unknown> | null),
-      project,
-    };
+    if (!r.target || typeof r.target !== "object" || Array.isArray(r.target))
+      throw new ApiError(ERRORS.invalid, { field: "target" });
+    const t: Record<string, unknown> = { ...r.target, project };
     const kindCap: Cap = t.kind === "file" ? "files" : "git";
     if (
       declared?.[kindCap] !== "read" ||
@@ -176,6 +175,8 @@ export async function handleWorkspaceApi(
     if (!target) throw new ApiError(ERRORS.invalid, { field: "target" });
     const session =
       r.session === undefined ? undefined : text(r.session, "session");
+    if (session !== undefined && session.length > 128)
+      throw new ApiError(ERRORS.invalid, { field: "session" });
     service.open({
       target,
       source: r.source === "follow" ? "follow" : "agent",

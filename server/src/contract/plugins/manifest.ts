@@ -450,7 +450,8 @@ export function readManifest(raw: unknown): ManifestResult {
   if (launcher.length > 4) errors.push("contributes.launcher");
   const opens: NonNullable<PluginManifest["opens"]> = [];
   if (c.opens !== undefined) {
-    if (!Array.isArray(c.opens)) errors.push("contributes.opens");
+    if (!Array.isArray(c.opens) || c.opens.length > MAX_ITEMS)
+      errors.push("contributes.opens");
     else
       for (const item of c.opens) {
         const o = record(item);

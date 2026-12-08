@@ -1,14 +1,7 @@
 import { BrowserWindow, protocol, session } from "electron";
-import type { PluginToolHub } from "../mcp/plugin-tools.ts";
-import type { MediaService } from "../modules/media/service.ts";
-import type { PetService } from "../modules/pet/service.ts";
-import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import { settleWithin } from "../modules/plugins/restart.ts";
-import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
-import type { PluginState } from "../modules/plugins/state.ts";
-import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
-import { servePluginFile, VIRTUAL_PREFIX } from "./files.ts";
-import { API_PREFIX, handlePluginApi } from "./plugin-api.ts";
+import type { PluginHosts } from "../modules/plugins/service.ts";
+import { VIRTUAL_PREFIX } from "./files.ts";
 
 /**
  * 外来插件在 Electron 这一侧的三件事（docs/adr-009-外来插件与热安装.md §3 和补记）：
@@ -30,41 +23,6 @@ export function registerPluginScheme(): void {
       },
     },
   ]);
-}
-
-/** app ready 之后调：按主机名认插件，没装、关着的一律 404 */
-export function handlePluginProtocol(
-  service: PluginService,
-  state: PluginState,
-  media?: MediaService,
-  desktop?: DesktopCards,
-  pet?: PetService,
-  systemMonitor?: SystemMonitorService,
-  tools?: PluginToolHub,
-): void {
-  protocol.handle(PLUGIN_SCHEME, async (req) => {
-    const url = new URL(req.url);
-    const id = url.hostname;
-    const active = service.active(id);
-    if (!active) return new Response("not found", { status: 404 });
-    if (url.pathname.startsWith(API_PREFIX))
-      return handlePluginApi(req, id, {
-        service,
-        state,
-        ...(media ? { media } : {}),
-        ...(desktop ? { desktop } : {}),
-        ...(pet ? { pet } : {}),
-        ...(systemMonitor ? { systemMonitor } : {}),
-        ...(tools ? { tools } : {}),
-      });
-    return await servePluginFile(
-      url,
-      active.manifest,
-      active.dir,
-      undefined,
-      active.commit,
-    );
-  });
 }
 
 const isPluginUrl = (url: string | undefined): boolean =>

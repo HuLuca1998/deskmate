@@ -114,24 +114,3 @@ export function loadDefaultSettings(
     return undefined;
   }
 }
-
-/**
- * 插件目录里的一个文件的真实路径；跳出这个插件目录（.. 或符号链接指到外面）的回 undefined。
- * 插件仓库是外人的，里面放一个指向 ~/.ssh 的符号链接，页面就能把私钥读走。
- */
-export function resolveInside(
-  root: string,
-  relative: string,
-): string | undefined {
-  const target = path.resolve(root, `.${path.posix.sep}${relative}`);
-  if (target !== root && !target.startsWith(root + path.sep)) return undefined;
-  try {
-    const real = fs.realpathSync(target);
-    const realRoot = fs.realpathSync(root);
-    return real === realRoot || real.startsWith(realRoot + path.sep)
-      ? real
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}

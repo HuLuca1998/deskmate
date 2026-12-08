@@ -115,6 +115,23 @@ function readFrame(r: Record<string, unknown>): SDK.Frame | undefined {
     ...(r.mode ? { mode: r.mode } : {}),
   };
 }
+/** 父页面交来的「打开」：种类、来源、项目对不上的不收（跨页面来的东西当 unknown） */
+function readOpen(r: Record<string, unknown>): SDK.OpenEvent | undefined {
+  const t = r.target as Record<string, unknown> | null;
+  if (!t || typeof t !== "object" || typeof t.project !== "string") return;
+  if (r.source !== "user" && r.source !== "agent" && r.source !== "follow")
+    return;
+  const text = (v: unknown) => typeof v === "string" && v.length > 0;
+  const ok =
+    t.kind === "file"
+      ? text(t.path) && (t.line === undefined || Number.isInteger(t.line))
+      : t.kind === "gitDiff"
+        ? text(t.path)
+        : t.kind === "commit"
+          ? text(t.oid)
+          : t.kind === "branch" && text(t.name);
+  return ok ? ({ target: t, source: r.source } as SDK.OpenEvent) : undefined;
+}
 const themeFns = new Set<(t: SDK.Theme) => void>();
 /** 宿主交来要打开的目标：还没人听时留着最后一个，页面登记 onOpen 时补发（adr-022 §3） */
 let opening: SDK.OpenEvent | undefined;
@@ -132,12 +149,9 @@ page.addEventListener?.("message", (e) => {
       visible = r.visible;
       for (const fn of visibilityFns) fn(visible);
     }
-    if (
-      r.type === "deskmate:open" &&
-      r.target &&
-      typeof r.target === "object"
-    ) {
-      opening = { target: r.target, source: r.source } as SDK.OpenEvent;
+    const open = r.type === "deskmate:open" ? readOpen(r) : undefined;
+    if (open) {
+      opening = open;
       if (openFns.size) {
         for (const fn of openFns) fn(opening);
         opening = undefined;
@@ -215,6 +229,8 @@ export async function connect(opts?: {
         const s = (await call("getSystem")) as Record<string, unknown>;
         for (const fn of systemFns) fn(s);
       }
+      // 丢掉的那批里可能有 data、cache 的变化：告诉监听「不知道哪个键变了」，让它整份重读
+      for (const fn of [...dataFns, ...cacheFns]) fn(null);
     })().catch(() => {
       /* 宿主已停用时忽略这次重取，连接由浏览器处理。 */
     });
