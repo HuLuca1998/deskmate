@@ -14,6 +14,7 @@ import {
   openDesktopCard,
   type PluginSettings,
   resizeDesktopCard,
+  restartPlugin,
   setPluginEnabled,
   updatePluginSettings,
   upgradePlugin,
@@ -90,7 +91,8 @@ export function usePluginActions() {
   const remove = useAction(
     useCallback((id: string, keepData: boolean) => deletePlugin(id, keepData).then(save), [save]),
   );
-  return { inspect, upgrade, install, enable, remove };
+  const restart = useAction(useCallback((id: string) => restartPlugin(id).then(save), [save]));
+  return { inspect, upgrade, install, enable, remove, restart };
 }
 
 /** 桌面卡片开着哪些、哪些切成了大尺寸（「插件.卡片」），和开、关、切尺寸 */

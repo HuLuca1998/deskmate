@@ -21,6 +21,7 @@ import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
+import { createEventReplayGuard, type PluginFailedPayload, readPluginFailed } from "../plugins/plugin-error.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
 import { useMediaFeed } from "./use-media.ts";
 
@@ -38,6 +39,8 @@ export interface UiHandlers {
   permissionNeeded?(id: PermissionId): void;
   /** 客户端窗口才接：点击宠物决策/通知气泡后打开对应插件面板 */
   openPluginPanel?(plugin: string, menu: string): void;
+  /** 客户端窗口才接：插件连着崩停下时弹可点击提示（重连补发时不触发） */
+  pluginFailed?(payload: PluginFailedPayload): void;
   /** 客户端窗口才接：⌘W（应用菜单）关当前面板，只剩最后一个时收起窗口（product.md 第 59 条 2026-12-07） */
   closePanel?(): void;
 }
@@ -65,8 +68,10 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
     let stopped = false;
     let lastSeq = 0;
     let attempt = 0;
+    const replay = createEventReplayGuard();
 
     const dispatch = (event: ServerEvent) => {
+      const isLiveEvent = replay.onEvent(event);
       if (event.seq > 0) lastSeq = event.seq;
       const payload = event.payload as Record<string, unknown> | null;
       switch (event.type) {
@@ -131,6 +136,13 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "plugins.desktopChanged":
           applyPluginEvent(queryClient, event.type, event.payload);
           break;
+        case "plugins.failed": {
+          // 重连补发（?since=）的旧事件不补弹提示，只响应实时新事件
+          if (!isLiveEvent) break;
+          const failed = readPluginFailed(event.payload);
+          if (failed) ui.current.pluginFailed?.(failed);
+          break;
+        }
         case "media.changed":
           applyMediaEvent(queryClient, event.payload);
           break;
@@ -220,6 +232,7 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
     const once = (base: string, token: string) =>
       new Promise<void>((resolve) => {
         const since = lastSeq > 0 ? `?since=${lastSeq}` : "";
+        replay.onConnect(lastSeq > 0);
         // WebSocket 不占 Chromium 对同一主机的 6 条 HTTP 连接（每个窗口挂一条 SSE 时，开到第 6 个窗口整个 app 卡住，
         // 2026-12-01 审查实测）。令牌放子协议里，不进地址（server/src/http/event-socket.ts）
         const ws = new WebSocket(`${base.replace(/^http/, "ws")}${ROUTES.eventsSocket.path}${since}`, [

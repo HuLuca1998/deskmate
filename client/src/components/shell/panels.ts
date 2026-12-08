@@ -9,8 +9,8 @@ import type { SessionStatus } from "../../../../server/src/contract/chat/views.t
 export interface PanelMeta {
   id: string;
   icon: LucideIcon;
-  /** 插件菜单项的面板：哪个插件、页面地址（plugins/use-plugin-panels.ts 按插件列表填） */
-  plugin?: { id: string; src: string };
+  /** 插件菜单项的面板：哪个插件、页面地址、出错态（plugins/use-plugin-panels.ts 按插件列表填） */
+  plugin?: { id: string; src: string; error?: { reason?: string; retryAt?: number } };
   /** 对话面板：对应哪个对话、当前标题与状态（panels/chat/use-chat-panels.ts 按对话清单填） */
   chat?: { sessionId: string; title: string; status: SessionStatus };
 }
@@ -39,6 +39,9 @@ const sameMeta = (a: PanelMeta, b: PanelMeta | undefined) =>
   a.icon === b.icon &&
   a.plugin?.id === b.plugin?.id &&
   a.plugin?.src === b.plugin?.src &&
+  Boolean(a.plugin?.error) === Boolean(b.plugin?.error) &&
+  a.plugin?.error?.reason === b.plugin?.error?.reason &&
+  a.plugin?.error?.retryAt === b.plugin?.error?.retryAt &&
   a.chat?.sessionId === b.chat?.sessionId &&
   a.chat?.title === b.chat?.title &&
   a.chat?.status === b.chat?.status;

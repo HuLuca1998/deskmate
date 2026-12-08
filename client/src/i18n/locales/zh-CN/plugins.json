@@ -43,9 +43,9 @@
     "desktop": "{{count}} 张桌面卡片",
     "settings": "设置项",
     "joiner": "、",
-    "addedTools": "新要了：给 agent 提供工具",
-    "mcpChanged": "改了要启动的 MCP：{{ids}}",
-    "moreAsked": "这次更新比原来多要了权限，标黄的是新要的。",
+    "mcpChangedTag": "有改动",
+    "mcpRemovedTag": "已移除",
+    "moreAsked": "这次更新比原来多要了权限，标黄的是新要的或改动的。",
     "ask": "装不装？",
     "approve": "同意，装上",
     "approveUpgrade": "同意，换成新的",
@@ -58,6 +58,32 @@
     "error": "出错了",
     "errorWith": "出错了：{{reason}}",
     "incompatible": "这一版 Deskmate 用不了它（插件接口版本对不上）"
+  },
+  "error": {
+    "tag": "出错",
+    "retryingTag": "重启中",
+    "menuError": "{{name}}（出错）",
+    "menuRetrying": "{{name}}（正在重启）",
+    "stoppedBadge": "已停止",
+    "retryingIn": "正在重启 · {{seconds}} 秒",
+    "retryingNow": "正在重启…",
+    "reason": {
+      "crash": "插件意外退出了。",
+      "unresponsive": "插件长时间没有响应。",
+      "startup": "插件没能正常启动。",
+      "other": "插件运行遇到异常。"
+    },
+    "retryingHint": "正在自动重新启动，恢复后页面会自动回来；也可以点右侧按钮立即重启。",
+    "stoppedHint": "连续出错后已停止自动重启，点右侧按钮可以手动重启插件。",
+    "restart": "重启插件",
+    "restartNow": "立即重启插件",
+    "detailsTitle": "出错详情",
+    "showDetails": "展开出错详情",
+    "hideDetails": "收起出错详情",
+    "toastTitle": "插件「{{name}}」已停止运行",
+    "toastDesc": "{{reason}}点这里查看详情并重启。",
+    "widgetError": "出错了：{{name}}",
+    "widgetRetrying": "正在重启：{{name}}"
   },
   "enable": {
     "on": "打开「{{name}}」",
@@ -123,7 +149,8 @@
   },
   "settingsPage": {
     "name": "更多设置",
-    "off": "插件开着的时候才能打开它自己的设置页。"
+    "off": "插件开着的时候才能打开它自己的设置页。",
+    "error": "插件出错了，重启恢复后才能打开它自己的设置页。"
   },
   "desktop": {
     "note": "插件「{{name}}」的桌面卡片：打开后在桌面上开一张透明的小卡片，鼠标移上去能拖、能关。",

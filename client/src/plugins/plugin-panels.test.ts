@@ -49,11 +49,12 @@ test("认插件面板名：要有前缀、要过格式，内置面板不算", ()
   assert.ok(!isPluginPanelId(`plugin${"x".repeat(30)}`));
 });
 
-test("菜单项：只要开着、没出错的插件；驼峰后撞名的后来者不进（ab-c 的 d 和 ab 的 c-d）", () => {
+test("菜单项：开着且正常或出错的插件都留着（出错的带 error），关掉或不兼容的不进；驼峰撞名的后来者不进", () => {
   const list = [
     plugin("hello", ["main", "more"]),
     plugin("off", ["main"], { enabled: false, status: "disabled" }),
-    plugin("broken", ["main"], { status: "error", error: "x" }),
+    plugin("off-err", ["main"], { enabled: false, status: "error", error: "boom" }),
+    plugin("broken", ["main"], { status: "error", error: "process gone: crashed", retryAt: 12345 }),
     plugin("old", ["main"], { status: "incompatible" }),
     plugin("run", ["main"], { status: "running" }),
     plugin("ab-c", ["d"]),
@@ -63,10 +64,12 @@ test("菜单项：只要开着、没出错的插件；驼峰后撞名的后来�
   const panels = pluginPanels(list);
   assert.deepEqual(
     panels.map((p) => p.id),
-    ["pluginHelloMain", "pluginHelloMore", "pluginRunMain", "pluginAbCD", "pluginAbcD"],
+    ["pluginHelloMain", "pluginHelloMore", "pluginBrokenMain", "pluginRunMain", "pluginAbCD", "pluginAbcD"],
   );
   assert.equal(panels[0]?.plugin, "hello");
   assert.equal(panels[0]?.menu.page, "index.html");
+  assert.equal(panels[0]?.error, undefined);
+  assert.deepEqual(panels[2]?.error, { reason: "process gone: crashed", retryAt: 12345 });
 });
 
 test("存下来的版面：挑出插件面板名，外形不对的不认", () => {

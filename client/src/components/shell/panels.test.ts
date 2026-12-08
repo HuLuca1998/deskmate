@@ -21,10 +21,27 @@ test("插件面板表：没取到插件列表前是 loaded=false；填进来后�
     { id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "deskmate-plugin://hello/index.html" } },
   ]);
   assert.equal(told, 1, "一样的再填一次不通知");
+  setPluginPanels([
+    {
+      id: "pluginHelloMain",
+      icon: Puzzle,
+      plugin: { id: "hello", src: "deskmate-plugin://hello/index.html", error: { reason: "crashed", retryAt: 100 } },
+    },
+  ]);
+  assert.equal(told, 2, "插件进入出错态要通知");
+  assert.deepEqual(panelMeta("pluginHelloMain")?.plugin?.error, { reason: "crashed", retryAt: 100 });
+  setPluginPanels([
+    {
+      id: "pluginHelloMain",
+      icon: Puzzle,
+      plugin: { id: "hello", src: "deskmate-plugin://hello/index.html", error: { reason: "crashed" } },
+    },
+  ]);
+  assert.equal(told, 3, "retryAt 清除（停在出错态）也要通知");
   setPluginPanels([]);
-  assert.equal(told, 2);
+  assert.equal(told, 4);
   assert.equal(panelMeta("pluginHelloMain"), undefined, "插件没了就认不出");
   off();
   setPluginPanels([{ id: "pluginOtherMain", icon: Puzzle }]);
-  assert.equal(told, 2, "停订之后不再通知");
+  assert.equal(told, 4, "停订之后不再通知");
 });

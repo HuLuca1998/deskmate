@@ -24,7 +24,11 @@ export function usePluginPanelSync(pins?: Pins): void {
       return {
         id: p.id,
         icon: pluginIcon(p.menu.icon),
-        plugin: { id: p.plugin, src: manifest ? pageUrl(manifest, p.menu.page) : "about:blank" },
+        plugin: {
+          id: p.plugin,
+          src: manifest ? pageUrl(manifest, p.menu.page) : "about:blank",
+          ...(p.error ? { error: p.error } : {}),
+        },
       };
     });
     setPluginPanels(list);

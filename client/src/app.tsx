@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
+import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { closeClient } from "./api/island.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
@@ -29,7 +31,9 @@ import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
+import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
+import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
 import { pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
@@ -60,6 +64,7 @@ interface AppProps {
  * 组件里只用对应的 Tailwind 类（docs/rules/07-color.md）。
  */
 export function App({ initial, savedDock }: AppProps) {
+  const queryClient = useQueryClient();
   const { settings, patch } = useSettings(initial);
   const update = useUpdate();
   const appInfo = useAppInfo();
@@ -135,6 +140,17 @@ export function App({ initial, savedDock }: AppProps) {
     openPluginPanel: (plugin, menu) => {
       setSettingsTab(undefined);
       controls.current?.open(pluginPanelId(plugin, menu));
+    },
+    pluginFailed: (failed) => {
+      const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
+      showPluginFailedToast(failed, plugins, (target) => {
+        if (target.kind === "panel") {
+          setSettingsTab(undefined);
+          controls.current?.open(target.panelId);
+        } else {
+          openSettings(target.tab);
+        }
+      });
     },
     closePanel: () => {
       if (settingsTab !== undefined) {

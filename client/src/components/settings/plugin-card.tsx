@@ -1,4 +1,4 @@
-import { Eraser, FolderOpen, LoaderCircle, RefreshCw, Trash2, X } from "lucide-react";
+import { Eraser, FolderOpen, LoaderCircle, RefreshCw, RotateCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/p
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isErrored } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
@@ -62,7 +63,9 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const [staged, setStaged] = useState<StagedPlugin | undefined>(undefined);
   const [removing, setRemoving] = useState(false);
   const upgradeLabel = t("plugins:upgrade.check");
+  const restartLabel = t("plugins:error.restart");
   const removeLabel = t("plugins:remove.button");
+  const canRestart = isErrored(plugin) && Boolean(plugin.manifest.main);
   const openStateLabel = t("plugins:storage.openConfig", { name });
   const clearCacheLabel = t("plugins:storage.clearCache", { name });
   const cacheBytes = storage.summary?.pluginsCache.find((p) => p.id === id)?.bytes ?? 0;
@@ -119,9 +122,26 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
             </span>
           </span>
         </div>
+        {canRestart ? (
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            title={restartLabel}
+            aria-label={restartLabel}
+            disabled={actions.restart.pending}
+            onClick={() => void actions.restart.run(id)}
+          >
+            {actions.restart.pending ? (
+              <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+            ) : (
+              <RotateCw />
+            )}
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="icon-sm"
+          data-plugin-check-upgrade=""
           title={upgradeLabel}
           aria-label={upgradeLabel}
           disabled={actions.upgrade.pending}

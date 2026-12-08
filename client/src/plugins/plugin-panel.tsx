@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { getPluginPanels, panelMeta, panelTitleKey, subscribePluginPanels } from "../components/shell/panels.ts";
 import { PinGate } from "../components/shell/pinned-placeholder.tsx";
 import { useT } from "../i18n/use-t.ts";
+import { PluginErrorPanel } from "./plugin-error-panel.tsx";
 import { PluginFrame } from "./plugin-frame.tsx";
 
 /**
@@ -20,6 +21,15 @@ export function PluginPanelBody({ id }: { id: string }) {
       </p>
     ) : (
       <div className="h-full bg-background" />
+    );
+  }
+  if (meta.plugin.error) {
+    return (
+      <PluginErrorPanel
+        pluginId={meta.plugin.id}
+        error={meta.plugin.error.reason}
+        retryAt={meta.plugin.error.retryAt}
+      />
     );
   }
   return (
