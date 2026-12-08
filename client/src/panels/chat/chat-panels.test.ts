@@ -23,6 +23,7 @@ import {
   savedChatPanels,
   sessionIdFromPanel,
   showsNote,
+  statOf,
   stripRoot,
   tokens,
   toolsSummary,
@@ -297,4 +298,19 @@ test("计划进度：做完几项；眼下这项先取正在做的，没有就�
   assert.equal(planProgress([e("a", "completed"), e("b", "pending")]).current?.content, "b");
   assert.equal(planProgress([e("a", "completed")]).current, undefined, "都做完了");
   assert.deepEqual(planProgress([]), { done: 0, total: 0, current: undefined });
+});
+
+test("改动行数记住算过的：同一处改动只切一次字符串，不同的各算各的", () => {
+  let reads = 0;
+  const diff = {
+    old: "a\nb\nc",
+    get new() {
+      reads++;
+      return "a\nB\nc\nd";
+    },
+  };
+  assert.deepEqual(statOf(diff), { added: 3, removed: 2 });
+  assert.deepEqual(statOf(diff), { added: 3, removed: 2 });
+  assert.equal(reads, 1);
+  assert.deepEqual(statOf({ old: null, new: "x\ny" }), { added: 2, removed: 0 });
 });

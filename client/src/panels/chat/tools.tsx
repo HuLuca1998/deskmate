@@ -22,7 +22,7 @@ import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/ev
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
+import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
 import { FileRef, useFileTarget } from "./open-file-context.tsx";
 
@@ -160,7 +160,7 @@ const PRE =
 function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const stat = diffStat(diff.old, diff.new);
+  const stat = statOf(diff);
   return (
     <Row
       icon={<FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />}
@@ -189,7 +189,7 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
   const time = useDuration(tool.start, tool.end, !toolSettled(tool));
   const stat = tool.diffs.reduce(
     (s, d) => {
-      const x = diffStat(d.old, d.new);
+      const x = statOf(d);
       return { added: s.added + x.added, removed: s.removed + x.removed };
     },
     { added: 0, removed: 0 },

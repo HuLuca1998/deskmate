@@ -109,6 +109,21 @@ export function diffStat(old: string | null, neu: string): { added: number; remo
   return { added: b.length - head - tail, removed: a.length - head - tail };
 }
 
+/**
+ * 一处改动的行数，记住算过的：同一处改动的新旧全文各有几十 KB，工具卡、组头每次重画都要用，
+ * 一组里有二十次编辑、旁边一条命令在流输出时，不记就是每 100ms 把几 MB 字符串重新切一遍。
+ * 改动对象在叠事件时没变就是同一个，拿它当键；对象没人用了这条记录跟着被回收。
+ */
+const stats = new WeakMap<object, { added: number; removed: number }>();
+export function statOf(diff: { old: string | null; new: string }): { added: number; removed: number } {
+  let stat = stats.get(diff);
+  if (!stat) {
+    stat = diffStat(diff.old, diff.new);
+    stats.set(diff, stat);
+  }
+  return stat;
+}
+
 const READS = new Set(["read", "search", "fetch"]);
 
 /**
@@ -126,7 +141,7 @@ export function toolsSummary(tools: readonly ToolItem[]) {
   const files = new Set<string>();
   for (const t of tools)
     for (const d of t.diffs) {
-      const s = diffStat(d.old, d.new);
+      const s = statOf(d);
       added += s.added;
       removed += s.removed;
       files.add(d.path);
