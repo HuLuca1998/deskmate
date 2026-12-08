@@ -299,6 +299,24 @@ test("现代流 watch 去重、撤销清资源、重授权可再订、断流与�
   assert.equal(s.handles.length, 1);
   s.grants.revoke("sample", "p");
   assert.equal(s.handles[0]?.closed, true);
+  // 撤销时给开着的页面补一条整片重取，页面重取拿到 40303 才会回到没授权的样子
+  let tail = "";
+  for (let n = 0; n < 20 && !tail.includes('"resyncRequired":true'); n++) {
+    const chunk = await Promise.race([
+      reader.read(),
+      pause(200).then(() => undefined),
+    ]);
+    if (chunk?.value) tail += new TextDecoder().decode(chunk.value);
+  }
+  assert.match(
+    tail,
+    /workspace\.invalidated[\s\S]*"project":"p"[\s\S]*"resyncRequired":true/,
+  );
+  assert.equal(
+    (await s.data("workspace.unwatch", { stream, project: "p" })).code,
+    0,
+    "撤销之后退订不报未授权",
+  );
   s.grants.grant("sample", "source-a", "p", { files: true, git: false });
   await watch();
   for (let n = 0; n < 100 && s.handles.length < 2; n++) await pause(10);

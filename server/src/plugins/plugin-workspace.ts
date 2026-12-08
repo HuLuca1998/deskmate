@@ -147,22 +147,35 @@ export async function handleWorkspaceApi(
         git: declared?.git === "read",
       }),
     });
+  // 退订只是放掉资源，撤销授权之后也要能退，不查授权
+  if (action === "workspace.unwatch") {
+    streamResources(id, r.stream).remove(`workspace:${project}`);
+    return reply(null);
+  }
   if (!service.grants.allowed(id, source, project, cap))
     throw new ApiError(ERRORS.workspaceNotGranted, { project, cap });
-  if (action === "workspace.watch" || action === "workspace.unwatch") {
+  if (action === "workspace.watch") {
     const resources = streamResources(id, r.stream);
     const key = `workspace:${project}`;
-    if (action === "workspace.unwatch") {
-      resources.remove(key);
-      return reply(null);
-    }
     if (!resources.has(key)) {
       const off = service.hub.subscribe(project, id, (notice) =>
         resources.send("workspace.invalidated", { project, ...notice }),
       );
       const offRevoke = service.grants.onRevoke((plugin, target) => {
-        if (plugin === id && (target === undefined || target === project))
-          resources.remove(key);
+        if (plugin !== id || (target !== undefined && target !== project))
+          return;
+        // 停掉监听前先发一条整片重取：开着的插件页面重取时拿到 40303，回到没授权的样子
+        resources.send("workspace.invalidated", {
+          project,
+          epoch: 0,
+          seq: 0,
+          invalidatedDirs: [],
+          invalidatedFiles: [],
+          dirsOnly: false,
+          git: { worktree: false, shared: false },
+          resyncRequired: true,
+        });
+        resources.remove(key);
       });
       resources.add(key, () => {
         off();

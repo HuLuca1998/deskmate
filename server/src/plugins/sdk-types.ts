@@ -340,7 +340,7 @@ export interface WorkspaceApi {
   ): Promise<WorkspaceText>;
   /** 同源内容地址，供图片和 PDF 使用。 */
   contentUrl(project: string, path: string): string;
-  /** 订阅失效通知，重连后要求整片重取。 */
+  /** 订阅失效通知，重连后要求整片重取；主人撤销授权时也先收到一条 resyncRequired，之后重取得到 40303。 */
   watch(project: string, fn: (n: WorkspaceInvalidation) => void): () => void;
 }
 /** 仅暴露具体 Git 只读操作，不接受任意参数。 */
