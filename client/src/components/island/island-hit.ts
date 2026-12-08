@@ -1,12 +1,22 @@
 import type { IslandLayout, Rect } from "../../../../server/src/contract/island.ts";
 
 /**
- * 鼠标这一点算不算在岛上（算的话窗口接收点击，不算就穿透到背后的 app）。
- * - 展开着：整个面板都算（在岛上挪来挪去不收起）；
- * - 收起着：刘海那一条算；常驻行里只有真画出来的组件算，组件之间的空隙、
- *   不放歌时透明隐藏的歌词不算，背后的 app 照样能点、能拖（用户 2026-12-04 截图）；
- *   常驻行垫着整块底色（背景选「面板」）时整行都算。
+ * 鼠标这一点落在岛的哪儿：
+ * - `island`：岛本身，接收点击、该展开；
+ * - `pinned`：只接收点击、不展开；
+ * - `none`：穿透到背后的 app。
+ *
+ * 展开着：整个面板都是 `island`（在岛上挪来挪去不收起）。
+ *
+ * 收起着：
+ * - 黑色刘海那一条是 `island`。只有它会让岛展开（product.md 第 102 条，用户 2026-12-08：
+ *   鼠标放到歌词上就展开不对，要碰到黑色岛区才展开）。
+ * - 常驻行里真画出来的组件是 `pinned`：能点，但不展开。
+ * - 组件之间的空隙、不放歌时透明隐藏的歌词是 `none`，背后的 app 照样能点、能拖（用户 2026-12-04 截图）。
+ * - 常驻行垫着整块底色（背景选「面板」）时，整行都是 `pinned`。
  */
+export type IslandSpot = "island" | "pinned" | "none";
+
 export function islandHit(o: {
   open: boolean;
   layout: IslandLayout;
@@ -16,13 +26,13 @@ export function islandHit(o: {
   y: number;
   /** 这一点上有没有组件真画出来的东西（只在要看时才问，问一次要查 DOM） */
   painted: () => boolean;
-}): boolean {
+}): IslandSpot {
   const { layout, x, y } = o;
-  if (o.open) return contains(layout.panel, x, y);
-  if (contains(layout.rest, x, y)) return true;
+  if (o.open) return contains(layout.panel, x, y) ? "island" : "none";
+  if (contains(layout.rest, x, y)) return "island";
   const pinned = layout.pinnedPanel;
-  if (!pinned || !contains(pinned, x, y)) return false;
-  return o.solidPinned || o.painted();
+  if (!pinned || !contains(pinned, x, y)) return "none";
+  return o.solidPinned || o.painted() ? "pinned" : "none";
 }
 
 export const contains = (r: Rect, x: number, y: number) =>

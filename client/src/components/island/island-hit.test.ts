@@ -26,20 +26,24 @@ const hit = (x: number, y: number, o: { open?: boolean; solid?: boolean; painted
   return { got, asked };
 };
 
-test("收起：刘海算；常驻行里只有画出来的组件算，空隙和隐藏的歌词穿透", () => {
-  assert.equal(hit(300, 10).got, true, "刘海");
-  assert.deepEqual(hit(300, 10), { got: true, asked: 0 }, "刘海不用查 DOM");
-  assert.equal(hit(150, 50, { painted: true }).got, true, "常驻的组件");
-  assert.equal(hit(150, 50, { painted: false }).got, false, "组件之间的空隙、透明隐藏的歌词");
-  assert.deepEqual(hit(150, 200, { painted: true }), { got: false, asked: 0 }, "常驻行外面不查也不算");
-  assert.equal(hit(150, 50, { solid: true }).got, true, "常驻行垫着整块底色：整行都算");
+test("收起：只有黑色刘海展开；常驻行里画出来的组件能点不展开，空隙和隐藏的歌词穿透", () => {
+  assert.deepEqual(hit(300, 10), { got: "island", asked: 0 }, "刘海展开，不用查 DOM");
+  assert.equal(hit(150, 50, { painted: true }).got, "pinned", "常驻的歌词：能点，但不展开（product.md 第 102 条）");
+  assert.equal(hit(300, 50, { painted: true }).got, "pinned", "刘海正下方的歌词也不展开");
+  assert.equal(hit(150, 50, { painted: false }).got, "none", "组件之间的空隙、透明隐藏的歌词");
+  assert.deepEqual(hit(150, 200, { painted: true }), { got: "none", asked: 0 }, "常驻行外面不查也不算");
+  assert.equal(hit(150, 50, { solid: true }).got, "pinned", "常驻行垫着整块底色：整行能点，也不展开");
 });
 
 test("没有常驻行：收起时只有刘海；展开时整个面板都算", () => {
   const bare = { ...layout, pinnedPanel: undefined } as IslandLayout;
-  assert.equal(islandHit({ open: false, layout: bare, solidPinned: false, x: 150, y: 50, painted: () => true }), false);
-  assert.equal(hit(150, 250, { open: true }).got, true, "展开时面板里的空白也算（挪来挪去不收起）");
-  assert.equal(hit(50, 50, { open: true }).got, false);
+  assert.equal(
+    islandHit({ open: false, layout: bare, solidPinned: false, x: 150, y: 50, painted: () => true }),
+    "none",
+  );
+  assert.equal(hit(150, 250, { open: true }).got, "island", "展开时面板里的空白也算（挪来挪去不收起）");
+  assert.equal(hit(150, 50, { open: true, painted: true }).got, "island", "展开后挪到常驻的歌词上不收起");
+  assert.equal(hit(50, 50, { open: true }).got, "none");
 });
 
 test("isPainted：组件格的外壳和撑满的空壳不算，里面的内容算", () => {
