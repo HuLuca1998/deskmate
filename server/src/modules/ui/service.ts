@@ -1,3 +1,4 @@
+import type { OpenRequest } from "../../contract/open.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 
 /**
@@ -30,6 +31,14 @@ export class UiService {
 
   openSettings(tab?: string): void {
     this.events.publish("ui.openSettings", tab ? { tab } : {});
+  }
+
+  /**
+   * 把一个「打开」请求交给所有窗口（adr-022 补记）：客户端窗口发现要开的面板固定在桌面上时走这里，
+   * 那个小窗口收到后送进自己的页面
+   */
+  openTarget(request: OpenRequest): void {
+    this.events.publish("ui.openTarget", request);
   }
 
   closeSettings(): void {

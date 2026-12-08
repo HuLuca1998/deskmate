@@ -28,6 +28,7 @@ export const ROUTES = {
   uiOpenSettings: route("POST", "/api/v1/ui/openSettings"),
   uiGetEditing: route("GET", "/api/v1/ui/getEditing"),
   uiSetEditing: route("POST", "/api/v1/ui/setEditing"),
+  uiOpenTarget: route("POST", "/api/v1/ui/openTarget"),
   placementsGet: route("GET", "/api/v1/placements/getPlacements"),
   placementsSave: route("PUT", "/api/v1/placements/savePlacements"),
   updateGetState: route("GET", "/api/v1/update/getState"),

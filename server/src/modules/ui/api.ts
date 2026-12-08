@@ -1,4 +1,5 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { readOpenRequest } from "../../contract/open.ts";
 import type { Handler } from "../../http/router.ts";
 import type { UiService } from "./service.ts";
 
@@ -16,6 +17,13 @@ export const uiApi = (service: UiService) => ({
       throw new ApiError(ERRORS.invalid, { field: "tab" });
     }
     service.openSettings(tab);
+    return null;
+  }) satisfies Handler,
+  /** 一个「打开」请求（contract/open.ts 的 OpenRequest）：转给所有窗口 */
+  uiOpenTarget: (({ body }) => {
+    const request = readOpenRequest(body);
+    if (!request) throw new ApiError(ERRORS.invalid, { field: "target" });
+    service.openTarget(request);
     return null;
   }) satisfies Handler,
   uiGetEditing: (() => service.getEditing()) satisfies Handler,

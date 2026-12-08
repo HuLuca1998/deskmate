@@ -1,9 +1,9 @@
 import type { DockviewApi } from "dockview-react";
-import { type OpenRequest, pickOpener } from "../../../../server/src/contract/open.ts";
+import type { OpenRequest } from "../../../../server/src/contract/open.ts";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import { chatPanelId, isChatPanelId } from "../../panels/chat/chat-panels.ts";
 import { sendOpen } from "../../plugins/open-bus.ts";
-import { isLive, isPluginPanelId, pluginPanelId } from "../../plugins/plugin-panels.ts";
+import { isPluginPanelId, openerPanel } from "../../plugins/plugin-panels.ts";
 import { openPanel } from "./menu-panel.tsx";
 import { placeOpen, sideWidth } from "./open-place.ts";
 import { MENU_PANEL, panelMeta } from "./panels.ts";
@@ -21,7 +21,9 @@ export type OpenResult =
   /** follow：页面没开或没露着，什么都没做 */
   | "skipped"
   /** 没有开着的插件声明能处理这种目标 */
-  | "noHandler";
+  | "noHandler"
+  /** 该开的面板固定在桌面上：这个窗口不动，由那个小窗口接（product.md 第 108 条） */
+  | "pinned";
 
 /** 发起的对话面板：请求里带了对话就用它；没带、或那个对话没开着，用正亮着的对话面板 */
 function referencePanel(api: DockviewApi, session: string | undefined): string | undefined {
@@ -32,11 +34,7 @@ function referencePanel(api: DockviewApi, session: string | undefined): string |
 }
 
 export function routeOpen(api: DockviewApi, request: OpenRequest, plugins: readonly PluginInfo[]): OpenResult {
-  const opener = pickOpener(
-    plugins.filter(isLive).map((p) => p.manifest),
-    request.target,
-  );
-  const id = opener ? pluginPanelId(opener.plugin, opener.menu) : undefined;
+  const id = openerPanel(plugins, request.target);
   if (!id || !panelMeta(id)?.plugin) return "noHandler";
   const delivery = { target: request.target, source: request.source };
   if (request.source === "follow") return sendOpen(id, delivery) ? "followed" : "skipped";

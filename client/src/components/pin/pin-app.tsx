@@ -1,13 +1,17 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Pin } from "lucide-react";
+import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { usePins } from "../../hooks/use-pins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { qk } from "../../lib/query-keys.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { sendOpen } from "../../plugins/open-bus.ts";
 import { PluginPanelBody } from "../../plugins/plugin-panel.tsx";
-import { isPluginPanelId } from "../../plugins/plugin-panels.ts";
+import { isPluginPanelId, openerPanel } from "../../plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "../../plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 
@@ -23,7 +27,15 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
   const { t } = useT();
   const { settings } = useSettings(initial);
   useLook(settings);
-  useEvents(IGNORE_UI);
+  // 该开的东西归这个小窗口里的面板管时（客户端窗口转来的、agent 的工具发来的）：送进自己的页面（product.md 第 108 条）
+  const queryClient = useQueryClient();
+  useEvents({
+    ...IGNORE_UI,
+    openTarget: ({ target, source }) => {
+      const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
+      if (openerPanel(plugins, target) === panel) sendOpen(panel, { target, source });
+    },
+  });
   const pins = usePins();
   const home = useHomeWidgets();
   // 插件菜单项的面板也能固定出来：这个窗口自己也要知道有哪些插件面板

@@ -5,6 +5,7 @@ import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { closeClient } from "./api/island.ts";
+import { openTargetElsewhere } from "./api/ui.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { MARKET_TAB } from "./components/settings/sections.ts";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
@@ -26,7 +27,7 @@ import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
-import { pluginPanelId } from "./plugins/plugin-panels.ts";
+import { openerPanel, pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
@@ -121,8 +122,15 @@ export function App({ initial, savedDock }: AppProps) {
   // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
   // 「打开」中介（adr-022）：对话里点的、agent 的工具要开的都到这里；没有插件能处理就提示去装一个
   const openTarget = useCallback(
-    (request: OpenRequest) => {
+    (request: OpenRequest, fromPush = false) => {
       const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
+      // 该开的面板固定在桌面上：在那个小窗口里开（product.md 第 108 条），这个窗口不动。
+      // 这里发起的转给所有窗口，小窗口自己接；推送来的它已经收到了，不再转（不然转个没完）
+      const panel = openerPanel(plugins, request.target);
+      if (panel && (queryClient.getQueryData<string[]>(qk.pins) ?? []).includes(panel)) {
+        if (!fromPush) void openTargetElsewhere(request).catch(() => {});
+        return "pinned" as const;
+      }
       const result = controls.current?.openTarget(request, plugins);
       // 主人自己点的才收起设置；agent 开的不打断主人正在设置里做的事
       if (result === "opened" && request.source === "user") setSettingsTab(undefined);
@@ -133,7 +141,7 @@ export function App({ initial, savedDock }: AppProps) {
   );
   const stream = useEvents({
     openSettings,
-    openTarget,
+    openTarget: (request) => void openTarget(request, true),
     closeSettings: () => setSettingsTab(undefined),
     resetDock: () => controls.current?.reset(),
     permissionNeeded: setNeeded,
