@@ -3,7 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
-import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
+import {
+  readProjects,
+  readSessionEventsPush,
+  readSessionMeta,
+  readSessions,
+  type SessionMeta,
+  upsertSession,
+} from "../../../server/src/contract/chat/views.ts";
 import { readCodex } from "../../../server/src/contract/codex.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
@@ -187,6 +194,14 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           // 配置项、用量变了：环境信息跟着重取（只有开着浮层的那个会真去取）
           void queryClient.invalidateQueries({ queryKey: ["sessions", "env"] });
           break;
+        case "sessions.meta": {
+          // 一个对话的状态、用量、标题变了：只换清单里那一条（清单还没取到就不管，取的时候自然是新的）
+          const meta = readSessionMeta(event.payload);
+          if (!meta) break;
+          queryClient.setQueryData<SessionMeta[]>(qk.sessions, (list) => (list ? upsertSession(list, meta) : list));
+          void queryClient.invalidateQueries({ queryKey: qk.environment(meta.id) });
+          break;
+        }
         case "sessions.event": {
           const push = readSessionEventsPush(event.payload);
           if (!push) {

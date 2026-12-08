@@ -9,7 +9,7 @@ import { duration } from "../panels/chat/chat-panels.ts";
 import { useAction } from "./use-action.ts";
 
 /**
- * 对话与项目（docs/adr-017-对话与项目.md）。清单类的经推送整张写进缓存（projects.changed、sessions.changed、
+ * 对话与项目（docs/adr-017-对话与项目.md）。清单类的经推送写进缓存（projects.changed、sessions.changed 是整张，sessions.meta 是单个对话那一条、
  * owner.changed）；一个对话的内容是叠好的 Folded，推送 sessions.event 接着叠（hooks/use-events.ts → contract 的 applyPush）。
  */
 

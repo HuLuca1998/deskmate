@@ -312,14 +312,26 @@ test("轮外的话：记成隐含的一轮，期间状态是工作中，安静�
   // 清单的推送同一拍里并成一次。先等上一轮晚到的元数据（用量这类）推完再数，
   // 不然它正好落在两次改名中间会多数一次（verify 满载时出现过）
   await new Promise((r) => setTimeout(r, 200));
-  const before = pushed.filter((e) => e.type === "sessions.changed").length;
+  // 单个对话变了只推它那一条（sessions.meta），不推整张清单
+  const count = (type: string) => pushed.filter((e) => e.type === type).length;
+  const before = {
+    meta: count("sessions.meta"),
+    all: count("sessions.changed"),
+  };
   await sessions.update(meta.id, { title: "a" });
   await sessions.update(meta.id, { title: "b" });
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(
-    pushed.filter((e) => e.type === "sessions.changed").length - before,
-    2,
-  );
+  assert.equal(count("sessions.meta") - before.meta, 2);
+  assert.equal(count("sessions.changed") - before.all, 0);
+  const last = pushed.findLast((e) => e.type === "sessions.meta")?.payload as {
+    id: string;
+    title: string;
+  };
+  assert.deepEqual([last.id, last.title], [meta.id, "b"]);
+  // 清单本身变了（删掉一个）：推整张
+  sessions.delete(meta.id);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(count("sessions.changed") - before.all, 1);
   sessions.shutdown();
 });
 
