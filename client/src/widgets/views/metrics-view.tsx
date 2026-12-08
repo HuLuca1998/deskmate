@@ -106,13 +106,12 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
   const first = view.items[0];
   if (!first) return null;
 
-  // 1×1 正圆：单个圆环 + 居中读数
+  // 1×1 正圆：单个圆环 + 居中读数（完整指标名放 title，不在 36px 环内硬塞 7px 小字）
   if (size.w === 1 && size.h === 1) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
+      <div className="flex h-full w-full items-center justify-center" title={`${first.label} · ${first.value}`}>
         <Ring ratio={first.ratio} tone={first.tone} size={36} stroke={3}>
-          <b className="font-mono text-[9.5px] leading-none font-bold tabular-nums">{first.value}</b>
-          <span className="mt-0.5 text-[7px] leading-none text-muted-foreground">{first.label.slice(0, 4)}</span>
+          <b className="font-mono text-2xs leading-none font-bold tabular-nums">{first.value}</b>
         </Ring>
       </div>
     );
@@ -132,8 +131,8 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
         <div className="flex h-full w-full items-center gap-2">
           <Ring ratio={first.ratio} tone={first.tone} size={28} stroke={2.8} />
           <div className="flex min-w-0 flex-1 flex-col justify-center">
-            <span className="truncate text-[10px] leading-tight text-muted-foreground">{first.label}</span>
-            <b className="truncate font-mono text-[13px] leading-tight font-semibold tabular-nums">{first.value}</b>
+            <span className="truncate text-2xs leading-tight text-muted-foreground">{first.label}</span>
+            <b className="truncate font-mono text-body leading-tight font-semibold tabular-nums">{first.value}</b>
           </div>
         </div>
       );
@@ -147,9 +146,9 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
             <div key={it.label} className="flex min-w-0 flex-1 flex-col items-center justify-center px-1">
               <div className="flex items-center gap-1">
                 <i aria-hidden className={cn("size-1.5 shrink-0 rounded-full", TONE_BG[it.tone ?? "accent"])} />
-                <span className="truncate text-[8.5px] leading-none font-medium text-muted-foreground">{it.label}</span>
+                <span className="truncate text-2xs leading-none font-medium text-muted-foreground">{it.label}</span>
               </div>
-              <b className="mt-0.5 max-w-full truncate font-mono text-[10.5px] leading-none font-semibold tabular-nums">
+              <b className="mt-0.5 max-w-full truncate font-mono text-2xs leading-none font-semibold tabular-nums">
                 {it.value}
               </b>
             </div>
@@ -161,8 +160,8 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
                 <i aria-hidden className={cn("size-1.5 shrink-0 rounded-full", TONE_BG[it.tone ?? "accent"])} />
               )}
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-[9px] leading-none font-medium text-muted-foreground">{it.label}</span>
-                <b className="mt-0.5 truncate font-mono text-[11px] leading-none font-semibold tabular-nums">
+                <span className="truncate text-2xs leading-none font-medium text-muted-foreground">{it.label}</span>
+                <b className="mt-0.5 truncate font-mono text-caption leading-none font-semibold tabular-nums">
                   {it.value}
                 </b>
               </div>
@@ -178,13 +177,11 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
     if (view.items.length === 1) {
       return (
         <div className="flex h-full w-full flex-col items-center justify-between py-0.5">
-          <span className="w-full truncate text-center text-[10px] font-medium text-muted-foreground">
-            {view.title}
-          </span>
+          <span className="w-full truncate text-center text-2xs font-medium text-muted-foreground">{view.title}</span>
           <Ring ratio={first.ratio} tone={first.tone} size={52} stroke={4}>
-            <b className="font-mono text-[12px] leading-none font-bold tabular-nums">{first.value}</b>
+            <b className="font-mono text-xs leading-none font-bold tabular-nums">{first.value}</b>
           </Ring>
-          <span className="w-full truncate text-center font-mono text-[9.5px] text-muted-foreground">
+          <span className="w-full truncate text-center font-mono text-2xs text-muted-foreground">
             {first.sub ?? first.label}
           </span>
         </div>
@@ -200,10 +197,10 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
               className="col-span-2 flex min-w-0 items-center justify-between gap-2 rounded-lg bg-secondary/45 px-2 py-1"
             >
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-[9px] leading-none text-muted-foreground">{it.label}</span>
+                <span className="truncate text-2xs leading-none text-muted-foreground">{it.label}</span>
                 <b
                   className={cn(
-                    "mt-1 truncate font-mono text-[13px] leading-none font-bold tabular-nums",
+                    "mt-1 truncate font-mono text-body leading-none font-bold tabular-nums",
                     TONE_TEXT[it.tone ?? "accent"],
                   )}
                 >
@@ -214,10 +211,10 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
             </div>
           ) : (
             <div key={it.label} className="flex min-w-0 flex-col justify-center rounded-lg bg-secondary/45 px-1.5 py-1">
-              <span className="truncate text-[8.5px] leading-none text-muted-foreground">{it.label}</span>
+              <span className="truncate text-2xs leading-none text-muted-foreground">{it.label}</span>
               <b
                 className={cn(
-                  "mt-1 truncate font-mono text-[11px] leading-none font-semibold tabular-nums",
+                  "mt-1 truncate font-mono text-caption leading-none font-semibold tabular-nums",
                   TONE_TEXT[it.tone ?? "accent"],
                 )}
               >
@@ -240,9 +237,9 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
   return (
     <div className="flex h-full w-full flex-col justify-between gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-[11px] font-semibold tracking-tight">{view.title}</span>
+        <span className="truncate text-caption font-semibold tracking-tight">{view.title}</span>
         {view.subtitle ? (
-          <span className="truncate font-mono text-[9.5px] text-muted-foreground tabular-nums">{view.subtitle}</span>
+          <span className="truncate font-mono text-2xs text-muted-foreground tabular-nums">{view.subtitle}</span>
         ) : null}
       </div>
       <div className={cn("grid min-h-0 flex-1 gap-1.5", tall && view.items.length === 4 ? "grid-cols-2" : cols)}>
@@ -254,26 +251,26 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
             >
               {it.ratio !== undefined ? (
                 <Ring ratio={it.ratio} tone={it.tone} size={ringSize} stroke={2.8}>
-                  <b className="font-mono text-[8.5px] leading-none font-bold tabular-nums">{it.value}</b>
+                  <b className="font-mono text-2xs leading-none font-bold tabular-nums">{it.value}</b>
                 </Ring>
               ) : (
                 <div className="flex h-[30px] w-full flex-col items-center justify-center">
                   <b
                     className={cn(
-                      "max-w-full truncate font-mono text-[9.5px] leading-tight font-bold tabular-nums",
+                      "max-w-full truncate font-mono text-2xs leading-tight font-bold tabular-nums",
                       TONE_TEXT[it.tone ?? "accent"],
                     )}
                   >
                     {it.value}
                   </b>
                   {it.sub ? (
-                    <span className="max-w-full truncate font-mono text-[8px] leading-none text-muted-foreground tabular-nums">
+                    <span className="max-w-full truncate font-mono text-2xs leading-none text-muted-foreground tabular-nums">
                       {it.sub}
                     </span>
                   ) : null}
                 </div>
               )}
-              <span className="max-w-full truncate text-[8.5px] leading-none font-medium text-muted-foreground">
+              <span className="max-w-full truncate text-2xs leading-none font-medium text-muted-foreground">
                 {it.label}
               </span>
               {it.spark && it.spark.length > 0 ? (
@@ -290,18 +287,18 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
               <div className="flex items-center gap-1.5">
                 {it.ratio !== undefined ? (
                   <Ring ratio={it.ratio} tone={it.tone} size={ringSize} stroke={3}>
-                    <b className="font-mono text-[9.5px] leading-none font-bold tabular-nums">{it.value}</b>
+                    <b className="font-mono text-2xs leading-none font-bold tabular-nums">{it.value}</b>
                   </Ring>
                 ) : (
                   <i aria-hidden className={cn("size-2 shrink-0 rounded-full", TONE_BG[it.tone ?? "accent"])} />
                 )}
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[10px] font-medium text-muted-foreground">{it.label}</span>
+                  <span className="truncate text-2xs font-medium text-muted-foreground">{it.label}</span>
                   {it.ratio === undefined ? (
-                    <b className="truncate font-mono text-[12px] font-semibold tabular-nums">{it.value}</b>
+                    <b className="truncate font-mono text-xs font-semibold tabular-nums">{it.value}</b>
                   ) : null}
                   {it.sub ? (
-                    <span className="truncate font-mono text-[9.5px] text-muted-foreground tabular-nums">{it.sub}</span>
+                    <span className="truncate font-mono text-2xs text-muted-foreground tabular-nums">{it.sub}</span>
                   ) : null}
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import { LoaderCircle, Server, Terminal } from "lucide-react";
+import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -162,7 +162,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
                 {editing.id}
               </code>
             )}
-            {idError ? <span className="text-[11px] text-destructive">{idError}</span> : null}
+            {idError ? <span className="text-caption text-destructive">{idError}</span> : null}
           </div>
 
           {/* 显示名称 */}
@@ -180,7 +180,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               className="h-8 text-xs select-text md:text-xs"
             />
             {errors.name ? (
-              <span className="text-[11px] text-destructive">{t("settings:codex.providers.dialog.nameInvalid")}</span>
+              <span className="text-caption text-destructive">{t("settings:codex.providers.dialog.nameInvalid")}</span>
             ) : null}
           </div>
 
@@ -197,7 +197,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               onChange={(e) => setDraft((d) => ({ ...d, baseUrl: e.currentTarget.value }))}
               className="h-8 font-mono text-xs select-text"
             />
-            {urlError ? <span className="text-[11px] text-destructive">{urlError}</span> : null}
+            {urlError ? <span className="text-caption text-destructive">{urlError}</span> : null}
           </div>
 
           {/* 协议 */}
@@ -225,24 +225,36 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
           </div>
 
           {editing?.authCommand ? (
-            <div className="flex items-start gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-[11.5px] leading-snug text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="flex items-start gap-2 rounded-lg bg-secondary/50 px-3 py-2 text-caption leading-snug text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
               <Terminal className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
               <span>{t("settings:codex.providers.dialog.authCommandNote")}</span>
             </div>
           ) : null}
 
           {submitted && errors.form === "empty" ? (
-            <span className="text-[11.5px] text-destructive">{t("settings:codex.providers.dialog.emptyError")}</span>
+            <span className="text-caption text-destructive">{t("settings:codex.providers.dialog.emptyError")}</span>
           ) : null}
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={save.pending}>
-            {t("settings:codex.providers.dialog.cancel")}
+          <Button
+            variant="secondary"
+            size="icon"
+            title={t("settings:codex.providers.dialog.cancel")}
+            aria-label={t("settings:codex.providers.dialog.cancel")}
+            onClick={onClose}
+            disabled={save.pending}
+          >
+            <X />
           </Button>
-          <Button onClick={() => void submit()} disabled={!canSubmit}>
-            {save.pending ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
-            {t("settings:codex.providers.dialog.save")}
+          <Button
+            size="icon"
+            title={t("settings:codex.providers.dialog.save")}
+            aria-label={t("settings:codex.providers.dialog.save")}
+            onClick={() => void submit()}
+            disabled={!canSubmit}
+          >
+            {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
           </Button>
         </DialogFooter>
       </DialogContent>

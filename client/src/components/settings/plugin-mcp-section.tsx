@@ -28,7 +28,7 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-xs font-semibold text-foreground">{t("plugins:mcp.title")}</b>
-          <small className="text-[11px] leading-snug text-muted-foreground">{t("plugins:mcp.note")}</small>
+          <small className="text-caption leading-snug text-muted-foreground">{t("plugins:mcp.note")}</small>
         </div>
         <Button
           variant="secondary"
@@ -67,12 +67,12 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
                 )}
               />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{server.name}</span>
-              <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="shrink-0 font-mono text-caption text-muted-foreground tabular-nums">
                 {t("plugins:mcp.tools", { count: server.tools.length })}
               </span>
               <span
                 className={cn(
-                  "shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium",
+                  "shrink-0 rounded-full px-2 py-0.5 text-2xs font-medium",
                   server.enabled ? "bg-secondary text-foreground" : "bg-secondary/60 text-muted-foreground",
                 )}
               >
@@ -80,7 +80,7 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
               </span>
               <ChevronRight
                 aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-(--dur-1) group-hover:translate-x-0.5 group-hover:text-foreground"
+                className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-(--dur-1) group-hover:translate-x-0.5 group-hover:text-foreground"
               />
             </button>
           );

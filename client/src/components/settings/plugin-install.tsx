@@ -72,7 +72,7 @@ export function PluginInstallControl() {
           aria-label={check}
           disabled={!source.trim() || checking}
         >
-          {checking ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Search />}
+          {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
         </Button>
       </form>
       {staged ? (

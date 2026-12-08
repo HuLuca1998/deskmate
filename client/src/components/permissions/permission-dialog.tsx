@@ -36,7 +36,7 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
             {granted ? <Check /> : id ? PERMISSION_ICONS[id] : null}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <DialogTitle className="text-[15px] leading-snug">
+            <DialogTitle className="text-title leading-snug">
               {t("settings:permissions.dialog.title", { name })}
             </DialogTitle>
             <DialogDescription className="text-xs leading-relaxed">

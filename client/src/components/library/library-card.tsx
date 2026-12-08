@@ -60,7 +60,7 @@ export function LibraryCard({
       </span>
       <span className="flex items-center gap-1 px-0.5 text-xs">
         <b className="truncate font-medium">{name}</b>
-        <small className="shrink-0 font-mono text-[11px] text-muted-foreground">
+        <small className="shrink-0 font-mono text-caption text-muted-foreground">
           {size.w}×{size.h}
         </small>
         {island ? <PanelTop className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}

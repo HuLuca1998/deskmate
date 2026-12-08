@@ -52,7 +52,7 @@ function SettingsPage({ plugin }: { plugin: PluginInfo }) {
   }
   return (
     <div className="flex h-80 flex-col overflow-hidden rounded-lg bg-background shadow-[inset_0_0_0_1px_var(--border)]">
-      <div className="flex h-7 shrink-0 items-center px-3 text-[11px] text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
+      <div className="flex h-7 shrink-0 items-center px-3 text-caption text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
         {t("plugins:frame.from", { name })}
       </div>
       <PluginFrame plugin={m.id} src={pageUrl(m, m.settings.page)} title={name} className="min-h-0 flex-1" />
@@ -267,7 +267,7 @@ export function usePluginsSection(): SettingsSection {
       icon: <Blocks />,
       badge:
         plugins.length > 0 ? (
-          <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+          <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
             {plugins.length}
           </span>
         ) : undefined,

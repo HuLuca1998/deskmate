@@ -94,7 +94,7 @@ export function DragApp({ initial }: { initial: Settings }) {
     <div ref={moveRef} className="pointer-events-none fixed top-0 left-0" style={{ width, height }}>
       <div
         ref={sizeRef}
-        className="grid size-full origin-center drop-shadow-[0_20px_34px_var(--lift-shadow)] transition-[scale,opacity] duration-(--dur-2) ease-pop motion-reduce:transition-none"
+        className="grid size-full origin-center drop-shadow-[0_20px_34px_var(--lift-shadow)] transition-[scale,opacity] duration-(--dur-2) ease-pop"
         style={{
           gridTemplateColumns: `repeat(${ghost.w}, ${CELL}px)`,
           gridTemplateRows: `repeat(${ghost.h}, ${CELL}px)`,

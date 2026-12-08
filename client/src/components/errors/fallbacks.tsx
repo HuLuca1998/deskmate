@@ -2,9 +2,9 @@ import { Check, ChevronDown, Copy, RefreshCw, RotateCcw, ScrollText, TriangleAle
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_CUSTOM, resolveTheme } from "../../../../server/src/contract/theme/themes.ts";
+import { DEFAULT_CUSTOM } from "../../../../server/src/contract/theme/themes.ts";
+import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { themeVars } from "../../lib/theme-vars.ts";
 import type { FallbackProps } from "./error-boundary.tsx";
 import type { Failure } from "./failure.ts";
 
@@ -13,9 +13,7 @@ import type { Failure } from "./failure.ts";
  * 视觉沿用设置页（环境 / Codex）的克制卡片语言：柔和告警徽标、图标动作钮、默认收起的等宽诊断条与运行日志位置提示。
  */
 
-const LOG_PATH = "~/.deskmate/logs/main.log";
 const LOG_TAG = "[client]";
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 const COPIED_MS = 1600;
 
 function formatSummary(failure: Failure, empty: string): string {
@@ -24,7 +22,7 @@ function formatSummary(failure: Failure, empty: string): string {
 }
 
 function formatReport(summary: string): string {
-  return `${summary}\nLog: ${LOG_PATH} (${LOG_TAG})`;
+  return `${summary}\nTag: ${LOG_TAG}`;
 }
 
 /** 复制出错摘要与日志位置，并在短时间内切换成已复制勾号 */
@@ -57,12 +55,7 @@ function useFallbackTheme(): void {
   useLayoutEffect(() => {
     const html = document.documentElement;
     const query = window.matchMedia(DARK_QUERY);
-    const apply = () => {
-      const scheme = query.matches ? "dark" : "light";
-      const theme = resolveTheme("graphite", scheme, DEFAULT_CUSTOM);
-      for (const [name, value] of Object.entries(themeVars(theme))) html.style.setProperty(name, value);
-      html.classList.toggle("dark", scheme === "dark");
-    };
+    const apply = () => applyThemeVars("graphite", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
     if (!html.style.getPropertyValue("--window")) apply();
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);
@@ -72,16 +65,10 @@ function useFallbackTheme(): void {
 function LogHint({ className }: { className?: string }) {
   const { t } = useT();
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground", className)}>
       <ScrollText className="size-3 shrink-0" aria-hidden />
       <span>{t("common:errors.logLabel")}</span>
-      <code
-        title={LOG_PATH}
-        className="max-w-full truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text"
-      >
-        {LOG_PATH}
-      </code>
-      <code className="rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+      <code className="rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
         {LOG_TAG}
       </code>
     </div>
@@ -125,17 +112,15 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
         </div>
 
         {/* 窄侧栏（120–359px 竖排紧凑卡）与宽面板（≥ 360px 横排舒展卡） */}
-        <div className="hidden w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] motion-reduce:animate-none @[120px]:block @[360px]:rounded-2xl">
+        <div className="hidden w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] @[120px]:block @[360px]:rounded-2xl">
           <div className="flex flex-col items-center gap-2.5 px-3.5 py-4 text-center @[360px]:flex-row @[360px]:items-start @[360px]:gap-3.5 @[360px]:px-5 @[360px]:py-4 @[360px]:text-left">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)] @[360px]:size-10">
               <TriangleAlert className="size-4 @[360px]:size-[18px]" aria-hidden />
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="m-0 text-[13px] font-semibold tracking-[-0.01em] text-foreground @[360px]:text-[13.5px]">
-                {title}
-              </p>
-              <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground @[360px]:text-xs">{hint}</p>
+              <p className="m-0 text-body font-semibold tracking-[-0.01em] text-foreground">{title}</p>
+              <p className="m-0 text-caption leading-relaxed text-muted-foreground @[360px]:text-xs">{hint}</p>
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
@@ -153,7 +138,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
               <code
                 title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground select-text"
+                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
               >
                 {summary}
               </code>
@@ -168,7 +153,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               >
                 <ChevronDown
                   className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
                     expanded && "rotate-180",
                   )}
                 />
@@ -176,8 +161,8 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </div>
 
             {expanded ? (
-              <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2 motion-reduce:animate-none">
-                <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
+              <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2">
+                <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
                   {summary}
                 </pre>
                 <LogHint className="@[360px]:hidden" />
@@ -215,14 +200,14 @@ export function RootFallback({ failure }: FallbackProps) {
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-5 [background-image:var(--panel-glow)] sm:p-8">
-        <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)] motion-reduce:animate-none">
+        <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)]">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]">
               <TriangleAlert className="size-5" aria-hidden />
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="m-0 text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+              <h1 className="m-0 text-title font-semibold tracking-[-0.015em] text-foreground">
                 {t("common:errors.rootTitle")}
               </h1>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("common:errors.rootHint")}</p>
@@ -249,7 +234,7 @@ export function RootFallback({ failure }: FallbackProps) {
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
               <code
                 title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground select-text"
+                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
               >
                 {summary}
               </code>
@@ -264,7 +249,7 @@ export function RootFallback({ failure }: FallbackProps) {
               >
                 <ChevronDown
                   className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
                     expanded && "rotate-180",
                   )}
                 />
@@ -272,7 +257,7 @@ export function RootFallback({ failure }: FallbackProps) {
             </div>
 
             {expanded ? (
-              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text motion-reduce:animate-none">
+              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
                 {summary}
               </pre>
             ) : null}

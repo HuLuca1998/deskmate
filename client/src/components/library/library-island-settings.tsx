@@ -16,9 +16,9 @@ function CompactSlider(props: {
 }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-xl bg-secondary/45 px-2.5 py-2 shadow-[inset_0_0_0_1px_var(--border)]">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
+      <div className="flex items-center justify-between gap-2 text-caption">
         <span className="truncate font-medium text-foreground">{props.label}</span>
-        <output className="shrink-0 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
+        <output className="shrink-0 font-mono text-caption font-medium text-muted-foreground tabular-nums">
           {props.format(props.value)}
         </output>
       </div>
@@ -54,11 +54,11 @@ export function LibraryIslandSettings({
       className="flex flex-col gap-2.5 border-b border-border bg-card/45 px-3 py-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+        <span className="text-caption font-semibold tracking-wide text-muted-foreground">
           {t("shell:library.islandSettings")}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             <span>{t("settings:island.enabled.name")}</span>
             <Switch
               aria-label={t("settings:island.enabled.name")}
@@ -81,7 +81,7 @@ export function LibraryIslandSettings({
             }))}
             onChange={(background) => set({ background })}
           />
-          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             <span>{t("settings:island.pet.name")}</span>
             <Switch
               aria-label={t("settings:island.pet.name")}
@@ -97,7 +97,7 @@ export function LibraryIslandSettings({
               onChange={(petSkin) => set({ petSkin })}
             />
           ) : null}
-          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+          <div className="flex items-center gap-1.5 rounded-full bg-secondary/55 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]">
             <span>{t("settings:island.expanded.name")}</span>
             <Switch
               aria-label={t("settings:island.expanded.name")}

@@ -33,17 +33,10 @@ function Thought({ item }: { item: Of<"thought"> }) {
         disabled={!text}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-body text-muted-foreground transition-colors duration-(--dur-1) outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
-        <span
-          className={cn(
-            "tabular-nums",
-            active && "animate-[dm-breathe_1.8s_ease-in-out_infinite] motion-reduce:animate-none",
-          )}
-        >
-          {label}
-        </span>
+        <span className={cn("tabular-nums", active && "animate-breathe")}>{label}</span>
         {text ? (
           <ChevronRight
             aria-hidden
@@ -52,7 +45,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
         ) : null}
       </button>
       {open ? (
-        <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text motion-reduce:animate-none">
+        <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-body leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
           {item.text}
         </div>
       ) : null}
@@ -71,7 +64,7 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
-    <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+    <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
       <button
         type="button"
         disabled={!item.detail}
@@ -84,12 +77,15 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
         {item.detail ? (
           <ChevronRight
             aria-hidden
-            className={cn("mt-0.5 size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")}
+            className={cn(
+              "mt-0.5 size-3.5 shrink-0 opacity-60 transition-transform duration-(--dur-1)",
+              open && "rotate-90",
+            )}
           />
         ) : null}
       </button>
       {open && item.detail ? (
-        <pre className="m-0 mt-1.5 max-h-48 overflow-auto font-mono text-[11px] whitespace-pre-wrap break-all text-foreground/85 select-text">
+        <pre className="m-0 mt-1.5 max-h-48 overflow-auto font-mono text-caption whitespace-pre-wrap break-all text-foreground/85 select-text">
           {item.detail}
         </pre>
       ) : null}
@@ -112,7 +108,7 @@ export const ItemView = memo(function ItemView({
   switch (item.kind) {
     case "user":
       return (
-        <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-3.5 py-2 text-[13.5px] leading-relaxed break-words whitespace-pre-wrap select-text">
+        <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-3.5 py-2 text-body leading-relaxed break-words whitespace-pre-wrap select-text">
           {item.text}
         </div>
       );
@@ -128,7 +124,7 @@ export const ItemView = memo(function ItemView({
       return <AskCard item={item} pending={answering} onAnswer={onAnswer} />;
     case "stop":
       return (
-        <div className="flex items-center gap-1.5 px-1.5 text-[12px] text-muted-foreground">
+        <div className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
           <OctagonX className="size-3.5" aria-hidden />
           {t(STOPS[item.stop] ?? "chat:stop.other", { reason: item.stop })}
         </div>

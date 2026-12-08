@@ -66,8 +66,8 @@ function MarketCard({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <b className="text-[14px] font-semibold text-foreground">{name}</b>
-            <span className="font-mono text-[11px] text-muted-foreground">@{entry.author}</span>
+            <b className="text-title font-semibold text-foreground">{name}</b>
+            <span className="font-mono text-caption text-muted-foreground">@{entry.author}</span>
             {installed ? (
               <Badge variant="secondary" className="gap-1 text-ok">
                 <Check className="size-3" />
@@ -80,7 +80,7 @@ function MarketCard({
             {entry.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                className="rounded-full bg-secondary px-2 py-0.5 font-mono text-2xs text-muted-foreground"
               >
                 {tag}
               </span>
@@ -89,7 +89,7 @@ function MarketCard({
               href={entry.repo}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              className="ml-auto inline-flex items-center gap-1 font-mono text-caption text-muted-foreground underline-offset-4 transition-colors duration-(--dur-1) hover:text-foreground hover:underline"
               title={t("plugins:market.openRepo", { name })}
             >
               <span>GitHub</span>
@@ -126,11 +126,7 @@ function MarketCard({
               aria-label={t("plugins:market.install", { name })}
               onClick={() => void startInstall()}
             >
-              {checking ? (
-                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <Download className="size-4" />
-              )}
+              {checking ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
             </Button>
           )}
         </div>
@@ -175,7 +171,7 @@ export const PLUGIN_MARKET_SECTION: SettingsSection = {
   icon: <Store />,
   badge:
     MARKET_ENTRIES.length > 0 ? (
-      <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+      <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
         {MARKET_ENTRIES.length}
       </span>
     ) : undefined,

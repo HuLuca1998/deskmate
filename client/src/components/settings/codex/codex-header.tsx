@@ -88,10 +88,10 @@ export function CodexHeader() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <b className="text-[13px] font-semibold text-foreground">{t("settings:codex.header.title")}</b>
+              <b className="text-body font-semibold text-foreground">{t("settings:codex.header.title")}</b>
               <code
                 title={codex?.dir}
-                className="max-w-[280px] truncate rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text"
+                className="max-w-[280px] truncate rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text"
               >
                 {displayDir}
               </code>
@@ -108,7 +108,7 @@ export function CodexHeader() {
                 </Button>
               ) : null}
             </div>
-            <small className="flex items-center gap-1.5 text-[11.5px] leading-snug text-muted-foreground">
+            <small className="flex items-center gap-1.5 text-caption leading-snug text-muted-foreground">
               <ShieldCheck className="size-3 shrink-0 opacity-80" aria-hidden />
               <span>{t("settings:codex.header.note")}</span>
             </small>
@@ -122,15 +122,15 @@ export function CodexHeader() {
             disabled={loading || reloading}
             onClick={handleReload}
           >
-            <RefreshCw className={cn((loading || reloading) && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
           </Button>
         </div>
 
         {codex ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-secondary/25 px-4 py-2 text-[11.5px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-secondary/25 px-4 py-2 text-caption text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <i aria-hidden className={cn("size-1.5 rounded-full", fileDotClass(codex.config))} />
-              <code className="font-mono text-[11px] text-foreground/85">config.toml</code>
+              <code className="font-mono text-caption text-foreground/85">config.toml</code>
               <span className={cn(codex.config === "unreadable" && "font-medium text-destructive")}>
                 {t(`settings:codex.file.${codex.config}`)}
               </span>
@@ -138,7 +138,7 @@ export function CodexHeader() {
 
             <span className="inline-flex items-center gap-1.5">
               <i aria-hidden className={cn("size-1.5 rounded-full", fileDotClass(codex.auth))} />
-              <code className="font-mono text-[11px] text-foreground/85">auth.json</code>
+              <code className="font-mono text-caption text-foreground/85">auth.json</code>
               <span className={cn(codex.auth === "unreadable" && "font-medium text-destructive")}>
                 {t(`settings:codex.file.${codex.auth}`)}
               </span>

@@ -74,9 +74,9 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
         mode={isExpanded ? "expanded" : "card"}
       />
       {/* 一圈细边：不接鼠标，只在悬停时淡入 */}
-      <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-2) ease-(--ease-out-soft) group-hover:opacity-100 motion-reduce:transition-none" />
+      <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-2) ease-(--ease-out-soft) group-hover:opacity-100" />
       {/* 悬停顶栏：无左侧文字徽标保持干净，整条可拖窗口，右上角仅悬停浮出胶囊（切尺寸、设置、关闭） */}
-      <div className="absolute inset-x-0 top-0 flex h-8 items-center px-2 opacity-0 transition-opacity duration-(--dur-2) ease-(--ease-out-soft) select-none [-webkit-app-region:drag] group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
+      <div className="absolute inset-x-0 top-0 flex h-8 items-center px-2 opacity-0 transition-opacity duration-(--dur-2) ease-(--ease-out-soft) select-none [-webkit-app-region:drag] group-hover:opacity-100 focus-within:opacity-100">
         <div className="ml-auto flex items-center gap-0.5 rounded-full bg-background/75 p-0.5 shadow-[inset_0_0_0_1px_var(--border)] [-webkit-app-region:no-drag]">
           {hasExpanded ? (
             <button

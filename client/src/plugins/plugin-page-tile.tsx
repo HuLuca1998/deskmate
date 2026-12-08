@@ -13,7 +13,7 @@ export function PluginPageTile({ view }: { view: Extract<WidgetView, { shape: "p
   return (
     <div className="relative h-full overflow-hidden rounded-tile bg-card shadow-tile">
       <PluginFrame plugin={view.plugin} src={view.src} title={name} />
-      <span className="pointer-events-none absolute top-1.5 left-1.5 max-w-[70%] truncate rounded-full bg-background/85 px-1.5 text-[10px] leading-4 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+      <span className="pointer-events-none absolute top-1.5 left-1.5 max-w-[70%] truncate rounded-full bg-background/85 px-1.5 text-2xs leading-4 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
         {name}
       </span>
     </div>

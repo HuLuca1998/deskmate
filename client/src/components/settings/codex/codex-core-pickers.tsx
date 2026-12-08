@@ -53,7 +53,7 @@ export function ModelPickerMenu(props: {
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-xs font-medium">{m.name ?? m.slug}</span>
                 {m.name && m.name !== m.slug ? (
-                  <span className="truncate font-mono text-[10.5px] text-muted-foreground">{m.slug}</span>
+                  <span className="truncate font-mono text-2xs text-muted-foreground">{m.slug}</span>
                 ) : null}
               </span>
               {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
@@ -64,9 +64,7 @@ export function ModelPickerMenu(props: {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-[10.5px]">
-                {t("settings:codex.core.model.hiddenGroup")}
-              </DropdownMenuLabel>
+              <DropdownMenuLabel className="text-2xs">{t("settings:codex.core.model.hiddenGroup")}</DropdownMenuLabel>
               {hidden.map((m) => {
                 const active = current === m.slug;
                 return (
@@ -78,7 +76,7 @@ export function ModelPickerMenu(props: {
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate text-xs">{m.name ?? m.slug}</span>
                       {m.name && m.name !== m.slug ? (
-                        <span className="truncate font-mono text-[10.5px] opacity-80">{m.slug}</span>
+                        <span className="truncate font-mono text-2xs opacity-80">{m.slug}</span>
                       ) : null}
                     </span>
                     {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
@@ -113,7 +111,7 @@ export function ProviderPickerMenu(props: {
             <>
               <span className="truncate">{props.selected?.name ?? props.value}</span>
               {props.selected?.name && props.selected.name !== props.selected.id ? (
-                <code className="shrink-0 font-mono text-[10.5px] text-muted-foreground">{props.selected.id}</code>
+                <code className="shrink-0 font-mono text-2xs text-muted-foreground">{props.selected.id}</code>
               ) : null}
             </>
           ) : (
@@ -140,11 +138,11 @@ export function ProviderPickerMenu(props: {
                 <span className="flex items-center gap-1.5 text-xs font-medium">
                   <span className="truncate">{p.name ?? p.id}</span>
                   {p.name && p.name !== p.id ? (
-                    <code className="font-mono text-[10.5px] font-normal text-muted-foreground">{p.id}</code>
+                    <code className="font-mono text-2xs font-normal text-muted-foreground">{p.id}</code>
                   ) : null}
                 </span>
                 {p.baseUrl ? (
-                  <span className="truncate font-mono text-[10.5px] text-muted-foreground">{p.baseUrl}</span>
+                  <span className="truncate font-mono text-2xs text-muted-foreground">{p.baseUrl}</span>
                 ) : null}
               </span>
               {active ? <Check className="size-3.5 shrink-0 text-primary" /> : null}

@@ -1,6 +1,6 @@
 import type { SessionMeta, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 
-/** 侧栏「项目」区块的纯逻辑（不引 React，有测试）：按项目分对话、折叠状态的存取、状态标记、浮层位置 */
+/** 侧栏「项目」区块的纯逻辑（不引 React，有测试）：按项目分对话、折叠状态的存取、状态标记 */
 
 /** 对话按项目分好（清单本身已按最近动过排好，组内保持这个顺序）；归档的不列，在「对话」页的「已归档」里 */
 export function byProject(sessions: readonly SessionMeta[] | undefined): Map<string, SessionMeta[]> {
@@ -32,11 +32,6 @@ export function toggled(set: ReadonlySet<string>, id: string, collapse = !set.ha
   if (collapse) next.add(id);
   else next.delete(id);
   return next;
-}
-
-/** 仅图标档的浮层：贴着按钮右边，底下放不下就往上挪，顶上至少留 12px */
-export function popoverAt(rect: { top: number; right: number }, viewport: number, height: number) {
-  return { top: Math.min(rect.top, Math.max(12, viewport - height)), left: rect.right + 8 };
 }
 
 // ---- 折起来的项目存在本地存储：读回来的当 unknown 逐项检查（硬规矩 4） ----

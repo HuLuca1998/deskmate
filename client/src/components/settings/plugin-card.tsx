@@ -20,7 +20,7 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
   const cancel = t("plugins:remove.cancel");
   const confirm = t("plugins:remove.confirm");
   return (
-    <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5 motion-reduce:animate-none">
+    <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <b className="text-xs font-semibold">{t("plugins:remove.ask", { name: props.name })}</b>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -109,7 +109,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
               {statusText(plugin, t)}
             </span>
           </span>
-          <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2 font-mono text-caption text-muted-foreground">
             <span className="shrink-0 rounded bg-background/70 px-1.5 py-0.5 text-foreground/85">
               v{plugin.manifest.version}
             </span>
@@ -131,11 +131,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
             disabled={actions.restart.pending}
             onClick={() => void actions.restart.run(id)}
           >
-            {actions.restart.pending ? (
-              <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-            ) : (
-              <RotateCw />
-            )}
+            {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
           </Button>
         ) : null}
         <Button
@@ -147,11 +143,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           disabled={actions.upgrade.pending}
           onClick={() => void checkUpgrade()}
         >
-          {actions.upgrade.pending ? (
-            <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-          ) : (
-            <RefreshCw />
-          )}
+          {actions.upgrade.pending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
         </Button>
         <Button
           variant="ghost"
@@ -174,7 +166,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           onCheckedChange={(on) => void actions.enable.run(id, on)}
         />
       </div>
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-caption text-muted-foreground">
         <span className="truncate font-mono tabular-nums">
           {t("plugins:storage.cacheSummary", { size: formatBytes(cacheBytes) })}
         </span>

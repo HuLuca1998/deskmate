@@ -93,11 +93,8 @@ export function WorkspaceGrantDialog() {
 
           <div className="relative flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-dialog ring-1 ring-border">
             <div className="flex items-center justify-between gap-2 bg-secondary/45 px-4 py-2.5 shadow-[inset_0_-1px_0_var(--border)]">
-              <span className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
-                <i
-                  aria-hidden
-                  className="size-2 shrink-0 animate-[dm-breathe_2.4s_ease-in-out_infinite] rounded-full bg-warn motion-reduce:animate-none"
-                />
+              <span className="flex items-center gap-2 text-caption font-semibold tracking-wide text-muted-foreground">
+                <i aria-hidden className="size-2 shrink-0 animate-breathe rounded-full bg-warn" />
                 {t("plugins:workspace.grant.eyebrow")}
               </span>
               {total > 1 ? (
@@ -113,7 +110,7 @@ export function WorkspaceGrantDialog() {
                   >
                     <ChevronLeft className="size-3.5" />
                   </Button>
-                  <span className="px-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="px-1 font-mono text-caption text-muted-foreground tabular-nums">
                     {t("plugins:workspace.grant.queueCount", { current: active.index + 1, total })}
                   </span>
                   <Button
@@ -133,14 +130,14 @@ export function WorkspaceGrantDialog() {
 
             <div
               key={request.requestId}
-              className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 p-5 motion-reduce:animate-none"
+              className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 p-5"
             >
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
                   <FolderLock className="size-5" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <DialogTitle className="text-[14.5px] leading-snug font-semibold text-foreground">
+                  <DialogTitle className="text-title leading-snug font-semibold text-foreground">
                     {t("plugins:workspace.grant.title", { plugin: pluginName })}
                   </DialogTitle>
                   <DialogDescription className="text-xs leading-snug text-muted-foreground">
@@ -152,10 +149,10 @@ export function WorkspaceGrantDialog() {
               <div className="flex items-start gap-2.5 rounded-lg bg-secondary/50 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
                 <Folder className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <b className="truncate text-[13px] leading-snug font-semibold text-foreground">
+                  <b className="truncate text-body leading-snug font-semibold text-foreground">
                     {request.project.name}
                   </b>
-                  <code className="font-mono text-[11px] leading-relaxed break-all text-muted-foreground select-text">
+                  <code className="font-mono text-caption leading-relaxed break-all text-muted-foreground select-text">
                     {request.project.path}
                   </code>
                 </div>
@@ -167,7 +164,7 @@ export function WorkspaceGrantDialog() {
                   {request.caps.files ? (
                     <span
                       data-workspace-cap="files"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-[11.5px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
                     >
                       <FileText className="size-3 text-primary" aria-hidden />
                       {t("plugins:workspace.capFiles")}
@@ -176,7 +173,7 @@ export function WorkspaceGrantDialog() {
                   {request.caps.git ? (
                     <span
                       data-workspace-cap="git"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-[11.5px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
                     >
                       <GitBranch className="size-3 text-primary" aria-hidden />
                       {t("plugins:workspace.capGit")}
@@ -193,7 +190,7 @@ export function WorkspaceGrantDialog() {
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
                   <p className="m-0 text-xs leading-relaxed text-foreground">{t("plugins:workspace.riskNote")}</p>
                 </div>
-                <div className="flex items-start gap-1.5 pl-6 text-[11px] leading-snug text-muted-foreground">
+                <div className="flex items-start gap-1.5 pl-6 text-caption leading-snug text-muted-foreground">
                   <Globe className="mt-0.5 size-3 shrink-0 opacity-75" aria-hidden />
                   {declaredHosts.length > 0 ? (
                     <span className="font-mono break-all">
@@ -207,7 +204,7 @@ export function WorkspaceGrantDialog() {
             </div>
 
             <div className="flex items-center justify-between gap-3 bg-secondary/35 px-5 py-3 shadow-[inset_0_1px_0_var(--border)]">
-              <small className="text-[11px] leading-snug text-muted-foreground">
+              <small className="text-caption leading-snug text-muted-foreground">
                 {t("plugins:workspace.grant.footerHint")}
               </small>
               <div className="flex shrink-0 items-center gap-2">
@@ -220,7 +217,7 @@ export function WorkspaceGrantDialog() {
                   disabled={answer.pending}
                   onClick={() => void decide(false)}
                 >
-                  {deciding === "deny" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <X />}
+                  {deciding === "deny" ? <LoaderCircle className="animate-spin" /> : <X />}
                 </Button>
                 <Button
                   size="icon"
@@ -230,11 +227,7 @@ export function WorkspaceGrantDialog() {
                   disabled={answer.pending}
                   onClick={() => void decide(true)}
                 >
-                  {deciding === "allow" ? (
-                    <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <Check />
-                  )}
+                  {deciding === "allow" ? <LoaderCircle className="animate-spin" /> : <Check />}
                 </Button>
               </div>
             </div>

@@ -9,19 +9,16 @@ import { planProgress } from "./chat-panels.ts";
 
 function Entries({ entries }: { entries: readonly PlanEntry[] }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-body">
       {entries.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整张换，位置就是身份
         <li key={i} className="flex items-start gap-2">
           {e.status === "completed" ? (
             <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
           ) : e.status === "in_progress" ? (
-            <LoaderCircle
-              className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-              aria-hidden
-            />
+            <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
           ) : (
-            <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
+            <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           )}
           <span
             className={cn(
@@ -43,7 +40,7 @@ export function Plan({ entries }: { entries: readonly PlanEntry[] }) {
   const { done, total } = planProgress(entries);
   return (
     <section data-plan aria-label={t("chat:plan.title")} className="rounded-lg px-3 py-2.5 ring-1 ring-border">
-      <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-muted-foreground">
+      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
         {t("chat:plan.title")}
         <span className="tabular-nums">
           {done}/{total}
@@ -67,7 +64,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
     <div data-pinned-plan className="shrink-0 px-4 pt-2">
       <section
         aria-label={t("chat:plan.title")}
-        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card/80 shadow-tile ring-1 ring-border motion-reduce:animate-none"
+        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card/80 shadow-tile ring-1 ring-border"
       >
         <i
           aria-hidden
@@ -80,7 +77,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           aria-label={label}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ChevronRight
             className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
@@ -93,7 +90,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           {!open && current ? <span className="min-w-0 truncate text-muted-foreground">{current.content}</span> : null}
         </button>
         {open ? (
-          <div className="max-h-40 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5 motion-reduce:animate-none">
+          <div className="max-h-40 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5">
             <Entries entries={entries} />
           </div>
         ) : null}

@@ -19,12 +19,7 @@ export const ICON_BTN =
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
-  running: (
-    <LoaderCircle
-      aria-hidden
-      className="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-    />
-  ),
+  running: <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin text-muted-foreground" />,
   error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
 };
 
@@ -64,7 +59,7 @@ export function SessionRow(p: {
           setMenu(true);
         }}
         className={cn(
-          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
           p.active
             ? "font-medium text-sidebar-foreground"
             : p.open
@@ -84,7 +79,7 @@ export function SessionRow(p: {
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute right-2 text-[11px] text-muted-foreground/75 tabular-nums transition-opacity duration-(--dur-1)",
+          "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
           menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
         )}
       >

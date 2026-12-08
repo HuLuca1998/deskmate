@@ -68,7 +68,7 @@ export function Composer({
               e.preventDefault();
               void send();
             }}
-            className="max-h-48 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-[13.5px] leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground/70"
+            className="max-h-48 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-body leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground"
           />
           {running ? (
             <Button
@@ -104,7 +104,7 @@ export function Composer({
                 disabled={option.choices.length === 0}
                 title={words.name(option)}
                 aria-label={words.name(option)}
-                className="flex h-6 max-w-48 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-6 max-w-48 shrink-0 items-center gap-1 rounded-md px-1.5 text-caption text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="truncate">{label}</span>
                 <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
@@ -117,9 +117,9 @@ export function Composer({
                   {option.choices.map((c) => (
                     <DropdownMenuRadioItem key={c.value} value={c.value} className="items-start">
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-[12.5px]">{words.value(option, c.value)}</span>
+                        <span className="truncate text-body">{words.value(option, c.value)}</span>
                         {c.description ? (
-                          <span className="line-clamp-2 text-[11px] text-muted-foreground">{c.description}</span>
+                          <span className="line-clamp-2 text-caption text-muted-foreground">{c.description}</span>
                         ) : null}
                       </span>
                     </DropdownMenuRadioItem>
@@ -131,7 +131,7 @@ export function Composer({
           {usage ? (
             <span
               title={usageLabel}
-              className={`ml-auto shrink-0 pl-2 text-[11.5px] tabular-nums ${pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}
+              className={`ml-auto shrink-0 pl-2 text-caption tabular-nums ${pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}
             >
               {t("chat:composer.context", { percent: pct })}
             </span>

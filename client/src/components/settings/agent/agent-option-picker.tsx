@@ -63,7 +63,7 @@ export function AgentOptionPicker({ option, value, words, disabled, onSelect }: 
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-xs font-medium">{t("settings:agent.followDefault")}</span>
             {defaultLabel ? (
-              <span className="truncate text-[10.5px] text-muted-foreground">
+              <span className="truncate text-2xs text-muted-foreground">
                 {t("settings:agent.agentDefaultIs", { value: defaultLabel })}
               </span>
             ) : null}
@@ -89,15 +89,13 @@ export function AgentOptionPicker({ option, value, words, disabled, onSelect }: 
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-xs font-medium">{label}</span>
                   {isAgentDefault ? (
-                    <span className="shrink-0 rounded bg-secondary px-1 py-0.5 text-[10px] leading-none text-muted-foreground">
+                    <span className="shrink-0 rounded bg-secondary px-1 py-0.5 text-2xs leading-none text-muted-foreground">
                       {t("settings:agent.agentDefaultTag")}
                     </span>
                   ) : null}
                 </span>
                 {choice.description ? (
-                  <span className="line-clamp-2 text-[10.5px] leading-snug text-muted-foreground">
-                    {choice.description}
-                  </span>
+                  <span className="line-clamp-2 text-2xs leading-snug text-muted-foreground">{choice.description}</span>
                 ) : null}
               </span>
               {active ? <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden /> : null}
