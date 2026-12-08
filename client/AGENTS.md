@@ -7,7 +7,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | 目录 | 管什么 |
 | --- | --- |
 | `src/main.tsx` `src/app.tsx` | 入口：取设置和版面、套主题、装外壳 |
-| `src/components/shell/` | 外壳：dockview、顶部栏、菜单、面板标签与关闭（单独组右端叉与 ⌘W 决策在 `panel-close.ts`） |
+| `src/components/shell/` | 外壳：dockview、顶部栏、菜单、面板标签与关闭（单独组右端叉与 ⌘W 决策在 `panel-close.ts`）；「打开」中介在界面这一侧（adr-022）：`open-service.ts` 挑插件、摆面板，`open-place.ts` 定放哪 |
 | `src/components/settings/` | 设置对话框和各个分类 |
 | `src/components/library/` | 组件库窗口的页面（地址带 `?view=library`）：搜索、分类、活小样，点一下放到首页 |
 | `src/components/permissions/` | 缺系统权限时的申请弹窗，和权限的图标、状态显示（设置里的「权限」也用） |
@@ -18,7 +18,7 @@ React + Vite，版面是 dockview（product.md 第 35 条）。主进程在 `../
 | `src/components/pin/` | 固定在桌面上的小窗口的页面（地址带 `?pin=<面板>` 时 `main.tsx` 画它） |
 | `src/components/desktop/` | 插件桌面卡片的页面（地址带 `?view=desktop&plugin=&card=`）：透明，整窗是插件的页面，悬停才露出插件名、拖动条和叉 |
 | `src/panels/<面板>/` | 每个 dockview 面板一个目录：首页、`sessions/` 对话管理、`chat/` 对话（面板 id 是 `chat:<对话 id>`，同一种面板开多个，adr-017）；插件菜单项的面板都是 `plugins/plugin-panel.tsx` |
-| `src/plugins/` | 外来插件在界面这一侧：插件的文字登记成词条、组件登记进登记处、菜单项变成面板、页面的 iframe（sandbox、主题消息）；设置里的「插件」分类在 `components/settings/plugin*` |
+| `src/plugins/` | 外来插件在界面这一侧：插件的文字登记成词条、组件登记进登记处、菜单项变成面板、页面的 iframe（sandbox、主题消息）、把「打开」的目标送进面板页面的 `open-bus.ts`；设置里的「插件」分类在 `components/settings/plugin*` |
 | `src/widgets/` | 组件登记处、组件格；`widgets/<组件>/` 每个组件一个目录，只交数据；`system/` 系统组件，`views/` 各种样子的画法 |
 | `src/api/<模块>.ts` | 每个模块的接口调用，对着 server 的路由表写 |
 | `src/hooks/` | 跨组件用的 React hook：`useEvents` 收推送、`useAction` 写操作、设置、更新 |

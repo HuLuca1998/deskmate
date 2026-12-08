@@ -5,11 +5,14 @@
  *   2. client 的界面代码不引 electron、不引 node:*（测试文件可以引 node:test 一类）
  *   3. server/src/contract/ 只放纯函数：不引 electron、不引 node:*，不引 contract 以外的文件
  *   4. server 不引 client
+ *   5. 发给插件的 sdk（server/src/plugins/sdk-*.ts）跑在插件的沙箱页面里：只许互相引用，
+ *      引了别的，编出来的 sdk.js 会去取一个协议不发的文件，所有插件都连不上
  */
 import path from "node:path";
 import { read, repoFiles, report } from "./repo.mjs";
 
 const SPEC = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
+const SDK = /^server\/src\/plugins\/sdk-[a-z-]+\.ts$/;
 const errors = [];
 const files = repoFiles().filter((f) => /^(client|server)\/src\/.*\.(ts|tsx|cts|mts)$/.test(f));
 
@@ -29,6 +32,7 @@ for (const file of files) {
       bad("client 只能引用 server/src/contract/");
     }
     if (file.startsWith("server/") && target.startsWith("client/")) bad("server 不引 client");
+    if (SDK.test(file) && !SDK.test(target)) bad("sdk 只许引用同目录的 sdk-*.ts（名单在 plugins/files.ts 的 SDK_MODULES）");
     if (inContract && !target.startsWith("server/src/contract/")) bad("contract 只引 contract 自己");
   }
 }

@@ -9,11 +9,11 @@
 
 | 什么 | 怎么走 |
 | --- | --- |
-| 请求、回复 | server 起的 HTTP 服务：只听 `127.0.0.1`，端口每次启动随机分配 |
+| 请求、回复 | server 起的 HTTP 服务：只听 `127.0.0.1`，端口在固定的一段里挑第一个空的（正式版 47800–47809，开发态 47900–47949，`store/runtime-mode.ts`），整段被占才随机 |
 | 推送（server → 窗口） | 同一个服务上的 WebSocket：`GET /api/v1/events/socket`，令牌放在子协议里（`["deskmate", <令牌>]`） |
 | 推送（server → 命令行、curl） | 同一个服务上的 SSE：`GET /api/v1/events/stream`，事件格式和 WebSocket 那条一样 |
 | 界面怎么找到它 | preload 交出地址和令牌（`window.deskmate.getEndpoint()`）。这是 Electron 跨进程消息**唯一**剩下的用处 |
-| 命令行怎么找到它 | 用户数据目录里的 `runtime.json`（端口、令牌、进程号），只有本人可读（0600），app 退出时删掉 |
+| 命令行怎么找到它 | 专属数据目录（`~/.deskmate/`，adr-014）里的 `runtime.json`（端口、令牌、进程号），只有本人可读（0600），app 退出时删掉 |
 | 外来插件怎么调 | 不走这个 HTTP 服务。插件的页面请求自己来源下的 `deskmate-plugin://<id>/__api/v1/...`，由协议处理函数转给同一套 service；按主机名认插件，不发令牌（[adr-009](../adr-009-外来插件与热安装.md) 补记） |
 
 - **每个请求都带令牌**：`Authorization: Bearer <令牌>`。令牌每次启动随机生成，不存盘（`runtime.json` 除外）。
