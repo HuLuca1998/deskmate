@@ -331,8 +331,7 @@
  */
 [data-slot="dialog-content"],
 [data-slot="dropdown-menu-content"],
-[data-slot="dropdown-menu-sub-content"],
-[data-slot="tooltip-content"] {
+[data-slot="dropdown-menu-sub-content"] {
   --tw-enter-scale: 0.96;
   --tw-exit-scale: 0.96;
 }
@@ -344,8 +343,6 @@
   animation-timing-function: var(--ease-pop);
 }
 
-[data-slot="tooltip-content"][data-open],
-[data-slot="tooltip-content"][data-state="delayed-open"],
 [data-slot="dialog-overlay"][data-open] {
   animation-duration: var(--dur-2);
   animation-timing-function: var(--ease-out-soft);
@@ -358,7 +355,6 @@
   animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
 }
 
-[data-slot="tooltip-content"][data-closed],
 [data-slot="dialog-overlay"][data-closed] {
   animation-duration: calc(var(--dur-2) * 0.6);
   animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
@@ -374,8 +370,7 @@
   [data-slot="dialog-content"],
   [data-slot="dialog-overlay"],
   [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-sub-content"],
-  [data-slot="tooltip-content"] {
+  [data-slot="dropdown-menu-sub-content"] {
     /* 不用 !important：这条在层外面，已经压过 Tailwind 的工具类；上面更具体的几条只设时长和曲线，不设动画名，
        这里把动画名清成 none 就不播了 */
     animation: none;

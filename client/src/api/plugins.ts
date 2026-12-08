@@ -88,11 +88,6 @@ export async function listDesktopState(): Promise<DesktopCardState> {
   return readDesktopState(await request(ROUTES.pluginsListDesktop));
 }
 
-/** 开着的桌面卡片：「插件.卡片」 */
-export async function listDesktopCards(): Promise<string[]> {
-  return readDesktopCards(await request(ROUTES.pluginsListDesktop));
-}
-
 /** 开一张桌面卡片（已经开着的叫到前面） */
 export async function openDesktopCard(id: string, card: string): Promise<DesktopCardState> {
   return readDesktopState(await request(ROUTES.pluginsOpenDesktop, { body: { id, card } }));
