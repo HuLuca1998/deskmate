@@ -98,7 +98,23 @@
     "allLatest": "全部 {{count}} 个插件都已是最新。",
     "found": "发现 {{count}} 个插件有新版本。",
     "available": "有更新",
-    "done": "「{{name}}」换成新的了。"
+    "done": "「{{name}}」换成新的了。",
+    "updating": "更新中…",
+    "updated": "已更新",
+    "upToDate": "已是最新",
+    "needsApproval": "等你点头",
+    "hasUpdate": "有新版本",
+    "updateOne": "更新「{{name}}」",
+    "updateAll": "全部更新（{{count}} 个）",
+    "recheck": "重新检查更新",
+    "checkFailed": "暂未查到更新",
+    "commits": "当前 {{from}} → 最新 {{to}}",
+    "versionTitle": "已装版本 v{{version}}（提交 {{commit}}）",
+    "batchDone": "已更新 {{count}} 个插件。",
+    "batchReview": "{{count}} 个插件多要了权限，等你点头。",
+    "batchDoneAndReview": "已更新 {{installed}} 个，另有 {{review}} 个多要了权限等你点头。",
+    "batchFailed": "{{count}} 个插件更新失败，请在卡片上查看原因。",
+    "reviewPrompt": "「{{name}}」多要了权限，看过再决定装不装。"
   },
   "installed": {
     "group": "已安装",
@@ -202,10 +218,17 @@
   },
   "market": {
     "section": "插件市场",
-    "note": "随 Deskmate 版本维护的插件注册清单，可跳转 GitHub 查看源码或一键检查权限并安装。",
+    "note": "随 Deskmate 版本维护的插件注册清单，可跳转 GitHub 查看源码、查看已装版本或一键更新。",
     "installed": "已安装",
     "install": "安装「{{name}}」",
     "openRepo": "在 GitHub 打开「{{name}}」",
-    "empty": "插件市场清单为空。"
+    "empty": "插件市场清单为空。",
+    "summaryInstalled": "已装 {{installed}} / {{total}}",
+    "summaryChecking": "正在检查更新…",
+    "summaryUpdating": "正在更新 {{count}} 个…",
+    "summaryUpdates": "{{count}} 个可更新",
+    "summaryReview": "{{count}} 个等你点头",
+    "summaryCheckFailed": "{{count}} 个暂未查到更新",
+    "summaryAllLatest": "已装插件均为最新"
   }
 }
