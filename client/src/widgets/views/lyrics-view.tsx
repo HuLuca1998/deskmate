@@ -1,125 +1,22 @@
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
-import { progressAt } from "../system/media.ts";
 import { mediaFeed } from "../system/media-feed.ts";
-import { type LyricsClock, shouldHideLyrics, type TimedWord, wordFillPlan } from "./lyrics-timing.ts";
-import { CoverArt } from "./media-view.tsx";
+import { KaraokeWord } from "./karaoke-word.tsx";
+import { activeWordIndex, type LyricsClock, shouldHideLyrics, shouldPromoteWord } from "./lyrics-timing.ts";
+import { CoverArt, MediaProgress, PlayToggleButton, TransportControls } from "./media-controls.tsx";
 
 type Lyrics = Extract<WidgetView, { shape: "lyrics" }>;
-
-const stop = (event: React.PointerEvent) => event.stopPropagation();
 
 /** 订阅系统当前播放快照：拿封面、歌名歌手、播停态并转发切歌指令，不经插件桥传大图 */
 function useMediaSnapshot() {
   const [state, setState] = useState(() => mediaFeed.get());
   useEffect(() => mediaFeed.subscribe(() => setState(mediaFeed.get())), []);
   return state;
-}
-
-/**
- * 单个字的逐字填色：底层淡字，上层高亮字做双向 translateX 对冲裁剪（纯 transform，08-motion §1），
- * 交给 Web Animations API 线性推，暂停或切到后台不空转 rAF。
- */
-function KaraokeWord({ word, clock }: { word: TimedWord; clock: LyricsClock }) {
-  const fillRef = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = fillRef.current;
-    if (!el) return;
-    const inner = el.firstElementChild as HTMLElement | null;
-    const plan = wordFillPlan(word, clock, Date.now());
-    const fromX = (plan.from - 1) * 100;
-    el.style.transform = `translateX(${fromX}%)`;
-    if (inner) inner.style.transform = `translateX(${-fromX}%)`;
-    if (!plan.animate || reducedMotion()) return;
-    const outerAnim = el.animate([{ transform: `translateX(${fromX}%)` }, { transform: "translateX(0%)" }], {
-      delay: plan.delayMs,
-      duration: plan.durationMs,
-      easing: "linear",
-      fill: "forwards",
-    });
-    const innerAnim = inner?.animate([{ transform: `translateX(${-fromX}%)` }, { transform: "translateX(0%)" }], {
-      delay: plan.delayMs,
-      duration: plan.durationMs,
-      easing: "linear",
-      fill: "forwards",
-    });
-    return () => {
-      outerAnim.cancel();
-      innerAnim?.cancel();
-    };
-  }, [word, clock]);
-
-  return (
-    <span className="relative inline-block align-baseline whitespace-pre">
-      <span className="text-foreground/38">{word.text}</span>
-      <span
-        ref={fillRef}
-        aria-hidden
-        className="pointer-events-none absolute inset-0 overflow-hidden will-change-transform"
-      >
-        <span className="inline-block text-foreground will-change-transform">{word.text}</span>
-      </span>
-    </span>
-  );
-}
-
-/** 底部极细进度条：WAAPI 线性推 scaleX，纯 transform 零 rAF */
-function LyricsProgress({
-  positionMs,
-  durationMs,
-  atMs,
-  rate,
-  playing,
-}: {
-  positionMs: number;
-  durationMs: number;
-  atMs: number;
-  rate: number;
-  playing: boolean;
-}) {
-  const bar = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const p = progressAt(
-      {
-        shape: "media",
-        title: "",
-        artist: "",
-        playing,
-        positionMs,
-        durationMs,
-        atMs,
-        rate,
-        available: true,
-      },
-      Date.now(),
-    );
-    el.style.transform = `scaleX(${p})`;
-    if (!playing || rate <= 0 || durationMs <= 0 || p >= 1) return;
-    const remaining = (durationMs * (1 - p)) / rate;
-    const anim = el.animate([{ transform: `scaleX(${p})` }, { transform: "scaleX(1)" }], {
-      duration: remaining,
-      easing: "linear",
-      fill: "forwards",
-    });
-    return () => anim.cancel();
-  }, [positionMs, durationMs, atMs, rate, playing]);
-  if (durationMs <= 0) return null;
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] overflow-hidden bg-foreground/10"
-    >
-      <i ref={bar} className="block h-full origin-left bg-primary/85" />
-    </span>
-  );
 }
 
 /** Lyrimuse / Apple Music 风格专辑封面模糊氛围背景（无封面时铺柔和强调色光晕） */
@@ -146,76 +43,6 @@ function LyricsBackdrop({ artwork }: { artwork: string | undefined }) {
   );
 }
 
-/** 迷你玻璃播控组（上一首 / 播停 / 下一首）；tight 用于 1 行高（44px）与 4×2 极限紧凑卡 */
-function TransportControls({
-  playing,
-  disabled,
-  size,
-}: {
-  playing: boolean;
-  disabled: boolean;
-  size: "tight" | "compact" | "regular";
-}) {
-  const { t } = useT();
-  const playLabel = t(playing ? "widgets:media.pause" : "widgets:media.play");
-  const btn = size === "tight" ? "size-5" : size === "compact" ? "size-6" : "size-7";
-  const icon = size === "tight" ? "size-2.5" : size === "compact" ? "size-3" : "size-3.5";
-  return (
-    <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-secondary/75 p-0.5 shadow-[inset_0_0_0_1px_var(--border)]">
-      <button
-        type="button"
-        className={cn(
-          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35",
-          btn,
-        )}
-        title={t("widgets:media.prev")}
-        aria-label={t("widgets:media.prev")}
-        disabled={disabled}
-        onPointerDown={stop}
-        onClick={() => mediaFeed.control("previous")}
-      >
-        <SkipBack className={icon} fill="currentColor" />
-      </button>
-      <button
-        type="button"
-        className={cn(
-          "grid place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-40",
-          btn,
-          playing && !disabled
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : "bg-accent/80 text-foreground hover:bg-accent",
-        )}
-        title={playLabel}
-        aria-label={playLabel}
-        aria-pressed={playing}
-        disabled={disabled}
-        onPointerDown={stop}
-        onClick={() => mediaFeed.control("toggle")}
-      >
-        {playing ? (
-          <Pause className={icon} fill="currentColor" />
-        ) : (
-          <Play className={cn(icon, "translate-x-[0.5px]")} fill="currentColor" />
-        )}
-      </button>
-      <button
-        type="button"
-        className={cn(
-          "grid place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none disabled:opacity-35",
-          btn,
-        )}
-        title={t("widgets:media.next")}
-        aria-label={t("widgets:media.next")}
-        disabled={disabled}
-        onPointerDown={stop}
-        onClick={() => mediaFeed.control("next")}
-      >
-        <SkipForward className={icon} fill="currentColor" />
-      </button>
-    </span>
-  );
-}
-
 /**
  * 歌词与播放+歌词一体化组件（docs/adr-010 §4、docs/rules/06-ui.md §3.1、product.md 第 73 条）：
  * - transparent: true → 纯透明无底无框悬浮歌词（适合灵动岛常驻行）
@@ -228,9 +55,25 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
   const np = media.nowPlaying;
   const lineRef = useRef<HTMLDivElement>(null);
   const words = view.line.words;
-  const clock: LyricsClock = { positionMs: view.positionMs, atMs: view.atMs, rate: view.rate };
+  const clock = useMemo<LyricsClock>(
+    () => ({ positionMs: view.positionMs, atMs: view.atMs, rate: view.rate }),
+    [view.positionMs, view.atMs, view.rate],
+  );
   const lineKey = view.line.text;
   const hidden = shouldHideLyrics(view, np ? np.playing : undefined);
+  const [activeIdx, setActiveIdx] = useState(() => (words ? activeWordIndex(words, clock, Date.now()) : -1));
+  const wordCount = words?.length ?? 0;
+
+  useEffect(() => {
+    setActiveIdx(words ? activeWordIndex(words, clock, Date.now()) : -1);
+  }, [words, clock]);
+
+  const onWordEnd = useCallback(
+    (index: number) => {
+      setActiveIdx((cur) => (cur <= index ? (index + 1 < wordCount ? index + 1 : -1) : cur));
+    },
+    [wordCount],
+  );
 
   // 换句时轻微上浮淡入，只动 opacity 和 transform（08-motion §1）
   useLayoutEffect(() => {
@@ -260,7 +103,16 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
 
   const activeLine =
     words && words.length > 0
-      ? words.map((w) => <KaraokeWord key={`${w.startMs}-${w.endMs}-${w.text}`} word={w} clock={clock} />)
+      ? words.map((w, i) => (
+          <KaraokeWord
+            key={`${w.startMs}-${w.endMs}-${w.text}`}
+            index={i}
+            word={w}
+            clock={clock}
+            promote={shouldPromoteWord(i, activeIdx)}
+            onWordEnd={onWordEnd}
+          />
+        ))
       : view.line.text;
 
   // 1) 纯透明无底无框歌词：零卡片背景、零描边；1 行高（44px）即可清爽排下两行歌词
@@ -298,21 +150,28 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
   }
 
   const progressBar = np ? (
-    <LyricsProgress
+    <MediaProgress
       positionMs={np.positionMs}
       durationMs={np.durationMs ?? 0}
       atMs={np.atMs}
       rate={np.rate}
       playing={np.playing}
+      hideWhenUnknown
+      trackClassName="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] overflow-hidden bg-foreground/10"
+      barClassName="bg-primary/85"
     />
   ) : null;
 
-  // 2) 1 行高（44px）极致紧凑胶囊：
-  //    - 2×1（96×44）带 controls：迷你圆形封面 + 圆形播停钮（仿控制中心迷你胶囊）
-  //    - 3×1（148×44）：不放封面留足歌词宽度；带 controls 时右侧放单枚播停圆钮
-  //    - 4×1 / 5×1：迷你圆形封面 + 两行逐字歌词；带 controls 时 4×1 放单枚播停，5×1 及以上放完整三键切歌胶囊
+  const transportProps = {
+    playing: np?.playing ?? false,
+    disabled: !media.available,
+    onPrev: () => mediaFeed.control("previous"),
+    onToggle: () => mediaFeed.control("toggle"),
+    onNext: () => mediaFeed.control("next"),
+  };
+
+  // 2) 1 行高（44px）极致紧凑胶囊
   if (size.h < 2) {
-    const playLabel = t(np?.playing ? "widgets:media.pause" : "widgets:media.play");
     if (size.w <= 2 && view.controls) {
       return (
         <div
@@ -321,27 +180,14 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         >
           <LyricsBackdrop artwork={np?.artwork} />
           <CoverArt src={np?.artwork} className="relative z-10 size-7 rounded-full" />
-          <button
-            type="button"
-            className={cn(
-              "relative z-10 grid size-7 shrink-0 place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
-              np?.playing && media.available
-                ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                : "bg-secondary/80 text-foreground hover:bg-accent",
-            )}
-            title={playLabel}
-            aria-label={playLabel}
-            aria-pressed={np?.playing ?? false}
-            disabled={!media.available}
-            onPointerDown={stop}
-            onClick={() => mediaFeed.control("toggle")}
-          >
-            {np?.playing ? (
-              <Pause className="size-3" fill="currentColor" />
-            ) : (
-              <Play className="size-3 translate-x-[0.5px]" fill="currentColor" />
-            )}
-          </button>
+          <PlayToggleButton
+            playing={transportProps.playing}
+            disabled={transportProps.disabled}
+            sizeClass="size-7"
+            iconClass="size-3"
+            className="relative z-10"
+            onToggle={transportProps.onToggle}
+          />
           {progressBar}
         </div>
       );
@@ -359,9 +205,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         <LyricsBackdrop artwork={np?.artwork} />
         {showArt ? <CoverArt src={np?.artwork} className="relative z-10 size-6 rounded-full" /> : null}
         <div ref={lineRef} className="relative z-10 flex min-w-0 flex-1 flex-col justify-center">
-          <b
-            className={cn("block truncate font-semibold", sub ? "text-body leading-[1.2]" : "text-body leading-tight")}
-          >
+          <b className={cn("block truncate text-body font-semibold", sub ? "leading-[1.2]" : "leading-tight")}>
             {activeLine}
           </b>
           {sub ? <small className="block truncate text-2xs leading-[1.18] text-foreground/70">{sub}</small> : null}
@@ -369,30 +213,17 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         {view.controls ? (
           size.w >= 5 ? (
             <div className="relative z-10">
-              <TransportControls playing={np?.playing ?? false} disabled={!media.available} size="tight" />
+              <TransportControls {...transportProps} size="tight" />
             </div>
           ) : (
-            <button
-              type="button"
-              className={cn(
-                "relative z-10 grid size-6 shrink-0 place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:opacity-35",
-                np?.playing && media.available
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "bg-secondary/80 text-foreground hover:bg-accent",
-              )}
-              title={playLabel}
-              aria-label={playLabel}
-              aria-pressed={np?.playing ?? false}
-              disabled={!media.available}
-              onPointerDown={stop}
-              onClick={() => mediaFeed.control("toggle")}
-            >
-              {np?.playing ? (
-                <Pause className="size-2.5" fill="currentColor" />
-              ) : (
-                <Play className="size-2.5 translate-x-[0.5px]" fill="currentColor" />
-              )}
-            </button>
+            <PlayToggleButton
+              playing={transportProps.playing}
+              disabled={transportProps.disabled}
+              sizeClass="size-6"
+              iconClass="size-2.5"
+              className="relative z-10"
+              onToggle={transportProps.onToggle}
+            />
           )
         ) : null}
         {progressBar}
@@ -414,7 +245,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
               <b className="block truncate text-xs font-semibold text-foreground">{trackTitle}</b>
               {trackArtist ? <small className="block truncate text-2xs text-foreground/65">{trackArtist}</small> : null}
             </div>
-            <TransportControls playing={np?.playing ?? false} disabled={!media.available} size="compact" />
+            <TransportControls {...transportProps} size="compact" />
           </div>
           <div ref={lineRef} className="relative z-10 my-auto flex min-w-0 flex-col gap-0.5 px-0.5 pt-1">
             {view.prev ? <small className="truncate text-2xs text-foreground/42">{view.prev}</small> : null}
@@ -425,7 +256,6 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         </div>
       );
     }
-    // 4×2 / 5×2 极致紧凑两行一体化：顶栏小封面 + 歌名 + 三键切歌，下方整行满宽两行逐字歌词，不浪费一点宽度
     return (
       <div className="relative flex h-full flex-col justify-between overflow-hidden p-2" title={view.line.text}>
         <LyricsBackdrop artwork={np?.artwork} />
@@ -435,7 +265,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
             <b className="block truncate text-caption font-semibold text-foreground">{trackTitle}</b>
             {trackArtist ? <small className="block truncate text-2xs text-foreground/65">{trackArtist}</small> : null}
           </div>
-          <TransportControls playing={np?.playing ?? false} disabled={!media.available} size="tight" />
+          <TransportControls {...transportProps} size="tight" />
         </div>
         <div ref={lineRef} className="relative z-10 flex min-w-0 flex-col px-0.5">
           <b className="truncate text-title leading-[1.25] font-semibold">{activeLine}</b>

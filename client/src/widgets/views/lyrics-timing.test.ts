@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lyricsPositionAt, shouldHideLyrics, wordFillPlan } from "./lyrics-timing.ts";
+import {
+  activeWordIndex,
+  lyricsPositionAt,
+  shouldHideLyrics,
+  shouldPromoteWord,
+  wordFillPlan,
+} from "./lyrics-timing.ts";
 
 const NOW = 1_800_000_000_000;
 
@@ -60,5 +66,31 @@ test("歌词自动隐藏：无播控歌词在无字或未播放时隐藏为透�
     shouldHideLyrics({ line: { text: "" }, controls: true, rate: 0 }, false),
     false,
     "带播控的一体化卡片保留播控",
+  );
+});
+
+test("合成层窗口：只命中正在唱和下一个字，暂停或整句唱完不分配", () => {
+  const words = [
+    { text: "微", startMs: 1000, endMs: 1400 },
+    { text: "风", startMs: 1400, endMs: 1800 },
+    { text: "轻", startMs: 2000, endMs: 2400 },
+    { text: "吹", startMs: 2400, endMs: 2800 },
+  ];
+  assert.equal(activeWordIndex(words, { positionMs: 500, atMs: NOW, rate: 1 }, NOW), 0, "句前指向第一个字");
+  assert.equal(activeWordIndex(words, { positionMs: 1500, atMs: NOW, rate: 1 }, NOW), 1, "正在唱第二个字");
+  assert.equal(activeWordIndex(words, { positionMs: 1900, atMs: NOW, rate: 1 }, NOW), 2, "字间空隙指向下一个字");
+  assert.equal(activeWordIndex(words, { positionMs: 2800, atMs: NOW, rate: 1 }, NOW), -1, "边界 endMs 视为唱完");
+  assert.equal(activeWordIndex(words, { positionMs: 1500, atMs: NOW, rate: 0 }, NOW), -1, "暂停不分配合成层");
+  assert.equal(activeWordIndex([], { positionMs: 0, atMs: NOW, rate: 1 }, NOW), -1, "空词表返回 -1");
+
+  assert.deepEqual(
+    words.map((_, i) => shouldPromoteWord(i, 1)),
+    [false, true, true, false],
+    "只给正在唱(1)和下一个字(2)开 will-change",
+  );
+  assert.deepEqual(
+    words.map((_, i) => shouldPromoteWord(i, -1)),
+    [false, false, false, false],
+    "-1 时全关",
   );
 });
