@@ -407,3 +407,28 @@ test("工作区的 POST 和别的改动一样限频：连发超过突发上限�
   assert.equal(codes[0], 0);
   assert.ok(codes.includes(42901), "超过突发上限后应被限频");
 });
+
+test("同样的 git 查询同时来几次只跑一次；跑完再来是新的一次", async (t) => {
+  const s = setup(t);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: true });
+  let runs = 0;
+  const status = s.workspace.git.status.bind(s.workspace.git);
+  t.mock.method(
+    s.workspace.git,
+    "status",
+    (...a: Parameters<typeof status>) => {
+      runs++;
+      return status(...a);
+    },
+  );
+  const all = await Promise.all(
+    [1, 2, 3].map(() => s.data("git.status?project=p")),
+  );
+  assert.deepEqual(
+    all.map((r) => r.code),
+    [0, 0, 0],
+  );
+  assert.equal(runs, 1);
+  assert.equal((await s.data("git.status?project=p")).code, 0);
+  assert.equal(runs, 2);
+});

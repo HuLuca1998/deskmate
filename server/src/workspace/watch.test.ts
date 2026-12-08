@@ -191,12 +191,11 @@ test("监听：链接工作树只开根和共用流，忽略别的工作树", as
   defensive.subscribe();
   assert.equal(defensive.opened.length, 3);
 });
-test("监听：null 文件名全量失效、环形缓冲缺口和递增 seq", async (t) => {
-  const f = fakeWatch(t, { ringSize: 2 });
+test("监听：null 文件名全量失效、seq 递增", async (t) => {
+  const f = fakeWatch(t);
   f.subscribe();
   const s = f.opened[0]?.stream;
   assert.ok(s);
-  assert.deepEqual(f.watcher.since(0), []);
   for (let i = 0; i < 3; i++) {
     s.change(i === 0 ? null : `file${i}`);
     await batch();
@@ -206,13 +205,6 @@ test("监听：null 文件名全量失效、环形缓冲缺口和递增 seq", as
     f.notices.map((n) => n.seq),
     [1, 2, 3],
   );
-  assert.equal(f.watcher.since(0), undefined);
-  assert.deepEqual(
-    f.watcher.since(1)?.map((n) => n.seq),
-    [2, 3],
-  );
-  assert.deepEqual(f.watcher.since(3), []);
-  assert.equal(f.watcher.since(4), undefined);
 });
 test("监听：流出错全关重开、epoch 递增并发 resync", async (t) => {
   const f = fakeWatch(t, {

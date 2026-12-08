@@ -31,7 +31,19 @@ export class GitReader {
     return (await runGit("query", args, { ...this.options, cwd: r.root }))
       .stdout;
   }
-  private async filterConfig(r: RepoInfo): Promise<[string, string][]> {
+  /** 同时来的几次查询（status + 两次 numstat）共用一次读配置；不留结果，下一轮照样现读 */
+  private filterReads = new Map<string, Promise<[string, string][]>>();
+  private filterConfig(r: RepoInfo): Promise<[string, string][]> {
+    let reading = this.filterReads.get(r.root);
+    if (!reading) {
+      reading = this.readFilterConfig(r).finally(() =>
+        this.filterReads.delete(r.root),
+      );
+      this.filterReads.set(r.root, reading);
+    }
+    return reading;
+  }
+  private async readFilterConfig(r: RepoInfo): Promise<[string, string][]> {
     let stdout: Buffer;
     try {
       const result = await runGit(
@@ -130,6 +142,8 @@ export class GitReader {
             "--branch",
             "-z",
             "--untracked-files=all",
+            // 子模块只比指针、不进去查：进去就是在子模块目录里再跑一遍 git，它自己配置里的过滤器不在置空表里
+            "--ignore-submodules=dirty",
             ...(r.subdir ? ["--", "."] : []),
           ],
           { ...this.options, cwd: r.root, config: await this.filterConfig(r) },
@@ -215,6 +229,7 @@ export class GitReader {
             "--no-textconv",
             "--numstat",
             "-z",
+            "--ignore-submodules=dirty",
             ...(o?.staged ? ["--cached"] : []),
             ...(r.subdir ? ["--", "."] : []),
           ],
@@ -236,6 +251,7 @@ export class GitReader {
         "diff",
         "--no-ext-diff",
         "--no-textconv",
+        "--ignore-submodules=dirty",
         ...(o?.staged ? ["--cached"] : []),
         "--",
         normalized,

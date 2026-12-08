@@ -32,7 +32,6 @@ export interface ProjectWatchOptions {
   commonDir?: string;
   ignore?: readonly string[];
   batchMs?: number;
-  ringSize?: number;
   watch?: WatchFactory;
 }
 function inside(parent: string, target: string) {
@@ -69,7 +68,6 @@ export class ProjectWatch {
   private subscribers = new Set<(n: Notice) => void>();
   private streams: WatchHandle[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private ring: Notice[] = [];
   private epoch = 0;
   private seq = 0;
   private disposed = false;
@@ -104,17 +102,8 @@ export class ProjectWatch {
         this.stop();
         this.restartTimes = [];
         this.epoch++;
-        this.ring = [];
       }
     };
-  }
-  /** 返回仍在环形缓冲内的后续通知；有缺口则要求重取。 */
-  since(seq: number): Notice[] | undefined {
-    if (!Number.isInteger(seq) || seq < 0 || seq > this.seq) return undefined;
-    if (seq === this.seq) return [];
-    if (!this.ring.length || seq < (this.ring[0]?.seq ?? 0) - 1)
-      return undefined;
-    return this.ring.filter((n) => n.seq > seq);
   }
   private start() {
     const roots = [this.o.root];
@@ -261,8 +250,6 @@ export class ProjectWatch {
       git: { worktree: p.worktree, shared: p.shared },
       resyncRequired: p.resync,
     };
-    this.ring.push(notice);
-    if (this.ring.length > (this.o.ringSize ?? 1000)) this.ring.shift();
     for (const fn of this.subscribers) fn(notice);
   }
   /** 永久释放监听和订阅。 */
@@ -270,6 +257,5 @@ export class ProjectWatch {
     this.disposed = true;
     this.stop();
     this.subscribers.clear();
-    this.ring = [];
   }
 }

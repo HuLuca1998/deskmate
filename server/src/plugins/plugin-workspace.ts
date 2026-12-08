@@ -84,6 +84,17 @@ async function content(
     throw error;
   }
 }
+/** 正在跑的 git 查询：键是「项目 + 参数 + 动作」，跑完就摘掉，不留结果 */
+const flights = new Map<string, Promise<unknown>>();
+function flight(key: string, run: () => Promise<unknown>): Promise<unknown> {
+  let running = flights.get(key);
+  if (!running) {
+    running = run().finally(() => flights.delete(key));
+    flights.set(key, running);
+  }
+  return running;
+}
+
 /** 所有工作区动作统一检查声明、来源和项目授权。 */
 export async function handleWorkspaceApi(
   req: Request,
@@ -222,36 +233,39 @@ export async function handleWorkspaceApi(
     return reply(null);
   }
   if (action.startsWith("git.")) {
-    const repo = await service.repo(project);
-    switch (action) {
-      case "git.repo":
-        return reply(repo);
-      case "git.status":
-        return reply(await service.git.status(repo));
-      case "git.log":
-        return reply(
-          await service.git.log(repo, {
-            limit: number(r.limit, "limit", 200),
-            skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
-          }),
-        );
-      case "git.refs":
-        return reply(await service.git.refs(repo));
-      case "git.worktrees":
-        return reply(await service.git.worktrees(repo));
-      case "git.stashes":
-        return reply(await service.git.stashes(repo));
-      case "git.numstat":
-        return reply(
-          await service.git.numstat(repo, { staged: staged(r.staged) }),
-        );
-      case "git.diff":
-        return reply(
-          await service.git.diff(repo, text(r.path, "path"), {
-            staged: staged(r.staged),
-          }),
-        );
-    }
+    // 同一个项目、同样的查询正在跑：共用那一次的结果。文件一变，文件页、Git 页、别的插件会同时来问同一件事，
+    // 每问一次就是一两个 git 进程（adr-020 §2.3 的「单飞」）；授权上面已经各查各的了
+    const data = await flight(
+      `${project}\0${new URL(req.url).search}\0${action}`,
+      async () => {
+        const repo = await service.repo(project);
+        switch (action) {
+          case "git.repo":
+            return repo;
+          case "git.status":
+            return service.git.status(repo);
+          case "git.log":
+            return service.git.log(repo, {
+              limit: number(r.limit, "limit", 200),
+              skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
+            });
+          case "git.refs":
+            return service.git.refs(repo);
+          case "git.worktrees":
+            return service.git.worktrees(repo);
+          case "git.stashes":
+            return service.git.stashes(repo);
+          case "git.numstat":
+            return service.git.numstat(repo, { staged: staged(r.staged) });
+          case "git.diff":
+            return service.git.diff(repo, text(r.path, "path"), {
+              staged: staged(r.staged),
+            });
+        }
+        throw new ApiError(ERRORS.notFound);
+      },
+    );
+    return reply(data);
   } else {
     const root = await service.root(project);
     switch (action) {
