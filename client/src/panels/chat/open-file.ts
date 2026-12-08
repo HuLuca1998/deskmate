@@ -49,3 +49,35 @@ export function followTarget(
   }
   return undefined;
 }
+
+/** 一轮里 agent 碰过的一个文件；edited 是改过（有 diff 或是改、删、挪的调用），否则只是读过 */
+export interface TurnFile {
+  target: OpenTarget;
+  edited: boolean;
+}
+
+/**
+ * 「本轮涉及 N 个文件」（adr-020 §6）：最后一条主人的话之后，工具调用报过的项目内文件，按第一次出现的顺序、不重复。
+ * 只列文件、不算行数——agent 报的读写不分、shell 改的可能没报，算出来的增删是假数。
+ */
+export function turnFiles(items: readonly ChatItem[], project: string, root: string | undefined): TurnFile[] {
+  const from = items.findLastIndex((item) => item.kind === "user") + 1;
+  const seen = new Map<string, TurnFile>();
+  for (const item of items.slice(from)) {
+    if (item.kind !== "tools") continue;
+    for (const tool of item.tools) {
+      if (tool.toolKind === "search" || tool.toolKind === "execute" || tool.toolKind === "fetch") continue;
+      const edited = new Set(tool.diffs.map((d) => d.path));
+      const wrote = tool.toolKind === "edit" || tool.toolKind === "delete" || tool.toolKind === "move";
+      for (const path of [...edited, ...tool.paths]) {
+        const target = fileTarget(path, project, root);
+        if (target?.kind !== "file") continue;
+        const old = seen.get(target.path);
+        const next = edited.has(path) || wrote;
+        if (old) old.edited ||= next;
+        else seen.set(target.path, { target: { kind: "file", project, path: target.path }, edited: next });
+      }
+    }
+  }
+  return [...seen.values()];
+}

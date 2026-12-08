@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
-import { codeTarget, followTarget } from "./open-file.ts";
+import { codeTarget, followTarget, turnFiles } from "./open-file.ts";
 
 const ROOT = "/Users/me/app";
 
@@ -56,4 +56,21 @@ test("跟随：取最后一条读、改、挪的调用；搜索、跑命令不�
   });
   assert.equal(followTarget([tools(tool("t5", "read", ["/tmp/x"]))], "p", ROOT), undefined);
   assert.equal(followTarget([], "p", ROOT), undefined);
+});
+
+test("本轮涉及的文件：只算最后一条主人的话之后的，不重复，读过后来又改的算改过，搜索和命令不算", () => {
+  const items: ChatItem[] = [
+    tools(tool("old", "edit", [], ["before.ts"])),
+    { key: "u", kind: "user", text: "go", t: 0 },
+    tools(tool("r", "read", [`${ROOT}/src/a.ts:12`, "/tmp/out.ts"]), tool("s", "search", ["src/zzz.ts"])),
+    tools(tool("e", "edit", ["docs/b.md"], [`${ROOT}/src/a.ts`]), tool("x", "execute", ["src/cmd.ts"])),
+  ];
+  assert.deepEqual(
+    turnFiles(items, "p", ROOT).map((f) => `${f.edited ? "M" : "R"} ${"path" in f.target ? f.target.path : ""}`),
+    ["M src/a.ts", "M docs/b.md"],
+  );
+  assert.deepEqual(turnFiles([tools(tool("r", "read", ["a.ts"]))], "p", ROOT), [
+    { target: { kind: "file", project: "p", path: "a.ts" }, edited: false },
+  ]);
+  assert.deepEqual(turnFiles([], "p", ROOT), []);
 });
