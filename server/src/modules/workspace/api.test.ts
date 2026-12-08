@@ -6,10 +6,10 @@ import { Router } from "../../http/router.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
 import { apiCode, fixture } from "../../workspace/test-fixture.ts";
+import { workspaceApi } from "./api.ts";
 import { WorkspaceGrants } from "./grants.ts";
 import { WorkspaceHub } from "./hub.ts";
 import { GrantRequests } from "./requests.ts";
-import { mountWorkspace } from "./router.ts";
 import { WorkspaceService } from "./service.ts";
 
 test("主人路由重连列 pending、答复、撤销与参数检查", async (t) => {
@@ -34,7 +34,7 @@ test("主人路由重连列 pending、答复、撤销与参数检查", async (t)
   });
   t.after(() => service.dispose());
   const router = new Router();
-  mountWorkspace(router, service);
+  router.addAll(workspaceApi(service));
   const invoke = (
     route: typeof ROUTES.workspaceListGrants,
     body: unknown = null,

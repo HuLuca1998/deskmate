@@ -4,7 +4,7 @@ import type { UiService } from "./service.ts";
 
 /** 打开设置：可以交 { tab } 指定停在哪个分类（不太长的字母串） */
 export const uiApi = (service: UiService) => ({
-  openSettings: (({ body }) => {
+  uiOpenSettings: (({ body }) => {
     const tab =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>).tab
@@ -18,9 +18,9 @@ export const uiApi = (service: UiService) => ({
     service.openSettings(tab);
     return null;
   }) satisfies Handler,
-  getEditing: (() => service.getEditing()) satisfies Handler,
+  uiGetEditing: (() => service.getEditing()) satisfies Handler,
   /** { editing: boolean } */
-  setEditing: (({ body }) => {
+  uiSetEditing: (({ body }) => {
     const editing =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>).editing

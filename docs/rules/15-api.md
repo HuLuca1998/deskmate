@@ -112,15 +112,14 @@ HTTP 状态和 `code` 一致（`code` 的前三位就是状态码），成功是
 
 ## 7. server 分层 ★
 
-照 live-relay：每个模块一个目录 `server/src/modules/<模块>/`，三个文件：
+每个模块一个目录 `server/src/modules/<模块>/`，两个文件（2026-12-08 起；原来还有一个只做转发的 `router.ts`，删了）：
 
 | 文件 | 管什么 | 不许 |
 | --- | --- | --- |
-| `router.ts` | 把这个模块的路由（从路由表取）挂到处理函数上 | 写处理逻辑 |
-| `api.ts` | 收：检查输入；发：把 service 的结果交出去 | 写业务逻辑 |
+| `api.ts` | 收：检查输入；发：把 service 的结果交出去。导出一个 `xxxApi(service)`，回一张「**路由名** → 处理函数」的表，键就是路由表（`contract/api/routes.ts`）里的名字 | 写业务逻辑 |
 | `service.ts` | 业务：读写设置、查更新…… | 认识 HTTP（不碰请求、回复、状态码） |
 
-- 装配点只有一处：`server/src/http/mount.ts`。没登记就不生效，不做目录扫描。
+- 装配点只有一处：`server/src/http/mount.ts`，把各模块的表合起来整个挂上。没登记就不生效，不做目录扫描；合起来必须正好盖住路由表——少一条路由**编译不过**（`satisfies Record<路由名, Handler>`），多出一个不是路由名的键启动时报错。
 - 命令行以后要离线做的事（不用 app 开着），直接调 service，不走 HTTP。
 
 ---
@@ -162,7 +161,7 @@ deskmate routes                       # 列出全部接口
 ## 10. 加一个接口
 
 1. `contract/api/routes.ts` 加一行（名字、方法、路径）；输入要检查的，在 `contract/` 里写 `read*` 并加测试。
-2. `modules/<模块>/service.ts` 写业务，`api.ts` 收发，`router.ts` 挂上；新模块在 `http/mount.ts` 登记。
+2. `modules/<模块>/service.ts` 写业务，`api.ts` 收发（键用路由名）；新模块在 `http/mount.ts` 登记。
 3. 有新的错误就在 `errors.ts` 加码，中英词条加键。
 4. 界面：`api/<模块>.ts` 加调用，`query-keys.ts` 加键；会变的数据想好推什么事件。
 5. 命令行需要的话加一条子命令。

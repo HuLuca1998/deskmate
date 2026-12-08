@@ -5,13 +5,13 @@ import type { PlacementService } from "./service.ts";
 
 export const placementsApi = (service: PlacementService) => ({
   /** ?place=home|island；没存过回 null */
-  getPlacements: (({ query }) => {
+  placementsGet: (({ query }) => {
     const place = readPlace(query.get("place"));
     if (!place) throw new ApiError(ERRORS.invalid, { field: "place" });
     return service.get(place);
   }) satisfies Handler,
   /** { place, items } */
-  savePlacements: (({ body }) => {
+  placementsSave: (({ body }) => {
     const r =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>)

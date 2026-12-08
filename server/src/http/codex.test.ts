@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import { readEnvelope } from "../contract/api/envelope.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { readCodex } from "../contract/codex.ts";
-import { mountCodex } from "../modules/codex/router.ts";
+import { codexApi } from "../modules/codex/api.ts";
 import { CodexService } from "../modules/codex/service.ts";
 import { EventHub } from "./events-hub.ts";
 import { Router } from "./router.ts";
@@ -23,7 +23,9 @@ fs.writeFileSync(
 );
 const events = new EventHub();
 const router = new Router();
-mountCodex(router, new CodexService({ home, env: async () => ({}), events }));
+router.addAll(
+  codexApi(new CodexService({ home, env: async () => ({}), events })),
+);
 let server: http.Server;
 let base = "";
 

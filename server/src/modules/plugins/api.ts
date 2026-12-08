@@ -31,10 +31,10 @@ export const pluginsApi = (
   state: PluginState,
   desktop: DesktopCards,
 ) => ({
-  restartPlugin: (({ body }) =>
+  pluginsRestart: (({ body }) =>
     service.restart(idOf(field(body, "id")))) satisfies Handler,
-  listPlugins: (() => service.list()) satisfies Handler,
-  inspectPlugin: (async ({ body }) => {
+  pluginsList: (() => service.list()) satisfies Handler,
+  pluginsInspect: (async ({ body }) => {
     const source = readSource(field(body, "source"));
     if (!source) throw new ApiError(ERRORS.pluginBadSource);
     const rawRef = field(body, "ref");
@@ -44,37 +44,37 @@ export const pluginsApi = (
       throw new ApiError(ERRORS.invalid, { field: "ref" });
     return service.inspect(source, ref);
   }) satisfies Handler,
-  installPlugin: (({ body }) => {
+  pluginsInstall: (({ body }) => {
     const token = field(body, "token");
     if (typeof token !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) {
       throw new ApiError(ERRORS.invalid, { field: "token" });
     }
     return service.install(token);
   }) satisfies Handler,
-  upgradePlugin: (({ body }) =>
+  pluginsUpgrade: (({ body }) =>
     service.upgrade(idOf(field(body, "id")))) satisfies Handler,
-  updatePlugin: (({ body }) => {
+  pluginsUpdate: (({ body }) => {
     const enabled = field(body, "enabled");
     if (typeof enabled !== "boolean")
       throw new ApiError(ERRORS.invalid, { field: "enabled" });
     return service.setEnabled(idOf(field(body, "id")), enabled);
   }) satisfies Handler,
-  deletePlugin: (({ body }) => {
+  pluginsDelete: (({ body }) => {
     const keep = field(body, "keepData");
     if (keep !== undefined && typeof keep !== "boolean")
       throw new ApiError(ERRORS.invalid, { field: "keepData" });
     return service.remove(idOf(field(body, "id")), keep === true);
   }) satisfies Handler,
-  getSettings: (({ query }) =>
+  pluginsGetSettings: (({ query }) =>
     service.settingsOf(idOf(query.get("id")))) satisfies Handler,
-  updateSettings: (({ body }) =>
+  pluginsUpdateSettings: (({ body }) =>
     service.updateSettings(
       idOf(field(body, "id")),
       field(body, "values"),
     )) satisfies Handler,
-  listWidgetViews: (() => state.listViews()) satisfies Handler,
-  listDesktopCards: (() => desktop.list()) satisfies Handler,
-  openDesktopCard: (({ body }) => {
+  pluginsListWidgetViews: (() => state.listViews()) satisfies Handler,
+  pluginsListDesktop: (() => desktop.list()) satisfies Handler,
+  pluginsOpenDesktop: (({ body }) => {
     const id = idOf(field(body, "id"));
     return desktop.show(
       id,
@@ -82,12 +82,12 @@ export const pluginsApi = (
       service.active(id)?.manifest,
     );
   }) satisfies Handler,
-  closeDesktopCard: (({ body }) =>
+  pluginsCloseDesktop: (({ body }) =>
     desktop.hide(
       idOf(field(body, "id")),
       cardOf(field(body, "card")),
     )) satisfies Handler,
-  resizeDesktopCard: (({ body }) => {
+  pluginsResizeDesktop: (({ body }) => {
     const id = idOf(field(body, "id"));
     const expanded = field(body, "expanded");
     if (typeof expanded !== "boolean")

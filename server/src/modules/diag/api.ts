@@ -4,7 +4,7 @@ import type { Handler } from "../../http/router.ts";
 import type { DiagService } from "./service.ts";
 
 export const diagApi = (service: DiagService) => ({
-  reportFrames: (({ body }) => {
+  diagReportFrames: (({ body }) => {
     const stats = readFrameStats(body);
     if (!stats) throw new ApiError(ERRORS.invalid, { field: "stats" });
     service.reportFrames(stats);

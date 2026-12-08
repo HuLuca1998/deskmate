@@ -5,7 +5,7 @@ import type { ClientMotion } from "./service.ts";
 
 export const stageApi = (motion: ClientMotion) => ({
   /** { step }：舞台页面走完了哪一步 */
-  reportStep: (({ body }) => {
+  stageReportStep: (({ body }) => {
     const raw =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>).step

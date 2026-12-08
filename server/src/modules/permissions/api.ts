@@ -14,13 +14,13 @@ const idOf = (body: unknown) => {
 };
 
 export const permissionsApi = (service: PermissionService) => ({
-  listPermissions: (() => service.list()) satisfies Handler,
-  requestPermission: (({ body }) =>
+  permissionsList: (() => service.list()) satisfies Handler,
+  permissionsRequest: (({ body }) =>
     service.request(idOf(body))) satisfies Handler,
-  openSettings: (({ body }) => {
+  permissionsOpenSettings: (({ body }) => {
     service.openSettings(idOf(body));
     return null;
   }) satisfies Handler,
-  requirePermission: (({ body }) =>
+  permissionsRequire: (({ body }) =>
     service.require(idOf(body))) satisfies Handler,
 });

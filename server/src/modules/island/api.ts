@@ -3,9 +3,9 @@ import type { Handler } from "../../http/router.ts";
 import type { IslandService } from "./service.ts";
 
 export const islandApi = (service: IslandService) => ({
-  getLayout: (() => service.getLayout()) satisfies Handler,
+  islandGetLayout: (() => service.getLayout()) satisfies Handler,
   /** { inside: boolean }：鼠标是不是在岛上 */
-  reportHover: (({ body }) => {
+  islandReportHover: (({ body }) => {
     const inside =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>).inside
@@ -15,15 +15,15 @@ export const islandApi = (service: IslandService) => ({
     service.reportHover(inside);
     return null;
   }) satisfies Handler,
-  openClient: (() => {
+  islandOpenClient: (() => {
     service.openClient();
     return null;
   }) satisfies Handler,
-  toggleClient: (() => {
+  islandToggleClient: (() => {
     service.toggleClient();
     return null;
   }) satisfies Handler,
-  closeClient: (() => {
+  islandCloseClient: (() => {
     service.closeClient();
     return null;
   }) satisfies Handler,

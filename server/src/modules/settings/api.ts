@@ -4,8 +4,8 @@ import type { SettingsService } from "./service.ts";
 
 /** 设置模块的收发：改设置要交一个对象，里面认不出的字段由 service 丢掉 */
 export const settingsApi = (service: SettingsService) => ({
-  getSettings: (() => service.get()) satisfies Handler,
-  updateSettings: (({ body }) => {
+  settingsGet: (() => service.get()) satisfies Handler,
+  settingsUpdate: (({ body }) => {
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
       throw new ApiError(ERRORS.invalid, { field: "body" });
     }
