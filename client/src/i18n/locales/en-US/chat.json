@@ -40,6 +40,12 @@
   "file": {
     "openInSide": "Open {{path}} on the right"
   },
+  "turnFiles": {
+    "title": "Files in this turn ({{count}})",
+    "edited": "edited",
+    "read": "read-only",
+    "openItem": "Open {{path}} on the right ({{status}})"
+  },
   "copied": "Copied",
   "copyCode": "Copy code",
   "plan": {

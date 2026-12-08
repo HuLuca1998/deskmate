@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
-import { codeTarget, followTarget, splitRefLabel, turnFiles } from "./open-file.ts";
+import { codeTarget, fileLabels, followTarget, splitRefLabel, turnFiles, turnFilesKey } from "./open-file.ts";
 
 const ROOT = "/Users/me/app";
 
@@ -83,4 +83,40 @@ test("本轮涉及的文件：只算最后一条主人的话之后的，不重�
     { target: { kind: "file", project: "p", path: "a.ts" }, edited: false },
   ]);
   assert.deepEqual(turnFiles([], "p", ROOT), []);
+});
+
+test("本轮工具签名：流式正文和思考不影响签名；工具调用增减、改种类或路径数才变；新开一轮归空", () => {
+  const user: ChatItem = { key: "u1", kind: "user", text: "go", t: 0 };
+  const readA = tools(tool("t1", "read", ["src/a.ts"]));
+  const text1: ChatItem = { key: "m1", kind: "text", blocks: { done: [], count: 0, tail: "hello", inLine: false } };
+  const text2: ChatItem = {
+    key: "m1",
+    kind: "text",
+    blocks: { done: [], count: 0, tail: "hello world", inLine: false },
+  };
+  const thought: ChatItem = { key: "th1", kind: "thought", text: "hmm", start: 0 };
+  const k1 = turnFilesKey([user, readA, text1]);
+  assert.notEqual(k1, "");
+  // 流式加字、多出思考块、多出搜索/命令调用，签名不变
+  assert.equal(turnFilesKey([user, readA, thought, text2, tools(tool("s", "search", ["x.ts"]))]), k1);
+  // 工具路径数或种类变化，签名必变
+  assert.notEqual(turnFilesKey([user, tools(tool("t1", "read", ["src/a.ts", "src/b.ts"])), text2]), k1);
+  assert.notEqual(turnFilesKey([user, tools(tool("t1", "edit", ["src/a.ts"])), text2]), k1);
+  // 下一轮主人的话发出后，本轮还没工具调用，签名归空
+  assert.equal(turnFilesKey([user, readA, text2, { key: "u2", kind: "user", text: "next", t: 1 }]), "");
+});
+
+test("轮末短显示名：不重名只留文件名，重名时逐级补父目录直到分得清", () => {
+  assert.deepEqual(fileLabels(["docs/adr-022.md", "client/src/panels/chat/tools.tsx"]), ["adr-022.md", "tools.tsx"]);
+  assert.deepEqual(fileLabels(["client/src/a/index.ts", "client/src/b/index.ts", "README.md"]), [
+    "a/index.ts",
+    "b/index.ts",
+    "README.md",
+  ]);
+  assert.deepEqual(fileLabels(["server/src/index.ts", "client/src/index.ts"]), [
+    "server/src/index.ts",
+    "client/src/index.ts",
+  ]);
+  assert.deepEqual(fileLabels(["a/x.ts", "x.ts"]), ["a/x.ts", "x.ts"]);
+  assert.deepEqual(fileLabels([]), []);
 });

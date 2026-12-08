@@ -40,6 +40,12 @@
   "file": {
     "openInSide": "在右侧打开 {{path}}"
   },
+  "turnFiles": {
+    "title": "本轮涉及 {{count}} 个文件",
+    "edited": "已修改",
+    "read": "只读",
+    "openItem": "在右侧打开 {{path}}（{{status}}）"
+  },
   "copied": "已复制",
   "copyCode": "复制代码",
   "plan": {
