@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { badgeOf, byProject, parseCollapsed, popoverAt, toggled } from "./project-menu.ts";
+import { badgeOf, byProject, parseCollapsed, toggled } from "./project-menu.ts";
 
 const s = (id: string, projectId: string) => ({ id, projectId }) as SessionMeta;
 
@@ -47,12 +47,6 @@ test("toggled：切换、指定折起或展开；没变就回同一个", () => {
   assert.equal(toggled(none, "p1", false), none);
   assert.deepEqual([...toggled(one, "p1", false)], []);
   assert.deepEqual([...none], [], "原来的不改");
-});
-
-test("popoverAt：贴着按钮右边；底下放不下往上挪，顶上至少留 12", () => {
-  assert.deepEqual(popoverAt({ top: 100, right: 50 }, 900, 420), { top: 100, left: 58 });
-  assert.deepEqual(popoverAt({ top: 700, right: 50 }, 900, 420), { top: 480, left: 58 });
-  assert.deepEqual(popoverAt({ top: 300, right: 50 }, 400, 420), { top: 12, left: 58 });
 });
 
 test("parseCollapsed：本地存储读回来的逐项检查，坏的丢掉", () => {

@@ -10,14 +10,16 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
@@ -28,7 +30,7 @@ import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
 import { openPanel } from "./menu-panel.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
-import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
+import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
@@ -62,9 +64,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const [collapsed, setCollapsedState] = useState<ReadonlySet<string>>(loadCollapsed);
   // 关的时候留着内容，弹窗淡出时字不会先变空；n 让每次打开都是新的一份（改名框从当前标题开始）
   const [dialog, setDialog] = useState<{ d: Dialog; open: boolean; n: number }>();
-  const [popover, setPopover] = useState<{ top: number; left: number }>();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const floating = useRef<HTMLDivElement>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const now = useMinuteClock();
 
   const setCollapsed = (id: string, collapse?: boolean) =>
@@ -73,17 +73,20 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
       if (next !== prev) saveCollapsed(next);
       return next;
     });
-  const show = (d: Dialog) => setDialog((prev) => ({ d, open: true, n: (prev?.n ?? 0) + 1 }));
+  const show = (d: Dialog) => {
+    setPopoverOpen(false);
+    setDialog((prev) => ({ d, open: true, n: (prev?.n ?? 0) + 1 }));
+  };
   const hide = () => setDialog((prev) => prev && { ...prev, open: false });
   const open = (sessionId: string) => {
     openPanel(containerApi, chatPanelId(sessionId));
-    setPopover(undefined);
+    setPopoverOpen(false);
   };
   /** 打开「对话」页：给了项目就只看它（侧栏项目的「查看这个项目的全部对话」），不给是全部 */
   const viewAll = (projectId?: string) => {
     requestSessionsScope(projectId);
     openPanel(containerApi, SESSIONS_PANEL);
-    setPopover(undefined);
+    setPopoverOpen(false);
   };
   const archive = (session: SessionMeta) =>
     void actions.update
@@ -100,9 +103,8 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   };
 
   useEffect(() => {
-    if (!compact) setPopover(undefined);
+    if (!compact) setPopoverOpen(false);
   }, [compact]);
-  useDismiss(popover !== undefined, [trigger, floating], () => setPopover(undefined));
 
   const add = t("shell:projects.add");
   const title = t("shell:projects.title");
@@ -174,41 +176,31 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   return (
     <>
       {compact ? (
-        <>
-          <button
-            ref={trigger}
-            type="button"
+        <DropdownMenu open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <DropdownMenuTrigger
             title={title}
             aria-label={title}
-            aria-expanded={popover !== undefined}
             aria-current={chatActive ? "page" : undefined}
-            onClick={() => {
-              const rect = trigger.current?.getBoundingClientRect();
-              setPopover((v) => (v || !rect ? undefined : popoverAt(rect, window.innerHeight, POPOVER_H)));
-            }}
             className={cn(
               "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
-              (chatActive || popover) && "bg-sidebar-accent text-sidebar-foreground",
+              (chatActive || popoverOpen) && "bg-sidebar-accent text-sidebar-foreground",
             )}
           >
             <FolderKanban className="size-4" />
             {anyWaiting ? (
               <i aria-hidden className="absolute top-[6px] right-[6px] size-1.5 rounded-full bg-primary" />
             ) : null}
-          </button>
-          {popover
-            ? createPortal(
-                <div
-                  ref={floating}
-                  style={{ ...popover, maxHeight: POPOVER_H }}
-                  className="fixed z-50 w-64 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-dialog ring-1 ring-border"
-                >
-                  {list}
-                </div>,
-                document.body,
-              )
-            : null}
-        </>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="right"
+            align="start"
+            sideOffset={8}
+            style={{ maxHeight: POPOVER_H }}
+            className="w-64 rounded-xl p-2 shadow-dialog"
+          >
+            {list}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : (
         <section aria-label={title} className="my-2 flex flex-col border-y border-sidebar-border/70 py-2">
           {list}
@@ -426,26 +418,4 @@ function useMinuteClock(): number {
     return () => clearInterval(timer);
   }, []);
   return now;
-}
-
-/** 浮层开着时：按 Esc、点到外面就关；点到它弹出的子菜单、对话框不算外面 */
-function useDismiss(active: boolean, inside: RefObject<HTMLElement | null>[], close: () => void) {
-  const latest = useRef({ inside, close });
-  latest.current = { inside, close };
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && latest.current.close();
-    const onDown = (e: PointerEvent) => {
-      const el = e.target instanceof Element ? e.target : null;
-      if (latest.current.inside.some((r) => r.current?.contains(el))) return;
-      if (el?.closest("[data-slot='dropdown-menu-content'], [data-slot='dialog-content']")) return;
-      latest.current.close();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
-  }, [active]);
 }
