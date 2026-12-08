@@ -32,6 +32,7 @@ import {
 import { PinGate } from "./pinned-placeholder.tsx";
 import { pruneRetiredPanels } from "./saved-dock.ts";
 import { useShell } from "./shell-context.ts";
+import "dockview-react/dist/styles/dockview.css";
 import "./dockview.css";
 
 function HomeContent(_props: IDockviewPanelProps) {
