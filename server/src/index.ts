@@ -149,6 +149,8 @@ const petLinkagesFile = new JsonFile(home?.configDir, "pet-linkages.json");
 async function shutdown(): Promise<void> {
   if (quitting) return;
   quitting = true;
+  // 先把存盘落下去：等插件收尾最多 3.5 秒，这期间被强杀（关机、强制退出）也不丢 200ms 合批里的改动
+  JsonFile.flushAll();
   await settleWithin(async () => plugins?.stopAll(), 3500);
   settingsFile.flush();
   dockFile.flush();
@@ -532,7 +534,7 @@ async function start(): Promise<void> {
         islandLayout: () => island.getLayout(),
         permissions,
         plugins,
-        streams: () => events.streams,
+        streams: () => events.streams("ws") + events.streams("sse"),
         only: argValue(process.argv, "only"),
       },
       path.resolve(shotsDir),

@@ -38,8 +38,15 @@ export class JsonFile {
     }
   }
 
+  /** 写过东西的存盘：退出时一起落盘，新加一个存盘不用记得去退出流程里登记 */
+  private static readonly written = new Set<JsonFile>();
+  static flushAll(): void {
+    for (const file of JsonFile.written) file.flush();
+  }
+
   /** 200ms 内只落最后一份；同一个文件的异步写串行。 */
   write(value: unknown): void {
+    JsonFile.written.add(this);
     this.pending = value;
     this.latest = value;
     this.version++;

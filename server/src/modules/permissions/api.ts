@@ -14,7 +14,7 @@ const idOf = (body: unknown) => {
 };
 
 export const permissionsApi = (service: PermissionService) => ({
-  listPermissions: (() => service.refresh()) satisfies Handler,
+  listPermissions: (() => service.list()) satisfies Handler,
   requestPermission: (({ body }) =>
     service.request(idOf(body))) satisfies Handler,
   openSettings: (({ body }) => {

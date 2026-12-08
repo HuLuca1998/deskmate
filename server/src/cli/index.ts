@@ -102,7 +102,16 @@ async function follow(rt: Runtime, json: boolean) {
       headers: { Authorization: `Bearer ${rt.token}` },
     },
   ).catch(() => undefined);
-  if (!res?.ok || !res.body) return offline();
+  if (!res?.body) return offline();
+  if (!res.ok) {
+    // app 开着但拒了（连接太多之类）：照实报，别说成「没开」
+    const envelope = readEnvelope(await res.json().catch(() => null));
+    const hint = envelope
+      ? `${envelope.code} ${envelope.msg}: ${describe(envelope.code)?.hint ?? envelope.msg}`
+      : `HTTP ${res.status}`;
+    console.error(`error ${hint}`);
+    process.exit(1);
+  }
   let buffer = "";
   for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
     const parsed = parseSse(buffer + Buffer.from(chunk).toString("utf8"));

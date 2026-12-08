@@ -94,7 +94,7 @@ function openStream(
   opts: ApiServerOptions,
   traceId: string,
 ) {
-  if (opts.events.streams >= MAX_STREAMS) {
+  if (opts.events.streams("sse") >= MAX_STREAMS) {
     sendError(res, ERRORS.tooManyStreams, {}, traceId);
     return;
   }
@@ -108,8 +108,8 @@ function openStream(
     Connection: "keep-alive",
   });
   const write = (event: Parameters<typeof formatSse>[0]) =>
-    res.write(formatSse(event));
-  const unsubscribe = opts.events.subscribe(write);
+    res.write(formatSse(event, opts.events.json(event)));
+  const unsubscribe = opts.events.subscribe(write, "sse");
   if (lastRaw !== null && lastRaw !== undefined && /^\d+$/.test(lastRaw)) {
     const missed = opts.events.since(Number(lastRaw));
     if (missed === "reset")
