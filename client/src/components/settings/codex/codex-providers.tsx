@@ -112,29 +112,29 @@ export function CodexProvidersCard() {
 
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                      <b className="truncate text-[13px] font-semibold text-foreground">{displayName}</b>
+                      <b className="truncate text-body font-semibold text-foreground">{displayName}</b>
                       {p.name && p.name !== p.id ? (
-                        <code className="shrink-0 font-mono text-[11px] leading-none text-muted-foreground/85">
+                        <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground/85">
                           {p.id}
                         </code>
                       ) : null}
                       {active ? (
-                        <span className="shrink-0 rounded-full bg-primary/14 px-2 py-0.5 text-[10px] leading-none font-medium text-primary">
+                        <span className="shrink-0 rounded-full bg-primary/14 px-2 py-0.5 text-2xs leading-none font-medium text-primary">
                           {t("settings:codex.providers.inUse")}
                         </span>
                       ) : null}
                       {p.wireApi ? (
-                        <span className="shrink-0 rounded-full bg-secondary/85 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+                        <span className="shrink-0 rounded-full bg-secondary/85 px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground">
                           {p.wireApi}
                         </span>
                       ) : null}
                       {p.supportsWebsockets !== undefined ? (
-                        <span className="shrink-0 rounded-full bg-secondary/75 px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+                        <span className="shrink-0 rounded-full bg-secondary/75 px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
                           {t(p.supportsWebsockets ? "settings:codex.providers.wsOn" : "settings:codex.providers.wsOff")}
                         </span>
                       ) : null}
                       {p.authCommand ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/12 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/12 px-1.5 py-0.5 text-2xs leading-none font-medium text-warn">
                           <Terminal className="size-2.5" aria-hidden />
                           <span>{t("settings:codex.providers.authCommandBadge")}</span>
                         </span>
@@ -144,7 +144,7 @@ export function CodexProvidersCard() {
                       title={p.baseUrl}
                       className={cn(
                         "truncate text-xs leading-snug text-muted-foreground",
-                        p.baseUrl && "font-mono text-[11.5px] select-text",
+                        p.baseUrl && "font-mono text-caption select-text",
                       )}
                     >
                       {p.baseUrl ?? t("settings:codex.providers.noBaseUrl")}

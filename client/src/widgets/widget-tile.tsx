@@ -61,7 +61,7 @@ function Body({ view }: { view: WidgetView }) {
   if (view.shape === "heading") {
     return (
       <div>
-        <h1 className="m-0 text-[32px] leading-[1.12] font-bold tracking-[-0.028em]">{view.title}</h1>
+        <h1 className="m-0 text-3xl leading-[1.12] font-bold tracking-[-0.028em]">{view.title}</h1>
         {view.note ? <p className="mt-[7px] mb-0 text-sm text-muted-foreground">{view.note}</p> : null}
       </div>
     );

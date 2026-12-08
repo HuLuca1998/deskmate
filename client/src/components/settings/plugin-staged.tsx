@@ -174,7 +174,7 @@ export function StagedCard({
                       data-staged-workspace-cap={cap}
                       data-staged-change={addedCap ? "workspace" : undefined}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium",
                         addedCap
                           ? "bg-warn/14 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_40%,transparent)]"
                           : "bg-background/80 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
@@ -190,9 +190,9 @@ export function StagedCard({
                     </span>
                   );
                 })}
-                <span className="text-[11px] text-muted-foreground">{t("plugins:staged.workspacePerProject")}</span>
+                <span className="text-caption text-muted-foreground">{t("plugins:staged.workspacePerProject")}</span>
               </div>
-              <div className="flex items-start gap-1.5 rounded bg-warn/12 px-2 py-1.5 text-[11px] leading-snug text-foreground">
+              <div className="flex items-start gap-1.5 rounded bg-warn/12 px-2 py-1.5 text-caption leading-snug text-foreground">
                 <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
                 <span>{t("plugins:workspace.riskNote")}</span>
               </div>
@@ -231,22 +231,22 @@ export function StagedCard({
                         />
                       )}
                       <span className={cn("font-medium", changed ? "text-warn" : "text-foreground")}>{entry.name}</span>
-                      <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+                      <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-2xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                         {t(isStdio ? "plugins:staged.mcpStdio" : "plugins:staged.mcpHttp")}
                       </span>
                       {changed ? (
-                        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-warn">
                           <i aria-hidden className="size-1.5 rounded-full bg-warn" />
                           {t("plugins:staged.mcpChangedTag")}
                         </span>
                       ) : null}
                     </div>
                     {entry.description ? (
-                      <p className="m-0 text-[11px] leading-snug text-muted-foreground">{entry.description}</p>
+                      <p className="m-0 text-caption leading-snug text-muted-foreground">{entry.description}</p>
                     ) : null}
                     <code
                       className={cn(
-                        "block rounded bg-background/80 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-foreground/90 select-text",
+                        "block rounded bg-background/80 px-2 py-1 font-mono text-caption leading-relaxed break-all text-foreground/90 select-text",
                         changed
                           ? "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_30%,transparent)]"
                           : "shadow-[inset_0_0_0_1px_var(--border)]",
@@ -255,7 +255,7 @@ export function StagedCard({
                       {transportTarget(entry.transport)}
                     </code>
                     {isStdio ? (
-                      <div className="flex flex-col gap-1 rounded bg-warn/12 px-2 py-1.5 text-[11px] leading-snug text-warn">
+                      <div className="flex flex-col gap-1 rounded bg-warn/12 px-2 py-1.5 text-caption leading-snug text-warn">
                         <span className="flex items-start gap-1.5">
                           <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
                           <span>{t("plugins:staged.mcpStdioWarn")}</span>
@@ -280,7 +280,7 @@ export function StagedCard({
                 >
                   <Terminal className="size-3 shrink-0 opacity-70" aria-hidden />
                   <span className="font-mono">{id}</span>
-                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-warn">
                     <i aria-hidden className="size-1.5 rounded-full bg-warn" />
                     {t("plugins:staged.mcpRemovedTag")}
                   </span>

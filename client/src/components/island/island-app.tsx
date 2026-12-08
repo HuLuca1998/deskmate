@@ -184,7 +184,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           onClick={() => void showClient.run()}
         >
           <FolderLock className="size-3.5" aria-hidden />
-          <span className="absolute -top-0.5 -right-0.5 grid min-w-3.5 place-items-center rounded-full bg-warn px-0.5 font-mono text-[9px] leading-[14px] font-bold text-background tabular-nums">
+          <span className="absolute -top-0.5 -right-0.5 grid min-w-3.5 place-items-center rounded-full bg-warn px-0.5 font-mono text-2xs leading-[14px] font-bold text-background tabular-nums">
             {pendingCount}
           </span>
         </button>

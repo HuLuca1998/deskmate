@@ -111,7 +111,7 @@ export function MissingActions({ tool, isBusy, picked }: { tool: ToolView; isBus
 
   if (isBusy) {
     return (
-      <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary">
+      <span className="rounded-full bg-primary/12 px-2 py-0.5 text-caption font-medium text-primary">
         {t("settings:env.state.installing")}
       </span>
     );

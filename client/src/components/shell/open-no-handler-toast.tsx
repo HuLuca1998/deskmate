@@ -32,8 +32,8 @@ export function showOpenNoHandlerToast(onOpenMarket: () => void): void {
             <Store className="size-4" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <b className="truncate text-[13px] leading-snug font-semibold text-popover-foreground">{title}</b>
-            <span className="line-clamp-2 text-[11.5px] leading-snug text-muted-foreground">{description}</span>
+            <b className="truncate text-body leading-snug font-semibold text-popover-foreground">{title}</b>
+            <span className="line-clamp-2 text-caption leading-snug text-muted-foreground">{description}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>

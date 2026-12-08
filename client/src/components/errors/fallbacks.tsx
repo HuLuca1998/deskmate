@@ -72,16 +72,16 @@ function useFallbackTheme(): void {
 function LogHint({ className }: { className?: string }) {
   const { t } = useT();
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground", className)}>
       <ScrollText className="size-3 shrink-0" aria-hidden />
       <span>{t("common:errors.logLabel")}</span>
       <code
         title={LOG_PATH}
-        className="max-w-full truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text"
+        className="max-w-full truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text"
       >
         {LOG_PATH}
       </code>
-      <code className="rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+      <code className="rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
         {LOG_TAG}
       </code>
     </div>
@@ -132,10 +132,8 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <p className="m-0 text-[13px] font-semibold tracking-[-0.01em] text-foreground @[360px]:text-[13.5px]">
-                {title}
-              </p>
-              <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground @[360px]:text-xs">{hint}</p>
+              <p className="m-0 text-body font-semibold tracking-[-0.01em] text-foreground">{title}</p>
+              <p className="m-0 text-caption leading-relaxed text-muted-foreground @[360px]:text-xs">{hint}</p>
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
@@ -153,7 +151,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
               <code
                 title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground select-text"
+                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
               >
                 {summary}
               </code>
@@ -177,7 +175,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
 
             {expanded ? (
               <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2">
-                <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
+                <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
                   {summary}
                 </pre>
                 <LogHint className="@[360px]:hidden" />
@@ -222,7 +220,7 @@ export function RootFallback({ failure }: FallbackProps) {
             </span>
 
             <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="m-0 text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+              <h1 className="m-0 text-title font-semibold tracking-[-0.015em] text-foreground">
                 {t("common:errors.rootTitle")}
               </h1>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("common:errors.rootHint")}</p>
@@ -249,7 +247,7 @@ export function RootFallback({ failure }: FallbackProps) {
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
               <code
                 title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground select-text"
+                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
               >
                 {summary}
               </code>
@@ -272,7 +270,7 @@ export function RootFallback({ failure }: FallbackProps) {
             </div>
 
             {expanded ? (
-              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
                 {summary}
               </pre>
             ) : null}

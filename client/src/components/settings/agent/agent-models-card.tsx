@@ -44,8 +44,8 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
         className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors duration-(--dur-1) outline-none hover:bg-secondary/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="text-[13px] font-medium text-foreground">{t("settings:agent.models.title")}</span>
-        <span className="rounded-full bg-secondary/85 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-muted-foreground tabular-nums">
+        <span className="text-body font-medium text-foreground">{t("settings:agent.models.title")}</span>
+        <span className="rounded-full bg-secondary/85 px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
           {models.length}
         </span>
         {!expanded && activeDefaultLabel ? (
@@ -93,7 +93,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                 ) : null}
               </div>
               {query.trim() ? (
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                <span className="shrink-0 font-mono text-caption text-muted-foreground tabular-nums">
                   {filtered.length} / {models.length}
                 </span>
               ) : null}
@@ -121,16 +121,16 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-foreground select-text">{choice.name}</span>
                         {showSlug ? (
-                          <code className="font-mono text-[10.5px] text-muted-foreground/85 select-text">
+                          <code className="font-mono text-2xs text-muted-foreground/85 select-text">
                             {choice.value}
                           </code>
                         ) : null}
                         {isChosenDefault ? (
-                          <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary">
+                          <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-primary">
                             {t("settings:agent.models.customDefaultTag")}
                           </span>
                         ) : isAgentDefault ? (
-                          <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+                          <span className="rounded-full bg-secondary px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
                             {t("settings:agent.agentDefaultTag")}
                           </span>
                         ) : null}
@@ -138,7 +138,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                       {choice.description ? (
                         <small
                           title={choice.description}
-                          className="line-clamp-2 text-[11px] leading-snug text-muted-foreground"
+                          className="line-clamp-2 text-caption leading-snug text-muted-foreground"
                         >
                           {choice.description}
                         </small>
@@ -153,7 +153,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                             <span
                               key={level.value}
                               className={cn(
-                                "rounded px-1.5 py-0.5 text-[10.5px] leading-none",
+                                "rounded px-1.5 py-0.5 text-2xs leading-none",
                                 isDefaultLevel
                                   ? "bg-primary/12 font-medium text-primary"
                                   : "bg-secondary/70 text-muted-foreground",
@@ -164,7 +164,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                           );
                         })
                       ) : (
-                        <span className="rounded bg-secondary/50 px-1.5 py-0.5 text-[10.5px] leading-none text-muted-foreground">
+                        <span className="rounded bg-secondary/50 px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
                           {t(
                             effort.kind === "unsupported"
                               ? "settings:agent.thoughtUnsupported"

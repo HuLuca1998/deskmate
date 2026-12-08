@@ -58,7 +58,7 @@ function SelectPill<T extends string>(props: {
 function GroupCard(props: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground">{props.title}</h3>
+      <h3 className="px-1 text-caption font-semibold tracking-wider text-muted-foreground">{props.title}</h3>
       <div className="divide-y divide-border overflow-hidden rounded-xl bg-secondary/35 shadow-[inset_0_0_0_1px_var(--border)]">
         {props.children}
       </div>
@@ -70,7 +70,7 @@ function CardRow(props: { label: string; note?: string; control: React.ReactNode
   return (
     <div className="flex min-h-[50px] items-center justify-between gap-4 px-3.5 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] font-medium text-foreground">{props.label}</span>
+        <span className="text-body font-medium text-foreground">{props.label}</span>
         {props.note ? <small className="text-xs leading-snug text-muted-foreground">{props.note}</small> : null}
       </div>
       <div className="shrink-0">{props.control}</div>

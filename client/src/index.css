@@ -15,6 +15,13 @@
   /* macOS 原生的系统字体：西文 SF，中文苹方 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  /* 字号阶梯（06-ui §1「字号定一次」）：6 档整像素，避免半像素在非 Retina 屏发虚，最低不低于 10px */
+  --text-2xs: 10px;
+  --text-caption: 11px;
+  --text-xs: 12px;
+  --text-body: 13px;
+  --text-title: 15px;
+  --text-display: 18px;
   /* Deskmate 自己加的几样（lib/theme-vars.ts 推出来，写在 <html> 上） */
   --color-window: var(--window);
   --color-notch: var(--notch);

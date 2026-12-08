@@ -40,7 +40,7 @@ export function MissingTile({ item, onRemove, leaving }: { item: HomeItem; onRem
       aria-label={label}
       title={tooltip}
       className={cn(
-        "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-[11px]",
+        "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-caption",
         errored
           ? retrying
             ? "border-warn/40 bg-warn/8 text-foreground"

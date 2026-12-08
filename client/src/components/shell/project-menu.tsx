@@ -122,7 +122,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
-        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground/85">{title}</span>
+        <span className="text-caption font-semibold tracking-wide text-muted-foreground/85">{title}</span>
         <span className="flex items-center gap-0.5">
           <button
             type="button"
@@ -292,7 +292,7 @@ function ProjectRow(p: RowProps) {
             name: p.project.name,
           })}
           onClick={p.onToggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
         >
           <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
@@ -378,7 +378,7 @@ function ProjectRow(p: RowProps) {
                         </span>
                       </span>
                       {agent.installed ? null : (
-                        <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-2xs text-muted-foreground">
                           {t("shell:projects.installInSettings")}
                         </span>
                       )}

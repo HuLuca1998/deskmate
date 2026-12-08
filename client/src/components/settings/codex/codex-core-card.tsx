@@ -30,7 +30,7 @@ const CORE_FIELDS: readonly CoreField[] = ["model", "modelProvider", "reasoningE
 
 function LockChip({ label }: { label: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/14 px-2 py-0.5 text-[10.5px] leading-none font-medium text-warn">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/14 px-2 py-0.5 text-2xs leading-none font-medium text-warn">
       <Lock className="size-2.5" aria-hidden />
       <span>{label}</span>
     </span>
@@ -125,7 +125,7 @@ export function CodexCoreCard() {
         <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label htmlFor="codex-model" className="text-[13px] font-medium text-foreground">
+              <label htmlFor="codex-model" className="text-body font-medium text-foreground">
                 {t("settings:codex.core.model.label")}
               </label>
               {isLocked(codex, "model") ? <LockChip label={t("settings:codex.core.locked")} /> : null}
@@ -173,7 +173,7 @@ export function CodexCoreCard() {
               ) : null}
             </div>
             {errors.model ? (
-              <span className="text-[11px] text-destructive">{t("settings:codex.core.invalid")}</span>
+              <span className="text-caption text-destructive">{t("settings:codex.core.invalid")}</span>
             ) : null}
           </div>
         </div>
@@ -182,7 +182,7 @@ export function CodexCoreCard() {
         <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] font-medium text-foreground">{t("settings:codex.core.effort.label")}</span>
+              <span className="text-body font-medium text-foreground">{t("settings:codex.core.effort.label")}</span>
               {isLocked(codex, "reasoningEffort") ? <LockChip label={t("settings:codex.core.locked")} /> : null}
             </div>
             <small className="text-xs leading-snug text-muted-foreground">
@@ -231,10 +231,10 @@ export function CodexCoreCard() {
         <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] font-medium text-foreground">{t("settings:codex.core.provider.label")}</span>
+              <span className="text-body font-medium text-foreground">{t("settings:codex.core.provider.label")}</span>
               {isLocked(codex, "modelProvider") ? <LockChip label={t("settings:codex.core.locked")} /> : null}
               {selectedProvider?.authCommand ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn/12 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn/12 px-1.5 py-0.5 text-2xs leading-none font-medium text-warn">
                   <Terminal className="size-2.5" aria-hidden />
                   <span>{t("settings:codex.providers.authCommandBadge")}</span>
                 </span>
@@ -243,7 +243,9 @@ export function CodexCoreCard() {
             {isLocked(codex, "modelProvider") ? (
               <small className="text-xs text-muted-foreground">{t("settings:codex.core.lockedHint")}</small>
             ) : selectedProvider?.baseUrl ? (
-              <small className="truncate font-mono text-[11px] text-muted-foreground">{selectedProvider.baseUrl}</small>
+              <small className="truncate font-mono text-caption text-muted-foreground">
+                {selectedProvider.baseUrl}
+              </small>
             ) : draft.modelProvider && !selectedProvider ? (
               <small className="text-xs text-warn">{t("settings:codex.core.provider.unknown")}</small>
             ) : null}
@@ -262,7 +264,7 @@ export function CodexCoreCard() {
         <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <label htmlFor="codex-catalog" className="text-[13px] font-medium text-foreground">
+              <label htmlFor="codex-catalog" className="text-body font-medium text-foreground">
                 {t("settings:codex.core.catalog.label")}
               </label>
               {isLocked(codex, "modelCatalogJson") ? <LockChip label={t("settings:codex.core.locked")} /> : null}
@@ -297,7 +299,7 @@ export function CodexCoreCard() {
               ) : null}
             </div>
             {errors.modelCatalogJson ? (
-              <span className="text-[11px] text-destructive">{t("settings:codex.core.invalid")}</span>
+              <span className="text-caption text-destructive">{t("settings:codex.core.invalid")}</span>
             ) : null}
           </div>
         </div>

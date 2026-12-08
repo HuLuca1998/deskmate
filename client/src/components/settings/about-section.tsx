@@ -164,7 +164,7 @@ const ITEMS: SettingItem[] = [
     name: "update:version.name",
     note: "update:version.note",
     control: (env) => (
-      <span className="font-mono text-[13px] tabular-nums">{state(env)?.info.currentVersion ?? "—"}</span>
+      <span className="font-mono text-body tabular-nums">{state(env)?.info.currentVersion ?? "—"}</span>
     ),
   },
   {

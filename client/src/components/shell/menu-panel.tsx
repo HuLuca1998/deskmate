@@ -130,7 +130,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
                 onClick={() => openPanel(containerApi, p.id)}
                 className={cn(
-                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
                   (open || hasError) && "text-sidebar-foreground",
                   active && "bg-sidebar-accent text-sidebar-foreground",
                   compact && "w-11 justify-center px-0",
@@ -142,7 +142,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 {hasError && !compact ? (
                   <span
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium text-foreground ring-1 ring-inset",
+                      "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs leading-none font-medium text-foreground ring-1 ring-inset",
                       retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
                     )}
                   >

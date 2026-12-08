@@ -101,8 +101,8 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2">
-            <b className="text-[13px] font-medium text-foreground">{t("plugins:installed.group")}</b>
-            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+            <b className="text-body font-medium text-foreground">{t("plugins:installed.group")}</b>
+            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
               {props.plugins.length}
             </span>
           </div>
@@ -143,13 +143,13 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-2">
-                      <b className="truncate text-[13px] font-medium text-foreground">{name}</b>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">v{m.version}</span>
-                      <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground/75 sm:inline">
+                      <b className="truncate text-body font-medium text-foreground">{name}</b>
+                      <span className="shrink-0 font-mono text-caption text-muted-foreground">v{m.version}</span>
+                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground/75 sm:inline">
                         {shortCommit(plugin.commit)}
                       </span>
                       {pendingUpdate ? (
-                        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
                           {t("plugins:upgrade.available")}
                         </span>
                       ) : null}

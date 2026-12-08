@@ -251,7 +251,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
     if (!emptyLabel) return null;
     return (
       <div className="flex h-full min-w-0 items-center justify-center px-2">
-        <span className="truncate rounded-full border border-dashed border-foreground/22 bg-background/25 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+        <span className="truncate rounded-full border border-dashed border-foreground/22 bg-background/25 px-3 py-1 text-caption font-medium text-muted-foreground">
           {emptyLabel}
         </span>
       </div>
@@ -278,7 +278,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         <b
           className={cn(
             "w-full truncate font-semibold",
-            compact ? "text-[13.5px] leading-[1.22]" : "text-[17px] leading-snug",
+            compact ? "text-body leading-[1.22]" : "text-display leading-snug",
           )}
         >
           {activeLine}
@@ -287,7 +287,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
           <small
             className={cn(
               "w-full truncate font-medium text-foreground/72",
-              compact ? "text-[10.5px] leading-[1.2]" : "text-[12px] leading-tight",
+              compact ? "text-2xs leading-[1.2]" : "text-xs leading-tight",
             )}
           >
             {view.next}
@@ -360,14 +360,11 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         {showArt ? <CoverArt src={np?.artwork} className="relative z-10 size-6 rounded-full" /> : null}
         <div ref={lineRef} className="relative z-10 flex min-w-0 flex-1 flex-col justify-center">
           <b
-            className={cn(
-              "block truncate font-semibold",
-              sub ? "text-[12.5px] leading-[1.2]" : "text-[13.5px] leading-tight",
-            )}
+            className={cn("block truncate font-semibold", sub ? "text-body leading-[1.2]" : "text-body leading-tight")}
           >
             {activeLine}
           </b>
-          {sub ? <small className="block truncate text-[9.5px] leading-[1.18] text-foreground/70">{sub}</small> : null}
+          {sub ? <small className="block truncate text-2xs leading-[1.18] text-foreground/70">{sub}</small> : null}
         </div>
         {view.controls ? (
           size.w >= 5 ? (
@@ -414,17 +411,15 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
           <div className="relative z-10 flex items-center gap-2">
             <CoverArt src={np?.artwork} className="size-8 rounded-[9px]" />
             <div className="min-w-0 flex-1 leading-tight">
-              <b className="block truncate text-[12px] font-semibold text-foreground">{trackTitle}</b>
-              {trackArtist ? (
-                <small className="block truncate text-[10px] text-foreground/65">{trackArtist}</small>
-              ) : null}
+              <b className="block truncate text-xs font-semibold text-foreground">{trackTitle}</b>
+              {trackArtist ? <small className="block truncate text-2xs text-foreground/65">{trackArtist}</small> : null}
             </div>
             <TransportControls playing={np?.playing ?? false} disabled={!media.available} size="compact" />
           </div>
           <div ref={lineRef} className="relative z-10 my-auto flex min-w-0 flex-col gap-0.5 px-0.5 pt-1">
-            {view.prev ? <small className="truncate text-[10.5px] text-foreground/42">{view.prev}</small> : null}
-            <b className="truncate text-[15.5px] leading-snug font-semibold">{activeLine}</b>
-            {view.next ? <small className="truncate text-[11px] text-foreground/72">{view.next}</small> : null}
+            {view.prev ? <small className="truncate text-2xs text-foreground/42">{view.prev}</small> : null}
+            <b className="truncate text-title leading-snug font-semibold">{activeLine}</b>
+            {view.next ? <small className="truncate text-caption text-foreground/72">{view.next}</small> : null}
           </div>
           {progressBar}
         </div>
@@ -437,18 +432,14 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
         <div className="relative z-10 flex items-center gap-1.5">
           <CoverArt src={np?.artwork} className="size-7 rounded-[8px]" />
           <div className="min-w-0 flex-1 leading-tight">
-            <b className="block truncate text-[11px] font-semibold text-foreground">{trackTitle}</b>
-            {trackArtist ? (
-              <small className="block truncate text-[9.5px] text-foreground/65">{trackArtist}</small>
-            ) : null}
+            <b className="block truncate text-caption font-semibold text-foreground">{trackTitle}</b>
+            {trackArtist ? <small className="block truncate text-2xs text-foreground/65">{trackArtist}</small> : null}
           </div>
           <TransportControls playing={np?.playing ?? false} disabled={!media.available} size="tight" />
         </div>
         <div ref={lineRef} className="relative z-10 flex min-w-0 flex-col px-0.5">
-          <b className="truncate text-[14px] leading-[1.25] font-semibold">{activeLine}</b>
-          {view.next ? (
-            <small className="truncate text-[10.5px] leading-[1.2] text-foreground/70">{view.next}</small>
-          ) : null}
+          <b className="truncate text-title leading-[1.25] font-semibold">{activeLine}</b>
+          {view.next ? <small className="truncate text-2xs leading-[1.2] text-foreground/70">{view.next}</small> : null}
         </div>
         {progressBar}
       </div>
@@ -464,10 +455,10 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
       <LyricsBackdrop artwork={np?.artwork} />
       <div ref={lineRef} className="relative z-10 flex w-full min-w-0 flex-col items-center gap-0.5">
         {view.prev && size.h >= 3 ? (
-          <small className="w-full truncate text-[11.5px] text-foreground/42">{view.prev}</small>
+          <small className="w-full truncate text-caption text-foreground/42">{view.prev}</small>
         ) : null}
-        <b className="w-full truncate text-[17.5px] leading-snug font-semibold">{activeLine}</b>
-        {view.next ? <small className="w-full truncate text-[12px] text-foreground/72">{view.next}</small> : null}
+        <b className="w-full truncate text-display leading-snug font-semibold">{activeLine}</b>
+        {view.next ? <small className="w-full truncate text-xs text-foreground/72">{view.next}</small> : null}
       </div>
       {progressBar}
     </div>

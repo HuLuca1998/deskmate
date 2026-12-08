@@ -83,7 +83,7 @@ export function CodexAuthCard() {
         {activeProvider?.authCommand ? (
           <div
             role="status"
-            className="flex items-center gap-2 border-b border-warn/25 bg-warn/10 px-4 py-2 text-[11.5px] text-warn"
+            className="flex items-center gap-2 border-b border-warn/25 bg-warn/10 px-4 py-2 text-caption text-warn"
           >
             <Terminal className="size-3.5 shrink-0" aria-hidden />
             <span>
@@ -97,7 +97,7 @@ export function CodexAuthCard() {
         {unreadable ? (
           <div
             role="alert"
-            className="flex items-center gap-2 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-[11.5px] text-destructive"
+            className="flex items-center gap-2 border-b border-destructive/25 bg-destructive/10 px-4 py-2 text-caption text-destructive"
           >
             <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             <span>{t("settings:codex.auth.unreadableBanner")}</span>
@@ -119,12 +119,10 @@ export function CodexAuthCard() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <b className="font-mono text-[12.5px] font-semibold text-foreground">
-                {t("settings:codex.auth.keyTitle")}
-              </b>
+              <b className="font-mono text-body font-semibold text-foreground">{t("settings:codex.auth.keyTitle")}</b>
               <span
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] leading-none font-medium",
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs leading-none font-medium",
                   codex.apiKey.set ? "bg-ok/12 text-ok" : "bg-secondary text-muted-foreground",
                 )}
               >
@@ -135,7 +133,7 @@ export function CodexAuthCard() {
                 <span>{t(codex.apiKey.set ? "settings:codex.auth.set" : "settings:codex.auth.unset")}</span>
               </span>
               {codex.apiKey.set && codex.apiKey.tail ? (
-                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-[11px] leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
+                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-caption leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
                   {`••••••••${codex.apiKey.tail}`}
                 </code>
               ) : null}
@@ -235,7 +233,7 @@ export function CodexAuthCard() {
               </Button>
             </div>
             {keyError === "invalid" ? (
-              <p className="mt-1.5 mb-0 text-[11px] text-destructive">{t("settings:codex.auth.invalidKey")}</p>
+              <p className="mt-1.5 mb-0 text-caption text-destructive">{t("settings:codex.auth.invalidKey")}</p>
             ) : null}
           </div>
         ) : null}
@@ -254,7 +252,7 @@ export function CodexAuthCard() {
               <span className={cn("font-medium", codex.chatgpt ? "text-foreground" : "text-muted-foreground")}>
                 {t(codex.chatgpt ? "settings:codex.auth.chatgptOn" : "settings:codex.auth.chatgptOff")}
               </span>
-              <span className="text-[11px] leading-snug text-muted-foreground">
+              <span className="text-caption leading-snug text-muted-foreground">
                 {t("settings:codex.auth.chatgptHint")}
               </span>
             </div>
@@ -272,7 +270,7 @@ export function CodexAuthCard() {
               <span className={cn("font-medium", codex.envApiKey ? "text-foreground" : "text-muted-foreground")}>
                 {t(codex.envApiKey ? "settings:codex.auth.envKeyOn" : "settings:codex.auth.envKeyOff")}
               </span>
-              <span className="text-[11px] leading-snug text-muted-foreground">
+              <span className="text-caption leading-snug text-muted-foreground">
                 {t(codex.envApiKey ? "settings:codex.auth.envKeyOnHint" : "settings:codex.auth.envKeyOffHint")}
               </span>
             </div>

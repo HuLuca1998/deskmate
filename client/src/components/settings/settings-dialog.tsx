@@ -42,7 +42,7 @@ function SectionItems({ items, env }: { items: readonly SettingItem[]; env: Sett
       {blocks.map((block, index) => (
         <div key={block.group ?? `block-${index}`} className={cn(block.group && "mt-5 first:mt-1")}>
           {block.group ? (
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground">{t(block.group)}</h3>
+            <h3 className="mb-1 text-caption font-semibold tracking-wider text-muted-foreground">{t(block.group)}</h3>
           ) : null}
           {block.items.map((item, i) => (
             <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
@@ -155,7 +155,7 @@ export function SettingsDialog(props: DialogProps) {
                       onClick={() => pickTab(s.id)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
@@ -175,7 +175,7 @@ export function SettingsDialog(props: DialogProps) {
                               onClick={() => pickTab(child.id)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-[12.5px] font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
@@ -200,7 +200,7 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(section.id)}
-                      className="mb-1 inline-flex items-center gap-1 rounded text-[11px] font-semibold tracking-wide text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {hitParent ? (
                         <>
@@ -222,7 +222,7 @@ export function SettingsDialog(props: DialogProps) {
               <>
                 <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
                   {parent ? (
-                    <div className="mb-1.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    <div className="mb-1.5 flex items-center gap-1 text-caption font-medium text-muted-foreground">
                       <button
                         type="button"
                         onClick={() => pickTab(parent.id)}

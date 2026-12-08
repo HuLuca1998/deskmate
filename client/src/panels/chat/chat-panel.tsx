@@ -95,7 +95,7 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
         type="button"
         title={t("chat:header.rename")}
         onDoubleClick={() => setEditing(true)}
-        className="min-w-0 truncate rounded-md px-1 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {title}
       </button>
@@ -116,7 +116,7 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
         if (e.key === "Enter" && !e.nativeEvent.isComposing) done(e.currentTarget.value);
         if (e.key === "Escape") done(undefined);
       }}
-      className="h-6 min-w-0 flex-1 rounded-md bg-secondary px-1.5 text-[13px] font-semibold outline-none ring-1 ring-primary/50 select-text"
+      className="h-6 min-w-0 flex-1 rounded-md bg-secondary px-1.5 text-body font-semibold outline-none ring-1 ring-primary/50 select-text"
     />
   );
 }
@@ -138,7 +138,7 @@ function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded: Folded
     <div
       aria-live="polite"
       className={cn(
-        "mx-auto flex h-6 w-full max-w-[760px] shrink-0 items-center gap-1.5 px-5.5 text-[12px] text-muted-foreground transition-opacity duration-(--dur-2)",
+        "mx-auto flex h-6 w-full max-w-[760px] shrink-0 items-center gap-1.5 px-5.5 text-xs text-muted-foreground transition-opacity duration-(--dur-2)",
         text ? "opacity-100" : "opacity-0",
       )}
     >
@@ -233,7 +233,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
 
   if (!meta)
     return (
-      <div className="grid h-full place-items-center bg-background text-[12.5px] text-muted-foreground">
+      <div className="grid h-full place-items-center bg-background text-body text-muted-foreground">
         {!listed ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : t("chat:gone")}
       </div>
     );
@@ -251,7 +251,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
       >
         <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
           <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
             {project ? <span>{project.name} ·</span> : null}
             <span className="inline-flex items-center gap-1">
               <AgentIcon icon={agentInfo?.icon} className="size-3.5" />
@@ -259,7 +259,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             </span>
           </span>
           {meta.status === "error" ? (
-            <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-[11px] text-destructive">
+            <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
               {t("chat:status.error")}
             </span>
           ) : null}
@@ -291,7 +291,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               {!folded ? (
                 <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
               ) : folded.items.length === 0 && !running ? (
-                <p className="m-0 py-16 text-center text-[13px] text-muted-foreground">
+                <p className="m-0 py-16 text-center text-body text-muted-foreground">
                   {t("chat:empty", { project: project?.name ?? "", agent })}
                 </p>
               ) : (
@@ -366,7 +366,7 @@ function ArchivedBar({ onRestore }: { onRestore(): void }) {
     <div className="shrink-0 px-4 pb-3" data-chat-archived>
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <p className="m-0 min-w-0 flex-1 text-[13px] text-muted-foreground">{t("chat:archived.note")}</p>
+        <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
         <Button variant="secondary" size="icon-sm" title={label} aria-label={label} onClick={onRestore}>
           <ArchiveRestore />
         </Button>

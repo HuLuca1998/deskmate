@@ -89,7 +89,7 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
                 )}
               >
                 {t(`shell:sessions.${id}`)}
-                <span className="text-[11px] text-muted-foreground tabular-nums">{view.counts[id]}</span>
+                <span className="text-caption text-muted-foreground tabular-nums">{view.counts[id]}</span>
               </button>
             ))}
           </div>
@@ -208,15 +208,15 @@ function Row(p: {
             <span className="sr-only">{t(`chat:status.${badge}`)}</span>
           </span>
         ) : null}
-        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-body text-foreground">{title}</span>
       </button>
       {/* 项目名一直在；右边一格平时是时间，悬停时淡出换成两个按钮（只动透明度，不重排） */}
-      <span className="pointer-events-none absolute right-[6.5rem] max-w-32 truncate text-[11.5px] text-muted-foreground">
+      <span className="pointer-events-none absolute right-[6.5rem] max-w-32 truncate text-caption text-muted-foreground">
         {project?.name ?? t("shell:sessions.noProject")}
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute right-3 w-[5.5rem] truncate text-right text-[11.5px] text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) group-focus-within/row:opacity-0 group-hover/row:opacity-0"
+        className="pointer-events-none absolute right-3 w-[5.5rem] truncate text-right text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) group-focus-within/row:opacity-0 group-hover/row:opacity-0"
       >
         {archived ? t("shell:sessions.archivedAt", { time }) : time}
       </span>

@@ -36,7 +36,7 @@ function displayValue(field: DiscordDisplayField, track: { title: string; artist
 }
 
 function Avatar({ name, url, size = "md" }: { name: string; url?: string; size?: "sm" | "md" | "lg" }) {
-  const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-[11px]" : "size-8 text-xs";
+  const cls = size === "lg" ? "size-12 text-base" : size === "sm" ? "size-7 text-caption" : "size-8 text-xs";
   const initial = (name.trim()[0] ?? "U").toUpperCase();
   const [brokenUrl, setBrokenUrl] = useState<string | undefined>(undefined);
   return (
@@ -99,14 +99,14 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
               </div>
             </div>
             <b className="truncate text-sm font-semibold leading-tight text-foreground">{userName}</b>
-            <small className="truncate text-[11px] text-muted-foreground">@{handle}</small>
+            <small className="truncate text-caption text-muted-foreground">@{handle}</small>
 
-            <span className="mt-2.5 mb-1.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="mt-2.5 mb-1.5 text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
               {t("settings:discord.preview.activity")}
             </span>
 
             <div className="flex flex-col gap-2 rounded-lg bg-secondary/75 p-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
-              <span className="truncate text-[11px] font-medium text-muted-foreground">
+              <span className="truncate text-caption font-medium text-muted-foreground">
                 {t("settings:discord.preview.listening", { name: listening })}
               </span>
               <div className="flex items-center gap-2.5">
@@ -119,7 +119,7 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
                     )}
                   </span>
                 ) : null}
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[11.5px] leading-snug">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-caption leading-snug">
                   {line1 ? <b className="truncate font-semibold text-foreground">{line1}</b> : null}
                   {line2 ? <span className="truncate text-muted-foreground">{line2}</span> : null}
                   {line3 ? <span className="truncate text-muted-foreground/85">{line3}</span> : null}
@@ -127,11 +127,11 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
               </div>
               {settings.showProgress ? (
                 <div className="flex items-center gap-2 pt-0.5">
-                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">1:12</span>
+                  <span className="font-mono text-2xs text-muted-foreground tabular-nums">1:12</span>
                   <span className="h-1 flex-1 overflow-hidden rounded-full bg-background/70">
                     <i className="block h-full w-3/5 rounded-full bg-primary" />
                   </span>
-                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">3:24</span>
+                  <span className="font-mono text-2xs text-muted-foreground tabular-nums">3:24</span>
                 </div>
               ) : null}
             </div>
@@ -140,14 +140,14 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
 
         {/* 右侧：在线成员列表预览 */}
         <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-background/45 p-3 shadow-[inset_0_0_0_1px_var(--border)]">
-          <span className="mb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <span className="mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
             {t("settings:discord.preview.online")}
           </span>
           <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 opacity-65">
             <Avatar name="Momo" size="sm" />
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-xs font-medium text-foreground">Momo</span>
-              <span className="truncate text-[10.5px] text-muted-foreground">
+              <span className="truncate text-2xs text-muted-foreground">
                 {t("settings:discord.preview.playingGame")}
               </span>
             </div>
@@ -159,7 +159,7 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
             </div>
             <div className="flex min-w-0 flex-col">
               <b className="truncate text-xs font-semibold text-foreground">{userName}</b>
-              <span className="flex min-w-0 items-center gap-1 text-[10.5px] text-primary">
+              <span className="flex min-w-0 items-center gap-1 text-2xs text-primary">
                 <Music className="size-2.5 shrink-0" />
                 <span className="truncate">{compact}</span>
               </span>
@@ -175,7 +175,7 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
           </div>
         </div>
       </div>
-      <p className="m-0 text-center text-[11px] text-muted-foreground">{t(hintKey)}</p>
+      <p className="m-0 text-center text-caption text-muted-foreground">{t(hintKey)}</p>
     </div>
   );
 }

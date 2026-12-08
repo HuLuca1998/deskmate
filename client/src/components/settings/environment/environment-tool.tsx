@@ -60,10 +60,10 @@ export function ToolCard({ id }: { id: ToolId }) {
       <StatusMedallion tool={tool} activeCopy={activeCopy} isBusy={isBusy} picked={picked} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <b className="truncate text-[13px] font-semibold text-foreground">{name}</b>
-          <code className="shrink-0 font-mono text-[11px] leading-none text-muted-foreground/85">{tool.bin}</code>
+          <b className="truncate text-body font-semibold text-foreground">{name}</b>
+          <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground/85">{tool.bin}</code>
           {showSourceChip ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-[10.5px] leading-none text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-2xs leading-none text-muted-foreground">
               {tool.pinned ? (
                 <Pin className="size-2.5 shrink-0 text-primary" aria-label={t("settings:env.pinnedBadge")} />
               ) : null}
@@ -71,14 +71,14 @@ export function ToolCard({ id }: { id: ToolId }) {
             </span>
           ) : null}
           {!missing && activeCopy && !activeCopy.onPath ? (
-            <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-secondary px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
               {t("settings:env.offPath")}
             </span>
           ) : null}
           {tool.login ? (
             <span
               className={cn(
-                "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] leading-none font-medium",
+                "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-2xs leading-none font-medium",
                 tool.login === "in" ? "bg-ok/12 text-ok" : "bg-warn/15 text-warn",
               )}
             >
@@ -87,7 +87,7 @@ export function ToolCard({ id }: { id: ToolId }) {
             </span>
           ) : null}
           {missingDeps.length > 0 && depFormatter ? (
-            <span className="shrink-0 rounded-full bg-secondary/70 px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-secondary/70 px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
               {t("settings:env.needsDeps", {
                 names: depFormatter.format(missingDeps.map((d) => t(`settings:env.tool.${d}.name`))),
               })}
@@ -130,7 +130,7 @@ export function ToolCard({ id }: { id: ToolId }) {
           ) : (
             <>
               {activeCopy?.latest ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-caption font-medium text-primary tabular-nums">
                   <span>{activeCopy.version ?? "?"}</span>
                   <span aria-hidden>→</span>
                   <span>{activeCopy.latest}</span>
@@ -183,7 +183,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                   aria-label={toggleLabel}
                   onClick={() => setExpanded((v) => !v)}
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     expanded
                       ? "bg-accent text-foreground"
                       : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -225,7 +225,7 @@ export function ToolCard({ id }: { id: ToolId }) {
       {tool.pinnedMissing ? (
         <div
           role="status"
-          className="flex items-center gap-2 border-t border-warn/25 bg-warn/10 px-3.5 py-2 text-[11.5px] text-warn"
+          className="flex items-center gap-2 border-t border-warn/25 bg-warn/10 px-3.5 py-2 text-caption text-warn"
         >
           <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           <span>{t("settings:env.pinnedMissing")}</span>

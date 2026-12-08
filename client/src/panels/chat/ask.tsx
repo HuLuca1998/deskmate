@@ -39,25 +39,25 @@ function Field({
   const note = showsNote(f, draft);
   if (f.type === "boolean")
     return (
-      <div className="flex items-center justify-between gap-3 text-[13px]">
+      <div className="flex items-center justify-between gap-3 text-body">
         <span className="flex flex-col">
           {f.title}
-          {f.description ? <span className="text-[12px] text-muted-foreground">{f.description}</span> : null}
+          {f.description ? <span className="text-xs text-muted-foreground">{f.description}</span> : null}
         </span>
         <Switch checked={v === true} disabled={pending} aria-label={f.title} onCheckedChange={(c) => set(f.name, c)} />
       </div>
     );
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-      <legend className="mb-1.5 p-0 text-[13px] font-medium">
+      <legend className="mb-1.5 p-0 text-body font-medium">
         {f.title}
         {f.max !== undefined && f.type === "multi" ? (
-          <span className="ml-2 text-[11.5px] font-normal text-muted-foreground">
+          <span className="ml-2 text-caption font-normal text-muted-foreground">
             {t("chat:ask.multiMax", { max: f.max })}
           </span>
         ) : null}
         {f.description && f.type !== "single" && f.type !== "multi" ? (
-          <span className="block text-[12px] font-normal text-muted-foreground">{f.description}</span>
+          <span className="block text-xs font-normal text-muted-foreground">{f.description}</span>
         ) : null}
       </legend>
       {f.options.map((o) => {
@@ -81,9 +81,9 @@ function Field({
               }
               className="mt-0.5 size-3.5 shrink-0 accent-(--primary)"
             />
-            <span className="flex min-w-0 flex-col text-[13px]">
+            <span className="flex min-w-0 flex-col text-body">
               {o.label}
-              {o.description ? <span className="text-[12px] text-muted-foreground">{o.description}</span> : null}
+              {o.description ? <span className="text-xs text-muted-foreground">{o.description}</span> : null}
             </span>
           </label>
         );
@@ -103,7 +103,7 @@ function Field({
           disabled={pending}
           placeholder={t("chat:ask.note")}
           aria-label={t("chat:ask.note")}
-          className="h-8 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] text-[12.5px]"
+          className="h-8 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] text-body"
           onChange={(e) => f.other && set(f.other, e.currentTarget.value)}
         />
       ) : null}
@@ -132,7 +132,7 @@ function Form({
     <>
       {/* 只有题目时，agent 的那句开场白往往是套话，弱化 */}
       {ask.message ? (
-        <p className={cn("m-0 text-[13px] select-text", shown.length > 0 && "text-muted-foreground")}>{ask.message}</p>
+        <p className={cn("m-0 text-body select-text", shown.length > 0 && "text-muted-foreground")}>{ask.message}</p>
       ) : null}
       {shown.map((f) => (
         <Field key={f.name} f={f} draft={draft} set={set} pending={pending} />
@@ -195,7 +195,7 @@ export const AskCard = memo(function AskCard({
     }
     const Icon = state === "expired" ? Clock : state === "cancelled" ? Ban : yes ? Check : X;
     return (
-      <div className="flex h-7 items-center gap-2 px-1.5 text-[12.5px] text-muted-foreground">
+      <div className="flex h-7 items-center gap-2 px-1.5 text-body text-muted-foreground">
         <Icon className={cn("size-3.5 shrink-0", yes && state === "answered" && "text-ok")} aria-hidden />
         <span className="min-w-0 truncate select-text">{text}</span>
       </div>
@@ -208,15 +208,15 @@ export const AskCard = memo(function AskCard({
       aria-label={t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form")}
       className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-xl bg-card p-3.5 shadow-tile ring-1 ring-primary/45"
     >
-      <div className="flex items-center gap-2 text-[12px] font-medium text-primary">
+      <div className="flex items-center gap-2 text-xs font-medium text-primary">
         <Icon className="size-3.5" aria-hidden />
         {t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form")}
       </div>
       {ask.kind === "permission" ? (
         <>
-          <p className="m-0 text-[13.5px] font-medium select-text">{ask.title}</p>
+          <p className="m-0 text-body font-medium select-text">{ask.title}</p>
           {ask.input && ask.input !== ask.title ? (
-            <pre className="m-0 max-h-40 overflow-auto rounded-md bg-secondary/50 px-2.5 py-2 font-mono text-[12px] whitespace-pre-wrap break-all select-text">
+            <pre className="m-0 max-h-40 overflow-auto rounded-md bg-secondary/50 px-2.5 py-2 font-mono text-xs whitespace-pre-wrap break-all select-text">
               {ask.toolKind === "execute" ? `$ ${ask.input}` : ask.input}
             </pre>
           ) : null}

@@ -154,8 +154,8 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
       <div className="flex h-full flex-col justify-between">
         <CoverArt src={view.artwork} className="size-8 rounded-[10px]" />
         <div className="min-w-0 leading-tight">
-          <b className="block truncate text-[11.5px] font-semibold text-foreground">{view.title}</b>
-          <small className="block truncate text-[10px] text-muted-foreground">{view.artist}</small>
+          <b className="block truncate text-caption font-semibold text-foreground">{view.title}</b>
+          <small className="block truncate text-2xs text-muted-foreground">{view.artist}</small>
         </div>
         <span className="flex items-center justify-between">
           {stepBtn("prev", true)}
@@ -170,8 +170,8 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
     <div className="flex h-full gap-2.5">
       <CoverArt src={view.artwork} className="aspect-square h-full rounded-[calc(var(--tile-radius)-8px)]" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-[13px] leading-tight font-semibold text-foreground">{view.title}</b>
-        <small className="mt-0.5 truncate text-[11px] text-muted-foreground">{view.artist}</small>
+        <b className="truncate text-body leading-tight font-semibold text-foreground">{view.title}</b>
+        <small className="mt-0.5 truncate text-caption text-muted-foreground">{view.artist}</small>
         <Progress view={view} />
         <span className="flex items-center justify-between px-0.5">
           {stepBtn("prev", false)}

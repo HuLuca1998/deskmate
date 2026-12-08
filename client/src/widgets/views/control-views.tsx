@@ -64,8 +64,8 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
         <Icon className="size-[46%]" strokeWidth={2.1} />
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
-        <b className="truncate text-[12px] font-semibold text-foreground">{view.label}</b>
-        <small className="truncate text-[10.5px] text-muted-foreground">{view.note}</small>
+        <b className="truncate text-xs font-semibold text-foreground">{view.label}</b>
+        <small className="truncate text-2xs text-muted-foreground">{view.note}</small>
       </span>
     </button>
   );
@@ -156,7 +156,7 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
         <span
           className={cn(
             "pointer-events-none relative z-10 ml-auto font-mono font-semibold tabular-nums transition-colors duration-(--dur-1)",
-            size.w <= 2 ? "mr-2.5 text-[10.5px]" : "mr-3.5 text-[11.5px]",
+            size.w <= 2 ? "mr-2.5 text-2xs" : "mr-3.5 text-caption",
             pct >= 84 ? "text-primary-foreground" : "text-muted-foreground",
           )}
         >
@@ -170,7 +170,7 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
   return (
     <div className="flex h-full flex-col justify-between gap-2 px-0.5">
       <div className="flex items-center justify-between gap-2">
-        <b className="truncate text-[12.5px] font-semibold text-foreground">{view.label}</b>
+        <b className="truncate text-body font-semibold text-foreground">{view.label}</b>
         <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">{pct}%</span>
       </div>
       {track}
@@ -226,7 +226,7 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
         title={`${view.label} · ${percent} · ${view.caption}`}
       >
         <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
-        <b className="font-mono text-[10px] leading-none font-semibold tabular-nums">{percent}</b>
+        <b className="font-mono text-2xs leading-none font-semibold tabular-nums">{percent}</b>
       </div>
     );
   }
@@ -242,7 +242,7 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
       <div className="flex h-full flex-col justify-center gap-1 px-1" title={`${view.label} · ${view.caption}`}>
         <span className="flex items-center justify-between gap-1.5">
           <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
-          <b className="font-mono text-[12.5px] font-semibold tabular-nums">{percent}</b>
+          <b className="font-mono text-body font-semibold tabular-nums">{percent}</b>
         </span>
         {bar}
       </div>
@@ -250,15 +250,15 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
   }
   return (
     <div className="flex h-full flex-col justify-between px-0.5">
-      <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
         <span className={`grid size-5 shrink-0 place-items-center rounded-full ${tone.tint} ${tone.text}`}>
           <Icon className="size-3" strokeWidth={2.2} />
         </span>
         <span className="truncate">{view.label}</span>
       </span>
       <div className="flex flex-col">
-        <b className="font-mono text-[22px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{percent}</b>
-        <small className="mt-0.5 truncate text-[10.5px] leading-tight text-muted-foreground">{view.caption}</small>
+        <b className="font-mono text-2xl leading-none font-semibold tracking-[-0.03em] tabular-nums">{percent}</b>
+        <small className="mt-0.5 truncate text-2xs leading-tight text-muted-foreground">{view.caption}</small>
       </div>
       {bar}
     </div>

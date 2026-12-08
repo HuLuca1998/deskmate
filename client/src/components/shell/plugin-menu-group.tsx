@@ -108,7 +108,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
           else show(false);
         }}
         className={cn(
-          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
           groupedOpen && "text-sidebar-foreground",
           (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
           props.compact && "w-11 justify-center px-0",
@@ -178,7 +178,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                             openPanel(props.containerApi, p.id);
                             setOpen(false);
                           }}
-                          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-body font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Icon
                             className={cn(
@@ -194,7 +194,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                           {hasError ? (
                             <span
                               className={cn(
-                                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium text-foreground ring-1 ring-inset",
+                                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs leading-none font-medium text-foreground ring-1 ring-inset",
                                 retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
                               )}
                             >

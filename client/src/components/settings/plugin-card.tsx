@@ -109,7 +109,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
               {statusText(plugin, t)}
             </span>
           </span>
-          <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2 font-mono text-caption text-muted-foreground">
             <span className="shrink-0 rounded bg-background/70 px-1.5 py-0.5 text-foreground/85">
               v{plugin.manifest.version}
             </span>
@@ -166,7 +166,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           onCheckedChange={(on) => void actions.enable.run(id, on)}
         />
       </div>
-      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-caption text-muted-foreground">
         <span className="truncate font-mono tabular-nums">
           {t("plugins:storage.cacheSummary", { size: formatBytes(cacheBytes) })}
         </span>

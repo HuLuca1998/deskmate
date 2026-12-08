@@ -59,8 +59,8 @@ function SecretRow({
       }}
     >
       <div className="flex min-w-32 flex-1 items-center gap-1.5">
-        <span className="truncate font-mono text-[11.5px] font-medium text-foreground select-text">{secret.name}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="truncate font-mono text-caption font-medium text-foreground select-text">{secret.name}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
           <i aria-hidden className={cn("size-1.5 rounded-full", secret.set ? "bg-ok" : "bg-warn")} />
           {t(secret.set ? "mcp:secrets.set" : "mcp:secrets.unset")}
         </span>
@@ -74,7 +74,7 @@ function SecretRow({
             aria-label={secret.name}
             autoComplete="off"
             spellCheck={false}
-            className="h-7 pr-7 font-mono text-[11.5px] select-text md:text-[11.5px]"
+            className="h-7 pr-7 font-mono text-caption select-text md:text-caption"
             onChange={(event) => setDraft(event.currentTarget.value)}
           />
           <button
@@ -112,9 +112,9 @@ export function McpSecretsSection({ secrets, pending, onSave }: McpSecretsSectio
     <section className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1.5 px-0.5">
         <KeyRound className="size-3 text-muted-foreground" aria-hidden />
-        <h4 className="text-[11px] font-semibold tracking-wider text-muted-foreground">{t("mcp:secrets.title")}</h4>
+        <h4 className="text-caption font-semibold tracking-wider text-muted-foreground">{t("mcp:secrets.title")}</h4>
         {missing > 0 ? (
-          <span className="rounded-full bg-warn/14 px-1.5 py-0.5 text-[10px] font-medium text-warn">
+          <span className="rounded-full bg-warn/14 px-1.5 py-0.5 text-2xs font-medium text-warn">
             {t("mcp:server.missingSecrets", { count: missing })}
           </span>
         ) : null}

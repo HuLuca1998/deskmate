@@ -83,16 +83,16 @@ export function EnvironmentHeader() {
 
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <b className="text-[13px] font-semibold text-foreground">
+              <b className="text-body font-semibold text-foreground">
                 {t(shellOk ? "settings:env.shellOk" : "settings:env.shellFallback")}
               </b>
               {env?.shell.path ? (
-                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
                   {env.shell.path}
                 </code>
               ) : null}
             </div>
-            <small className="flex items-center gap-1.5 truncate text-[11.5px] text-muted-foreground">
+            <small className="flex items-center gap-1.5 truncate text-caption text-muted-foreground">
               <Clock className="size-3 shrink-0 opacity-75" aria-hidden />
               <span className="truncate">
                 {checking
@@ -126,7 +126,7 @@ export function EnvironmentHeader() {
                 className="h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1 px-2"
               >
                 <Download className="size-3.5" />
-                <span className="font-mono text-[11.5px] tabular-nums">{installs.length}</span>
+                <span className="font-mono text-caption tabular-nums">{installs.length}</span>
               </Button>
             ) : null}
             {ups.length > 0 || updating(env) ? (
@@ -144,7 +144,7 @@ export function EnvironmentHeader() {
                 ) : (
                   <ArrowUpCircle className="size-3.5 text-primary" />
                 )}
-                <span className="font-mono text-[11.5px] font-medium text-foreground tabular-nums">{ups.length}</span>
+                <span className="font-mono text-caption font-medium text-foreground tabular-nums">{ups.length}</span>
               </Button>
             ) : null}
             <Button
@@ -161,7 +161,7 @@ export function EnvironmentHeader() {
         </div>
 
         {summary.total > 0 ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-secondary/25 px-4 py-2 text-[11.5px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 bg-secondary/25 px-4 py-2 text-caption text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <i aria-hidden className="size-1.5 rounded-full bg-ok" />
               <span className="tabular-nums">

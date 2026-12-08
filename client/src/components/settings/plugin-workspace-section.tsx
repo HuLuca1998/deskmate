@@ -54,7 +54,7 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-xs font-semibold text-foreground">{t("plugins:workspace.settings.title")}</b>
-          <small className="text-[11px] leading-snug text-muted-foreground">
+          <small className="text-caption leading-snug text-muted-foreground">
             {t("plugins:workspace.settings.note", { name: pluginName })}
           </small>
         </div>
@@ -101,22 +101,22 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
                 <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-xs font-medium text-foreground">{projectName}</span>
-                  <span className="truncate font-mono text-[11px] text-muted-foreground" title={projectPath}>
+                  <span className="truncate font-mono text-caption text-muted-foreground" title={projectPath}>
                     {projectPath}
                   </span>
                   {sourceMismatch ? (
-                    <small className="text-[10.5px] text-warn">{t("plugins:workspace.settings.sourceChanged")}</small>
+                    <small className="text-2xs text-warn">{t("plugins:workspace.settings.sourceChanged")}</small>
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {grant.files ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[10.5px] font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
                       <FileText className="size-2.5 text-primary" aria-hidden />
                       {t("plugins:workspace.capFiles")}
                     </span>
                   ) : null}
                   {grant.git ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[10.5px] font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
                       <GitBranch className="size-2.5 text-primary" aria-hidden />
                       {t("plugins:workspace.capGit")}
                     </span>

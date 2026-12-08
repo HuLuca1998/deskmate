@@ -9,7 +9,7 @@ import { planProgress } from "./chat-panels.ts";
 
 function Entries({ entries }: { entries: readonly PlanEntry[] }) {
   return (
-    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-body">
       {entries.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整张换，位置就是身份
         <li key={i} className="flex items-start gap-2">
@@ -40,7 +40,7 @@ export function Plan({ entries }: { entries: readonly PlanEntry[] }) {
   const { done, total } = planProgress(entries);
   return (
     <section data-plan aria-label={t("chat:plan.title")} className="rounded-lg px-3 py-2.5 ring-1 ring-border">
-      <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-muted-foreground">
+      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
         {t("chat:plan.title")}
         <span className="tabular-nums">
           {done}/{total}
@@ -77,7 +77,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           aria-label={label}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ChevronRight
             className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}

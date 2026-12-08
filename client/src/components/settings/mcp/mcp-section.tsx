@@ -34,7 +34,7 @@ function McpBadge() {
       ) : hasMissingSecret ? (
         <i aria-hidden className="size-1.5 rounded-full bg-warn" />
       ) : null}
-      <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+      <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
         {servers.length}
       </span>
     </span>
@@ -238,7 +238,7 @@ function McpManager() {
           >
             <Plus />
           </Button>
-          <small className="text-[11px] text-muted-foreground/85">{t("mcp:empty.hint")}</small>
+          <small className="text-caption text-muted-foreground/85">{t("mcp:empty.hint")}</small>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
@@ -266,7 +266,7 @@ function McpManager() {
       )}
 
       {/* 「每次问我」当前效果的温和说明 */}
-      <footer className="flex items-start gap-2 px-0.5 pt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
+      <footer className="flex items-start gap-2 px-0.5 pt-0.5 text-caption leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0 opacity-70" aria-hidden />
         <p className="m-0">{t("mcp:askNote")}</p>
       </footer>

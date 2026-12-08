@@ -79,12 +79,12 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center justify-center gap-2 @[360px]:justify-start">
-                <h2 className="m-0 max-w-full truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                <h2 className="m-0 max-w-full truncate text-title font-semibold tracking-[-0.01em] text-foreground">
                   {name}
                 </h2>
                 <span
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-none font-medium text-foreground tabular-nums ring-1 ring-inset",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-caption leading-none font-medium text-foreground tabular-nums ring-1 ring-inset",
                     retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
                   )}
                 >
@@ -95,7 +95,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                   {statusBadge}
                 </span>
               </div>
-              <p className="m-0 text-[13px] font-medium text-foreground">{reasonText}</p>
+              <p className="m-0 text-body font-medium text-foreground">{reasonText}</p>
               <p className="m-0 text-xs leading-relaxed text-muted-foreground">{hintText}</p>
             </div>
 
@@ -155,7 +155,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
               </div>
 
               {expanded ? (
-                <pre className="mt-2 mb-0 max-h-36 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                <pre className="mt-2 mb-0 max-h-36 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
                   {rawDetail}
                 </pre>
               ) : null}

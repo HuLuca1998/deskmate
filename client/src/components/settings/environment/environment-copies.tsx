@@ -104,17 +104,17 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
           <span className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-medium text-foreground">{t(src.key, src.params)}</span>
             {using ? (
-              <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-primary">
+              <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-primary">
                 {t("settings:env.using")}
               </span>
             ) : null}
             {!copy.onPath ? (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
                 {t("settings:env.offPath")}
               </span>
             ) : null}
           </span>
-          <span className="truncate font-mono text-[11px] text-muted-foreground select-text" title={copy.real}>
+          <span className="truncate font-mono text-caption text-muted-foreground select-text" title={copy.real}>
             {tilde(copy.path, home)}
           </span>
         </span>
@@ -122,13 +122,13 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
 
       <div className="flex shrink-0 items-center gap-1.5">
         {copy.latest ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary tabular-nums">
+          <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-caption font-medium text-primary tabular-nums">
             <span>{copy.version ?? "?"}</span>
             <span aria-hidden>→</span>
             <span>{copy.latest}</span>
           </span>
         ) : (
-          <span className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{copy.version ?? "?"}</span>
+          <span className="font-mono text-caption text-muted-foreground tabular-nums">{copy.version ?? "?"}</span>
         )}
         <CopyPathBtn path={copy.path} />
         {updating(env, tool.id, copy.real) ? (
@@ -190,7 +190,7 @@ export function ToolDetailsDrawer({
     <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/65 bg-secondary/20 px-3.5 py-2.5">
       {multi ? (
         <div className="flex flex-col gap-1.5">
-          <span className="px-0.5 text-[11px] font-medium text-muted-foreground">{t("settings:env.switchHint")}</span>
+          <span className="px-0.5 text-caption font-medium text-muted-foreground">{t("settings:env.switchHint")}</span>
           <ul className="m-0 flex list-none flex-col divide-y divide-border/60 overflow-hidden rounded-lg bg-background/75 p-0 shadow-[inset_0_0_0_1px_var(--border)]">
             <li
               className={cn(
@@ -208,7 +208,7 @@ export function ToolDetailsDrawer({
                 />
                 <RadioDot on={!tool.pinned} />
                 <span className="font-medium text-foreground">{t("settings:env.auto")}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{t("settings:env.autoNote")}</span>
+                <span className="truncate text-caption text-muted-foreground">{t("settings:env.autoNote")}</span>
               </label>
             </li>
             {tool.copies.map((c) => (
@@ -219,14 +219,11 @@ export function ToolDetailsDrawer({
       ) : activeCopy ? (
         <div className="flex items-center justify-between gap-2 rounded-lg bg-background/75 px-3 py-2 shadow-[inset_0_0_0_1px_var(--border)]">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <code className="truncate font-mono text-[11.5px] text-foreground/90 select-text" title={activeCopy.path}>
+            <code className="truncate font-mono text-caption text-foreground/90 select-text" title={activeCopy.path}>
               {tilde(activeCopy.path, home)}
             </code>
             {activeCopy.real !== activeCopy.path ? (
-              <span
-                className="truncate font-mono text-[10.5px] text-muted-foreground select-text"
-                title={activeCopy.real}
-              >
+              <span className="truncate font-mono text-2xs text-muted-foreground select-text" title={activeCopy.real}>
                 {t("settings:env.realPath")}: {tilde(activeCopy.real, home)}
               </span>
             ) : null}
