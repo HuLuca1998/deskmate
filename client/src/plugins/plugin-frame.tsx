@@ -57,6 +57,8 @@ interface FrameProps {
   /** 无障碍的名字：插件名或菜单项名 */
   title: string;
   className?: string;
+  cells?: { w: number; h: number };
+  mode?: "card" | "expanded";
   /** 加载好以后怎么出现：fade 淡入（面板、设置页、页面组件），rise 淡入并上移（桌面卡片） */
   enter?: "fade" | "rise";
 }
@@ -71,8 +73,9 @@ export function PluginFrame(props: FrameProps) {
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
-function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
+function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const readySource = useRef<string | undefined>(undefined);
   // 加载好之前是空底：先藏着，load 以后再出现，不硬切（Fable 5.2 第二轮审查第 11 条）
   const [shown, setShown] = useState(false);
   const { i18n } = useTranslation();
@@ -84,7 +87,48 @@ function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
     const origin = `deskmate-plugin://${plugin}`;
     let pending = 0;
     /** 页面报过 ready 才发：之前 iframe 里还是空白页（来源是 file://），发了浏览器也会丢掉并报警告 */
-    let ready = false;
+    let ready = readySource.current === src;
+    let intersecting = false;
+    let lastVisible: boolean | undefined;
+    let lastFrame = "";
+    let framePending = 0;
+    const postVisibility = () => {
+      if (!ready) return;
+      const visible = document.visibilityState === "visible" && intersecting;
+      if (visible === lastVisible) return;
+      lastVisible = visible;
+      frame.contentWindow?.postMessage({ type: "deskmate:visibility", visible }, origin);
+    };
+    const postFrame = () => {
+      if (!ready) return;
+      cancelAnimationFrame(framePending);
+      framePending = requestAnimationFrame(() => {
+        const rect = frame.getBoundingClientRect();
+        const message = {
+          type: "deskmate:frame",
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          ...(cells ? { cells } : {}),
+          ...(mode ? { mode } : {}),
+        };
+        const value = JSON.stringify(message);
+        if (value === lastFrame) return;
+        lastFrame = value;
+        frame.contentWindow?.postMessage(message, origin);
+      });
+    };
+    const intersection = new IntersectionObserver(
+      (entries) => {
+        intersecting = entries.some((entry) => entry.isIntersecting);
+        postVisibility();
+      },
+      { threshold: 0 },
+    );
+    intersection.observe(frame);
+    const resize = new ResizeObserver(postFrame);
+    resize.observe(frame);
+    document.addEventListener("visibilitychange", postVisibility);
+    postFrame();
     const post = () => {
       if (!ready) return;
       cancelAnimationFrame(pending);
@@ -98,7 +142,12 @@ function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
       const data = event.data as { type?: unknown } | null;
       if (data?.type !== "deskmate:ready") return;
       ready = true;
+      readySource.current = src;
+      lastVisible = undefined;
+      lastFrame = "";
       post();
+      postVisibility();
+      postFrame();
     };
     window.addEventListener("message", onReady);
     const watch = new MutationObserver(post);
@@ -106,11 +155,15 @@ function Frame({ plugin, src, title, className, enter = "fade" }: FrameProps) {
     i18n.on("languageChanged", post);
     return () => {
       cancelAnimationFrame(pending);
+      cancelAnimationFrame(framePending);
+      intersection.disconnect();
+      resize.disconnect();
+      document.removeEventListener("visibilitychange", postVisibility);
       window.removeEventListener("message", onReady);
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
-  }, [plugin, i18n]);
+  }, [plugin, src, i18n, cells, mode]);
 
   // 菜单换档时版面每一帧都在变宽变窄：先把插件页面的宽度钉成起止两个宽度里大的那个、外面裁掉，
   // 到位后放开，插件页面只在最后重排一次（不钉时换档掉 4～7 帧到 27ms，审查实测）

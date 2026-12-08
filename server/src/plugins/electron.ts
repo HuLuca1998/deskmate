@@ -3,6 +3,7 @@ import type { PluginToolHub } from "../mcp/plugin-tools.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
+import { settleWithin } from "../modules/plugins/restart.ts";
 import type { PluginHosts, PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
@@ -108,17 +109,26 @@ export function pluginHosts(
 ): PluginHosts & { all(): BrowserWindow[] } {
   const wins = new Map<string, { win: BrowserWindow; timer: NodeJS.Timeout }>();
 
-  function stop(id: string): void {
+  async function stop(
+    id: string,
+    opts?: { graceful?: boolean },
+  ): Promise<void> {
     const got = wins.get(id);
     if (!got) return;
     wins.delete(id);
     clearInterval(got.timer);
+    if (opts?.graceful !== false && !got.win.isDestroyed())
+      await settleWithin(() =>
+        got.win.webContents.executeJavaScript(
+          "globalThis.__deskmateDispose?.()",
+        ),
+      );
     if (!got.win.isDestroyed()) got.win.destroy();
   }
 
   return {
     start(id, onGone) {
-      stop(id);
+      void stop(id, { graceful: false });
       const win = new BrowserWindow({
         show: false,
         webPreferences: {
@@ -133,7 +143,7 @@ export function pluginHosts(
       const gone = (reason: string): void => {
         if (done || wins.get(id)?.win !== win) return;
         done = true;
-        stop(id);
+        void stop(id, { graceful: false });
         onGone(reason);
       };
       // 跳到别的插件的页面就等于换了一个插件在跑：一律不许（补记）

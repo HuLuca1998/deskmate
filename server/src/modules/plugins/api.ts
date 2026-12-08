@@ -31,6 +31,8 @@ export const pluginsApi = (
   state: PluginState,
   desktop: DesktopCards,
 ) => ({
+  restartPlugin: (({ body }) =>
+    service.restart(idOf(field(body, "id")))) satisfies Handler,
   listPlugins: (() => service.list()) satisfies Handler,
   inspectPlugin: (async ({ body }) => {
     const source = readSource(field(body, "source"));

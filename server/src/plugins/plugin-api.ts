@@ -1,22 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { fail, ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS, httpStatus } from "../contract/api/errors.ts";
-import { type MediaState, readMediaAction } from "../contract/media.ts";
+import { readMediaAction } from "../contract/media.ts";
 import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
-import type { SystemSnapshot } from "../contract/system-monitor.ts";
-import { sseStream } from "../http/sse-queue.ts";
-import {
-  type PluginToolHub,
-  readPluginTools,
-  type ToolCallEvent,
-} from "../mcp/plugin-tools.ts";
+import { type PluginToolHub, readPluginTools } from "../mcp/plugin-tools.ts";
 import type { MediaService } from "../modules/media/service.ts";
 import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
-import type { PluginEvent, PluginState } from "../modules/plugins/state.ts";
+import type { PluginState } from "../modules/plugins/state.ts";
 import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import {
   BlockedAddressError,
@@ -29,6 +23,16 @@ import {
  * deskmate-plugin://<id>/__api/v1/<动作>，协议处理函数交到这里。按 URL 的主机名认插件，不发令牌；
  * 跨插件的请求在页面那边就被 CSP 拦了。不依赖 Electron，用标准的 Request/Response。
  */
+
+import {
+  broadcast,
+  eventStream,
+  getPresence,
+  setPresence,
+  subscribeStream,
+} from "./plugin-streams.ts";
+
+export { closePluginStreams } from "./plugin-streams.ts";
 
 export const API_PREFIX = "/__api/v1/";
 /** 代发的请求最多等多久、回来的东西最多多大 */
@@ -184,17 +188,6 @@ async function proxyFetch(
 }
 
 /**
- * 每个插件开着的推送流：插件停用、卸载、更新时统一关掉（docs/rules/04-kernel.md §2「停用时内核统一收掉」）。
- * 不能只靠页面断开时的 abort：页面还开着（面板里），插件却已经停了。
- */
-const streams = new Map<string, Set<() => void>>();
-
-export function closePluginStreams(id: string): void {
-  for (const close of [...(streams.get(id) ?? [])]) close();
-  streams.delete(id);
-}
-
-/**
  * 按插件限频（令牌桶）：改东西的调用每秒补 20 次，最多攒 60 次。
  * 插件写错成死循环时，挤不光主人推送流的续传窗口，也不会让主进程一直忙着序列化。
  */
@@ -213,59 +206,6 @@ export function takeToken(id: string, now = Date.now()): boolean {
   if (b.tokens < 1) return false;
   b.tokens -= 1;
   return true;
-}
-
-/** 插件自己的推送流：设置变了之类，SSE 的写法和主人那条一样 */
-function eventStream(
-  id: string,
-  state: PluginState,
-  media: MediaService | undefined,
-  systemMonitor: SystemMonitorService | undefined,
-  tools: PluginToolHub | undefined,
-  signal: AbortSignal,
-): Response {
-  let stop = (): void => {};
-  const stream = sseStream({ onCancel: () => stop() });
-  const send = (
-    e:
-      | PluginEvent
-      | ({ type: "media.changed" } & MediaState)
-      | { type: "system.changed"; snapshot: SystemSnapshot }
-      | ToolCallEvent,
-  ): void => stream.send(e.type, e);
-  stream.ping();
-  const timer = setInterval(() => stream.ping(), 15_000);
-  const unsubscribe = state.subscribe(id, send);
-  const unsubscribeMedia = media?.subscribe((s) =>
-    send({ type: "media.changed", ...s }),
-  );
-  const unsubscribeSystem = systemMonitor?.subscribe((snapshot) =>
-    send({ type: "system.changed", snapshot }),
-  );
-  const unsubscribeTools = tools?.subscribe(id, send);
-  const close = (): void => {
-    stop();
-    stream.close();
-  };
-  let set = streams.get(id);
-  if (!set) {
-    set = new Set();
-    streams.set(id, set);
-  }
-  set.add(close);
-  stop = () => {
-    clearInterval(timer);
-    unsubscribe();
-    unsubscribeMedia?.();
-    unsubscribeSystem?.();
-    unsubscribeTools?.();
-    set.delete(close);
-    if (!set.size) streams.delete(id);
-    signal.removeEventListener("abort", close);
-  };
-  signal.addEventListener("abort", close, { once: true });
-  if (signal.aborted) close();
-  return stream.response();
 }
 
 /** 正在播放：插件没声明 media 就不给；本机用不了也报 mediaUnavailable，让 ctx.media.now() 抛错而不是误报「没在放」（adr-010 §3） */
@@ -297,6 +237,18 @@ export async function handlePluginApi(
               {
                 id,
                 apiVersion: PLUGIN_API_VERSION,
+                api: {
+                  version: PLUGIN_API_VERSION,
+                  // 逐项列出：清单以后加的字段不会顺手漏给插件当成能力
+                  granted: {
+                    hosts: m.permissions.hosts,
+                    media: m.permissions.media,
+                    pet: m.permissions.pet,
+                    systemMonitor: m.permissions.systemMonitor,
+                    tools: m.permissions.tools,
+                    workspace: false,
+                  },
+                },
                 settings: deps.state.settings(id, m.settings.fields),
               },
               traceId,
@@ -322,17 +274,9 @@ export async function handlePluginApi(
           );
         }
         case "events":
-          return eventStream(
-            id,
-            deps.state,
-            m.permissions.media ? deps.media : undefined,
-            m.permissions.systemMonitor ? deps.systemMonitor : undefined,
-            m.permissions.tools &&
-              new URL(req.url).searchParams.get("role") === "main"
-              ? deps.tools
-              : undefined,
-            req.signal,
-          );
+          return eventStream(id, m, deps, req);
+        case "getPresence":
+          return reply(ok(getPresence(id), traceId), 200);
         case "getMedia":
           return reply(ok(mediaOf(m, deps).state(), traceId), 200);
         case "getSystem": {
@@ -361,6 +305,21 @@ export async function handlePluginApi(
     }
     const r = record(body) ?? {};
     switch (action) {
+      case "subscribe":
+        subscribeStream(id, r.stream, r.topics);
+        return reply(ok(null, traceId), 200);
+      case "presence":
+        setPresence(id, r.stream, r.visible);
+        return reply(ok(null, traceId), 200);
+      case "broadcast":
+        broadcast(id, r.stream, r.topic, r.data);
+        return reply(ok(null, traceId), 200);
+      case "setSettings": {
+        const result = deps.service.updateSettings(id, r.values) as {
+          values: unknown;
+        };
+        return reply(ok(result.values, traceId), 200);
+      }
       case "saveData":
         deps.state.saveData(id, r.data);
         return reply(ok(null, traceId), 200);
@@ -388,9 +347,10 @@ export async function handlePluginApi(
       }
       case "reportError":
         // 宿主页面里 activate 抛错时报上来（files.ts 的 hostPage）
-        deps.service.fail(
+        deps.service.reportError(
           id,
           typeof r.message === "string" ? r.message : "activate failed",
+          r.phase,
         );
         return reply(ok(null, traceId), 200);
       case "openDesktop":

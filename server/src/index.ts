@@ -33,6 +33,7 @@ import { PetService } from "./modules/pet/service.ts";
 import { PinService } from "./modules/pins/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { DesktopCards } from "./modules/plugins/desktop.ts";
+import { settleWithin } from "./modules/plugins/restart.ts";
 import { PluginService } from "./modules/plugins/service.ts";
 import { PluginState } from "./modules/plugins/state.ts";
 import { SettingsService } from "./modules/settings/service.ts";
@@ -146,9 +147,10 @@ const petLinkagesFile = new JsonFile(home?.configDir, "pet-linkages.json");
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
  * 有窗口会留下来（docs/rules/05-electron.md §6）。先把存盘写掉、关服务、删 runtime.json，再逐个销毁窗口。
  */
-function shutdown(): void {
+async function shutdown(): Promise<void> {
   if (quitting) return;
   quitting = true;
+  await settleWithin(async () => plugins?.stopAll(), 3500);
   settingsFile.flush();
   dockFile.flush();
   placementsFile.flush();
@@ -156,7 +158,6 @@ function shutdown(): void {
   discordFile.flush();
   petLinkagesFile.flush();
   pluginState?.flush();
-  plugins?.stopAll();
   pet?.stop();
   systemMonitor?.stop();
   chat?.shutdown();
@@ -234,7 +235,7 @@ async function start(): Promise<void> {
     bundle: build.packaged ? bundleOf(process.execPath) : null,
     arch: process.arch,
     onChange: (state) => events.publish("update.changed", state),
-    quit: shutdown,
+    quit: () => void shutdown(),
   });
   const placements = new PlacementService(placementsFile, events);
   // 进编辑开组件库窗口、退出编辑关掉；直接关掉组件库窗口也算编辑完了（product.md 第 48 条）
@@ -538,7 +539,7 @@ async function start(): Promise<void> {
       },
       path.resolve(shotsDir),
     );
-    shutdown();
+    void shutdown();
     return;
   }
   if (!startHidden) client.once("ready-to-show", () => client?.show());
@@ -553,7 +554,7 @@ if (!mode.skipSingleInstanceLock && !app.requestSingleInstanceLock()) {
   // ⌘Q、Dock 菜单的退出都走同一条路
   app.on("before-quit", (event) => {
     event.preventDefault();
-    shutdown();
+    void shutdown();
   });
   app.whenReady().then(() => {
     start().catch((err: unknown) => {

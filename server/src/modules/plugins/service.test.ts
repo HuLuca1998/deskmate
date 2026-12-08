@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { ApiError } from "../../contract/api/errors.ts";
 import {
   readPluginList,
@@ -15,12 +15,33 @@ import { JsonFile } from "../../store/json-file.ts";
 import { PluginService } from "./service.ts";
 import { PluginState } from "./state.ts";
 
+const tempDirs: string[] = [];
+const fixtures: {
+  service: PluginService;
+  state: PluginState;
+  records: JsonFile;
+}[] = [];
+function tempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(prefix);
+  tempDirs.push(dir);
+  return dir;
+}
+afterEach(async () => {
+  for (const s of fixtures.splice(0)) {
+    await s.service.stopAll();
+    s.state.flush();
+    s.records.flush();
+  }
+  for (const dir of tempDirs.splice(0))
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
 /** 在临时目录里造一个插件仓库，提交一次；返回仓库路径 */
 function makeRepo(
   manifest: Record<string, unknown>,
   files: Record<string, string> = {},
 ): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-repo-"));
+  const dir = tempDir(path.join(os.tmpdir(), "plugin-repo-"));
   fs.writeFileSync(
     path.join(dir, "deskmate-plugin.json"),
     JSON.stringify(manifest),
@@ -92,12 +113,12 @@ function setup() {
   events.subscribe((e) => seen.push(e.type));
   const calls: string[] = [];
   const gone = new Map<string, (reason: string) => void>();
-  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-state-"));
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-cache-"));
+  const stateDir = tempDir(path.join(os.tmpdir(), "plugins-state-"));
+  const cacheDir = tempDir(path.join(os.tmpdir(), "plugins-cache-"));
   const state = new PluginState({ stateDir, cacheDir }, events);
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-"));
+  const root = tempDir(path.join(os.tmpdir(), "plugins-root-"));
   const records = new JsonFile(
-    fs.mkdtempSync(path.join(os.tmpdir(), "plugins-rec-")),
+    tempDir(path.join(os.tmpdir(), "plugins-rec-")),
     "registry.json",
   );
   const service = new PluginService({
@@ -109,12 +130,14 @@ function setup() {
         calls.push(`start ${id}`);
         gone.set(id, onGone);
       },
-      stop: (id) => calls.push(`stop ${id}`),
+      stop: async (id) => {
+        calls.push(`stop ${id}`);
+      },
     },
     events,
     state,
   });
-  return {
+  const fixture = {
     service,
     state,
     stateDir,
@@ -125,6 +148,8 @@ function setup() {
     seen,
     gone,
   };
+  fixtures.push(fixture);
+  return fixture;
 }
 
 const codeOf = async (
@@ -148,7 +173,7 @@ test("装：检查 → 主人点头 → 检出挪到位、起沙箱、推送；�
   assert.equal(staged.manifest.id, "lyrics");
   assert.equal(staged.upgrade, undefined);
   assert.deepEqual(s.calls, [], "点头之前不起");
-  const list = readPluginList(s.service.install(staged.token));
+  const list = readPluginList(await s.service.install(staged.token));
   assert.equal(list.length, 1);
   assert.equal(list[0]?.status, "running");
   assert.ok(fs.existsSync(path.join(s.root, "lyrics", "dist", "main.js")));
@@ -159,7 +184,7 @@ test("装：检查 → 主人点头 → 检出挪到位、起沙箱、推送；�
   assert.deepEqual(s.calls, ["start lyrics"]);
   assert.ok(s.seen.includes("plugins.changed"));
   assert.equal(
-    await codeOf(() => s.service.install(staged.token)),
+    await codeOf(async () => await s.service.install(staged.token)),
     40402,
     "同一个 token 不能装两次",
   );
@@ -179,7 +204,7 @@ test("清单坏了、接口版本对不上、同名不同源：不装，临时�
   const a = makeRepo(manifest, { "dist/main.js": "" });
   const staged = readStagedPlugin(await s.service.inspect(a, undefined));
   assert.ok(staged);
-  s.service.install(staged.token);
+  await s.service.install(staged.token);
   const b = makeRepo(manifest, { "dist/main.js": "" });
   assert.equal(await codeOf(s.service.inspect(b, undefined)), 40903);
   assert.equal(
@@ -193,7 +218,7 @@ test("更新：多要的权限列出来；换上新提交后重新起", async ()
   const repo = makeRepo(manifest, { "dist/main.js": "" });
   const first = readStagedPlugin(await s.service.inspect(repo, undefined));
   assert.ok(first);
-  s.service.install(first.token);
+  await s.service.install(first.token);
   recommit(repo, {
     ...manifest,
     permissions: {
@@ -206,7 +231,7 @@ test("更新：多要的权限列出来；换上新提交后重新起", async ()
   assert.deepEqual(next.upgrade.addedHosts, ["https://music.163.com"]);
   assert.equal(next.upgrade.addedMedia, true);
   assert.equal(next.upgrade.from, first.commit);
-  const list = readPluginList(s.service.install(next.token));
+  const list = readPluginList(await s.service.install(next.token));
   assert.equal(list[0]?.commit, next.commit);
   assert.notEqual(next.commit, first.commit);
   assert.deepEqual(s.calls, ["start lyrics", "stop lyrics", "start lyrics"]);
@@ -217,7 +242,7 @@ test("开关、崩溃、卸载；重启后按存盘恢复", async () => {
   const repo = makeRepo(manifest, { "dist/main.js": "" });
   const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
   assert.ok(staged);
-  s.service.install(staged.token);
+  await s.service.install(staged.token);
   s.service.setWidgetView("lyrics", "two", { shape: "heading", title: "hi" });
   assert.equal(Object.keys(s.state.listViews().views).length, 1);
   // 崩了：标成出错，组件内容撤回
@@ -227,10 +252,10 @@ test("开关、崩溃、卸载；重启后按存盘恢复", async () => {
   assert.deepEqual(s.state.listViews().views, {});
   assert.equal(s.service.active("lyrics"), undefined, "出错的插件不再发文件");
   // 关了再开：重新起
-  s.service.setEnabled("lyrics", false);
+  await s.service.setEnabled("lyrics", false);
   list = readPluginList(s.service.list());
   assert.equal(list[0]?.status, "disabled");
-  s.service.setEnabled("lyrics", true);
+  await s.service.setEnabled("lyrics", true);
   assert.equal(readPluginList(s.service.list())[0]?.status, "running");
   // 重启：另起一个 service 读同一份存盘
   s.records.flush();
@@ -246,11 +271,14 @@ test("开关、崩溃、卸载；重启后按存盘恢复", async () => {
   assert.ok(s.calls.includes("boot lyrics"));
   // 卸载：代码和数据都删掉
   s.service.updateSettings("lyrics", { offset: 1.5 });
-  s.service.remove("lyrics", false);
+  await s.service.remove("lyrics", false);
   assert.ok(!fs.existsSync(path.join(s.root, "lyrics")));
   assert.deepEqual(readPluginList(s.service.list()), []);
   assert.deepEqual(s.state.settings("lyrics", []), {});
-  assert.equal(await codeOf(() => s.service.remove("lyrics", false)), 40401);
+  assert.equal(
+    await codeOf(async () => await s.service.remove("lyrics", false)),
+    40401,
+  );
 });
 
 test("组件内容：只收清单里声明过的组件；设置值按设置项检查", async () => {
@@ -258,7 +286,7 @@ test("组件内容：只收清单里声明过的组件；设置值按设置项�
   const repo = makeRepo(manifest, { "dist/main.js": "" });
   const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
   assert.ok(staged);
-  s.service.install(staged.token);
+  await s.service.install(staged.token);
   assert.equal(
     await codeOf(() =>
       s.service.setWidgetView("lyrics", "nope", { shape: "x" }),
@@ -305,7 +333,7 @@ test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async ()
   const events = new EventHub();
   const state = new PluginState({}, events);
   const service = new PluginService({
-    root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-root-")),
+    root: tempDir(path.join(os.tmpdir(), "plugins-root-")),
     records: new JsonFile(undefined, "r"),
     git: systemGit,
     hosts: { start: () => {}, stop: () => {} },
@@ -319,12 +347,12 @@ test("插件关掉、出错、卸载时，它的桌面卡片跟着关", async ()
   const repo = makeRepo(manifest, { "dist/main.js": "" });
   const staged = readStagedPlugin(await service.inspect(repo, undefined));
   assert.ok(staged);
-  service.install(staged.token);
-  service.setEnabled("lyrics", false);
-  service.setEnabled("lyrics", true);
+  await service.install(staged.token);
+  await service.setEnabled("lyrics", false);
+  await service.setEnabled("lyrics", true);
   service.fail("lyrics", "boom");
-  service.remove("lyrics", false);
-  assert.deepEqual(closed, ["lyrics", "lyrics", "lyrics", "removed lyrics"]);
+  await service.remove("lyrics", false);
+  assert.deepEqual(closed, ["lyrics", "lyrics", "removed lyrics"]);
 });
 
 test("两个确认页同时开着：先装了别处的同名插件，后点的那个不装", async () => {
@@ -334,8 +362,11 @@ test("两个确认页同时开着：先装了别处的同名插件，后点的�
   const first = readStagedPlugin(await s.service.inspect(a, undefined));
   const second = readStagedPlugin(await s.service.inspect(b, undefined));
   assert.ok(first && second);
-  s.service.install(first.token);
-  assert.equal(await codeOf(() => s.service.install(second.token)), 40903);
+  await s.service.install(first.token);
+  assert.equal(
+    await codeOf(async () => await s.service.install(second.token)),
+    40903,
+  );
   assert.equal(readPluginList(s.service.list())[0]?.source, a);
 });
 
@@ -355,18 +386,18 @@ test("卸载时留下的数据：同一来源装回来接着用，别的来源�
   const install = async (repo: string) => {
     const st = readStagedPlugin(await service.inspect(repo, undefined));
     assert.ok(st);
-    service.install(st.token);
+    await service.install(st.token);
   };
   await install(a);
   service.updateSettings("lyrics", { offset: 1.5 });
-  service.remove("lyrics", true);
+  await service.remove("lyrics", true);
   await install(a);
   assert.deepEqual(
     service.settingsOf("lyrics").values,
     { offset: 1.5 },
     "同一来源接着用",
   );
-  service.remove("lyrics", true);
+  await service.remove("lyrics", true);
   await install(makeRepo(manifest, { "dist/main.js": "" }));
   assert.deepEqual(
     service.settingsOf("lyrics").values,
@@ -381,7 +412,7 @@ test("清单太大、清单是指到外面的符号链接：都当不合格", as
   // 清单本身合格，只是塞了一个没人读的大字段：只有大小上限能拦住它
   const big = makeRepo({ ...manifest, padding: "x".repeat(70_000) });
   assert.equal(await codeOf(s.service.inspect(big, undefined)), 42200);
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  const outside = tempDir(path.join(os.tmpdir(), "outside-"));
   fs.writeFileSync(path.join(outside, "m.json"), JSON.stringify(manifest));
   const link = makeRepo({});
   fs.rmSync(path.join(link, "deskmate-plugin.json"));
@@ -405,7 +436,7 @@ test("仓库默认 setting.json：安装时校验并落盘到 state/<id>/setting
   });
   const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
   assert.ok(staged);
-  s.service.install(staged.token);
+  await s.service.install(staged.token);
 
   const settingPath = path.join(s.stateDir, "lyrics", "setting.json");
   assert.ok(fs.existsSync(settingPath), "安装时应把 setting.json 放到默认位置");
@@ -428,6 +459,6 @@ test("仓库默认 setting.json：安装时校验并落盘到 state/<id>/setting
   );
   const up = readStagedPlugin(await s.service.upgrade("lyrics"));
   assert.ok(up);
-  s.service.install(up.token);
+  await s.service.install(up.token);
   assert.deepEqual(s.service.settingsOf("lyrics").values, { offset: -1.5 });
 });

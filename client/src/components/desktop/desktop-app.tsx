@@ -66,7 +66,13 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
 
   return (
     <div ref={box} className="group relative size-full">
-      <PluginFrame plugin={plugin} src={pageUrl(info.manifest, page)} title={title} enter="rise" />
+      <PluginFrame
+        plugin={plugin}
+        src={pageUrl(info.manifest, page)}
+        title={title}
+        enter="rise"
+        mode={isExpanded ? "expanded" : "card"}
+      />
       {/* 一圈细边：不接鼠标，只在悬停时淡入 */}
       <div className="pointer-events-none absolute inset-0 rounded-tile opacity-0 shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-2) ease-(--ease-out-soft) group-hover:opacity-100 motion-reduce:transition-none" />
       {/* 悬停顶栏：无左侧文字徽标保持干净，整条可拖窗口，右上角仅悬停浮出胶囊（切尺寸、设置、关闭） */}

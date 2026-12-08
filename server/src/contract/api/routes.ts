@@ -55,6 +55,7 @@ export const ROUTES = {
   mediaControl: route("POST", "/api/v1/media/controlMedia"),
   discordGet: route("GET", "/api/v1/discord/getState"),
   discordUpdate: route("PUT", "/api/v1/discord/updateSettings"),
+  pluginsRestart: route("POST", "/api/v1/plugins/restartPlugin"),
   pluginsList: route("GET", "/api/v1/plugins/listPlugins"),
   pluginsInspect: route("POST", "/api/v1/plugins/inspectPlugin"),
   pluginsInstall: route("POST", "/api/v1/plugins/installPlugin"),

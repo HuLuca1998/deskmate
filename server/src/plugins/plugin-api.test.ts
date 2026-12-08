@@ -60,7 +60,8 @@ function deps(requestImpl?: typeof safeRequest) {
       if (!entry || entry.page) throw new Error("not a data widget");
       state.setView(id, widget, view);
     },
-    fail: (id: string, reason: string) => failed.push(`${id}: ${reason}`),
+    reportError: (id: string, reason: string) =>
+      failed.push(`${id}: ${reason}`),
   } as unknown as PluginService;
   return {
     service,

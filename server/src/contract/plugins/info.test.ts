@@ -160,3 +160,23 @@ test("升级的 tools 与 MCP 字段逐项检查，坏数组整份回退", () =>
   assert.equal(bad?.upgrade?.addedTools, false);
   assert.deepEqual(bad?.upgrade?.mcpChanged, []);
 });
+
+test("插件重启时间：只接收有限非负数字", () => {
+  const base = {
+    manifest,
+    source: "/x",
+    commit,
+    enabled: true,
+    status: "error",
+  };
+  for (const retryAt of [0, 123456])
+    assert.equal(
+      readPluginList({ plugins: [{ ...base, retryAt }] })[0]?.retryAt,
+      retryAt,
+    );
+  for (const retryAt of [-1, Infinity, NaN, "123", null])
+    assert.equal(
+      readPluginList({ plugins: [{ ...base, retryAt }] })[0]?.retryAt,
+      undefined,
+    );
+});

@@ -35,6 +35,8 @@ export interface PluginInfo {
   status: PluginStatus;
   /** 出错时的原因，给人看的英文短句或词条的键 */
   error?: string;
+  /** 自动重启的 Unix 毫秒时间。 */
+  retryAt?: number;
 }
 
 /** 检查过、还没装的插件：主人看过清单和权限点头后，拿 token 去装 */
@@ -123,6 +125,11 @@ export function readPluginInfo(raw: unknown): PluginInfo | undefined {
     enabled: r.enabled,
     status,
     ...(error ? { error } : {}),
+    ...(typeof r.retryAt === "number" &&
+    Number.isFinite(r.retryAt) &&
+    r.retryAt >= 0
+      ? { retryAt: r.retryAt }
+      : {}),
   };
 }
 

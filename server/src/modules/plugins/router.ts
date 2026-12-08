@@ -12,6 +12,7 @@ export function mountPlugins(
   desktop: DesktopCards,
 ): void {
   const api = pluginsApi(service, state, desktop);
+  router.add(ROUTES.pluginsRestart, api.restartPlugin);
   router.add(ROUTES.pluginsList, api.listPlugins);
   router.add(ROUTES.pluginsInspect, api.inspectPlugin);
   router.add(ROUTES.pluginsInstall, api.installPlugin);

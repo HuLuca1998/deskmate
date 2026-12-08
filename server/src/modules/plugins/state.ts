@@ -23,7 +23,8 @@ export const PLUGIN_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 /** 推给插件自己的事件（经它来源下的 __api 推送流，不进主人那条推送流） */
 export type PluginEvent =
   | { type: "settings.changed"; values: Record<string, SettingsValue> }
-  | { type: "cache.cleared" };
+  | { type: "cache.cleared" }
+  | { type: "data.changed" | "cache.changed"; key: string | null };
 
 /** 插件按 id 分目录存盘的位置；不给目录时只放内存（自查与单测用） */
 export interface PluginStorageDirs {
@@ -273,6 +274,7 @@ export class PluginState {
     if (!sizes) throw new Error("missing byte index");
     this.patch(r, sizes, key, value, PLUGIN_DATA_MAX_BYTES);
     this.dataFile(id).write(r);
+    this.emit(id, { type: "data.changed", key: key });
   }
 
   saveData(id: string, value: unknown): void {
@@ -283,6 +285,7 @@ export class PluginState {
     this.dataMem.set(id, r);
     this.dataBytes.set(id, this.indexBytes(r));
     this.dataFile(id).write(r);
+    this.emit(id, { type: "data.changed", key: null });
   }
 
   /** 插件独立隔离缓存（ctx.cache，接口 1.3）：整份取、按键读写、一键清空 */
@@ -304,6 +307,7 @@ export class PluginState {
     if (!sizes) throw new Error("missing byte index");
     this.patch(r, sizes, key, value, PLUGIN_CACHE_MAX_BYTES);
     this.cacheFile(id).write(r);
+    this.emit(id, { type: "cache.changed", key: key });
   }
 
   saveCache(id: string, value: unknown): void {
@@ -314,6 +318,7 @@ export class PluginState {
     this.cacheMem.set(id, r);
     this.cacheBytes.set(id, this.indexBytes(r));
     this.cacheFile(id).write(r);
+    this.emit(id, { type: "cache.changed", key: null });
   }
 
   /** 清空单个插件的隔离缓存：不动它的 setting.json 和 data.json，并通知插件失效内存缓存 */

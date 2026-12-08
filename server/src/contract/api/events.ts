@@ -25,6 +25,7 @@ export const EVENT_TYPES = [
   "media.changed",
   "discord.changed",
   "plugins.changed",
+  "plugins.failed",
   "plugins.widgetView",
   "plugins.settingsChanged",
   "plugins.desktopChanged",

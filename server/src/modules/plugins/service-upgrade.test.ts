@@ -34,8 +34,8 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
       },
     },
   });
-  t.after(() => {
-    service.stopAll();
+  t.after(async () => {
+    await service.stopAll();
     state.flush();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -69,7 +69,7 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
   write(old, false);
   const first = readStagedPlugin(await service.inspect(source, undefined));
   assert.ok(first);
-  service.install(first.token);
+  await service.install(first.token);
   let reads = 0;
   const get = async () => {
     const active = service.active("sample");
@@ -116,18 +116,18 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
     "url",
   ]);
   assert.ok(upgraded);
-  service.install(upgraded.token);
+  await service.install(upgraded.token);
   assert.equal(await (await get()).text(), "new");
   assert.equal(reads, 2);
-  service.setEnabled("sample", false);
-  service.setEnabled("sample", true);
+  await service.setEnabled("sample", false);
+  await service.setEnabled("sample", true);
   await get();
   assert.equal(reads, 3);
   const again = readStagedPlugin(await service.upgrade("sample"));
   assert.equal(again?.upgrade?.addedTools, false);
   assert.deepEqual(again?.upgrade?.mcpChanged, []);
-  service.remove("sample", true);
-  service.install(again.token);
+  await service.remove("sample", true);
+  await service.install(again.token);
   await get();
   assert.equal(reads, 4);
 });

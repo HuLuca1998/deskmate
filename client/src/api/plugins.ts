@@ -106,3 +106,8 @@ export async function closeDesktopCard(id: string, card: string): Promise<Deskto
 export async function resizeDesktopCard(id: string, card: string, expanded: boolean): Promise<DesktopCardState> {
   return readDesktopState(await request(ROUTES.pluginsResizeDesktop, { body: { id, card, expanded } }));
 }
+
+/** 重启已开启的插件后台。 */
+export async function restartPlugin(id: string): Promise<PluginInfo[]> {
+  return readPluginList(await request(ROUTES.pluginsRestart, { body: { id } }));
+}

@@ -87,3 +87,52 @@ test("文件缓存：超过 4 MiB 不缓存；32 MiB 按最近使用顺序淘汰
   await get(1);
   assert.equal(count(1), 2);
 });
+
+test("hostPage：activate 成功后报告 runtime，五秒内最多一次；activate 失败没有 runtime 监听", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const code = hostPage({
+    ...placeholderManifest("sample"),
+    main: "main.js",
+  }).js;
+  for (const activationFails of [false, true]) {
+    const listeners = new Map<
+      string,
+      (event: { error?: unknown; reason?: unknown }) => void
+    >();
+    const reports: { message: string; phase?: string }[] = [];
+    let now = 0;
+    // 模拟加载到的插件模块与 SDK；实际运行生成的宿主脚本及错误监听。
+    const script = code
+      .replace(/^import .*;$/m, "const connect = async () => ({});")
+      .replace(/await import\([^\n]+\)/, "({ activate: activate })");
+    await runInNewContext(`(async () => { ${script} })()`, {
+      activate: async () => {
+        if (activationFails) throw new Error("activate failed");
+      },
+      addEventListener: (
+        name: string,
+        fn: (event: { error?: unknown; reason?: unknown }) => void,
+      ) => listeners.set(name, fn),
+      Date: { now: () => now },
+      Error,
+      fetch: async (_url: string, init: { body: string }) => {
+        reports.push(JSON.parse(init.body));
+      },
+    });
+    if (activationFails) {
+      assert.equal(listeners.size, 0);
+      assert.deepEqual(reports, [{ message: "activate failed" }]);
+    } else {
+      listeners.get("error")?.({ error: new Error("runtime failed") });
+      listeners.get("unhandledrejection")?.({ reason: "ignored burst" });
+      now = 4999;
+      listeners.get("error")?.({ error: "still ignored" });
+      now = 5000;
+      listeners.get("unhandledrejection")?.({ reason: "next" });
+      assert.deepEqual(reports, [
+        { message: "runtime failed", phase: "runtime" },
+        { message: "next", phase: "runtime" },
+      ]);
+    }
+  }
+});
