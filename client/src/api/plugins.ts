@@ -9,6 +9,7 @@ import {
   type StagedPlugin,
 } from "../../../server/src/contract/plugins/info.ts";
 import type { SettingsValue } from "../../../server/src/contract/plugins/settings-fields.ts";
+import { type PluginUpdateCheck, readPluginUpdates } from "../../../server/src/contract/plugins/updates.ts";
 import { ApiError, request } from "../lib/http.ts";
 import { type PluginSettings, readPluginSettings } from "../plugins/plugin-settings.ts";
 
@@ -30,6 +31,11 @@ function readStaged(raw: unknown): StagedPlugin {
 
 export async function listPlugins(): Promise<PluginInfo[]> {
   return readPluginList(await request(ROUTES.pluginsList));
+}
+
+/** 已装插件有没有新版本：宿主只问远端最新提交，不下载（product.md 第 103 条） */
+export async function checkPluginUpdates(): Promise<PluginUpdateCheck[]> {
+  return readPluginUpdates(await request(ROUTES.pluginsListUpdates));
 }
 
 /** 拉下来检查，还没装：主人看过名字、来源、提交号、权限，点头了再拿 token 去装 */

@@ -14,6 +14,7 @@ export function mountPlugins(
   const api = pluginsApi(service, state, desktop);
   router.add(ROUTES.pluginsRestart, api.restartPlugin);
   router.add(ROUTES.pluginsList, api.listPlugins);
+  router.add(ROUTES.pluginsListUpdates, api.listUpdates);
   router.add(ROUTES.pluginsInspect, api.inspectPlugin);
   router.add(ROUTES.pluginsInstall, api.installPlugin);
   router.add(ROUTES.pluginsUpgrade, api.upgradePlugin);

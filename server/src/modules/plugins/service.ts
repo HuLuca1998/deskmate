@@ -22,6 +22,7 @@ import {
 import type { JsonFile } from "../../store/json-file.ts";
 import { RestartPolicy } from "./restart.ts";
 import type { PluginState } from "./state.ts";
+import { checkUpdates } from "./updates.ts";
 
 /** 后台代码的沙箱进程怎么起、怎么停：由 plugins/electron.ts 交进来，service 不碰 Electron */
 export interface PluginHosts {
@@ -279,6 +280,16 @@ export class PluginService {
       commit,
       ...(upgrade ? { upgrade } : {}),
     };
+  }
+
+  /** 已装插件有没有新版本：只问远端最新提交，不下载（product.md 第 103 条） */
+  checkUpdates(): Promise<unknown> {
+    const head = this.d.git.head?.bind(this.d.git);
+    if (!head) return Promise.resolve([]);
+    return checkUpdates(
+      [...this.loaded.values()].map((p) => p.record),
+      head,
+    );
   }
 
   /** 更新：按原来的地址和 tag/分支再拉一次，同样先给主人看 */
