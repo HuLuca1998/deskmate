@@ -82,6 +82,7 @@ deskmate-plugin-<id>/
   - `^1.5`：`permissions.tools` 与 `ctx.tools`、`contributes.mcp`（adr-016）
   - `^1.6`：按主题订阅（SDK 按注册的回调自动订，不用管）、`ctx.ui.visible/frame/onVisibility/onFrame`、`ctx.onPresence`、`ctx.broadcast` / `ctx.onMessage`、`ctx.data.onChange` / `ctx.cache.onChange`、`ctx.settings.set`、`ctx.onDispose`、`ctx.api` 能力表；出错自动重启（adr-021）
   - `^1.7`：工作区只读——`permissions.workspace`（`files` / `git` 只认 `"read"`）、`ctx.workspace`（projects / request / list / stat / read / contentUrl / watch）、`ctx.git`（只读查询）、`contributes.opens` / `launcher`（先声明，宿主的「打开」中介后接）；读哪个项目要主人按项目点头（adr-020 §3、§4）
+  - `^1.8`：「打开」中介——`ctx.open(target)` 请宿主把文件、改动、提交开到对话右边，`ctx.onOpen(fn)` 页面收目标（`source` 是 `user` / `agent` / `follow`），`contributes.opens[].menu` 指定由哪个菜单页处理，工具的 `run(args, call)` 拿得到 `call.origin`（哪个对话、哪个项目在调）（adr-022）
 - **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
 - **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。
 - **名字对照**（为了不弄坏已装的插件，不改名）：清单的 `systemMonitor` = SDK 的 `ctx.system`；组件 `sizes` 是格数 `[宽, 高]`，桌面卡片 `width` / `height` 是像素。
