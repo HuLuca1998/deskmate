@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
@@ -34,6 +35,7 @@ import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
+import { SIDEBAR_ROW } from "./sidebar-parts.tsx";
 
 /**
  * 侧栏「项目」区块（adr-017，product.md 第 90 条），在插件分组下面（product.md 第 90 条，2026-12-04 用户定插件在上）。完整档直接列出项目和缩进的对话；
@@ -182,7 +184,8 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
             aria-label={title}
             aria-current={chatActive ? "page" : undefined}
             className={cn(
-              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+              SIDEBAR_ROW,
+              "w-11 justify-center px-0",
               (chatActive || popoverOpen) && "bg-sidebar-accent text-sidebar-foreground",
             )}
           >
@@ -408,14 +411,4 @@ function ProjectRow(p: RowProps) {
       )}
     </div>
   );
-}
-
-/** 相对时间（5m、3h）每 30 秒刷一次 */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }

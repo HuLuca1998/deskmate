@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { modelOptionOf } from "../../../../../server/src/contract/chat/agents.ts";
 import type { AgentId, ConfigOption } from "../../../../../server/src/contract/chat/views.ts";
 import { useAgentSettings } from "../../../hooks/use-agent-settings.ts";
+import { useMinuteClock } from "../../../hooks/use-clock.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
 import { AgentModelsCard } from "./agent-models-card.tsx";
@@ -26,15 +27,6 @@ import {
 export interface AgentCatalogSectionProps {
   agentId: AgentId;
   openEnvironment(): void;
-}
-
-function useRelativeClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 function formatExactTime(at: number, locale: string): string {
@@ -165,7 +157,7 @@ function ThoughtControl({
 export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSectionProps) {
   const { t, locale } = useT();
   const { agents, loading, refresh, setDefault } = useAgentSettings();
-  const now = useRelativeClock();
+  const now = useMinuteClock();
   const words = configWords(t);
 
   const agent = agents?.find((a) => a.id === agentId);

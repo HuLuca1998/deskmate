@@ -2,9 +2,9 @@ import { Check, ChevronDown, Copy, RefreshCw, RotateCcw, ScrollText, TriangleAle
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_CUSTOM, resolveTheme } from "../../../../server/src/contract/theme/themes.ts";
+import { DEFAULT_CUSTOM } from "../../../../server/src/contract/theme/themes.ts";
+import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { themeVars } from "../../lib/theme-vars.ts";
 import type { FallbackProps } from "./error-boundary.tsx";
 import type { Failure } from "./failure.ts";
 
@@ -15,7 +15,6 @@ import type { Failure } from "./failure.ts";
 
 const LOG_PATH = "~/.deskmate/logs/main.log";
 const LOG_TAG = "[client]";
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 const COPIED_MS = 1600;
 
 function formatSummary(failure: Failure, empty: string): string {
@@ -57,12 +56,7 @@ function useFallbackTheme(): void {
   useLayoutEffect(() => {
     const html = document.documentElement;
     const query = window.matchMedia(DARK_QUERY);
-    const apply = () => {
-      const scheme = query.matches ? "dark" : "light";
-      const theme = resolveTheme("graphite", scheme, DEFAULT_CUSTOM);
-      for (const [name, value] of Object.entries(themeVars(theme))) html.style.setProperty(name, value);
-      html.classList.toggle("dark", scheme === "dark");
-    };
+    const apply = () => applyThemeVars("graphite", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
     if (!html.style.getPropertyValue("--window")) apply();
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);

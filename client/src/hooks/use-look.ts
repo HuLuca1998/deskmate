@@ -1,11 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Settings } from "../../../server/src/contract/settings.ts";
-import { resolveTheme, type Scheme } from "../../../server/src/contract/theme/themes.ts";
+import type { CustomTheme, Scheme } from "../../../server/src/contract/theme/themes.ts";
+import { resolveTheme } from "../../../server/src/contract/theme/themes.ts";
 import { resolveLocale } from "../i18n/language.ts";
 import { themeVars } from "../lib/theme-vars.ts";
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+export const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** 把指定主题方案 × 明暗对应的变量写到 <html> 上并同步 .dark 类（主界面与出错兜底页共用） */
+export function applyThemeVars(palette: string, scheme: Scheme, custom: CustomTheme): void {
+  const html = document.documentElement;
+  const theme = resolveTheme(palette, scheme, custom);
+  for (const [name, value] of Object.entries(themeVars(theme))) html.style.setProperty(name, value);
+  html.classList.toggle("dark", scheme === "dark");
+}
 
 /**
  * 现在实际是深是浅：明暗交给了系统的 nativeTheme（主进程），页面里的 prefers-color-scheme 就是它的结果，
@@ -35,10 +44,7 @@ export function useLook(settings: Settings, onLookChange?: () => void): Scheme {
   const changed = useRef(onLookChange);
   changed.current = onLookChange;
   useLayoutEffect(() => {
-    const html = document.documentElement;
-    const theme = resolveTheme(palette, scheme, settings.custom);
-    for (const [name, value] of Object.entries(themeVars(theme))) html.style.setProperty(name, value);
-    html.classList.toggle("dark", scheme === "dark");
+    applyThemeVars(palette, scheme, settings.custom);
     const look = `${palette}/${scheme}`;
     if (lastLook.current !== look) {
       lastLook.current = look;

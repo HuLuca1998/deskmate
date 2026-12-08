@@ -13,6 +13,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { openPanel } from "./menu-panel.tsx";
 import type { PanelMeta } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
+import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
 
 interface PluginMenuGroupProps {
   containerApi: DockviewApi;
@@ -55,7 +56,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
         aria-label={label}
         aria-current={groupedActive ? "page" : undefined}
         className={cn(
-          "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+          SIDEBAR_ROW,
           groupedOpen && "text-sidebar-foreground",
           (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
           props.compact && "w-11 justify-center px-0",
@@ -68,15 +69,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
             <ChevronRight className="size-3.5 shrink-0 opacity-60" />
           </>
         )}
-        <i
-          className={cn(
-            "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity duration-(--dur-1)",
-            (groupedOpen || groupedError) && "opacity-100",
-            groupedError && (groupedStopped ? "bg-destructive" : "bg-warn"),
-            props.compact && "absolute top-[7px] right-[7px] size-1",
-            props.compact && groupedError && "top-[6px] right-[6px] size-2 ring-2 ring-sidebar",
-          )}
-        />
+        <SidebarStatusDot open={groupedOpen} error={groupedError} retrying={!groupedStopped} compact={props.compact} />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="w-56 rounded-xl p-1.5 shadow-dialog">
@@ -124,18 +117,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     />
                     <span className="flex-1 truncate text-left">{title}</span>
                     {hasError ? (
-                      <span
-                        className={cn(
-                          "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs leading-none font-medium text-foreground ring-1 ring-inset",
-                          retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
-                        )}
-                      >
-                        <i
-                          aria-hidden
-                          className={cn("size-1.5 rounded-full", retrying ? "bg-warn" : "bg-destructive")}
-                        />
-                        {t(retrying ? "plugins:error.retryingTag" : "plugins:error.tag")}
-                      </span>
+                      <PluginErrorTag retrying={retrying} />
                     ) : isOpen ? (
                       <i aria-hidden className="size-[5px] shrink-0 rounded-full bg-primary" />
                     ) : null}

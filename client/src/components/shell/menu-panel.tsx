@@ -18,6 +18,7 @@ import {
 import { PluginMenuGroup } from "./plugin-menu-group.tsx";
 import { ProjectMenuGroup } from "./project-menu.tsx";
 import { useShell } from "./shell-context.ts";
+import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
 
 /** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
 export function openPanel(api: DockviewApi, id: string): void {
@@ -130,7 +131,8 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
                 onClick={() => openPanel(containerApi, p.id)}
                 className={cn(
-                  "relative flex h-[34px] w-full shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
+                  SIDEBAR_ROW,
+                  "w-full",
                   (open || hasError) && "text-sidebar-foreground",
                   active && "bg-sidebar-accent text-sidebar-foreground",
                   compact && "w-11 justify-center px-0",
@@ -140,30 +142,9 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 <Icon className={cn("size-4 shrink-0", hasError && (retrying ? "text-warn" : "text-destructive"))} />
                 {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
                 {hasError && !compact ? (
-                  <span
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs leading-none font-medium text-foreground ring-1 ring-inset",
-                      retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
-                    )}
-                  >
-                    <i aria-hidden className={cn("size-1.5 rounded-full", retrying ? "bg-warn" : "bg-destructive")} />
-                    {t(retrying ? "plugins:error.retryingTag" : "plugins:error.tag")}
-                  </span>
+                  <PluginErrorTag retrying={retrying} />
                 ) : (
-                  /* 开着的面板后面一个小点；纯图标档出错时放大为醒目状态点 */
-                  <i
-                    className={cn(
-                      "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity duration-(--dur-1)",
-                      open && "opacity-100",
-                      compact && "absolute top-[7px] right-[7px] size-1",
-                      compact &&
-                        hasError &&
-                        cn(
-                          "top-[6px] right-[6px] size-2 opacity-100 ring-2 ring-sidebar",
-                          retrying ? "bg-warn" : "bg-destructive",
-                        ),
-                    )}
-                  />
+                  <SidebarStatusDot open={open} error={compact && hasError} retrying={retrying} compact={compact} />
                 )}
               </button>
               {!compact && isPinnedPlugin ? (
