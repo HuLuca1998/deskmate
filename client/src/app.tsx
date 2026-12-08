@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { OpenRequest } from "../../server/src/contract/open.ts";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
@@ -21,6 +20,7 @@ import { usePluginsSection } from "./components/settings/plugins-section.tsx";
 import { SettingsDialog } from "./components/settings/settings-dialog.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
+import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
 import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
@@ -33,7 +33,6 @@ import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
-import { i18n } from "./i18n/index.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
@@ -143,10 +142,10 @@ export function App({ initial, savedDock }: AppProps) {
       const result = controls.current?.openTarget(request, plugins);
       if (result === "opened") setSettingsTab(undefined);
       if (result === "noHandler" && request.source !== "follow")
-        toast(i18n.t("shell:open.noHandler"), { id: "open-no-handler", description: i18n.t("shell:open.findPlugin") });
+        showOpenNoHandlerToast(() => openSettings(PLUGIN_MARKET_SECTION.id));
       return result;
     },
-    [queryClient],
+    [queryClient, openSettings],
   );
   const stream = useEvents({
     openSettings,

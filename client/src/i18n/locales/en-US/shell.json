@@ -118,6 +118,6 @@
   },
   "open": {
     "noHandler": "No plugin can open this yet",
-    "findPlugin": "You can add one in Settings → Plugin Market"
+    "findPlugin": "Click to install one from Plugin Market"
   }
 }
