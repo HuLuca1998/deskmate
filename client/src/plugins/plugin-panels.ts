@@ -14,12 +14,14 @@ const MAX_ID = 32;
 /** 截短时留多少个字给可读的部分：前缀 6 + 可读 20 + 摘要 6 = 32 */
 const READABLE = 20;
 
-/** 开着的插件的一个菜单项 */
+/** 开着的插件的一个菜单项（出错的插件照常留着并带 error，点开看原因和重启按钮） */
 export interface PluginPanel {
   /** dockview 面板名 */
   id: string;
   plugin: string;
   menu: MenuEntry;
+  /** 插件处于出错态时带上原因和自动重启时间 */
+  error?: { reason?: string; retryAt?: number };
 }
 
 const camel = (id: string) =>
@@ -54,17 +56,26 @@ export function isPluginPanelId(id: string): boolean {
 /** 插件开着、没出错，它交的东西才拿出来用 */
 export const isLive = (p: PluginInfo) => p.enabled && (p.status === "running" || p.status === "idle");
 
+/** 插件开着但出错了：菜单项留在原处标成出错，点开看原因和重启按钮（product.md 第 101 条） */
+export const isErrored = (p: PluginInfo) => p.enabled && p.status === "error";
+
 /**
- * 开着的插件的全部菜单项，按插件列表的顺序。
+ * 开着的插件的全部菜单项（含出错中的插件），按插件列表的顺序。
  * 不同的两对 id 驼峰化后撞了名（a-b 的 c 和 a 的 b-c）：先来的留下，后来的不进菜单，免得两个面板抢一个名字。
  */
 export function pluginPanels(plugins: readonly PluginInfo[]): PluginPanel[] {
   const out: PluginPanel[] = [];
   for (const p of plugins) {
-    if (!isLive(p)) continue;
+    if (!isLive(p) && !isErrored(p)) continue;
+    const error = isErrored(p)
+      ? {
+          ...(p.error !== undefined ? { reason: p.error } : {}),
+          ...(p.retryAt !== undefined ? { retryAt: p.retryAt } : {}),
+        }
+      : undefined;
     for (const menu of p.manifest.menu) {
       const id = pluginPanelId(p.manifest.id, menu.id);
-      if (!out.some((x) => x.id === id)) out.push({ id, plugin: p.manifest.id, menu });
+      if (!out.some((x) => x.id === id)) out.push({ id, plugin: p.manifest.id, menu, ...(error ? { error } : {}) });
     }
   }
   return out;

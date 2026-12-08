@@ -16,6 +16,7 @@ import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
 import { runPluginCheck } from "./plugin-check.ts";
+import { runPluginErrorCheck } from "./plugin-error-check.ts";
 import { runSplitCheck } from "./split-check.ts";
 
 /**
@@ -148,6 +149,22 @@ export async function runShots(
       );
     }
     ui.setEditing(false);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=plugin-error：插件出错全套界面（菜单项标记、正在重启/已停面板、失败提示、重启恢复）+ 更新审批卡新加两行
+  if (services.only === "plugin-error" && services.plugins) {
+    await runPluginErrorCheck(
+      win,
+      {
+        plugins: services.plugins,
+        placements: services.placements,
+        settings: hub,
+        ui,
+      },
+      shot,
+    );
     console.log("SHOTS_DONE");
     return;
   }

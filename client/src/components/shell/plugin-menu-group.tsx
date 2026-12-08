@@ -38,6 +38,10 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
 
   const groupedActive = props.groupedPlugins.some((p) => props.activePanel === p.id);
   const groupedOpen = props.groupedPlugins.some((p) => props.openPanels.has(p.id));
+  const groupedError = props.groupedPlugins.some((p) => Boolean(p.plugin?.error));
+  const groupedStopped = props.groupedPlugins.some(
+    (p) => Boolean(p.plugin?.error) && p.plugin?.error?.retryAt === undefined,
+  );
   const label = t("shell:pluginsMenu.label");
 
   const syncPosition = useCallback(() => {
@@ -120,8 +124,10 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
         <i
           className={cn(
             "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
-            groupedOpen && "opacity-100",
+            (groupedOpen || groupedError) && "opacity-100",
+            groupedError && (groupedStopped ? "bg-destructive" : "bg-warn"),
             props.compact && "absolute top-[7px] right-[7px] size-1",
+            props.compact && groupedError && "top-[6px] right-[6px] size-2 ring-2 ring-sidebar",
           )}
         />
       </button>
@@ -145,9 +151,15 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     const isOpen = props.openPanels.has(p.id);
                     const isActive = props.activePanel === p.id;
                     const isPinned = props.pinnedSet.has(p.id);
+                    const pluginError = p.plugin?.error;
+                    const hasError = Boolean(pluginError);
+                    const retrying = pluginError?.retryAt !== undefined;
                     const title = t(`shell:panel.${p.id}`);
                     const Icon = p.icon;
                     const pinLabel = t(isPinned ? "shell:pluginsMenu.unpin" : "shell:pluginsMenu.pin", { name: title });
+                    const itemLabel = hasError
+                      ? t(retrying ? "plugins:error.menuRetrying" : "plugins:error.menuError", { name: title })
+                      : title;
                     return (
                       <div
                         key={p.id}
@@ -159,15 +171,42 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                         <button
                           type="button"
                           role="menuitem"
+                          title={itemLabel}
+                          aria-label={itemLabel}
+                          data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
                           onClick={() => {
                             openPanel(props.containerApi, p.id);
                             setOpen(false);
                           }}
                           className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Icon className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                          <Icon
+                            className={cn(
+                              "size-4 shrink-0",
+                              hasError
+                                ? retrying
+                                  ? "text-warn"
+                                  : "text-destructive"
+                                : "text-muted-foreground group-hover:text-foreground",
+                            )}
+                          />
                           <span className="flex-1 truncate text-left">{title}</span>
-                          {isOpen ? <i aria-hidden className="size-[5px] shrink-0 rounded-full bg-primary" /> : null}
+                          {hasError ? (
+                            <span
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-medium text-foreground ring-1 ring-inset",
+                                retrying ? "bg-warn/14 ring-warn/35" : "bg-destructive/12 ring-destructive/30",
+                              )}
+                            >
+                              <i
+                                aria-hidden
+                                className={cn("size-1.5 rounded-full", retrying ? "bg-warn" : "bg-destructive")}
+                              />
+                              {t(retrying ? "plugins:error.retryingTag" : "plugins:error.tag")}
+                            </span>
+                          ) : isOpen ? (
+                            <i aria-hidden className="size-[5px] shrink-0 rounded-full bg-primary" />
+                          ) : null}
                         </button>
                         <button
                           type="button"

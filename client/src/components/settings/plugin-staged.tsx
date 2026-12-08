@@ -6,6 +6,7 @@ import { transportTarget } from "../../../../server/src/contract/mcp.ts";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isUnpinnedRunner } from "./mcp/mcp-helpers.ts";
+import { stagedUpgradeDiff } from "./plugin-staged-diff.ts";
 
 /** 提交号只露前 7 位，悬停看全的 */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
@@ -38,15 +39,8 @@ export function StagedCard({
   const { t } = useT();
   const m = staged.manifest;
   const up = staged.upgrade;
-  const added = (host: string) => up?.addedHosts.includes(host) ?? false;
-  const moreAsked = up
-    ? up.addedHosts.length > 0 ||
-      up.addedMedia ||
-      Boolean(up.addedPet) ||
-      Boolean(up.addedSystemMonitor) ||
-      Boolean(up.addedTools) ||
-      Boolean(up.mcpChanged?.length)
-    : false;
+  const diff = stagedUpgradeDiff(staged);
+  const added = (host: string) => diff.addedHosts.has(host);
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
@@ -63,7 +57,7 @@ export function StagedCard({
         <small className="font-mono text-xs text-muted-foreground">v{m.version}</small>
       </div>
       <p className="m-0 text-xs leading-[1.45] text-muted-foreground">{m.description}</p>
-      {up && moreAsked ? (
+      {up && diff.moreAsked ? (
         <p className="m-0 rounded-md bg-warn/12 px-2.5 py-1.5 text-xs text-warn">{t("plugins:staged.moreAsked")}</p>
       ) : null}
       <dl className="m-0 text-xs">
@@ -99,10 +93,10 @@ export function StagedCard({
         </Line>
         <Line label={t("plugins:staged.media")}>
           {m.permissions.media ? (
-            <span className={cn("flex items-center gap-1.5", up?.addedMedia && "text-warn")}>
+            <span className={cn("flex items-center gap-1.5", diff.addedMedia && "text-warn")}>
               <Music className="size-3 shrink-0 opacity-70" aria-hidden />
               {t("plugins:staged.mediaYes")}
-              {up?.addedMedia ? <small>{t("plugins:staged.added")}</small> : null}
+              {diff.addedMedia ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">{t("plugins:staged.mediaNo")}</span>
@@ -110,10 +104,10 @@ export function StagedCard({
         </Line>
         <Line label={t("plugins:staged.pet")}>
           {m.permissions.pet ? (
-            <span className={cn("flex items-center gap-1.5", up?.addedPet && "text-warn")}>
+            <span className={cn("flex items-center gap-1.5", diff.addedPet && "text-warn")}>
               <Sparkles className="size-3 shrink-0 opacity-70" aria-hidden />
               {t("plugins:staged.petYes")}
-              {up?.addedPet ? <small>{t("plugins:staged.added")}</small> : null}
+              {diff.addedPet ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">{t("plugins:staged.petNo")}</span>
@@ -121,59 +115,80 @@ export function StagedCard({
         </Line>
         <Line label={t("plugins:staged.systemMonitor")}>
           {m.permissions.systemMonitor ? (
-            <span className={cn("flex items-center gap-1.5", up?.addedSystemMonitor && "text-warn")}>
+            <span className={cn("flex items-center gap-1.5", diff.addedSystemMonitor && "text-warn")}>
               <Activity className="size-3 shrink-0 opacity-70" aria-hidden />
               {t("plugins:staged.systemMonitorYes")}
-              {up?.addedSystemMonitor ? <small>{t("plugins:staged.added")}</small> : null}
+              {diff.addedSystemMonitor ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">{t("plugins:staged.systemMonitorNo")}</span>
           )}
         </Line>
-        {up?.addedTools ? (
-          <Line label={t("plugins:staged.tools")}>
-            <span className="text-warn">{t("plugins:staged.addedTools")}</span>
-          </Line>
-        ) : null}
-        {up?.mcpChanged?.length ? (
-          <Line label={t("plugins:staged.mcp")}>
-            <span className="text-warn">{t("plugins:staged.mcpChanged", { ids: up.mcpChanged.join(", ") })}</span>
-          </Line>
-        ) : null}
         {m.permissions.tools ? (
           <Line label={t("plugins:staged.tools")}>
-            <span className="flex items-center gap-1.5">
+            <span
+              className={cn("flex items-center gap-1.5", diff.addedTools && "text-warn")}
+              data-staged-change={diff.addedTools ? "tools" : undefined}
+            >
               <Wrench className="size-3 shrink-0 opacity-70" aria-hidden />
               {t("plugins:staged.toolsYes")}
+              {diff.addedTools ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
           </Line>
         ) : null}
-        {m.mcp.length > 0 ? (
+        {m.mcp.length > 0 || diff.removedMcp.length > 0 ? (
           <Line label={t("plugins:staged.mcp")}>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {m.mcp.map((entry) => {
                 const isStdio = entry.transport.kind === "stdio";
                 const unpinned = isUnpinnedRunner(entry.transport);
+                const changed = diff.changedMcp.has(entry.id);
                 return (
                   <li
                     key={entry.id}
-                    className="flex flex-col gap-1.5 rounded-md bg-secondary/45 p-2 shadow-[inset_0_0_0_1px_var(--border)]"
+                    data-staged-mcp={entry.id}
+                    data-staged-change={changed ? "mcp" : undefined}
+                    className={cn(
+                      "flex flex-col gap-1.5 rounded-md p-2",
+                      changed
+                        ? "bg-warn/8 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_48%,transparent)]"
+                        : "bg-secondary/45 shadow-[inset_0_0_0_1px_var(--border)]",
+                    )}
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       {isStdio ? (
-                        <Terminal className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                        <Terminal
+                          className={cn("size-3 shrink-0", changed ? "text-warn" : "text-muted-foreground")}
+                          aria-hidden
+                        />
                       ) : (
-                        <Globe className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                        <Globe
+                          className={cn("size-3 shrink-0", changed ? "text-warn" : "text-muted-foreground")}
+                          aria-hidden
+                        />
                       )}
-                      <span className="font-medium text-foreground">{entry.name}</span>
+                      <span className={cn("font-medium", changed ? "text-warn" : "text-foreground")}>{entry.name}</span>
                       <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
                         {t(isStdio ? "plugins:staged.mcpStdio" : "plugins:staged.mcpHttp")}
                       </span>
+                      {changed ? (
+                        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                          <i aria-hidden className="size-1.5 rounded-full bg-warn" />
+                          {t("plugins:staged.mcpChangedTag")}
+                        </span>
+                      ) : null}
                     </div>
                     {entry.description ? (
                       <p className="m-0 text-[11px] leading-snug text-muted-foreground">{entry.description}</p>
                     ) : null}
-                    <code className="block rounded bg-background/80 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                    <code
+                      className={cn(
+                        "block rounded bg-background/80 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-foreground/90 select-text",
+                        changed
+                          ? "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_30%,transparent)]"
+                          : "shadow-[inset_0_0_0_1px_var(--border)]",
+                      )}
+                    >
                       {transportTarget(entry.transport)}
                     </code>
                     {isStdio ? (
@@ -193,6 +208,21 @@ export function StagedCard({
                   </li>
                 );
               })}
+              {diff.removedMcp.map((id) => (
+                <li
+                  key={id}
+                  data-staged-mcp={id}
+                  data-staged-change="mcp"
+                  className="flex items-center gap-1.5 rounded-md bg-warn/8 px-2 py-1.5 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_48%,transparent)]"
+                >
+                  <Terminal className="size-3 shrink-0 opacity-70" aria-hidden />
+                  <span className="font-mono">{id}</span>
+                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warn/14 px-1.5 py-0.5 text-[10px] leading-none font-medium text-warn">
+                    <i aria-hidden className="size-1.5 rounded-full bg-warn" />
+                    {t("plugins:staged.mcpRemovedTag")}
+                  </span>
+                </li>
+              ))}
             </ul>
           </Line>
         ) : null}

@@ -43,9 +43,9 @@
     "desktop": "desktop cards: {{count}}",
     "settings": "settings",
     "joiner": ", ",
-    "addedTools": "New permission: provide tools to the agent",
-    "mcpChanged": "Changed MCP services to start: {{ids}}",
-    "moreAsked": "This update asks for more than before; the new permissions are highlighted.",
+    "mcpChangedTag": "changed",
+    "mcpRemovedTag": "removed",
+    "moreAsked": "This update asks for more or changed permissions; highlighted items are new or updated.",
     "ask": "Install it?",
     "approve": "Yes, install",
     "approveUpgrade": "Yes, update",
@@ -58,6 +58,32 @@
     "error": "Failed",
     "errorWith": "Failed: {{reason}}",
     "incompatible": "Not usable with this Deskmate (plugin API version mismatch)"
+  },
+  "error": {
+    "tag": "Error",
+    "retryingTag": "Restarting",
+    "menuError": "{{name}} (Error)",
+    "menuRetrying": "{{name}} (Restarting)",
+    "stoppedBadge": "Stopped",
+    "retryingIn": "Restarting · {{seconds}}s",
+    "retryingNow": "Restarting…",
+    "reason": {
+      "crash": "The plugin crashed unexpectedly.",
+      "unresponsive": "The plugin stopped responding.",
+      "startup": "The plugin failed to start.",
+      "other": "The plugin ran into an unexpected error."
+    },
+    "retryingHint": "Restarting automatically; the page will return once it recovers, or restart now using the button.",
+    "stoppedHint": "Automatic restart paused after repeated crashes. Use the button to restart manually.",
+    "restart": "Restart plugin",
+    "restartNow": "Restart plugin now",
+    "detailsTitle": "Error details",
+    "showDetails": "Show error details",
+    "hideDetails": "Hide error details",
+    "toastTitle": "Plugin “{{name}}” stopped",
+    "toastDesc": "{{reason}} Click to view details and restart.",
+    "widgetError": "Error: {{name}}",
+    "widgetRetrying": "Restarting: {{name}}"
   },
   "enable": {
     "on": "Turn on “{{name}}”",
@@ -123,7 +149,8 @@
   },
   "settingsPage": {
     "name": "More settings",
-    "off": "The plugin's own settings page is available while the plugin is on."
+    "off": "The plugin's own settings page is available while the plugin is on.",
+    "error": "This plugin ran into an error. Restart it to open its own settings page."
   },
   "desktop": {
     "note": "A desktop card from plugin “{{name}}”: a small transparent card on the desktop; hover it to drag or close.",

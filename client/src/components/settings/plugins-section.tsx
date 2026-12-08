@@ -10,7 +10,7 @@ import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
-import { isLive } from "../../plugins/plugin-panels.ts";
+import { isErrored, isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { DiscordPanel } from "./discord-section.tsx";
 import { focusMcpServer } from "./mcp/mcp-helpers.ts";
@@ -41,7 +41,11 @@ function SettingsPage({ plugin }: { plugin: PluginInfo }) {
   const name = t(pluginTextKey.name(m.id));
   if (!m.settings.page) return null;
   if (!isLive(plugin)) {
-    return <p className="m-0 text-xs text-muted-foreground">{t("plugins:settingsPage.off")}</p>;
+    return (
+      <p className="m-0 text-xs text-muted-foreground">
+        {t(isErrored(plugin) ? "plugins:settingsPage.error" : "plugins:settingsPage.off")}
+      </p>
+    );
   }
   return (
     <div className="flex h-80 flex-col overflow-hidden rounded-lg bg-background shadow-[inset_0_0_0_1px_var(--border)]">
