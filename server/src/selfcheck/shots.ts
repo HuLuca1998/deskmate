@@ -19,6 +19,7 @@ import { runPluginCheck } from "./plugin-check.ts";
 import { runPluginErrorCheck } from "./plugin-error-check.ts";
 import { runSplitCheck } from "./split-check.ts";
 import { runWorkspaceGrantCheck } from "./workspace-grant-check.ts";
+import { runWorkspacePluginCheck } from "./workspace-plugin-check.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -173,6 +174,21 @@ export async function runShots(
   // --only=workspace-grant：工作区授权卡、审批卡工作区行与标黄、设置里的授权列表与撤销（深浅各一套）
   if (services.only === "workspace-grant" && services.plugins) {
     await runWorkspaceGrantCheck(
+      win,
+      {
+        plugins: services.plugins,
+        settings: hub,
+        ui,
+      },
+      shot,
+    );
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=workspace-plugin：真开发客户端里实测工作区插件（安装、授权、文件预览、实时刷新、Git、省电、撤销）
+  if (services.only === "workspace-plugin" && services.plugins) {
+    await runWorkspacePluginCheck(
       win,
       {
         plugins: services.plugins,
