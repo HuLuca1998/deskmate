@@ -151,4 +151,4 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 - 可复用查询走 `ctx.cache`、支持 `onCleared`，持久用户数据走 `ctx.data`；
 - 核心解析/业务逻辑具备单元测试，跑过基础通过 + 改坏代码变红两轮（[09-testing.md](09-testing.md)）；
 - 在真实 Deskmate 中走完「检查 → 安装 → 改设置 → 清理缓存 → 升级 → 停用 → 卸载」全流程；
-- 经验证的自研插件可登记进 `client/src/plugins/plugin-market.json` 随客户端发布。
+- **自研插件第一次推到 GitHub 的同一次，就在 `client/src/plugins/plugin-market.json` 里登记**，随下一个客户端版本发布；漏了用户在插件市场里看不到它（用户 2026-12-08：「以后不要再忘记注册」）。
