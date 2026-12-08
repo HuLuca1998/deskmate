@@ -80,7 +80,8 @@ deskmate-plugin-<id>/
   - `^1.3`：`ctx.cache` 独立可清理插件缓存与 `setting.json` 默认配置规范
   - `^1.4`：`permissions.systemMonitor` 与 `ctx.system`（adr-015）
   - `^1.5`：`permissions.tools` 与 `ctx.tools`、`contributes.mcp`（adr-016）
-  - `^1.6`（在做）：按主题订阅、`ctx.ui.onVisibility` / `onFrame`、`ctx.onPresence`、`ctx.broadcast`、`ctx.settings.set`、`ctx.onDispose`、`ctx.api` 能力表，以及工作区（adr-020 §4、adr-021）
+  - `^1.6`：按主题订阅（SDK 按注册的回调自动订，不用管）、`ctx.ui.visible/frame/onVisibility/onFrame`、`ctx.onPresence`、`ctx.broadcast` / `ctx.onMessage`、`ctx.data.onChange` / `ctx.cache.onChange`、`ctx.settings.set`、`ctx.onDispose`、`ctx.api` 能力表；出错自动重启（adr-021）
+  - `^1.7`（在做）：工作区 `ctx.workspace`、`ctx.git`、`opens`、`launcher`（adr-020 §4）
 - **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
 - **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。
 - **名字对照**（为了不弄坏已装的插件，不改名）：清单的 `systemMonitor` = SDK 的 `ctx.system`；组件 `sizes` 是格数 `[宽, 高]`，桌面卡片 `width` / `height` 是像素。
@@ -135,8 +136,9 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
-6. **看不见就停**：页面看不见时停动画、停轮询（1.6 起听 `ctx.ui.onVisibility`，之前看 `document.visibilityState`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `data.changed`，不各自轮询、不各自重算一份。
 5. **宠物联动默认不开启（product.md 第 83 条）**：除非用户明确提出需要宠物联动，新插件**一律不声明 `permissions.pet` 与 `contributes.petEvents`**。仅在用户明确要求的插件里接入 `ctx.pet`，且高频日常刷新不得弹气泡，仅重要通知或决策等待使用，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
+6. **看不见就停**：页面看不见时停动画、停轮询（1.6 起听 `ctx.ui.onVisibility`，之前看 `document.visibilityState`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。
+7. **收尾**：后台要存的东西在 `ctx.onDispose` 里存，限时 3 秒，过时直接关；崩溃、卡死不走收尾，重要数据随写随存。activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
 
 ---
 
