@@ -1,3 +1,4 @@
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Project } from "../../contract/chat/views.ts";
 import type { OpenRequest } from "../../contract/open.ts";
 import type { GitReader, RepoInfo } from "../../workspace/git.ts";
@@ -16,6 +17,7 @@ export class WorkspaceService {
   private roots = new Map<string, Promise<string>>();
   private repos = new Map<string, Promise<RepoInfo>>();
   private off: () => void;
+  private inFlight = new Map<string, AbortController>();
   private publishOpen: ((request: OpenRequest) => void) | undefined;
   constructor(o: {
     /** 把「打开」请求交给界面（adr-022）；不给就是没有界面可开（测试） */
@@ -32,9 +34,23 @@ export class WorkspaceService {
     this.git = o.git;
     this.projects = o.projects;
     this.publishOpen = o.open;
-    this.off = this.grants.onRevoke((plugin, project) =>
-      this.hub.dropOwner(plugin, project),
-    );
+    this.off = this.grants.onRevoke((plugin, project) => {
+      this.hub.dropOwner(plugin, project);
+      // 撤销当场生效（adr-020 §3）：这个插件对这个项目正在进行的读和 git 查询立刻取消
+      for (const [key, live] of this.inFlight) {
+        if (
+          key !== `${plugin}\0${project}` &&
+          !(project === undefined && key.startsWith(`${plugin}\0`))
+        )
+          continue;
+        this.inFlight.delete(key);
+        live.abort(
+          new ApiError(ERRORS.workspaceNotGranted, {
+            project: key.slice(plugin.length + 1),
+          }),
+        );
+      }
+    });
   }
   project(id: string): Project {
     return this.projects.get(id);
@@ -61,6 +77,19 @@ export class WorkspaceService {
       void repo.catch(() => this.repos.delete(p.path));
     }
     return repo;
+  }
+  /**
+   * 一个插件对一个项目的「还有效」信号：授权被撤销时响。读文件、git 查询都带着它，
+   * 撤销的那一刻正在跑的就地中止，回给插件的是「没授权」。
+   */
+  revoked(plugin: string, project: string): AbortSignal {
+    const key = `${plugin}\0${project}`;
+    let live = this.inFlight.get(key);
+    if (!live) {
+      live = new AbortController();
+      this.inFlight.set(key, live);
+    }
+    return live.signal;
   }
   /** 「打开」中介：宿主不替谁读内容，只把目标转给界面，由界面挑处理的插件（adr-022 §2） */
   open(request: OpenRequest): void {

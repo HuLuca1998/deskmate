@@ -449,6 +449,9 @@ export async function handlePluginApi(
         fail(err.def, err.params, traceId),
         httpStatus(err.def.code),
       );
+    // 调用方自己走了（页面关了、切走了）：不是宿主的毛病，不记
+    if (req.signal.aborted)
+      return reply(fail(ERRORS.internal, {}, traceId), 500);
     // 宿主自己的毛病：记下来，带着回给插件的那个 traceId，两头才对得上
     console.error(`plugin api ${id}/${action} failed [${traceId}]`, err);
     return reply(fail(ERRORS.internal, {}, traceId), 500);

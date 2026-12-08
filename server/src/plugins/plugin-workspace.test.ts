@@ -412,13 +412,13 @@ test("同样的 git 查询同时来几次只跑一次；跑完再来是新的一
   const s = setup(t);
   s.grants.grant("sample", "source-a", "p", { files: true, git: true });
   let runs = 0;
-  const status = s.workspace.git.status.bind(s.workspace.git);
+  const status = GitReader.prototype.status;
   t.mock.method(
-    s.workspace.git,
+    GitReader.prototype,
     "status",
-    (...a: Parameters<typeof status>) => {
+    function (this: GitReader, ...a: Parameters<typeof status>) {
       runs++;
-      return status(...a);
+      return status.apply(this, a);
     },
   );
   const all = await Promise.all(
@@ -431,4 +431,32 @@ test("同样的 git 查询同时来几次只跑一次；跑完再来是新的一
   assert.equal(runs, 1);
   assert.equal((await s.data("git.status?project=p")).code, 0);
   assert.equal(runs, 2);
+});
+
+test("撤销授权当场生效：正在跑的 git 查询被中止、回「没授权」；别的插件、别的项目的不受影响；重新授权后是新的信号", async (t) => {
+  const s = setup(t);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: true });
+  // 一个不会自己结束的 status：只有它带着的信号响了才结束
+  t.mock.method(GitReader.prototype, "status", function (this: GitReader) {
+    const signal = (this as unknown as { options: { signal?: AbortSignal } })
+      .options.signal;
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+    });
+  });
+  const other = s.workspace.revoked("other", "p");
+  const elsewhere = s.workspace.revoked("sample", "q");
+  const pending = s.data("git.status?project=p");
+  await pause(30);
+  s.grants.revoke("sample", "p");
+  assert.equal((await pending).code, ERRORS.workspaceNotGranted.code);
+  assert.equal(other.aborted, false);
+  assert.equal(elsewhere.aborted, false);
+  assert.equal(s.workspace.revoked("sample", "p").aborted, false);
+  // 整个插件的授权都撤掉：它在每个项目上的都中止
+  s.grants.revoke("sample");
+  assert.equal(elsewhere.aborted, true);
+  assert.equal(other.aborted, false);
 });

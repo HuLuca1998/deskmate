@@ -235,30 +235,32 @@ export async function handleWorkspaceApi(
   if (action.startsWith("git.")) {
     // 同一个项目、同样的查询正在跑：共用那一次的结果。文件一变，文件页、Git 页、别的插件会同时来问同一件事，
     // 每问一次就是一两个 git 进程（adr-020 §2.3 的「单飞」）；授权上面已经各查各的了
+    // 键里带插件：一个插件被撤销时中止的是它自己的查询，不连累别的插件正共用着的那一次
     const data = await flight(
-      `${project}\0${new URL(req.url).search}\0${action}`,
+      `${id}\0${project}\0${new URL(req.url).search}\0${action}`,
       async () => {
         const repo = await service.repo(project);
+        const git = service.git.withSignal(service.revoked(id, project));
         switch (action) {
           case "git.repo":
             return repo;
           case "git.status":
-            return service.git.status(repo);
+            return git.status(repo);
           case "git.log":
-            return service.git.log(repo, {
+            return git.log(repo, {
               limit: number(r.limit, "limit", 200),
               skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
             });
           case "git.refs":
-            return service.git.refs(repo);
+            return git.refs(repo);
           case "git.worktrees":
-            return service.git.worktrees(repo);
+            return git.worktrees(repo);
           case "git.stashes":
-            return service.git.stashes(repo);
+            return git.stashes(repo);
           case "git.numstat":
-            return service.git.numstat(repo, { staged: staged(r.staged) });
+            return git.numstat(repo, { staged: staged(r.staged) });
           case "git.diff":
-            return service.git.diff(repo, text(r.path, "path"), {
+            return git.diff(repo, text(r.path, "path"), {
               staged: staged(r.staged),
             });
         }
@@ -268,6 +270,8 @@ export async function handleWorkspaceApi(
     return reply(data);
   } else {
     const root = await service.root(project);
+    // 调用方走了、或者授权被撤销：正在读的就地停
+    const signal = AbortSignal.any([req.signal, service.revoked(id, project)]);
     switch (action) {
       case "workspace.list":
         return reply(
@@ -286,7 +290,7 @@ export async function handleWorkspaceApi(
       case "workspace.read": {
         const result = await access.read(root, text(r.path, "path"), {
           maxBytes: number(r.maxBytes, "maxBytes", 8 * 1024 ** 2),
-          signal: req.signal,
+          signal,
         });
         return reply(
           result.binary
@@ -300,7 +304,7 @@ export async function handleWorkspaceApi(
         );
       }
       case "workspace.content":
-        return content(root, text(r.path, "path"), req.signal);
+        return content(root, text(r.path, "path"), signal);
     }
   }
   throw new ApiError(ERRORS.notFound);

@@ -20,11 +20,20 @@ export interface RepoInfo {
   subdir: boolean;
   linked: boolean;
 }
+interface GitReaderOptions {
+  git?: string;
+  env?: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+}
 /** 只提供具体的只读操作，不向外部暴露任意 git 参数。 */
 export class GitReader {
-  private options: { git?: string; env?: NodeJS.ProcessEnv };
-  constructor(o: { git?: string; env?: NodeJS.ProcessEnv }) {
+  private options: GitReaderOptions;
+  constructor(o: GitReaderOptions) {
     this.options = o;
+  }
+  /** 同样的读取器，但这个信号一响，它起的 git 进程全部杀掉（撤销授权、调用方走了） */
+  withSignal(signal: AbortSignal): GitReader {
+    return new GitReader({ ...this.options, signal });
   }
   private async query(r: RepoInfo, args: string[], whole = false) {
     if (whole && r.subdir) throw new ApiError(ERRORS.gitNotRepo);
