@@ -1,0 +1,243 @@
+import { randomBytes } from "node:crypto";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { ok } from "../contract/api/envelope.ts";
+import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import type { PluginManifest } from "../contract/plugins/manifest.ts";
+import type { Cap } from "../modules/workspace/grants.ts";
+import * as access from "../workspace/access.ts";
+import { fileError, resolveInside } from "../workspace/paths.ts";
+import type { PluginApiDeps } from "./plugin-api.ts";
+import { streamResources } from "./plugin-streams.ts";
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.length > 4096 || value.includes("\0"))
+    throw new ApiError(ERRORS.invalid, { field });
+  return value;
+}
+function number(
+  value: unknown,
+  field: string,
+  max: number,
+  min = 1,
+): number | undefined {
+  if (value === undefined) return;
+  const n =
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < min || n > max)
+    throw new ApiError(ERRORS.invalid, { field });
+  return n;
+}
+function staged(value: unknown): boolean | undefined {
+  if (value === undefined) return;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  throw new ApiError(ERRORS.invalid, { field: "staged" });
+}
+const types: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
+};
+/** 内容通过已验证的句柄流出，不将整份文件放进内存。 */
+async function content(
+  root: string,
+  rel: string,
+  signal: AbortSignal,
+): Promise<Response> {
+  const target = await resolveInside(root, rel);
+  const file = await open(
+    target,
+    constants.O_RDONLY | constants.O_NONBLOCK,
+  ).catch((error) => {
+    throw fileError(error, rel);
+  });
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile())
+      throw new ApiError(ERRORS.workspaceNotFile, { path: rel });
+    if (stat.size > 32 * 1024 ** 2) throw new ApiError(ERRORS.tooLarge);
+    signal.throwIfAborted();
+    const stream = file.createReadStream({
+      signal,
+      end: Math.max(0, stat.size - 1),
+    });
+    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
+      headers: {
+        "content-type":
+          types[path.extname(rel).toLowerCase()] ?? "application/octet-stream",
+        "content-length": String(stat.size),
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+      },
+    });
+  } catch (error) {
+    await file.close();
+    throw error;
+  }
+}
+/** 所有工作区动作统一检查声明、来源和项目授权。 */
+export async function handleWorkspaceApi(
+  req: Request,
+  id: string,
+  action: string,
+  m: PluginManifest,
+  deps: PluginApiDeps,
+): Promise<Response> {
+  const service = deps.workspace;
+  if (!service) throw new ApiError(ERRORS.notFound);
+  const declared = m.permissions.workspace;
+  const cap: Cap = action.startsWith("git.") ? "git" : "files";
+  const special =
+    action === "workspace.projects" || action === "workspace.request";
+  if (
+    special
+      ? !declared || (!declared.files && !declared.git)
+      : declared?.[cap] !== "read"
+  )
+    throw new ApiError(ERRORS.pluginPermission, { name: "workspace" });
+  const post = [
+    "workspace.request",
+    "workspace.stat",
+    "workspace.watch",
+    "workspace.unwatch",
+  ].includes(action);
+  if (req.method !== (post ? "POST" : "GET"))
+    throw new ApiError(ERRORS.methodNotAllowed);
+  let r: Record<string, unknown> = Object.fromEntries(
+    new URL(req.url).searchParams,
+  );
+  if (post) {
+    if (req.headers.get("content-type") !== "application/json")
+      throw new ApiError(ERRORS.badJson);
+    const body = await req.text();
+    if (Buffer.byteLength(body) > 1024 ** 2)
+      throw new ApiError(ERRORS.tooLarge);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body);
+    } catch {
+      throw new ApiError(ERRORS.badJson);
+    }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw new ApiError(ERRORS.invalid, { field: "body" });
+    r = raw as Record<string, unknown>;
+  }
+  const reply = (data: unknown) =>
+    new Response(
+      JSON.stringify(ok(data, randomBytes(6).toString("base64url"))),
+      { headers: { "content-type": "application/json" } },
+    );
+  if (action === "workspace.projects") return reply(service.listProjects());
+  const project = text(r.project, "project");
+  service.project(project);
+  const source = deps.service.sourceOf(id);
+  if (!source) throw new ApiError(ERRORS.pluginNotFound, { id });
+  if (action === "workspace.request")
+    return reply({
+      granted: await service.requests.request(id, source, project, {
+        files: declared?.files === "read",
+        git: declared?.git === "read",
+      }),
+    });
+  if (!service.grants.allowed(id, source, project, cap))
+    throw new ApiError(ERRORS.workspaceNotGranted, { project, cap });
+  if (action === "workspace.watch" || action === "workspace.unwatch") {
+    const resources = streamResources(id, r.stream);
+    const key = `workspace:${project}`;
+    if (action === "workspace.unwatch") {
+      resources.remove(key);
+      return reply(null);
+    }
+    if (!resources.has(key)) {
+      const off = service.hub.subscribe(project, id, (notice) =>
+        resources.send("workspace.invalidated", { project, ...notice }),
+      );
+      const offRevoke = service.grants.onRevoke((plugin, target) => {
+        if (plugin === id && (target === undefined || target === project))
+          resources.remove(key);
+      });
+      resources.add(key, () => {
+        off();
+        offRevoke();
+      });
+    }
+    return reply(null);
+  }
+  if (action.startsWith("git.")) {
+    const repo = await service.repo(project);
+    switch (action) {
+      case "git.repo":
+        return reply(repo);
+      case "git.status":
+        return reply(await service.git.status(repo));
+      case "git.log":
+        return reply(
+          await service.git.log(repo, {
+            limit: number(r.limit, "limit", 200),
+            skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
+          }),
+        );
+      case "git.refs":
+        return reply(await service.git.refs(repo));
+      case "git.worktrees":
+        return reply(await service.git.worktrees(repo));
+      case "git.stashes":
+        return reply(await service.git.stashes(repo));
+      case "git.numstat":
+        return reply(
+          await service.git.numstat(repo, { staged: staged(r.staged) }),
+        );
+      case "git.diff":
+        return reply(
+          await service.git.diff(repo, text(r.path, "path"), {
+            staged: staged(r.staged),
+          }),
+        );
+    }
+  } else {
+    const root = await service.root(project);
+    switch (action) {
+      case "workspace.list":
+        return reply(
+          await access.list(root, text(r.dir ?? "", "dir"), {
+            limit: number(r.limit, "limit", 20000),
+          }),
+        );
+      case "workspace.stat": {
+        if (
+          !Array.isArray(r.paths) ||
+          !r.paths.every((p) => typeof p === "string")
+        )
+          throw new ApiError(ERRORS.invalid, { field: "paths" });
+        return reply(await access.stat(root, r.paths));
+      }
+      case "workspace.read": {
+        const result = await access.read(root, text(r.path, "path"), {
+          maxBytes: number(r.maxBytes, "maxBytes", 8 * 1024 ** 2),
+          signal: req.signal,
+        });
+        return reply(
+          result.binary
+            ? { binary: true, size: result.size }
+            : {
+                binary: false,
+                size: result.size,
+                text: result.bytes.toString("utf8"),
+                truncated: result.truncated,
+              },
+        );
+      }
+      case "workspace.content":
+        return content(root, text(r.path, "path"), req.signal);
+    }
+  }
+  throw new ApiError(ERRORS.notFound);
+}

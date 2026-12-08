@@ -54,6 +54,7 @@ export interface StagedPlugin {
     addedPet?: boolean;
     addedSystemMonitor?: boolean;
     addedTools: boolean;
+    addedWorkspace?: ("files" | "git")[];
     mcpChanged: string[];
   };
 }
@@ -174,6 +175,11 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
       addedHosts: hosts,
       addedMedia: u.addedMedia,
       addedTools: u.addedTools === true,
+      addedWorkspace: Array.isArray(u.addedWorkspace)
+        ? u.addedWorkspace.filter(
+            (cap): cap is "files" | "git" => cap === "files" || cap === "git",
+          )
+        : [],
       mcpChanged:
         Array.isArray(u.mcpChanged) &&
         u.mcpChanged.every((id) => typeof id === "string")

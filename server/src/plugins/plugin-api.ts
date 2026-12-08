@@ -12,6 +12,8 @@ import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
+import type { WorkspaceService } from "../modules/workspace/service.ts";
+import { handleWorkspaceApi } from "./plugin-workspace.ts";
 import {
   BlockedAddressError,
   safeRequest,
@@ -43,6 +45,7 @@ const BODY_MAX_BYTES = 1024 * 1024;
 
 export interface PluginApiDeps {
   service: PluginService;
+  workspace?: WorkspaceService;
   state: PluginState;
   /** 正在播放；插件要在清单里声明 media 才拿得到（adr-010 §3） */
   media?: MediaService;
@@ -229,6 +232,12 @@ export async function handlePluginApi(
     const active = deps.service.active(id);
     if (!active) throw new ApiError(ERRORS.pluginNotFound, { id });
     const m = active.manifest;
+    if (action.startsWith("workspace.") || action.startsWith("git.")) {
+      // 改东西的和别的 POST 一样限频（请求授权、订监听也算）
+      if (req.method === "POST" && !takeToken(id))
+        throw new ApiError(ERRORS.pluginRateLimited);
+      return await handleWorkspaceApi(req, id, action, m, deps);
+    }
     if (req.method === "GET") {
       switch (action) {
         case "getContext":
@@ -246,7 +255,10 @@ export async function handlePluginApi(
                     pet: m.permissions.pet,
                     systemMonitor: m.permissions.systemMonitor,
                     tools: m.permissions.tools,
-                    workspace: false,
+                    workspace: {
+                      files: m.permissions.workspace?.files === "read",
+                      git: m.permissions.workspace?.git === "read",
+                    },
                   },
                 },
                 settings: deps.state.settings(id, m.settings.fields),

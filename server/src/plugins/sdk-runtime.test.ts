@@ -12,7 +12,11 @@ class FakeEventSource {
     FakeEventSource.instances.push(this);
   }
   addEventListener(type: string, fn: (e: { data: string }) => void) {
-    this.handlers.set(type, fn);
+    const previous = this.handlers.get(type);
+    this.handlers.set(type, (e) => {
+      previous?.(e);
+      fn(e);
+    });
   }
   emit(type: string) {
     this.handlers.get(type)?.({ data: "{}" });

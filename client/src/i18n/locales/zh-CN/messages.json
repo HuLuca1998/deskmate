@@ -105,5 +105,6 @@
       "paused": "已暂停，再点一次接着下",
       "leftover": "上次没下完，再点一次接着下"
     }
-  }
+  },
+  "err.workspace.notGranted": "插件未获准读取项目 {project} 的 {cap}。"
 }

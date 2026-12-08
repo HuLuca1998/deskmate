@@ -51,6 +51,8 @@ import { mountUi } from "../modules/ui/router.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { mountUpdate } from "../modules/update/router.ts";
 import type { Updater } from "../modules/update/updater.ts";
+import { mountWorkspace } from "../modules/workspace/router.ts";
+import type { WorkspaceService } from "../modules/workspace/service.ts";
 import { Router } from "./router.ts";
 
 /**
@@ -58,6 +60,7 @@ import { Router } from "./router.ts";
  * 没登记就不生效——不做目录扫描，漏登记由 http 测试里「路由表每一条都挂上了」那条拦。
  */
 export interface Services {
+  workspace?: WorkspaceService;
   app: AppService;
   settings: SettingsService;
   dock: DockService;
@@ -96,6 +99,7 @@ export interface Services {
 
 export function mountAll(services: Services): Router {
   const router = new Router();
+  mountWorkspace(router, services.workspace);
   mountApp(router, services.app);
   mountStorage(router, services.storage);
   mountSystemMonitor(router, services.systemMonitor);

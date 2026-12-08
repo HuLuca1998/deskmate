@@ -5,6 +5,7 @@ import { sseStream } from "../http/sse-queue.ts";
 import type { PluginApiDeps } from "./plugin-api.ts";
 
 interface Flow {
+  resources: Map<string, () => void>;
   modern: boolean;
   role: string;
   visible: boolean;
@@ -114,6 +115,7 @@ export function eventStream(
     streams.set(id, set);
   }
   const f: Flow = {
+    resources: new Map(),
     modern,
     role,
     visible: true,
@@ -177,6 +179,8 @@ export function eventStream(
     unsubscribe();
     for (const cancel of cancels.values()) cancel();
     cancels.clear();
+    for (const cancel of f.resources.values()) cancel();
+    f.resources.clear();
     set.delete(key);
     // 停用时整张表已被 closePluginStreams 拿掉、可能又建了新的：只删自己那张
     if (!set.size && streams.get(id) === set) streams.delete(id);
@@ -193,4 +197,20 @@ export function eventStream(
   req.signal.addEventListener("abort", f.close, { once: true });
   if (req.signal.aborted) f.close();
   return sse.response();
+}
+/** 在新流上挂具名资源，流关闭时统一释放；不认识资源所属业务。 */
+export function streamResources(id: string, stream: unknown) {
+  const f = flowOf(id, stream);
+  return {
+    has: (key: string) => f.resources.has(key),
+    add: (key: string, cancel: () => void) => {
+      f.resources.get(key)?.();
+      f.resources.set(key, cancel);
+    },
+    remove: (key: string) => {
+      f.resources.get(key)?.();
+      f.resources.delete(key);
+    },
+    send: (type: string, data: unknown) => f.send(type, data),
+  };
 }

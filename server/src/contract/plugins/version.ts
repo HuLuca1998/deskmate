@@ -8,7 +8,8 @@
 /** 1.4.0（2026-12-02）：宿主只读系统资源采集 ctx.system 与 permissions.systemMonitor（adr-015） */
 /** 1.5.0（2026-12-03）：ctx.tools 给 agent 提供工具、permissions.tools 与 contributes.mcp（adr-016） */
 /** 1.6.0（2026-12-08）：按主题订阅、可见性与在场、后台和页面互通、写设置、onDispose、能力表、出错自动重启（adr-021） */
-export const PLUGIN_API_VERSION = "1.6.0";
+// 1.7.0（2026-12-08）：工作区只读——ctx.workspace、ctx.git、permissions.workspace、contributes.opens / launcher（adr-020 §4）
+export const PLUGIN_API_VERSION = "1.7.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

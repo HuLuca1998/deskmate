@@ -44,15 +44,13 @@ import { UiService } from "./modules/ui/service.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
 import { Updater } from "./modules/update/updater.ts";
+import { wireWorkspace } from "./modules/workspace/wire.ts";
 import {
-  clearPluginStorage,
   guardPluginPermissions,
-  handlePluginProtocol,
   pluginHosts,
   registerPluginScheme,
 } from "./plugins/electron.ts";
 import { systemGit } from "./plugins/git.ts";
-import { closePluginStreams } from "./plugins/plugin-api.ts";
 import { runShots } from "./selfcheck/shots.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { JsonFile } from "./store/json-file.ts";
@@ -129,6 +127,7 @@ let hosts: ReturnType<typeof pluginHosts> | undefined;
 let runtimeFile: string | undefined;
 let stopServer: (() => void) | undefined;
 let stopSystemShell: (() => void) | undefined;
+let workspace: ReturnType<typeof wireWorkspace> | undefined;
 let quitting = false;
 // 专属数据目录（docs/adr-014、product.md 第 87 条）：正式版 ~/.deskmate/，开发态自动 ~/.deskmate-dev/，自查不落盘
 const home = mode.homeDir ? createDeskmateHome(mode.homeDir) : undefined;
@@ -160,6 +159,7 @@ async function shutdown(): Promise<void> {
   pluginState?.flush();
   pet?.stop();
   systemMonitor?.stop();
+  workspace?.dispose();
   chat?.shutdown();
   environment?.stop();
   mcp?.service.stopAll();
@@ -346,6 +346,13 @@ async function start(): Promise<void> {
   hosts = pluginHosts((line) => console.error(line));
   cards = desktopCardWindows();
   const desktop = new DesktopCards(events, cards);
+  workspace = wireWorkspace({
+    configDir: home?.configDir,
+    events,
+    projects: () => chat?.projects,
+    desktop,
+    pet: () => pet,
+  });
   plugins = new PluginService({
     root:
       home?.pluginsInstalledDir ??
@@ -355,17 +362,7 @@ async function start(): Promise<void> {
     hosts,
     events,
     state: pluginState,
-    lifecycle: {
-      stopped: (id) => {
-        closePluginStreams(id);
-        desktop.closePlugin(id);
-        pet?.clearPlugin(id);
-      },
-      removed: (id) => {
-        pet?.forgetPlugin(id);
-        void clearPluginStorage(id);
-      },
-    },
+    lifecycle: workspace.lifecycle,
     log: (line) => console.error(line),
   });
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次，改了开关马上知道
@@ -411,17 +408,18 @@ async function start(): Promise<void> {
     fakeChat: Boolean(shotsDir) && !process.env.DESKMATE_CHAT_REAL,
   });
   ({ environment, mcp, chat } = stack);
-  handlePluginProtocol(
-    plugins,
-    pluginState,
+  workspace.mount({
+    service: plugins,
+    state: pluginState,
     media,
     desktop,
     pet,
     systemMonitor,
-    mcp.service.hub,
-  );
+    tools: mcp.service.hub,
+  });
   guardPluginPermissions();
   const router = mountAll({
+    workspace: workspace.service,
     app: new AppService(() => ({
       owner: os.userInfo().username,
       version: app.getVersion(),

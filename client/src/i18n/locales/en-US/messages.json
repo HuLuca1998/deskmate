@@ -105,5 +105,6 @@
       "paused": "Paused; click again to resume",
       "leftover": "A previous download is unfinished; click to resume"
     }
-  }
+  },
+  "err.workspace.notGranted": "The plugin has no {cap} grant for project {project}."
 }

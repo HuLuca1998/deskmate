@@ -54,6 +54,10 @@ export interface NowPlaying {
 }
 
 export interface PluginContext {
+  /** 项目文件只读能力。 */
+  workspace: WorkspaceApi;
+  /** Git 只读能力。 */
+  git: WorkspaceGitApi;
   id: string;
   apiVersion: string;
   /** 宿主能力与已授予权限（插件接口 1.6）。 */
@@ -65,7 +69,7 @@ export interface PluginContext {
       pet: boolean;
       systemMonitor: boolean;
       tools: boolean;
-      workspace: boolean;
+      workspace: { files: boolean; git: boolean };
     };
   };
   /** 页面可见性与尺寸；后台永远不可见。 */
@@ -208,4 +212,188 @@ export interface Frame {
 export interface Presence {
   open: number;
   visible: number;
+}
+
+/** 工作区一层目录的条目。 */
+export interface WorkspaceEntry {
+  name: string;
+  kind: "file" | "dir" | "symlink" | "other";
+  size?: number;
+  mtimeMs?: number;
+}
+/** 单层目录，条目受 limit 限制。 */
+export interface WorkspaceListing {
+  entries: WorkspaceEntry[];
+  truncated: boolean;
+}
+/** 路径不存在与普通元数据分开表示。 */
+export type WorkspaceStat = { path: string } & (
+  | { missing: true }
+  | { kind: WorkspaceEntry["kind"]; size: number; mtimeMs: number }
+);
+/** 二进制只返回大小，不把内容塞进 JSON。 */
+export type WorkspaceText =
+  | { binary: true; size: number }
+  | { binary: false; size: number; text: string; truncated: boolean };
+/** 失效通知表示需要重取的范围，不是变更日志。 */
+export interface WorkspaceInvalidation {
+  project: string;
+  epoch: number;
+  seq: number;
+  invalidatedDirs: string[];
+  invalidatedFiles: string[];
+  dirsOnly: boolean;
+  git: { worktree: boolean; shared: boolean };
+  resyncRequired: boolean;
+}
+/** Git 根目录与元数据位置。 */
+export interface WorkspaceRepo {
+  root: string;
+  toplevel: string;
+  gitDir: string;
+  commonDir: string;
+  subdir: boolean;
+  linked: boolean;
+}
+/** porcelain v2 文件状态。 */
+export interface WorkspaceStatusFile {
+  path: string;
+  origPath?: string;
+  x: string;
+  y: string;
+  kind: "changed" | "renamed" | "unmerged" | "untracked" | "ignored";
+}
+/** 当前分支和目录内文件状态。 */
+export interface WorkspaceStatus {
+  branch: {
+    oid?: string;
+    head?: string;
+    upstream?: string;
+    ahead?: number;
+    behind?: number;
+  };
+  files: WorkspaceStatusFile[];
+}
+/** 一条提交记录，时间为 Unix 秒。 */
+export interface WorkspaceCommit {
+  oid: string;
+  parents: string[];
+  author: string;
+  email: string;
+  time: number;
+  subject: string;
+}
+/** 本地或远程分支及其跟踪状态。 */
+export interface WorkspaceRef {
+  name: string;
+  remote: boolean;
+  oid: string;
+  upstream?: string;
+  ahead?: number;
+  behind?: number;
+  gone?: boolean;
+  current: boolean;
+}
+/** Git 工作树。 */
+export interface WorkspaceWorktree {
+  path: string;
+  head?: string;
+  branch?: string;
+  detached: boolean;
+  bare: boolean;
+  locked: boolean;
+  prunable: boolean;
+}
+/** stash 记录。 */
+export interface WorkspaceStash {
+  ref: string;
+  oid: string;
+  time: number;
+  subject: string;
+}
+/** 文件增删行数，二进制计数为 null。 */
+export interface WorkspaceNumstat {
+  path: string;
+  origPath?: string;
+  added: number | null;
+  deleted: number | null;
+}
+/** 插件的文件只读接口，每个项目另行授权。 */
+export interface WorkspaceApi {
+  /** 列出项目的 id 和名称，不暴露路径。 */
+  projects(): Promise<{ id: string; name: string }[]>;
+  /** 请求清单中声明的全部只读能力，等待主人答复。 */
+  request(project: string): Promise<boolean>;
+  /** 列出项目相对目录的一层。 */
+  list(
+    project: string,
+    dir: string,
+    opts?: { limit?: number },
+  ): Promise<WorkspaceListing>;
+  /** 批量读取项目相对路径的元数据。 */
+  stat(project: string, paths: string[]): Promise<WorkspaceStat[]>;
+  /** 限量读取文本，二进制不返回内容。 */
+  read(
+    project: string,
+    path: string,
+    opts?: { maxBytes?: number },
+  ): Promise<WorkspaceText>;
+  /** 同源内容地址，供图片和 PDF 使用。 */
+  contentUrl(project: string, path: string): string;
+  /** 订阅失效通知，重连后要求整片重取。 */
+  watch(project: string, fn: (n: WorkspaceInvalidation) => void): () => void;
+}
+/** 仅暴露具体 Git 只读操作，不接受任意参数。 */
+export interface WorkspaceGitApi {
+  /** 读取仓库与工作树位置。 */
+  repo(project: string): Promise<WorkspaceRepo>;
+  /** 读取目录内工作区状态。 */
+  status(project: string): Promise<WorkspaceStatus>;
+  /** 分页读取提交历史。 */
+  log(
+    project: string,
+    opts?: { limit?: number; skip?: number },
+  ): Promise<WorkspaceCommit[]>;
+  /** 读取本地和远程分支。 */
+  refs(project: string): Promise<WorkspaceRef[]>;
+  /** 读取工作树列表。 */
+  worktrees(project: string): Promise<WorkspaceWorktree[]>;
+  /** 读取 stash 列表。 */
+  stashes(project: string): Promise<WorkspaceStash[]>;
+  /** 读取工作区或暂存区增删行数。 */
+  numstat(
+    project: string,
+    opts?: { staged?: boolean },
+  ): Promise<WorkspaceNumstat[]>;
+  /** 读取一个项目相对路径的补丁。 */
+  diff(
+    project: string,
+    path: string,
+    opts?: { staged?: boolean },
+  ): Promise<{ patch: string; truncated: boolean }>;
+}
+/** SDK 内部的宿主回复信封。 */
+export interface SdkEnvelope {
+  code: number;
+  msg: string;
+  params?: Record<string, unknown>;
+  data?: unknown;
+}
+/** SDK 初始化信息。 */
+export interface SdkContextInfo {
+  id: string;
+  apiVersion: string;
+  settings: Values;
+  api: PluginContext["api"];
+}
+/** 正在播放推送的内容。 */
+export interface SdkMediaState {
+  nowPlaying: NowPlaying | null;
+  available: boolean;
+}
+/** 工具调用推送的内容。 */
+export interface SdkToolCall {
+  callId: string;
+  name: string;
+  args: unknown;
 }

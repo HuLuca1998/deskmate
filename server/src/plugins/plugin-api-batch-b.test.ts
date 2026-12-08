@@ -61,7 +61,7 @@ test("B4 getContext 能力表、写设置校验并回整份值，reportError 保
   };
   assert.deepEqual((await call("getContext")).data.api, {
     version: PLUGIN_API_VERSION,
-    granted: { ...m.permissions, workspace: false },
+    granted: { ...m.permissions, workspace: { files: false, git: false } },
   });
   assert.deepEqual((await call("setSettings", { values: { n: 3 } })).data, {
     n: 3,

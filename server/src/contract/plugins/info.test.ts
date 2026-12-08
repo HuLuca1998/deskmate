@@ -180,3 +180,22 @@ test("插件重启时间：只接收有限非负数字", () => {
       undefined,
     );
 });
+
+test("工作区升级能力逐项读取，只保留 files 和 git", () => {
+  const raw = {
+    token: "abcdefgh",
+    manifest,
+    source: "https://example.com/repo",
+    commit: "a".repeat(40),
+    upgrade: {
+      from: "b".repeat(40),
+      addedHosts: [],
+      addedMedia: false,
+      addedWorkspace: ["files", "write", "git", null],
+    },
+  };
+  assert.deepEqual(readStagedPlugin(raw)?.upgrade?.addedWorkspace, [
+    "files",
+    "git",
+  ]);
+});

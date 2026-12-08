@@ -328,3 +328,47 @@ test("tools 权限必须有后台 main", () => {
   });
   assert.equal(readManifest({ ...base, main: "main.js" }).ok, true);
 });
+
+test("1.7 工作区清单：只认 read、空对象没声明、opens 和 launcher 限制", () => {
+  const parse = (workspace: unknown, contributes: unknown = {}) =>
+    readManifest({ ...good, permissions: { workspace }, contributes });
+  for (const cap of ["files", "git"])
+    for (const bad of ["write", true, null, 1]) {
+      const r = parse({ [cap]: bad });
+      assert.ok(!r.ok);
+      assert.ok(r.errors.includes("permissions.workspace"));
+    }
+  const empty = parse({});
+  assert.ok(empty.ok);
+  assert.equal(empty.manifest.permissions.workspace, undefined);
+  const opens = [{ kind: "file", exts: [".ts", ".tsx"] }, { kind: "gitDiff" }];
+  const launcher = [
+    { id: "workbench", title: "工作台", icon: "folder", page: "index.html" },
+  ];
+  const valid = parse({ files: "read", git: "read" }, { opens, launcher });
+  assert.ok(valid.ok);
+  assert.deepEqual(valid.manifest.permissions.workspace, {
+    files: "read",
+    git: "read",
+  });
+  assert.deepEqual(valid.manifest.opens, opens);
+  assert.deepEqual(valid.manifest.launcher, launcher);
+  for (const opens of [
+    [{ kind: "wrong" }],
+    [{ kind: "file", exts: ["TS"] }],
+    [{ kind: "file", exts: [".TS"] }],
+    [{ kind: "file", exts: Array(51).fill(".ts") }],
+  ]) {
+    const r = parse({}, { opens });
+    assert.ok(!r.ok);
+    assert.ok(r.errors.includes("contributes.opens"));
+  }
+  for (const invalidLauncher of [
+    Array.from({ length: 5 }, (_, n) => ({
+      ...valid.manifest.launcher?.[0],
+      id: `item${n}`,
+    })),
+    [{ ...launcher[0], page: "../bad.html" }],
+  ])
+    assert.equal(parse({}, { launcher: invalidLauncher }).ok, false);
+});

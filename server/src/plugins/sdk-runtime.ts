@@ -5,28 +5,9 @@
  * 插件的宿主页面和自带页面都用它：`const ctx = await connect()`。
  */
 
-import type {
-  Frame,
-  HttpReply,
-  NowPlaying,
-  PageGlobals,
-  PluginContext,
-  PluginToolSpec,
-  Presence,
-  Theme,
-  Values,
-} from "./sdk-types.ts";
+import type * as SDK from "./sdk-types.ts";
 
-export type {
-  Frame,
-  HttpReply,
-  NowPlaying,
-  PluginContext,
-  PluginToolSpec,
-  Presence,
-  Theme,
-  Values,
-} from "./sdk-types.ts";
+export type * from "./sdk-types.ts";
 
 /** 工具的返回值变成 MCP 的结果 */
 function toolResult(out: unknown): Record<string, unknown> {
@@ -53,7 +34,7 @@ export class PluginApiError extends Error {
   }
 }
 
-async function call(action: string, body?: unknown): Promise<unknown> {
+async function call<T = unknown>(action: string, body?: unknown): Promise<T> {
   const res = await fetch(
     `/__api/v1/${action}`,
     body === undefined
@@ -64,18 +45,17 @@ async function call(action: string, body?: unknown): Promise<unknown> {
           body: JSON.stringify(body),
         },
   );
-  const env = (await res.json()) as {
-    code: number;
-    msg: string;
-    params?: Record<string, unknown>;
-    data?: unknown;
-  };
+  const env = (await res.json()) as SDK.SdkEnvelope;
   if (env.code !== 0)
     throw new PluginApiError(env.code, env.msg, env.params ?? {});
-  return env.data;
+  return env.data as T;
 }
 
-function readTheme(raw: unknown): Theme | undefined {
+const command = async (action: string, body: unknown): Promise<void> => {
+  await call(action, body);
+};
+
+function readTheme(raw: unknown): SDK.Theme | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const r = raw as Record<string, unknown>;
   if (
@@ -89,15 +69,14 @@ function readTheme(raw: unknown): Theme | undefined {
     r.vars === null
   )
     return undefined;
-  const vars: Record<string, string> = {};
-  for (const [k, v] of Object.entries(r.vars)) {
-    if (
-      /^--[a-z0-9-]{1,40}$/.test(k) &&
-      typeof v === "string" &&
-      v.length < 200
-    )
-      vars[k] = v;
-  }
+  const vars = Object.fromEntries(
+    Object.entries(r.vars).filter(
+      ([k, v]) =>
+        /^--[a-z0-9-]{1,40}$/.test(k) &&
+        typeof v === "string" &&
+        v.length < 200,
+    ),
+  ) as Record<string, string>;
   return { scheme: r.scheme, locale: r.locale, vars };
 }
 
@@ -105,16 +84,16 @@ function readTheme(raw: unknown): Theme | undefined {
  * 主题：模块一加载就开始听，不等 connect() 连上宿主——客户端在 iframe 加载完就发主题，
  * 等连上再听会落空（界面一侧实测，2026-12-01）。听上以后告诉父页面一声，客户端收到 ready 再发一次。
  */
-const page = globalThis as unknown as PageGlobals;
-let theme: Theme | undefined;
+const page = globalThis as unknown as SDK.PageGlobals;
+let theme: SDK.Theme | undefined;
 let visible = true;
-let frame: Frame | undefined;
+let frame: SDK.Frame | undefined;
 const visibilityFns = new Set<(visible: boolean) => void>();
-const frameFns = new Set<(frame: Frame) => void>();
+const frameFns = new Set<(frame: SDK.Frame) => void>();
 function nonnegative(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n) && n >= 0;
 }
-function readFrame(r: Record<string, unknown>): Frame | undefined {
+function readFrame(r: Record<string, unknown>): SDK.Frame | undefined {
   if (!nonnegative(r.width) || !nonnegative(r.height)) return;
   const cells = r.cells as Record<string, unknown> | undefined;
   if (
@@ -134,7 +113,7 @@ function readFrame(r: Record<string, unknown>): Frame | undefined {
     ...(r.mode ? { mode: r.mode } : {}),
   };
 }
-const themeFns = new Set<(t: Theme) => void>();
+const themeFns = new Set<(t: SDK.Theme) => void>();
 // 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
 page.addEventListener?.("message", (e) => {
   if (e.source !== page.parent) return;
@@ -172,22 +151,112 @@ if (page.parent && page.parent !== globalThis) {
   ).postMessage({ type: "deskmate:ready" }, "*");
 }
 
+/** 工作区 SDK 独立工厂；监听按项目合并，在每个 hello 后恢复。 */
+function createWorkspace(es: InstanceType<SDK.PageGlobals["EventSource"]>) {
+  let stream: string | undefined;
+  const watches = new Map<
+    string,
+    Set<(n: SDK.WorkspaceInvalidation) => void>
+  >();
+  const query = (action: string, project: string, opts: object = {}) =>
+    `${action}?${new URLSearchParams(
+      Object.entries({ project, ...opts })
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)]),
+    )}`;
+  const reset = (project: string) => {
+    for (const fn of watches.get(project) ?? [])
+      fn({
+        project,
+        epoch: 0,
+        seq: 0,
+        invalidatedDirs: [],
+        invalidatedFiles: [],
+        dirsOnly: false,
+        git: { worktree: false, shared: false },
+        resyncRequired: true,
+      });
+  };
+  const subscribe = (project: string) => {
+    if (!stream) return;
+    const current = stream;
+    void call("workspace.watch", { stream, project })
+      .then(() => {
+        if (current === stream) reset(project);
+      })
+      .catch(() => {});
+  };
+  es.addEventListener("hello", (e) => {
+    const next = JSON.parse(e.data) as { stream?: unknown };
+    if (typeof next.stream !== "string") return;
+    stream = next.stream;
+    for (const project of watches.keys()) subscribe(project);
+  });
+  es.addEventListener("workspace.invalidated", (e) => {
+    const n = JSON.parse(e.data) as SDK.WorkspaceInvalidation;
+    for (const fn of watches.get(n.project) ?? []) fn(n);
+  });
+  es.addEventListener("resync", () => {
+    for (const project of watches.keys()) reset(project);
+  });
+  const workspace: SDK.PluginContext["workspace"] = {
+    projects: () => call("workspace.projects"),
+    request: async (project) =>
+      (await call<{ granted: boolean }>("workspace.request", { project }))
+        .granted,
+    list: (project, dir, opts) =>
+      call(query("workspace.list", project, { dir, ...opts })),
+    stat: (project, paths) => call("workspace.stat", { project, paths }),
+    read: (project, path, opts) =>
+      call(query("workspace.read", project, { path, ...opts })),
+    contentUrl: (project, path) =>
+      `/__api/v1/${query("workspace.content", project, { path })}`,
+    watch(project, fn) {
+      let fns = watches.get(project);
+      if (!fns) {
+        fns = new Set();
+        watches.set(project, fns);
+        subscribe(project);
+      }
+      const set = fns;
+      const listener = (n: SDK.WorkspaceInvalidation) => fn(n);
+      set.add(listener);
+      return () => {
+        if (!set.delete(listener) || set.size) return;
+        watches.delete(project);
+        if (stream)
+          void call("workspace.unwatch", { stream, project }).catch(() => {});
+      };
+    },
+  };
+  const git = Object.fromEntries(
+    "repo status log refs worktrees stashes numstat diff"
+      .split(" ")
+      .map((method) => [
+        method,
+        (project: string, arg?: string | object, opts?: object) =>
+          call(
+            query(
+              `git.${method}`,
+              project,
+              typeof arg === "string" ? { path: arg, ...opts } : arg,
+            ),
+          ),
+      ]),
+  ) as unknown as SDK.PluginContext["git"];
+  return { workspace, git };
+}
+
 export async function connect(opts?: {
   role?: "main" | "page";
-}): Promise<PluginContext> {
-  const g = globalThis as unknown as PageGlobals;
-  const info = (await call("getContext")) as {
-    id: string;
-    apiVersion: string;
-    settings: Values;
-    api: PluginContext["api"];
-  };
+}): Promise<SDK.PluginContext> {
+  const info = await call<SDK.SdkContextInfo>("getContext");
   let values = info.settings;
-  const settingsFns = new Set<(v: Values) => void>();
+  const settingsFns = new Set<(v: SDK.Values) => void>();
   const role = opts?.role === "main" ? "main" : "page";
-  const es = new g.EventSource(`/__api/v1/events?role=${role}&topics=`);
+  const es = new page.EventSource(`/__api/v1/events?role=${role}&topics=`);
   es.addEventListener("settings.changed", (e) => {
-    values = (JSON.parse(e.data) as { values: Values }).values;
+    values = (JSON.parse(e.data) as { values: SDK.Values }).values;
     for (const fn of settingsFns) fn(values);
   });
 
@@ -197,13 +266,10 @@ export async function connect(opts?: {
   });
 
   const mediaFns = new Set<
-    (np: NowPlaying | null, available: boolean) => void
+    (np: SDK.NowPlaying | null, available: boolean) => void
   >();
   es.addEventListener("media.changed", (e) => {
-    const s = JSON.parse(e.data) as {
-      available: boolean;
-      nowPlaying: NowPlaying | null;
-    };
+    const s = JSON.parse(e.data) as SDK.SdkMediaState;
     for (const fn of mediaFns) fn(s.nowPlaying, s.available);
   });
 
@@ -216,17 +282,15 @@ export async function connect(opts?: {
 
   es.addEventListener("resync", () => {
     void (async () => {
-      values = ((await call("getContext")) as { settings: Values }).settings;
+      values = ((await call("getContext")) as { settings: SDK.Values })
+        .settings;
       for (const fn of settingsFns) fn(values);
       if (mediaFns.size) {
-        const s = (await call("getMedia")) as {
-          nowPlaying: NowPlaying | null;
-          available: boolean;
-        };
+        const s = await call<SDK.SdkMediaState>("getMedia");
         for (const fn of mediaFns) fn(s.nowPlaying, s.available);
       }
       if (presenceFns.size)
-        receivePresence((await call("getPresence")) as Presence);
+        receivePresence((await call("getPresence")) as SDK.Presence);
       if (systemFns.size) {
         const s = (await call("getSystem")) as Record<string, unknown>;
         for (const fn of systemFns) fn(s);
@@ -237,12 +301,12 @@ export async function connect(opts?: {
   });
 
   let stream: string | undefined;
-  const presenceFns = new Set<(p: Presence) => void>();
+  const presenceFns = new Set<(p: SDK.Presence) => void>();
   const messageFns = new Map<string, Set<(data: unknown) => void>>();
   const dataFns = new Set<(key: string | null) => void>();
   const cacheFns = new Set<(key: string | null) => void>();
   const disposeFns = new Set<() => void | Promise<void>>();
-  let knownPresence: Presence | undefined;
+  let knownPresence: SDK.Presence | undefined;
   const topics = () => [
     ...(mediaFns.size ? ["media"] : []),
     ...(systemFns.size ? ["system"] : []),
@@ -291,12 +355,12 @@ export async function connect(opts?: {
       void call("subscribe", { stream, topics: topics() }).catch(ignore);
     reportPresence();
   });
-  const receivePresence = (p: Presence) => {
+  const receivePresence = (p: SDK.Presence) => {
     knownPresence = p;
     for (const fn of presenceFns) fn(p);
   };
   es.addEventListener("presence.changed", (e) =>
-    receivePresence(JSON.parse(e.data) as Presence),
+    receivePresence(JSON.parse(e.data) as SDK.Presence),
   );
   es.addEventListener("message", (e) => {
     const r = JSON.parse(e.data) as { topic: string; data: unknown };
@@ -335,13 +399,9 @@ export async function connect(opts?: {
     });
 
   // 网关转来的工具调用：只有登记过这个工具的页面回答（一般是后台）
-  const toolRuns = new Map<string, PluginToolSpec["run"]>();
+  const toolRuns = new Map<string, SDK.PluginToolSpec["run"]>();
   es.addEventListener("tool.call", (e) => {
-    const ev = JSON.parse(e.data) as {
-      callId: string;
-      name: string;
-      args: unknown;
-    };
+    const ev = JSON.parse(e.data) as SDK.SdkToolCall;
     const run = toolRuns.get(ev.name);
     if (!run) return;
     const args =
@@ -362,28 +422,40 @@ export async function connect(opts?: {
       .catch(() => {});
   });
 
+  function store(
+    kind: "Data" | "Cache",
+    fns: Set<(key: string | null) => void>,
+  ): SDK.PluginContext["data"] {
+    return {
+      onChange: (fn) => listen(fns, fn),
+      get: () => call(`get${kind}`),
+      save: async (value) => {
+        await call(`save${kind}`, { [kind.toLowerCase()]: value });
+      },
+      read: (key) => call(`get${kind}?key=${encodeURIComponent(key)}`),
+      write: async (key, value) => {
+        await call(`patch${kind}`, { key, value });
+      },
+    };
+  }
   return {
+    ...createWorkspace(es),
     id: info.id,
     apiVersion: info.apiVersion,
     api: info.api,
     ui: {
       visible: () => role === "page" && visible,
       frame: () => (role === "page" ? frame : undefined),
-      onVisibility(fn) {
-        return role === "page" ? listen(visibilityFns, fn) : () => {};
-      },
-      onFrame(fn) {
-        return role === "page" ? listen(frameFns, fn) : () => {};
-      },
+      onVisibility: (fn) =>
+        role === "page" ? listen(visibilityFns, fn) : () => {},
+      onFrame: (fn) => (role === "page" ? listen(frameFns, fn) : () => {}),
     },
     onPresence(fn) {
       const off = listen(presenceFns, fn);
       if (knownPresence) fn(knownPresence);
       return off;
     },
-    broadcast: async (topic, data) => {
-      await call("broadcast", { stream, topic, data });
-    },
+    broadcast: (topic, data) => command("broadcast", { stream, topic, data }),
     onMessage(topic, fn) {
       let fns = messageFns.get(topic);
       if (!fns) {
@@ -399,103 +471,51 @@ export async function connect(opts?: {
         updateTopics();
       };
     },
-    onDispose(fn) {
-      disposeFns.add(fn);
-      return () => {
-        disposeFns.delete(fn);
-      };
-    },
+    onDispose: (fn) => listen(disposeFns, fn),
     settings: {
       get: () => values,
       set: async (key, value) => {
         values = (await call("setSettings", {
           values: { [key]: value },
-        })) as Values;
+        })) as SDK.Values;
         return values;
       },
-      onChange(fn) {
-        settingsFns.add(fn);
-        return () => settingsFns.delete(fn);
-      },
+      onChange: (fn) => listen(settingsFns, fn),
     },
-    data: {
-      onChange: (fn) => listen(dataFns, fn),
-      get: async () => (await call("getData")) as Record<string, unknown>,
-      save: async (value) => {
-        await call("saveData", { data: value });
-      },
-      read: async (key) => call(`getData?key=${encodeURIComponent(key)}`),
-      write: async (key, value) => {
-        await call("patchData", { key, value });
-      },
-    },
+    data: store("Data", dataFns),
     cache: {
-      onChange: (fn) => listen(cacheFns, fn),
-      get: async () => (await call("getCache")) as Record<string, unknown>,
-      save: async (value) => {
-        await call("saveCache", { cache: value });
-      },
-      read: async (key) => call(`getCache?key=${encodeURIComponent(key)}`),
-      write: async (key, value) => {
-        await call("patchCache", { key, value });
-      },
-      clear: async () => {
-        await call("clearCache", {});
-      },
-      onCleared(fn) {
-        cacheClearFns.add(fn);
-        return () => cacheClearFns.delete(fn);
-      },
+      ...store("Cache", cacheFns),
+      clear: () => command("clearCache", {}),
+      onCleared: (fn) => listen(cacheClearFns, fn),
     },
     http: {
-      fetch: async (url, init = {}) =>
-        (await call("fetch", { url, ...init })) as HttpReply,
+      fetch: (url, init = {}) => call("fetch", { url, ...init }),
     },
     widgets: {
-      update: async (widget, view) => {
-        await call("updateWidget", { widget, view });
-      },
+      update: (widget, view) => command("updateWidget", { widget, view }),
     },
     media: {
-      now: async () =>
-        ((await call("getMedia")) as { nowPlaying: NowPlaying | null })
-          .nowPlaying,
-      onChange(fn) {
-        return listen(mediaFns, fn);
-      },
-      control: async (action) => {
-        await call("controlMedia", { action });
-      },
-      seek: async (positionMs) => {
-        await call("controlMedia", { action: "seek", positionMs });
-      },
+      now: async () => (await call<SDK.SdkMediaState>("getMedia")).nowPlaying,
+      onChange: (fn) => listen(mediaFns, fn),
+      control: (action) => command("controlMedia", { action }),
+      seek: (positionMs) =>
+        command("controlMedia", { action: "seek", positionMs }),
       positionAt(np, nowMs = Date.now()) {
         const p = np.positionMs + Math.max(0, nowMs - np.atMs) * np.rate;
         return np.durationMs !== undefined ? Math.min(p, np.durationMs) : p;
       },
     },
     desktop: {
-      open: async (card) => {
-        await call("openDesktop", { card });
-      },
-      close: async (card) => {
-        await call("closeDesktop", { card });
-      },
+      open: (card) => command("openDesktop", { card }),
+      close: (card) => command("closeDesktop", { card }),
     },
     pet: {
-      setActivity: async (activity) => {
-        await call("petSetActivity", { activity });
-      },
-      react: async (reaction) => {
-        await call("petReact", reaction);
-      },
+      setActivity: (activity) => command("petSetActivity", { activity }),
+      react: (reaction) => command("petReact", reaction),
     },
     system: {
-      snapshot: async () =>
-        (await call("getSystem")) as Record<string, unknown>,
-      onSnapshot(fn) {
-        return listen(systemFns, fn);
-      },
+      snapshot: () => call("getSystem"),
+      onSnapshot: (fn) => listen(systemFns, fn),
     },
     tools: {
       register: async (tools) => {
@@ -508,9 +528,6 @@ export async function connect(opts?: {
       },
     },
     theme: () => theme,
-    onTheme(fn) {
-      themeFns.add(fn);
-      return () => themeFns.delete(fn);
-    },
+    onTheme: (fn) => listen(themeFns, fn),
   };
 }

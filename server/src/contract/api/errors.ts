@@ -262,6 +262,11 @@ export const ERRORS = {
     "err.chat.agentFailed",
     "The agent failed to start or answer (params.detail).",
   ),
+  workspaceNotGranted: def(
+    40303,
+    "err.workspace.notGranted",
+    "The plugin has no grant for params.cap in params.project.",
+  ),
   workspaceBadPath: def(
     40005,
     "err.workspace.badPath",

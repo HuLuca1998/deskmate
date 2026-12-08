@@ -110,6 +110,8 @@ export interface PluginPermissions {
   systemMonitor: boolean;
   /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
   tools: boolean;
+  /** 按项目另行授权的只读能力。 */
+  workspace?: { files?: "read"; git?: "read" };
 }
 
 export interface PluginManifest {
@@ -125,6 +127,11 @@ export interface PluginManifest {
   ui: string;
   permissions: PluginPermissions;
   menu: MenuEntry[];
+  opens?: {
+    kind: "file" | "diff" | "gitDiff" | "commit" | "branch";
+    exts?: string[];
+  }[];
+  launcher?: MenuEntry[];
   widgets: WidgetEntry[];
   desktop: DesktopEntry[];
   petEvents: PetEventEntry[];
@@ -313,7 +320,24 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
     errors.push("permissions.systemMonitor");
   if (r.tools !== undefined && typeof r.tools !== "boolean")
     errors.push("permissions.tools");
+  const workspace = r.workspace === undefined ? undefined : record(r.workspace);
+  if (
+    r.workspace !== undefined &&
+    (!workspace ||
+      [workspace.files, workspace.git].some(
+        (v) => v !== undefined && v !== "read",
+      ))
+  )
+    errors.push("permissions.workspace");
   return {
+    ...(workspace && (workspace.files || workspace.git)
+      ? {
+          workspace: {
+            ...(workspace.files === "read" ? { files: "read" as const } : {}),
+            ...(workspace.git === "read" ? { git: "read" as const } : {}),
+          },
+        }
+      : {}),
     hosts: [...new Set(hosts)],
     media: r.media === true,
     pet: r.pet === true,
@@ -415,6 +439,40 @@ export function readManifest(raw: unknown): ManifestResult {
   );
   const mcp = readList(c.mcp, "contributes.mcp", errors, readMcpEntry);
   const settings = readSettings(c.settings, errors);
+  const launcher = readList(
+    c.launcher,
+    "contributes.launcher",
+    errors,
+    readMenu,
+  );
+  if (launcher.length > 4) errors.push("contributes.launcher");
+  const opens: NonNullable<PluginManifest["opens"]> = [];
+  if (c.opens !== undefined) {
+    if (!Array.isArray(c.opens)) errors.push("contributes.opens");
+    else
+      for (const item of c.opens) {
+        const o = record(item);
+        if (
+          !o ||
+          typeof o.kind !== "string" ||
+          !["file", "diff", "gitDiff", "commit", "branch"].includes(o.kind) ||
+          (o.exts !== undefined &&
+            (!Array.isArray(o.exts) ||
+              o.exts.length > 50 ||
+              !o.exts.every(
+                (ext) =>
+                  typeof ext === "string" &&
+                  /^\.[a-z0-9][a-z0-9.-]*$/.test(ext),
+              )))
+        ) {
+          errors.push("contributes.opens");
+        } else
+          opens.push({
+            kind: o.kind as (typeof opens)[number]["kind"],
+            ...(o.exts ? { exts: o.exts as string[] } : {}),
+          });
+      }
+  }
   if (
     errors.length > 0 ||
     !id ||
@@ -438,6 +496,8 @@ export function readManifest(raw: unknown): ManifestResult {
       ui: ui.replace(/\/+$/, ""),
       permissions,
       menu,
+      opens,
+      launcher,
       widgets,
       desktop,
       petEvents,

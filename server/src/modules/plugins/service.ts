@@ -44,7 +44,11 @@ export interface PluginServiceDeps {
    * 插件停了、卸载了之后要收的东西：它的推送流、桌面卡片（stopped），
    * 它来源下浏览器自己存的东西（removed，localStorage、IndexedDB）。由入口接进来，service 不碰 Electron
    */
-  lifecycle?: { stopped(id: string): void; removed(id: string): void };
+  lifecycle?: {
+    stopped(id: string): void;
+    removed(id: string): void;
+    uninstalled?(id: string): void;
+  };
   log?: (line: string) => void;
 }
 
@@ -153,6 +157,11 @@ export class PluginService {
     return this.loaded.get(id)?.manifest;
   }
 
+  /** 只读安装来源，授权不信插件自己传的地址。 */
+  sourceOf(id: string): string | undefined {
+    return this.loaded.get(id)?.record.source;
+  }
+
   /** 正在用的插件的清单：协议那边按它发文件、拼 CSP；没装、关着、坏的回 undefined */
   active(
     id: string,
@@ -234,6 +243,11 @@ export class PluginService {
           from: existing.record.commit,
           addedHosts: manifest.permissions.hosts.filter(
             (h) => !existing.manifest?.permissions.hosts.includes(h),
+          ),
+          addedWorkspace: (["files", "git"] as const).filter(
+            (cap) =>
+              manifest.permissions.workspace?.[cap] === "read" &&
+              existing.manifest?.permissions.workspace?.[cap] !== "read",
           ),
           addedTools:
             manifest.permissions.tools && !existing.manifest.permissions.tools,
@@ -367,6 +381,7 @@ export class PluginService {
     this.clearRetry(id);
     await this.stopPlugin(id);
     this.loaded.delete(id);
+    this.d.lifecycle?.uninstalled?.(id);
     fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
     this.d.state.forgetViews(id);
     if (keepData) this.kept.set(id, removed.record.source);
