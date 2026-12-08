@@ -30,6 +30,8 @@
     "systemMonitorNo": "不要",
     "tools": "agent 工具",
     "toolsYes": "给 agent 提供工具",
+    "workspace": "项目工作区",
+    "workspacePerProject": "首次访问每个项目时单独征求你同意",
     "mcp": "MCP 服务",
     "mcpCount": "{{count}} 个 MCP 服务",
     "mcpStdio": "本机命令",
@@ -105,10 +107,41 @@
   },
   "groups": {
     "settings": "插件设置",
+    "workspace": "项目授权",
     "mcp": "提供的 MCP",
     "pet": "灵动岛宠物联动",
     "desktop": "桌面卡片",
     "page": "更多设置"
+  },
+  "workspace": {
+    "capFiles": "读取文件",
+    "capGit": "读取 Git",
+    "riskNote": "插件能读到这个项目里的所有文件，包括 .env、密钥文件，而且它能把内容发到它声明过的地址。",
+    "declaredHosts": "已声明地址：{{hosts}}",
+    "noDeclaredHosts": "未声明任何外部网络地址",
+    "grant": {
+      "eyebrow": "等你点头",
+      "title": "「{{plugin}}」请求访问项目",
+      "subtitle": "允许后将立即开放读取权限",
+      "capsLabel": "请求的能力",
+      "footerHint": "拒绝后 10 分钟内不会再问；随时可在设置里撤销。",
+      "allow": "允许「{{plugin}}」访问「{{project}}」",
+      "deny": "拒绝「{{plugin}}」访问「{{project}}」",
+      "prev": "上一条授权请求",
+      "next": "下一条授权请求",
+      "queueCount": "{{current}} / {{total}}"
+    },
+    "settings": {
+      "title": "已允许读取的项目",
+      "note": "已允许「{{name}}」读取的项目。撤销立即生效，会中断正在进行的读取与监听。",
+      "empty": "还没有给任何项目授权；首次在某个项目里使用这个插件时会先问你。",
+      "unknownProject": "已移除的项目",
+      "sourceChanged": "插件来源已变，此条授权已失效",
+      "revokeOne": "撤销「{{plugin}}」对「{{project}}」的授权",
+      "revokeAll": "一键撤销「{{plugin}}」的全部项目授权",
+      "revokedOne": "已撤销对「{{project}}」的授权。",
+      "revokedAll": "已撤销「{{plugin}}」的全部项目授权。"
+    }
   },
   "mcp": {
     "title": "提供的 MCP 服务",

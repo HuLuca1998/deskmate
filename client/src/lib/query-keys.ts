@@ -37,4 +37,6 @@ export const qk = {
   pluginSettings: (id: string) => ["plugins", "settings", id] as const,
   desktopCards: ["plugins", "desktop"] as const,
   desktopExpanded: ["plugins", "desktop", "expanded"] as const,
+  /** 插件对项目的工作区授权列表与待答卡片（adr-020 §3） */
+  workspaceGrants: ["workspace", "grants"] as const,
 };

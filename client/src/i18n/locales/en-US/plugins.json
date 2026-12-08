@@ -30,6 +30,8 @@
     "systemMonitorNo": "No",
     "tools": "Agent tools",
     "toolsYes": "Provides tools to the agent",
+    "workspace": "Project workspace",
+    "workspacePerProject": "Asks your permission separately per project",
     "mcp": "MCP servers",
     "mcpCount": "MCP servers: {{count}}",
     "mcpStdio": "Local command",
@@ -105,10 +107,41 @@
   },
   "groups": {
     "settings": "Plugin settings",
+    "workspace": "Project access",
     "mcp": "Provided MCP",
     "pet": "Dynamic Island Pet",
     "desktop": "Desktop cards",
     "page": "More settings"
+  },
+  "workspace": {
+    "capFiles": "Read files",
+    "capGit": "Read Git",
+    "riskNote": "This plugin can read every file in the project, including .env and key files, and can send their contents to the addresses it declared.",
+    "declaredHosts": "Declared hosts: {{hosts}}",
+    "noDeclaredHosts": "No external network addresses declared",
+    "grant": {
+      "eyebrow": "Needs your approval",
+      "title": "“{{plugin}}” wants to access a project",
+      "subtitle": "Read access starts immediately if allowed",
+      "capsLabel": "Requested access",
+      "footerHint": "Declining silences prompts for 10 min; revoke anytime in Settings.",
+      "allow": "Allow “{{plugin}}” to access “{{project}}”",
+      "deny": "Deny “{{plugin}}” access to “{{project}}”",
+      "prev": "Previous access request",
+      "next": "Next access request",
+      "queueCount": "{{current}} / {{total}}"
+    },
+    "settings": {
+      "title": "Projects it can read",
+      "note": "Projects “{{name}}” can read. Revoking takes effect immediately and stops active reads and watches.",
+      "empty": "No projects granted yet. You will be asked the first time this plugin accesses a project.",
+      "unknownProject": "Removed project",
+      "sourceChanged": "Plugin source changed; this grant is inactive",
+      "revokeOne": "Revoke “{{plugin}}” access to “{{project}}”",
+      "revokeAll": "Revoke all project access for “{{plugin}}”",
+      "revokedOne": "Revoked access to “{{project}}”.",
+      "revokedAll": "Revoked all project access for “{{plugin}}”."
+    }
   },
   "mcp": {
     "title": "Provided MCP servers",

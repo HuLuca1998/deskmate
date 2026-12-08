@@ -20,6 +20,15 @@ import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
+import {
+  applyGrantClosed,
+  applyGrantRequested,
+  applyGrantsChanged,
+  readGrantClosed,
+  readGrantRequest,
+  readWorkspaceGrants,
+  type WorkspaceGrantsState,
+} from "../lib/workspace-grants.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
 import { createEventReplayGuard, type PluginFailedPayload, readPluginFailed } from "../plugins/plugin-error.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
@@ -202,6 +211,31 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (summary) queryClient.setQueryData(qk.storage, summary);
           break;
         }
+        case "workspace.grantRequested": {
+          const req = readGrantRequest(event.payload);
+          if (req) {
+            queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
+              applyGrantRequested(prev, req),
+            );
+          }
+          break;
+        }
+        case "workspace.grantClosed": {
+          const requestId = readGrantClosed(event.payload);
+          if (requestId) {
+            queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
+              applyGrantClosed(prev, requestId),
+            );
+          }
+          break;
+        }
+        case "workspace.grantsChanged": {
+          const grants = readWorkspaceGrants(event.payload);
+          queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
+            applyGrantsChanged(prev, grants),
+          );
+          break;
+        }
         case "stage.open":
         case "stage.close":
         case "stage.clear":
@@ -249,6 +283,8 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           setStatus("open");
           attempt = 0;
           watch();
+          // 断线重连后从宿主重取一次工作区授权与 pending，确保漏掉或已关闭的授权卡状态一致
+          if (lastSeq > 0) void queryClient.invalidateQueries({ queryKey: qk.workspaceGrants });
         };
         ws.onmessage = (message) => {
           watch();

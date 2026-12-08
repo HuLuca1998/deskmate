@@ -1,4 +1,16 @@
-import { Activity, Check, Globe, Music, Sparkles, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
+import {
+  Activity,
+  Check,
+  FileText,
+  GitBranch,
+  Globe,
+  Music,
+  Sparkles,
+  Terminal,
+  TriangleAlert,
+  Wrench,
+  X,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,6 +53,11 @@ export function StagedCard({
   const up = staged.upgrade;
   const diff = stagedUpgradeDiff(staged);
   const added = (host: string) => diff.addedHosts.has(host);
+  const ws = m.permissions.workspace;
+  const workspaceCaps: ("files" | "git")[] = [
+    ...(ws?.files === "read" ? (["files"] as const) : []),
+    ...(ws?.git === "read" ? (["git"] as const) : []),
+  ];
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
@@ -134,6 +151,52 @@ export function StagedCard({
               {t("plugins:staged.toolsYes")}
               {diff.addedTools ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
+          </Line>
+        ) : null}
+        {workspaceCaps.length > 0 ? (
+          <Line label={t("plugins:staged.workspace")}>
+            <div
+              data-staged-workspace=""
+              data-staged-change={diff.addedWorkspace.size > 0 ? "workspace" : undefined}
+              className={cn(
+                "flex flex-col gap-1.5 rounded-md p-2",
+                diff.addedWorkspace.size > 0
+                  ? "bg-warn/8 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_48%,transparent)]"
+                  : "bg-secondary/45 shadow-[inset_0_0_0_1px_var(--border)]",
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                {workspaceCaps.map((cap) => {
+                  const addedCap = diff.addedWorkspace.has(cap);
+                  return (
+                    <span
+                      key={cap}
+                      data-staged-workspace-cap={cap}
+                      data-staged-change={addedCap ? "workspace" : undefined}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        addedCap
+                          ? "bg-warn/14 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_40%,transparent)]"
+                          : "bg-background/80 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
+                      )}
+                    >
+                      {cap === "files" ? (
+                        <FileText className="size-3 shrink-0 opacity-80" aria-hidden />
+                      ) : (
+                        <GitBranch className="size-3 shrink-0 opacity-80" aria-hidden />
+                      )}
+                      <span>{t(cap === "files" ? "plugins:workspace.capFiles" : "plugins:workspace.capGit")}</span>
+                      {addedCap ? <small className="font-sans">{t("plugins:staged.added")}</small> : null}
+                    </span>
+                  );
+                })}
+                <span className="text-[11px] text-muted-foreground">{t("plugins:staged.workspacePerProject")}</span>
+              </div>
+              <div className="flex items-start gap-1.5 rounded bg-warn/12 px-2 py-1.5 text-[11px] leading-snug text-foreground">
+                <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
+                <span>{t("plugins:workspace.riskNote")}</span>
+              </div>
+            </div>
           </Line>
         ) : null}
         {m.mcp.length > 0 || diff.removedMcp.length > 0 ? (
@@ -235,6 +298,7 @@ export function StagedCard({
         <Button
           variant="secondary"
           size="icon"
+          data-staged-decline=""
           title={decline}
           aria-label={decline}
           disabled={pending}
@@ -242,7 +306,14 @@ export function StagedCard({
         >
           <X />
         </Button>
-        <Button size="icon" title={approve} aria-label={approve} disabled={pending} onClick={onApprove}>
+        <Button
+          size="icon"
+          data-staged-approve=""
+          title={approve}
+          aria-label={approve}
+          disabled={pending}
+          onClick={onApprove}
+        >
           <Check />
         </Button>
       </div>
