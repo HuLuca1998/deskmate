@@ -21,6 +21,7 @@ import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
+import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
 import { useAction } from "./hooks/use-action.ts";
 import { useAppInfo } from "./hooks/use-app-info.ts";
 import { useEditing } from "./hooks/use-editing.ts";
@@ -185,6 +186,7 @@ export function App({ initial, savedDock }: AppProps) {
         <DockShell settings={settings} savedDock={savedDock} patch={patch} onFresh={playEnter} controls={controls} />
         <TopBarButtons />
         <PermissionDialog id={needed} onClose={closeNeeded} />
+        <WorkspaceGrantDialog />
         <SettingsDialog
           open={settingsTab !== undefined}
           sections={sections}

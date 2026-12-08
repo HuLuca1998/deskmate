@@ -71,7 +71,8 @@
   "island": {
     "toggleClient": "Open or hide the client",
     "edit": "Edit widgets & island",
-    "doneEdit": "Done editing"
+    "doneEdit": "Done editing",
+    "pendingGrants": "{{count}} project access request(s) waiting for your approval — click to open client"
   },
   "home": {
     "edit": "Edit Home",

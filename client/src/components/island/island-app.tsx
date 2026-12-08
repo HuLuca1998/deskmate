@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow, Check, Pencil } from "lucide-react";
+import { AppWindow, Check, FolderLock, Pencil } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import { ISLAND_CELL, type IslandLayout, restRadius, span } from "../../../../server/src/contract/island.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { reportFrames } from "../../api/diag.ts";
-import { getIslandLayout, toggleClient } from "../../api/island.ts";
+import { getIslandLayout, openClient, toggleClient } from "../../api/island.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useEditing } from "../../hooks/use-editing.ts";
 import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { usePlacements } from "../../hooks/use-placements.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
+import { useWorkspaceGrants } from "../../hooks/use-workspace-grants.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { qk } from "../../lib/query-keys.ts";
@@ -75,6 +76,9 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
   const gridRef = useRef<HTMLDivElement>(null);
   useMeasure(open);
   const toggle = useAction(toggleClient);
+  const showClient = useAction(openClient);
+  const { pending: pendingGrants } = useWorkspaceGrants();
+  const pendingCount = pendingGrants.length;
   const { cols, rows } = layout;
   const grid = useMemo(() => ({ cols, rows, cell: ISLAND_CELL.cell, gap: ISLAND_CELL.gap }), [cols, rows]);
   const items = useMemo(() => placeItems(layoutItems, registry.sizesOf, grid), [registry, grid, layoutItems]);
@@ -151,7 +155,40 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       ) : null}
       <IslandHead layout={layout} open={open} />
       {island.pet ? <IslandPet layout={layout} open={open} skin={island.petSkin} /> : null}
+      {/* 客户端收起时如有待答的工作区授权请求，在收起态右翼亮起柔和呼吸灯（不写字，遵守 product.md 第 55 条） */}
+      {pendingCount > 0 && !open ? (
+        <span
+          aria-hidden
+          data-island-grant-dot=""
+          className="pointer-events-none absolute size-2 animate-[dm-breathe_2.4s_ease-in-out_infinite] rounded-full bg-warn motion-reduce:animate-none"
+          style={{
+            left: rest.x + rest.width - rb - 10,
+            top: Math.max(0, (h - 8) / 2),
+          }}
+        />
+      ) : null}
       {/* 顶栏左侧编辑按钮（与右侧打开客户端对称，product.md 第 74 条）：一键进出编辑并呼出组件库 */}
+      {pendingCount > 0 ? (
+        <button
+          type="button"
+          data-island-grant-btn=""
+          className="absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
+          style={{
+            left: panel.x + panel.width - rb - 60,
+            top: Math.max(0, (h - 28) / 2),
+            pointerEvents: open ? "auto" : "none",
+            ...fade(60),
+          }}
+          title={t("shell:island.pendingGrants", { count: pendingCount })}
+          aria-label={t("shell:island.pendingGrants", { count: pendingCount })}
+          onClick={() => void showClient.run()}
+        >
+          <FolderLock className="size-3.5" aria-hidden />
+          <span className="absolute -top-0.5 -right-0.5 grid min-w-3.5 place-items-center rounded-full bg-warn px-0.5 font-mono text-[9px] leading-[14px] font-bold text-background tabular-nums">
+            {pendingCount}
+          </span>
+        </button>
+      ) : null}
       <button
         type="button"
         className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
