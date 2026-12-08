@@ -69,7 +69,7 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
             disabled={revoke.pending}
             onClick={() => void revokeAll()}
           >
-            {revokingKey === "*" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <ShieldOff />}
+            {revokingKey === "*" ? <LoaderCircle className="animate-spin" /> : <ShieldOff />}
           </Button>
         ) : null}
       </div>
@@ -132,11 +132,7 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
                   disabled={revoke.pending}
                   onClick={() => void revokeOne(grant.project, projectName)}
                 >
-                  {revokingKey === grant.project ? (
-                    <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <X />
-                  )}
+                  {revokingKey === grant.project ? <LoaderCircle className="animate-spin" /> : <X />}
                 </Button>
               </div>
             );

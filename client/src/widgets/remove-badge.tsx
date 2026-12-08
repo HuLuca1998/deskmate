@@ -12,7 +12,7 @@ export function RemoveBadge({ label, leaving, onRemove }: { label: string; leavi
       type="button"
       tabIndex={leaving ? -1 : undefined}
       className={cn(
-        "absolute -top-1.5 -left-1.5 z-10 grid size-[22px] place-items-center rounded-full bg-foreground text-background shadow-(--shadow-badge) transition-transform duration-(--dur-1) hover:scale-[1.16] active:scale-[0.88] motion-reduce:animate-none",
+        "absolute -top-1.5 -left-1.5 z-10 grid size-[22px] place-items-center rounded-full bg-foreground text-background shadow-(--shadow-badge) transition-transform duration-(--dur-1) hover:scale-[1.16] active:scale-[0.88]",
         leaving
           ? "pointer-events-none animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]"
           : "animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards]",

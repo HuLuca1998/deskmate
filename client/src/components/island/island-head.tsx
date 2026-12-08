@@ -31,7 +31,7 @@ export function IslandHead({ layout, open }: { layout: IslandLayout; open: boole
     <>
       <div
         aria-hidden
-        className="absolute top-0 flex motion-reduce:transition-none"
+        className="absolute top-0 flex"
         style={{ left: panel.x - EAR, height: h, transform: `translateX(${open ? 0 : shift}px)`, transition }}
       >
         <i style={ear("left")} />
@@ -39,7 +39,7 @@ export function IslandHead({ layout, open }: { layout: IslandLayout; open: boole
       </div>
       <div
         aria-hidden
-        className="absolute top-0 bg-notch motion-reduce:transition-none"
+        className="absolute top-0 bg-notch"
         style={{
           left: panel.x + rb - 1,
           width: middle,
@@ -50,7 +50,7 @@ export function IslandHead({ layout, open }: { layout: IslandLayout; open: boole
       />
       <div
         aria-hidden
-        className="absolute top-0 flex motion-reduce:transition-none"
+        className="absolute top-0 flex"
         style={{
           left: panel.x + panel.width - rb,
           height: h,

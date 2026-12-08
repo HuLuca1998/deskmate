@@ -212,7 +212,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       className={cn(
         "block size-full border-0 bg-transparent",
         // 只动 opacity、transform（08-motion §1）；时长曲线用统一的动效档，变量没到时用默认值
-        "opacity-0 transition-[opacity,transform,translate,scale] [transition-duration:var(--dur-2,200ms)] [transition-timing-function:var(--ease-out-soft,cubic-bezier(0.2,0.8,0.2,1))] data-[shown=true]:opacity-100 motion-reduce:transition-none",
+        "opacity-0 transition-[opacity,transform,translate,scale] [transition-duration:var(--dur-2,200ms)] [transition-timing-function:var(--ease-out-soft,cubic-bezier(0.2,0.8,0.2,1))] data-[shown=true]:opacity-100",
         enter === "rise" && "translate-y-1.5 data-[shown=true]:translate-y-0",
         className,
       )}

@@ -123,7 +123,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
         )}
         <i
           className={cn(
-            "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
+            "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity duration-(--dur-1)",
             (groupedOpen || groupedError) && "opacity-100",
             groupedError && (groupedStopped ? "bg-destructive" : "bg-warn"),
             props.compact && "absolute top-[7px] right-[7px] size-1",
@@ -141,7 +141,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
               onMouseEnter={() => clearTimeout(closeTimer.current)}
               onMouseLeave={scheduleClose}
               style={{ top: pos.top, left: pos.left }}
-              className="fixed z-50 w-56 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] rounded-xl bg-popover p-1.5 text-popover-foreground shadow-dialog ring-1 ring-border motion-reduce:animate-none"
+              className="fixed z-50 w-56 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] rounded-xl bg-popover p-1.5 text-popover-foreground shadow-dialog ring-1 ring-border"
             >
               {props.allPlugins.length === 0 ? (
                 <div className="px-2.5 py-2 text-xs text-muted-foreground">{t("shell:pluginsMenu.empty")}</div>
@@ -164,7 +164,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                       <div
                         key={p.id}
                         className={cn(
-                          "group flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-accent/70",
+                          "group flex items-center gap-1 rounded-lg pr-1 transition-colors duration-(--dur-1) hover:bg-accent/70",
                           isActive && "bg-accent text-accent-foreground",
                         )}
                       >
@@ -241,7 +241,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     setOpen(false);
                     openSettings("market");
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Store className="size-3.5 shrink-0" />
                   <span className="truncate">{t("shell:pluginsMenu.market")}</span>
@@ -253,7 +253,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     setOpen(false);
                     openSettings("plugins");
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Settings2 className="size-3.5 shrink-0" />
                   <span className="truncate">{t("shell:pluginsMenu.manage")}</span>

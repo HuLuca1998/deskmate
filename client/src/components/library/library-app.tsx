@@ -127,7 +127,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
               aria-pressed={group === g}
               onClick={() => setGroup(g)}
               className={cn(
-                "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
+                "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-(--dur-1) hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
                 group === g && "bg-accent font-medium text-foreground",
               )}
             >

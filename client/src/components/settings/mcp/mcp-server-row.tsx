@@ -40,7 +40,7 @@ const KIND_ICON: Record<McpKind, typeof Wrench> = {
 
 const STATUS_DOT: Record<McpStatus, string> = {
   idle: "bg-muted-foreground/45",
-  starting: "bg-warn animate-pulse motion-reduce:animate-none",
+  starting: "bg-warn animate-pulse",
   ready: "bg-ok",
   error: "bg-destructive",
 };
@@ -231,7 +231,7 @@ export function McpServerRow(props: McpServerRowProps) {
 
       {/* 展开详情 */}
       {expanded ? (
-        <div className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 border-t border-border/75 bg-secondary/15 px-3.5 pt-3 pb-3.5 motion-reduce:animate-none">
+        <div className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 border-t border-border/75 bg-secondary/15 px-3.5 pt-3 pb-3.5">
           {errorInfo ? (
             <div
               role="alert"
@@ -322,7 +322,7 @@ export function McpServerRow(props: McpServerRowProps) {
                   disabled={restarting || pending.restart}
                   onClick={() => void handleRestart()}
                 >
-                  {restarting ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />}
+                  {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
                 </Button>
                 {isOwner ? (
                   <Button
@@ -342,7 +342,7 @@ export function McpServerRow(props: McpServerRowProps) {
           </div>
 
           {confirmRemove && isOwner ? (
-            <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-2.5 rounded-lg bg-destructive/8 px-3 py-2 motion-reduce:animate-none">
+            <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-2.5 rounded-lg bg-destructive/8 px-3 py-2">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <b className="text-xs font-semibold text-foreground">
                   {t("mcp:server.removeAsk", { name: server.name })}

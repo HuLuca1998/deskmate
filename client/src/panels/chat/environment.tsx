@@ -26,13 +26,13 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover/95 p-3 text-[12px] text-popover-foreground shadow-dialog ring-1 ring-border backdrop-blur-md transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover/95 p-3 text-[12px] text-popover-foreground shadow-dialog ring-1 ring-border backdrop-blur-md transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
         open ? "opacity-100" : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0",
       )}
     >
       {!env ? (
         <div className="grid h-24 place-items-center text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-label={t("chat:env.loading")} />
+          <LoaderCircle className="size-4 animate-spin" aria-label={t("chat:env.loading")} />
         </div>
       ) : (
         <dl className="m-0 grid max-h-[min(70vh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto">

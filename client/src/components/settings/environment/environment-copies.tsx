@@ -135,7 +135,7 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
           <ToolIconBtn
             tone="primary"
             disabled
-            icon={<LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+            icon={<LoaderCircle className="animate-spin" />}
             label={t("settings:env.updating")}
             onClick={() => {}}
           />
@@ -187,7 +187,7 @@ export function ToolDetailsDrawer({
   const multi = tool.copies.length > 1;
 
   return (
-    <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/65 bg-secondary/20 px-3.5 py-2.5 motion-reduce:animate-none">
+    <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/65 bg-secondary/20 px-3.5 py-2.5">
       {multi ? (
         <div className="flex flex-col gap-1.5">
           <span className="px-0.5 text-[11px] font-medium text-muted-foreground">{t("settings:env.switchHint")}</span>

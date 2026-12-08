@@ -94,10 +94,7 @@ export function WorkspaceGrantDialog() {
           <div className="relative flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-dialog ring-1 ring-border">
             <div className="flex items-center justify-between gap-2 bg-secondary/45 px-4 py-2.5 shadow-[inset_0_-1px_0_var(--border)]">
               <span className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-muted-foreground">
-                <i
-                  aria-hidden
-                  className="size-2 shrink-0 animate-[dm-breathe_2.4s_ease-in-out_infinite] rounded-full bg-warn motion-reduce:animate-none"
-                />
+                <i aria-hidden className="size-2 shrink-0 animate-breathe rounded-full bg-warn" />
                 {t("plugins:workspace.grant.eyebrow")}
               </span>
               {total > 1 ? (
@@ -133,7 +130,7 @@ export function WorkspaceGrantDialog() {
 
             <div
               key={request.requestId}
-              className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 p-5 motion-reduce:animate-none"
+              className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 p-5"
             >
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
@@ -220,7 +217,7 @@ export function WorkspaceGrantDialog() {
                   disabled={answer.pending}
                   onClick={() => void decide(false)}
                 >
-                  {deciding === "deny" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <X />}
+                  {deciding === "deny" ? <LoaderCircle className="animate-spin" /> : <X />}
                 </Button>
                 <Button
                   size="icon"
@@ -230,11 +227,7 @@ export function WorkspaceGrantDialog() {
                   disabled={answer.pending}
                   onClick={() => void decide(true)}
                 >
-                  {deciding === "allow" ? (
-                    <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <Check />
-                  )}
+                  {deciding === "allow" ? <LoaderCircle className="animate-spin" /> : <Check />}
                 </Button>
               </div>
             </div>

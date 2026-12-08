@@ -125,7 +125,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
         </div>
 
         {/* 窄侧栏（120–359px 竖排紧凑卡）与宽面板（≥ 360px 横排舒展卡） */}
-        <div className="hidden w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] motion-reduce:animate-none @[120px]:block @[360px]:rounded-2xl">
+        <div className="hidden w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] @[120px]:block @[360px]:rounded-2xl">
           <div className="flex flex-col items-center gap-2.5 px-3.5 py-4 text-center @[360px]:flex-row @[360px]:items-start @[360px]:gap-3.5 @[360px]:px-5 @[360px]:py-4 @[360px]:text-left">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)] @[360px]:size-10">
               <TriangleAlert className="size-4 @[360px]:size-[18px]" aria-hidden />
@@ -168,7 +168,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               >
                 <ChevronDown
                   className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
                     expanded && "rotate-180",
                   )}
                 />
@@ -176,7 +176,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </div>
 
             {expanded ? (
-              <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2 motion-reduce:animate-none">
+              <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2">
                 <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
                   {summary}
                 </pre>
@@ -215,7 +215,7 @@ export function RootFallback({ failure }: FallbackProps) {
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-5 [background-image:var(--panel-glow)] sm:p-8">
-        <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)] motion-reduce:animate-none">
+        <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)]">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]">
               <TriangleAlert className="size-5" aria-hidden />
@@ -264,7 +264,7 @@ export function RootFallback({ failure }: FallbackProps) {
               >
                 <ChevronDown
                   className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
                     expanded && "rotate-180",
                   )}
                 />
@@ -272,7 +272,7 @@ export function RootFallback({ failure }: FallbackProps) {
             </div>
 
             {expanded ? (
-              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text motion-reduce:animate-none">
+              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
                 {summary}
               </pre>
             ) : null}

@@ -201,7 +201,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
                 <div
                   ref={floating}
                   style={{ ...popover, maxHeight: POPOVER_H }}
-                  className="fixed z-50 w-64 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-dialog ring-1 ring-border motion-reduce:animate-none"
+                  className="fixed z-50 w-64 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-dialog ring-1 ring-border"
                 >
                   {list}
                 </div>,

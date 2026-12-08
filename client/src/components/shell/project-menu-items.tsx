@@ -19,12 +19,7 @@ export const ICON_BTN =
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
-  running: (
-    <LoaderCircle
-      aria-hidden
-      className="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-    />
-  ),
+  running: <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin text-muted-foreground" />,
   error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
 };
 

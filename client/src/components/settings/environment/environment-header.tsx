@@ -123,7 +123,7 @@ export function EnvironmentHeader() {
                 title={installLabel}
                 aria-label={installLabel}
                 onClick={() => envStore.ask(installs)}
-                className="h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1 px-2 motion-reduce:animate-none"
+                className="h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1 px-2"
               >
                 <Download className="size-3.5" />
                 <span className="font-mono text-[11.5px] tabular-nums">{installs.length}</span>
@@ -140,7 +140,7 @@ export function EnvironmentHeader() {
                 className="h-7 gap-1 px-2 shadow-[inset_0_0_0_1px_var(--border)]"
               >
                 {updating(env) ? (
-                  <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" />
+                  <LoaderCircle className="size-3.5 animate-spin text-primary" />
                 ) : (
                   <ArrowUpCircle className="size-3.5 text-primary" />
                 )}
@@ -155,7 +155,7 @@ export function EnvironmentHeader() {
               disabled={checking}
               onClick={() => void check.run()}
             >
-              <RefreshCw className={cn(checking && "animate-spin motion-reduce:animate-none")} />
+              <RefreshCw className={cn(checking && "animate-spin")} />
             </Button>
           </div>
         </div>

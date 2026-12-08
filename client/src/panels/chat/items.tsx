@@ -36,14 +36,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
         className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
-        <span
-          className={cn(
-            "tabular-nums",
-            active && "animate-[dm-breathe_1.8s_ease-in-out_infinite] motion-reduce:animate-none",
-          )}
-        >
-          {label}
-        </span>
+        <span className={cn("tabular-nums", active && "animate-breathe")}>{label}</span>
         {text ? (
           <ChevronRight
             aria-hidden
@@ -52,7 +45,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
         ) : null}
       </button>
       {open ? (
-        <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text motion-reduce:animate-none">
+        <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
           {item.text}
         </div>
       ) : null}
@@ -84,7 +77,10 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
         {item.detail ? (
           <ChevronRight
             aria-hidden
-            className={cn("mt-0.5 size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-90")}
+            className={cn(
+              "mt-0.5 size-3.5 shrink-0 opacity-60 transition-transform duration-(--dur-1)",
+              open && "rotate-90",
+            )}
           />
         ) : null}
       </button>

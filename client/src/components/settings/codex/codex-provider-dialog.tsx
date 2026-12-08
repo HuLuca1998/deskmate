@@ -241,7 +241,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
             {t("settings:codex.providers.dialog.cancel")}
           </Button>
           <Button onClick={() => void submit()} disabled={!canSubmit}>
-            {save.pending ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
+            {save.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
             {t("settings:codex.providers.dialog.save")}
           </Button>
         </DialogFooter>

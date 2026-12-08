@@ -136,7 +136,7 @@ function TileView({
         data-short={item.h === 1 ? "" : undefined}
         // Apple 控制中心式液态玻璃表面：1×1 正圆，单行满圆角胶囊，2 行及以上大圆角方圆卡，伪元素淡入悬停阴影（06-ui §3.1、08-motion §1）
         className={cn(
-          "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+          "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:hover:translate-y-0",
           isCircle ? "rounded-full" : isPill ? "rounded-(--tile-pill-radius)" : "rounded-tile",
           fullBleed ? "overflow-hidden p-0" : isCircle ? "p-1" : isPill ? "px-2.5 py-0" : "p-2.5",
         )}

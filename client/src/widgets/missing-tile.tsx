@@ -51,7 +51,7 @@ export function MissingTile({ item, onRemove, leaving }: { item: HomeItem; onRem
     >
       {errored ? (
         retrying ? (
-          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn motion-reduce:animate-none" aria-hidden />
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn" aria-hidden />
         ) : (
           <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
         )

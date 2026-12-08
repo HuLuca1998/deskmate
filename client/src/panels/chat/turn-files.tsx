@@ -35,7 +35,7 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
         />
       </button>
       {open ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none">
+        <div className="mt-1.5 flex flex-wrap gap-1.5 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]">
           {files.map((f, i) => {
             const path = paths[i] ?? "";
             const label = labels[i] ?? path;

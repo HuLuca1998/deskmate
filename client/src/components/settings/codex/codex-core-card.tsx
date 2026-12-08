@@ -305,7 +305,7 @@ export function CodexCoreCard() {
 
       {/* 有未保存改动时平滑浮现的提交栏：一次写入只留一份 .bak */}
       {dirty ? (
-        <div className="flex animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2 motion-reduce:animate-none">
+        <div className="flex animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-primary">
             <i aria-hidden className="size-1.5 rounded-full bg-primary" />
             <span>{t("settings:codex.core.unsaved")}</span>
@@ -328,7 +328,7 @@ export function CodexCoreCard() {
               disabled={save.pending || hasError}
               onClick={() => void commit()}
             >
-              {save.pending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Check />}
+              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
             </Button>
           </div>
         </div>

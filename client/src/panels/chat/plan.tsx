@@ -16,10 +16,7 @@ function Entries({ entries }: { entries: readonly PlanEntry[] }) {
           {e.status === "completed" ? (
             <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
           ) : e.status === "in_progress" ? (
-            <LoaderCircle
-              className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-              aria-hidden
-            />
+            <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
           ) : (
             <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
           )}
@@ -67,7 +64,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
     <div data-pinned-plan className="shrink-0 px-4 pt-2">
       <section
         aria-label={t("chat:plan.title")}
-        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card/80 shadow-tile ring-1 ring-border motion-reduce:animate-none"
+        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card/80 shadow-tile ring-1 ring-border"
       >
         <i
           aria-hidden
@@ -93,7 +90,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           {!open && current ? <span className="min-w-0 truncate text-muted-foreground">{current.content}</span> : null}
         </button>
         {open ? (
-          <div className="max-h-40 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5 motion-reduce:animate-none">
+          <div className="max-h-40 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5">
             <Entries entries={entries} />
           </div>
         ) : null}

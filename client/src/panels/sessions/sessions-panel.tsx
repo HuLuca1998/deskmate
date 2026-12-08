@@ -132,7 +132,7 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
 
         {sessions === undefined ? (
           <div className="grid place-items-center py-16 text-muted-foreground">
-            <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+            <LoaderCircle className="size-5 animate-spin" aria-hidden />
           </div>
         ) : view.rows.length === 0 ? (
           <p className="m-0 rounded-xl bg-secondary/25 px-4 py-12 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

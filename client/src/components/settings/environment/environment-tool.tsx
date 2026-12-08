@@ -153,7 +153,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                 <ToolIconBtn
                   tone="primary"
                   disabled
-                  icon={<LoaderCircle className="animate-spin motion-reduce:animate-none" />}
+                  icon={<LoaderCircle className="animate-spin" />}
                   label={t("settings:env.updating")}
                   onClick={() => {}}
                 />

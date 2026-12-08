@@ -180,7 +180,7 @@ export function CodexAuthCard() {
 
         {/* 更换 / 新增密钥抽屉：永远不回显旧值 */}
         {editing ? (
-          <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/60 bg-secondary/20 px-4 py-3 motion-reduce:animate-none">
+          <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/60 bg-secondary/20 px-4 py-3">
             <div className="flex items-center gap-1.5">
               <div className="relative flex-1">
                 <Input
@@ -231,7 +231,7 @@ export function CodexAuthCard() {
                 disabled={!canSaveKey}
                 onClick={() => void commitKey()}
               >
-                {setApiKey.pending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Check />}
+                {setApiKey.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
               </Button>
             </div>
             {keyError === "invalid" ? (

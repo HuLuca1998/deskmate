@@ -60,7 +60,7 @@ export function StatusMedallion({
           aria-label={t("settings:env.state.installing")}
           className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_24%,transparent)]"
         >
-          <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+          <LoaderCircle className="size-4 animate-spin" />
         </span>
       );
     }

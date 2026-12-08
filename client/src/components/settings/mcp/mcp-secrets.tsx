@@ -95,7 +95,7 @@ function SecretRow({
           aria-label={saveLabel}
           disabled={!draft || pending || saving}
         >
-          {saving ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Check />}
+          {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
         </Button>
       </div>
     </form>

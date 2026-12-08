@@ -122,7 +122,7 @@ export function CodexHeader() {
             disabled={loading || reloading}
             onClick={handleReload}
           >
-            <RefreshCw className={cn((loading || reloading) && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
           </Button>
         </div>
 

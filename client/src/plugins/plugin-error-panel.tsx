@@ -60,7 +60,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
       className="@container flex h-full w-full flex-col overflow-y-auto bg-background text-foreground [background-image:var(--panel-glow)]"
     >
       <div className="flex min-h-full w-full items-center justify-center p-4 @[420px]:p-6">
-        <div className="w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-tile)] motion-reduce:animate-none">
+        <div className="w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-tile)]">
           <div className="flex flex-col items-center gap-3.5 px-4 py-5 text-center @[360px]:flex-row @[360px]:items-start @[360px]:px-5 @[360px]:text-left">
             <span
               className={cn(
@@ -71,7 +71,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
               )}
             >
               {retrying ? (
-                <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+                <LoaderCircle className="size-5 animate-spin" aria-hidden />
               ) : (
                 <TriangleAlert className="size-5" aria-hidden />
               )}
@@ -90,12 +90,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 >
                   <i
                     aria-hidden
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      retrying
-                        ? "animate-[dm-breathe_1.4s_ease-in-out_infinite] bg-warn motion-reduce:animate-none"
-                        : "bg-destructive",
-                    )}
+                    className={cn("size-1.5 rounded-full", retrying ? "animate-breathe bg-warn" : "bg-destructive")}
                   />
                   {statusBadge}
                 </span>
@@ -114,11 +109,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 disabled={actions.restart.pending}
                 onClick={() => void actions.restart.run(pluginId)}
               >
-                {actions.restart.pending ? (
-                  <LoaderCircle className="animate-spin motion-reduce:animate-none" />
-                ) : (
-                  <RotateCw />
-                )}
+                {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
               </Button>
               {shell ? (
                 <Button
@@ -156,7 +147,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 >
                   <ChevronDown
                     className={cn(
-                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft) motion-reduce:transition-none",
+                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
                       expanded && "rotate-180",
                     )}
                   />
@@ -164,7 +155,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
               </div>
 
               {expanded ? (
-                <pre className="mt-2 mb-0 max-h-36 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text motion-reduce:animate-none">
+                <pre className="mt-2 mb-0 max-h-36 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
                   {rawDetail}
                 </pre>
               ) : null}

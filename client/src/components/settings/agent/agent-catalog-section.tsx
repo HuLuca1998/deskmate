@@ -239,7 +239,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             ) : null}
             {busy ? (
               <span className="inline-flex items-center gap-1.5 text-primary">
-                <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                <LoaderCircle className="size-3 animate-spin" aria-hidden />
                 <span>{t("settings:agent.refreshing")}</span>
               </span>
             ) : catalog && fetchedWhen ? (
@@ -263,7 +263,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             disabled={busy}
             onClick={() => void refresh.run(agent.id)}
           >
-            <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn(busy && "animate-spin")} />
           </Button>
         </div>
 
@@ -271,10 +271,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
           <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-muted-foreground">
             {busy ? (
               <>
-                <LoaderCircle
-                  className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                  aria-hidden
-                />
+                <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
                 <span>{t("settings:agent.fetchingHint", { name: agent.name })}</span>
               </>
             ) : (

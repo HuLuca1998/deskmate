@@ -153,7 +153,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                   /* 开着的面板后面一个小点；纯图标档出错时放大为醒目状态点 */
                   <i
                     className={cn(
-                      "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity",
+                      "size-[5px] shrink-0 rounded-full bg-sidebar-primary opacity-0 transition-opacity duration-(--dur-1)",
                       open && "opacity-100",
                       compact && "absolute top-[7px] right-[7px] size-1",
                       compact &&

@@ -116,7 +116,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
           disabled={checkingAll}
           onClick={() => void checkAll()}
         >
-          {checkingAll ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />}
+          {checkingAll ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
         </Button>
       </div>
 
@@ -175,7 +175,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     disabled={busy || checkingAll}
                     onClick={() => void checkOne(plugin)}
                   >
-                    {busy ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <RefreshCw />}
+                    {busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
                   </Button>
                   <Switch
                     aria-label={t(plugin.enabled ? "plugins:enable.off" : "plugins:enable.on", { name })}

@@ -53,12 +53,7 @@ function Status({ tool }: { tool: ToolItem }) {
   if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
   // 那一轮结束了也没等到结果：不算成功也不算失败
   if (toolSettled(tool)) return <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-  return (
-    <LoaderCircle
-      className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-      aria-hidden
-    />
-  );
+  return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />;
 }
 
 /** 改动行数：+3 −1 */
@@ -145,11 +140,7 @@ function Row({
           />
         </button>
       )}
-      {open ? (
-        <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none">
-          {children}
-        </div>
-      ) : null}
+      {open ? <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]">{children}</div> : null}
     </div>
   );
 }
@@ -299,9 +290,7 @@ export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolI
           {s.failed > 0 ? (
             <span className="shrink-0 text-[11px] text-destructive">{t("chat:tool.failed", { count: s.failed })}</span>
           ) : null}
-          {s.current ? (
-            <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
-          ) : null}
+          {s.current ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden /> : null}
         </>
       }
       open={open}

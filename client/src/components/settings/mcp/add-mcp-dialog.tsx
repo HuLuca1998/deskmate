@@ -240,7 +240,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
                   value={pasteText}
                   placeholder={PASTE_PLACEHOLDER}
                   spellCheck={false}
-                  className="w-full resize-y rounded-lg border border-input bg-transparent p-3 font-mono text-xs leading-relaxed text-foreground transition-colors outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 select-text"
+                  className="w-full resize-y rounded-lg border border-input bg-transparent p-3 font-mono text-xs leading-relaxed text-foreground transition-colors duration-(--dur-1) outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 select-text"
                   onChange={(event) => setPasteText(event.currentTarget.value)}
                 />
                 {parsedPaste ? (
@@ -331,7 +331,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
                         value={argsText}
                         placeholder={t("mcp:add.argsPlaceholder")}
                         spellCheck={false}
-                        className="w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground transition-colors outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 select-text"
+                        className="w-full resize-y rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground transition-colors duration-(--dur-1) outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 select-text"
                         onChange={(event) => setArgsText(event.currentTarget.value)}
                       />
                     </div>
@@ -402,7 +402,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
               aria-label={t("mcp:add.submit")}
               disabled={!canSubmit || props.pending}
             >
-              {props.pending ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Check />}
+              {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
             </Button>
           </footer>
         </form>

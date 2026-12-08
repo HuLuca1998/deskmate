@@ -218,7 +218,7 @@ function McpManager() {
       {/* 服务列表 / 加载 / 空状态 */}
       {view === undefined ? (
         <div className="grid place-items-center py-14 text-muted-foreground">
-          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+          <LoaderCircle className="size-5 animate-spin" aria-hidden />
         </div>
       ) : servers.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-card/70 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--border)]">

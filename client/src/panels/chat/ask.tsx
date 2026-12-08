@@ -103,7 +103,7 @@ function Field({
           disabled={pending}
           placeholder={t("chat:ask.note")}
           aria-label={t("chat:ask.note")}
-          className="h-8 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] text-[12.5px] motion-reduce:animate-none"
+          className="h-8 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] text-[12.5px]"
           onChange={(e) => f.other && set(f.other, e.currentTarget.value)}
         />
       ) : null}
@@ -206,7 +206,7 @@ export const AskCard = memo(function AskCard({
     <section
       data-ask-pending
       aria-label={t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form")}
-      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-xl bg-card p-3.5 shadow-tile ring-1 ring-primary/45 motion-reduce:animate-none"
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-xl bg-card p-3.5 shadow-tile ring-1 ring-primary/45"
     >
       <div className="flex items-center gap-2 text-[12px] font-medium text-primary">
         <Icon className="size-3.5" aria-hidden />

@@ -138,7 +138,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       {island.background === "panel" ? (
         <div
           aria-hidden
-          className="absolute rounded-b-tile bg-background motion-reduce:transition-none"
+          className="absolute rounded-b-tile bg-background"
           style={{
             left: panel.x,
             top: h - rb,
@@ -160,7 +160,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         <span
           aria-hidden
           data-island-grant-dot=""
-          className="pointer-events-none absolute size-2 animate-[dm-breathe_2.4s_ease-in-out_infinite] rounded-full bg-warn motion-reduce:animate-none"
+          className="pointer-events-none absolute size-2 animate-breathe rounded-full bg-warn"
           style={{
             left: rest.x + rest.width - rb - 10,
             top: Math.max(0, (h - 8) / 2),
@@ -172,7 +172,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         <button
           type="button"
           data-island-grant-btn=""
-          className="absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
+          className="absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
           style={{
             left: panel.x + panel.width - rb - 60,
             top: Math.max(0, (h - 28) / 2),
@@ -191,7 +191,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       ) : null}
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
+        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
         style={{
           left: panel.x + rb,
           top: Math.max(0, (h - 28) / 2),
@@ -207,7 +207,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       </button>
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92] motion-reduce:transition-none"
+        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
         style={{
           left: panel.x + panel.width - rb - 28,
           top: Math.max(0, (h - 28) / 2),
@@ -246,7 +246,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           return (
             <div
               key={item.key}
-              className="grid motion-reduce:transition-none"
+              className="grid"
               style={{
                 gridColumn: `${item.x + 1} / span ${item.w}`,
                 gridRow: `${item.y + 1} / span ${item.h}`,
@@ -295,7 +295,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
           return (
             <div
               key={item.key}
-              className="grid motion-reduce:transition-none"
+              className="grid"
               style={{
                 gridColumn: `${item.x + 1} / span ${item.w}`,
                 gridRow: `${item.y + 1} / span ${item.h}`,

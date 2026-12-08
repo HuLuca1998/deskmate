@@ -112,7 +112,7 @@ export function ConfirmJobsDialog() {
             ))
           ) : (
             <li className="flex items-center justify-center gap-2 rounded-xl bg-secondary/30 px-3 py-6 text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
-              <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
               <span>{t("settings:env.planning")}</span>
             </li>
           )}
@@ -123,7 +123,7 @@ export function ConfirmJobsDialog() {
             {t("settings:env.cancel")}
           </Button>
           <Button onClick={() => void start()} disabled={!jobs || run.pending}>
-            {run.pending ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
+            {run.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
             {t("settings:env.start")}
           </Button>
         </DialogFooter>
@@ -134,7 +134,7 @@ export function ConfirmJobsDialog() {
 
 const STATE_ICON: Record<JobView["state"], React.ReactNode> = {
   queued: <Clock className="size-3.5 text-muted-foreground" />,
-  running: <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" />,
+  running: <LoaderCircle className="size-3.5 animate-spin text-primary" />,
   done: <Check className="size-3.5 text-ok" />,
   failed: <AlertCircle className="size-3.5 text-destructive" />,
   cancelled: <Ban className="size-3.5 text-muted-foreground" />,
@@ -249,11 +249,11 @@ export function JobsPanel() {
   const activeCount = jobs.filter((j) => j.state === "queued" || j.state === "running").length;
 
   return (
-    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] motion-reduce:animate-none">
+    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
       <div className="flex items-center justify-between gap-2 border-b border-border/65 bg-secondary/30 px-3.5 py-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
           {activeCount > 0 ? (
-            <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+            <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden />
           ) : (
             <Terminal className="size-3.5 text-muted-foreground" aria-hidden />
           )}

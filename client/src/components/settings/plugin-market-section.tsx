@@ -89,7 +89,7 @@ function MarketCard({
               href={entry.repo}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground underline-offset-4 transition-colors duration-(--dur-1) hover:text-foreground hover:underline"
               title={t("plugins:market.openRepo", { name })}
             >
               <span>GitHub</span>
@@ -126,11 +126,7 @@ function MarketCard({
               aria-label={t("plugins:market.install", { name })}
               onClick={() => void startInstall()}
             >
-              {checking ? (
-                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <Download className="size-4" />
-              )}
+              {checking ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
             </Button>
           )}
         </div>
