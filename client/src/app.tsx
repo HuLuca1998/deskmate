@@ -1,23 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { OpenRequest } from "../../server/src/contract/open.ts";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { closeClient } from "./api/island.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
-import { ABOUT_SECTION } from "./components/settings/about-section.tsx";
-import { AGY_SECTION } from "./components/settings/agent/agy-section.tsx";
-import { CODEX_SECTION } from "./components/settings/codex/codex-section.tsx";
-import { ENVIRONMENT_SECTION } from "./components/settings/environment/environment-section.tsx";
-import { GENERAL_SECTION } from "./components/settings/general-section.tsx";
-import { ISLAND_SECTION } from "./components/settings/island-section.tsx";
-import { LOOK_SECTION } from "./components/settings/look-section.tsx";
-import { MCP_SECTION } from "./components/settings/mcp/mcp-section.tsx";
-import { PERMISSIONS_SECTION } from "./components/settings/permissions-section.tsx";
-import { PLUGIN_MARKET_SECTION } from "./components/settings/plugin-market-section.tsx";
-import { usePluginsSection } from "./components/settings/plugins-section.tsx";
-import { SettingsDialog } from "./components/settings/settings-dialog.tsx";
+import { MARKET_TAB } from "./components/settings/sections.ts";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
@@ -41,18 +30,8 @@ import { pluginPanelId } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
-/** 设置的分类：固定的几类，加上按插件列表现拼的「插件」（插在 ABOUT 前面，见下面的 useMemo） */
-const SECTIONS = [
-  GENERAL_SECTION,
-  LOOK_SECTION,
-  ISLAND_SECTION,
-  ENVIRONMENT_SECTION,
-  CODEX_SECTION,
-  AGY_SECTION,
-  MCP_SECTION,
-  PERMISSIONS_SECTION,
-  ABOUT_SECTION,
-];
+/** 设置对话框连同十来个分类页：第一次打开设置时才加载，不占首屏 */
+const SettingsHost = lazy(() => import("./components/settings/settings-host.tsx"));
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;
@@ -90,13 +69,10 @@ export function App({ initial, savedDock }: AppProps) {
   /** 缺权限的申请弹窗现在问的是哪一样；undefined 是没开 */
   const [needed, setNeeded] = useState<PermissionId | undefined>(undefined);
   const closeNeeded = useCallback(() => setNeeded(undefined), []);
-  const lastTab = useRef(SECTIONS[0]?.id ?? "look");
-  // 「插件市场」与「插件」放在「关于与更新」前面
-  const pluginsSection = usePluginsSection();
-  const sections = useMemo(
-    () => [...SECTIONS.filter((s) => s !== ABOUT_SECTION), PLUGIN_MARKET_SECTION, pluginsSection, ABOUT_SECTION],
-    [pluginsSection],
-  );
+  /** 上次停在哪个分类；"" 是还没开过，由对话框自己落到第一个分类 */
+  const lastTab = useRef("");
+  /** 设置开过没有：开过才挂上对话框（它是按需加载的），之后留着，关闭的退场动画才播得完 */
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const home = useHomeWidgets();
@@ -134,6 +110,7 @@ export function App({ initial, savedDock }: AppProps) {
 
   const openSettings = useCallback((tab?: string) => {
     if (tab) lastTab.current = tab;
+    setSettingsLoaded(true);
     setSettingsTab(tab ?? lastTab.current);
   }, []);
 
@@ -149,8 +126,7 @@ export function App({ initial, savedDock }: AppProps) {
       const result = controls.current?.openTarget(request, plugins);
       // 主人自己点的才收起设置；agent 开的不打断主人正在设置里做的事
       if (result === "opened" && request.source === "user") setSettingsTab(undefined);
-      if (result === "noHandler" && request.source !== "follow")
-        showOpenNoHandlerToast(() => openSettings(PLUGIN_MARKET_SECTION.id));
+      if (result === "noHandler" && request.source !== "follow") showOpenNoHandlerToast(() => openSettings(MARKET_TAB));
       return result;
     },
     [queryClient, openSettings],
@@ -214,23 +190,26 @@ export function App({ initial, savedDock }: AppProps) {
         <TopBarButtons />
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <WorkspaceGrantDialog />
-        <SettingsDialog
-          open={settingsTab !== undefined}
-          sections={sections}
-          env={{
-            settings,
-            patch,
-            scheme,
-            update,
-            resetDock: () => controls.current?.reset(),
-          }}
-          tab={settingsTab ?? lastTab.current}
-          onTab={(tab) => {
-            lastTab.current = tab;
-            setSettingsTab(tab);
-          }}
-          onClose={() => setSettingsTab(undefined)}
-        />
+        {settingsLoaded ? (
+          <Suspense fallback={null}>
+            <SettingsHost
+              open={settingsTab !== undefined}
+              env={{
+                settings,
+                patch,
+                scheme,
+                update,
+                resetDock: () => controls.current?.reset(),
+              }}
+              tab={settingsTab ?? lastTab.current}
+              onTab={(tab) => {
+                lastTab.current = tab;
+                setSettingsTab(tab);
+              }}
+              onClose={() => setSettingsTab(undefined)}
+            />
+          </Suspense>
+        ) : null}
       </Shell.Provider>
     </div>
   );

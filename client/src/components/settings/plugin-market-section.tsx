@@ -11,7 +11,7 @@ import rawMarket from "../../plugins/plugin-market.json";
 import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
 import { StagedCard } from "./plugin-staged.tsx";
 import { pluginSectionId } from "./plugins-section.tsx";
-import type { SettingsEnv, SettingsSection } from "./sections.ts";
+import { MARKET_TAB, type SettingsEnv, type SettingsSection } from "./sections.ts";
 
 /**
  * 插件市场（product.md 第 75 条）：
@@ -170,7 +170,7 @@ function PluginMarketPanel({ env }: { env: SettingsEnv }) {
 }
 
 export const PLUGIN_MARKET_SECTION: SettingsSection = {
-  id: "market",
+  id: MARKET_TAB,
   title: "plugins:market.section",
   icon: <Store />,
   badge:
