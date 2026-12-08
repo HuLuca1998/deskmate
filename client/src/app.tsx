@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import type { OpenRequest } from "../../server/src/contract/open.ts";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
@@ -31,6 +33,7 @@ import { useLook } from "./hooks/use-look.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
+import { i18n } from "./i18n/index.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
@@ -133,8 +136,21 @@ export function App({ initial, savedDock }: AppProps) {
   // 「环境」里装、更新的开始和结果弹提示
   useEnvNotices();
   // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
+  // 「打开」中介（adr-022）：对话里点的、agent 的工具要开的都到这里；没有插件能处理就提示去装一个
+  const openTarget = useCallback(
+    (request: OpenRequest) => {
+      const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
+      const result = controls.current?.openTarget(request, plugins);
+      if (result === "opened") setSettingsTab(undefined);
+      if (result === "noHandler" && request.source !== "follow")
+        toast(i18n.t("shell:open.noHandler"), { id: "open-no-handler", description: i18n.t("shell:open.findPlugin") });
+      return result;
+    },
+    [queryClient],
+  );
   const stream = useEvents({
     openSettings,
+    openTarget,
     closeSettings: () => setSettingsTab(undefined),
     resetDock: () => controls.current?.reset(),
     permissionNeeded: setNeeded,
@@ -173,6 +189,7 @@ export function App({ initial, savedDock }: AppProps) {
     homeLayout: home.layout,
     homeEdit: { editing, setEditing, save: home.save },
     pins,
+    openTarget,
   };
 
   return (

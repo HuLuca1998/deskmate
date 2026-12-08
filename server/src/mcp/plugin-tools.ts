@@ -22,6 +22,13 @@ export interface ToolCallEvent {
   callId: string;
   name: string;
   args: unknown;
+  /** 哪个对话的 agent 在调（adr-022 §4）；不是从对话来的（命令行挂载）没有 */
+  origin?: ToolOrigin;
+}
+
+export interface ToolOrigin {
+  session: string;
+  project: string;
 }
 
 const MAX_TOOLS = 32;
@@ -118,7 +125,12 @@ export class PluginToolHub {
     return () => set.delete(fn);
   }
 
-  call(plugin: string, name: string, args: unknown): Promise<ToolResult> {
+  call(
+    plugin: string,
+    name: string,
+    args: unknown,
+    origin?: ToolOrigin,
+  ): Promise<ToolResult> {
     const fns = this.listeners.get(plugin);
     if (!fns || fns.size === 0)
       return Promise.resolve(errorResult("The plugin is not running."));
@@ -135,7 +147,13 @@ export class PluginToolHub {
           resolve(r);
         },
       });
-      [...fns].at(-1)?.({ type: "tool.call", callId, name, args });
+      [...fns].at(-1)?.({
+        type: "tool.call",
+        callId,
+        name,
+        args,
+        ...(origin ? { origin } : {}),
+      });
     });
   }
 

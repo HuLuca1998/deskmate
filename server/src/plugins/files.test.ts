@@ -136,3 +136,26 @@ test("hostPage：activate 成功后报告 runtime，五秒内最多一次；acti
     }
   }
 });
+
+test("sdk 的几个模块都发在 /__deskmate/ 下，名单外的同名文件不当 sdk 发", async () => {
+  const m = placeholderManifest("sample");
+  const asked: (string | undefined)[] = [];
+  const get = (name: string) =>
+    servePluginFile(
+      new URL(`deskmate-plugin://sample/__deskmate/${name}`),
+      m,
+      os.tmpdir(),
+      (n) => {
+        asked.push(n);
+        return `// ${n}`;
+      },
+    );
+  assert.equal(await (await get("sdk.js")).text(), "// sdk.js");
+  assert.equal(
+    await (await get("sdk-workspace.js")).text(),
+    "// sdk-workspace.js",
+  );
+  assert.equal((await get("sdk-types.js")).status, 404);
+  assert.equal((await get("constructor")).status, 404);
+  assert.deepEqual(asked, ["sdk.js", "sdk-workspace.js"]);
+});

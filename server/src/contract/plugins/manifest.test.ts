@@ -372,3 +372,23 @@ test("1.7 工作区清单：只认 read、空对象没声明、opens 和 launche
   ])
     assert.equal(parse({}, { launcher: invalidLauncher }).ok, false);
 });
+
+test("1.8 opens 可以指定由哪个菜单页处理：只能指自己声明过的菜单项", () => {
+  const menu = [
+    { id: "files", title: "文件", icon: "folder", page: "files.html" },
+    { id: "git", title: "Git", icon: "git-branch", page: "git.html" },
+  ];
+  const parse = (opens: unknown) =>
+    readManifest({ ...good, contributes: { menu, opens } });
+  const ok = parse([{ kind: "file" }, { kind: "gitDiff", menu: "git" }]);
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.manifest.opens, [
+    { kind: "file" },
+    { kind: "gitDiff", menu: "git" },
+  ]);
+  for (const bad of ["nope", "", 1]) {
+    const r = parse([{ kind: "file", menu: bad }]);
+    assert.ok(!r.ok, String(bad));
+    assert.ok(r.errors.includes("contributes.opens"));
+  }
+});

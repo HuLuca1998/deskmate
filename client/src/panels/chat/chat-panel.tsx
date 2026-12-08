@@ -1,18 +1,21 @@
 import type { IDockviewPanelProps } from "dockview-react";
 import { Archive, ArchiveRestore, ArrowDown, Info, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
+import { useShell } from "../../components/shell/shell-context.ts";
 import { useAgents, useChat, useChatActions, useDuration, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
+import { followTarget } from "./open-file.ts";
+import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
 
 /**
@@ -23,6 +26,8 @@ import { PinnedPlan } from "./plan.tsx";
  */
 
 const PAGE = 80;
+/** 跟随 agent 的合批时间（设计稿 A 第 5 条） */
+const FOLLOW_MS = 400;
 
 function useFeed(folded: Folded | undefined) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -183,6 +188,38 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
     [send, sessionId, feed.stick],
   );
 
+  // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
+  const shell = useShell();
+  const openTarget = useRef(shell.openTarget);
+  openTarget.current = shell.openTarget;
+  const projectId = meta?.projectId;
+  const root = projects?.find((p) => p.id === projectId)?.path;
+  const files = useMemo<ChatFiles | null>(
+    () =>
+      projectId
+        ? {
+            project: projectId,
+            root,
+            open: (target) => void openTarget.current({ target, source: "user", session: sessionId }),
+          }
+        : null,
+    [projectId, root, sessionId],
+  );
+  const busy = meta ? turnBusy(meta.status, folded?.running ?? false) : false;
+  const follow = busy && projectId && folded ? followTarget(folded.items, projectId, root) : undefined;
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  const followKey = follow?.key;
+  useEffect(() => {
+    if (!followKey) return;
+    // 合批：agent 连着读一串文件时只跟最后停下的那个，不让右边一路闪过去
+    const timer = setTimeout(() => {
+      const now = followRef.current;
+      if (now?.key === followKey) openTarget.current({ target: now.target, source: "follow", session: sessionId });
+    }, FOLLOW_MS);
+    return () => clearTimeout(timer);
+  }, [followKey, sessionId]);
+
   if (!meta)
     return (
       <div className="grid h-full place-items-center bg-background text-[12.5px] text-muted-foreground">
@@ -196,115 +233,117 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const running = turnBusy(meta.status, folded?.running ?? false);
   const pinned = pinnedPlan(folded, running);
   return (
-    <div
-      data-chat-panel={sessionId}
-      className="relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
-    >
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
-        <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          {project ? <span>{project.name} ·</span> : null}
-          <span className="inline-flex items-center gap-1">
-            <AgentIcon icon={agentInfo?.icon} className="size-3.5" />
-            <span>{agent}</span>
+    <ChatFilesProvider value={files}>
+      <div
+        data-chat-panel={sessionId}
+        className="relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
+      >
+        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
+          <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+            {project ? <span>{project.name} ·</span> : null}
+            <span className="inline-flex items-center gap-1">
+              <AgentIcon icon={agentInfo?.icon} className="size-3.5" />
+              <span>{agent}</span>
+            </span>
           </span>
-        </span>
-        {meta.status === "error" ? (
-          <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-[11px] text-destructive">
-            {t("chat:status.error")}
-          </span>
-        ) : null}
-        <Button
-          data-chat-env
-          variant={env ? "secondary" : "ghost"}
-          size="icon-sm"
-          title={t("chat:env.title")}
-          aria-label={t("chat:env.title")}
-          aria-pressed={env}
-          onClick={() => setEnv((v) => !v)}
-          className="ml-auto text-muted-foreground"
-        >
-          <Info />
-        </Button>
-      </header>
-      <div data-chat-env className="contents">
-        <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
-      </div>
-
-      <div className="relative min-h-0 flex-1">
-        <div
-          ref={feed.scroller}
-          data-chat-feed
-          onScroll={feed.onScroll}
-          className="h-full overflow-y-auto overscroll-contain"
-        >
-          <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
-            {!folded ? (
-              <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
-            ) : folded.items.length === 0 && !running ? (
-              <p className="m-0 py-16 text-center text-[13px] text-muted-foreground">
-                {t("chat:empty", { project: project?.name ?? "", agent })}
-              </p>
-            ) : (
-              feed.items.map((item) =>
-                item === pinned ? null : (
-                  <div
-                    key={item.key}
-                    className={cn(
-                      // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                      // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                      // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                      "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                      feed.fresh(item.key) &&
-                        "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
-                    )}
-                  >
-                    <ItemView
-                      item={item}
-                      root={project?.path}
-                      answering={item.kind === "ask" && actions.answer.pending}
-                      onAnswer={answer}
-                    />
-                  </div>
-                ),
-              )
-            )}
-          </div>
+          {meta.status === "error" ? (
+            <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-[11px] text-destructive">
+              {t("chat:status.error")}
+            </span>
+          ) : null}
+          <Button
+            data-chat-env
+            variant={env ? "secondary" : "ghost"}
+            size="icon-sm"
+            title={t("chat:env.title")}
+            aria-label={t("chat:env.title")}
+            aria-pressed={env}
+            onClick={() => setEnv((v) => !v)}
+            className="ml-auto text-muted-foreground"
+          >
+            <Info />
+          </Button>
+        </header>
+        <div data-chat-env className="contents">
+          <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
         </div>
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          title={t("chat:composer.toBottom")}
-          aria-label={t("chat:composer.toBottom")}
-          tabIndex={feed.atBottom ? -1 : 0}
-          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
-          onClick={feed.follow}
-          className={cn(
-            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
-          )}
-        >
-          <ArrowDown />
-        </Button>
-      </div>
 
-      {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
-      <StatusLine meta={meta} folded={folded} agent={agent} />
-      {meta.archivedAt !== undefined ? (
-        <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
-      ) : (
-        <Composer
-          agent={agent}
-          running={running}
-          ready={meta.status !== "starting" && !actions.send.pending}
-          config={meta.config}
-          usage={meta.usage}
-          onSend={onSend}
-          onCancel={() => void actions.cancel.run(sessionId)}
-          onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
-        />
-      )}
-    </div>
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={feed.scroller}
+            data-chat-feed
+            onScroll={feed.onScroll}
+            className="h-full overflow-y-auto overscroll-contain"
+          >
+            <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
+              {!folded ? (
+                <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
+              ) : folded.items.length === 0 && !running ? (
+                <p className="m-0 py-16 text-center text-[13px] text-muted-foreground">
+                  {t("chat:empty", { project: project?.name ?? "", agent })}
+                </p>
+              ) : (
+                feed.items.map((item) =>
+                  item === pinned ? null : (
+                    <div
+                      key={item.key}
+                      className={cn(
+                        // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                        // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                        // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                        "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                        feed.fresh(item.key) &&
+                          "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none",
+                      )}
+                    >
+                      <ItemView
+                        item={item}
+                        root={project?.path}
+                        answering={item.kind === "ask" && actions.answer.pending}
+                        onAnswer={answer}
+                      />
+                    </div>
+                  ),
+                )
+              )}
+            </div>
+          </div>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            title={t("chat:composer.toBottom")}
+            aria-label={t("chat:composer.toBottom")}
+            tabIndex={feed.atBottom ? -1 : 0}
+            data-to-bottom={feed.atBottom ? "hidden" : "shown"}
+            onClick={feed.follow}
+            className={cn(
+              "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+            )}
+          >
+            <ArrowDown />
+          </Button>
+        </div>
+
+        {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
+        <StatusLine meta={meta} folded={folded} agent={agent} />
+        {meta.archivedAt !== undefined ? (
+          <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
+        ) : (
+          <Composer
+            agent={agent}
+            running={running}
+            ready={meta.status !== "starting" && !actions.send.pending}
+            config={meta.config}
+            usage={meta.usage}
+            onSend={onSend}
+            onCancel={() => void actions.cancel.run(sessionId)}
+            onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
+          />
+        )}
+      </div>
+    </ChatFilesProvider>
   );
 }
 

@@ -33,6 +33,7 @@ export function createAgentStack(opts: {
     resolve: (bin) => environment.resolve(bin),
     launch: opts.fakeChat ? fakeChatLaunch : undefined,
   });
+  mcp.service.origin = (token) => chat.sessions?.originOfMount(token);
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),

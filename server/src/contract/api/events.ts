@@ -14,6 +14,7 @@ export const EVENT_TYPES = [
   "ui.resetDock",
   "ui.editingChanged",
   "ui.openPluginPanel",
+  "ui.openTarget",
   "placements.changed",
   "pins.changed",
   "island.changed",

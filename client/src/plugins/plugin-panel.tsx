@@ -34,7 +34,13 @@ export function PluginPanelBody({ id }: { id: string }) {
   }
   return (
     <div className="h-full bg-background">
-      <PluginFrame plugin={meta.plugin.id} src={meta.plugin.src} title={t(panelTitleKey(id))} className="size-full" />
+      <PluginFrame
+        plugin={meta.plugin.id}
+        src={meta.plugin.src}
+        openKey={meta.plugin.src}
+        title={t(panelTitleKey(id))}
+        className="size-full"
+      />
     </div>
   );
 }

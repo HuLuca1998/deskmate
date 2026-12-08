@@ -1,0 +1,51 @@
+import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
+import { fileTarget, type OpenTarget } from "../../../../server/src/contract/open.ts";
+
+/**
+ * 对话里哪些文字点得开、agent 正碰哪个文件（docs/adr-022-打开中介与对话联动.md §5、§6）。纯函数。
+ * 对话不认识谁来显示：只把「项目 + 项目内路径 + 行号」交给外壳的打开中介。
+ */
+
+/** 不带目录时也认作文件名的常见扩展名：`ctx.open`、`e.g` 这种不该变成链接 */
+const KNOWN_EXT =
+  /\.(md|mdx|txt|ts|tsx|js|jsx|mjs|cjs|json|jsonc|jsonl|css|scss|html|vue|svelte|py|go|rs|rb|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|zsh|sql|toml|ya?ml|ini|env|lock|xml|svg|png|jpe?g|gif|webp|pdf|csv|xlsx?)$/i;
+
+/**
+ * 行内代码像不像一个文件：agent 习惯把路径写在反引号里（`server/src/a.ts:228`）。
+ * 没有空白；带目录的要求最后一段有扩展名，不带目录的要求是常见扩展名。行号的几种写法都认。
+ */
+export function codeTarget(text: string, project: string, root: string | undefined): OpenTarget | undefined {
+  if (text.length > 512 || /[\s`'"<>|*?]/.test(text)) return undefined;
+  const target = fileTarget(text, project, root);
+  if (target?.kind !== "file") return undefined;
+  const name = target.path.slice(target.path.lastIndexOf("/") + 1);
+  if (target.path.includes("/") ? !/[^.]\.[a-z0-9]{1,8}$/i.test(name) : !KNOWN_EXT.test(name)) return undefined;
+  return target;
+}
+
+/** 这些工具碰到的文件值得「跟过去看」；搜索、跑命令、联网一次带出一堆路径，跟了只会把画面晃花 */
+const FOLLOWED = new Set(["read", "edit", "move"]);
+
+/**
+ * agent 最近碰的那个文件：从后往前找第一条读、改、挪的工具调用，取它的第一个项目内路径。
+ * key 是那条调用的 id：同一条调用只跟一次。
+ */
+export function followTarget(
+  items: readonly ChatItem[],
+  project: string,
+  root: string | undefined,
+): { key: string; target: OpenTarget } | undefined {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (item?.kind !== "tools") continue;
+    for (let j = item.tools.length - 1; j >= 0; j--) {
+      const tool = item.tools[j];
+      if (!tool || !FOLLOWED.has(tool.toolKind)) continue;
+      for (const path of [...tool.diffs.map((d) => d.path), ...tool.paths]) {
+        const target = fileTarget(path, project, root);
+        if (target) return { key: tool.id, target };
+      }
+    }
+  }
+  return undefined;
+}

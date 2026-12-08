@@ -120,11 +120,19 @@ export function hostPage(m: PluginManifest): { html: string; js: string } {
   };
 }
 
-/** 编好的 sdk：和本文件编在同一个目录（build/server/plugins/sdk-runtime.js） */
-export async function readSdk(): Promise<string> {
+/**
+ * sdk 的几个模块：地址里的名字 → 编好的文件（和本文件编在同一个目录，build/server/plugins/）。
+ * sdk.js 用相对路径 import 别的几个，所以都发在 /__deskmate/ 下面。
+ */
+export const SDK_MODULES: Readonly<Record<string, string>> = {
+  "sdk.js": "sdk-runtime.js",
+  "sdk-workspace.js": "sdk-workspace.js",
+};
+
+export async function readSdk(name = "sdk.js"): Promise<string> {
   try {
     return await fs.promises.readFile(
-      path.join(import.meta.dirname, "sdk-runtime.js"),
+      path.join(import.meta.dirname, SDK_MODULES[name] ?? ""),
       "utf8",
     );
   } catch {
@@ -142,7 +150,7 @@ export async function servePluginFile(
   url: URL,
   m: PluginManifest,
   dir: string,
-  sdk: () => string | Promise<string> = readSdk,
+  sdk: (name?: string) => string | Promise<string> = readSdk,
   commit = "",
   read: (file: string) => Promise<Uint8Array<ArrayBuffer>> = async (file) =>
     new Uint8Array(await fs.promises.readFile(file)),
@@ -164,8 +172,11 @@ export async function servePluginFile(
       ? respond(page.html, TYPES[".html"] ?? "", m)
       : respond(page.js, TYPES[".js"] ?? "", m);
   }
-  if (pathname === `${VIRTUAL_PREFIX}sdk.js`)
-    return respond(await sdk(), TYPES[".js"] ?? "", m);
+  const sdkName = pathname.startsWith(VIRTUAL_PREFIX)
+    ? pathname.slice(VIRTUAL_PREFIX.length)
+    : "";
+  if (Object.hasOwn(SDK_MODULES, sdkName))
+    return respond(await sdk(sdkName), TYPES[".js"] ?? "", m);
   const relative = pathname.replace(/^\/+/, "");
   const type = TYPES[path.extname(relative).toLowerCase()];
   if (!type) return respond("not found", "text/plain", m, 404);

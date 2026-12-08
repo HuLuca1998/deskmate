@@ -21,7 +21,11 @@ import {
   type DownstreamTool,
   type ToolResult,
 } from "../../mcp/downstream.ts";
-import { errorResult, PluginToolHub } from "../../mcp/plugin-tools.ts";
+import {
+  errorResult,
+  PluginToolHub,
+  type ToolOrigin,
+} from "../../mcp/plugin-tools.ts";
 import {
   type McpState,
   type Mount,
@@ -98,6 +102,8 @@ const LIST_WAIT_MS = 20_000;
 
 export class McpService {
   readonly hub: PluginToolHub;
+  /** 挂载是哪个对话的：对话那一层装好后填进来（网关不认识对话，adr-022 §4） */
+  origin: ((token: string) => ToolOrigin | undefined) | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
@@ -344,7 +350,12 @@ export class McpService {
     if (e.desc.kind === "tools") {
       const plugin =
         e.desc.source.kind === "plugin" ? e.desc.source.plugin : "";
-      return this.hub.call(plugin, e.tool.name, args);
+      return this.hub.call(
+        plugin,
+        e.tool.name,
+        args,
+        this.origin?.(mount.token),
+      );
     }
     try {
       await this.ensure(e.desc);

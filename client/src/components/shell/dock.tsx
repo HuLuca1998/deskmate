@@ -1,6 +1,8 @@
 import { type DockviewApi, DockviewReact, type DockviewReadyEvent, type IDockviewPanelProps } from "dockview-react";
 import { type FunctionComponent, useCallback, useEffect, useRef } from "react";
 import { readSavedDock } from "../../../../server/src/contract/checks.ts";
+import type { OpenRequest } from "../../../../server/src/contract/open.ts";
+import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
 import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
@@ -15,6 +17,7 @@ import { closeContentPanel, GroupRightActions, PanelTab, snapshotDock } from "./
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, restoreMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
+import { type OpenResult, routeOpen } from "./open-service.ts";
 import { resolveCloseAction } from "./panel-close.ts";
 import {
   getChatPanels,
@@ -114,6 +117,8 @@ export interface DockControls {
   open(id: string): void;
   /** 关当前激活组里亮着的内容面板（绝不关菜单组）；只剩最后一个内容面板时返回 false */
   closeActive(): boolean;
+  /** 「打开」中介：挑处理的插件、把面板摆到对话右边、目标送进页面（adr-022）；版面还没好时 undefined */
+  openTarget(request: OpenRequest, plugins: readonly PluginInfo[]): OpenResult | undefined;
 }
 
 /**
@@ -303,6 +308,11 @@ export function DockShell(props: DockShellProps) {
       open: (id) => {
         const api = apiRef.current;
         if (api) openPanel(api, id);
+      },
+      openTarget: (request, plugins) => {
+        const api = apiRef.current;
+        if (!api || menuAt.current.busy) return undefined;
+        return routeOpen(api, request, plugins);
       },
       closeActive: () => {
         const api = apiRef.current;

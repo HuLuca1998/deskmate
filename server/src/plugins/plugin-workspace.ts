@@ -5,6 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import type { Cap } from "../modules/workspace/grants.ts";
 import * as access from "../workspace/access.ts";
@@ -96,7 +97,9 @@ export async function handleWorkspaceApi(
   const declared = m.permissions.workspace;
   const cap: Cap = action.startsWith("git.") ? "git" : "files";
   const special =
-    action === "workspace.projects" || action === "workspace.request";
+    action === "workspace.projects" ||
+    action === "workspace.request" ||
+    action === "workspace.open";
   if (
     special
       ? !declared || (!declared.files && !declared.git)
@@ -104,6 +107,7 @@ export async function handleWorkspaceApi(
   )
     throw new ApiError(ERRORS.pluginPermission, { name: "workspace" });
   const post = [
+    "workspace.open",
     "workspace.request",
     "workspace.stat",
     "workspace.watch",
@@ -147,6 +151,38 @@ export async function handleWorkspaceApi(
         git: declared?.git === "read",
       }),
     });
+  if (action === "workspace.open") {
+    // 请宿主把一个目标开给主人看（adr-022 §3）。不给权限：这种目标要的能力没授权就不开，
+    // 插件借「打开」探不出没授权的项目里有什么。agent 常给绝对路径，项目根里面的转成相对的
+    const t: Record<string, unknown> = {
+      ...(r.target as Record<string, unknown> | null),
+      project,
+    };
+    const kindCap: Cap = t.kind === "file" ? "files" : "git";
+    if (
+      declared?.[kindCap] !== "read" ||
+      !service.grants.allowed(id, source, project, kindCap)
+    )
+      throw new ApiError(ERRORS.workspaceNotGranted, {
+        project,
+        cap: kindCap,
+      });
+    if (typeof t.path === "string" && t.path.startsWith("/"))
+      t.path =
+        projectPath(t.path, service.project(project).path) ??
+        projectPath(t.path, await service.root(project)) ??
+        t.path;
+    const target = readOpenTarget(t);
+    if (!target) throw new ApiError(ERRORS.invalid, { field: "target" });
+    const session =
+      r.session === undefined ? undefined : text(r.session, "session");
+    service.open({
+      target,
+      source: r.source === "follow" ? "follow" : "agent",
+      ...(session ? { session } : {}),
+    });
+    return reply({ target });
+  }
   // 退订只是放掉资源，撤销授权之后也要能退，不查授权
   if (action === "workspace.unwatch") {
     streamResources(id, r.stream).remove(`workspace:${project}`);

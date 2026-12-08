@@ -100,6 +100,14 @@ export class SessionService {
     );
   }
 
+  /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
+  originOfMount(
+    token: string,
+  ): { session: string; project: string } | undefined {
+    const s = this.d.store.list().find((x) => x.mount === token);
+    return s ? { session: s.id, project: s.projectId } : undefined;
+  }
+
   list(): SessionMeta[] {
     return this.d.store
       .list()

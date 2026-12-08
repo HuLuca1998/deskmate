@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react";
 import type { AppInfo } from "../../../../server/src/contract/checks.ts";
+import type { OpenRequest } from "../../../../server/src/contract/open.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import type { Pins } from "../../hooks/use-pins.ts";
 import type { HomeItem } from "../../panels/home/grid.ts";
 import type { HomeEdit } from "../../panels/home/home-panel.tsx";
 import type { WidgetRegistry } from "../../widgets/registry.ts";
+import type { OpenResult } from "./open-service.ts";
 
 /**
  * dockview 画的面板拿不到 App 的 props，需要的东西从这里取。
@@ -26,6 +28,11 @@ export interface ShellContext {
   homeEdit: HomeEdit;
   /** 固定到桌面的面板（product.md 第 59 条） */
   pins: Pins;
+  /**
+   * 「打开」中介（adr-022）：对话里点文件、agent 碰到文件都从这里交出去，谁来显示由宿主挑。
+   * 没有插件能处理时由外壳提示主人（follow 不提示）。
+   */
+  openTarget(request: OpenRequest): OpenResult | undefined;
 }
 
 export const Shell = createContext<ShellContext | null>(null);

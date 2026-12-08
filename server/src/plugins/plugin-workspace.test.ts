@@ -4,6 +4,7 @@ import { truncateSync } from "node:fs";
 import { type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import type { OpenRequest } from "../contract/open.ts";
 import { readManifest } from "../contract/plugins/manifest.ts";
 import { EventHub } from "../http/events-hub.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
@@ -59,7 +60,9 @@ function setup(
       return h as WatchHandle;
     },
   });
+  const opened: OpenRequest[] = [];
   const workspace = new WorkspaceService({
+    open: (request) => opened.push(request),
     grants,
     requests,
     hub,
@@ -110,6 +113,7 @@ function setup(
     };
   return {
     ...f,
+    opened,
     events,
     grants,
     requests,
@@ -338,6 +342,54 @@ test("现代流 watch 去重、撤销清资源、重授权可再订、断流与�
   await old.body?.cancel();
 });
 
+test("请宿主打开：要对应能力的授权，绝对路径转成项目内的，越出项目的不收", async (t) => {
+  const s = setup(t);
+  const open = (target: unknown, extra: object = {}) =>
+    s.data("workspace.open", { project: "p", target, ...extra });
+  // 没授权：不开，也不透露文件在不在
+  assert.equal(
+    (await open({ kind: "file", path: "a.txt" })).code,
+    ERRORS.workspaceNotGranted.code,
+  );
+  assert.equal(s.opened.length, 0);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: false });
+  assert.equal((await open({ kind: "file", path: "a.txt", line: 2 })).code, 0);
+  assert.equal(
+    (
+      await open(
+        { kind: "file", path: `${s.root}/a.txt`, project: "other" },
+        { session: "s1", source: "follow" },
+      )
+    ).code,
+    0,
+  );
+  assert.deepEqual(s.opened, [
+    {
+      target: { kind: "file", project: "p", path: "a.txt", line: 2 },
+      source: "agent",
+    },
+    {
+      target: { kind: "file", project: "p", path: "a.txt" },
+      source: "follow",
+      session: "s1",
+    },
+  ]);
+  // 只给了读文件：git 类的目标不开
+  assert.equal(
+    (await open({ kind: "commit", oid: "abcdef1" })).code,
+    ERRORS.workspaceNotGranted.code,
+  );
+  for (const path of ["../x", "/etc/passwd", ""])
+    assert.equal(
+      (await open({ kind: "file", path })).code,
+      ERRORS.invalid.code,
+      path,
+    );
+  assert.equal((await open(null)).code, ERRORS.workspaceNotGranted.code);
+  assert.equal(s.opened.length, 2);
+});
+
+// 放在最后：它把这个插件的令牌桶用光
 test("工作区的 POST 和别的改动一样限频：连发超过突发上限就被拒", async (t) => {
   const s = setup(t);
   s.grants.grant("sample", "source-a", "p", { files: true, git: true });

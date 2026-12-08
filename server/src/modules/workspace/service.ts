@@ -1,4 +1,5 @@
 import type { Project } from "../../contract/chat/views.ts";
+import type { OpenRequest } from "../../contract/open.ts";
 import type { GitReader, RepoInfo } from "../../workspace/git.ts";
 import { realRoot } from "../../workspace/paths.ts";
 import type { WorkspaceGrants } from "./grants.ts";
@@ -15,7 +16,10 @@ export class WorkspaceService {
   private roots = new Map<string, Promise<string>>();
   private repos = new Map<string, Promise<RepoInfo>>();
   private off: () => void;
+  private publishOpen: ((request: OpenRequest) => void) | undefined;
   constructor(o: {
+    /** 把「打开」请求交给界面（adr-022）；不给就是没有界面可开（测试） */
+    open?: (request: OpenRequest) => void;
     grants: WorkspaceGrants;
     requests: GrantRequests;
     hub: WorkspaceHub;
@@ -27,6 +31,7 @@ export class WorkspaceService {
     this.hub = o.hub;
     this.git = o.git;
     this.projects = o.projects;
+    this.publishOpen = o.open;
     this.off = this.grants.onRevoke((plugin, project) =>
       this.hub.dropOwner(plugin, project),
     );
@@ -56,6 +61,10 @@ export class WorkspaceService {
       void repo.catch(() => this.repos.delete(p.path));
     }
     return repo;
+  }
+  /** 「打开」中介：宿主不替谁读内容，只把目标转给界面，由界面挑处理的插件（adr-022 §2） */
+  open(request: OpenRequest): void {
+    this.publishOpen?.(request);
   }
   listGrants() {
     return { grants: this.grants.list(), pending: this.requests.pending() };

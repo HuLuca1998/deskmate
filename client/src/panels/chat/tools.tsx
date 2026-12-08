@@ -24,6 +24,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
+import { FileRef } from "./open-file-context.tsx";
 
 /**
  * 工具调用（adr-017 §4）。每条都只占一行、高度从出现到跑完不变，点开才露出命令、输出和改动：
@@ -198,14 +199,23 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
         ))}
         {extra.length > 0 ? (
           <div className="flex flex-wrap gap-1">
-            {extra.map((p) => (
-              <span
-                key={p}
-                className="max-w-full truncate rounded bg-secondary/60 px-1.5 font-mono text-[11px] select-text"
-              >
-                {relPath(p, root)}
-              </span>
-            ))}
+            {extra.map((p) => {
+              const chip = "max-w-full truncate rounded bg-secondary/60 px-1.5 font-mono text-[11px] select-text";
+              return (
+                <FileRef
+                  key={p}
+                  raw={p}
+                  mode="link"
+                  className={cn(
+                    chip,
+                    "cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  )}
+                  fallback={<span className={chip}>{relPath(p, root)}</span>}
+                >
+                  {relPath(p, root)}
+                </FileRef>
+              );
+            })}
           </div>
         ) : null}
         {!tool.input && !tool.output && tool.diffs.length === 0 && extra.length === 0 ? (

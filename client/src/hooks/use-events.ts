@@ -10,6 +10,7 @@ import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readEnvironment } from "../../../server/src/contract/environment.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readMcpView } from "../../../server/src/contract/mcp.ts";
+import { type OpenRequest, readOpenRequest } from "../../../server/src/contract/open.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
 import { readPetLinkage, readPetPresentation } from "../../../server/src/contract/pet.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
@@ -48,6 +49,8 @@ export interface UiHandlers {
   permissionNeeded?(id: PermissionId): void;
   /** 客户端窗口才接：点击宠物决策/通知气泡后打开对应插件面板 */
   openPluginPanel?(plugin: string, menu: string): void;
+  /** 主进程转来的「打开」请求：agent 调插件的工具、插件自己请求（adr-022） */
+  openTarget?(request: OpenRequest): void;
   /** 客户端窗口才接：插件连着崩停下时弹可点击提示（重连补发时不触发） */
   pluginFailed?(payload: PluginFailedPayload): void;
   /** 客户端窗口才接：⌘W（应用菜单）关当前面板，只剩最后一个时收起窗口（product.md 第 59 条 2026-12-07） */
@@ -124,6 +127,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (typeof payload?.plugin === "string" && typeof payload?.menu === "string") {
             ui.current.openPluginPanel?.(payload.plugin, payload.menu);
           }
+          break;
+        }
+        case "ui.openTarget": {
+          const request = readOpenRequest(event.payload);
+          if (request) ui.current.openTarget?.(request);
           break;
         }
         case "permissions.changed":

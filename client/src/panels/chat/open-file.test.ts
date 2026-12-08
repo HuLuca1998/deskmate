@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
+import { codeTarget, followTarget } from "./open-file.ts";
+
+const ROOT = "/Users/me/app";
+
+test("行内代码像文件才点得开：带目录要有扩展名，不带目录要是常见扩展名，行号照认", () => {
+  const path = (text: string) => {
+    const t = codeTarget(text, "p", ROOT);
+    return t?.kind === "file" ? `${t.path}${t.line ? `@${t.line}` : ""}` : undefined;
+  };
+  assert.equal(path("server/src/plugins/plugin-api.ts:228"), "server/src/plugins/plugin-api.ts@228");
+  assert.equal(path(`${ROOT}/docs/adr-017-对话与项目.md`), "docs/adr-017-对话与项目.md");
+  assert.equal(path("README.md"), "README.md");
+  assert.equal(path("package.json#L3"), "package.json@3");
+  for (const no of [
+    "ctx.open",
+    "e.g",
+    "npm run build",
+    "a/b",
+    "src/",
+    "/etc/hosts",
+    "foo()",
+    "**/*.ts",
+    "x".repeat(600),
+  ])
+    assert.equal(path(no), undefined, no);
+});
+
+const tool = (id: string, toolKind: ToolItem["toolKind"], paths: string[], diffs: string[] = []): ToolItem => ({
+  id,
+  title: id,
+  toolKind,
+  status: "completed",
+  output: "",
+  paths,
+  diffs: diffs.map((p) => ({ path: p, old: "", new: "x" })),
+  start: 0,
+});
+const tools = (...list: ToolItem[]): ChatItem => ({ key: list[0]?.id ?? "", kind: "tools", tools: list });
+
+test("跟随：取最后一条读、改、挪的调用；搜索、跑命令不跟；项目外的路径跳过", () => {
+  const items: ChatItem[] = [
+    tools(tool("t1", "read", [`${ROOT}/a.ts`])),
+    { key: "x", kind: "user", text: "hi", t: 0 },
+    tools(
+      tool("t2", "edit", ["/tmp/outside.ts", "src/b.ts"], [`${ROOT}/src/c.ts`]),
+      tool("t3", "search", ["src/z.ts"]),
+    ),
+    tools(tool("t4", "execute", ["src/y.ts"])),
+  ];
+  assert.deepEqual(followTarget(items, "p", ROOT), {
+    key: "t2",
+    target: { kind: "file", project: "p", path: "src/c.ts" },
+  });
+  assert.equal(followTarget([tools(tool("t5", "read", ["/tmp/x"]))], "p", ROOT), undefined);
+  assert.equal(followTarget([], "p", ROOT), undefined);
+});
