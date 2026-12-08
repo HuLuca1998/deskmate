@@ -79,7 +79,7 @@ export function SessionRow(p: {
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute right-2 text-caption text-muted-foreground/75 tabular-nums transition-opacity duration-(--dur-1)",
+          "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
           menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
         )}
       >

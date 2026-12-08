@@ -68,7 +68,7 @@ export function Composer({
               e.preventDefault();
               void send();
             }}
-            className="max-h-48 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-body leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground/70"
+            className="max-h-48 min-h-7 flex-1 resize-none bg-transparent px-1 py-1 text-body leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground"
           />
           {running ? (
             <Button

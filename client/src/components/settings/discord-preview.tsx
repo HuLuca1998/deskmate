@@ -122,7 +122,7 @@ export function DiscordPreview({ settings, status, nowPlaying }: PreviewProps) {
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-caption leading-snug">
                   {line1 ? <b className="truncate font-semibold text-foreground">{line1}</b> : null}
                   {line2 ? <span className="truncate text-muted-foreground">{line2}</span> : null}
-                  {line3 ? <span className="truncate text-muted-foreground/85">{line3}</span> : null}
+                  {line3 ? <span className="truncate text-muted-foreground">{line3}</span> : null}
                 </div>
               </div>
               {settings.showProgress ? (

@@ -154,7 +154,7 @@ function McpManager() {
           </span>
           {servers.length > 0 ? (
             <>
-              <span aria-hidden className="text-muted-foreground/45">
+              <span aria-hidden className="text-muted-foreground">
                 ·
               </span>
               <span>{t("mcp:summary", { enabled: enabledServers, total: servers.length, tools: availableTools })}</span>
@@ -238,7 +238,7 @@ function McpManager() {
           >
             <Plus />
           </Button>
-          <small className="text-caption text-muted-foreground/85">{t("mcp:empty.hint")}</small>
+          <small className="text-caption text-muted-foreground">{t("mcp:empty.hint")}</small>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

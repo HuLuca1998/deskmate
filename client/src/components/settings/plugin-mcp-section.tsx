@@ -80,7 +80,7 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
               </span>
               <ChevronRight
                 aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-(--dur-1) group-hover:translate-x-0.5 group-hover:text-foreground"
+                className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-(--dur-1) group-hover:translate-x-0.5 group-hover:text-foreground"
               />
             </button>
           );

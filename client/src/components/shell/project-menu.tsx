@@ -126,7 +126,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
-        <span className="text-caption font-semibold tracking-wide text-muted-foreground/85">{title}</span>
+        <span className="text-caption font-semibold tracking-wide text-muted-foreground">{title}</span>
         <span className="flex items-center gap-0.5">
           <button
             type="button"
@@ -388,7 +388,7 @@ function ProjectRow(p: RowProps) {
       {p.collapsed ? null : (
         <div className="flex flex-col gap-0.5 pl-4">
           {p.sessions.length === 0 ? (
-            <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground/65">{t("shell:projects.noSessions")}</p>
+            <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
           ) : (
             p.sessions.map((session) => {
               const pid = chatPanelId(session.id);

@@ -18,7 +18,7 @@ function Entries({ entries }: { entries: readonly PlanEntry[] }) {
           ) : e.status === "in_progress" ? (
             <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
           ) : (
-            <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/50" aria-hidden />
+            <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           )}
           <span
             className={cn(

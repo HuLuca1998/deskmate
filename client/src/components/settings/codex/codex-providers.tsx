@@ -114,7 +114,7 @@ export function CodexProvidersCard() {
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                       <b className="truncate text-body font-semibold text-foreground">{displayName}</b>
                       {p.name && p.name !== p.id ? (
-                        <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground/85">
+                        <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground">
                           {p.id}
                         </code>
                       ) : null}

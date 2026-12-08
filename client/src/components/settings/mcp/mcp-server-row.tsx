@@ -204,7 +204,7 @@ export function McpServerRow(props: McpServerRowProps) {
               </span>
               {server.description || server.target ? (
                 <>
-                  <span aria-hidden className="text-muted-foreground/40">
+                  <span aria-hidden className="text-muted-foreground">
                     ·
                   </span>
                   <span className={cn("truncate", !server.description && "font-mono text-caption")}>

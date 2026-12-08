@@ -145,7 +145,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     <span className="flex min-w-0 items-center gap-2">
                       <b className="truncate text-body font-medium text-foreground">{name}</b>
                       <span className="shrink-0 font-mono text-caption text-muted-foreground">v{m.version}</span>
-                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground/75 sm:inline">
+                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground sm:inline">
                         {shortCommit(plugin.commit)}
                       </span>
                       {pendingUpdate ? (
@@ -159,7 +159,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                       <span className={cn("shrink-0", plugin.status === "error" && "text-destructive")}>
                         {statusText(plugin, t)}
                       </span>
-                      <span aria-hidden className="text-muted-foreground/40">
+                      <span aria-hidden className="text-muted-foreground">
                         ·
                       </span>
                       <span className="truncate">{t(pluginTextKey.description(id))}</span>

@@ -101,7 +101,7 @@ export function ConfirmJobsDialog() {
                   ) : null}
                 </div>
                 <div className="flex items-start gap-2 border-t border-border/60 bg-background/65 px-3 py-2">
-                  <span aria-hidden className="font-mono text-caption text-muted-foreground/70 select-none">
+                  <span aria-hidden className="font-mono text-caption text-muted-foreground select-none">
                     $
                   </span>
                   <code className="font-mono text-caption leading-relaxed break-all text-foreground/90 select-text">

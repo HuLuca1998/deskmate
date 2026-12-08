@@ -79,7 +79,7 @@ export function StatusMedallion({
       <span
         role="img"
         aria-label={t("settings:env.state.missing")}
-        className="grid size-8 shrink-0 place-items-center rounded-lg border border-dashed border-border bg-secondary/35 text-muted-foreground/75"
+        className="grid size-8 shrink-0 place-items-center rounded-lg border border-dashed border-border bg-secondary/35 text-muted-foreground"
       >
         <CircleDashed className="size-4" />
       </span>

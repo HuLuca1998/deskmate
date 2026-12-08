@@ -121,9 +121,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-foreground select-text">{choice.name}</span>
                         {showSlug ? (
-                          <code className="font-mono text-2xs text-muted-foreground/85 select-text">
-                            {choice.value}
-                          </code>
+                          <code className="font-mono text-2xs text-muted-foreground select-text">{choice.value}</code>
                         ) : null}
                         {isChosenDefault ? (
                           <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-primary">

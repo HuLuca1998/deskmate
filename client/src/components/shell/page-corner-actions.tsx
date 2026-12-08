@@ -46,7 +46,7 @@ export function PageCornerActions({ id }: { id: string }) {
         "absolute right-3.5 bottom-3.5 z-30 flex items-center gap-1 rounded-full bg-card/65 p-1 shadow-tile ring-1 ring-foreground/15 backdrop-blur-xl transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft",
         editing
           ? "scale-100 opacity-95 hover:opacity-100"
-          : "scale-[0.95] opacity-25 hover:scale-100 hover:opacity-100 focus-within:scale-100 focus-within:opacity-100",
+          : "scale-[0.95] opacity-65 hover:scale-100 hover:opacity-100 focus-within:scale-100 focus-within:opacity-100",
       )}
     >
       {isHome ? (

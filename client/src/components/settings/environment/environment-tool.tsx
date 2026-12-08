@@ -61,7 +61,7 @@ export function ToolCard({ id }: { id: ToolId }) {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <b className="truncate text-body font-semibold text-foreground">{name}</b>
-          <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground/85">{tool.bin}</code>
+          <code className="shrink-0 font-mono text-caption leading-none text-muted-foreground">{tool.bin}</code>
           {showSourceChip ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-2xs leading-none text-muted-foreground">
               {tool.pinned ? (
@@ -207,7 +207,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                   aria-label={toggleLabel}
                   aria-expanded={expanded}
                   onClick={() => setExpanded((v) => !v)}
-                  className="text-muted-foreground/75 hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRight
                     className={cn(
