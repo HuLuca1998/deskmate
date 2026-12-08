@@ -21,6 +21,10 @@ import {
   type DownstreamTool,
   type ToolResult,
 } from "../../mcp/downstream.ts";
+import { type Conn, Downstreams } from "../../mcp/downstreams.ts";
+
+export type { Conn };
+
 import {
   capResult,
   errorResult,
@@ -49,14 +53,6 @@ import {
  */
 
 /** 下游连接：测试里换成假的 */
-export interface Conn {
-  start(): Promise<void>;
-  listTools(): Promise<DownstreamTool[]>;
-  callTool(name: string, args: unknown): Promise<ToolResult>;
-  close(): void;
-  lastError(): string;
-}
-
 export interface McpServiceDeps {
   file: JsonFile;
   secretsFile: JsonFile;
@@ -76,14 +72,6 @@ interface Desc {
   kind: McpKind;
   prefix: string;
   transport?: McpTransport;
-}
-
-interface Runtime {
-  conn?: Conn;
-  status: McpStatus;
-  error?: string;
-  tools?: DownstreamTool[];
-  starting?: Promise<void>;
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
@@ -116,7 +104,7 @@ export class McpService {
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
-  private readonly runtime = new Map<string, Runtime>();
+  private readonly runtime: Downstreams;
   private readonly toolListeners = new Set<() => void>();
 
   constructor(deps: McpServiceDeps) {
@@ -124,6 +112,19 @@ export class McpService {
     this.state = readMcpState(deps.file.read());
     this.secrets = readSecrets(deps.secretsFile.read());
     this.hub = new PluginToolHub(() => this.changed());
+    this.runtime = new Downstreams({
+      open: (id, t) => openTransport(deps.vault, t, this.secrets[id] ?? {}),
+      connect: deps.connect ?? ((t, onExit) => new Downstream(t, onExit)),
+      log: deps.log,
+      starting: () => this.viewChanged(),
+      settled: (id, tools) => {
+        if (tools) {
+          this.state.servers[id] = { ...this.setting(id), cache: tools };
+          this.save();
+        }
+        this.changed();
+      },
+    });
   }
 
   // —— 管理器用的 ——
@@ -191,7 +192,7 @@ export class McpService {
     this.state.servers[id] = s;
     this.save();
     if (s.enabled) void this.ensure(desc);
-    else this.stop(id);
+    else this.runtime.stop(id);
     this.changed();
     return this.view();
   }
@@ -239,11 +240,10 @@ export class McpService {
   deleteServer(id: string): McpView {
     if (!this.state.owners.some((o) => o.id === id))
       throw new ApiError(ERRORS.mcpNotFound, { id });
-    this.stop(id);
+    this.runtime.stop(id);
     this.state.owners = this.state.owners.filter((o) => o.id !== id);
     delete this.state.servers[id];
     delete this.secrets[id];
-    this.runtime.delete(id);
     this.save();
     this.changed();
     return this.view();
@@ -251,7 +251,7 @@ export class McpService {
 
   restartServer(id: string): McpView {
     const desc = this.require(id);
-    this.stop(id);
+    this.runtime.stop(id);
     void this.ensure(desc);
     this.changed();
     return this.view();
@@ -299,15 +299,15 @@ export class McpService {
     for (const id of this.hub.plugins())
       if (!active.has(id)) this.hub.clear(id);
     const live = new Set(this.descs().map((d) => d.id));
-    for (const id of [...this.runtime.keys()]) {
+    for (const id of this.runtime.ids()) {
       if (live.has(id)) continue;
-      this.stop(id);
+      this.runtime.stop(id);
     }
     this.changed();
   }
 
   stopAll(): void {
-    for (const id of [...this.runtime.keys()]) this.stop(id);
+    for (const id of this.runtime.ids()) this.runtime.stop(id);
     this.d.file.flush();
     this.d.secretsFile.flush();
   }
@@ -489,74 +489,7 @@ export class McpService {
       !this.setting(desc.id).enabled
     )
       return Promise.resolve();
-    const rt = this.runtime.get(desc.id) ?? { status: "idle" as McpStatus };
-    this.runtime.set(desc.id, rt);
-    if (rt.starting) return rt.starting;
-    if (rt.status === "ready" || rt.status === "error")
-      return Promise.resolve();
-    rt.starting = this.start(desc, rt).finally(() => {
-      rt.starting = undefined;
-    });
-    return rt.starting;
-  }
-
-  private async start(desc: Desc, rt: Runtime): Promise<void> {
-    const transport = desc.transport as McpTransport;
-    const filled = await openTransport(
-      this.d.vault,
-      transport,
-      this.secrets[desc.id] ?? {},
-    );
-    if (!filled) {
-      rt.status = "error";
-      rt.error = "err.mcp.secretMissing";
-      this.changed();
-      return;
-    }
-    rt.status = "starting";
-    delete rt.error;
-    this.viewChanged();
-    const make = this.d.connect ?? ((t, onExit) => new Downstream(t, onExit));
-    const conn = make(filled, (reason) => {
-      if (rt.conn !== conn) return;
-      rt.conn = undefined;
-      rt.status = "error";
-      rt.error = reason.slice(0, 300) || "exited";
-      this.d.log?.(`mcp ${desc.id} exited: ${reason}`);
-      this.changed();
-    });
-    rt.conn = conn;
-    try {
-      await conn.start();
-      const tools = await conn.listTools();
-      if (rt.conn !== conn) return;
-      rt.tools = tools;
-      rt.status = "ready";
-      this.state.servers[desc.id] = { ...this.setting(desc.id), cache: tools };
-      this.save();
-    } catch (err) {
-      if (rt.conn === conn) {
-        rt.conn = undefined;
-        rt.status = "error";
-        const detail =
-          conn.lastError() ||
-          (err instanceof Error ? err.message : String(err));
-        rt.error = detail.slice(0, 300);
-      }
-      conn.close();
-    }
-    this.changed();
-  }
-
-  private stop(id: string): void {
-    const rt = this.runtime.get(id);
-    if (!rt) return;
-    const conn = rt.conn;
-    rt.conn = undefined;
-    rt.status = "idle";
-    delete rt.error;
-    conn?.close();
-    this.runtime.delete(id);
+    return this.runtime.ensure(desc.id, desc.name, desc.transport);
   }
 
   private save(): void {
