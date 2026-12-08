@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
+import { AgentIconById } from "../../components/agent-icon.tsx";
 import { openPanel } from "../../components/shell/menu-panel.tsx";
 import { badgeOf } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
@@ -176,7 +177,7 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
 const ROW_BTN =
   "grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform,translate,scale] duration-(--dur-1) hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]";
 
-/** 一行：标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
+/** 一行：agent 图标、标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
 function Row(p: {
   row: SessionRowData;
   now: number;
@@ -202,6 +203,7 @@ function Row(p: {
         onClick={p.onOpen}
         className="flex h-full min-w-0 flex-1 items-center rounded-lg pr-[15rem] pl-3 text-left outline-none transition-colors duration-(--dur-1) hover:bg-secondary/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
+        <AgentIconById id={session.agent} className="mr-2 size-4 text-muted-foreground" />
         {badge ? (
           <span className="mr-2 flex shrink-0 items-center">
             {BADGES[badge]}
