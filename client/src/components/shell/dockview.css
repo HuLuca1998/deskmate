@@ -91,6 +91,23 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
   background: transparent;
 }
 
+/* 菜单和右边内容之间一条分界线（用户 2026-12-09「菜单这边也没有边界感」）：右边贴着的是暗一档的工具视图时，
+   两块底色太近分不开。画在菜单这一组的右沿，不占宽度（菜单的宽度是量过、会记下来的） */
+.dockview-theme-deskmate .dv-groupview[data-menu] {
+  position: relative;
+}
+
+.dockview-theme-deskmate .dv-groupview[data-menu]::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+  content: "";
+  pointer-events: none;
+}
+
 /* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标签往右让开，按钮本身不挪 */
 .dv-groupview[data-lead] .dv-tabs-and-actions-container {
   padding-left: var(--lead-pad, 0);
