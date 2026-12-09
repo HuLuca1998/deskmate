@@ -87,8 +87,8 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2">
-            <b className="text-[13px] font-medium text-foreground">{t("plugins:installed.group")}</b>
-            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+            <b className="text-body font-medium text-foreground">{t("plugins:installed.group")}</b>
+            <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
               {props.plugins.length}
             </span>
           </div>
@@ -106,11 +106,11 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
               className="h-7 gap-1.5 px-2.5"
             >
               {updatingCount > 0 ? (
-                <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <ArrowUpCircle className="size-3.5" />
               )}
-              <span className="font-mono text-[11.5px] font-semibold tabular-nums">{updateAllCount}</span>
+              <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
             </Button>
           ) : null}
           <Button
@@ -121,7 +121,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
             disabled={updates.checking || updatingCount > 0}
             onClick={updates.recheck}
           >
-            <RefreshCw className={cn(updates.checking && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn(updates.checking && "animate-spin")} />
           </Button>
         </div>
       </div>
@@ -154,9 +154,9 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <b className="truncate text-[13px] font-medium text-foreground">{name}</b>
-                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">v{m.version}</span>
-                      <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground/75 sm:inline">
+                      <b className="truncate text-body font-medium text-foreground">{name}</b>
+                      <span className="shrink-0 font-mono text-caption text-muted-foreground">v{m.version}</span>
+                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground/75 sm:inline">
                         {shortCommit(plugin.commit)}
                       </span>
                       <UpdateStatusBadge view={view} />
@@ -166,7 +166,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                       <span className={cn("shrink-0", plugin.status === "error" && "text-destructive")}>
                         {statusText(plugin, t)}
                       </span>
-                      <span aria-hidden className="text-muted-foreground/40">
+                      <span aria-hidden className="text-muted-foreground">
                         ·
                       </span>
                       <span className="truncate">{t(pluginTextKey.description(id))}</span>
@@ -183,7 +183,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     onClick={() => void runUpdateOne(id)}
                   >
                     {view.busy ? (
-                      <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+                      <LoaderCircle className="animate-spin" />
                     ) : view.hasUpdate && !view.review ? (
                       <ArrowUpCircle />
                     ) : (

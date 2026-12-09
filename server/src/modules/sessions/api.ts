@@ -13,19 +13,19 @@ const body = (raw: unknown): Record<string, unknown> =>
 const MAX_PROMPT = 100_000;
 
 export const sessionsApi = (service: SessionService) => ({
-  listAgents: (() => service.listAgents()) satisfies Handler,
-  listSessions: (() => service.list()) satisfies Handler,
-  createSession: (({ body: raw }) => {
+  sessionsListAgents: (() => service.listAgents()) satisfies Handler,
+  sessionsList: (() => service.list()) satisfies Handler,
+  sessionsCreate: (({ body: raw }) => {
     const b = body(raw);
     const agent = AGENT_IDS.find((a) => a === b.agent);
     if (!agent) throw new ApiError(ERRORS.invalid, { field: "agent" });
     return service.create(idOf(b.projectId), agent);
   }) satisfies Handler,
-  getSession: (({ query }) =>
+  sessionsGet: (({ query }) =>
     service.get(idOf(query.get("id")))) satisfies Handler,
-  getEnvironment: (({ query }) =>
+  sessionsGetEnvironment: (({ query }) =>
     service.environment(idOf(query.get("id")))) satisfies Handler,
-  updateSession: (({ body: raw }) => {
+  sessionsUpdate: (({ body: raw }) => {
     const b = body(raw);
     const patch: {
       title?: string;
@@ -50,9 +50,9 @@ export const sessionsApi = (service: SessionService) => ({
     }
     return service.update(idOf(b.id), patch);
   }) satisfies Handler,
-  deleteSession: (({ body: raw }) =>
+  sessionsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
-  sendPrompt: (({ body: raw }) => {
+  sessionsSendPrompt: (({ body: raw }) => {
     const b = body(raw);
     if (
       typeof b.text !== "string" ||
@@ -62,7 +62,7 @@ export const sessionsApi = (service: SessionService) => ({
       throw new ApiError(ERRORS.invalid, { field: "text" });
     return service.send(idOf(b.id), b.text);
   }) satisfies Handler,
-  cancelTurn: (async ({ body: raw }) => {
+  sessionsCancelTurn: (async ({ body: raw }) => {
     await service.cancel(idOf(body(raw).id));
     return {};
   }) satisfies Handler,

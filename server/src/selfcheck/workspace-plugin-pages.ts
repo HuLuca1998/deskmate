@@ -118,7 +118,7 @@ export async function verifyFilesAndLiveRefresh(
     async () =>
       Boolean(
         await filesFrame.executeJavaScript(
-          `Boolean(document.querySelector('.empty-card') && document.querySelector('.empty-meta')?.textContent?.includes('data.bin'))`,
+          `Boolean(document.querySelector('.state-card') && document.querySelector('.info-meta-grid') && document.body.innerText.includes('data.bin'))`,
         ),
       ),
     5000,
@@ -275,7 +275,7 @@ export async function verifyGitPage(
     gitFrame,
     "git.html",
     `(() => {
-      const row = document.querySelector('.group-unstaged .change-row');
+      const row = [...document.querySelectorAll('.change-row')].find((r) => r.title.endsWith('src/app.ts'));
       if (!row) return null;
       const r = row.getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
@@ -306,31 +306,82 @@ export async function verifyGitPage(
   settings.patch({ appearance: { palette: "graphite", mode: "dark" } });
   await wait(500);
 
+  // 两栏版面：本地（改动、分支、工作树、stash）| 线上（上游、提交历史）。窄到一栏时才有「本地 / 线上」两个切换
+  const showColumn = async (index: number, label: string) => {
+    const narrow = await gitFrame.executeJavaScript(
+      `Boolean(document.querySelector('.app-shell.is-narrow'))`,
+    );
+    if (!narrow) return;
+    await clickInFrame(
+      win,
+      gitFrame,
+      "git.html",
+      `(() => {
+        const b = document.querySelectorAll('.narrow-seg button[role="tab"]')[${index}];
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        return r.width > 0 ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null;
+      })()`,
+      label,
+    );
+    await wait(300);
+  };
+  // 提交历史是虚拟列表：数的是表头的「最近 N 条」，不是页面里的行数；翻页按钮在列表最底下
+  const historyCount = `Number(/\\d+/.exec(document.querySelector('.history-section-head .group-count')?.textContent ?? '')?.[0] ?? 0)`;
+  const toHistoryEnd = `(() => {
+    let s = document.querySelector('.commit-row')?.parentElement;
+    while (s && s.scrollHeight <= s.clientHeight + 1) s = s.parentElement;
+    if (s) s.scrollTop = s.scrollHeight;
+  })()`;
+  // 每次现找页面：版面一变（详情收起、窄宽切换）宿主可能换了一个 frame，旧的句柄不能再用
+  const git = () => {
+    const f = findPluginFrame(win, "git.html");
+    if (!f) throw new Error("git iframe missing");
+    return f;
+  };
+  // 看着改动详情时它占着右边那一栏：先关掉详情，「线上」才露出来
   await clickInFrame(
     win,
-    gitFrame,
+    git(),
     "git.html",
     `(() => {
-      const b = document.querySelectorAll('button[role="tab"]')[1];
+      const b = document.querySelector('.diff-meta')?.parentElement?.querySelector('button');
       if (!b) return null;
       const r = b.getBoundingClientRect();
-      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      return r.width > 0 ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null;
     })()`,
-    "git history tab",
+    "git detail close button",
   );
+  await wait(400);
+  await shot("git-columns-dark");
+  console.log("WORKSPACE_PLUGIN step6 detail closed");
+  await showColumn(1, "git remote column");
   await waitUntil(
     async () =>
       Boolean(
-        await gitFrame.executeJavaScript(
-          `document.querySelectorAll('.commit-row').length === 30 && Boolean(document.querySelector('.pager-ibtn'))`,
+        await git().executeJavaScript(
+          `${historyCount} === 50 && document.querySelectorAll('.commit-row').length > 0`,
         ),
       ),
     5000,
-    "git history first page 30 commits",
+    "git history first page 50 commits",
   );
+  console.log("WORKSPACE_PLUGIN step6 history first page ok");
+  await git().executeJavaScript(toHistoryEnd);
+  await waitUntil(
+    async () =>
+      Boolean(
+        await git().executeJavaScript(
+          `Boolean(document.querySelector('.pager-ibtn'))`,
+        ),
+      ),
+    3000,
+    "git history load-more button at the end of the list",
+  );
+  console.log("WORKSPACE_PLUGIN step6 history pager visible");
   await clickInFrame(
     win,
-    gitFrame,
+    git(),
     "git.html",
     `(() => {
       const b = document.querySelector('.pager-ibtn');
@@ -342,30 +393,22 @@ export async function verifyGitPage(
     "git history load more",
   );
   await waitUntil(
-    async () =>
-      Boolean(
-        await gitFrame.executeJavaScript(
-          `document.querySelectorAll('.commit-row').length >= 34 && !document.querySelector('.pager-ibtn')`,
+    async () => {
+      await git().executeJavaScript(toHistoryEnd);
+      return Boolean(
+        await git().executeJavaScript(
+          `${historyCount} >= 58 && !document.querySelector('.pager-ibtn')`,
         ),
-      ),
+      );
+    },
     5000,
     "git history second page loaded",
   );
+  console.log("WORKSPACE_PLUGIN step6 history second page ok");
 
-  await clickInFrame(
-    win,
-    gitFrame,
-    "git.html",
-    `(() => {
-      const b = document.querySelectorAll('button[role="tab"]')[2];
-      if (!b) return null;
-      const r = b.getBoundingClientRect();
-      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
-    })()`,
-    "git refs tab",
-  );
-  const refsCheck = (await gitFrame.executeJavaScript(`(() => {
-    const txt = document.querySelector('.git-left-body')?.textContent ?? '';
+  await showColumn(0, "git local column");
+  const refsCheck = (await git().executeJavaScript(`(() => {
+    const txt = document.querySelector('.local-meta')?.textContent ?? '';
     return {
       hasMain: txt.includes('main'),
       hasFeatureBranch: txt.includes('feature/demo'),

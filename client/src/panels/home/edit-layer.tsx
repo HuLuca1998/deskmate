@@ -12,7 +12,7 @@ export function Slots({ cells, leaving }: { cells: readonly Cell[]; leaving?: bo
         <i
           key={`${x}-${y}`}
           aria-hidden
-          className={`relative ${leaving ? "animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]" : "animate-[dm-slot-in_var(--dur-2)_var(--ease-out-soft)_backwards]"} rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20 motion-reduce:animate-none`}
+          className={`relative ${leaving ? "animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]" : "animate-[dm-slot-in_var(--dur-2)_var(--ease-out-soft)_backwards]"} rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20`}
           style={{ gridColumn: x + 1, gridRow: y + 1 }}
         />
       ))}
@@ -37,7 +37,7 @@ export function DropFrame({
     <div
       ref={frameRef}
       aria-hidden
-      className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-(--dur-1) ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10 motion-reduce:transition-none"
+      className="pointer-events-none absolute top-0 left-0 z-10 rounded-tile border-2 border-dashed border-primary bg-primary/10 shadow-[0_0_20px_color-mix(in_srgb,var(--primary)_18%,transparent)] transition-transform duration-(--dur-1) ease-out-soft data-[bad]:border-destructive data-[bad]:bg-destructive/10"
       style={{
         width: size(item.w, grid),
         height: size(item.h, grid),

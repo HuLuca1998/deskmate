@@ -103,8 +103,8 @@
   border-radius: calc(var(--radius) * 0.6) !important;
   background: transparent !important;
   transition:
-    color var(--dur-1) ease,
-    background-color var(--dur-1) ease;
+    color var(--dur-1) ease-out,
+    background-color var(--dur-1) ease-out;
 }
 
 .dockview-theme-deskmate .dv-tab:hover {
@@ -118,7 +118,7 @@
 
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
 .dockview-theme-deskmate .dv-sash {
-  transition: background-color var(--dur-2) ease 0.12s;
+  transition: background-color var(--dur-2) var(--ease-out-soft) var(--dur-1);
 }
 
 .dockview-theme-deskmate .dv-sash:hover {
@@ -165,14 +165,6 @@
 /* 菜单那一组的标签栏不显示，dockview 给它留的拖动把手也用不上 */
 .dv-groupview[data-menu] .dv-content-container {
   height: 100%;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dm-group-close,
-  .dm-tab-close,
-  .dockview-theme-deskmate .dv-tab {
-    transition: none;
-  }
 }
 
 /* 顶部栏：空白处能拖着挪窗口；最左边的固定按钮不拖（top-bar.tsx） */

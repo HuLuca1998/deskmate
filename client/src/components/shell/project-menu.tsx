@@ -10,28 +10,32 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
 import { openPanel } from "./menu-panel.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
-import { byProject, loadCollapsed, popoverAt, saveCollapsed, toggled } from "./project-menu.ts";
+import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
+import { SIDEBAR_ROW } from "./sidebar-parts.tsx";
 
 /**
  * 侧栏「项目」区块（adr-017，product.md 第 90 条），在插件分组下面（product.md 第 90 条，2026-12-04 用户定插件在上）。完整档直接列出项目和缩进的对话；
@@ -62,9 +66,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const [collapsed, setCollapsedState] = useState<ReadonlySet<string>>(loadCollapsed);
   // 关的时候留着内容，弹窗淡出时字不会先变空；n 让每次打开都是新的一份（改名框从当前标题开始）
   const [dialog, setDialog] = useState<{ d: Dialog; open: boolean; n: number }>();
-  const [popover, setPopover] = useState<{ top: number; left: number }>();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const floating = useRef<HTMLDivElement>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const now = useMinuteClock();
 
   const setCollapsed = (id: string, collapse?: boolean) =>
@@ -73,17 +75,20 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
       if (next !== prev) saveCollapsed(next);
       return next;
     });
-  const show = (d: Dialog) => setDialog((prev) => ({ d, open: true, n: (prev?.n ?? 0) + 1 }));
+  const show = (d: Dialog) => {
+    setPopoverOpen(false);
+    setDialog((prev) => ({ d, open: true, n: (prev?.n ?? 0) + 1 }));
+  };
   const hide = () => setDialog((prev) => prev && { ...prev, open: false });
   const open = (sessionId: string) => {
     openPanel(containerApi, chatPanelId(sessionId));
-    setPopover(undefined);
+    setPopoverOpen(false);
   };
   /** 打开「对话」页：给了项目就只看它（侧栏项目的「查看这个项目的全部对话」），不给是全部 */
   const viewAll = (projectId?: string) => {
     requestSessionsScope(projectId);
     openPanel(containerApi, SESSIONS_PANEL);
-    setPopover(undefined);
+    setPopoverOpen(false);
   };
   const archive = (session: SessionMeta) =>
     void actions.update
@@ -100,9 +105,8 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   };
 
   useEffect(() => {
-    if (!compact) setPopover(undefined);
+    if (!compact) setPopoverOpen(false);
   }, [compact]);
-  useDismiss(popover !== undefined, [trigger, floating], () => setPopover(undefined));
 
   const add = t("shell:projects.add");
   const title = t("shell:projects.title");
@@ -122,7 +126,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
-        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground/85">{title}</span>
+        <span className="text-caption font-semibold tracking-wide text-muted-foreground">{title}</span>
         <span className="flex items-center gap-0.5">
           <button
             type="button"
@@ -174,41 +178,32 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   return (
     <>
       {compact ? (
-        <>
-          <button
-            ref={trigger}
-            type="button"
+        <DropdownMenu open={popoverOpen} onOpenChange={setPopoverOpen}>
+          <DropdownMenuTrigger
             title={title}
             aria-label={title}
-            aria-expanded={popover !== undefined}
             aria-current={chatActive ? "page" : undefined}
-            onClick={() => {
-              const rect = trigger.current?.getBoundingClientRect();
-              setPopover((v) => (v || !rect ? undefined : popoverAt(rect, window.innerHeight, POPOVER_H)));
-            }}
             className={cn(
-              "relative flex h-[34px] w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]",
-              (chatActive || popover) && "bg-sidebar-accent text-sidebar-foreground",
+              SIDEBAR_ROW,
+              "w-11 justify-center px-0",
+              (chatActive || popoverOpen) && "bg-sidebar-accent text-sidebar-foreground",
             )}
           >
             <FolderKanban className="size-4" />
             {anyWaiting ? (
               <i aria-hidden className="absolute top-[6px] right-[6px] size-1.5 rounded-full bg-primary" />
             ) : null}
-          </button>
-          {popover
-            ? createPortal(
-                <div
-                  ref={floating}
-                  style={{ ...popover, maxHeight: POPOVER_H }}
-                  className="fixed z-50 w-64 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-dialog ring-1 ring-border motion-reduce:animate-none"
-                >
-                  {list}
-                </div>,
-                document.body,
-              )
-            : null}
-        </>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="right"
+            align="start"
+            sideOffset={8}
+            style={{ maxHeight: POPOVER_H }}
+            className="w-64 rounded-xl p-2 shadow-dialog"
+          >
+            {list}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : (
         <section aria-label={title} className="my-2 flex flex-col border-y border-sidebar-border/70 py-2">
           {list}
@@ -292,7 +287,7 @@ function ProjectRow(p: RowProps) {
             name: p.project.name,
           })}
           onClick={p.onToggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-[13px] font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
         >
           <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
@@ -378,7 +373,7 @@ function ProjectRow(p: RowProps) {
                         </span>
                       </span>
                       {agent.installed ? null : (
-                        <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <span className="ml-2 shrink-0 rounded bg-secondary px-1.5 py-0.5 text-2xs text-muted-foreground">
                           {t("shell:projects.installInSettings")}
                         </span>
                       )}
@@ -393,7 +388,7 @@ function ProjectRow(p: RowProps) {
       {p.collapsed ? null : (
         <div className="flex flex-col gap-0.5 pl-4">
           {p.sessions.length === 0 ? (
-            <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground/65">{t("shell:projects.noSessions")}</p>
+            <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
           ) : (
             p.sessions.map((session) => {
               const pid = chatPanelId(session.id);
@@ -416,36 +411,4 @@ function ProjectRow(p: RowProps) {
       )}
     </div>
   );
-}
-
-/** 相对时间（5m、3h）每 30 秒刷一次 */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-/** 浮层开着时：按 Esc、点到外面就关；点到它弹出的子菜单、对话框不算外面 */
-function useDismiss(active: boolean, inside: RefObject<HTMLElement | null>[], close: () => void) {
-  const latest = useRef({ inside, close });
-  latest.current = { inside, close };
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && latest.current.close();
-    const onDown = (e: PointerEvent) => {
-      const el = e.target instanceof Element ? e.target : null;
-      if (latest.current.inside.some((r) => r.current?.contains(el))) return;
-      if (el?.closest("[data-slot='dropdown-menu-content'], [data-slot='dialog-content']")) return;
-      latest.current.close();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
-  }, [active]);
 }

@@ -170,10 +170,12 @@ test("进程没了：没答的卡片失效；下一句 resume 接上并重设主
   );
   const ask = items(sessions, meta.id).find((i) => i.kind === "ask");
   assert.equal(ask?.kind === "ask" && ask.state, "expired");
-  assert.ok(
-    items(sessions, meta.id).some(
-      (i) => i.kind === "error" && i.errorKey === "err.chat.agentExited",
-    ),
+  // 进程退出只记一条：不再跟一条「agent 出错」
+  assert.deepEqual(
+    items(sessions, meta.id)
+      .filter((i) => i.kind === "error")
+      .map((i) => i.kind === "error" && i.errorKey),
+    ["err.chat.agentExited"],
   );
   // 下一句：新进程 resume 旧会话，mode 回到默认后重设成 auto
   sessions.send(meta.id, "hello");
@@ -310,14 +312,26 @@ test("轮外的话：记成隐含的一轮，期间状态是工作中，安静�
   // 清单的推送同一拍里并成一次。先等上一轮晚到的元数据（用量这类）推完再数，
   // 不然它正好落在两次改名中间会多数一次（verify 满载时出现过）
   await new Promise((r) => setTimeout(r, 200));
-  const before = pushed.filter((e) => e.type === "sessions.changed").length;
+  // 单个对话变了只推它那一条（sessions.meta），不推整张清单
+  const count = (type: string) => pushed.filter((e) => e.type === type).length;
+  const before = {
+    meta: count("sessions.meta"),
+    all: count("sessions.changed"),
+  };
   await sessions.update(meta.id, { title: "a" });
   await sessions.update(meta.id, { title: "b" });
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(
-    pushed.filter((e) => e.type === "sessions.changed").length - before,
-    2,
-  );
+  assert.equal(count("sessions.meta") - before.meta, 2);
+  assert.equal(count("sessions.changed") - before.all, 0);
+  const last = pushed.findLast((e) => e.type === "sessions.meta")?.payload as {
+    id: string;
+    title: string;
+  };
+  assert.deepEqual([last.id, last.title], [meta.id, "b"]);
+  // 清单本身变了（删掉一个）：推整张
+  sessions.delete(meta.id);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(count("sessions.changed") - before.all, 1);
   sessions.shutdown();
 });
 
@@ -402,4 +416,65 @@ test("openTurn：从后往前，先碰到 turnStart 才算没收尾", () => {
     ]),
     false,
   );
+});
+
+test("进程还在起的时候点停止：这句话不再发给 agent，这一轮以 cancelled 结束", async () => {
+  const { projects, sessions, agents } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  agents.killAll();
+  await until(() => sessions.list()[0]?.status !== "ready");
+  // 进程没了：发话会重新起一个；起好之前就停
+  sessions.send(meta.id, "hello");
+  await sessions.cancel(meta.id);
+  await until(() =>
+    sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
+  );
+  const events = sessions.get(meta.id).events;
+  assert.equal(
+    events.findLast(
+      (e): e is Extract<ChatEvent, { type: "turnEnd" }> => e.type === "turnEnd",
+    )?.stop,
+    "cancelled",
+  );
+  assert.ok(!events.some((e) => e.type === "text"), "agent 不该答这一句");
+  sessions.shutdown();
+});
+
+test("网关要主人点头：在那个对话里开一张权限卡，三个选项各回各的；等不到算没答；没连着进程的没处问", async () => {
+  const { projects, sessions, owner } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  const token = "tok1";
+  assert.equal(sessions.originOfMount(token)?.session, meta.id);
+  const tool = {
+    title: "Files · search",
+    effect: "local" as const,
+    args: { q: "x" },
+  };
+  for (const [optionId, want] of [
+    ["once", "once"],
+    ["always", "always"],
+    ["deny", "deny"],
+  ] as const) {
+    const asking = sessions.askTool(token, tool);
+    const req = await until(() => owner.list()[0]);
+    assert.equal(req.ask.kind, "permission");
+    assert.equal(
+      req.ask.kind === "permission" && req.ask.title,
+      "Files · search",
+    );
+    assert.equal(sessions.list()[0]?.status, "waiting");
+    owner.answer(req.id, { kind: "permission", optionId });
+    assert.equal(await asking, want);
+  }
+  // 主人一直没答：到点收掉这张卡，回「没答」
+  assert.equal(await sessions.askTool(token, tool, 20), "timeout");
+  assert.equal(owner.list().length, 0);
+  assert.equal(await sessions.askTool("nope", tool), undefined);
+  const cards = sessions.get(meta.id).events.filter((e) => e.type === "ask");
+  assert.equal(cards.length, 4);
+  sessions.shutdown();
 });

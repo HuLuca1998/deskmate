@@ -4,6 +4,7 @@ import { truncateSync } from "node:fs";
 import { type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import type { OpenRequest } from "../contract/open.ts";
 import { readManifest } from "../contract/plugins/manifest.ts";
 import { EventHub } from "../http/events-hub.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
@@ -59,7 +60,9 @@ function setup(
       return h as WatchHandle;
     },
   });
+  const opened: OpenRequest[] = [];
   const workspace = new WorkspaceService({
+    open: (request) => opened.push(request),
     grants,
     requests,
     hub,
@@ -110,6 +113,7 @@ function setup(
     };
   return {
     ...f,
+    opened,
     events,
     grants,
     requests,
@@ -244,6 +248,14 @@ test("真实仓库读接口、二进制无内容、流式内容与大小限制�
       0,
       action,
     );
+  // 仓库信息和工作树不带本机的绝对路径
+  assert.deepEqual((await s.data("git.repo?project=p")).data, {
+    subdir: false,
+    linked: false,
+  });
+  const trees = JSON.stringify((await s.data("git.worktrees?project=p")).data);
+  assert.match(trees, /"current":true/);
+  assert.doesNotMatch(trees, /"path"|\//);
   const diff = (await s.data("git.diff?project=p&path=a.txt")).data as {
     patch: string;
   };
@@ -338,6 +350,60 @@ test("现代流 watch 去重、撤销清资源、重授权可再订、断流与�
   await old.body?.cancel();
 });
 
+test("请宿主打开：要对应能力的授权，绝对路径转成项目内的，越出项目的不收", async (t) => {
+  const s = setup(t);
+  const open = (target: unknown, extra: object = {}) =>
+    s.data("workspace.open", { project: "p", target, ...extra });
+  // 没授权：不开，也不透露文件在不在
+  assert.equal(
+    (await open({ kind: "file", path: "a.txt" })).code,
+    ERRORS.workspaceNotGranted.code,
+  );
+  assert.equal(s.opened.length, 0);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: false });
+  assert.equal((await open({ kind: "file", path: "a.txt", line: 2 })).code, 0);
+  assert.equal(
+    (
+      await open(
+        { kind: "file", path: `${s.root}/a.txt`, project: "other" },
+        { session: "s1", source: "follow" },
+      )
+    ).code,
+    0,
+  );
+  assert.deepEqual(s.opened, [
+    {
+      target: { kind: "file", project: "p", path: "a.txt", line: 2 },
+      source: "agent",
+    },
+    {
+      target: { kind: "file", project: "p", path: "a.txt" },
+      source: "follow",
+      session: "s1",
+    },
+  ]);
+  // 只给了读文件：git 类的目标不开
+  assert.equal(
+    (await open({ kind: "commit", oid: "abcdef1" })).code,
+    ERRORS.workspaceNotGranted.code,
+  );
+  for (const path of ["../x", "/etc/passwd", ""])
+    assert.equal(
+      (await open({ kind: "file", path })).code,
+      ERRORS.invalid.code,
+      path,
+    );
+  for (const bad of [null, "file", [1]])
+    assert.equal((await open(bad)).code, ERRORS.invalid.code);
+  assert.equal(
+    (await open({ kind: "file", path: "a.txt" }, { session: "s".repeat(129) }))
+      .code,
+    ERRORS.invalid.code,
+  );
+  assert.equal(s.opened.length, 2);
+});
+
+// 放在最后：它把这个插件的令牌桶用光
 test("工作区的 POST 和别的改动一样限频：连发超过突发上限就被拒", async (t) => {
   const s = setup(t);
   s.grants.grant("sample", "source-a", "p", { files: true, git: true });
@@ -348,4 +414,57 @@ test("工作区的 POST 和别的改动一样限频：连发超过突发上限�
     );
   assert.equal(codes[0], 0);
   assert.ok(codes.includes(42901), "超过突发上限后应被限频");
+});
+
+test("同样的 git 查询同时来几次只跑一次；跑完再来是新的一次", async (t) => {
+  const s = setup(t);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: true });
+  let runs = 0;
+  const status = GitReader.prototype.status;
+  t.mock.method(
+    GitReader.prototype,
+    "status",
+    function (this: GitReader, ...a: Parameters<typeof status>) {
+      runs++;
+      return status.apply(this, a);
+    },
+  );
+  const all = await Promise.all(
+    [1, 2, 3].map(() => s.data("git.status?project=p")),
+  );
+  assert.deepEqual(
+    all.map((r) => r.code),
+    [0, 0, 0],
+  );
+  assert.equal(runs, 1);
+  assert.equal((await s.data("git.status?project=p")).code, 0);
+  assert.equal(runs, 2);
+});
+
+test("撤销授权当场生效：正在跑的 git 查询被中止、回「没授权」；别的插件、别的项目的不受影响；重新授权后是新的信号", async (t) => {
+  const s = setup(t);
+  s.grants.grant("sample", "source-a", "p", { files: true, git: true });
+  // 一个不会自己结束的 status：只有它带着的信号响了才结束
+  t.mock.method(GitReader.prototype, "status", function (this: GitReader) {
+    const signal = (this as unknown as { options: { signal?: AbortSignal } })
+      .options.signal;
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+    });
+  });
+  const other = s.workspace.revoked("other", "p");
+  const elsewhere = s.workspace.revoked("sample", "q");
+  const pending = s.data("git.status?project=p");
+  await pause(30);
+  s.grants.revoke("sample", "p");
+  assert.equal((await pending).code, ERRORS.workspaceNotGranted.code);
+  assert.equal(other.aborted, false);
+  assert.equal(elsewhere.aborted, false);
+  assert.equal(s.workspace.revoked("sample", "p").aborted, false);
+  // 整个插件的授权都撤掉：它在每个项目上的都中止
+  s.grants.revoke("sample");
+  assert.equal(elsewhere.aborted, true);
+  assert.equal(other.aborted, false);
 });

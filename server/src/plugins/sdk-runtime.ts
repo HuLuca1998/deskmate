@@ -1,11 +1,13 @@
 /**
  * 插件拿到的 ctx（docs/adr-009-外来插件与热安装.md §1、§3）：这个文件编好后由协议原样发给插件页面，
  * 地址是 deskmate-plugin://<id>/__deskmate/sdk.js。它跑在插件的沙箱页面里，不是主进程：
- * 不许 import 任何东西，只用网页标准能力（fetch、EventSource、postMessage）。
+ * 只许 import 同样由协议发出去的 sdk-*.ts（files.ts 的 SDK_MODULES），别的一概不许；
+ * 只用网页标准能力（fetch、EventSource、postMessage）。
  * 插件的宿主页面和自带页面都用它：`const ctx = await connect()`。
  */
 
 import type * as SDK from "./sdk-types.ts";
+import { createWorkspace } from "./sdk-workspace.ts";
 
 export type * from "./sdk-types.ts";
 
@@ -113,7 +115,27 @@ function readFrame(r: Record<string, unknown>): SDK.Frame | undefined {
     ...(r.mode ? { mode: r.mode } : {}),
   };
 }
+/** 父页面交来的「打开」：种类、来源、项目对不上的不收（跨页面来的东西当 unknown） */
+function readOpen(r: Record<string, unknown>): SDK.OpenEvent | undefined {
+  const t = r.target as Record<string, unknown> | null;
+  if (!t || typeof t !== "object" || typeof t.project !== "string") return;
+  if (r.source !== "user" && r.source !== "agent" && r.source !== "follow")
+    return;
+  const text = (v: unknown) => typeof v === "string" && v.length > 0;
+  const ok =
+    t.kind === "file"
+      ? text(t.path) && (t.line === undefined || Number.isInteger(t.line))
+      : t.kind === "gitDiff"
+        ? text(t.path)
+        : t.kind === "commit"
+          ? text(t.oid)
+          : t.kind === "branch" && text(t.name);
+  return ok ? ({ target: t, source: r.source } as SDK.OpenEvent) : undefined;
+}
 const themeFns = new Set<(t: SDK.Theme) => void>();
+/** 宿主交来要打开的目标：还没人听时留着最后一个，页面登记 onOpen 时补发（adr-022 §3） */
+let opening: SDK.OpenEvent | undefined;
+const openFns = new Set<(e: SDK.OpenEvent) => void>();
 // 只认父页面（客户端）发来的：别的来源发的同样形状的消息不理
 page.addEventListener?.("message", (e) => {
   if (e.source !== page.parent) return;
@@ -126,6 +148,18 @@ page.addEventListener?.("message", (e) => {
     ) {
       visible = r.visible;
       for (const fn of visibilityFns) fn(visible);
+    }
+    const open = r.type === "deskmate:open" ? readOpen(r) : undefined;
+    if (open) {
+      // 回一声「收到」：宿主没等到这一声的，会在页面下次就绪时再发（iframe 被挪动会整页重载）
+      (
+        page.parent as { postMessage(m: unknown, origin: string): void }
+      ).postMessage({ type: "deskmate:opened" }, "*");
+      opening = open;
+      if (openFns.size) {
+        for (const fn of openFns) fn(opening);
+        opening = undefined;
+      }
     }
     if (r.type === "deskmate:frame") {
       const next = readFrame(r);
@@ -149,102 +183,6 @@ if (page.parent && page.parent !== globalThis) {
   (
     page.parent as { postMessage(m: unknown, origin: string): void }
   ).postMessage({ type: "deskmate:ready" }, "*");
-}
-
-/** 工作区 SDK 独立工厂；监听按项目合并，在每个 hello 后恢复。 */
-function createWorkspace(es: InstanceType<SDK.PageGlobals["EventSource"]>) {
-  let stream: string | undefined;
-  const watches = new Map<
-    string,
-    Set<(n: SDK.WorkspaceInvalidation) => void>
-  >();
-  const query = (action: string, project: string, opts: object = {}) =>
-    `${action}?${new URLSearchParams(
-      Object.entries({ project, ...opts })
-        .filter(([, v]) => v !== undefined)
-        .map(([k, v]) => [k, String(v)]),
-    )}`;
-  const reset = (project: string) => {
-    for (const fn of watches.get(project) ?? [])
-      fn({
-        project,
-        epoch: 0,
-        seq: 0,
-        invalidatedDirs: [],
-        invalidatedFiles: [],
-        dirsOnly: false,
-        git: { worktree: false, shared: false },
-        resyncRequired: true,
-      });
-  };
-  const subscribe = (project: string) => {
-    if (!stream) return;
-    const current = stream;
-    void call("workspace.watch", { stream, project })
-      .then(() => {
-        if (current === stream) reset(project);
-      })
-      .catch(() => {});
-  };
-  es.addEventListener("hello", (e) => {
-    const next = JSON.parse(e.data) as { stream?: unknown };
-    if (typeof next.stream !== "string") return;
-    stream = next.stream;
-    for (const project of watches.keys()) subscribe(project);
-  });
-  es.addEventListener("workspace.invalidated", (e) => {
-    const n = JSON.parse(e.data) as SDK.WorkspaceInvalidation;
-    for (const fn of watches.get(n.project) ?? []) fn(n);
-  });
-  es.addEventListener("resync", () => {
-    for (const project of watches.keys()) reset(project);
-  });
-  const workspace: SDK.PluginContext["workspace"] = {
-    projects: () => call("workspace.projects"),
-    request: async (project) =>
-      (await call<{ granted: boolean }>("workspace.request", { project }))
-        .granted,
-    list: (project, dir, opts) =>
-      call(query("workspace.list", project, { dir, ...opts })),
-    stat: (project, paths) => call("workspace.stat", { project, paths }),
-    read: (project, path, opts) =>
-      call(query("workspace.read", project, { path, ...opts })),
-    contentUrl: (project, path) =>
-      `/__api/v1/${query("workspace.content", project, { path })}`,
-    watch(project, fn) {
-      let fns = watches.get(project);
-      if (!fns) {
-        fns = new Set();
-        watches.set(project, fns);
-        subscribe(project);
-      }
-      const set = fns;
-      const listener = (n: SDK.WorkspaceInvalidation) => fn(n);
-      set.add(listener);
-      return () => {
-        if (!set.delete(listener) || set.size) return;
-        watches.delete(project);
-        if (stream)
-          void call("workspace.unwatch", { stream, project }).catch(() => {});
-      };
-    },
-  };
-  const git = Object.fromEntries(
-    "repo status log refs worktrees stashes numstat diff"
-      .split(" ")
-      .map((method) => [
-        method,
-        (project: string, arg?: string | object, opts?: object) =>
-          call(
-            query(
-              `git.${method}`,
-              project,
-              typeof arg === "string" ? { path: arg, ...opts } : arg,
-            ),
-          ),
-      ]),
-  ) as unknown as SDK.PluginContext["git"];
-  return { workspace, git };
 }
 
 export async function connect(opts?: {
@@ -295,6 +233,8 @@ export async function connect(opts?: {
         const s = (await call("getSystem")) as Record<string, unknown>;
         for (const fn of systemFns) fn(s);
       }
+      // 丢掉的那批里可能有 data、cache 的变化：告诉监听「不知道哪个键变了」，让它整份重读
+      for (const fn of [...dataFns, ...cacheFns]) fn(null);
     })().catch(() => {
       /* 宿主已停用时忽略这次重取，连接由浏览器处理。 */
     });
@@ -403,13 +343,21 @@ export async function connect(opts?: {
   es.addEventListener("tool.call", (e) => {
     const ev = JSON.parse(e.data) as SDK.SdkToolCall;
     const run = toolRuns.get(ev.name);
-    if (!run) return;
+    if (!run) {
+      // 后台刚重载、还没重新登记：马上说不认识，别让 agent 干等到超时
+      if (role === "main")
+        void call("toolResult", {
+          callId: ev.callId,
+          error: `Unknown tool: ${ev.name}`,
+        }).catch(() => {});
+      return;
+    }
     const args =
       typeof ev.args === "object" && ev.args !== null
         ? (ev.args as Record<string, unknown>)
         : {};
     Promise.resolve()
-      .then(() => run(args))
+      .then(() => run(args, ev.origin ? { origin: ev.origin } : {}))
       .then(
         (out) =>
           call("toolResult", { callId: ev.callId, result: toolResult(out) }),
@@ -439,7 +387,23 @@ export async function connect(opts?: {
     };
   }
   return {
-    ...createWorkspace(es),
+    ...createWorkspace(es, call),
+    open: async (target, opts) =>
+      (
+        await call<{ target: SDK.OpenTarget }>("workspace.open", {
+          project: target.project,
+          target,
+          ...opts,
+        })
+      ).target,
+    onOpen(fn) {
+      if (role !== "page") return () => {};
+      openFns.add(fn);
+      const first = opening;
+      opening = undefined;
+      if (first) fn(first);
+      return () => openFns.delete(fn);
+    },
     id: info.id,
     apiVersion: info.apiVersion,
     api: info.api,

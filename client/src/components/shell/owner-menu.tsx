@@ -61,7 +61,7 @@ export function OwnerMenu({ compact }: { compact: boolean }) {
         </Avatar>
         {compact ? null : (
           <>
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{owner}</span>
+            <span className="min-w-0 flex-1 truncate text-body font-medium">{owner}</span>
             <span className={cn("size-1.5 rounded-full", connected ? "bg-ok" : "bg-muted-foreground")} />
             <ChevronsUpDown className="size-3.5 text-muted-foreground" />
           </>

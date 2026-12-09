@@ -1,4 +1,5 @@
 import os from "node:os";
+import type { Launch } from "./chat/acp/process.ts";
 import { createChat } from "./chat/electron.ts";
 import { readyChildEnv } from "./env/child-env.ts";
 import type { EventHub } from "./http/events-hub.ts";
@@ -6,7 +7,6 @@ import { createMcp } from "./mcp/electron.ts";
 import { CodexService } from "./modules/codex/service.ts";
 import { createEnvironment } from "./modules/environment/create.ts";
 import type { PluginService } from "./modules/plugins/service.ts";
-import { fakeChatLaunch } from "./selfcheck/chat-agent.ts";
 import type { DeskmateHome } from "./store/home.ts";
 
 /**
@@ -21,8 +21,8 @@ export function createAgentStack(opts: {
   /** 编好的主进程所在目录（MCP 的桥在它下面的 cli/） */
   here: string;
   version: string;
-  /** 自查：换成进程内的假 agent，不起主人的 codex、agy */
-  fakeChat: boolean;
+  /** 自查：换成进程内的假 agent，不起主人的 codex、agy；正式启动不给（自查的代码也就不加载） */
+  fakeLaunch?: Launch | undefined;
 }) {
   const environment = createEnvironment(opts);
   void environment.start();
@@ -31,8 +31,11 @@ export function createAgentStack(opts: {
     ...opts,
     mcp,
     resolve: (bin) => environment.resolve(bin),
-    launch: opts.fakeChat ? fakeChatLaunch : undefined,
+    launch: opts.fakeLaunch,
   });
+  mcp.service.origin = (token) => chat.sessions?.originOfMount(token);
+  mcp.service.askOwner = async (token, tool) =>
+    chat.sessions?.askTool(token, tool);
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),

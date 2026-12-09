@@ -3,13 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
-import { readProjects, readSessionEventsPush, readSessions } from "../../../server/src/contract/chat/views.ts";
+import {
+  readProjects,
+  readSessionEventsPush,
+  readSessionMeta,
+  readSessions,
+  type SessionMeta,
+  upsertSession,
+} from "../../../server/src/contract/chat/views.ts";
 import { readCodex } from "../../../server/src/contract/codex.ts";
 import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readEnvironment } from "../../../server/src/contract/environment.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readMcpView } from "../../../server/src/contract/mcp.ts";
+import { type OpenRequest, readOpenRequest } from "../../../server/src/contract/open.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
 import { readPetLinkage, readPetPresentation } from "../../../server/src/contract/pet.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
@@ -30,7 +38,12 @@ import {
   type WorkspaceGrantsState,
 } from "../lib/workspace-grants.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
-import { createEventReplayGuard, type PluginFailedPayload, readPluginFailed } from "../plugins/plugin-error.ts";
+import {
+  createEventReplayGuard,
+  ONE_SHOT,
+  type PluginFailedPayload,
+  readPluginFailed,
+} from "../plugins/plugin-error.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
 import { useMediaFeed } from "./use-media.ts";
 
@@ -48,6 +61,8 @@ export interface UiHandlers {
   permissionNeeded?(id: PermissionId): void;
   /** 客户端窗口才接：点击宠物决策/通知气泡后打开对应插件面板 */
   openPluginPanel?(plugin: string, menu: string): void;
+  /** 主进程转来的「打开」请求：agent 调插件的工具、插件自己请求（adr-022） */
+  openTarget?(request: OpenRequest): void;
   /** 客户端窗口才接：插件连着崩停下时弹可点击提示（重连补发时不触发） */
   pluginFailed?(payload: PluginFailedPayload): void;
   /** 客户端窗口才接：⌘W（应用菜单）关当前面板，只剩最后一个时收起窗口（product.md 第 59 条 2026-12-07） */
@@ -83,6 +98,8 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
       const isLiveEvent = replay.onEvent(event);
       if (event.seq > 0) lastSeq = event.seq;
       const payload = event.payload as Record<string, unknown> | null;
+      // 叫界面做一件事的指令只在当时有效：断线重连补发回来的（几分钟前的「关面板」「打开文件」）不再执行
+      if (!isLiveEvent && ONE_SHOT.has(event.type)) return;
       switch (event.type) {
         case "settings.changed":
           queryClient.setQueryData(qk.settings, readSettings(event.payload));
@@ -126,6 +143,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           }
           break;
         }
+        case "ui.openTarget": {
+          const request = readOpenRequest(event.payload);
+          if (request) ui.current.openTarget?.(request);
+          break;
+        }
         case "permissions.changed":
           queryClient.setQueryData(qk.permissions, readPermissions(event.payload));
           break;
@@ -147,7 +169,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         case "plugins.failed": {
           // 重连补发（?since=）的旧事件不补弹提示，只响应实时新事件
-          if (!isLiveEvent) break;
           const failed = readPluginFailed(event.payload);
           if (failed) ui.current.pluginFailed?.(failed);
           break;
@@ -173,16 +194,30 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           // 配置项、用量变了：环境信息跟着重取（只有开着浮层的那个会真去取）
           void queryClient.invalidateQueries({ queryKey: ["sessions", "env"] });
           break;
+        case "sessions.meta": {
+          // 一个对话的状态、用量、标题变了：只换清单里那一条（清单还没取到就不管，取的时候自然是新的）
+          const meta = readSessionMeta(event.payload);
+          if (!meta) break;
+          queryClient.setQueryData<SessionMeta[]>(qk.sessions, (list) => (list ? upsertSession(list, meta) : list));
+          void queryClient.invalidateQueries({ queryKey: qk.environment(meta.id) });
+          break;
+        }
         case "sessions.event": {
           const push = readSessionEventsPush(event.payload);
-          if (!push) break;
+          if (!push) {
+            // 这一批里有界面不认的：丢掉它之后条数就对不上了，直接整份重取那个对话
+            if (typeof payload?.sessionId === "string")
+              void queryClient.invalidateQueries({ queryKey: qk.session(payload.sessionId) }, { cancelRefetch: false });
+            break;
+          }
           const key = qk.session(push.sessionId);
           const prev = queryClient.getQueryData<Folded>(key);
           if (!prev) break;
           const next = applyPush(prev, push.from, push.events);
           // 中间缺了几条（断线、坏数据）：整个重取
           if (next) queryClient.setQueryData(key, next);
-          else void queryClient.invalidateQueries({ queryKey: key });
+          // 流式时一秒十批：正在取的那一次别取消重来，不然流不停就永远取不完
+          else void queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
           break;
         }
         case "environment.changed": {

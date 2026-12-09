@@ -130,6 +130,8 @@ export interface PluginManifest {
   opens?: {
     kind: "file" | "diff" | "gitDiff" | "commit" | "branch";
     exts?: string[];
+    /** 由哪个菜单页处理（插件接口 1.8）；不写是第一个菜单项 */
+    menu?: string;
   }[];
   launcher?: MenuEntry[];
   widgets: WidgetEntry[];
@@ -448,7 +450,8 @@ export function readManifest(raw: unknown): ManifestResult {
   if (launcher.length > 4) errors.push("contributes.launcher");
   const opens: NonNullable<PluginManifest["opens"]> = [];
   if (c.opens !== undefined) {
-    if (!Array.isArray(c.opens)) errors.push("contributes.opens");
+    if (!Array.isArray(c.opens) || c.opens.length > MAX_ITEMS)
+      errors.push("contributes.opens");
     else
       for (const item of c.opens) {
         const o = record(item);
@@ -463,13 +466,15 @@ export function readManifest(raw: unknown): ManifestResult {
                 (ext) =>
                   typeof ext === "string" &&
                   /^\.[a-z0-9][a-z0-9.-]*$/.test(ext),
-              )))
+              ))) ||
+          (o.menu !== undefined && !menu.some((x) => x.id === o.menu))
         ) {
           errors.push("contributes.opens");
         } else
           opens.push({
             kind: o.kind as (typeof opens)[number]["kind"],
             ...(o.exts ? { exts: o.exts as string[] } : {}),
+            ...(o.menu ? { menu: o.menu as string } : {}),
           });
       }
   }

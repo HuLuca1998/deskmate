@@ -71,7 +71,7 @@ test("接口：archived 只认布尔值", async () => {
   const meta = await sessions.create(p?.id ?? "", "codex");
   const api = sessionsApi(sessions);
   const call = (archived: unknown) =>
-    api.updateSession({ body: { id: meta.id, archived } } as never);
+    api.sessionsUpdate({ body: { id: meta.id, archived } } as never);
   await assert.rejects(async () => call("yes"), /invalid|40001/);
   await assert.rejects(async () => call(1), /invalid|40001/);
   assert.ok(((await call(true)) as { archivedAt?: number }).archivedAt);

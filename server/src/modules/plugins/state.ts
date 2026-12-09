@@ -14,6 +14,7 @@ import {
 } from "../../contract/plugins/settings-fields.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
+import { KeyStore } from "./key-store.ts";
 
 /** 一个插件自己的持久数据最多多大（ctx.data，不可丢业务数据） */
 export const PLUGIN_DATA_MAX_BYTES = 1024 * 1024;
@@ -59,64 +60,29 @@ export class PluginState {
   private readonly views = new Map<string, Record<string, unknown>>();
   private readonly listeners = new Map<string, Set<(e: PluginEvent) => void>>();
   private readonly settingFiles = new Map<string, JsonFile>();
-  private readonly dataFiles = new Map<string, JsonFile>();
-  private readonly cacheFiles = new Map<string, JsonFile>();
   private readonly settingsMem = new Map<string, Record<string, unknown>>();
-  private readonly dataMem = new Map<string, Record<string, unknown>>();
-  private readonly cacheMem = new Map<string, Record<string, unknown>>();
-
-  private readonly dataBytes = new Map<string, Map<string, number>>();
-  private readonly cacheBytes = new Map<string, Map<string, number>>();
-  private readonly totals = new WeakMap<Map<string, number>, number>();
-
-  private indexBytes(r: Record<string, unknown>): Map<string, number> {
-    const sizes = new Map<string, number>();
-    let total = 0;
-    for (const [key, value] of Object.entries(r)) {
-      const bytes = Buffer.byteLength(JSON.stringify(value));
-      sizes.set(key, bytes);
-      total += Buffer.byteLength(JSON.stringify(key)) + bytes + 2;
-    }
-    this.totals.set(sizes, total);
-    return sizes;
-  }
-
-  private patch(
-    r: Record<string, unknown>,
-    sizes: Map<string, number>,
-    key: string,
-    value: unknown,
-    max: number,
-  ): void {
-    const old = sizes.get(key);
-    const bytes =
-      value === null ? undefined : Buffer.byteLength(JSON.stringify(value));
-    const overhead = Buffer.byteLength(JSON.stringify(key)) + 2;
-    const total =
-      (this.totals.get(sizes) ?? 0) -
-      (old === undefined ? 0 : old + overhead) +
-      (bytes === undefined ? 0 : bytes + overhead);
-    const count =
-      sizes.size - (old === undefined ? 0 : 1) + (bytes === undefined ? 0 : 1);
-    if (total + (count ? 1 : 2) > max) throw new ApiError(ERRORS.tooLarge);
-    if (bytes === undefined) {
-      delete r[key];
-      sizes.delete(key);
-    } else {
-      Object.defineProperty(r, key, {
-        value,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
-      sizes.set(key, bytes);
-    }
-    this.totals.set(sizes, total);
-  }
+  private readonly dataStore: KeyStore;
+  private readonly cacheStore: KeyStore;
 
   constructor(dirs: PluginStorageDirs, events: EventHub) {
     this.dirs = dirs;
     this.events = events;
+    const under = (root: string | undefined) => (id: string) =>
+      root ? path.join(root, safeId(id)) : undefined;
+    this.dataStore = new KeyStore({
+      dirOf: under(dirs.stateDir),
+      file: "data.json",
+      key: /^[A-Za-z0-9_.-]{1,64}$/,
+      maxBytes: PLUGIN_DATA_MAX_BYTES,
+      field: "data",
+    });
+    this.cacheStore = new KeyStore({
+      dirOf: under(dirs.cacheDir),
+      file: "cache.json",
+      key: /^[A-Za-z0-9_.:-]{1,128}$/,
+      maxBytes: PLUGIN_CACHE_MAX_BYTES,
+      field: "cache",
+    });
   }
 
   private settingFile(id: string): JsonFile {
@@ -129,36 +95,6 @@ export class PluginState {
         "setting.json",
       );
       this.settingFiles.set(id, f);
-    }
-    return f;
-  }
-
-  private dataFile(id: string): JsonFile {
-    let f = this.dataFiles.get(id);
-    if (!f) {
-      f = new JsonFile(
-        this.dirs.stateDir
-          ? path.join(this.dirs.stateDir, safeId(id))
-          : undefined,
-        "data.json",
-        { compact: true },
-      );
-      this.dataFiles.set(id, f);
-    }
-    return f;
-  }
-
-  private cacheFile(id: string): JsonFile {
-    let f = this.cacheFiles.get(id);
-    if (!f) {
-      f = new JsonFile(
-        this.dirs.cacheDir
-          ? path.join(this.dirs.cacheDir, safeId(id))
-          : undefined,
-        "cache.json",
-        { compact: true },
-      );
-      this.cacheFiles.set(id, f);
     }
     return f;
   }
@@ -251,83 +187,44 @@ export class PluginState {
     return got.values;
   }
 
-  /** 插件持久业务数据（ctx.data）：整份取、整份存 */
+  /** 插件持久业务数据（ctx.data）：整份取、整份存、按键改（value 为 null 是删掉这个键） */
   data(id: string): Record<string, unknown> {
-    let cur = this.dataMem.get(id);
-    if (!cur) {
-      cur = record(this.dataFile(id).read()) ?? {};
-      this.dataMem.set(id, cur);
-      this.dataBytes.set(id, this.indexBytes(cur));
-    }
-    return cur;
+    return this.dataStore.get(id);
   }
 
   /**
    * 只改一个键（插件接口 1.1）：后台和几个页面同时存各自的东西时，整份存会互相盖掉；
-   * 按键改，每次只动自己那一个键。value 为 null 是删掉这个键
+   * 按键改，每次只动自己那一个键
    */
   patchData(id: string, key: string, value: unknown): void {
-    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(key))
-      throw new ApiError(ERRORS.invalid, { field: "key" });
-    const r = this.data(id);
-    const sizes = this.dataBytes.get(id);
-    if (!sizes) throw new Error("missing byte index");
-    this.patch(r, sizes, key, value, PLUGIN_DATA_MAX_BYTES);
-    this.dataFile(id).write(r);
-    this.emit(id, { type: "data.changed", key: key });
+    this.dataStore.patch(id, key, value);
+    this.emit(id, { type: "data.changed", key });
   }
 
   saveData(id: string, value: unknown): void {
-    const r = record(value);
-    if (!r) throw new ApiError(ERRORS.invalid, { field: "data" });
-    if (Buffer.byteLength(JSON.stringify(r)) > PLUGIN_DATA_MAX_BYTES)
-      throw new ApiError(ERRORS.tooLarge);
-    this.dataMem.set(id, r);
-    this.dataBytes.set(id, this.indexBytes(r));
-    this.dataFile(id).write(r);
+    this.dataStore.save(id, value);
     this.emit(id, { type: "data.changed", key: null });
   }
 
   /** 插件独立隔离缓存（ctx.cache，接口 1.3）：整份取、按键读写、一键清空 */
   cache(id: string): Record<string, unknown> {
-    let cur = this.cacheMem.get(id);
-    if (!cur) {
-      cur = record(this.cacheFile(id).read()) ?? {};
-      this.cacheMem.set(id, cur);
-      this.cacheBytes.set(id, this.indexBytes(cur));
-    }
-    return cur;
+    return this.cacheStore.get(id);
   }
 
   patchCache(id: string, key: string, value: unknown): void {
-    if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(key))
-      throw new ApiError(ERRORS.invalid, { field: "key" });
-    const r = this.cache(id);
-    const sizes = this.cacheBytes.get(id);
-    if (!sizes) throw new Error("missing byte index");
-    this.patch(r, sizes, key, value, PLUGIN_CACHE_MAX_BYTES);
-    this.cacheFile(id).write(r);
-    this.emit(id, { type: "cache.changed", key: key });
+    this.cacheStore.patch(id, key, value);
+    this.emit(id, { type: "cache.changed", key });
   }
 
   saveCache(id: string, value: unknown): void {
-    const r = record(value);
-    if (!r) throw new ApiError(ERRORS.invalid, { field: "cache" });
-    if (Buffer.byteLength(JSON.stringify(r)) > PLUGIN_CACHE_MAX_BYTES)
-      throw new ApiError(ERRORS.tooLarge);
-    this.cacheMem.set(id, r);
-    this.cacheBytes.set(id, this.indexBytes(r));
-    this.cacheFile(id).write(r);
+    this.cacheStore.save(id, value);
     this.emit(id, { type: "cache.changed", key: null });
   }
 
   /** 清空单个插件的隔离缓存：不动它的 setting.json 和 data.json，并通知插件失效内存缓存 */
   clearCache(id: string): void {
     const valid = safeId(id);
-    this.cacheFiles.get(valid)?.discard();
-    this.cacheFiles.delete(valid);
-    this.cacheMem.set(valid, {});
-    this.cacheBytes.set(valid, this.indexBytes({}));
+    this.cacheStore.drop(valid);
     if (this.dirs.cacheDir) {
       fs.rmSync(path.join(this.dirs.cacheDir, valid), {
         recursive: true,
@@ -340,8 +237,7 @@ export class PluginState {
   /** 清空所有插件缓存（保留各插件的 setting.json 和 data.json） */
   clearAllCaches(): void {
     const ids = new Set<string>([
-      ...this.cacheMem.keys(),
-      ...this.cacheFiles.keys(),
+      ...this.cacheStore.ids(),
       ...this.listeners.keys(),
     ]);
     if (this.dirs.cacheDir && fs.existsSync(this.dirs.cacheDir)) {
@@ -385,16 +281,10 @@ export class PluginState {
   forgetAll(id: string): void {
     const valid = safeId(id);
     this.settingFiles.get(valid)?.discard();
-    this.dataFiles.get(valid)?.discard();
-    this.cacheFiles.get(valid)?.discard();
     this.settingFiles.delete(valid);
-    this.dataFiles.delete(valid);
-    this.cacheFiles.delete(valid);
     this.settingsMem.delete(valid);
-    this.dataMem.delete(valid);
-    this.dataBytes.delete(valid);
-    this.cacheMem.delete(valid);
-    this.cacheBytes.delete(valid);
+    this.dataStore.drop(valid);
+    this.cacheStore.drop(valid);
     if (this.dirs.stateDir) {
       fs.rmSync(path.join(this.dirs.stateDir, valid), {
         recursive: true,
@@ -422,8 +312,8 @@ export class PluginState {
 
   flush(): void {
     for (const f of this.settingFiles.values()) f.flush();
-    for (const f of this.dataFiles.values()) f.flush();
-    for (const f of this.cacheFiles.values()) f.flush();
+    this.dataStore.flush();
+    this.cacheStore.flush();
   }
 
   private emit(id: string, e: PluginEvent): void {

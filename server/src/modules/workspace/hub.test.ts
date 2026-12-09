@@ -101,3 +101,23 @@ test("查仓库期间退订不建流，非 git 项目仍能订阅文件", async 
   for (let n = 0; n < 100 && !opened; n++) await pause(10);
   assert.equal(opened, 1);
 });
+
+test("git 查不成（没装、坏了）不连累文件监听：流照开", async (t) => {
+  const f = fixture(t);
+  f.init();
+  let opened = 0;
+  const hub = new WorkspaceHub({
+    git: new GitReader({ git: "/nonexistent/git" }),
+    root: () => f.root,
+    watch: () => {
+      opened++;
+      return new Handle() as WatchHandle;
+    },
+  });
+  t.after(() => hub.dispose());
+  const notices: unknown[] = [];
+  hub.subscribe("p", "sample", (n) => notices.push(n));
+  for (let n = 0; n < 100 && !opened; n++) await pause(10);
+  assert.equal(opened, 1);
+  assert.deepEqual(notices, []);
+});

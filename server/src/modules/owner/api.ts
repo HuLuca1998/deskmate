@@ -11,8 +11,8 @@ const body = (raw: unknown): Record<string, unknown> =>
     : {};
 
 export const ownerApi = (service: OwnerService) => ({
-  listRequests: (() => service.list()) satisfies Handler,
-  answerRequest: (({ body: raw }) => {
+  ownerListRequests: (() => service.list()) satisfies Handler,
+  ownerAnswerRequest: (({ body: raw }) => {
     const b = body(raw);
     const answer = readAskAnswer(b.answer);
     if (!answer) throw new ApiError(ERRORS.invalid, { field: "answer" });

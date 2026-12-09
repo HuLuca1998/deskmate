@@ -16,7 +16,7 @@ function Badge() {
   const { env } = useEnvironment();
   const n = attention(env);
   return n > 0 ? (
-    <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium text-primary tabular-nums">
+    <span className="ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 font-mono text-2xs leading-none font-medium text-primary tabular-nums">
       {n}
     </span>
   ) : null;

@@ -40,7 +40,7 @@ export function MissingTile({ item, onRemove, leaving }: { item: HomeItem; onRem
       aria-label={label}
       title={tooltip}
       className={cn(
-        "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-[11px]",
+        "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-caption",
         errored
           ? retrying
             ? "border-warn/40 bg-warn/8 text-foreground"
@@ -51,7 +51,7 @@ export function MissingTile({ item, onRemove, leaving }: { item: HomeItem; onRem
     >
       {errored ? (
         retrying ? (
-          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn motion-reduce:animate-none" aria-hidden />
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn" aria-hidden />
         ) : (
           <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
         )

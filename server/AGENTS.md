@@ -9,12 +9,14 @@
 | --- | --- |
 | `src/index.ts` | 入口：起本机接口服务、窗口、退出 |
 | `src/http/` | 本机 HTTP 服务：鉴权、信封、推送流、路由；装配点只有 `mount.ts`（docs/rules/15-api.md） |
-| `src/modules/<模块>/` | 每个模块 `router.ts` / `api.ts` / `service.ts` 三层；`update/` 是版本检查与一键更新（adr-006） |
+| `src/modules/<模块>/` | 每个模块 `api.ts`（收发，键是路由名）/ `service.ts`（业务）两层，在 `http/mount.ts` 合起来挂上；`update/` 是版本检查与一键更新（adr-006） |
 | `src/cli/` | 命令行 `deskmate`：从 `runtime.json` 找到 app，调同一套接口 |
 | `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、组件库、固定到桌面的小窗口、插件的桌面卡片（透明无框）、应用菜单、菜单栏图标 |
 | `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
 | `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
+| `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
+| `src/workspace/` | 工作区（adr-020）：项目内读文件、监听、只读的 git；授权、监听中枢、接口在 `modules/workspace/`，「打开」中介的约定在 `contract/open.ts`（adr-022） |
 | `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘；服务和接口在 `modules/sessions/` |
 | `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
 | `src/codex/` | 按行改 TOML，只动指定的几行（product.md 第 92 条）；读写 codex 自己配置的服务和接口在 `modules/codex/` |
@@ -33,6 +35,7 @@
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
 - 专属数据目录正式版默认 `~/.deskmate/`，开发态自动隔离到 `~/.deskmate-dev/`（端口段 `47900–47949`，独立 `userData` 单实例锁，默认不开灵动岛、不抢 Discord RPC）；Chromium 内部缓存留在各自的 `userData`（adr-014）。
 - 更新的测试起本地 HTTP 服务、用 `ditto`，只在 macOS 上跑得了。
+- **发给插件的 sdk 是几个模块**：`plugins/sdk-runtime.ts`（发成 `sdk.js`）和它 import 的 `sdk-*.ts`，名单在 `plugins/files.ts` 的 `SDK_MODULES`。它们跑在插件的沙箱页面里，只许互相 import（`make check` 拦）；加一个模块要在名单里登记。
 
 ## 命令（在仓库根跑）
 

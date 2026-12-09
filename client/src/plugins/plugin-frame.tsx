@@ -3,10 +3,12 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
 import { pinWidth } from "../lib/layout-motion.ts";
+import { listenOpen, type OpenDelivery, openOutbox } from "./open-bus.ts";
 
 /**
  * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
  * 页面和客户端之间只有 postMessage 一条线：这里往里发主题（颜色变量、深浅、语言）；
+ * 面板里的页面还会收到「打开」的目标（{type:"deskmate:open"}，adr-022 §3）。
  * 收的只有一种——这个 iframe 自己、从插件的来源发来的 {type:"deskmate:ready"}（sdk 开始听主题之后发），收到就发一次主题。
  * 外框、插件名由用的地方画（组件格、面板、设置），插件的页面就假装不成 app 自己的界面。
  */
@@ -61,6 +63,11 @@ interface FrameProps {
   mode?: "card" | "expanded";
   /** 加载好以后怎么出现：fade 淡入（面板、设置页、页面组件），rise 淡入并上移（桌面卡片） */
   enter?: "fade" | "rise";
+  /**
+   * 这个页面收不收「打开」的目标：给的是 open-bus 里认它的名字（所在面板的 id）。
+   * 只有菜单面板给；组件、桌面卡片、设置页不收。
+   */
+  openKey?: string;
 }
 
 /** 插件的页面。插件更新了地址不变，iframe 不会自己重新加载：按装的提交号换一个新的，跑的就是新代码 */
@@ -73,7 +80,7 @@ export function PluginFrame(props: FrameProps) {
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
-function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: FrameProps) {
+function Frame({ plugin, src, title, className, enter = "fade", cells, mode, openKey }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const readySource = useRef<string | undefined>(undefined);
   // 加载好之前是空底：先藏着，load 以后再出现，不硬切（Fable 5.2 第二轮审查第 11 条）
@@ -137,9 +144,22 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: F
     };
     // sdk 先挂上听主题的监听，再给父页面发 ready（server/src/plugins/sdk-runtime.ts）：收到 ready 再发，一次就到。
     // 以前是加载后盲发几次碰运气（2026-12-01 实测：设置页的那一次没收到）
+    // 「打开」的目标：页面报过 ready 才发，之前到的留最后一个。
+    // follow（agent 顺带碰到的）只给露着的页面：藏在别的页签后面时不为它重画
+    // 发出去的等页面回「收到」；没回的在页面下次报 ready 时补发（面板挪组时 iframe 会重载，open-bus.ts 的 openOutbox）
+    const outbox = openOutbox((delivery) =>
+      frame.contentWindow?.postMessage({ type: "deskmate:open", ...delivery }, origin),
+    );
+    if (ready) outbox.ready();
+    const postOpen = (delivery: OpenDelivery) => {
+      if (delivery.source === "follow" && !(ready && intersecting && document.visibilityState === "visible")) return;
+      outbox.send(delivery);
+    };
+    const offOpen = openKey ? listenOpen(openKey, postOpen) : undefined;
     const onReady = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== origin) return;
       const data = event.data as { type?: unknown } | null;
+      if (data?.type === "deskmate:opened") return outbox.received();
       if (data?.type !== "deskmate:ready") return;
       ready = true;
       readySource.current = src;
@@ -148,6 +168,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: F
       post();
       postVisibility();
       postFrame();
+      outbox.ready();
     };
     window.addEventListener("message", onReady);
     const watch = new MutationObserver(post);
@@ -160,10 +181,11 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: F
       resize.disconnect();
       document.removeEventListener("visibilitychange", postVisibility);
       window.removeEventListener("message", onReady);
+      offOpen?.();
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
-  }, [plugin, src, i18n, cells, mode]);
+  }, [plugin, src, i18n, cells, mode, openKey]);
 
   // 菜单换档时版面每一帧都在变宽变窄：先把插件页面的宽度钉成起止两个宽度里大的那个、外面裁掉，
   // 到位后放开，插件页面只在最后重排一次（不钉时换档掉 4～7 帧到 27ms，审查实测）
@@ -187,7 +209,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode }: F
       className={cn(
         "block size-full border-0 bg-transparent",
         // 只动 opacity、transform（08-motion §1）；时长曲线用统一的动效档，变量没到时用默认值
-        "opacity-0 transition-[opacity,transform,translate,scale] [transition-duration:var(--dur-2,200ms)] [transition-timing-function:var(--ease-out-soft,cubic-bezier(0.2,0.8,0.2,1))] data-[shown=true]:opacity-100 motion-reduce:transition-none",
+        "opacity-0 transition-[opacity,transform,translate,scale] [transition-duration:var(--dur-2,200ms)] [transition-timing-function:var(--ease-out-soft,cubic-bezier(0.2,0.8,0.2,1))] data-[shown=true]:opacity-100",
         enter === "rise" && "translate-y-1.5 data-[shown=true]:translate-y-0",
         className,
       )}

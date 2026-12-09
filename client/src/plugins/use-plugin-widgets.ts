@@ -7,6 +7,9 @@ import type { WidgetSpec } from "../widgets/registry.ts";
 import { isLive } from "./plugin-panels.ts";
 import { pluginWidgetSpecs, type ViewSource } from "./plugin-widgets.ts";
 
+/** 缓存键的摘要：缓存里每有一条更新都要比一次，别每次现算 */
+const VIEWS_HASH = JSON.stringify(qk.pluginViews);
+
 /** 组件的样子在 react-query 的缓存里（推送 plugins.widgetView 写进来）；只在这个组件的那一份变了时通知 */
 function viewSource(queryClient: QueryClient): ViewSource {
   const all = () => queryClient.getQueryData<Record<string, unknown>>(qk.pluginViews);
@@ -15,7 +18,7 @@ function viewSource(queryClient: QueryClient): ViewSource {
     subscribe: (widget, notify) => {
       let last = all()?.[widget];
       return queryClient.getQueryCache().subscribe((event) => {
-        if (event.type !== "updated" || event.query.queryHash !== JSON.stringify(qk.pluginViews)) return;
+        if (event.type !== "updated" || event.query.queryHash !== VIEWS_HASH) return;
         const now = all()?.[widget];
         if (now === last) return;
         last = now;

@@ -60,6 +60,25 @@ export function wordFillPlan(word: TimedWord, clock: LyricsClock, nowMs: number)
 }
 
 /**
+ * 找出当前正在唱（或即将唱到）的字下标，用来只给正在唱与下一个字开 will-change-transform，
+ * 避免整句常驻大量合成层（08-motion §1）。暂停、空词表或整句已唱完时返回 -1。
+ */
+export function activeWordIndex(words: readonly TimedWord[], clock: LyricsClock, nowMs: number): number {
+  if (words.length === 0 || clock.rate <= 0) return -1;
+  const pos = lyricsPositionAt(clock, nowMs);
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w && pos < w.endMs) return i;
+  }
+  return -1;
+}
+
+/** 只给正在唱与下一个字开 will-change-transform */
+export function shouldPromoteWord(index: number, activeIdx: number): boolean {
+  return activeIdx >= 0 && (index === activeIdx || index === activeIdx + 1);
+}
+
+/**
  * 歌词组件是否应自动隐藏为完全透明（product.md 第 84 条）：
  * - 带播控的一体化播放器（controls: true）始终留着，方便随时点播/切歌；
  * - 纯透明歌词或无播控歌词：没有文字，或者当前未在播放（paused / rate <= 0）时隐藏为完全透明。

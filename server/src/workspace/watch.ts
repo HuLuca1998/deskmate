@@ -32,7 +32,6 @@ export interface ProjectWatchOptions {
   commonDir?: string;
   ignore?: readonly string[];
   batchMs?: number;
-  ringSize?: number;
   watch?: WatchFactory;
 }
 function inside(parent: string, target: string) {
@@ -42,12 +41,33 @@ function inside(parent: string, target: string) {
   );
 }
 /** 首个订阅才打开监听，最后一个离开立即释放所有流。 */
+/** 默认不看的目录：依赖和产物，一次安装、一次构建就是上万个事件 */
+const DEFAULT_IGNORE: ReadonlySet<string> = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "target",
+  ".cache",
+  ".next",
+  ".venv",
+]);
+
+/** 路径里有没有一段是忽略的目录名：顺着分隔符扫，不切数组 */
+function ignored(name: string, names: ReadonlySet<string>): boolean {
+  let from = 0;
+  for (;;) {
+    const to = name.indexOf(path.sep, from);
+    if (names.has(name.slice(from, to === -1 ? undefined : to))) return true;
+    if (to === -1) return false;
+    from = to + 1;
+  }
+}
+
 export class ProjectWatch {
   private o: ProjectWatchOptions;
   private subscribers = new Set<(n: Notice) => void>();
   private streams: WatchHandle[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private ring: Notice[] = [];
   private epoch = 0;
   private seq = 0;
   private disposed = false;
@@ -55,7 +75,9 @@ export class ProjectWatch {
   private restartTimes: number[] = [];
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
   private pending = this.empty();
+  private ignore: ReadonlySet<string>;
   constructor(o: ProjectWatchOptions) {
+    this.ignore = o.ignore ? new Set(o.ignore) : DEFAULT_IGNORE;
     this.o = o;
   }
   private empty() {
@@ -80,17 +102,8 @@ export class ProjectWatch {
         this.stop();
         this.restartTimes = [];
         this.epoch++;
-        this.ring = [];
       }
     };
-  }
-  /** 返回仍在环形缓冲内的后续通知；有缺口则要求重取。 */
-  since(seq: number): Notice[] | undefined {
-    if (!Number.isInteger(seq) || seq < 0 || seq > this.seq) return undefined;
-    if (seq === this.seq) return [];
-    if (!this.ring.length || seq < (this.ring[0]?.seq ?? 0) - 1)
-      return undefined;
-    return this.ring.filter((n) => n.seq > seq);
   }
   private start() {
     const roots = [this.o.root];
@@ -164,13 +177,8 @@ export class ProjectWatch {
       return;
     }
     const name = filename.toString();
-    if (
-      root === this.o.root &&
-      (this.o.ignore ?? ["node_modules", "dist", ".cache"]).includes(
-        name.split(path.sep)[0] ?? "",
-      )
-    )
-      return;
+    // 忽略的目录出现在路径的哪一层都丢（monorepo 里是 server/node_modules），在算任何路径之前
+    if (root === this.o.root && ignored(name, this.ignore)) return;
     const absolute = path.resolve(root, name);
     const inGit = Boolean(this.o.gitDir && inside(this.o.gitDir, absolute));
     const inCommon = Boolean(
@@ -179,15 +187,15 @@ export class ProjectWatch {
     if (inGit || inCommon) {
       const base = inCommon ? this.o.commonDir : this.o.gitDir;
       const parts = path.relative(base ?? root, absolute).split(path.sep);
+      // 按位置认：分支可以叫 fix/objects、logs、x.new，不能因为名字像就吞掉它的更新
+      const top = parts[0] === "worktrees" ? parts[2] : parts[0];
+      const last = parts.at(-1) ?? "";
       if (
-        parts.some(
-          (p) =>
-            p === "objects" ||
-            p === "logs" ||
-            p.endsWith(".lock") ||
-            p.endsWith(".new") ||
-            p.startsWith("tmp_obj_"),
-        )
+        top === "objects" ||
+        top === "logs" ||
+        last.endsWith(".lock") ||
+        last.endsWith(".new") ||
+        last.startsWith("tmp_obj_")
       )
         return;
       if (
@@ -242,8 +250,6 @@ export class ProjectWatch {
       git: { worktree: p.worktree, shared: p.shared },
       resyncRequired: p.resync,
     };
-    this.ring.push(notice);
-    if (this.ring.length > (this.o.ringSize ?? 1000)) this.ring.shift();
     for (const fn of this.subscribers) fn(notice);
   }
   /** 永久释放监听和订阅。 */
@@ -251,6 +257,5 @@ export class ProjectWatch {
     this.disposed = true;
     this.stop();
     this.subscribers.clear();
-    this.ring = [];
   }
 }

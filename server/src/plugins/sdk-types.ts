@@ -53,7 +53,36 @@ export interface NowPlaying {
   artwork?: string;
 }
 
+/** 「打开」的目标（插件接口 1.8，adr-022）：路径一律是项目内的相对路径 */
+export type OpenTarget =
+  | { kind: "file"; project: string; path: string; line?: number }
+  | { kind: "gitDiff"; project: string; path: string }
+  | { kind: "commit"; project: string; oid: string }
+  | { kind: "branch"; project: string; name: string };
+
+/** 宿主交给页面的一次「打开」。follow 是 agent 干活时顺带碰到的：要不要跟过去由页面自己定 */
+export interface OpenEvent {
+  target: OpenTarget;
+  source: "user" | "agent" | "follow";
+}
+
+/** 工具被调时的来处：哪个对话、哪个项目的 agent 在调；不是从对话来的没有 */
+export interface ToolCallInfo {
+  origin?: { session: string; project: string };
+}
+
 export interface PluginContext {
+  /**
+   * 请宿主把一个目标开给主人看（插件接口 1.8）：宿主挑声明了 opens 的插件、把面板开在对话右边。
+   * 目标的项目要已经授权；file、gitDiff 的 path 可以给项目根里面的绝对路径，回来的是转好的目标。
+   * session 填工具调用的来处，面板就开在那个对话旁边；source 填 follow 时不新开、不切页签。
+   */
+  open(
+    target: OpenTarget,
+    opts?: { session?: string; source?: "agent" | "follow" },
+  ): Promise<OpenTarget>;
+  /** 只在页面里有：宿主交来要打开的目标。页面加载好之前到的那一个，登记时补发。 */
+  onOpen(fn: (event: OpenEvent) => void): () => void;
   /** 项目文件只读能力。 */
   workspace: WorkspaceApi;
   /** Git 只读能力。 */
@@ -198,7 +227,7 @@ export interface PluginToolSpec {
   inputSchema?: Record<string, unknown>;
   /** 只看 / 改本机 / 别人会看到；外来插件的只用来显示，主人说了算 */
   effect?: "read" | "local" | "outward";
-  run(args: Record<string, unknown>): unknown;
+  run(args: Record<string, unknown>, call: ToolCallInfo): unknown;
 }
 
 /** iframe 的 CSS 像素尺寸及可选格数和桌面档位。 */
@@ -246,13 +275,11 @@ export interface WorkspaceInvalidation {
   git: { worktree: boolean; shared: boolean };
   resyncRequired: boolean;
 }
-/** Git 根目录与元数据位置。 */
+/** 项目和仓库的关系。不带本机的绝对路径。 */
 export interface WorkspaceRepo {
-  root: string;
-  toplevel: string;
-  gitDir: string;
-  commonDir: string;
+  /** 项目是仓库里的一个子目录：只有 status、numstat、diff 可用，路径都相对项目根 */
   subdir: boolean;
+  /** 项目是一个链接出来的工作树（git worktree add） */
   linked: boolean;
 }
 /** porcelain v2 文件状态。 */
@@ -296,7 +323,10 @@ export interface WorkspaceRef {
 }
 /** Git 工作树。 */
 export interface WorkspaceWorktree {
-  path: string;
+  /** 工作树目录的名字（不是完整路径） */
+  name: string;
+  /** 是不是项目所在的这一个 */
+  current: boolean;
   head?: string;
   branch?: string;
   detached: boolean;
@@ -396,4 +426,5 @@ export interface SdkToolCall {
   callId: string;
   name: string;
   args: unknown;
+  origin?: { session: string; project: string };
 }

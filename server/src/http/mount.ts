@@ -1,63 +1,63 @@
-import { mountAgents } from "../modules/agents/router.ts";
+import type { RouteName } from "../contract/api/routes.ts";
+import { agentsApi } from "../modules/agents/api.ts";
 import type { AgentSettingsService } from "../modules/agents/service.ts";
-import { mountApp } from "../modules/app/router.ts";
+import { appApi } from "../modules/app/api.ts";
 import type { AppService } from "../modules/app/service.ts";
-import { mountCodex } from "../modules/codex/router.ts";
+import { codexApi } from "../modules/codex/api.ts";
 import type { CodexService } from "../modules/codex/service.ts";
-import { mountDiag } from "../modules/diag/router.ts";
+import { diagApi } from "../modules/diag/api.ts";
 import type { DiagService } from "../modules/diag/service.ts";
-import { mountDiscord } from "../modules/discord/router.ts";
+import { discordApi } from "../modules/discord/api.ts";
 import type { DiscordService } from "../modules/discord/service.ts";
-import { mountDock } from "../modules/dock/router.ts";
+import { dockApi } from "../modules/dock/api.ts";
 import type { DockService } from "../modules/dock/service.ts";
-import { mountDrag } from "../modules/drag/router.ts";
+import { dragApi } from "../modules/drag/api.ts";
 import type { DragService } from "../modules/drag/service.ts";
-import { mountEnvironment } from "../modules/environment/router.ts";
+import { environmentApi } from "../modules/environment/api.ts";
 import type { EnvironmentService } from "../modules/environment/service.ts";
-import { mountIsland } from "../modules/island/router.ts";
+import { islandApi } from "../modules/island/api.ts";
 import type { IslandService } from "../modules/island/service.ts";
-import type { MountEndpoints } from "../modules/mcp/api.ts";
-import { mountMcp } from "../modules/mcp/router.ts";
+import { type MountEndpoints, mcpApi } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
-import { mountMedia } from "../modules/media/router.ts";
+import { mediaApi } from "../modules/media/api.ts";
 import type { MediaService } from "../modules/media/service.ts";
-import { mountOwner } from "../modules/owner/router.ts";
+import { ownerApi } from "../modules/owner/api.ts";
 import type { OwnerService } from "../modules/owner/service.ts";
-import { mountPermissions } from "../modules/permissions/router.ts";
+import { permissionsApi } from "../modules/permissions/api.ts";
 import type { PermissionService } from "../modules/permissions/service.ts";
-import { mountPet } from "../modules/pet/router.ts";
+import { petApi } from "../modules/pet/api.ts";
 import type { PetService } from "../modules/pet/service.ts";
-import { mountPins } from "../modules/pins/router.ts";
+import { pinsApi } from "../modules/pins/api.ts";
 import type { PinService } from "../modules/pins/service.ts";
-import { mountPlacements } from "../modules/placements/router.ts";
+import { placementsApi } from "../modules/placements/api.ts";
 import type { PlacementService } from "../modules/placements/service.ts";
+import { pluginsApi } from "../modules/plugins/api.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
-import { mountPlugins } from "../modules/plugins/router.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
-import { mountProjects } from "../modules/projects/router.ts";
+import { projectsApi } from "../modules/projects/api.ts";
 import type { ProjectService } from "../modules/projects/service.ts";
-import { mountSessions } from "../modules/sessions/router.ts";
+import { sessionsApi } from "../modules/sessions/api.ts";
 import type { SessionService } from "../modules/sessions/service.ts";
-import { mountSettings } from "../modules/settings/router.ts";
+import { settingsApi } from "../modules/settings/api.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
-import { mountStage } from "../modules/stage/router.ts";
+import { stageApi } from "../modules/stage/api.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
-import { mountStorage } from "../modules/storage/router.ts";
+import { storageApi } from "../modules/storage/api.ts";
 import type { StorageService } from "../modules/storage/service.ts";
-import { mountSystemMonitor } from "../modules/system-monitor/router.ts";
+import { systemMonitorApi } from "../modules/system-monitor/api.ts";
 import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
-import { mountUi } from "../modules/ui/router.ts";
+import { uiApi } from "../modules/ui/api.ts";
 import type { UiService } from "../modules/ui/service.ts";
-import { mountUpdate } from "../modules/update/router.ts";
+import { updateApi } from "../modules/update/api.ts";
 import type { Updater } from "../modules/update/updater.ts";
-import { mountWorkspace } from "../modules/workspace/router.ts";
+import { workspaceApi } from "../modules/workspace/api.ts";
 import type { WorkspaceService } from "../modules/workspace/service.ts";
-import { Router } from "./router.ts";
+import { type Handler, Router } from "./router.ts";
 
 /**
  * 唯一的装配点（docs/rules/15-api.md §7）：每个模块在这里登记一次。
- * 没登记就不生效——不做目录扫描，漏登记由 http 测试里「路由表每一条都挂上了」那条拦。
+ * 没登记就不生效——不做目录扫描；漏了哪条路由，下面的类型检查当场报出来。
  */
 export interface Services {
   workspace?: WorkspaceService;
@@ -97,38 +97,39 @@ export interface Services {
   };
 }
 
-export function mountAll(services: Services): Router {
+/** 要挂处理函数的路由：除了两条推送（它们由 http 服务自己接） */
+type Mounted = Exclude<RouteName, "eventsStream" | "eventsSocket">;
+
+export function mountAll(s: Services): Router {
   const router = new Router();
-  mountWorkspace(router, services.workspace);
-  mountApp(router, services.app);
-  mountStorage(router, services.storage);
-  mountSystemMonitor(router, services.systemMonitor);
-  mountSettings(router, services.settings);
-  mountDock(router, services.dock);
-  mountDiag(router, services.diag);
-  mountUi(router, services.ui);
-  mountPins(router, services.pins);
-  mountPlacements(router, services.placements);
-  mountIsland(router, services.island);
-  mountPet(router, services.pet);
-  mountStage(router, services.motion);
-  mountDrag(router, services.drag);
-  mountPermissions(router, services.permissions);
-  mountUpdate(router, services.update);
-  mountMedia(router, services.media);
-  mountDiscord(router, services.discord);
-  mountMcp(router, services.mcp, services.mcpEndpoints);
-  mountEnvironment(router, services.environment);
-  mountCodex(router, services.codex);
-  mountProjects(router, services.chat.projects);
-  mountSessions(router, services.chat.sessions);
-  mountOwner(router, services.chat.owner);
-  mountAgents(router, services.chat.agents);
-  mountPlugins(
-    router,
-    services.plugins,
-    services.pluginState,
-    services.desktop,
-  );
+  // 每个模块的 api 对象是一张「路由名 → 处理函数」的表；合起来必须正好盖住路由表，少一条编译不过
+  router.addAll({
+    ...workspaceApi(s.workspace),
+    ...appApi(s.app),
+    ...storageApi(s.storage),
+    ...systemMonitorApi(s.systemMonitor),
+    ...settingsApi(s.settings),
+    ...dockApi(s.dock),
+    ...diagApi(s.diag),
+    ...uiApi(s.ui),
+    ...pinsApi(s.pins),
+    ...placementsApi(s.placements),
+    ...islandApi(s.island),
+    ...petApi(s.pet),
+    ...stageApi(s.motion),
+    ...dragApi(s.drag),
+    ...permissionsApi(s.permissions),
+    ...updateApi(s.update),
+    ...mediaApi(s.media),
+    ...discordApi(s.discord),
+    ...mcpApi(s.mcp, s.mcpEndpoints),
+    ...environmentApi(s.environment),
+    ...codexApi(s.codex),
+    ...projectsApi(s.chat.projects),
+    ...sessionsApi(s.chat.sessions),
+    ...ownerApi(s.chat.owner),
+    ...agentsApi(s.chat.agents),
+    ...pluginsApi(s.plugins, s.pluginState, s.desktop),
+  } satisfies Record<Mounted, Handler>);
   return router;
 }

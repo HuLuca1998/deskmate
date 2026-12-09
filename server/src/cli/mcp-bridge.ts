@@ -21,10 +21,12 @@ export async function runMcpBridge(
   const write = (msg: unknown) =>
     process.stdout.write(`${JSON.stringify(msg)}\n`);
 
-  void listen(url, write);
-  const lines = readline.createInterface({ input: process.stdin });
-  for await (const line of lines) {
-    if (!line.trim()) continue;
+  const fail = (id: unknown, message: string) => {
+    if (id !== null)
+      write({ jsonrpc: "2.0", id, error: { code: -32002, message } });
+  };
+  /** 一行一条，各走各的：一次慢的工具调用不堵住后面的 ping、tools/list */
+  const relay = async (line: string): Promise<void> => {
     let id: unknown = null;
     try {
       id = (JSON.parse(line) as { id?: unknown }).id ?? null;
@@ -34,18 +36,10 @@ export async function runMcpBridge(
         id: null,
         error: { code: -32700, message: "parse error" },
       });
-      continue;
+      return;
     }
     const target = url();
-    if (!target) {
-      if (id !== null)
-        write({
-          jsonrpc: "2.0",
-          id,
-          error: { code: -32002, message: "Deskmate is not running" },
-        });
-      continue;
-    }
+    if (!target) return fail(id, "Deskmate is not running");
     try {
       const res = await fetch(target, {
         method: "POST",
@@ -55,21 +49,27 @@ export async function runMcpBridge(
         },
         body: line,
       });
-      if (res.status === 202) continue;
+      if (res.status === 202) return;
+      // 网关拒掉整条请求时（挂载不认、请求体坏）回答里的 id 是 null：换成这一行自己的，agent 才对得上
+      if (!res.ok) return fail(id, `Deskmate refused: HTTP ${res.status}`);
       const body: unknown = await res.json();
       for (const m of Array.isArray(body) ? body : [body]) write(m);
     } catch (err) {
-      if (id !== null)
-        write({
-          jsonrpc: "2.0",
-          id,
-          error: {
-            code: -32002,
-            message: `Deskmate unreachable: ${err instanceof Error ? err.message : String(err)}`,
-          },
-        });
+      fail(
+        id,
+        `Deskmate unreachable: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
+  };
+
+  void listen(url, write);
+  const pending = new Set<Promise<void>>();
+  for await (const line of readline.createInterface({ input: process.stdin })) {
+    if (!line.trim()) continue;
+    const p = relay(line).finally(() => pending.delete(p));
+    pending.add(p);
   }
+  await Promise.all(pending);
   process.exit(0);
 }
 
@@ -85,6 +85,8 @@ async function listen(
         const res = await fetch(target, {
           headers: { accept: "text/event-stream" },
         });
+        // 挂载被收回了（对话删了）：再连也是 404，别每 3 秒白敲一次
+        if (res.status === 404) return;
         if (res.ok && res.body) {
           let buffer = "";
           for await (const chunk of res.body as AsyncIterable<Uint8Array>) {

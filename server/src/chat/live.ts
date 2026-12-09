@@ -59,6 +59,10 @@ export class LiveSession {
   private replaying = false;
   /** 自己关的：退出时不当成出错 */
   private closing = false;
+  /** 这一轮里主人点过停止（进程还没起好时没有连接可通知，起好后凭它不再发话） */
+  private stopAsked = false;
+  /** 这一轮里进程自己退出过：出错已经记了，prompt 那头不再记一遍 */
+  private exited = false;
   private waiting = 0;
   private idle: NodeJS.Timeout | undefined;
 
@@ -200,16 +204,20 @@ export class LiveSession {
     const d = this.d;
     this.running = true;
     this.ended = false;
+    this.stopAsked = false;
+    this.exited = false;
     clearTimeout(this.idle);
     let stop = "error";
     try {
       const link = await this.ensure();
       this.report();
-      stop = await link.prompt(this.acpId, text);
+      // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
+      stop = this.stopAsked ? "cancelled" : await link.prompt(this.acpId, text);
     } catch (err) {
       // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
       if (this.closing) stop = "cancelled";
-      else
+      // 进程中途退出的 onExit 已经记过一条，不再记第二条
+      else if (!this.exited)
         d.record({
           t: Date.now(),
           type: "error",
@@ -228,6 +236,7 @@ export class LiveSession {
   async cancel(): Promise<void> {
     this.endAside();
     if (!this.running) return;
+    this.stopAsked = true;
     this.d.owner.settleSession(this.id, "cancelled");
     await this.link?.cancel(this.acpId).catch(() => undefined);
   }
@@ -259,7 +268,8 @@ export class LiveSession {
     if (this.closing) return;
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {
-      if (this.running || this.waiting > 0) return;
+      // 还在跑、有卡片等着、agent 正在轮外说话：过一会儿再看，不然这个进程就再也没人回收
+      if (this.running || this.waiting > 0 || this.quiet) return this.armIdle();
       this.close();
       this.report();
     }, this.d.idleMs);
@@ -270,6 +280,7 @@ export class LiveSession {
     // 握手、接会话途中退出的：open() 自己会抛错
     if (!link || this.link !== link) return;
     this.link = undefined;
+    this.exited = true;
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
     if (!this.closing)
@@ -324,10 +335,28 @@ export class LiveSession {
     return got;
   }
 
+  /** 替别人（MCP 网关）在这个对话里开一张卡等主人；等不到就在 signal 到点时收掉 */
+  askOwner(ask: AskContent, signal: AbortSignal): Promise<Settled> {
+    return this.ask(ask, signal);
+  }
+
   private async onPermission(params: unknown, signal: AbortSignal) {
     const cancelled = { outcome: { outcome: "cancelled" } };
     const ask = permissionAsk(params, this.agent);
     if (!ask) return cancelled;
+    // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
+    if (
+      isRec(params) &&
+      isRec(params.toolCall) &&
+      this.agent.gatewayTool?.(params.toolCall)
+    ) {
+      const allow =
+        ask.kind === "permission"
+          ? ask.options.find((o) => o.kind === "allow_once")
+          : undefined;
+      if (allow)
+        return { outcome: { outcome: "selected", optionId: allow.id } };
+    }
     // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
     const tool =
       isRec(params) && isRec(params.toolCall)

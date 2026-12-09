@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { EMPTY_FOLD, type Folded, foldChat } from "../../../server/src/contract/chat/fold.ts";
 import type { AgentId, Project, SessionMeta } from "../../../server/src/contract/chat/views.ts";
 import * as api from "../api/chat.ts";
@@ -9,7 +9,7 @@ import { duration } from "../panels/chat/chat-panels.ts";
 import { useAction } from "./use-action.ts";
 
 /**
- * 对话与项目（docs/adr-017-对话与项目.md）。清单类的经推送整张写进缓存（projects.changed、sessions.changed、
+ * 对话与项目（docs/adr-017-对话与项目.md）。清单类的经推送写进缓存（projects.changed、sessions.changed 是整张，sessions.meta 是单个对话那一条、
  * owner.changed）；一个对话的内容是叠好的 Folded，推送 sessions.event 接着叠（hooks/use-events.ts → contract 的 applyPush）。
  */
 
@@ -26,9 +26,18 @@ export const useSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
 
 /** 一个对话：元数据（对话清单里那条，推送实时更新）和叠好的内容 */
-export function useChat(id: string): { meta: SessionMeta | undefined; folded: Folded | undefined } {
-  const sessions = useSessions();
-  const meta = useMemo(() => sessions?.find((s) => s.id === id), [sessions, id]);
+export function useChat(id: string): {
+  meta: SessionMeta | undefined;
+  /** 对话清单取到没有：没取到时「找不到这个对话」还不能下结论 */
+  listed: boolean;
+  folded: Folded | undefined;
+} {
+  // 只订自己那一条：清单每次推送都是新数组，但没变的那几条还是原来的对象（react-query 的结构共享），
+  // 别的对话在跑、在改标题时这个面板不跟着重画
+  const pick = useCallback((list: SessionMeta[]) => list.find((s) => s.id === id) ?? null, [id]);
+  const found = useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: pick }).data;
+  const meta = found ?? undefined;
+  const listed = found !== undefined;
   const { data: folded } = useQuery({
     queryKey: qk.session(id),
     queryFn: async () => foldChat((await api.getSession(id)).events, EMPTY_FOLD),
@@ -36,7 +45,7 @@ export function useChat(id: string): { meta: SessionMeta | undefined; folded: Fo
     // 叠的结果没变的条目本来就原样复用；默认的深比较每推一批都把几百条连正文走一遍（100 轮时 12 µs → 2.5 µs）
     structuralSharing: false,
   });
-  return { meta, folded };
+  return { meta, listed, folded };
 }
 
 /** 环境信息：只在浮层打开时取；对话的配置、用量变了会作废重取 */

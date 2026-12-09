@@ -4,8 +4,8 @@ import { after, before, test } from "node:test";
 import { readEnvelope } from "../contract/api/envelope.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { readEnvironment } from "../contract/environment.ts";
+import { environmentApi } from "../modules/environment/api.ts";
 import { memoryEnvironment } from "../modules/environment/memory.ts";
-import { mountEnvironment } from "../modules/environment/router.ts";
 import { EventHub } from "./events-hub.ts";
 import { Router } from "./router.ts";
 import { createApiServer, listen } from "./server.ts";
@@ -14,7 +14,7 @@ import { createApiServer, listen } from "./server.ts";
 const TOKEN = "e".repeat(32);
 const events = new EventHub();
 const router = new Router();
-mountEnvironment(router, memoryEnvironment(events));
+router.addAll(environmentApi(memoryEnvironment(events)));
 let server: http.Server;
 let base = "";
 

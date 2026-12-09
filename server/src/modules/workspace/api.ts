@@ -15,8 +15,8 @@ export const workspaceApi = (service: WorkspaceService | undefined) => {
     return service;
   };
   return {
-    listGrants: (() => get().listGrants()) satisfies Handler,
-    answerGrant: (({ body }) => {
+    workspaceListGrants: (() => get().listGrants()) satisfies Handler,
+    workspaceAnswerGrant: (({ body }) => {
       const r = record(body);
       if (typeof r.requestId !== "string")
         throw new ApiError(ERRORS.invalid, { field: "requestId" });
@@ -25,7 +25,7 @@ export const workspaceApi = (service: WorkspaceService | undefined) => {
       get().requests.answer(r.requestId, r.allow);
       return null;
     }) satisfies Handler,
-    revokeGrant: (({ body }) => {
+    workspaceRevokeGrant: (({ body }) => {
       const r = record(body);
       if (typeof r.plugin !== "string" || !PLUGIN_ID.test(r.plugin))
         throw new ApiError(ERRORS.invalid, { field: "plugin" });

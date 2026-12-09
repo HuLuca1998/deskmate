@@ -13,10 +13,10 @@ function need<T>(got: T | undefined, field: string): T {
 }
 
 export const agentsApi = (service: AgentSettingsService) => ({
-  listSettings: (() => service.list()) satisfies Handler,
-  refreshCatalog: (({ body }) =>
+  agentsListSettings: (() => service.list()) satisfies Handler,
+  agentsRefreshCatalog: (({ body }) =>
     service.refresh(need(readAgentRef(body), "agent").agent)) satisfies Handler,
-  setDefault: (({ body }) =>
+  agentsUpdateDefault: (({ body }) =>
     service.setDefault(
       need(readSetAgentDefault(body), "default"),
     )) satisfies Handler,

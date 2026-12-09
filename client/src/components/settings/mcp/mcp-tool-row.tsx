@@ -39,7 +39,7 @@ function EffectSelect({
         disabled={disabled}
         aria-label={t("mcp:effect.label")}
         title={t("mcp:effect.label")}
-        className="inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary/80 pr-1.5 pl-2 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-1) outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+        className="inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary/80 pr-1.5 pl-2 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-1) outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
       >
         <CurrentIcon className={cn("size-3 shrink-0", EFFECT_META[value].tint)} aria-hidden />
         <span className="truncate">{t(`mcp:effect.${value}`)}</span>
@@ -56,7 +56,7 @@ function EffectSelect({
                     <Icon className={cn("size-3.5 shrink-0", EFFECT_META[effect].tint)} aria-hidden />
                     {t(`mcp:effect.${effect}`)}
                   </span>
-                  <small className="text-[11px] leading-snug text-muted-foreground">
+                  <small className="text-caption leading-snug text-muted-foreground">
                     {t(`mcp:effect.${effect}Note`)}
                   </small>
                 </div>
@@ -98,10 +98,10 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
             dimmed && "opacity-55",
           )}
         >
-          <span className="truncate text-[12.5px] font-medium text-foreground">{displayName}</span>
+          <span className="truncate text-body font-medium text-foreground">{displayName}</span>
           <code
             title={t("mcp:tools.exposedAs", { name: tool.exposedAs })}
-            className="max-w-[190px] shrink-0 truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground select-text"
+            className="max-w-[190px] shrink-0 truncate rounded bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs text-muted-foreground select-text"
           >
             {tool.exposedAs}
           </code>
@@ -125,7 +125,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
               disabled={pending}
               title={t("mcp:approval.ask")}
               aria-label={t("mcp:approval.ask")}
-              className="h-6.5 px-2 text-[11px] aria-pressed:bg-accent aria-pressed:text-foreground"
+              className="h-6.5 px-2 text-caption aria-pressed:bg-accent aria-pressed:text-foreground"
             >
               {t("mcp:approval.askShort")}
             </ToggleGroupItem>
@@ -134,7 +134,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
               disabled={pending}
               title={t("mcp:approval.auto")}
               aria-label={t("mcp:approval.auto")}
-              className="h-6.5 px-2 text-[11px] aria-pressed:bg-accent aria-pressed:text-foreground"
+              className="h-6.5 px-2 text-caption aria-pressed:bg-accent aria-pressed:text-foreground"
             >
               {t("mcp:approval.autoShort")}
             </ToggleGroupItem>
@@ -153,7 +153,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
         <div className={cn("flex items-start gap-1 transition-opacity duration-(--dur-1)", dimmed && "opacity-55")}>
           <p
             className={cn(
-              "m-0 min-w-0 flex-1 text-[11.5px] leading-relaxed text-muted-foreground select-text",
+              "m-0 min-w-0 flex-1 text-caption leading-relaxed text-muted-foreground select-text",
               !expanded && longDesc && "line-clamp-2",
             )}
           >

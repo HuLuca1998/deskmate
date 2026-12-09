@@ -81,10 +81,18 @@ test("SDK：默认 page、后台 main；resync 重取设置和有回调的快照
   assert.deepEqual(system, [{ cpu: 2 }]);
   offMedia();
   offSystem();
+  // 丢掉的那批里可能有 data、cache 的变化：监听收到一次「不知道哪个键」
+  const keys: unknown[] = [];
+  ctx.data.onChange((key) => keys.push(["data", key]));
+  ctx.cache.onChange((key) => keys.push(["cache", key]));
   calls.length = 0;
   page.emit("resync");
   await tick();
   assert.deepEqual(calls, ["getContext"]);
+  assert.deepEqual(keys, [
+    ["data", null],
+    ["cache", null],
+  ]);
 });
 
 test("SDK 1.6：回调合批订阅、hello 重连补订、互通和 dispose 顺序", async (t) => {

@@ -82,7 +82,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
-        <b className="text-[13px] font-semibold">{t("shell:library.title")}</b>
+        <b className="text-body font-semibold">{t("shell:library.title")}</b>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -127,7 +127,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
               aria-pressed={group === g}
               onClick={() => setGroup(g)}
               className={cn(
-                "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
+                "flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-(--dur-1) hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
                 group === g && "bg-accent font-medium text-foreground",
               )}
             >
@@ -142,7 +142,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
             <div className="flex flex-col gap-4 p-3">
               {sections.map((section) => (
                 <section key={section} className="flex flex-col gap-1.5">
-                  <h3 className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                  <h3 className="px-1.5 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
                     {label(section)}
                   </h3>
                   <div className="flex flex-wrap gap-1">
@@ -175,7 +175,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
           </ScrollArea>
         </div>
       </div>
-      <footer className="flex h-8 shrink-0 items-center gap-1.5 px-4 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_var(--border)]">
+      <footer className="flex h-8 shrink-0 items-center gap-1.5 px-4 text-caption text-muted-foreground shadow-[inset_0_1px_0_var(--border)]">
         <PanelTop className="size-3" aria-hidden />
         {t("shell:library.hint")}
       </footer>

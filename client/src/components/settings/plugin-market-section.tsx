@@ -27,7 +27,7 @@ import {
   summarizeMarketUpdates,
 } from "./plugin-update-view.ts";
 import { pluginSectionId } from "./plugins-section.tsx";
-import type { SettingsEnv, SettingsSection } from "./sections.ts";
+import { MARKET_TAB, type SettingsEnv, type SettingsSection } from "./sections.ts";
 
 /**
  * 插件市场（product.md 第 75、103 条）：
@@ -68,14 +68,14 @@ function MarketHeader(props: {
         {summary.installedCount > 0 ? (
           summary.updatingCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-              <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              <LoaderCircle className="size-3 animate-spin" aria-hidden />
               <span className="tabular-nums">
                 {t("plugins:market.summaryUpdating", { count: summary.updatingCount })}
               </span>
             </span>
           ) : checking ? (
             <span className="inline-flex items-center gap-1.5">
-              <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              <LoaderCircle className="size-3 animate-spin" aria-hidden />
               <span>{t("plugins:market.summaryChecking")}</span>
             </span>
           ) : summary.actionableIds.length > 0 ? (
@@ -124,14 +124,14 @@ function MarketHeader(props: {
               aria-label={updateAllLabel}
               disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
               onClick={props.onUpdateAll}
-              className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 px-2.5 motion-reduce:animate-none"
+              className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 px-2.5"
             >
               {summary.updatingCount > 0 ? (
-                <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <ArrowUpCircle className="size-3.5" />
               )}
-              <span className="font-mono text-[11.5px] font-semibold tabular-nums">{updateCount}</span>
+              <span className="font-mono text-caption font-semibold tabular-nums">{updateCount}</span>
             </Button>
           ) : null}
           <Button
@@ -143,7 +143,7 @@ function MarketHeader(props: {
             disabled={checking || summary.updatingCount > 0}
             onClick={props.onRecheck}
           >
-            <RefreshCw className={cn(checking && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn(checking && "animate-spin")} />
           </Button>
         </div>
       ) : null}
@@ -224,8 +224,8 @@ function MarketCard({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <b className="text-[14px] font-semibold text-foreground">{name}</b>
-            <span className="font-mono text-[11px] text-muted-foreground">@{entry.author}</span>
+            <b className="text-title font-semibold text-foreground">{name}</b>
+            <span className="font-mono text-caption text-muted-foreground">@{entry.author}</span>
             {installed ? (
               <span
                 data-market-version={installed.manifest.version}
@@ -234,7 +234,7 @@ function MarketCard({
                   version: installed.manifest.version,
                   commit: view.shortCommit,
                 })}
-                className="inline-flex h-5 items-center gap-1 rounded-full bg-secondary/90 px-2 font-mono text-[11px] leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] tabular-nums"
+                className="inline-flex h-5 items-center gap-1 rounded-full bg-secondary/90 px-2 font-mono text-caption leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] tabular-nums"
               >
                 <Check className="size-3 shrink-0 text-ok" aria-hidden />
                 <span>v{installed.manifest.version}</span>
@@ -251,7 +251,7 @@ function MarketCard({
             {entry.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                className="rounded-full bg-secondary px-2 py-0.5 font-mono text-2xs text-muted-foreground"
               >
                 {tag}
               </span>
@@ -260,7 +260,7 @@ function MarketCard({
               href={entry.repo}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              className="ml-auto inline-flex items-center gap-1 font-mono text-caption text-muted-foreground underline-offset-4 transition-colors duration-(--dur-1) hover:text-foreground hover:underline"
               title={t("plugins:market.openRepo", { name })}
             >
               <span>GitHub</span>
@@ -290,11 +290,7 @@ function MarketCard({
                   aria-label={updateOneLabel}
                   onClick={onUpdate}
                 >
-                  {view.busy ? (
-                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <ArrowUpCircle className="size-4" />
-                  )}
+                  {view.busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUpCircle className="size-4" />}
                 </Button>
               ) : null}
               <Button
@@ -316,11 +312,7 @@ function MarketCard({
               aria-label={t("plugins:market.install", { name })}
               onClick={() => void startInstall()}
             >
-              {inspecting ? (
-                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <Download className="size-4" />
-              )}
+              {inspecting ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
             </Button>
           )}
         </div>
@@ -436,13 +428,13 @@ function PluginMarketPanel({ env }: { env: SettingsEnv }) {
 }
 
 export const PLUGIN_MARKET_SECTION: SettingsSection = {
-  id: "market",
+  id: MARKET_TAB,
   title: "plugins:market.section",
   subtitle: "plugins:market.note",
   icon: <Store />,
   badge:
     MARKET_ENTRIES.length > 0 ? (
-      <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+      <span className="ml-auto rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
         {MARKET_ENTRIES.length}
       </span>
     ) : undefined,

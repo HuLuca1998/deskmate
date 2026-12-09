@@ -1,4 +1,3 @@
-import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { GitReader } from "../../workspace/git.ts";
 import { realRoot } from "../../workspace/paths.ts";
 import {
@@ -68,9 +67,8 @@ export class WorkspaceHub {
     let repo: { gitDir?: string; commonDir?: string } = {};
     try {
       repo = await this.options.git.repo(root);
-    } catch (error) {
-      if (!(error instanceof ApiError && error.def === ERRORS.gitNotRepo))
-        throw error;
+    } catch {
+      // 不是仓库、没装 git、查超时：都只是没有 git 元数据，文件照样监听
     }
     if (this.projects.get(project) !== shared || !shared.subscriptions.size)
       return;

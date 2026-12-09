@@ -47,6 +47,7 @@ export type StoredSession = Out<typeof stored>;
 
 export class SessionStore {
   private readonly dir: string | undefined;
+  private made = false;
   private readonly index: JsonFile;
   private readonly sessions = new Map<string, StoredSession>();
   /** 读过的对话的全部事件（没有目录时这里就是全部） */
@@ -90,7 +91,11 @@ export class SessionStore {
     const from = list.length;
     if (events.length === 0) return from;
     if (this.dir) {
-      fs.mkdirSync(this.dir, { recursive: true });
+      // 目录只建一次：流式时一秒追加十来次，不必每次都问一遍文件系统
+      if (!this.made) {
+        fs.mkdirSync(this.dir, { recursive: true });
+        this.made = true;
+      }
       fs.appendFileSync(
         this.file(id),
         events.map((e) => `${JSON.stringify(e)}\n`).join(""),

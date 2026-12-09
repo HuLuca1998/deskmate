@@ -11,7 +11,7 @@ import { Router } from "../../http/router.ts";
 import { createApiServer, listen } from "../../http/server.ts";
 import { createDeskmateHome, ensureHomeDirs } from "../../store/home.ts";
 import { PluginState } from "../plugins/state.ts";
-import { mountStorage } from "./router.ts";
+import { storageApi } from "./api.ts";
 import { StorageService } from "./service.ts";
 
 const TOKEN = "storage-http-test-token-1234";
@@ -37,7 +37,7 @@ const storage = new StorageService({
 });
 
 const router = new Router();
-mountStorage(router, storage);
+router.addAll(storageApi(storage));
 
 let server: http.Server;
 let port = 0;

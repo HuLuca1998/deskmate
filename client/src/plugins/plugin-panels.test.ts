@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readPanelId } from "../../../server/src/contract/pins.ts";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import { readManifest } from "../../../server/src/contract/plugins/manifest.ts";
-import { isPluginPanelId, pluginPanelId, pluginPanels, savedPluginPanels } from "./plugin-panels.ts";
+import { isPluginPanelId, openerPanel, pluginPanelId, pluginPanels, savedPluginPanels } from "./plugin-panels.ts";
 
 function plugin(id: string, menu: string[], over: Partial<PluginInfo> = {}): PluginInfo {
   const m = readManifest({
@@ -79,4 +79,19 @@ test("存下来的版面：挑出插件面板名，外形不对的不认", () =>
   assert.deepEqual(savedPluginPanels({ panels: [] }), []);
   assert.deepEqual(savedPluginPanels(null), []);
   assert.deepEqual(savedPluginPanels("x"), []);
+});
+
+test("「打开」的目标该进哪个面板：开着的插件里第一个声明了的，按它指定的菜单页；关着的、没声明的不算", () => {
+  const ws = plugin("workspace", ["files", "git"]);
+  ws.manifest.opens = [{ kind: "file" }, { kind: "gitDiff", menu: "git" }];
+  const off = plugin("viewer", ["main"], { enabled: false });
+  off.manifest.opens = [{ kind: "file" }];
+  const plugins = [off, plugin("lyrics", ["main"]), ws];
+  assert.equal(openerPanel(plugins, { kind: "file", project: "p", path: "a.md" }), pluginPanelId("workspace", "files"));
+  assert.equal(
+    openerPanel(plugins, { kind: "gitDiff", project: "p", path: "a.md" }),
+    pluginPanelId("workspace", "git"),
+  );
+  assert.equal(openerPanel(plugins, { kind: "commit", project: "p", oid: "abcdef1" }), undefined);
+  assert.equal(openerPanel([off], { kind: "file", project: "p", path: "a.md" }), undefined);
 });

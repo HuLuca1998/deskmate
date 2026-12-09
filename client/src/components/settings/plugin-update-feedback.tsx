@@ -28,7 +28,7 @@ export function UpdateStatusBadge({ view }: { view: PluginUpdateView }) {
         data-plugin-update-status="updating"
         className="gap-1 bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_24%,transparent)]"
       >
-        <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+        <LoaderCircle className="size-3 animate-spin" aria-hidden />
         <span>{t("plugins:upgrade.updating")}</span>
       </Badge>
     );
@@ -94,7 +94,7 @@ export function CheckErrorStrip(props: { pluginId: string; error: string; checki
     <div
       data-plugin-check-error={props.pluginId}
       title={props.error}
-      className="flex items-center gap-2 rounded-lg bg-secondary/55 px-3 py-1.5 text-[11.5px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+      className="flex items-center gap-2 rounded-lg bg-secondary/55 px-3 py-1.5 text-caption text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
     >
       <CloudOff className="size-3.5 shrink-0 opacity-75" aria-hidden />
       <span className="min-w-0 flex-1 truncate">{t("plugins:upgrade.checkFailed")}</span>
@@ -108,7 +108,7 @@ export function CheckErrorStrip(props: { pluginId: string; error: string; checki
         onClick={props.onRecheck}
         className="text-muted-foreground hover:text-foreground"
       >
-        <RefreshCw className={cn(props.checking && "animate-spin motion-reduce:animate-none")} />
+        <RefreshCw className={cn(props.checking && "animate-spin")} />
       </Button>
     </div>
   );
@@ -127,9 +127,7 @@ export function UpdateErrorStrip(props: { pluginId: string; error: FormattedUpda
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="leading-snug break-words">{props.error.message}</span>
         {props.error.traceId ? (
-          <small className="font-mono text-[10.5px] opacity-80">
-            {t("messages:traceId", { id: props.error.traceId })}
-          </small>
+          <small className="font-mono text-2xs opacity-80">{t("messages:traceId", { id: props.error.traceId })}</small>
         ) : null}
       </div>
       <Button

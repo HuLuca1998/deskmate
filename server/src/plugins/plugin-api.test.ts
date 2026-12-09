@@ -3,211 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { readManifest } from "../contract/plugins/manifest.ts";
-import { EventHub } from "../http/events-hub.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
-import { PluginState } from "../modules/plugins/state.ts";
 import { cspFor, servePluginFile } from "./files.ts";
 import {
   closePluginStreams,
   handlePluginApi,
-  hostAllowed,
-  isLiteralLocal,
   takeToken,
 } from "./plugin-api.ts";
-import {
-  BlockedAddressError,
-  type SafeReply,
-  type safeRequest,
-  TooLargeError,
-} from "./safe-http.ts";
-
-const parsed = readManifest({
-  id: "lyrics",
-  name: "歌词",
-  description: "d",
-  version: "0.1.0",
-  engines: { deskmate: "^1.0" },
-  main: "dist/main.js",
-  ui: "dist/ui",
-  permissions: {
-    hosts: ["https://lrclib.net", "https://*.126.net", "wss://ws.lrclib.net"],
-  },
-  contributes: {
-    widgets: [
-      { id: "two", title: "两行", description: "d", sizes: [[4, 2]] },
-      {
-        id: "page",
-        title: "页",
-        description: "d",
-        sizes: [[2, 2]],
-        page: "w.html",
-      },
-    ],
-  },
-});
-assert.ok(parsed.ok);
-const manifest = parsed.manifest;
-
-function deps(requestImpl?: typeof safeRequest) {
-  const state = new PluginState({}, new EventHub());
-  const failed: string[] = [];
-  const service = {
-    active: (id: string) =>
-      id === "lyrics" ? { manifest, dir: "/tmp" } : undefined,
-    setWidgetView: (id: string, widget: string, view: unknown) => {
-      const entry = manifest.widgets.find((w) => w.id === widget);
-      if (!entry || entry.page) throw new Error("not a data widget");
-      state.setView(id, widget, view);
-    },
-    reportError: (id: string, reason: string) =>
-      failed.push(`${id}: ${reason}`),
-  } as unknown as PluginService;
-  return {
-    service,
-    state,
-    failed,
-    ...(requestImpl ? { request: requestImpl } : {}),
-  };
-}
-
-const post = (action: string, body: unknown, type = "application/json") =>
-  new Request(`deskmate-plugin://lyrics/__api/v1/${action}`, {
-    method: "POST",
-    headers: { "content-type": type },
-    body: JSON.stringify(body),
-  });
-
-async function codeOf(res: Response): Promise<number> {
-  return ((await res.json()) as { code: number }).code;
-}
-
-test("地址表：协议、主机、端口都要对上；*. 只配子域", () => {
-  const hosts = [
-    "https://lrclib.net",
-    "https://*.126.net",
-    "http://127.0.0.1:3940",
-  ];
-  assert.ok(hostAllowed(hosts, new URL("https://lrclib.net/api/get")));
-  assert.ok(!hostAllowed(hosts, new URL("http://lrclib.net/")), "协议不同");
-  assert.ok(
-    !hostAllowed(hosts, new URL("https://lrclib.net:8443/")),
-    "端口不同",
-  );
-  assert.ok(!hostAllowed(hosts, new URL("https://evil-lrclib.net/")));
-  assert.ok(!hostAllowed(hosts, new URL("https://lrclib.net.evil.com/")));
-  assert.ok(hostAllowed(hosts, new URL("https://p1.music.126.net/x.jpg")));
-  assert.ok(!hostAllowed(hosts, new URL("https://126.net/")), "*. 不配本身");
-  assert.ok(hostAllowed(hosts, new URL("http://127.0.0.1:3940/ws")));
-  assert.ok(!hostAllowed(hosts, new URL("http://127.0.0.1/")));
-});
-
-test("代发：没声明的地址不发；跳转到没声明的地址也不跟；303 改成 GET", async () => {
-  const sent: string[] = [];
-  const fake: typeof safeRequest = async (
-    url,
-    req,
-    opts,
-  ): Promise<SafeReply> => {
-    sent.push(
-      `${req.method} ${url.href}${opts.allowPrivate ? " private" : ""}`,
-    );
-    if (url.pathname === "/redirect")
-      return {
-        status: 302,
-        headers: {},
-        body: "",
-        location: "https://evil.com/steal",
-      };
-    if (url.pathname === "/see-other")
-      return { status: 303, headers: {}, body: "", location: "/ok" };
-    return {
-      status: 200,
-      headers: { "set-cookie": "a=1", "x-y": "z" },
-      body: "hello",
-    };
-  };
-  const d = deps(fake);
-  const run = (body: unknown) =>
-    handlePluginApi(post("fetch", body), "lyrics", d);
-  assert.equal(await codeOf(await run({ url: "https://example.com/" })), 40301);
-  assert.deepEqual(sent, [], "根本没发出去");
-  assert.equal(
-    await codeOf(await run({ url: "https://lrclib.net/redirect" })),
-    40301,
-  );
-  assert.deepEqual(sent, ["GET https://lrclib.net/redirect"], "跳转那一跳没发");
-  const res = await run({ url: "https://lrclib.net/ok" });
-  const env = (await res.json()) as {
-    code: number;
-    data: { status: number; body: string; headers: Record<string, string> };
-  };
-  assert.equal(env.code, 0);
-  assert.equal(env.data.body, "hello");
-  assert.equal(
-    env.data.headers["set-cookie"],
-    undefined,
-    "对方种的 cookie 不交给插件",
-  );
-  assert.equal(env.data.headers["x-y"], "z");
-  sent.length = 0;
-  await run({ url: "https://lrclib.net/see-other", method: "POST", body: "x" });
-  assert.deepEqual(sent, [
-    "POST https://lrclib.net/see-other",
-    "GET https://lrclib.net/ok",
-  ]);
-  assert.equal(await codeOf(await run({ url: "file:///etc/passwd" })), 40301);
-  assert.equal(
-    await codeOf(await run({ url: "wss://ws.lrclib.net/" })),
-    40301,
-    "声明过的 ws 地址也不能拿来代发 http",
-  );
-  assert.equal(
-    await codeOf(
-      await run({
-        url: "https://lrclib.net/",
-        headers: { "x-a": "1\r\nx-b: 2" },
-      }),
-    ),
-    0,
-  );
-});
-
-test("代发：网络边界和大小上限的错误翻成插件看得懂的码", async () => {
-  const blocked = deps(async () => {
-    throw new BlockedAddressError("private");
-  });
-  assert.equal(
-    await codeOf(
-      await handlePluginApi(
-        post("fetch", { url: "https://lrclib.net/" }),
-        "lyrics",
-        blocked,
-      ),
-    ),
-    40301,
-  );
-  const big = deps(async () => {
-    throw new TooLargeError("big");
-  });
-  assert.equal(
-    await codeOf(
-      await handlePluginApi(
-        post("fetch", { url: "https://lrclib.net/" }),
-        "lyrics",
-        big,
-      ),
-    ),
-    41300,
-  );
-});
-
-test("只有清单里写的就是字面的本机地址才放行内网", () => {
-  assert.ok(isLiteralLocal("http://127.0.0.1:3940"));
-  assert.ok(isLiteralLocal("http://localhost:8080"));
-  assert.ok(!isLiteralLocal("https://lrclib.net"));
-  assert.ok(!isLiteralLocal("https://127.0.0.1.evil.com"));
-});
+import { codeOf, deps, manifest, post } from "./plugin-api-fixture.ts";
 
 test("限频：一下子能用 60 次，之后按每秒 20 次补", () => {
   const t0 = 1_000_000;
@@ -426,6 +229,15 @@ test("数据按键读写：只动一个键，别的键不变；null 删掉", asy
     d,
   );
   assert.deepEqual(((await one.json()) as { data: unknown }).data, { a: 200 });
+  // 不是自己的键：回 null，不回原型上的东西
+  for (const key of ["constructor", "__proto__", "nope"]) {
+    const res = await handlePluginApi(
+      new Request(`deskmate-plugin://lyrics/__api/v1/getData?key=${key}`),
+      "lyrics",
+      d,
+    );
+    assert.equal(((await res.json()) as { data: unknown }).data, null, key);
+  }
   await call("patchData", { key: "lyrics", value: null });
   assert.deepEqual(d.state.data("lyrics"), { offsets: { a: 200 } });
   assert.equal(

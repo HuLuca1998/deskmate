@@ -10,6 +10,9 @@ import type { Translate } from "../../i18n/use-t.ts";
  * 只放「定一次、很少再动」的东西。
  */
 
+/** 「插件市场」分类的 id：外壳要跳过去（没有插件能打开某样东西时），又不想为这个 id 把整页设置拉进首屏 */
+export const MARKET_TAB = "market";
+
 /** 设置里「关于与更新」用的：主进程的更新状态，和能叫它做的几件事 */
 export interface UpdateControls {
   state: UpdateState | undefined;

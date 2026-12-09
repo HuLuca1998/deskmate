@@ -7,7 +7,11 @@ import { LiveSession, message } from "../../chat/live.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
-import type { ChatEvent } from "../../contract/chat/events.ts";
+import {
+  type ChatEvent,
+  keepTail,
+  LIMITS,
+} from "../../contract/chat/events.ts";
 import {
   AGENT_IDS,
   type AgentId,
@@ -23,8 +27,14 @@ import type { ProjectService } from "../projects/service.ts";
 
 /**
  * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
- * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；元数据变了推整张 sessions.changed（同一拍里的多次并成一次）。
+ * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；单个对话的元数据变了推那一条 sessions.meta，清单增删推整张 sessions.changed（同一拍里的多次并成一次）。
  */
+
+/**
+ * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
+ * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
+ */
+const TOOL_ASK_MS = 45_000;
 
 /** 每个对话的 MCP 挂载（adr-016）：令牌存在对话里，app 重启后挂载没了就重发一个 */
 export interface Mounts {
@@ -72,6 +82,8 @@ export class SessionService {
   private readonly d: SessionDeps;
   private readonly entries = new Map<string, Entry>();
   private changing = false;
+  /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
+  private dirty: Set<string> | "all" = new Set();
 
   constructor(deps: SessionDeps) {
     this.d = deps;
@@ -98,6 +110,52 @@ export class SessionService {
         return info;
       }),
     );
+  }
+
+  /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
+  originOfMount(
+    token: string,
+  ): { session: string; project: string } | undefined {
+    const s = this.d.store.list().find((x) => x.mount === token);
+    return s ? { session: s.id, project: s.projectId } : undefined;
+  }
+
+  /**
+   * MCP 网关要主人点头（工具没设成「直接用」）：在调用它的那个对话里开一张权限卡。
+   * 挂载不属于哪个连着进程的对话（命令行挂的）回 undefined，网关照旧让主人去设置里放行。
+   */
+  async askTool(
+    token: string,
+    tool: {
+      title: string;
+      effect: "read" | "local" | "outward";
+      args: unknown;
+    },
+    waitMs = TOOL_ASK_MS,
+  ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
+    const session = this.originOfMount(token)?.session;
+    const live = session ? this.entries.get(session)?.live : undefined;
+    if (!live) return undefined;
+    const got = await live.askOwner(
+      {
+        kind: "permission",
+        title: tool.title.slice(0, LIMITS.title),
+        toolKind: tool.effect === "read" ? "read" : "other",
+        input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
+        options: [
+          { id: "once", name: "Allow once", kind: "allow_once" },
+          { id: "always", name: "Always allow", kind: "allow_always" },
+          { id: "deny", name: "Reject", kind: "reject_once" },
+        ],
+      },
+      AbortSignal.timeout(waitMs),
+    );
+    if (got.state !== "answered")
+      return got.state === "cancelled" ? "timeout" : "deny";
+    return got.answer.kind === "permission" &&
+      (got.answer.optionId === "once" || got.answer.optionId === "always")
+      ? got.answer.optionId
+      : "deny";
   }
 
   list(): SessionMeta[] {
@@ -129,6 +187,7 @@ export class SessionService {
     this.entry(s.id)
       .live.ensure()
       .catch((err) => this.failed(s.id, err));
+    // 新建：清单多了一条，推整张
     this.changed();
     return this.view(s);
   }
@@ -190,7 +249,7 @@ export class SessionService {
     recorder.add({ t: now, type: "user", text });
     recorder.add({ t: now, type: "turnStart" }, true);
     void live.prompt(text);
-    this.changed();
+    this.changed(id);
     return this.view(this.stored(id));
   }
 
@@ -245,7 +304,7 @@ export class SessionService {
         .catch((err) => {
           throw new ApiError(ERRORS.chatAgentFailed, { detail: message(err) });
         });
-    this.changed();
+    this.changed(id);
     return this.view(this.stored(id));
   }
 
@@ -328,13 +387,13 @@ export class SessionService {
               patch.config,
               entry.live.hello?.version,
             );
-          this.changed();
+          this.changed(id);
         },
         status: (status) => {
           if (status === entry.status && !entry.error) return;
           entry.status = status;
           delete entry.error;
-          this.changed();
+          this.changed(id);
         },
         mcpServers: (http) => {
           const token = this.d.mounts.ensure(
@@ -367,16 +426,31 @@ export class SessionService {
       },
       true,
     );
-    this.changed();
+    this.changed(id);
   }
 
   /** 推整张清单：同一拍里改了几次（用量、配置、状态一起来）只推一次 */
-  private changed(): void {
+  /**
+   * 元数据变了。给了 id 是「这一个对话变了」（状态、用量、标题、配置）：只推它那一条（sessions.meta）；
+   * 不给是清单本身变了（新建、删除）：推整张（sessions.changed）。同一拍里的多次并成一次。
+   * 一轮对话里状态要翻四五次、用量一直在变，每次推整张清单（连每个对话的全部配置选项）既大又挤占补发窗口。
+   */
+  private changed(id?: string): void {
+    if (id === undefined) this.dirty = "all";
+    else if (this.dirty !== "all") this.dirty.add(id);
     if (this.changing) return;
     this.changing = true;
     queueMicrotask(() => {
       this.changing = false;
-      this.d.events.publish("sessions.changed", this.list());
+      const dirty = this.dirty;
+      this.dirty = new Set();
+      if (dirty === "all")
+        return void this.d.events.publish("sessions.changed", this.list());
+      for (const one of dirty) {
+        const stored = this.d.store.get(one);
+        // 这一拍里又被删了：删除那头会推整张
+        if (stored) this.d.events.publish("sessions.meta", this.view(stored));
+      }
     });
   }
 }

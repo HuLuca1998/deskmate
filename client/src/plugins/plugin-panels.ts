@@ -1,3 +1,4 @@
+import { type OpenTarget, pickOpener } from "../../../server/src/contract/open.ts";
 import { readPanelId } from "../../../server/src/contract/pins.ts";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
 import type { MenuEntry } from "../../../server/src/contract/plugins/manifest.ts";
@@ -86,4 +87,16 @@ export function savedPluginPanels(raw: unknown): string[] {
   const panels = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).panels : undefined;
   if (typeof panels !== "object" || panels === null || Array.isArray(panels)) return [];
   return Object.keys(panels).filter(isPluginPanelId);
+}
+
+/**
+ * 这个「打开」的目标该进哪个面板（adr-022 §2）：开着的插件里第一个声明了能处理的，它指定的那个菜单页的面板。
+ * 没有插件能处理回 undefined。客户端窗口和固定在桌面上的小窗口都用它，认的是同一个面板。
+ */
+export function openerPanel(plugins: readonly PluginInfo[], target: OpenTarget): string | undefined {
+  const opener = pickOpener(
+    plugins.filter(isLive).map((p) => p.manifest),
+    target,
+  );
+  return opener ? pluginPanelId(opener.plugin, opener.menu) : undefined;
 }

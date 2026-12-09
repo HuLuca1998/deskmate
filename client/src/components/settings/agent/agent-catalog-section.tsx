@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { modelOptionOf } from "../../../../../server/src/contract/chat/agents.ts";
 import type { AgentId, ConfigOption } from "../../../../../server/src/contract/chat/views.ts";
 import { useAgentSettings } from "../../../hooks/use-agent-settings.ts";
+import { useMinuteClock } from "../../../hooks/use-clock.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
 import { AgentModelsCard } from "./agent-models-card.tsx";
@@ -26,15 +27,6 @@ import {
 export interface AgentCatalogSectionProps {
   agentId: AgentId;
   openEnvironment(): void;
-}
-
-function useRelativeClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 function formatExactTime(at: number, locale: string): string {
@@ -98,7 +90,7 @@ function ErrorBanner({ error }: { error: string }) {
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
         </Button>
       </div>
-      <pre className="m-0 max-h-32 overflow-y-auto border-t border-destructive/20 bg-destructive/[0.05] px-3.5 py-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap text-destructive/90 select-text">
+      <pre className="m-0 max-h-32 overflow-y-auto border-t border-destructive/20 bg-destructive/[0.05] px-3.5 py-2 font-mono text-caption leading-relaxed break-all whitespace-pre-wrap text-destructive/90 select-text">
         {error}
       </pre>
     </div>
@@ -165,7 +157,7 @@ function ThoughtControl({
 export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSectionProps) {
   const { t, locale } = useT();
   const { agents, loading, refresh, setDefault } = useAgentSettings();
-  const now = useRelativeClock();
+  const now = useMinuteClock();
   const words = configWords(t);
 
   const agent = agents?.find((a) => a.id === agentId);
@@ -233,13 +225,13 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-secondary/20 px-4 py-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
             {version ? (
-              <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+              <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
                 v{version}
               </code>
             ) : null}
             {busy ? (
               <span className="inline-flex items-center gap-1.5 text-primary">
-                <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                <LoaderCircle className="size-3 animate-spin" aria-hidden />
                 <span>{t("settings:agent.refreshing")}</span>
               </span>
             ) : catalog && fetchedWhen ? (
@@ -263,7 +255,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             disabled={busy}
             onClick={() => void refresh.run(agent.id)}
           >
-            <RefreshCw className={cn(busy && "animate-spin motion-reduce:animate-none")} />
+            <RefreshCw className={cn(busy && "animate-spin")} />
           </Button>
         </div>
 
@@ -271,10 +263,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
           <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-muted-foreground">
             {busy ? (
               <>
-                <LoaderCircle
-                  className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-                  aria-hidden
-                />
+                <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
                 <span>{t("settings:agent.fetchingHint", { name: agent.name })}</span>
               </>
             ) : (
@@ -286,7 +275,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             {modelOpt ? (
               <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[13px] font-medium text-foreground">{words.name(modelOpt)}</span>
+                  <span className="text-body font-medium text-foreground">{words.name(modelOpt)}</span>
                   <small className="truncate text-xs leading-snug text-muted-foreground">
                     {modelOpt.choices.find((c) => c.value === activeModelVal)?.description ??
                       (modelOpt.value
@@ -307,7 +296,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             {showThoughtRow && thoughtState ? (
               <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-[13px] font-medium text-foreground">
+                  <span className="text-body font-medium text-foreground">
                     {thoughtState.kind === "supported"
                       ? words.name(thoughtState.option)
                       : t("chat:config.thought_level")}
@@ -351,7 +340,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
                   className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5"
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-[13px] font-medium text-foreground">{words.name(opt)}</span>
+                    <span className="text-body font-medium text-foreground">{words.name(opt)}</span>
                     <small className="truncate text-xs leading-snug text-muted-foreground">
                       {desc ??
                         (opt.value

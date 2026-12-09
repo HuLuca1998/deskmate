@@ -10,11 +10,11 @@ function need<T>(got: T | undefined, field: string): T {
 }
 
 export const codexApi = (service: CodexService) => ({
-  getCodex: (() => service.view()) satisfies Handler,
-  updateConfig: (({ body }) =>
+  codexGet: (() => service.view()) satisfies Handler,
+  codexUpdateConfig: (({ body }) =>
     service.updateConfig(
       need(readCodexPatch(body), "config"),
     )) satisfies Handler,
-  updateApiKey: (({ body }) =>
+  codexUpdateApiKey: (({ body }) =>
     service.updateApiKey(need(readApiKey(body), "key").key)) satisfies Handler,
 });

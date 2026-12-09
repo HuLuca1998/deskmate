@@ -27,7 +27,7 @@ export function SettingRow({ item, env, last = false }: { item: SettingItem; env
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="text-[13px] font-medium text-foreground">{t(item.name)}</b>
+        <b className="text-body font-medium text-foreground">{t(item.name)}</b>
         {item.note ? (
           <small className="text-xs leading-[1.45] text-muted-foreground">{t(item.note, item.noteParams)}</small>
         ) : null}

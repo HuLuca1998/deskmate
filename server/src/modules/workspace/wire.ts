@@ -44,6 +44,7 @@ export function wireWorkspace(o: {
     root: (id) => projects().get(id).path,
   });
   const service = new WorkspaceService({
+    open: (request) => o.events.publish("ui.openTarget", request),
     grants,
     requests,
     hub,

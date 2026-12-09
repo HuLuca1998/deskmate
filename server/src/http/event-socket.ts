@@ -13,6 +13,8 @@ import {
 
 /** 一个 app 同时开着的推送连接最多多少条：窗口（客户端、岛、舞台、影子层、组件库、固定的小窗、桌面卡片）加命令行 */
 export const MAX_SOCKETS = 32;
+/** 一条连接最多攒多少没发出去的字节 */
+const MAX_BACKLOG = 4 * 1024 ** 2;
 /** 子协议：客户端发 ["deskmate", <令牌>]，应答选 "deskmate"。令牌放这里而不是查询串：不进日志、不进地址栏 */
 export const SUBPROTOCOL = "deskmate";
 
@@ -59,7 +61,7 @@ export function attachEventSocket(
       ) {
         return refuse("400 Bad Request");
       }
-      if (opts.events.streams >= MAX_SOCKETS)
+      if (opts.events.streams("ws") >= MAX_SOCKETS)
         return refuse("429 Too Many Requests");
 
       socket.write(
@@ -74,9 +76,12 @@ export function attachEventSocket(
         ].join("\r\n"),
       );
       const send = (event: ServerEvent) => {
-        if (!socket.destroyed) socket.write(encodeText(JSON.stringify(event)));
+        if (socket.destroyed) return;
+        // 对面的页面卡死了、一直不读：别让发送缓冲把主进程的内存吃光，断开，它恢复后重连会补发或重取
+        if (socket.writableLength > MAX_BACKLOG) return void socket.destroy();
+        socket.write(encodeText(opts.events.json(event)));
       };
-      const unsubscribe = opts.events.subscribe(send);
+      const unsubscribe = opts.events.subscribe(send, "ws");
       const since = url.searchParams.get("since");
       if (since !== null && /^\d+$/.test(since)) {
         const missed = opts.events.since(Number(since));

@@ -73,6 +73,19 @@ const reply = (body: unknown, status: number): Response =>
     headers: { "content-type": "application/json" },
   });
 
+/** 按键读一份数据：只认它自己的键（?key=constructor 不该回原型上的东西） */
+const own = (all: Record<string, unknown>, key: string): unknown =>
+  Object.hasOwn(all, key) ? all[key] : null;
+
+/** 这些头由宿主自己定，插件不许设：能改它们就能让请求和声明的地址对不上、或者把连接弄乱 */
+const FORBIDDEN_HEADERS = new Set([
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "upgrade",
+]);
+
 /**
  * 地址在不在插件声明过的清单里：协议、主机、端口都要对上；
  * 清单里的 *.example.com 只匹配子域，不匹配 example.com 本身（和 CSP 的规则一样）。
@@ -121,6 +134,7 @@ async function proxyFetch(
     if (
       typeof v === "string" &&
       /^[A-Za-z0-9-]{1,64}$/.test(k) &&
+      !FORBIDDEN_HEADERS.has(k.toLowerCase()) &&
       !/[\r\n]/.test(v)
     )
       headers[k.toLowerCase()] = v;
@@ -220,6 +234,168 @@ function mediaOf(m: PluginManifest, deps: PluginApiDeps): MediaService {
   return deps.media;
 }
 
+/** 一次调用里动作拿得到的东西；r 是请求体当对象看（GET 是空的），body 是请求体原样 */
+interface Call {
+  id: string;
+  m: PluginManifest;
+  deps: PluginApiDeps;
+  req: Request;
+  body: unknown;
+  r: Record<string, unknown>;
+}
+/** 一个动作：get 是只读的（GET、不限频），别的一律 POST JSON；run 回的是数据，信封由入口统一包 */
+interface Action {
+  get?: true;
+  run(c: Call): unknown;
+}
+
+const need = (c: Call, name: "pet" | "tools" | "systemMonitor") => {
+  if (!c.m.permissions[name])
+    throw new ApiError(ERRORS.pluginPermission, { name });
+};
+const text = (value: unknown, field: string): string => {
+  if (typeof value !== "string") throw new ApiError(ERRORS.invalid, { field });
+  return value;
+};
+/** 按键读一份（?key=，插件接口 1.1）；不带是整份 */
+const keyed = (c: Call, all: Record<string, unknown>) => {
+  const key = new URL(c.req.url).searchParams.get("key");
+  return key === null ? all : own(all, key);
+};
+
+/**
+ * 插件能调的全部动作（工作区那一组在 plugin-workspace.ts）。加一个动作 = 加一行：
+ * 方法、限频、读请求体、包信封、出错的回法都在下面的入口里统一做。
+ */
+const ACTIONS: Record<string, Action> = {
+  getContext: {
+    get: true,
+    run: ({ id, m, deps }) => ({
+      id,
+      apiVersion: PLUGIN_API_VERSION,
+      api: {
+        version: PLUGIN_API_VERSION,
+        // 逐项列出：清单以后加的字段不会顺手漏给插件当成能力
+        granted: {
+          hosts: m.permissions.hosts,
+          media: m.permissions.media,
+          pet: m.permissions.pet,
+          systemMonitor: m.permissions.systemMonitor,
+          tools: m.permissions.tools,
+          workspace: {
+            files: m.permissions.workspace?.files === "read",
+            git: m.permissions.workspace?.git === "read",
+          },
+        },
+      },
+      settings: deps.state.settings(id, m.settings.fields),
+    }),
+  },
+  getData: { get: true, run: (c) => keyed(c, c.deps.state.data(c.id)) },
+  // 插件隔离缓存（插件接口 1.3，adr-014 §2.4）：可随时清理，与 data 分离
+  getCache: { get: true, run: (c) => keyed(c, c.deps.state.cache(c.id)) },
+  events: { get: true, run: (c) => eventStream(c.id, c.m, c.deps, c.req) },
+  getPresence: { get: true, run: (c) => getPresence(c.id) },
+  getMedia: { get: true, run: (c) => mediaOf(c.m, c.deps).state() },
+  getSystem: {
+    get: true,
+    run: (c) => {
+      need(c, "systemMonitor");
+      if (!c.deps.systemMonitor) throw new ApiError(ERRORS.notFound);
+      return c.deps.systemMonitor.snapshot();
+    },
+  },
+  subscribe: { run: (c) => subscribeStream(c.id, c.r.stream, c.r.topics) },
+  presence: { run: (c) => setPresence(c.id, c.r.stream, c.r.visible) },
+  broadcast: { run: (c) => broadcast(c.id, c.r.stream, c.r.topic, c.r.data) },
+  setSettings: {
+    run: (c) =>
+      (c.deps.service.updateSettings(c.id, c.r.values) as { values: unknown })
+        .values,
+  },
+  saveData: { run: (c) => c.deps.state.saveData(c.id, c.r.data) },
+  patchData: {
+    run: (c) =>
+      c.deps.state.patchData(c.id, text(c.r.key, "key"), c.r.value ?? null),
+  },
+  saveCache: { run: (c) => c.deps.state.saveCache(c.id, c.r.cache) },
+  patchCache: {
+    run: (c) =>
+      c.deps.state.patchCache(c.id, text(c.r.key, "key"), c.r.value ?? null),
+  },
+  clearCache: { run: (c) => c.deps.state.clearCache(c.id) },
+  updateWidget: {
+    run: (c) =>
+      c.deps.service.setWidgetView(
+        c.id,
+        text(c.r.widget, "widget"),
+        c.r.view ?? null,
+      ),
+  },
+  // 宿主页面里 activate 抛错时报上来（files.ts 的 hostPage）
+  reportError: {
+    run: (c) =>
+      c.deps.service.reportError(
+        c.id,
+        typeof c.r.message === "string" ? c.r.message : "activate failed",
+        c.r.phase,
+      ),
+  },
+  openDesktop: {
+    run: (c) => desktopOf(c).show(c.id, text(c.r.card, "card"), c.m, true),
+  },
+  closeDesktop: {
+    run: (c) => desktopOf(c).hide(c.id, text(c.r.card, "card")),
+  },
+  controlMedia: {
+    run: (c) => {
+      const action = readMediaAction(c.body);
+      if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
+      return mediaOf(c.m, c.deps).control(action);
+    },
+  },
+  petSetActivity: {
+    run: (c) => {
+      need(c, "pet");
+      const input =
+        c.r.activity === null ? null : readPetActivityInput(c.r.activity);
+      if (input === undefined)
+        throw new ApiError(ERRORS.invalid, { field: "activity" });
+      c.deps.pet?.setActivity(c.id, c.m, input);
+    },
+  },
+  petReact: {
+    run: (c) => {
+      need(c, "pet");
+      const input = readPetReactionInput(c.body);
+      if (!input) throw new ApiError(ERRORS.invalid, { field: "reaction" });
+      c.deps.pet?.react(c.id, c.m, input);
+    },
+  },
+  registerTools: {
+    run: (c) => {
+      need(c, "tools");
+      const tools = readPluginTools(c.r.tools);
+      if (!tools) throw new ApiError(ERRORS.invalid, { field: "tools" });
+      c.deps.tools?.set(c.id, tools);
+    },
+  },
+  toolResult: {
+    run: (c) => {
+      if (!c.deps.tools?.answer(c.id, c.body))
+        throw new ApiError(ERRORS.invalid, { field: "callId" });
+    },
+  },
+  fetch: { run: (c) => proxyFetch(c.m, c.body, c.deps.request ?? safeRequest) },
+};
+
+function desktopOf(c: Call): DesktopCards {
+  // 先查参数再查接没接上：和原来的顺序一样
+  text(c.r.card, "card");
+  if (!c.deps.desktop) throw new ApiError(ERRORS.notFound);
+  return c.deps.desktop;
+}
+
 /** 处理一个插件请求；id 是 URL 的主机名，调用方已经确认它装着并且开着 */
 export async function handlePluginApi(
   req: Request,
@@ -238,196 +414,46 @@ export async function handlePluginApi(
         throw new ApiError(ERRORS.pluginRateLimited);
       return await handleWorkspaceApi(req, id, action, m, deps);
     }
+    const found = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined;
+    let body: unknown = null;
     if (req.method === "GET") {
-      switch (action) {
-        case "getContext":
-          return reply(
-            ok(
-              {
-                id,
-                apiVersion: PLUGIN_API_VERSION,
-                api: {
-                  version: PLUGIN_API_VERSION,
-                  // 逐项列出：清单以后加的字段不会顺手漏给插件当成能力
-                  granted: {
-                    hosts: m.permissions.hosts,
-                    media: m.permissions.media,
-                    pet: m.permissions.pet,
-                    systemMonitor: m.permissions.systemMonitor,
-                    tools: m.permissions.tools,
-                    workspace: {
-                      files: m.permissions.workspace?.files === "read",
-                      git: m.permissions.workspace?.git === "read",
-                    },
-                  },
-                },
-                settings: deps.state.settings(id, m.settings.fields),
-              },
-              traceId,
-            ),
-            200,
-          );
-        case "getData": {
-          // 带 ?key= 只回那一个键（插件接口 1.1），省得每次拉回整份
-          const key = new URL(req.url).searchParams.get("key");
-          const all = deps.state.data(id);
-          return reply(
-            ok(key === null ? all : (all[key] ?? null), traceId),
-            200,
-          );
-        }
-        case "getCache": {
-          // 插件隔离缓存（插件接口 1.3，adr-014 §2.4）：可随时清理，与 data 分离
-          const key = new URL(req.url).searchParams.get("key");
-          const all = deps.state.cache(id);
-          return reply(
-            ok(key === null ? all : (all[key] ?? null), traceId),
-            200,
-          );
-        }
-        case "events":
-          return eventStream(id, m, deps, req);
-        case "getPresence":
-          return reply(ok(getPresence(id), traceId), 200);
-        case "getMedia":
-          return reply(ok(mediaOf(m, deps).state(), traceId), 200);
-        case "getSystem": {
-          if (!m.permissions.systemMonitor)
-            throw new ApiError(ERRORS.pluginPermission, {
-              name: "systemMonitor",
-            });
-          if (!deps.systemMonitor) throw new ApiError(ERRORS.notFound);
-          return reply(ok(await deps.systemMonitor.snapshot(), traceId), 200);
-        }
+      if (!found?.get) throw new ApiError(ERRORS.notFound);
+    } else {
+      if (req.method !== "POST") throw new ApiError(ERRORS.methodNotAllowed);
+      if (!takeToken(id)) throw new ApiError(ERRORS.pluginRateLimited);
+      // 改东西的一律要 JSON：跨来源的 JSON 请求先要预检，我们不回预检，多一道门（adr-009 补记）
+      if (req.headers.get("content-type") !== "application/json")
+        throw new ApiError(ERRORS.badJson);
+      const raw = await req.text();
+      if (raw.length > BODY_MAX_BYTES) throw new ApiError(ERRORS.tooLarge);
+      try {
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        throw new ApiError(ERRORS.badJson);
       }
-      throw new ApiError(ERRORS.notFound);
+      if (!found || found.get) throw new ApiError(ERRORS.notFound);
     }
-    if (req.method !== "POST") throw new ApiError(ERRORS.methodNotAllowed);
-    if (!takeToken(id)) throw new ApiError(ERRORS.pluginRateLimited);
-    // 改东西的一律要 JSON：跨来源的 JSON 请求先要预检，我们不回预检，多一道门（adr-009 补记）
-    if (req.headers.get("content-type") !== "application/json")
-      throw new ApiError(ERRORS.badJson);
-    const text = await req.text();
-    if (text.length > BODY_MAX_BYTES) throw new ApiError(ERRORS.tooLarge);
-    let body: unknown;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      throw new ApiError(ERRORS.badJson);
-    }
-    const r = record(body) ?? {};
-    switch (action) {
-      case "subscribe":
-        subscribeStream(id, r.stream, r.topics);
-        return reply(ok(null, traceId), 200);
-      case "presence":
-        setPresence(id, r.stream, r.visible);
-        return reply(ok(null, traceId), 200);
-      case "broadcast":
-        broadcast(id, r.stream, r.topic, r.data);
-        return reply(ok(null, traceId), 200);
-      case "setSettings": {
-        const result = deps.service.updateSettings(id, r.values) as {
-          values: unknown;
-        };
-        return reply(ok(result.values, traceId), 200);
-      }
-      case "saveData":
-        deps.state.saveData(id, r.data);
-        return reply(ok(null, traceId), 200);
-      case "patchData":
-        if (typeof r.key !== "string")
-          throw new ApiError(ERRORS.invalid, { field: "key" });
-        deps.state.patchData(id, r.key, r.value ?? null);
-        return reply(ok(null, traceId), 200);
-      case "saveCache":
-        deps.state.saveCache(id, r.cache);
-        return reply(ok(null, traceId), 200);
-      case "patchCache":
-        if (typeof r.key !== "string")
-          throw new ApiError(ERRORS.invalid, { field: "key" });
-        deps.state.patchCache(id, r.key, r.value ?? null);
-        return reply(ok(null, traceId), 200);
-      case "clearCache":
-        deps.state.clearCache(id);
-        return reply(ok(null, traceId), 200);
-      case "updateWidget": {
-        if (typeof r.widget !== "string")
-          throw new ApiError(ERRORS.invalid, { field: "widget" });
-        deps.service.setWidgetView(id, r.widget, r.view ?? null);
-        return reply(ok(null, traceId), 200);
-      }
-      case "reportError":
-        // 宿主页面里 activate 抛错时报上来（files.ts 的 hostPage）
-        deps.service.reportError(
-          id,
-          typeof r.message === "string" ? r.message : "activate failed",
-          r.phase,
-        );
-        return reply(ok(null, traceId), 200);
-      case "openDesktop":
-      case "closeDesktop": {
-        if (typeof r.card !== "string")
-          throw new ApiError(ERRORS.invalid, { field: "card" });
-        if (!deps.desktop) throw new ApiError(ERRORS.notFound);
-        const cards =
-          action === "openDesktop"
-            ? deps.desktop.show(id, r.card, m, true)
-            : deps.desktop.hide(id, r.card);
-        return reply(ok(cards, traceId), 200);
-      }
-      case "controlMedia": {
-        const action = readMediaAction(body);
-        if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
-        return reply(ok(await mediaOf(m, deps).control(action), traceId), 200);
-      }
-      case "petSetActivity": {
-        if (!m.permissions.pet)
-          throw new ApiError(ERRORS.pluginPermission, { name: "pet" });
-        if (!deps.pet) return reply(ok(null, traceId), 200);
-        if (r.activity === null) {
-          deps.pet.setActivity(id, m, null);
-          return reply(ok(null, traceId), 200);
-        }
-        const input = readPetActivityInput(r.activity);
-        if (!input) throw new ApiError(ERRORS.invalid, { field: "activity" });
-        deps.pet.setActivity(id, m, input);
-        return reply(ok(null, traceId), 200);
-      }
-      case "petReact": {
-        if (!m.permissions.pet)
-          throw new ApiError(ERRORS.pluginPermission, { name: "pet" });
-        if (!deps.pet) return reply(ok(null, traceId), 200);
-        const input = readPetReactionInput(body);
-        if (!input) throw new ApiError(ERRORS.invalid, { field: "reaction" });
-        deps.pet.react(id, m, input);
-        return reply(ok(null, traceId), 200);
-      }
-      case "registerTools": {
-        if (!m.permissions.tools)
-          throw new ApiError(ERRORS.pluginPermission, { name: "tools" });
-        const tools = readPluginTools(r.tools);
-        if (!tools) throw new ApiError(ERRORS.invalid, { field: "tools" });
-        deps.tools?.set(id, tools);
-        return reply(ok(null, traceId), 200);
-      }
-      case "toolResult":
-        if (!deps.tools?.answer(id, body))
-          throw new ApiError(ERRORS.invalid, { field: "callId" });
-        return reply(ok(null, traceId), 200);
-      case "fetch":
-        return reply(
-          ok(await proxyFetch(m, body, deps.request ?? safeRequest), traceId),
-          200,
-        );
-    }
-    throw new ApiError(ERRORS.notFound);
+    const out = await found.run({
+      id,
+      m,
+      deps,
+      req,
+      body,
+      r: record(body) ?? {},
+    });
+    // 推送流自己就是回复；别的都是数据，包进信封
+    return out instanceof Response ? out : reply(ok(out ?? null, traceId), 200);
   } catch (err) {
     if (err instanceof ApiError)
       return reply(
         fail(err.def, err.params, traceId),
         httpStatus(err.def.code),
       );
+    // 调用方自己走了（页面关了、切走了）：不是宿主的毛病，不记
+    if (req.signal.aborted)
+      return reply(fail(ERRORS.internal, {}, traceId), 500);
+    // 宿主自己的毛病：记下来，带着回给插件的那个 traceId，两头才对得上
+    console.error(`plugin api ${id}/${action} failed [${traceId}]`, err);
     return reply(fail(ERRORS.internal, {}, traceId), 500);
   }
 }

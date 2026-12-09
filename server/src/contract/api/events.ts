@@ -14,6 +14,7 @@ export const EVENT_TYPES = [
   "ui.resetDock",
   "ui.editingChanged",
   "ui.openPluginPanel",
+  "ui.openTarget",
   "placements.changed",
   "pins.changed",
   "island.changed",
@@ -36,6 +37,7 @@ export const EVENT_TYPES = [
   "mcp.changed",
   "projects.changed",
   "sessions.changed",
+  "sessions.meta",
   "sessions.event",
   "owner.changed",
   "environment.changed",
@@ -56,8 +58,11 @@ export interface ServerEvent {
 }
 
 /** 拼成一段 SSE：id 是序号（续传时浏览器和命令行带回 Last-Event-ID），event 是类型 */
-export function formatSse(event: ServerEvent): string {
-  return `id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+export function formatSse(
+  event: ServerEvent,
+  json = JSON.stringify(event),
+): string {
+  return `id: ${event.seq}\nevent: ${event.type}\ndata: ${json}\n\n`;
 }
 
 /** 收到的一条事件：外形对、类型认识才收 */

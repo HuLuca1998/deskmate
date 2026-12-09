@@ -15,9 +15,9 @@ export function idOf(raw: unknown): string {
 }
 
 export const projectsApi = (service: ProjectService) => ({
-  listProjects: (() => service.list()) satisfies Handler,
+  projectsList: (() => service.list()) satisfies Handler,
   /** 不带 path 就弹系统的选文件夹框；主人取消了 project 为 null */
-  addProject: (async ({ body: raw }) => {
+  projectsAdd: (async ({ body: raw }) => {
     const p = body(raw).path;
     if (
       p !== undefined &&
@@ -27,9 +27,9 @@ export const projectsApi = (service: ProjectService) => ({
     const project = await service.add(p);
     return { project: project ?? null, projects: service.list() };
   }) satisfies Handler,
-  deleteProject: (({ body: raw }) =>
+  projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
-  openProject: (({ body: raw }) => {
+  projectsOpen: (({ body: raw }) => {
     service.open(idOf(body(raw).id));
     return {};
   }) satisfies Handler,

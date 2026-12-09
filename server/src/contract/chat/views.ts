@@ -117,6 +117,19 @@ export const readProjects = many(project);
 export const readAgents = many(agentInfo);
 export const readSessionMeta = sessionMeta;
 export const readSessions = many(sessionMeta);
+
+/**
+ * 清单里换上一个对话的新元数据（sessions.meta）：有就换、没有就加，再按「最近动过的在前」排好。
+ * 没变的那几条还是原来的对象，订着自己那一条的面板不会跟着重画。
+ */
+export function upsertSession(
+  list: readonly SessionMeta[],
+  meta: SessionMeta,
+): SessionMeta[] {
+  return [...list.filter((s) => s.id !== meta.id), meta].sort(
+    (a, b) => b.updatedAt - a.updatedAt,
+  );
+}
 export const readSessionDetail = sessionDetail;
 export const readSessionEventsPush = eventsPush;
 export const readOwnerRequests = many(ownerRequest);

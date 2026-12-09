@@ -5,9 +5,11 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import type { Cap } from "../modules/workspace/grants.ts";
 import * as access from "../workspace/access.ts";
+import { repoView } from "../workspace/git.ts";
 import { fileError, resolveInside } from "../workspace/paths.ts";
 import type { PluginApiDeps } from "./plugin-api.ts";
 import { streamResources } from "./plugin-streams.ts";
@@ -83,6 +85,17 @@ async function content(
     throw error;
   }
 }
+/** 正在跑的 git 查询：键是「项目 + 参数 + 动作」，跑完就摘掉，不留结果 */
+const flights = new Map<string, Promise<unknown>>();
+function flight(key: string, run: () => Promise<unknown>): Promise<unknown> {
+  let running = flights.get(key);
+  if (!running) {
+    running = run().finally(() => flights.delete(key));
+    flights.set(key, running);
+  }
+  return running;
+}
+
 /** 所有工作区动作统一检查声明、来源和项目授权。 */
 export async function handleWorkspaceApi(
   req: Request,
@@ -96,7 +109,9 @@ export async function handleWorkspaceApi(
   const declared = m.permissions.workspace;
   const cap: Cap = action.startsWith("git.") ? "git" : "files";
   const special =
-    action === "workspace.projects" || action === "workspace.request";
+    action === "workspace.projects" ||
+    action === "workspace.request" ||
+    action === "workspace.open";
   if (
     special
       ? !declared || (!declared.files && !declared.git)
@@ -104,6 +119,7 @@ export async function handleWorkspaceApi(
   )
     throw new ApiError(ERRORS.pluginPermission, { name: "workspace" });
   const post = [
+    "workspace.open",
     "workspace.request",
     "workspace.stat",
     "workspace.watch",
@@ -147,6 +163,39 @@ export async function handleWorkspaceApi(
         git: declared?.git === "read",
       }),
     });
+  if (action === "workspace.open") {
+    // 请宿主把一个目标开给主人看（adr-022 §3）。不给权限：这种目标要的能力没授权就不开，
+    // 插件借「打开」探不出没授权的项目里有什么。agent 常给绝对路径，项目根里面的转成相对的
+    if (!r.target || typeof r.target !== "object" || Array.isArray(r.target))
+      throw new ApiError(ERRORS.invalid, { field: "target" });
+    const t: Record<string, unknown> = { ...r.target, project };
+    const kindCap: Cap = t.kind === "file" ? "files" : "git";
+    if (
+      declared?.[kindCap] !== "read" ||
+      !service.grants.allowed(id, source, project, kindCap)
+    )
+      throw new ApiError(ERRORS.workspaceNotGranted, {
+        project,
+        cap: kindCap,
+      });
+    if (typeof t.path === "string" && t.path.startsWith("/"))
+      t.path =
+        projectPath(t.path, service.project(project).path) ??
+        projectPath(t.path, await service.root(project)) ??
+        t.path;
+    const target = readOpenTarget(t);
+    if (!target) throw new ApiError(ERRORS.invalid, { field: "target" });
+    const session =
+      r.session === undefined ? undefined : text(r.session, "session");
+    if (session !== undefined && session.length > 128)
+      throw new ApiError(ERRORS.invalid, { field: "session" });
+    service.open({
+      target,
+      source: r.source === "follow" ? "follow" : "agent",
+      ...(session ? { session } : {}),
+    });
+    return reply({ target });
+  }
   // 退订只是放掉资源，撤销授权之后也要能退，不查授权
   if (action === "workspace.unwatch") {
     streamResources(id, r.stream).remove(`workspace:${project}`);
@@ -185,38 +234,45 @@ export async function handleWorkspaceApi(
     return reply(null);
   }
   if (action.startsWith("git.")) {
-    const repo = await service.repo(project);
-    switch (action) {
-      case "git.repo":
-        return reply(repo);
-      case "git.status":
-        return reply(await service.git.status(repo));
-      case "git.log":
-        return reply(
-          await service.git.log(repo, {
-            limit: number(r.limit, "limit", 200),
-            skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
-          }),
-        );
-      case "git.refs":
-        return reply(await service.git.refs(repo));
-      case "git.worktrees":
-        return reply(await service.git.worktrees(repo));
-      case "git.stashes":
-        return reply(await service.git.stashes(repo));
-      case "git.numstat":
-        return reply(
-          await service.git.numstat(repo, { staged: staged(r.staged) }),
-        );
-      case "git.diff":
-        return reply(
-          await service.git.diff(repo, text(r.path, "path"), {
-            staged: staged(r.staged),
-          }),
-        );
-    }
+    // 同一个项目、同样的查询正在跑：共用那一次的结果。文件一变，文件页、Git 页、别的插件会同时来问同一件事，
+    // 每问一次就是一两个 git 进程（adr-020 §2.3 的「单飞」）；授权上面已经各查各的了
+    // 键里带插件：一个插件被撤销时中止的是它自己的查询，不连累别的插件正共用着的那一次
+    const data = await flight(
+      `${id}\0${project}\0${new URL(req.url).search}\0${action}`,
+      async () => {
+        const repo = await service.repo(project);
+        const git = service.git.withSignal(service.revoked(id, project));
+        switch (action) {
+          case "git.repo":
+            return repoView(repo);
+          case "git.status":
+            return git.status(repo);
+          case "git.log":
+            return git.log(repo, {
+              limit: number(r.limit, "limit", 200),
+              skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
+            });
+          case "git.refs":
+            return git.refs(repo);
+          case "git.worktrees":
+            return git.worktrees(repo);
+          case "git.stashes":
+            return git.stashes(repo);
+          case "git.numstat":
+            return git.numstat(repo, { staged: staged(r.staged) });
+          case "git.diff":
+            return git.diff(repo, text(r.path, "path"), {
+              staged: staged(r.staged),
+            });
+        }
+        throw new ApiError(ERRORS.notFound);
+      },
+    );
+    return reply(data);
   } else {
     const root = await service.root(project);
+    // 调用方走了、或者授权被撤销：正在读的就地停
+    const signal = AbortSignal.any([req.signal, service.revoked(id, project)]);
     switch (action) {
       case "workspace.list":
         return reply(
@@ -235,7 +291,7 @@ export async function handleWorkspaceApi(
       case "workspace.read": {
         const result = await access.read(root, text(r.path, "path"), {
           maxBytes: number(r.maxBytes, "maxBytes", 8 * 1024 ** 2),
-          signal: req.signal,
+          signal,
         });
         return reply(
           result.binary
@@ -249,7 +305,7 @@ export async function handleWorkspaceApi(
         );
       }
       case "workspace.content":
-        return content(root, text(r.path, "path"), req.signal);
+        return content(root, text(r.path, "path"), signal);
     }
   }
   throw new ApiError(ERRORS.notFound);

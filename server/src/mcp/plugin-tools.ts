@@ -22,6 +22,13 @@ export interface ToolCallEvent {
   callId: string;
   name: string;
   args: unknown;
+  /** 哪个对话的 agent 在调（adr-022 §4）；不是从对话来的（命令行挂载）没有 */
+  origin?: ToolOrigin;
+}
+
+export interface ToolOrigin {
+  session: string;
+  project: string;
 }
 
 const MAX_TOOLS = 32;
@@ -118,7 +125,12 @@ export class PluginToolHub {
     return () => set.delete(fn);
   }
 
-  call(plugin: string, name: string, args: unknown): Promise<ToolResult> {
+  call(
+    plugin: string,
+    name: string,
+    args: unknown,
+    origin?: ToolOrigin,
+  ): Promise<ToolResult> {
     const fns = this.listeners.get(plugin);
     if (!fns || fns.size === 0)
       return Promise.resolve(errorResult("The plugin is not running."));
@@ -135,11 +147,17 @@ export class PluginToolHub {
           resolve(r);
         },
       });
-      [...fns].at(-1)?.({ type: "tool.call", callId, name, args });
+      [...fns].at(-1)?.({
+        type: "tool.call",
+        callId,
+        name,
+        args,
+        ...(origin ? { origin } : {}),
+      });
     });
   }
 
-  /** 插件交回结果；不是它发起的、已经答过的不收。几个页面都收到调用时，先到的算数 */
+  /** 插件交回结果；不是它发起的、已经答过的不收。调用只发给最后连上的那条后台流 */
   answer(plugin: string, raw: unknown): boolean {
     const r = record(raw);
     const callId = typeof r?.callId === "string" ? r.callId : "";
@@ -157,9 +175,9 @@ export function errorResult(message: string): ToolResult {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-/** 插件交回来的结果太大就截断：免得一次塞满 agent 的上下文 */
-function capResult(r: ToolResult): ToolResult {
+/** 工具的结果太大就换成一句错误：免得一次塞满 agent 的上下文（插件的、下游服务的都过这一道） */
+export function capResult(r: ToolResult): ToolResult {
   return JSON.stringify(r).length > 200_000
-    ? errorResult("The plugin returned a result larger than 200 KB.")
+    ? errorResult("The tool returned a result larger than 200 KB.")
     : r;
 }

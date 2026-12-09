@@ -102,7 +102,7 @@ function CacheControl() {
             disabled={storage.refreshing}
             onClick={storage.refresh}
           >
-            <RefreshCw className={storage.refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
+            <RefreshCw className={storage.refreshing ? "animate-spin" : undefined} />
           </Button>
           <Button
             variant="ghost"

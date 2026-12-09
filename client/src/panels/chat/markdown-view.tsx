@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { type Block, type Inline, parseBlock, parseTail } from "./markdown.ts";
+import { FileRef } from "./open-file-context.tsx";
 
 /** 图标按钮：复制一段文字，成功了勾一下 */
 export function CopyButton({ text, label }: { text: string; label: string }) {
@@ -40,12 +41,19 @@ function inline(n: Inline, i: number): ReactNode {
       return n.text;
     case "break":
       return <br key={i} />;
-    case "code":
-      return (
-        <code key={i} className="rounded-[5px] bg-secondary/85 px-1 py-px font-mono text-[0.9em]">
+    case "code": {
+      const code = (
+        <code key={i} className="rounded-sm bg-secondary/85 px-1 py-px font-mono text-[0.9em]">
           {n.text}
         </code>
       );
+      // 反引号里写的是项目里的文件（`src/a.ts:12`）：点一下在右侧打开（adr-022 §5）
+      return (
+        <FileRef key={i} raw={n.text} mode="code" variant="code" fallback={code}>
+          {n.text}
+        </FileRef>
+      );
+    }
     case "strong":
       return (
         <strong key={i} className="font-semibold">
@@ -72,14 +80,24 @@ function inline(n: Inline, i: number): ReactNode {
           {n.text}
         </a>
       ) : (
-        <span key={i} title={n.href} className="font-medium text-primary">
+        <FileRef
+          key={i}
+          raw={n.href}
+          mode="link"
+          variant="link"
+          fallback={
+            <span title={n.href} className="font-medium text-primary">
+              {n.text}
+            </span>
+          }
+        >
           {n.text}
-        </span>
+        </FileRef>
       );
   }
 }
 
-const HEADING = ["", "text-[16px]", "text-[15px]", "text-[14px]", "text-[13.5px]"];
+const HEADING = ["", "text-display", "text-title", "text-body", "text-xs"];
 const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
 
 function block(b: Block, i: number): ReactNode {
@@ -120,7 +138,7 @@ function block(b: Block, i: number): ReactNode {
     case "table":
       return (
         <div key={i} className="my-2.5 overflow-x-auto rounded-lg ring-1 ring-border">
-          <table className="w-full border-collapse text-[12.5px]">
+          <table className="w-full border-collapse text-body">
             <thead className="bg-secondary/50 text-muted-foreground">
               <tr>
                 {b.headers.map((h, j) => (
@@ -154,11 +172,11 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const { t } = useT();
   return (
     <div className="group/code relative my-2.5 rounded-lg bg-secondary/55 ring-1 ring-border">
-      <div className="flex h-7 items-center justify-between pr-1 pl-3 font-mono text-[11px] text-muted-foreground">
+      <div className="flex h-7 items-center justify-between pr-1 pl-3 font-mono text-caption text-muted-foreground">
         {lang || "text"}
         <CopyButton text={code} label={t("chat:copyCode")} />
       </div>
-      <pre className="m-0 overflow-x-auto px-3 pb-2.5 font-mono text-[12px] leading-[1.6]">
+      <pre className="m-0 overflow-x-auto px-3 pb-2.5 font-mono text-xs leading-[1.6]">
         <code>{code}</code>
       </pre>
     </div>
@@ -187,7 +205,7 @@ export const MarkdownView = memo(function MarkdownView({ blocks }: { blocks: Blo
   for (let from = 0; from < blocks.count; from += PAGE)
     pages.push(<Page key={from} done={blocks.done} from={from} to={Math.min(blocks.count, from + PAGE)} />);
   return (
-    <div className="min-w-0 text-[13.5px] leading-[1.7] select-text [&>*:first-child]:mt-0">
+    <div className="min-w-0 text-body leading-[1.7] select-text [&>*:first-child]:mt-0">
       {pages}
       <Chunk src={blocks.tail} live />
     </div>

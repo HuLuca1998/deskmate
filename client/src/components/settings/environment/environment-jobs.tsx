@@ -79,20 +79,20 @@ export function ConfirmJobsDialog() {
                 className="overflow-hidden rounded-xl bg-secondary/35 shadow-[inset_0_0_0_1px_var(--border)]"
               >
                 <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-                  <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-background/85 font-mono text-[10.5px] font-medium text-muted-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--border)]">
+                  <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-background/85 font-mono text-2xs font-medium text-muted-foreground tabular-nums shadow-[inset_0_0_0_1px_var(--border)]">
                     {i + 1}
                   </span>
                   <b className="font-semibold text-foreground">{t(`settings:env.tool.${j.tool}.name`)}</b>
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10.5px] font-medium",
+                      "rounded-full px-1.5 py-0.5 text-2xs font-medium",
                       j.action === "install" ? "bg-primary/12 text-primary" : "bg-ok/12 text-ok",
                     )}
                   >
                     {t(`settings:env.action.${j.action}`)}
                   </span>
                   {j.after.length > 0 ? (
-                    <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span className="ml-auto inline-flex items-center gap-1 text-caption text-muted-foreground">
                       <Clock className="size-3 shrink-0" aria-hidden />
                       {t("settings:env.after", {
                         names: list.format(j.after.map((id) => names.get(id) ?? id)),
@@ -101,10 +101,10 @@ export function ConfirmJobsDialog() {
                   ) : null}
                 </div>
                 <div className="flex items-start gap-2 border-t border-border/60 bg-background/65 px-3 py-2">
-                  <span aria-hidden className="font-mono text-[11px] text-muted-foreground/70 select-none">
+                  <span aria-hidden className="font-mono text-caption text-muted-foreground select-none">
                     $
                   </span>
-                  <code className="font-mono text-[11.5px] leading-relaxed break-all text-foreground/90 select-text">
+                  <code className="font-mono text-caption leading-relaxed break-all text-foreground/90 select-text">
                     {j.command}
                   </code>
                 </div>
@@ -112,18 +112,26 @@ export function ConfirmJobsDialog() {
             ))
           ) : (
             <li className="flex items-center justify-center gap-2 rounded-xl bg-secondary/30 px-3 py-6 text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
-              <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
               <span>{t("settings:env.planning")}</span>
             </li>
           )}
         </ol>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => envStore.close()} disabled={run.pending}>
-            {t("settings:env.cancel")}
+          <Button
+            variant="secondary"
+            size="icon"
+            title={t("settings:env.cancel")}
+            aria-label={t("settings:env.cancel")}
+            onClick={() => envStore.close()}
+            disabled={run.pending}
+          >
+            <X />
           </Button>
+          {/* 执行本机安装/更新命令属于带系统副作用的最终确认，保留动词文字（adr-018 §4） */}
           <Button onClick={() => void start()} disabled={!jobs || run.pending}>
-            {run.pending ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
+            {run.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
             {t("settings:env.start")}
           </Button>
         </DialogFooter>
@@ -134,7 +142,7 @@ export function ConfirmJobsDialog() {
 
 const STATE_ICON: Record<JobView["state"], React.ReactNode> = {
   queued: <Clock className="size-3.5 text-muted-foreground" />,
-  running: <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" />,
+  running: <LoaderCircle className="size-3.5 animate-spin text-primary" />,
   done: <Check className="size-3.5 text-ok" />,
   failed: <AlertCircle className="size-3.5 text-destructive" />,
   cancelled: <Ban className="size-3.5 text-muted-foreground" />,
@@ -176,7 +184,7 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
           <b className="font-semibold text-foreground">{name}</b>
           <span className="text-muted-foreground">{t(`settings:env.action.${job.action}`)}</span>
-          <span className={cn("rounded-full px-1.5 py-0.5 text-[10.5px] font-medium", STATE_PILL[job.state])}>
+          <span className={cn("rounded-full px-1.5 py-0.5 text-2xs font-medium", STATE_PILL[job.state])}>
             {t(`settings:env.job.${job.state}`)}
           </span>
         </div>
@@ -216,7 +224,7 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
         <div
           role={job.state === "failed" ? "alert" : "status"}
           className={cn(
-            "ml-7.5 rounded-md px-2.5 py-1.5 text-[11.5px] leading-snug select-text",
+            "ml-7.5 rounded-md px-2.5 py-1.5 text-caption leading-snug select-text",
             job.state === "failed" ? "bg-destructive/10 text-destructive" : "bg-secondary/60 text-muted-foreground",
           )}
         >
@@ -225,13 +233,13 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
       ) : null}
 
       {expanded && hasFullLog ? (
-        <pre className="m-0 ml-7.5 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+        <pre className="m-0 ml-7.5 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-all text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
           {job.log.trim()}
         </pre>
       ) : (
         <code
           title={job.command}
-          className="ml-7.5 truncate rounded-md bg-secondary/45 px-2 py-1 font-mono text-[11px] text-muted-foreground"
+          className="ml-7.5 truncate rounded-md bg-secondary/45 px-2 py-1 font-mono text-caption text-muted-foreground"
         >
           {tail || job.command}
         </code>
@@ -249,18 +257,18 @@ export function JobsPanel() {
   const activeCount = jobs.filter((j) => j.state === "queued" || j.state === "running").length;
 
   return (
-    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] motion-reduce:animate-none">
+    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
       <div className="flex items-center justify-between gap-2 border-b border-border/65 bg-secondary/30 px-3.5 py-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
           {activeCount > 0 ? (
-            <LoaderCircle className="size-3.5 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+            <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden />
           ) : (
             <Terminal className="size-3.5 text-muted-foreground" aria-hidden />
           )}
           <span>{t("settings:env.jobsTitle")}</span>
         </span>
         {activeCount > 0 ? (
-          <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10.5px] font-medium text-primary tabular-nums">
+          <span className="rounded-full bg-primary/12 px-2 py-0.5 text-2xs font-medium text-primary tabular-nums">
             {t("settings:env.jobsRunning", { count: activeCount })}
           </span>
         ) : null}

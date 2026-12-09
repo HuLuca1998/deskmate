@@ -15,7 +15,7 @@ function panelOf(body: unknown): string {
 }
 
 export const pinsApi = (service: PinService) => ({
-  listPins: (() => service.list()) satisfies Handler,
-  pinPanel: (({ body }) => service.pin(panelOf(body))) satisfies Handler,
-  unpinPanel: (({ body }) => service.unpin(panelOf(body))) satisfies Handler,
+  pinsList: (() => service.list()) satisfies Handler,
+  pinsPin: (({ body }) => service.pin(panelOf(body))) satisfies Handler,
+  pinsUnpin: (({ body }) => service.unpin(panelOf(body))) satisfies Handler,
 });

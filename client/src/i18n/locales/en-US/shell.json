@@ -115,5 +115,9 @@
     "emptyActive": "No chats yet. Click “+” on a project in the sidebar to start one.",
     "emptyArchived": "No archived chats. Archive one from its “⋯” menu.",
     "noMatch": "No matching chats"
+  },
+  "open": {
+    "noHandler": "No plugin can open this yet",
+    "findPlugin": "Click to install one from Plugin Market"
   }
 }

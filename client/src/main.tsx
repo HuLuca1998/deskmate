@@ -1,22 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { readPanelId } from "../../server/src/contract/pins.ts";
 import { PLUGIN_ID } from "../../server/src/contract/plugins/manifest.ts";
+import type { Settings } from "../../server/src/contract/settings.ts";
 import { getLayout } from "./api/dock.ts";
 import { getSettings } from "./api/settings.ts";
-import { App } from "./app.tsx";
-import { DesktopApp } from "./components/desktop/desktop-app.tsx";
-import { DragApp } from "./components/drag/drag-app.tsx";
 import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
 import { RootFallback } from "./components/errors/fallbacks.tsx";
-import { IslandApp } from "./components/island/island-app.tsx";
-import { LibraryApp } from "./components/library/library-app.tsx";
-import { PinApp } from "./components/pin/pin-app.tsx";
-import { StageApp } from "./components/stage/stage-app.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
-import "dockview-react/dist/styles/dockview.css";
 import "./index.css";
 
 /** 缓存：不自己重试、不在窗口回到前台时重取——变化靠推送（docs/rules/15-api.md §6） */
@@ -44,35 +38,54 @@ if (island || stage || drag || desktop) document.documentElement.dataset.view = 
 /** 盖在桌面上的透明窗口（岛、舞台、拖影、桌面卡片）出错时什么都不画，别在桌面上糊一块错误页 */
 const overlay = island || stage || drag || Boolean(desktop);
 
-/** 先从本机服务拿到设置和上次的版面，再画；版面没拿到就用默认的 */
+/**
+ * 这个窗口要画的那一种页面：按需加载。岛、舞台、拖影、桌面卡片是透明的小窗口，
+ * 不该为了一条黑条去解析 dockview、对话、Markdown 和全部设置页。
+ */
+async function page(settings: Settings, dock: unknown): Promise<ReactNode> {
+  if (desktop) {
+    if (!desktopOk) return null;
+    const { DesktopApp } = await import("./components/desktop/desktop-app.tsx");
+    return <DesktopApp initial={settings} plugin={desktop.plugin} card={desktop.card} />;
+  }
+  if (drag) {
+    const { DragApp } = await import("./components/drag/drag-app.tsx");
+    return <DragApp initial={settings} />;
+  }
+  if (library) {
+    const { LibraryApp } = await import("./components/library/library-app.tsx");
+    return <LibraryApp initial={settings} />;
+  }
+  if (stage) {
+    const { StageApp } = await import("./components/stage/stage-app.tsx");
+    return <StageApp initial={settings} />;
+  }
+  if (island) {
+    const { IslandApp } = await import("./components/island/island-app.tsx");
+    return <IslandApp initial={settings} />;
+  }
+  if (pinned) {
+    const { PinApp } = await import("./components/pin/pin-app.tsx");
+    return <PinApp panel={pinned} initial={settings} />;
+  }
+  const { App } = await import("./app.tsx");
+  return <App initial={settings} savedDock={dock} />;
+}
+
+/** 先从本机服务拿到设置和上次的版面（同时取这个窗口的页面代码），再画；版面没拿到就用默认的 */
 async function boot(): Promise<void> {
   const [settings, dock] = await Promise.all([
     getSettings(),
     pinned || island || stage || library || drag || desktop ? null : getLayout().catch(() => null),
   ]);
+  const content = await page(settings, dock);
   const root = document.getElementById("root");
   if (!root) return;
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
-          {desktop ? (
-            desktopOk ? (
-              <DesktopApp initial={settings} plugin={desktop.plugin} card={desktop.card} />
-            ) : null
-          ) : drag ? (
-            <DragApp initial={settings} />
-          ) : library ? (
-            <LibraryApp initial={settings} />
-          ) : stage ? (
-            <StageApp initial={settings} />
-          ) : island ? (
-            <IslandApp initial={settings} />
-          ) : pinned ? (
-            <PinApp panel={pinned} initial={settings} />
-          ) : (
-            <App initial={settings} savedDock={dock} />
-          )}
+          {content}
         </ErrorBoundary>
         <Toaster position="bottom-right" />
       </QueryClientProvider>

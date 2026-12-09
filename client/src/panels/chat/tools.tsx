@@ -22,8 +22,9 @@ import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/ev
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { diffStat, relPath, stripRoot, toolsSummary } from "./chat-panels.ts";
+import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
+import { FileRef, useFileTarget } from "./open-file-context.tsx";
 
 /**
  * 工具调用（adr-017 §4）。每条都只占一行、高度从出现到跑完不变，点开才露出命令、输出和改动：
@@ -52,29 +53,28 @@ function Status({ tool }: { tool: ToolItem }) {
   if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
   // 那一轮结束了也没等到结果：不算成功也不算失败
   if (toolSettled(tool)) return <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-  return (
-    <LoaderCircle
-      className="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-      aria-hidden
-    />
-  );
+  return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />;
 }
 
 /** 改动行数：+3 −1 */
 export function Stat({ added, removed }: { added: number; removed: number }) {
   if (added + removed === 0) return null;
   return (
-    <span className="shrink-0 font-mono text-[11px] tabular-nums">
+    <span className="shrink-0 font-mono text-caption tabular-nums">
       {added > 0 ? <span className="text-ok">+{added}</span> : null}
       {removed > 0 ? <span className="ml-1 text-destructive">−{removed}</span> : null}
     </span>
   );
 }
 
-/** 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform） */
+/**
+ * 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform）。
+ * 带 filePath 且落在项目内时，把行头拆成左右两个兄弟按钮（不嵌套）：点文件名在右侧打开，点行尾空白/统计/箭头展开。
+ */
 function Row({
   icon,
   title,
+  filePath,
   mono,
   meta,
   open,
@@ -84,6 +84,7 @@ function Row({
 }: {
   icon: ReactNode;
   title: ReactNode;
+  filePath?: string;
   mono?: boolean;
   meta: ReactNode;
   open: boolean;
@@ -91,46 +92,74 @@ function Row({
   children?: ReactNode;
   "data-tool-group"?: boolean;
 }) {
+  const { t } = useT();
+  const target = useFileTarget(filePath, "link");
+  const toggleTip = open ? t("chat:tool.collapse") : t("chat:tool.expand");
   return (
     <div className="min-w-0">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        {...data}
-        className="group/row flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[12.5px] text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {icon}
-        <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-[12px]")}>{title}</span>
-        {meta}
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-        />
-      </button>
-      {open ? (
-        <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] motion-reduce:animate-none">
-          {children}
+      {filePath && target ? (
+        <div
+          {...data}
+          className="group/row flex h-7 w-full min-w-0 items-center rounded-md text-body text-muted-foreground transition-colors duration-(--dur-1) hover:bg-secondary/60 hover:text-foreground"
+        >
+          <FileRef raw={filePath} mode="link" variant="row" icon={icon} fallback={null}>
+            {title}
+          </FileRef>
+          <button
+            type="button"
+            aria-expanded={open}
+            title={toggleTip}
+            aria-label={toggleTip}
+            onClick={onToggle}
+            className="flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {meta}
+            <ChevronRight
+              aria-hidden
+              className={cn(
+                "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
+                open && "rotate-90",
+              )}
+            />
+          </button>
         </div>
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          {...data}
+          className="group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {icon}
+          <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-xs")}>{title}</span>
+          {meta}
+          <ChevronRight
+            aria-hidden
+            className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
+          />
+        </button>
+      )}
+      {open ? <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]">{children}</div> : null}
     </div>
   );
 }
 
 const PRE =
-  "m-0 max-h-64 overflow-auto rounded-md bg-secondary/45 px-2.5 py-2 font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap break-all select-text";
+  "m-0 max-h-64 overflow-auto rounded-md bg-secondary/45 px-2.5 py-2 font-mono text-caption leading-[1.55] whitespace-pre-wrap break-all select-text";
 
 function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const stat = diffStat(diff.old, diff.new);
+  const stat = statOf(diff);
   return (
     <Row
       icon={<FileText className="size-3.5 shrink-0 opacity-70" aria-hidden />}
       title={relPath(diff.path, root)}
+      filePath={diff.path}
       mono
       meta={
-        diff.old === null ? <span className="text-[11px] text-ok">{t("chat:tool.newFile")}</span> : <Stat {...stat} />
+        diff.old === null ? <span className="text-caption text-ok">{t("chat:tool.newFile")}</span> : <Stat {...stat} />
       }
       open={open}
       onToggle={() => setOpen((v) => !v)}
@@ -151,27 +180,29 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
   const time = useDuration(tool.start, tool.end, !toolSettled(tool));
   const stat = tool.diffs.reduce(
     (s, d) => {
-      const x = diffStat(d.old, d.new);
+      const x = statOf(d);
       return { added: s.added + x.added, removed: s.removed + x.removed };
     },
     { added: 0, removed: 0 },
   );
   const title = stripRoot((command && tool.input) || tool.title, root) || t("chat:tool.untitled");
   const extra = tool.paths.filter((p) => !tool.diffs.some((d) => d.path === p));
+  const singleDiff = tool.diffs.length === 1 && !command ? tool.diffs[0]?.path : undefined;
   return (
     <Row
       icon={<Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />}
-      title={tool.diffs.length === 1 && !command ? relPath(tool.diffs[0]?.path ?? "", root) : title}
-      mono={command || tool.diffs.length === 1}
+      title={singleDiff ? relPath(singleDiff, root) : title}
+      filePath={singleDiff}
+      mono={command || singleDiff !== undefined}
       meta={
         <>
           <Stat {...stat} />
           {tool.exit !== undefined && tool.exit !== 0 ? (
-            <span className="shrink-0 font-mono text-[11px] text-destructive">
+            <span className="shrink-0 font-mono text-caption text-destructive">
               {t("chat:tool.exit", { code: tool.exit })}
             </span>
           ) : null}
-          {time ? <span className="shrink-0 text-[11px] tabular-nums opacity-70">{time}</span> : null}
+          {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}
           <Status tool={tool} />
         </>
       }
@@ -181,7 +212,7 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
       <div className="flex flex-col gap-1.5 py-1.5 pl-6">
         {tool.input ? (
           <div className="flex items-start gap-1 rounded-md bg-secondary/45 py-1 pr-1 pl-2.5">
-            <code className="min-w-0 flex-1 py-0.5 font-mono text-[11.5px] break-all whitespace-pre-wrap select-text">
+            <code className="min-w-0 flex-1 py-0.5 font-mono text-caption break-all whitespace-pre-wrap select-text">
               {command ? `$ ${tool.input}` : tool.input}
             </code>
             <CopyButton text={tool.input} label={t("chat:tool.copy")} />
@@ -197,19 +228,29 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
           <Diff key={i} diff={d} root={root} />
         ))}
         {extra.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {extra.map((p) => (
-              <span
-                key={p}
-                className="max-w-full truncate rounded bg-secondary/60 px-1.5 font-mono text-[11px] select-text"
-              >
-                {relPath(p, root)}
-              </span>
-            ))}
+          <div className="flex flex-wrap gap-1.5">
+            {extra.map((p) => {
+              const label = relPath(p, root);
+              return (
+                <FileRef
+                  key={p}
+                  raw={p}
+                  mode="link"
+                  variant="chip"
+                  fallback={
+                    <span className="max-w-full truncate rounded-sm bg-secondary/60 px-1.5 py-0.5 font-mono text-caption select-text">
+                      {label}
+                    </span>
+                  }
+                >
+                  {label}
+                </FileRef>
+              );
+            })}
           </div>
         ) : null}
         {!tool.input && !tool.output && tool.diffs.length === 0 && extra.length === 0 ? (
-          <span className="text-[11.5px] text-muted-foreground">{t("chat:tool.noDetail")}</span>
+          <span className="text-caption text-muted-foreground">{t("chat:tool.noDetail")}</span>
         ) : null}
       </div>
     </Row>
@@ -247,11 +288,9 @@ export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolI
         <>
           <Stat added={s.added} removed={s.removed} />
           {s.failed > 0 ? (
-            <span className="shrink-0 text-[11px] text-destructive">{t("chat:tool.failed", { count: s.failed })}</span>
+            <span className="shrink-0 text-caption text-destructive">{t("chat:tool.failed", { count: s.failed })}</span>
           ) : null}
-          {s.current ? (
-            <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
-          ) : null}
+          {s.current ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden /> : null}
         </>
       }
       open={open}

@@ -16,22 +16,22 @@ function need<T>(got: T | undefined, field: string): T {
 }
 
 export const environmentApi = (service: EnvironmentService) => ({
-  getEnvironment: (() => service.view()) satisfies Handler,
-  checkEnvironment: (() => service.refresh(true)) satisfies Handler,
-  updateChoice: (({ body }) => {
+  environmentGet: (() => service.view()) satisfies Handler,
+  environmentCheck: (() => service.refresh(true)) satisfies Handler,
+  environmentUpdateChoice: (({ body }) => {
     const c = need(readChoice(body), "tool");
     return service.updateChoice(c.tool, c.path);
   }) satisfies Handler,
-  planJobs: (({ body }) =>
+  environmentPlanJobs: (({ body }) =>
     service.planJobs(need(readJobRequests(body), "jobs"))) satisfies Handler,
-  runJobs: (({ body }) =>
+  environmentRunJobs: (({ body }) =>
     service.runJobs(need(readJobRequests(body), "jobs"))) satisfies Handler,
-  cancelJob: (({ body }) =>
+  environmentCancelJob: (({ body }) =>
     service.cancelJob(need(readJobRef(body), "id").id)) satisfies Handler,
-  openTerminal: (({ body }) => {
+  environmentOpenTerminal: (({ body }) => {
     const t = need(readTerminal(body), "tool");
     return service.openTerminal(t.tool, t.action);
   }) satisfies Handler,
-  deleteTool: (({ body }) =>
+  environmentDeleteTool: (({ body }) =>
     service.deleteTool(need(readToolRef(body), "tool").tool)) satisfies Handler,
 });

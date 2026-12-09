@@ -34,7 +34,7 @@ function McpBadge() {
       ) : hasMissingSecret ? (
         <i aria-hidden className="size-1.5 rounded-full bg-warn" />
       ) : null}
-      <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+      <span className="rounded-full bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-muted-foreground tabular-nums">
         {servers.length}
       </span>
     </span>
@@ -154,7 +154,7 @@ function McpManager() {
           </span>
           {servers.length > 0 ? (
             <>
-              <span aria-hidden className="text-muted-foreground/45">
+              <span aria-hidden className="text-muted-foreground">
                 ·
               </span>
               <span>{t("mcp:summary", { enabled: enabledServers, total: servers.length, tools: availableTools })}</span>
@@ -218,7 +218,7 @@ function McpManager() {
       {/* 服务列表 / 加载 / 空状态 */}
       {view === undefined ? (
         <div className="grid place-items-center py-14 text-muted-foreground">
-          <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
+          <LoaderCircle className="size-5 animate-spin" aria-hidden />
         </div>
       ) : servers.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-card/70 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--border)]">
@@ -238,7 +238,7 @@ function McpManager() {
           >
             <Plus />
           </Button>
-          <small className="text-[11px] text-muted-foreground/85">{t("mcp:empty.hint")}</small>
+          <small className="text-caption text-muted-foreground">{t("mcp:empty.hint")}</small>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
@@ -266,7 +266,7 @@ function McpManager() {
       )}
 
       {/* 「每次问我」当前效果的温和说明 */}
-      <footer className="flex items-start gap-2 px-0.5 pt-0.5 text-[11.5px] leading-relaxed text-muted-foreground">
+      <footer className="flex items-start gap-2 px-0.5 pt-0.5 text-caption leading-relaxed text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0 opacity-70" aria-hidden />
         <p className="m-0">{t("mcp:askNote")}</p>
       </footer>

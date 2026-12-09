@@ -43,12 +43,10 @@ export function AgentOverviewCard({ agentId }: { agentId: AgentId }) {
 
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <b className="text-[13px] font-semibold text-foreground">
-              {agent?.name ?? t(`settings:section.${agentId}`)}
-            </b>
+            <b className="text-body font-semibold text-foreground">{agent?.name ?? t(`settings:section.${agentId}`)}</b>
             <span
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] leading-none font-medium",
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs leading-none font-medium",
                 installed ? "bg-ok/12 text-ok" : "bg-warn/14 text-warn",
               )}
             >
@@ -56,17 +54,17 @@ export function AgentOverviewCard({ agentId }: { agentId: AgentId }) {
               <span>{t(installed ? "settings:agent.status.installed" : "settings:agent.status.missing")}</span>
             </span>
             {version ? (
-              <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-[10.5px] leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+              <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
                 v{version}
               </code>
             ) : null}
             {installed && modelCount > 0 ? (
-              <span className="rounded-full bg-secondary/75 px-2 py-0.5 text-[10.5px] leading-none text-muted-foreground tabular-nums">
+              <span className="rounded-full bg-secondary/75 px-2 py-0.5 text-2xs leading-none text-muted-foreground tabular-nums">
                 {t("settings:agent.models.count", { count: modelCount })}
               </span>
             ) : null}
           </div>
-          <small className="text-[11.5px] leading-snug text-muted-foreground">{t("settings:agy.overview.note")}</small>
+          <small className="text-caption leading-snug text-muted-foreground">{t("settings:agy.overview.note")}</small>
         </div>
       </div>
     </div>

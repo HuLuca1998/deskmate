@@ -5,13 +5,13 @@ import type { DragService } from "./service.ts";
 
 export const dragApi = (service: DragService) => ({
   /** 组件库报一次位置：{ phase, widget, w, h, x, y } */
-  reportDrag: (({ body }) => {
+  dragReport: (({ body }) => {
     const update = readDragUpdate(body);
     if (!update) throw new ApiError(ERRORS.invalid, { field: "drag" });
     return service.update(update);
   }) satisfies Handler,
   /** 首页报它现在缩放的倍数：{ scale } */
-  reportScale: (({ body }) => {
+  dragReportScale: (({ body }) => {
     const scale =
       typeof body === "object" && body !== null
         ? (body as Record<string, unknown>).scale

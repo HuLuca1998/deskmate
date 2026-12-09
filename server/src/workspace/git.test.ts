@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { GitReader } from "./git.ts";
+import { GitReader, repoView } from "./git.ts";
 import { apiCode, fixture } from "./test-fixture.ts";
 
 test("GitReader：真实仓库读操作、ref 校验、删除文件 diff", async (t) => {
@@ -18,7 +18,11 @@ test("GitReader：真实仓库读操作、ref 校验、删除文件 diff", async
   assert.equal(r.linked, false);
   assert.equal((await reader.log(r))[0]?.subject, "initial");
   assert.equal((await reader.refs(r))[0]?.name, "main");
-  assert.equal((await reader.worktrees(r))[0]?.path, f.root);
+  const [tree] = await reader.worktrees(r);
+  assert.equal(tree?.name, path.basename(f.root));
+  assert.equal(tree?.current, true);
+  assert.equal("path" in (tree ?? {}), false);
+  assert.deepEqual(repoView(r), { subdir: false, linked: false });
   assert.deepEqual(await reader.stashes(r), []);
   f.write("file", "after\n");
   assert.equal((await reader.status(r)).files[0]?.path, "file");
@@ -38,29 +42,47 @@ test("GitReader：真实仓库读操作、ref 校验、删除文件 diff", async
   assert.equal((await reader.log(r, { ref: "HEAD", skip: 1 })).length, 0);
   await assert.rejects(reader.diff(r, "../file"), apiCode(40005));
 });
-test("GitReader：子目录状态和 numstat 限制范围，仓库级操作拒绝", async (t) => {
+test("GitReader：子目录项目里 status、numstat、diff 的路径都相对项目根，仓库级操作拒绝", async (t) => {
   const f = fixture(t);
   f.init();
   mkdirSync(path.join(f.root, "sub"));
-  f.write("outside", "a\n");
+  f.write("outside", "from outside\nline two\nline three\n");
   f.write("sub/inside", "a\n");
   f.commit();
-  f.write("outside", "b\n");
+  f.write("outside", "from outside\nline two\nline 3\n");
   f.write("sub/inside", "b\n");
   const reader = new GitReader({});
   const r = await reader.repo(path.join(f.root, "sub"));
   assert.equal(r.subdir, true);
   assert.deepEqual(
     (await reader.status(r)).files.map((x) => x.path),
-    ["sub/inside"],
+    ["inside"],
   );
   assert.deepEqual(
     (await reader.numstat(r)).map((x) => x.path),
-    ["sub/inside"],
+    ["inside"],
   );
   const diff = await reader.diff(r, "inside");
-  assert.match(diff.patch, /sub\/inside/);
-  assert.doesNotMatch(diff.patch, /outside/);
+  assert.match(diff.patch, /^diff --git a\/inside b\/inside\n/);
+  assert.doesNotMatch(diff.patch, /outside|sub\//);
+  // 暂存区同一个口径；项目里改名的两头都相对项目根
+  f.git("mv", "sub/inside", "sub/moved");
+  assert.deepEqual(
+    (await reader.numstat(r, { staged: true })).map((x) => [
+      x.origPath,
+      x.path,
+    ]),
+    [["inside", "moved"]],
+  );
+  assert.deepEqual(
+    (await reader.status(r)).files.map((x) => [x.kind, x.origPath, x.path]),
+    [["renamed", "inside", "moved"]],
+  );
+  // 从项目外面改名进来的：不带外面的路径
+  f.git("mv", "outside", "sub/came");
+  const came = (await reader.status(r)).files.find((x) => x.path === "came");
+  assert.ok(came);
+  assert.equal(came.origPath, undefined);
   for (const operation of [
     () => reader.log(r),
     () => reader.refs(r),
@@ -83,6 +105,13 @@ test("GitReader：链接工作树 gitDir 与 commonDir 分离，非仓库拒绝"
   assert.equal(r.commonDir, path.join(f.root, ".git"));
   assert.notEqual(r.gitDir, r.commonDir);
   assert.equal((await reader.status(r)).branch.head, "linked");
+  assert.deepEqual(
+    (await reader.worktrees(r)).map((x) => [x.name, x.current, x.branch]),
+    [
+      [path.basename(f.root), false, "main"],
+      ["linked", true, "linked"],
+    ],
+  );
   await assert.rejects(reader.repo(other.root), apiCode(42205));
 });
 
