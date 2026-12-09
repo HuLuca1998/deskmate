@@ -2,6 +2,7 @@ import { AppWindow, Pin, PinOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { PageCornerActions } from "./page-corner-actions.tsx";
 import { panelTitleKey } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
@@ -13,6 +14,7 @@ import { useShell } from "./shell-context.ts";
 export function PinGate({ id, children }: { id: string; children: ReactNode }) {
   const { t } = useT();
   const { pins } = useShell();
+  if (!isDesktop) return <div className="relative h-full">{children}</div>;
   if (!pins.pinned.includes(id)) {
     return (
       <div className="relative h-full">

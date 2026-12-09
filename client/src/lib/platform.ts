@@ -1,14 +1,25 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  COMPACT_WIDTH,
+  hasDesktopFeatures,
+  isCompactWidth,
+  LIGHTS_END,
+  resolveShell,
+  type Shell,
+  topbarFixedEnd,
+  WEB_BAR_LEFT,
+} from "./platform-rules.ts";
+
 /**
  * 界面装在哪（docs/adr-024-web版与三种终端.md §3）：macOS 客户端里（有 preload 交来的 window.deskmate），
  * 还是浏览器里（电脑或手机）。只在桌面上有意义的东西——红绿灯留位、固定到桌面、灵动岛——按这个藏。
- * 窄不窄另算（看宽度，不看是不是手机），组件只问这里，不各自判断。
+ * 窄不窄另算（宽度 < COMPACT_WIDTH，不看是不是手机），组件统一经 useCompact 询问这里，不各自量断点。
  */
-export type Shell = "desktop" | "web";
+export { COMPACT_WIDTH, hasDesktopFeatures, isCompactWidth, LIGHTS_END, type Shell, topbarFixedEnd, WEB_BAR_LEFT };
 
-export const shell: Shell = typeof window !== "undefined" && window.deskmate ? "desktop" : "web";
+export const shell: Shell = resolveShell(typeof window !== "undefined" && Boolean(window.deskmate));
 
-/** 宽度不到这个数算窄：一次只露一个面板，工作台的视图整屏盖在对话上 */
-export const COMPACT_WIDTH = 720;
+export const isDesktop = hasDesktopFeatures(shell);
 
 const TOKEN_KEY = "deskmate.web.token";
 
@@ -24,4 +35,52 @@ export function webToken(): string | undefined {
     return fromHash;
   }
   return sessionStorage.getItem(TOKEN_KEY) ?? undefined;
+}
+
+function subscribeCompact(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const mq = window.matchMedia(`(max-width: ${COMPACT_WIDTH - 1}px)`);
+  mq.addEventListener("change", onChange);
+  window.addEventListener("resize", onChange);
+  return () => {
+    mq.removeEventListener("change", onChange);
+    window.removeEventListener("resize", onChange);
+  };
+}
+
+function readCompact(): boolean {
+  return typeof window !== "undefined" && isCompactWidth(window.innerWidth);
+}
+
+/** 唯一窄屏判断 hook：视口宽度 < COMPACT_WIDTH（720）时为 true */
+export function useCompact(): boolean {
+  return useSyncExternalStore(subscribeCompact, readCompact, () => false);
+}
+
+/**
+ * 移动端虚拟键盘弹起时的可视视口高度：配合 100dvh，在 iOS Safari / 移动浏览器中
+ * 让输入框随可视区域收紧而保持在键盘上方可见，键盘收起时回退到 undefined（用 CSS 100dvh）。
+ */
+export function useVisualViewportHeight(enabled: boolean): number | undefined {
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined" || !window.visualViewport) {
+      setHeight(undefined);
+      return;
+    }
+    const vv = window.visualViewport;
+    const sync = () => {
+      // 仅在可视高度明显小于布局高度（虚拟键盘弹起）时显式锁高，避免普通滚动工具条抖动
+      const keyboardOpen = window.innerHeight - vv.height > 80;
+      setHeight(keyboardOpen ? Math.round(vv.height) : undefined);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, [enabled]);
+  return height;
 }

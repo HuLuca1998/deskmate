@@ -9,6 +9,7 @@ import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { isErrored } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
@@ -203,16 +204,18 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           {t("plugins:storage.cacheSummary", { size: formatBytes(cacheBytes) })}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={openStateLabel}
-            aria-label={openStateLabel}
-            disabled={storage.open.pending}
-            onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
-          >
-            <FolderOpen />
-          </Button>
+          {isDesktop ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={openStateLabel}
+              aria-label={openStateLabel}
+              disabled={storage.open.pending}
+              onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
+            >
+              <FolderOpen />
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="icon-sm"

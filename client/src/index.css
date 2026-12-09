@@ -167,6 +167,14 @@
     overflow: hidden;
   }
 
+  @supports (height: 100dvh) {
+    html,
+    body,
+    #root {
+      height: 100dvh;
+    }
+  }
+
   /* 灵动岛、插件桌面卡片的窗口是透明的：页面也不能有底，深色主题的 color-scheme 默认会给画布铺一层深色 */
   html[data-view="island"],
   html[data-view="stage"],
@@ -253,6 +261,14 @@
   }
 }
 
+/* 工作台工具视图出现（只动 opacity / transform，08-motion §1） */
+@keyframes wb-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.992);
+  }
+}
+
 /* 思考中、工作中的柔和呼吸感（只动 opacity，08-motion §1） */
 @keyframes dm-breathe {
   0%,
@@ -306,6 +322,11 @@
   --dur-3: 260ms;
   --dur-4: 340ms;
   --dur-5: 480ms;
+  /* 手机刘海与底部横条安全区（index.html viewport-fit=cover 配套） */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 /*
