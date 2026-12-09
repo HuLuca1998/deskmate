@@ -10,6 +10,7 @@ import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useOpenTarget } from "../../components/shell/shell-context.ts";
 import { useAgents, useChat, useChatActions, useDuration, useProjects } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { useCompact } from "../../lib/platform.ts";
 import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
@@ -18,6 +19,7 @@ import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-fil
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
 import { TurnFiles } from "./turn-files.tsx";
+import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
 import { useWorkbench } from "./workbench/use-workbench.ts";
 import { Workbench } from "./workbench/workbench.tsx";
 import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
@@ -171,6 +173,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const feed = useFeed(folded);
   const [env, setEnv] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const compact = useCompact();
   const workbench = useWorkbench(sessionId, panel);
 
   useEffect(() => {
@@ -335,65 +338,112 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   );
   return (
     <ChatFilesProvider value={files}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: ⌘1…⌘9 开关工作台的视图，焦点在这个对话里才管 */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: 快捷键开关工作台的视图，焦点在这个对话里才管 */}
       <div
         ref={panel}
         data-chat-panel={sessionId}
         onKeyDown={workbench.onKeyDown}
-        className="relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
+        className="@container relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
       >
-        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
-          <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground">
-            {project ? <span>{project.name} ·</span> : null}
-            <span className="inline-flex items-center gap-1">
-              <AgentIcon icon={agentInfo?.icon} className="size-3.5" />
-              <span>{agent}</span>
+        {!compact ? (
+          <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+              <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
+              <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
+                {project ? (
+                  <span title={project.name} className="hidden min-w-0 max-w-44 truncate @[460px]:inline">
+                    {project.name}
+                  </span>
+                ) : null}
+                {project ? (
+                  <span aria-hidden className="hidden shrink-0 @[460px]:inline">
+                    ·
+                  </span>
+                ) : null}
+                <span title={agent} className="inline-flex shrink-0 items-center gap-1">
+                  <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
+                  <span className="hidden @[380px]:inline">{agent}</span>
+                </span>
+              </span>
+              {meta.status === "error" ? (
+                <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
+                  {t("chat:status.error")}
+                </span>
+              ) : null}
+            </div>
+            <WorkbenchBar
+              views={workbench.views}
+              open={workbench.open}
+              inline={workbench.inline}
+              onToggle={workbench.toggle}
+              onReset={workbench.reset}
+            />
+            <Button
+              data-chat-env=""
+              variant={env ? "secondary" : "ghost"}
+              size="icon-sm"
+              title={t("chat:env.title")}
+              aria-label={t("chat:env.title")}
+              aria-pressed={env}
+              onClick={() => setEnv((v) => !v)}
+              className="shrink-0 text-muted-foreground"
+            >
+              <Info />
+            </Button>
+          </header>
+        ) : workbench.views.length === 0 ? (
+          <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3">
+            <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+              <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
+              <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
             </span>
-          </span>
-          {meta.status === "error" ? (
-            <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
-              {t("chat:status.error")}
-            </span>
-          ) : null}
-          <span className="ml-auto" />
-          <WorkbenchBar
-            views={workbench.views}
-            open={workbench.open}
-            inline={workbench.inline}
-            onToggle={workbench.toggle}
-            onReset={workbench.reset}
-          />
-          <Button
-            data-chat-env
-            variant={env ? "secondary" : "ghost"}
-            size="icon-sm"
-            title={t("chat:env.title")}
-            aria-label={t("chat:env.title")}
-            aria-pressed={env}
-            onClick={() => setEnv((v) => !v)}
-            className="text-muted-foreground"
-          >
-            <Info />
-          </Button>
-        </header>
-        <div data-chat-env className="contents">
+            <Button
+              data-chat-env=""
+              variant={env ? "secondary" : "ghost"}
+              size="icon"
+              title={t("chat:env.title")}
+              aria-label={t("chat:env.title")}
+              aria-pressed={env}
+              onClick={() => setEnv((v) => !v)}
+              className="size-11 shrink-0 text-muted-foreground"
+            >
+              <Info className="size-4" />
+            </Button>
+          </header>
+        ) : null}
+        <div data-chat-env="" className="contents">
           <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
         </div>
 
         {!workbench.ready ? (
           <div className="min-h-0 flex-1" />
-        ) : workbench.initial && workbench.views.length > 0 && projectId ? (
-          <Workbench
-            session={sessionId}
-            project={projectId}
-            views={workbench.views}
-            initial={workbench.initial}
-            controls={workbench.controls}
-            onOpenChange={workbench.setOpen}
-          >
-            {body}
-          </Workbench>
+        ) : workbench.views.length > 0 && projectId ? (
+          compact ? (
+            <CompactWorkbench
+              session={sessionId}
+              project={projectId}
+              views={workbench.views}
+              controls={workbench.controls}
+              onOpenChange={workbench.setOpen}
+              envOpen={env}
+              onToggleEnv={() => setEnv((v) => !v)}
+            >
+              {body}
+            </CompactWorkbench>
+          ) : workbench.initial ? (
+            <Workbench
+              session={sessionId}
+              project={projectId}
+              views={workbench.views}
+              initial={workbench.initial}
+              controls={workbench.controls}
+              onOpenChange={workbench.setOpen}
+            >
+              {body}
+            </Workbench>
+          ) : (
+            body
+          )
         ) : (
           body
         )}

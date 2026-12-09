@@ -8,6 +8,7 @@ import { closeClient } from "./api/island.ts";
 import { openTargetElsewhere } from "./api/ui.ts";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { MARKET_TAB } from "./components/settings/sections.ts";
+import { CompactShell } from "./components/shell/compact-shell.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
@@ -24,6 +25,7 @@ import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
+import { isDesktop, useCompact } from "./lib/platform.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
@@ -78,6 +80,7 @@ export function App({ initial, savedDock }: AppProps) {
 
   const home = useHomeWidgets();
   const { editing, setEditing } = useEditing();
+  const compact = useCompact();
 
   /** 面板和组件一块接一块地入场：只在窗口露面、换主题方案、恢复默认版面时播（08-motion §4） */
   const playEnter = useCallback(() => {
@@ -165,7 +168,7 @@ export function App({ initial, savedDock }: AppProps) {
         setSettingsTab(undefined);
         return;
       }
-      if (!controls.current?.closeActive()) void hideClient.run();
+      if (!controls.current?.closeActive() && isDesktop) void hideClient.run();
     },
   });
 
@@ -191,11 +194,23 @@ export function App({ initial, savedDock }: AppProps) {
     >
       <Shell.Provider value={shell}>
         <ChatPanelSync />
-        <TopBarBackground />
         <OpenTarget.Provider value={openTarget}>
-          <DockShell settings={settings} savedDock={savedDock} patch={patch} onFresh={playEnter} controls={controls} />
+          {compact ? (
+            <CompactShell controls={controls} />
+          ) : (
+            <>
+              <TopBarBackground />
+              <DockShell
+                settings={settings}
+                savedDock={savedDock}
+                patch={patch}
+                onFresh={playEnter}
+                controls={controls}
+              />
+              <TopBarButtons />
+            </>
+          )}
         </OpenTarget.Provider>
-        <TopBarButtons />
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <WorkspaceGrantDialog />
         {settingsLoaded ? (

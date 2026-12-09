@@ -1,5 +1,8 @@
 {
   "toggleMenu": "Toggle menu: icons with labels, icons only, hidden",
+  "openMenu": "Open menu",
+  "closeMenu": "Close menu",
+  "back": "Back",
   "panels": "Panels",
   "panel": {
     "home": "Home",
