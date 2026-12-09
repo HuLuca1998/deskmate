@@ -18,9 +18,13 @@ import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-fil
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
 import { TurnFiles } from "./turn-files.tsx";
+import { useWorkbench } from "./workbench/use-workbench.ts";
+import { Workbench } from "./workbench/workbench.tsx";
+import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
 
 /**
  * 对话面板（adr-017，product.md 第 90 条）：顶栏 → 对话 → 状态行 → 输入框；环境信息浮在右上角。
+ * 有会话插件时顶栏下面是工作台（adr-023）：对话在中间，插件的视图停靠在左、右、下。
  * 不抖的几条：条目只往后加、原地变，新来的淡入（transform/opacity）；贴着底部时内容一长就同一帧跟到底
  * （ResizeObserver 在画之前回调）；「工作中」在输入框上面固定的一行里，不在对话里跳来跳去；
  * 长对话只画最后一段，往上翻到顶再多画一段，位置靠浏览器的滚动锚定保持。
@@ -32,8 +36,14 @@ const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
 
 function useFeed(folded: Folded | undefined) {
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
+  // 对话的正文可能晚一步才挂上（放在工作台里时由 dockview 画）：挂上了再接滚动和大小的监听
+  const [mounted, setMounted] = useState(false);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    scroller.current = node;
+    setMounted(node !== null);
+  }, []);
   const stick = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
   const [limit, setLimit] = useState(PAGE);
@@ -61,14 +71,14 @@ function useFeed(folded: Folded | undefined) {
   useLayoutEffect(() => {
     const el = scroller.current;
     const inner = content.current;
-    if (!el || !inner || !loaded) return;
+    if (!el || !inner || !loaded || !mounted) return;
     toBottom();
     // 不跟着底时内容缩到一屏放得下（收起卡片），也算回到底上
     const ro = new ResizeObserver(() => (stick.current ? toBottom() : recheck()));
     ro.observe(el);
     ro.observe(inner);
     return () => ro.disconnect();
-  }, [toBottom, recheck, loaded]);
+  }, [toBottom, recheck, loaded, mounted]);
 
   const onScroll = () => {
     recheck();
@@ -82,7 +92,7 @@ function useFeed(folded: Folded | undefined) {
   };
   const items = folded ? folded.items.slice(-limit) : [];
   const fresh = (key: string) => !initial.current?.has(key);
-  return { scroller, content, onScroll, atBottom, follow, items, fresh, stick };
+  return { attach, content, onScroll, atBottom, follow, items, fresh, stick };
 }
 
 function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string): void }) {
@@ -160,6 +170,8 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const actions = useChatActions();
   const feed = useFeed(folded);
   const [env, setEnv] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const workbench = useWorkbench(sessionId, panel);
 
   useEffect(() => {
     if (listed && !meta) onGone?.();
@@ -243,10 +255,91 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const agent = agentInfo?.name ?? meta.agent;
   const running = turnBusy(meta.status, folded?.running ?? false);
   const pinned = pinnedPlan(folded, running);
+  // 正文：对话 → 钉住的计划 → 状态行 → 输入框。有会话插件时放进工作台中间那一格，没有时直接画
+  const body = (
+    <>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={feed.attach}
+          data-chat-feed
+          onScroll={feed.onScroll}
+          className="h-full overflow-y-auto overscroll-contain"
+        >
+          <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
+            {!folded ? (
+              <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
+            ) : folded.items.length === 0 && !running ? (
+              <p className="m-0 py-16 text-center text-body text-muted-foreground">
+                {t("chat:empty", { project: project?.name ?? "", agent })}
+              </p>
+            ) : (
+              feed.items.map((item) =>
+                item === pinned ? null : (
+                  <div
+                    key={item.key}
+                    className={cn(
+                      // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                      // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                      // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                      "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                      feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
+                    )}
+                  >
+                    <ItemView
+                      item={item}
+                      root={project?.path}
+                      answering={item.kind === "ask" && actions.answer.pending}
+                      onAnswer={answer}
+                    />
+                  </div>
+                ),
+              )
+            )}
+            {touched.length > 0 ? <TurnFiles files={touched} /> : null}
+          </div>
+        </div>
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          title={t("chat:composer.toBottom")}
+          aria-label={t("chat:composer.toBottom")}
+          tabIndex={feed.atBottom ? -1 : 0}
+          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
+          onClick={feed.follow}
+          className={cn(
+            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+          )}
+        >
+          <ArrowDown />
+        </Button>
+      </div>
+
+      {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
+      <StatusLine meta={meta} folded={folded} agent={agent} />
+      {meta.archivedAt !== undefined ? (
+        <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
+      ) : (
+        <Composer
+          agent={agent}
+          running={running}
+          ready={meta.status !== "starting" && !actions.send.pending}
+          config={meta.config}
+          usage={meta.usage}
+          onSend={onSend}
+          onCancel={() => void actions.cancel.run(sessionId)}
+          onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
+        />
+      )}
+    </>
+  );
   return (
     <ChatFilesProvider value={files}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: ⌘1…⌘9 开关工作台的视图，焦点在这个对话里才管 */}
       <div
+        ref={panel}
         data-chat-panel={sessionId}
+        onKeyDown={workbench.onKeyDown}
         className="relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
       >
         <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
@@ -263,6 +356,14 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               {t("chat:status.error")}
             </span>
           ) : null}
+          <span className="ml-auto" />
+          <WorkbenchBar
+            views={workbench.views}
+            open={workbench.open}
+            inline={workbench.inline}
+            onToggle={workbench.toggle}
+            onReset={workbench.reset}
+          />
           <Button
             data-chat-env
             variant={env ? "secondary" : "ghost"}
@@ -271,7 +372,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             aria-label={t("chat:env.title")}
             aria-pressed={env}
             onClick={() => setEnv((v) => !v)}
-            className="ml-auto text-muted-foreground"
+            className="text-muted-foreground"
           >
             <Info />
           </Button>
@@ -280,78 +381,21 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
           <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
         </div>
 
-        <div className="relative min-h-0 flex-1">
-          <div
-            ref={feed.scroller}
-            data-chat-feed
-            onScroll={feed.onScroll}
-            className="h-full overflow-y-auto overscroll-contain"
+        {!workbench.ready ? (
+          <div className="min-h-0 flex-1" />
+        ) : workbench.initial && workbench.views.length > 0 && projectId ? (
+          <Workbench
+            session={sessionId}
+            project={projectId}
+            views={workbench.views}
+            initial={workbench.initial}
+            controls={workbench.controls}
+            onOpenChange={workbench.setOpen}
           >
-            <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
-              {!folded ? (
-                <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
-              ) : folded.items.length === 0 && !running ? (
-                <p className="m-0 py-16 text-center text-body text-muted-foreground">
-                  {t("chat:empty", { project: project?.name ?? "", agent })}
-                </p>
-              ) : (
-                feed.items.map((item) =>
-                  item === pinned ? null : (
-                    <div
-                      key={item.key}
-                      className={cn(
-                        // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                        // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                        // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                        "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                        feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
-                      )}
-                    >
-                      <ItemView
-                        item={item}
-                        root={project?.path}
-                        answering={item.kind === "ask" && actions.answer.pending}
-                        onAnswer={answer}
-                      />
-                    </div>
-                  ),
-                )
-              )}
-              {touched.length > 0 ? <TurnFiles files={touched} /> : null}
-            </div>
-          </div>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            title={t("chat:composer.toBottom")}
-            aria-label={t("chat:composer.toBottom")}
-            tabIndex={feed.atBottom ? -1 : 0}
-            data-to-bottom={feed.atBottom ? "hidden" : "shown"}
-            onClick={feed.follow}
-            className={cn(
-              "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
-            )}
-          >
-            <ArrowDown />
-          </Button>
-        </div>
-
-        {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
-        <StatusLine meta={meta} folded={folded} agent={agent} />
-        {meta.archivedAt !== undefined ? (
-          <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
+            {body}
+          </Workbench>
         ) : (
-          <Composer
-            agent={agent}
-            running={running}
-            ready={meta.status !== "starting" && !actions.send.pending}
-            config={meta.config}
-            usage={meta.usage}
-            onSend={onSend}
-            onCancel={() => void actions.cancel.run(sessionId)}
-            onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
-          />
+          body
         )}
       </div>
     </ChatFilesProvider>

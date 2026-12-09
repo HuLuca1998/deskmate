@@ -16,6 +16,7 @@ export const pluginTextKey = {
   description: (plugin: string) => `${PLUGIN_TEXT_NS}:${plugin}.description`,
   widgetTitle: (plugin: string, widget: string) => `${PLUGIN_TEXT_NS}:${plugin}.widget.${widget}.title`,
   widgetDescription: (plugin: string, widget: string) => `${PLUGIN_TEXT_NS}:${plugin}.widget.${widget}.description`,
+  view: (plugin: string, view: string) => `${PLUGIN_TEXT_NS}:${plugin}.view.${view}.title`,
   desktop: (plugin: string, card: string) => `${PLUGIN_TEXT_NS}:${plugin}.desktop.${card}.title`,
   field: (plugin: string, key: string) => `${PLUGIN_TEXT_NS}:${plugin}.field.${key}.label`,
   unit: (plugin: string, key: string) => `${PLUGIN_TEXT_NS}:${plugin}.field.${key}.unit`,
@@ -51,6 +52,7 @@ export function registerPluginTexts(sink: TextSink, locales: readonly string[], 
       put(pluginTextKey.widgetDescription(m.id, w.id), w.description);
     }
     for (const d of m.desktop) put(pluginTextKey.desktop(m.id, d.id), d.title);
+    for (const v of m.views ?? []) put(pluginTextKey.view(m.id, v.id), v.title);
     for (const f of m.settings.fields) {
       put(pluginTextKey.field(m.id, f.key), f.label);
       if (f.type === "number" && f.unit) put(pluginTextKey.unit(m.id, f.key), f.unit);

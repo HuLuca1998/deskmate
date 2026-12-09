@@ -175,3 +175,17 @@
 .dm-topbar-fixed {
   -webkit-app-region: no-drag;
 }
+
+/* 对话面板里的工作台（panels/chat/workbench，adr-023）：里层的 dockview，标签栏矮一档，不兼做标题栏 */
+[data-workbench] .dockview-theme-deskmate {
+  --dv-tabs-and-actions-container-height: 32px;
+}
+
+[data-workbench] .dv-tabs-and-actions-container {
+  padding: 0 4px;
+  -webkit-app-region: no-drag;
+}
+
+[data-workbench] .dockview-theme-deskmate .dv-tab {
+  margin: 4px 1px !important;
+}

@@ -8,9 +8,13 @@ import { TOPBAR_FIXED_END } from "./menu.ts";
  *   标签往右让开；按钮本身固定不动（product.md 第 56 条）
  * - data-enter-group、--enter-i：入场动画的记号和先后顺序（从左到右、从上到下，index.css）
  */
+/** 外壳自己的分组：对话面板里工作台的那些分组（adr-023）是里层的，不归这里管 */
+const shellGroups = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>(".dv-groupview")].filter((el) => el.closest("[data-workbench]") === null);
+
 export function markGroups(root: HTMLElement): void {
   const origin = root.getBoundingClientRect();
-  const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")]
+  const groups = shellGroups(root)
     .map((el) => ({ el, rect: el.getBoundingClientRect() }))
     .filter(({ rect }) => rect.width > 0)
     .sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top);
@@ -36,7 +40,7 @@ export function markGroups(root: HTMLElement): void {
  */
 export function menuNeighbours(root: HTMLElement): HTMLElement[] {
   const origin = root.getBoundingClientRect();
-  const groups = [...root.querySelectorAll<HTMLElement>(".dv-groupview")];
+  const groups = shellGroups(root);
   const menu = groups.find((el) => el.querySelector("[data-menu-pane]") !== null);
   const edge = menu ? menu.getBoundingClientRect().right : origin.left;
   return groups.filter((el) => {

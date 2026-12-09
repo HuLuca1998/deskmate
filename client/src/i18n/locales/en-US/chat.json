@@ -128,5 +128,10 @@
   "archived": {
     "note": "This chat is archived.",
     "restore": "Unarchive and move back to Active"
+  },
+  "workbench": {
+    "more": "More views",
+    "reset": "Chat only",
+    "noRoom": "Not enough room for this view"
   }
 }

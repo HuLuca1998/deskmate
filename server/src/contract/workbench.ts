@@ -168,7 +168,7 @@ export function pickViewOpener(
   const path = "path" in target ? target.path.toLowerCase() : undefined;
   for (const p of plugins) {
     for (const o of p.opens ?? []) {
-      if (o.kind !== target.kind || !o.view) continue;
+      if (o.kind !== target.kind) continue;
       if (o.exts?.length && !(path && o.exts.some((e) => path.endsWith(e))))
         continue;
       if (p.views?.some((v) => v.id === o.view))

@@ -5,13 +5,13 @@
  */
 
 import { type McpEntry, readMcpEntry } from "../mcp.ts";
+import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
 import {
   MAX_FIELDS,
   readField,
   readLabel,
   type SettingsField,
 } from "./settings-fields.ts";
-import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
 import { isVersionRange } from "./version.ts";
 
 export const MANIFEST_FILE = "deskmate-plugin.json";
@@ -455,7 +455,8 @@ export function readManifest(raw: unknown): ManifestResult {
   if (launcher.length > 4) errors.push("contributes.launcher");
   const views = readList(c.views, "contributes.views", errors, readView);
   // 会话插件只在对话界面里用（product.md 第 113 条）：不能再挂菜单页、组件、桌面卡片
-  const appSide = menu.length + widgets.length + desktop.length + launcher.length;
+  const appSide =
+    menu.length + widgets.length + desktop.length + launcher.length;
   if (views.length > MAX_VIEWS || (views.length > 0 && appSide > 0))
     errors.push("contributes.views");
   const opens: NonNullable<PluginManifest["opens"]> = [];

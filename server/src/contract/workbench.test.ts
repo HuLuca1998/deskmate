@@ -16,7 +16,13 @@ const layout = (ids: string[]) => ({
 });
 
 test("清单里的视图：停靠边只认左右下，页面只认 ui 目录里的 html", () => {
-  const ok = { id: "tree", title: "文件", icon: "folder", page: "tree.html", dock: "left" };
+  const ok = {
+    id: "tree",
+    title: "文件",
+    icon: "folder",
+    page: "tree.html",
+    dock: "left",
+  };
   assert.deepEqual(readView(ok), ok);
   assert.equal(readView({ ...ok, dock: "top" }), undefined);
   assert.equal(readView({ ...ok, page: "../x.html" }), undefined);
@@ -39,7 +45,11 @@ test("视图页面的地址带着对话和项目，页面这头读得回来；�
   assert.equal(readViewContext("?view=tree&session=s_1"), undefined);
   assert.equal(readViewContext("?view=tree&session=a/b&project=p"), undefined);
   assert.equal(readViewContext(""), undefined);
-  assert.ok(viewUrl("x.html?v=1", { view: "a", session: "s", project: "p" }).startsWith("x.html?v=1&"));
+  assert.ok(
+    viewUrl("x.html?v=1", { view: "a", session: "s", project: "p" }).startsWith(
+      "x.html?v=1&",
+    ),
+  );
 });
 
 test("版面读回来：版本不认识、不是对象的，从只有对话开始", () => {
@@ -75,37 +85,80 @@ test("版面读回来：版面坏了只丢版面，记过的位置留着", () =>
     layout(["chat", "home"]),
     { panels: { chat: {}, "ws/tree": {} } },
   ]) {
-    assert.deepEqual(readWorkbenchState({ v: 1, slots, layout: bad }), { v: 1, slots });
+    assert.deepEqual(readWorkbenchState({ v: 1, slots, layout: bad }), {
+      v: 1,
+      slots,
+    });
   }
   const good = layout(["chat", "ws/tree"]);
-  assert.deepEqual(readWorkbenchState({ v: 1, slots, layout: good }).layout, good);
-  assert.deepEqual(readWorkbenchState({ v: 1, slots, layout: good }, ["ws/tree"]).layout, good);
-  assert.equal(readWorkbenchState({ v: 1, slots, layout: good }, ["ws/git"]).layout, undefined);
+  assert.deepEqual(
+    readWorkbenchState({ v: 1, slots, layout: good }).layout,
+    good,
+  );
+  assert.deepEqual(
+    readWorkbenchState({ v: 1, slots, layout: good }, ["ws/tree"]).layout,
+    good,
+  );
+  assert.equal(
+    readWorkbenchState({ v: 1, slots, layout: good }, ["ws/git"]).layout,
+    undefined,
+  );
 });
 
 test("版面太大不收", () => {
   const big = { ...layout(["chat", "ws/tree"]), pad: "x".repeat(70_000) };
-  assert.equal(readWorkbenchState({ v: 1, slots: {}, layout: big }).layout, undefined);
+  assert.equal(
+    readWorkbenchState({ v: 1, slots: {}, layout: big }).layout,
+    undefined,
+  );
 });
 
 test("工作台里谁来处理：只认声明了 view 的，扩展名要对上，视图得真有", () => {
   const file = { kind: "file", project: "p", path: "docs/a.MD" } as const;
-  const views = [{ id: "preview", title: "预览", icon: "x", page: "p.html", dock: "right" as const }];
-  assert.equal(pickViewOpener([{ id: "old", opens: [{ kind: "file" }] }], file), undefined);
+  const views = [
+    {
+      id: "preview",
+      title: "预览",
+      icon: "x",
+      page: "p.html",
+      dock: "right" as const,
+    },
+  ];
+  assert.equal(
+    pickViewOpener([{ id: "old", opens: [{ kind: "file" }] }], file),
+    undefined,
+  );
   assert.deepEqual(
     pickViewOpener(
       [
         { id: "old", opens: [{ kind: "file" }] },
-        { id: "img", views, opens: [{ kind: "file", exts: [".png"], view: "preview" }] },
-        { id: "ws", views, opens: [{ kind: "file", exts: [".md"], view: "preview" }] },
+        {
+          id: "img",
+          views,
+          opens: [{ kind: "file", exts: [".png"], view: "preview" }],
+        },
+        {
+          id: "ws",
+          views,
+          opens: [{ kind: "file", exts: [".md"], view: "preview" }],
+        },
       ],
       file,
     ),
     { plugin: "ws", view: "preview" },
   );
-  assert.equal(pickViewOpener([{ id: "ws", views: [], opens: [{ kind: "file", view: "preview" }] }], file), undefined);
   assert.equal(
-    pickViewOpener([{ id: "ws", views, opens: [{ kind: "commit", view: "preview" }] }], file),
+    pickViewOpener(
+      [{ id: "ws", views: [], opens: [{ kind: "file", view: "preview" }] }],
+      file,
+    ),
+    undefined,
+  );
+  assert.equal(
+    pickViewOpener(
+      [{ id: "ws", views, opens: [{ kind: "commit", view: "preview" }] }],
+      file,
+    ),
     undefined,
   );
   assert.equal(viewKey("ws", "preview"), "ws/preview");

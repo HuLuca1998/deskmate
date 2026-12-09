@@ -9,7 +9,9 @@ import type * as SDK from "./sdk-types.ts";
  * 对话工作台里的视图页面属于哪个对话、哪个项目（插件接口 1.9，adr-023）：宿主写在页面地址里。
  * 规则和 contract/workbench.ts 的 readViewContext 一样，这里另写一份（sdk 只许引 sdk 模块）。
  */
-export function readView(search: string | undefined): SDK.ViewContext | undefined {
+export function readView(
+  search: string | undefined,
+): SDK.ViewContext | undefined {
   const q = new URLSearchParams(search ?? "");
   const id = q.get("view");
   const session = q.get("session");
