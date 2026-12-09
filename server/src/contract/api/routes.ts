@@ -24,6 +24,8 @@ export const ROUTES = {
   settingsUpdate: route("PUT", "/api/v1/settings/updateSettings"),
   dockGet: route("GET", "/api/v1/dock/getLayout"),
   dockSave: route("PUT", "/api/v1/dock/saveLayout"),
+  dockGetWorkbench: route("GET", "/api/v1/dock/getWorkbench"),
+  dockSaveWorkbench: route("PUT", "/api/v1/dock/saveWorkbench"),
   diagReportFrames: route("POST", "/api/v1/diag/reportFrames"),
   uiOpenSettings: route("POST", "/api/v1/ui/openSettings"),
   uiGetEditing: route("GET", "/api/v1/ui/getEditing"),

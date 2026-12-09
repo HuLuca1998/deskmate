@@ -13,6 +13,7 @@ export interface PageGlobals {
     fn: (e: { source: unknown; data: unknown }) => void,
   ): void;
   parent?: unknown;
+  location?: { search: string };
   document?: {
     documentElement: {
       style: { setProperty(k: string, v: string): void };
@@ -71,7 +72,16 @@ export interface ToolCallInfo {
   origin?: { session: string; project: string };
 }
 
+/** 对话工作台里的视图页面：自己是哪个视图、属于哪个对话和项目（插件接口 1.9） */
+export interface ViewContext {
+  id: string;
+  session: string;
+  project: string;
+}
+
 export interface PluginContext {
+  /** 只有会话插件的视图页面有；后台、设置页里是 undefined */
+  view: ViewContext | undefined;
   /**
    * 请宿主把一个目标开给主人看（插件接口 1.8）：宿主挑声明了 opens 的插件、把面板开在对话右边。
    * 目标的项目要已经授权；file、gitDiff 的 path 可以给项目根里面的绝对路径，回来的是转好的目标。

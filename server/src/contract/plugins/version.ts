@@ -10,7 +10,8 @@
 /** 1.6.0（2026-12-08）：按主题订阅、可见性与在场、后台和页面互通、写设置、onDispose、能力表、出错自动重启（adr-021） */
 // 1.7.0（2026-12-08）：工作区只读——ctx.workspace、ctx.git、permissions.workspace、contributes.opens / launcher（adr-020 §4）
 // 1.8.0（2026-12-08）：「打开」中介——ctx.open、ctx.onOpen、opens[].menu、工具调用带来处 origin（adr-022）
-export const PLUGIN_API_VERSION = "1.8.0";
+// 1.9.0（2026-12-09）：对话工作台的工具视图——contributes.views、opens[].view、ctx.view（adr-023）
+export const PLUGIN_API_VERSION = "1.9.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {
