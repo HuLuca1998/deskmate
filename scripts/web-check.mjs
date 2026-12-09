@@ -5,15 +5,17 @@
  * 走一遍会话工作台与三种尺寸适配（分界色差、10px 拉伸区、双击复位、盖层开收、手机抽屉与全屏切换、
  * 44×44 点击区、浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
- *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|phone]
+ *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|phone] [--themes]
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { runThemePatrol } from "./web-check-themes.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
+const hasFlag = (name) => process.argv.includes(`--${name}`);
 const out = path.resolve(arg("out") ?? path.join(root, "tmp", "web-shots"));
 
 /** 三种形态（product.md 第 116 条）：电脑浏览器、小窗口、iPhone */
@@ -423,11 +425,15 @@ async function checkSize(chromium, size) {
 fs.mkdirSync(out, { recursive: true });
 const { chromium } = await loadPlaywright();
 let failed = 0;
-for (const size of SIZES) {
-  const result = await checkSize(chromium, size);
-  for (const line of result.lines) console.log(line);
-  failed += result.failed;
+if (hasFlag("themes")) {
+  failed += await runThemePatrol({ chromium, startServer, out });
+} else {
+  for (const size of SIZES) {
+    const result = await checkSize(chromium, size);
+    for (const line of result.lines) console.log(line);
+    failed += result.failed;
+  }
+  console.log(`截图在 ${out}`);
 }
-console.log(`截图在 ${out}`);
 console.log(failed === 0 ? "WEB 全部通过" : `WEB ${failed} 处没过`);
 process.exit(failed === 0 ? 0 : 1);
