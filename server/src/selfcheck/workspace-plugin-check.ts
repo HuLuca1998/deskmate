@@ -6,11 +6,13 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { getPresence } from "../plugins/plugin-streams.ts";
+import { runWorkspaceOpenCheck } from "./workspace-open-check.ts";
 import {
   callApi,
   centerOf,
   clickAt,
   clickInFrame,
+  clickTreeRow,
   findPluginFrame,
   openSidebarHome,
   openSidebarPluginMenu,
@@ -31,7 +33,7 @@ import {
  * 自查（--shots=<目录> --only=workspace-plugin）：
  * 在真客户端里把工作区插件（~/work/deskmate-plugins/workspace）全流程跑通：
  * 1. 临时项目 git 仓库；2. 设置 → 插件本机安装与审批卡核对；3. 未授权 → 请求访问 → 宿主授权卡同意；
- * 4. 文件页预览；5. 外部写盘实时刷新；6. Git 页；7. 省电；8. 设置撤销授权；+ FRAMES 与深浅截图。
+ * 4. 文件页预览；5. 外部写盘实时刷新；6. Git 页；7. 省电；7.5「打开」链路；8. 设置撤销授权；+ FRAMES 与深浅截图。
  */
 
 const DEFAULT_PLUGIN_PATH = path.join(
@@ -69,11 +71,137 @@ export async function runWorkspacePluginCheck(
     );
   }
 
+  /** 第 4–7 步：文件页、实时刷新、Git 页、省电 */
+  const verifyPagesAndPowerSave = async () => {
+    const filesFrame = findPluginFrame(win, "files.html");
+    if (!filesFrame) throw new Error("files iframe missing");
+    // 4 & 5. 文件页验证 + 实时刷新 + FRAMES
+    await verifyFilesAndLiveRefresh(
+      win,
+      filesFrame,
+      projectDir,
+      services.settings,
+      shot,
+    );
+
+    // 6. Git 页验证
+    await verifyGitPage(win, menuTitles.git, services.settings, shot);
+
+    // 7. 省电：切回「文件」确认在场 → 切走「首页」释放流与 watch → 隐藏期写盘 → 切回重订并验证新内容和实时 watch
+    await openSidebarPluginMenu(win, menuTitles.files);
+    await waitUntil(
+      async () => {
+        const f = findPluginFrame(win, "files.html");
+        if (!f) return false;
+        const ready = await f
+          .executeJavaScript(
+            `document.querySelectorAll('.tree-row').length >= 4`,
+          )
+          .catch(() => false);
+        return Boolean(ready) && getPresence("workspace").visible >= 1;
+      },
+      8000,
+      "files page active again before power-save check",
+    );
+    const presenceBeforeHide = getPresence("workspace");
+    console.log(
+      `WORKSPACE_PLUGIN step7 beforeHide presence=${JSON.stringify(presenceBeforeHide)}`,
+    );
+
+    await openSidebarHome(win);
+    await waitUntil(
+      async () => {
+        const p = getPresence("workspace");
+        return (
+          p.open === 0 && p.visible === 0 && !findPluginFrame(win, "files.html")
+        );
+      },
+      6000,
+      "plugin stream closed & watch released when panel hidden",
+    );
+    console.log(
+      `WORKSPACE_PLUGIN step7 hidden presence=${JSON.stringify(getPresence("workspace"))} frameMounted=${Boolean(findPluginFrame(win, "files.html"))}`,
+    );
+
+    fs.appendFileSync(
+      path.join(projectDir, "README.md"),
+      "\nEdited while plugin panel was hidden: HIDDEN_EDIT_V4\n",
+    );
+    fs.writeFileSync(
+      path.join(projectDir, "created-while-hidden.ts"),
+      "export const createdWhileHidden = true;\n",
+    );
+    await wait(500);
+
+    const dockState = () =>
+      win.webContents.executeJavaScript(`({
+        active: [...document.querySelectorAll('.dv-active-tab')].map((e) => e.textContent?.trim()),
+        menuOpen: Boolean(document.querySelector('[role="menu"]')),
+        frame: (() => { const f = [...document.querySelectorAll('iframe')].find((el) => (el.getAttribute('src') || '').includes('files.html')); const r = f?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)] : null; })(),
+      })`);
+    await openSidebarPluginMenu(win, menuTitles.files);
+    for (const ms of [50, 300, 800]) {
+      await wait(ms);
+      console.log(
+        `WORKSPACE_PLUGIN step7 dock+${ms}=${JSON.stringify(await dockState())}`,
+      );
+    }
+    // 隐藏期间建的文件：重新订阅后文件树里该有它
+    await waitUntil(
+      async () =>
+        getPresence("workspace").visible >= 1 &&
+        Boolean(
+          await findPluginFrame(win, "files.html")
+            ?.executeJavaScript(
+              `[...document.querySelectorAll('.tree-row')].some((el) => el.getAttribute('title') === 'created-while-hidden.ts')`,
+            )
+            .catch(() => false),
+        ),
+      8000,
+      "resubscribed and listed the file created while hidden",
+    );
+    const filesFrame3 = findPluginFrame(win, "files.html");
+    if (!filesFrame3) throw new Error("files iframe missing after resume");
+    // 隐藏期间改的内容：打开 README 看到的是新的（Markdown 是渲染出来的，看整页的字）
+    const shown = (text: string) =>
+      filesFrame3.executeJavaScript(
+        `document.body.innerText.includes(${JSON.stringify(text)})`,
+      ) as Promise<boolean>;
+    await shot("files-resumed-dark");
+    console.log(
+      `WORKSPACE_PLUGIN step7 dockAtShot=${JSON.stringify(await dockState())}`,
+    );
+    console.log(
+      `WORKSPACE_PLUGIN step7 rows=${JSON.stringify(await filesFrame3.executeJavaScript(`[...document.querySelectorAll('.tree-row')].map((el) => el.getAttribute('title'))`))}`,
+    );
+    await clickTreeRow(win, filesFrame3, "README.md");
+    await waitUntil(
+      () => shown("HIDDEN_EDIT_V4"),
+      8000,
+      "README shows the edit made while hidden",
+    );
+
+    const tResumeEdit = performance.now();
+    fs.appendFileSync(
+      path.join(projectDir, "README.md"),
+      "Live edit after resume: RESUBSCRIBED_LIVE_V5\n",
+    );
+    await waitUntil(
+      async () => shown("RESUBSCRIBED_LIVE_V5"),
+      6000,
+      "live watch working after panel resumed",
+      30,
+    );
+    console.log(
+      `WORKSPACE_PLUGIN step7 resumed presence=${JSON.stringify(getPresence("workspace"))} resumeEditMs=${Math.round(performance.now() - tResumeEdit)}`,
+    );
+  };
+
   try {
     // 1. 添加临时项目
-    await callApi(win, "POST", "/api/v1/projects/addProject", {
+    const added = (await callApi(win, "POST", "/api/v1/projects/addProject", {
       path: projectDir,
-    });
+    })) as { project: { id: string } };
     console.log(`WORKSPACE_PLUGIN step1 project added: ${projectDir}`);
 
     // 2. 设置 → 插件 → 本机路径安装工作区插件，审批卡核对工作区行并点装
@@ -249,110 +377,33 @@ export async function runWorkspacePluginCheck(
     await wait(500);
     console.log("WORKSPACE_PLUGIN step3 grant & tree loaded");
 
-    // 4 & 5. 文件页验证 + 实时刷新 + FRAMES
-    await verifyFilesAndLiveRefresh(
-      win,
-      filesFrame,
+    // DESKMATE_WS_OPEN_ONLY=1：只走「打开」链路（调这一段时不用每次等前面几分钟）
+    if (!process.env.DESKMATE_WS_OPEN_ONLY) {
+      await verifyPagesAndPowerSave();
+    }
+
+    // 7.5 「打开」链路：对话里点文件、agent 调工具、固定小窗（workspace-open-check.ts）
+    await runWorkspaceOpenCheck(win, {
+      projectId: added.project.id,
       projectDir,
-      services.settings,
+      settings: services.settings,
       shot,
-    );
-
-    // 6. Git 页验证
-    await verifyGitPage(win, menuTitles.git, services.settings, shot);
-
-    // 7. 省电：切回「文件」确认在场 → 切走「首页」释放流与 watch → 隐藏期写盘 → 切回重订并验证新内容和实时 watch
+    });
     await openSidebarPluginMenu(win, menuTitles.files);
-    await waitUntil(
-      async () => {
-        const f = findPluginFrame(win, "files.html");
-        if (!f) return false;
-        const ready = await f
-          .executeJavaScript(
-            `document.querySelectorAll('.tree-row').length >= 4`,
-          )
-          .catch(() => false);
-        return Boolean(ready) && getPresence("workspace").visible >= 1;
-      },
-      8000,
-      "files page active again before power-save check",
-    );
-    const presenceBeforeHide = getPresence("workspace");
-    console.log(
-      `WORKSPACE_PLUGIN step7 beforeHide presence=${JSON.stringify(presenceBeforeHide)}`,
-    );
-
-    await openSidebarHome(win);
-    await waitUntil(
-      async () => {
-        const p = getPresence("workspace");
-        return (
-          p.open === 0 && p.visible === 0 && !findPluginFrame(win, "files.html")
-        );
-      },
-      6000,
-      "plugin stream closed & watch released when panel hidden",
-    );
-    console.log(
-      `WORKSPACE_PLUGIN step7 hidden presence=${JSON.stringify(getPresence("workspace"))} frameMounted=${Boolean(findPluginFrame(win, "files.html"))}`,
-    );
-
-    fs.appendFileSync(
-      path.join(projectDir, "README.md"),
-      "\nEdited while plugin panel was hidden: HIDDEN_EDIT_V4\n",
-    );
-    fs.writeFileSync(
-      path.join(projectDir, "created-while-hidden.ts"),
-      "export const createdWhileHidden = true;\n",
-    );
-    await wait(500);
-
-    await openSidebarPluginMenu(win, menuTitles.files);
-    await waitUntil(
-      async () => {
-        const f = findPluginFrame(win, "files.html");
-        if (!f) return false;
-        const state = (await f
-          .executeJavaScript(`(() => {
-            const hasEdit = document.querySelector('.code-scroll')?.textContent?.includes('HIDDEN_EDIT_V4') ?? false;
-            const hasFile = [...document.querySelectorAll('.tree-row')].some((el) => el.getAttribute('title') === 'created-while-hidden.ts');
-            return { hasEdit, hasFile };
-          })()`)
-          .catch(() => ({ hasEdit: false, hasFile: false }))) as {
-          hasEdit: boolean;
-          hasFile: boolean;
-        };
-        return (
-          getPresence("workspace").visible >= 1 &&
-          state.hasEdit &&
-          state.hasFile
-        );
-      },
-      8000,
-      "resubscribed and synced changes made while hidden",
-    );
-    const filesFrame3 = findPluginFrame(win, "files.html");
-    if (!filesFrame3) throw new Error("files iframe missing after resume");
-
-    const tResumeEdit = performance.now();
-    fs.appendFileSync(
-      path.join(projectDir, "README.md"),
-      "Live edit after resume: RESUBSCRIBED_LIVE_V5\n",
-    );
     await waitUntil(
       async () =>
         Boolean(
-          await filesFrame3.executeJavaScript(
-            `document.querySelector('.code-scroll')?.textContent?.includes('RESUBSCRIBED_LIVE_V5') ?? false`,
-          ),
+          await findPluginFrame(win, "files.html")
+            ?.executeJavaScript(
+              `document.querySelectorAll('.tree-row').length >= 4`,
+            )
+            .catch(() => false),
         ),
-      6000,
-      "live watch working after panel resumed",
-      30,
+      8000,
+      "files page back in the dock after the open check",
     );
-    console.log(
-      `WORKSPACE_PLUGIN step7 resumed presence=${JSON.stringify(getPresence("workspace"))} resumeEditMs=${Math.round(performance.now() - tResumeEdit)}`,
-    );
+    const filesFrame4 = findPluginFrame(win, "files.html");
+    if (!filesFrame4) throw new Error("files iframe missing before revoke");
 
     // 8. 设置里撤销授权 → 插件页面回到没授权的样子
     services.ui.openSettings("plugin:workspace");
@@ -385,7 +436,7 @@ export async function runWorkspacePluginCheck(
     await waitUntil(
       async () =>
         Boolean(
-          await filesFrame3.executeJavaScript(
+          await filesFrame4.executeJavaScript(
             `Boolean(document.querySelector('.auth-card'))`,
           ),
         ),

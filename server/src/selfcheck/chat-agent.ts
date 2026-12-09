@@ -96,19 +96,72 @@ Next you could:
 /** 演示里紧跟的第二条消息：没分段的话会接在列表最后一项后面 */
 const FOLLOW_UP = "Want me to add that test now?";
 
+/** 每个假会话挂上的 MCP 服务（session/new 给的） */
+const gateways = new Map<string, unknown>();
+
+/** 像真 agent 那样走 streamable HTTP：先列工具找到全名，再调；回结果的 JSON（截短） */
+async function callGateway(
+  servers: unknown,
+  name: string,
+  rawArgs: string,
+): Promise<string> {
+  const server = (Array.isArray(servers) ? servers : []).find(
+    (s) => typeof s?.url === "string",
+  ) as { url: string; headers?: { name: string; value: string }[] } | undefined;
+  if (!server) return "no http mcp server mounted";
+  let id = 0;
+  const rpc = async (method: string, params: unknown) => {
+    const res = await fetch(server.url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...Object.fromEntries(
+          (server.headers ?? []).map((h) => [h.name, h.value]),
+        ),
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+    });
+    return (await res.json()) as {
+      result?: Record<string, unknown>;
+      error?: unknown;
+    };
+  };
+  const listed = await rpc("tools/list", {});
+  const tools = (listed.result?.tools ?? []) as {
+    name: string;
+    annotations?: unknown;
+  }[];
+  const tool = tools.find((t) => t.name === name || t.name.endsWith(name));
+  if (!tool) return `not listed (have: ${tools.map((t) => t.name).join(",")})`;
+  const called = await rpc("tools/call", {
+    name: tool.name,
+    arguments: JSON.parse(rawArgs || "{}"),
+  });
+  return JSON.stringify({
+    tool: tool.name,
+    annotations: tool.annotations,
+    ...called,
+  }).slice(0, 1500);
+}
+
 export const fakeChatLaunch: Launch = () => {
   const exits: ((d: string) => void)[] = [];
   const app = acp
     .agent({ name: "selfcheck" })
     .onRequest(m.agent.initialize, () => ({
       protocolVersion: acp.PROTOCOL_VERSION,
-      agentCapabilities: { sessionCapabilities: { resume: {} } },
+      // 认 http 的 MCP：会话拿到的就是网关的地址，「tool」那场戏直接调它
+      agentCapabilities: {
+        sessionCapabilities: { resume: {} },
+        mcpCapabilities: { http: true },
+      },
       agentInfo: { name: "Codex", version: "2.13.0" },
     }))
-    .onRequest(m.agent.session.new, () => ({
-      sessionId: `selfcheck-${Date.now()}`,
-      configOptions: fakeConfig("gpt-6.2-sol"),
-    }))
+    .onRequest(m.agent.session.new, (ctx) => {
+      const sessionId = `selfcheck-${Date.now()}`;
+      gateways.set(sessionId, ctx.params.mcpServers);
+      return { sessionId, configOptions: fakeConfig("gpt-6.2-sol") };
+    })
     // 设置里拉模型表（adr-019）要一个个切模型看思考等级
     .onRequest(m.agent.session.setConfigOption, (ctx) => ({
       configOptions: fakeConfig(
@@ -126,6 +179,29 @@ export const fakeChatLaunch: Launch = () => {
           sessionId,
           update: u as never,
         });
+      // 「refs <路径:行> <路径>」：正文里带两种文件引用（反引号路径带行号、Markdown 链接），点了该在右边打开
+      if (text.startsWith("refs ")) {
+        const [, code = "", doc = ""] = text.split(" ");
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: {
+            type: "text",
+            text: `The entry is \`${code}\`, and the notes are in [the notes](${doc}).`,
+          },
+        });
+        return { stopReason: "end_turn" };
+      }
+      // 「tool <名字> <JSON 参数>」：经会话挂上的 MCP 网关真调一个工具，结果当正文回出来
+      if (text.startsWith("tool ")) {
+        const [, name = "", raw = "{}"] =
+          /^tool (\S+) ?(.*)$/s.exec(text) ?? [];
+        const out = await callGateway(gateways.get(sessionId), name, raw);
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: `TOOL ${name} ${out}` },
+        });
+        return { stopReason: "end_turn" };
+      }
       if (text === "demo") {
         await update({
           sessionUpdate: "session_info_update",

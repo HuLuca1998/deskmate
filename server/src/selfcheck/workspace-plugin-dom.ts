@@ -194,7 +194,7 @@ export async function openSidebarPluginMenu(
     );
     await wait(250);
     item = (await win.webContents.executeJavaScript(`(() => {
-      const el = [...document.querySelectorAll('[role="menu"] button[role="menuitem"]')]
+      const el = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')]
         .find((b) => b.textContent?.trim() === ${JSON.stringify(title)});
       if (!el) return null;
       const r = el.getBoundingClientRect();

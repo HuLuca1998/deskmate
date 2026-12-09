@@ -142,7 +142,7 @@ export interface WorkspaceFixture {
 
 /**
  * 构造临时被测项目仓库：
- * - 34 次提交（覆盖 Git 历史每页 30 条的翻页）
+ * - 58 次提交（覆盖 Git 历史每页 50 条的翻页）
  * - 分支 main + feature/demo、一个链接 worktree、一条 stash
  * - 暂存改动 src/staged.ts、未暂存改动 src/app.ts、未跟踪文件 src/untracked.ts
  * - 文本文件、真 PNG 图片 assets/logo.png、二进制文件 data.bin、超过 2 MiB 读取上限的 big-log.txt
@@ -175,7 +175,7 @@ export function createWorkspaceFixture(tmpRoot: string): WorkspaceFixture {
   git(projectDir, ["add", "-A"]);
   git(projectDir, ["commit", "-m", "chore: initial fixture repo"]);
 
-  for (let i = 1; i <= 32; i++) {
+  for (let i = 1; i <= 56; i++) {
     fs.appendFileSync(
       path.join(projectDir, "CHANGELOG.md"),
       `- release note entry #${i}\n`,
@@ -219,5 +219,5 @@ export function createWorkspaceFixture(tmpRoot: string): WorkspaceFixture {
     'export const untrackedNote = "hello from untracked file";\n',
   );
 
-  return { projectDir, worktreeDir, commitCount: 34 };
+  return { projectDir, worktreeDir, commitCount: 58 };
 }
