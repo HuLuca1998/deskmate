@@ -161,5 +161,10 @@ test("工作台里谁来处理：只认声明了 view 的，扩展名要对上�
     ),
     undefined,
   );
+  // 没写 view 的声明不算，哪怕插件有视图
+  assert.equal(
+    pickViewOpener([{ id: "ws", views, opens: [{ kind: "file" }] }], file),
+    undefined,
+  );
   assert.equal(viewKey("ws", "preview"), "ws/preview");
 });

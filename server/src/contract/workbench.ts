@@ -168,11 +168,12 @@ export function pickViewOpener(
   const path = "path" in target ? target.path.toLowerCase() : undefined;
   for (const p of plugins) {
     for (const o of p.opens ?? []) {
-      if (o.kind !== target.kind) continue;
+      const view = o.view;
+      // 没写 view 的声明不归工作台管
+      if (o.kind !== target.kind || view === undefined) continue;
       if (o.exts?.length && !(path && o.exts.some((e) => path.endsWith(e))))
         continue;
-      if (p.views?.some((v) => v.id === o.view))
-        return { plugin: p.id, view: o.view };
+      if (p.views?.some((v) => v.id === view)) return { plugin: p.id, view };
     }
   }
   return undefined;
