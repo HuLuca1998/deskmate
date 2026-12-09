@@ -22,7 +22,8 @@ const now = () => new Date().toISOString();
 
 /**
  * 推送的 WebSocket（GET /api/v1/events/socket，docs/rules/15-api.md §6、adr-008 补记）。
- * 鉴权和 HTTP 接口一样严：Host 必须是本机；带了 Origin 的只认 app 自己的页面（file://）；令牌在子协议里。
+ * 鉴权和 HTTP 接口一样严：Host 必须是本机；带了 Origin 的只认 app 自己的页面（file://，
+ * 或服务自己发出去的同源界面，adr-024 §4）；令牌在子协议里。
  * 连上先补发（?since=，补不上发 reset），再发 ping，之后实时转发、定时 ping；客户端的 ping 回 pong，close 回 close。
  */
 export function attachEventSocket(
@@ -32,6 +33,8 @@ export function attachEventSocket(
     events: EventHub;
     pingMs?: number;
     hostAllowed(host: string | undefined): boolean;
+    /** file:// 之外还认哪个来源；不给就只认 file:// */
+    originAllowed?(origin: string): boolean;
   },
 ): void {
   server.on(
@@ -47,7 +50,11 @@ export function attachEventSocket(
         return refuse("404 Not Found");
       if (!opts.hostAllowed(req.headers.host)) return refuse("403 Forbidden");
       const origin = req.headers.origin;
-      if (origin !== undefined && origin !== "file://")
+      if (
+        origin !== undefined &&
+        origin !== "file://" &&
+        !opts.originAllowed?.(origin)
+      )
         return refuse("403 Forbidden");
       const protocols = String(req.headers["sec-websocket-protocol"] ?? "")
         .split(",")

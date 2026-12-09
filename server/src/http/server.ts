@@ -14,6 +14,7 @@ import type { PortPlan } from "../store/runtime-mode.ts";
 import { attachEventSocket } from "./event-socket.ts";
 import type { EventHub } from "./events-hub.ts";
 import type { Router } from "./router.ts";
+import { serveWeb } from "./web-files.ts";
 
 /**
  * 本机的 HTTP 服务（docs/rules/15-api.md、adr-008）：只听 127.0.0.1，要令牌，查 Host，不回 CORS 头。
@@ -38,6 +39,11 @@ export interface ApiServerOptions {
     res: http.ServerResponse,
     pathname: string,
   ): Promise<void>;
+  /**
+   * 把编好的界面发给浏览器（adr-024 §4）：给了才发，并让推送认同源的页面。
+   * 正式的客户端不给——谁能从浏览器进来还没定
+   */
+  web?: { dir: string };
   log?(line: string): void;
 }
 
@@ -157,6 +163,11 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     pingMs: opts.pingMs,
     hostAllowed: (host) =>
       hostAllowed(host, (server.address() as AddressInfo | null)?.port ?? 0),
+    // 同源的页面：服务自己发出去的界面
+    originAllowed: (origin) =>
+      opts.web !== undefined &&
+      origin ===
+        `http://127.0.0.1:${(server.address() as AddressInfo | null)?.port ?? 0}`,
   });
 
   async function handle(
@@ -170,6 +181,12 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     if (opts.mcp && url.pathname.startsWith("/mcp/"))
       return opts.mcp(req, res, url.pathname);
+    if (
+      opts.web &&
+      !url.pathname.startsWith("/api/") &&
+      serveWeb(opts.web.dir, req, res, url.pathname)
+    )
+      return;
     if (req.headers.authorization !== `Bearer ${opts.token}`)
       return sendError(res, ERRORS.unauthorized, {}, traceId);
     const method = req.method ?? "GET";

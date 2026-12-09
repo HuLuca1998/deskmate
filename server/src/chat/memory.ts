@@ -4,14 +4,17 @@ import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import type { Launch } from "./acp/process.ts";
 import { AGENTS } from "./agents/index.ts";
 import { SessionStore } from "./store.ts";
 
 /**
- * 只放内存、起不了 agent 的对话这几样：接口测试挂路由用（选文件夹回取消、没有 agent 装着）。
+ * 只放内存的对话这几样：接口测试挂路由用（选文件夹回取消）。不给 launch 就起不了 agent（没有 agent 装着）；
+ * 无头自查给一个假 agent（headless/index.ts），这时每家都算装着。
  * 真用的在 electron.ts 的 createChat。
  */
-export function memoryChat(events: EventHub) {
+export function memoryChat(events: EventHub, launch?: Launch) {
+  const installed = async () => launch !== undefined;
   const owner = new OwnerService(new JsonFile(undefined, "o.json"), events);
   let sessions: SessionService | undefined;
   const projects = new ProjectService(
@@ -34,10 +37,12 @@ export function memoryChat(events: EventHub) {
       servers: () => [],
       toolCount: async () => 0,
     },
-    launch: () => {
-      throw new Error("no agents in memory chat");
-    },
-    installed: async () => false,
+    launch:
+      launch ??
+      (() => {
+        throw new Error("no agents in memory chat");
+      }),
+    installed,
     version: "0.0.0",
     idleMs: 60_000,
   });
@@ -46,7 +51,7 @@ export function memoryChat(events: EventHub) {
     defaults: new JsonFile(undefined, "d.json"),
     events,
     name: (id) => AGENTS[id].name,
-    installed: async () => false,
+    installed,
     icon: () => undefined,
     probe: async () => {
       throw new Error("no agents in memory chat");

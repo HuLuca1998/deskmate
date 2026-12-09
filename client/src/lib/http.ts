@@ -2,6 +2,7 @@ import { readEnvelope } from "../../../server/src/contract/api/envelope.ts";
 import { ERRORS, type ErrorDef } from "../../../server/src/contract/api/errors.ts";
 import type { RouteDef } from "../../../server/src/contract/api/routes.ts";
 import { type Endpoint, readEndpoint } from "../../../server/src/contract/checks.ts";
+import { webToken } from "./platform.ts";
 
 /**
  * 发请求的唯一出口（docs/rules/15-api.md §8）：带令牌、超时、拆信封。
@@ -29,9 +30,14 @@ const local = (def: ErrorDef, params: Record<string, string | number> = {}) => n
 
 let endpoint: Promise<Endpoint> | undefined;
 
-/** 本机服务的地址和令牌：preload 交来的，第一次用时取一次 */
+/**
+ * 本机服务的地址和令牌，第一次用时取一次。客户端里是 preload 交来的；
+ * 浏览器里（adr-024 §4）地址就是页面自己的来源，令牌从地址的 # 后面来。两条路过同一道检查
+ */
 export function getEndpoint(): Promise<Endpoint> {
-  endpoint ??= window.deskmate.getEndpoint().then((raw) => {
+  endpoint ??= (
+    window.deskmate ? window.deskmate.getEndpoint() : Promise.resolve({ base: location.origin, token: webToken() })
+  ).then((raw) => {
     const e = readEndpoint(raw);
     if (!e) throw local(ERRORS.offline);
     return e;

@@ -1,0 +1,51 @@
+{
+  "id": "bench",
+  "name": "自查用的会话插件",
+  "description": "只给无头自查用：声明三个视图，页面是空的，用来看工作台怎么摆。",
+  "version": "0.0.1",
+  "engines": { "deskmate": "^1.9" },
+  "ui": "ui",
+  "contributes": {
+    "views": [
+      {
+        "id": "tree",
+        "title": "文件",
+        "icon": "folder",
+        "page": "view.html",
+        "dock": "left"
+      },
+      {
+        "id": "preview",
+        "title": "预览",
+        "icon": "code",
+        "page": "view.html",
+        "dock": "right"
+      },
+      {
+        "id": "git",
+        "title": "Git",
+        "icon": "git-branch",
+        "page": "view.html",
+        "dock": "bottom"
+      },
+      {
+        "id": "notes",
+        "title": "笔记",
+        "icon": "note",
+        "page": "view.html",
+        "dock": "right"
+      },
+      {
+        "id": "tasks",
+        "title": "任务",
+        "icon": "list",
+        "page": "view.html",
+        "dock": "bottom"
+      }
+    ],
+    "opens": [
+      { "kind": "file", "view": "preview" },
+      { "kind": "gitDiff", "view": "preview" }
+    ]
+  }
+}
