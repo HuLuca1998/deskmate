@@ -1,10 +1,11 @@
-import { Eraser, FolderOpen, LoaderCircle, RefreshCw, RotateCw, Trash2, X } from "lucide-react";
+import { ArrowUpCircle, Eraser, FolderOpen, LoaderCircle, RefreshCw, RotateCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
+import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -12,6 +13,13 @@ import { isErrored } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
+import {
+  CheckErrorStrip,
+  notifySingleOutcome,
+  UpdateErrorStrip,
+  UpdateStatusBadge,
+} from "./plugin-update-feedback.tsx";
+import { applyUpdateOutcomes, type CardFeedback, resolvePluginUpdateView } from "./plugin-update-view.ts";
 
 /** 卸载前问一句：默认连它存的设置和数据一起删（product.md 待定第 14 条，Claude 的倾向） */
 function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void; onRemove(keepData: boolean): void }) {
@@ -51,18 +59,28 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
 }
 
 /**
- * 单个插件子菜单顶部的状态与操作卡：状态、版本、提交号、来源，右边检查更新、卸载、开关（都是图标按钮，06-ui §5）。
- * 更新先拉下来检查，给主人看多要了哪些权限，点头了才换上；卸载先问一句。
+ * 单个插件子菜单顶部的状态与操作卡：状态、版本、提交号、来源，右边检查/一键更新、卸载、开关（图标按钮，06-ui §5）。
+ * 与插件市场共用 usePluginUpdates：没多要权限的新版直接装，多要权限的展开审批卡等主人点头（product.md 第 103 条）。
  */
 export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const { t } = useT();
   const actions = usePluginActions();
+  const updates = usePluginUpdates();
   const storage = useStorage();
   const id = plugin.manifest.id;
   const name = t(pluginTextKey.name(id));
-  const [staged, setStaged] = useState<StagedPlugin | undefined>(undefined);
+  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
   const [removing, setRemoving] = useState(false);
-  const upgradeLabel = t("plugins:upgrade.check");
+
+  const view = resolvePluginUpdateView({
+    installed: plugin,
+    check: updates.checks.get(id),
+    busy: updates.busy.has(id),
+    review: updates.reviews.get(id),
+    feedback: feedback.get(id),
+  });
+
+  const upgradeLabel = view.hasUpdate ? t("plugins:upgrade.updateOne", { name }) : t("plugins:upgrade.check");
   const restartLabel = t("plugins:error.restart");
   const removeLabel = t("plugins:remove.button");
   const canRestart = isErrored(plugin) && Boolean(plugin.manifest.main);
@@ -70,23 +88,30 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const clearCacheLabel = t("plugins:storage.clearCache", { name });
   const cacheBytes = storage.summary?.pluginsCache.find((p) => p.id === id)?.bytes ?? 0;
 
-  const checkUpgrade = async () => {
+  const clearFeedback = () => {
+    setFeedback((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+  };
+
+  const runUpgrade = async () => {
     setRemoving(false);
-    const got = await actions.upgrade.run(id);
-    if (!got) return;
-    if (got.commit === plugin.commit) {
-      toast.success(t("plugins:upgrade.latest", { name }));
-      return;
-    }
-    setStaged(got);
+    clearFeedback();
+    const outcomes = await updates.update([id]);
+    const first = outcomes[0];
+    if (!first) return;
+    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
+    notifySingleOutcome(first, name, t);
   };
 
   const approve = async () => {
-    if (!staged) return;
-    const list = await actions.install.run(staged.token);
-    if (!list) return;
-    toast.success(t("plugins:upgrade.done", { name }));
-    setStaged(undefined);
+    clearFeedback();
+    const outcome = await updates.approve(id);
+    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
+    notifySingleOutcome(outcome, name, t);
   };
 
   const remove = async (keepData: boolean) => {
@@ -103,11 +128,12 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
     <div className="flex flex-col gap-3 rounded-lg bg-secondary/45 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
       <div className="flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
-          <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground">
             <i aria-hidden className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[plugin.status])} />
             <span className={cn("truncate font-medium", plugin.status === "error" && "text-destructive")}>
               {statusText(plugin, t)}
             </span>
+            <UpdateStatusBadge view={view} />
           </span>
           <span className="flex min-w-0 items-center gap-2 font-mono text-caption text-muted-foreground">
             <span className="shrink-0 rounded bg-background/70 px-1.5 py-0.5 text-foreground/85">
@@ -135,15 +161,21 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           </Button>
         ) : null}
         <Button
-          variant="ghost"
+          variant={view.hasUpdate && !view.review ? "default" : "ghost"}
           size="icon-sm"
           data-plugin-check-upgrade=""
           title={upgradeLabel}
           aria-label={upgradeLabel}
-          disabled={actions.upgrade.pending}
-          onClick={() => void checkUpgrade()}
+          disabled={view.busy}
+          onClick={() => void runUpgrade()}
         >
-          {actions.upgrade.pending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+          {view.busy ? (
+            <LoaderCircle className="animate-spin" />
+          ) : view.hasUpdate && !view.review ? (
+            <ArrowUpCircle />
+          ) : (
+            <RefreshCw />
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -153,7 +185,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           aria-label={removeLabel}
           aria-expanded={removing}
           onClick={() => {
-            setStaged(undefined);
+            updates.dismiss(id);
             setRemoving((r) => !r);
           }}
         >
@@ -193,6 +225,15 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           </Button>
         </div>
       </div>
+      {view.checkError ? (
+        <CheckErrorStrip
+          pluginId={id}
+          error={view.checkError}
+          checking={updates.checking}
+          onRecheck={updates.recheck}
+        />
+      ) : null}
+      {view.updateError ? <UpdateErrorStrip pluginId={id} error={view.updateError} onDismiss={clearFeedback} /> : null}
       {removing ? (
         <RemoveConfirm
           name={name}
@@ -201,12 +242,12 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           onRemove={(keepData) => void remove(keepData)}
         />
       ) : null}
-      {staged ? (
+      {view.review ? (
         <StagedCard
-          staged={staged}
-          pending={actions.install.pending}
+          staged={view.review}
+          pending={view.busy}
           onApprove={() => void approve()}
-          onDecline={() => setStaged(undefined)}
+          onDecline={() => updates.dismiss(id)}
         />
       ) : null}
     </div>

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { relativeTime } from "../../panels/chat/chat-panels.ts";
+import { AgentIconById } from "../agent-icon.tsx";
 import { badgeOf } from "./project-menu.ts";
 
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
@@ -23,7 +24,7 @@ export const BADGES = {
   error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
 };
 
-/** 一个对话：状态标记、标题、相对时间；悬停或右键露出操作菜单 */
+/** 一个对话：agent 图标、状态标记、标题、相对时间；悬停或右键露出操作菜单 */
 export function SessionRow(p: {
   session: SessionMeta;
   now: number;
@@ -67,6 +68,7 @@ export function SessionRow(p: {
               : "text-muted-foreground group-hover/session:text-sidebar-foreground",
         )}
       >
+        <AgentIconById id={p.session.agent} className="size-3.5" />
         {badge ? (
           <>
             {BADGES[badge]}

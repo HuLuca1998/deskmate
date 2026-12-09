@@ -17,6 +17,7 @@ import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
 import { runPluginCheck } from "./plugin-check.ts";
 import { runPluginErrorCheck } from "./plugin-error-check.ts";
+import { runPluginUpdateCheck } from "./plugin-update-check.ts";
 import { runSplitCheck } from "./split-check.ts";
 import { runWorkspaceGrantCheck } from "./workspace-grant-check.ts";
 import { runWorkspacePluginCheck } from "./workspace-plugin-check.ts";
@@ -151,6 +152,21 @@ export async function runShots(
       );
     }
     ui.setEditing(false);
+    console.log("SHOTS_DONE");
+    return;
+  }
+
+  // --only=plugin-update：插件市场已装版本号、一键全部更新、多要权限审批卡、查更新静默失败（深浅各一套）
+  if (services.only === "plugin-update" && services.plugins) {
+    await runPluginUpdateCheck(
+      win,
+      {
+        plugins: services.plugins,
+        settings: hub,
+        ui,
+      },
+      shot,
+    );
     console.log("SHOTS_DONE");
     return;
   }

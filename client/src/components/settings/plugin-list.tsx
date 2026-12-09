@@ -1,100 +1,86 @@
-import { ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { ArrowUpCircle, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import { upgradePlugin } from "../../api/plugins.ts";
+import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
+import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
+import {
+  CheckErrorStrip,
+  notifyBatchOutcomes,
+  notifySingleOutcome,
+  UpdateErrorStrip,
+  UpdateStatusBadge,
+} from "./plugin-update-feedback.tsx";
+import {
+  applyUpdateOutcomes,
+  type CardFeedback,
+  hasEffectiveUpdate,
+  resolvePluginUpdateView,
+} from "./plugin-update-view.ts";
 
 /**
- * 「插件」总览页的已安装插件列表（product.md 第 69 条）：
- * 集中展示全部已装插件、一键检查全部更新、逐个检查与确认更新、快速开关，
- * 点进任意插件跳到该插件自己的子菜单。
+ * 「插件」总览页的已安装插件列表（product.md 第 69、103 条）：
+ * 与插件市场、插件详情共用同一套 usePluginUpdates 逻辑：查远端提交、一键更新无新增权限的插件、
+ * 多要权限的就地展开审批卡。点进任意插件跳到该插件自己的子菜单。
  */
 export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: string): void }) {
   const { t } = useT();
   const actions = usePluginActions();
-  const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
-  const [checkingAll, setCheckingAll] = useState(false);
-  const [staged, setStaged] = useState<Record<string, StagedPlugin>>({});
+  const updates = usePluginUpdates();
+  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
 
-  const checkOne = async (plugin: PluginInfo, quiet = false): Promise<boolean> => {
-    const id = plugin.manifest.id;
-    const name = t(pluginTextKey.name(id));
-    setChecking((prev) => new Set(prev).add(id));
-    try {
-      const got = await upgradePlugin(id);
-      if (got.commit === plugin.commit) {
-        setStaged((prev) => {
-          if (!(id in prev)) return prev;
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        });
-        if (!quiet) toast.success(t("plugins:upgrade.latest", { name }));
-        return false;
-      }
-      setStaged((prev) => ({ ...prev, [id]: got }));
-      return true;
-    } catch {
-      if (!quiet) void actions.upgrade.run(id);
-      return false;
-    } finally {
-      setChecking((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
+  const actionableIds = useMemo(
+    () =>
+      props.plugins
+        .filter((p) => hasEffectiveUpdate(p, updates.checks.get(p.manifest.id)) && !updates.reviews.has(p.manifest.id))
+        .map((p) => p.manifest.id),
+    [props.plugins, updates.checks, updates.reviews],
+  );
+  const updatingCount = updates.busy.size;
+
+  const clearFeedback = (ids: readonly string[]) => {
+    setFeedback((prev) => {
+      const next = new Map(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
   };
 
-  const checkAll = async () => {
-    if (checkingAll || props.plugins.length === 0) return;
-    setCheckingAll(true);
-    let found = 0;
-    try {
-      for (const plugin of props.plugins) {
-        if (await checkOne(plugin, true)) found++;
-      }
-      toast.success(
-        found > 0
-          ? t("plugins:upgrade.found", { count: found })
-          : t("plugins:upgrade.allLatest", { count: props.plugins.length }),
-      );
-    } finally {
-      setCheckingAll(false);
-    }
+  const runUpdateOne = async (id: string) => {
+    clearFeedback([id]);
+    const outcomes = await updates.update([id]);
+    const first = outcomes[0];
+    if (!first) return;
+    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
+    notifySingleOutcome(first, t(pluginTextKey.name(id)), t);
+  };
+
+  const runUpdateAll = async () => {
+    if (actionableIds.length === 0) return;
+    clearFeedback(actionableIds);
+    const outcomes = await updates.update(actionableIds);
+    if (outcomes.length === 0) return;
+    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
+    notifyBatchOutcomes(outcomes, t);
   };
 
   const approve = async (id: string) => {
-    const item = staged[id];
-    if (!item) return;
-    const list = await actions.install.run(item.token);
-    if (!list) return;
-    toast.success(t("plugins:upgrade.done", { name: t(pluginTextKey.name(id)) }));
-    setStaged((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
+    clearFeedback([id]);
+    const outcome = await updates.approve(id);
+    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
+    notifySingleOutcome(outcome, t(pluginTextKey.name(id)), t);
   };
 
-  const dismiss = (id: string) => {
-    setStaged((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
-  };
-
-  const checkAllLabel = t("plugins:upgrade.checkAll");
+  const recheckLabel = t("plugins:upgrade.checkAll");
+  const updateAllCount = updatingCount > 0 ? updatingCount : actionableIds.length;
+  const updateAllLabel = t("plugins:upgrade.updateAll", { count: updateAllCount });
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -108,16 +94,36 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
           </div>
           <small className="text-xs leading-[1.45] text-muted-foreground">{t("plugins:installed.note")}</small>
         </div>
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          title={checkAllLabel}
-          aria-label={checkAllLabel}
-          disabled={checkingAll}
-          onClick={() => void checkAll()}
-        >
-          {checkingAll ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {actionableIds.length > 0 || updatingCount > 0 ? (
+            <Button
+              variant="default"
+              size="sm"
+              title={updateAllLabel}
+              aria-label={updateAllLabel}
+              disabled={updatingCount > 0 || actionableIds.length === 0}
+              onClick={() => void runUpdateAll()}
+              className="h-7 gap-1.5 px-2.5"
+            >
+              {updatingCount > 0 ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <ArrowUpCircle className="size-3.5" />
+              )}
+              <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            title={recheckLabel}
+            aria-label={recheckLabel}
+            disabled={updates.checking || updatingCount > 0}
+            onClick={updates.recheck}
+          >
+            <RefreshCw className={cn(updates.checking && "animate-spin")} />
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-col divide-y divide-border overflow-hidden rounded-lg bg-secondary/35 shadow-[inset_0_0_0_1px_var(--border)]">
@@ -126,10 +132,15 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
           const id = m.id;
           const name = t(pluginTextKey.name(id));
           const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
-          const busy = checking.has(id);
-          const pendingUpdate = staged[id];
+          const view = resolvePluginUpdateView({
+            installed: plugin,
+            check: updates.checks.get(id),
+            busy: updates.busy.has(id),
+            review: updates.reviews.get(id),
+            feedback: feedback.get(id),
+          });
           const openLabel = t("plugins:installed.open", { name });
-          const checkLabel = t("plugins:upgrade.check");
+          const actionLabel = view.hasUpdate ? t("plugins:upgrade.updateOne", { name }) : t("plugins:upgrade.check");
           return (
             <div key={id} className="flex flex-col gap-2.5 px-3.5 py-3">
               <div className="flex items-center gap-3">
@@ -142,17 +153,13 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     <Icon />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <b className="truncate text-body font-medium text-foreground">{name}</b>
                       <span className="shrink-0 font-mono text-caption text-muted-foreground">v{m.version}</span>
-                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground sm:inline">
+                      <span className="hidden shrink-0 font-mono text-caption text-muted-foreground/75 sm:inline">
                         {shortCommit(plugin.commit)}
                       </span>
-                      {pendingUpdate ? (
-                        <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                          {t("plugins:upgrade.available")}
-                        </span>
-                      ) : null}
+                      <UpdateStatusBadge view={view} />
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                       <i aria-hidden className={cn("size-1.5 shrink-0 rounded-full", STATUS_DOT[plugin.status])} />
@@ -168,14 +175,20 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                 </button>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Button
-                    variant="ghost"
+                    variant={view.hasUpdate && !view.review ? "default" : "ghost"}
                     size="icon-sm"
-                    title={checkLabel}
-                    aria-label={checkLabel}
-                    disabled={busy || checkingAll}
-                    onClick={() => void checkOne(plugin)}
+                    title={actionLabel}
+                    aria-label={actionLabel}
+                    disabled={view.busy}
+                    onClick={() => void runUpdateOne(id)}
                   >
-                    {busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+                    {view.busy ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : view.hasUpdate && !view.review ? (
+                      <ArrowUpCircle />
+                    ) : (
+                      <RefreshCw />
+                    )}
                   </Button>
                   <Switch
                     aria-label={t(plugin.enabled ? "plugins:enable.off" : "plugins:enable.on", { name })}
@@ -195,12 +208,23 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                   </Button>
                 </div>
               </div>
-              {pendingUpdate ? (
+              {view.checkError ? (
+                <CheckErrorStrip
+                  pluginId={id}
+                  error={view.checkError}
+                  checking={updates.checking}
+                  onRecheck={updates.recheck}
+                />
+              ) : null}
+              {view.updateError ? (
+                <UpdateErrorStrip pluginId={id} error={view.updateError} onDismiss={() => clearFeedback([id])} />
+              ) : null}
+              {view.review ? (
                 <StagedCard
-                  staged={pendingUpdate}
-                  pending={actions.install.pending}
+                  staged={view.review}
+                  pending={view.busy}
                   onApprove={() => void approve(id)}
-                  onDecline={() => dismiss(id)}
+                  onDecline={() => updates.dismiss(id)}
                 />
               ) : null}
             </div>

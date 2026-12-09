@@ -43,6 +43,19 @@ git diff --quiet && git diff --cached --quiet || { echo "工作区有未提交�
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "tag $TAG 已存在，换个版本号" >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "gh 没登录：先跑 gh auth login" >&2; exit 1; }
 
+# 别的会话做完没合回来的分支：最近 3 天有提交、却不在当前分支里的，列出来提醒（不拦）。
+# 2026-12-08 发 0.2.8 时漏了「对话行前的 agent 图标」那个分支，用户以为版本回退了。RELEASE_BASE 只给试这段用。
+SINCE=$(( $(date +%s) - 3 * 86400 ))
+UNMERGED=""
+while read -r branch when; do
+  [ "$when" -ge "$SINCE" ] || continue
+  n="$(git rev-list --count "${RELEASE_BASE:-HEAD}..refs/heads/$branch")"
+  if [ "$n" -gt 0 ]; then UNMERGED="${UNMERGED}\n    ${branch}（多 ${n} 个提交）"; fi
+done < <(git for-each-ref --format='%(refname:short) %(committerdate:unix)' refs/heads)
+if [ -n "$UNMERGED" ]; then
+  printf '==> 注意：这些分支最近有提交、还没合进来，确认不是漏了：%b\n' "$UNMERGED"
+fi
+
 if [ -z "$NOTES_FILE" ]; then
   NOTES_FILE="$(mktemp)"
   LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"

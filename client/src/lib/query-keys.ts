@@ -33,6 +33,8 @@ export const qk = {
   discord: ["discord", "state"] as const,
   /** 外来插件：装了哪些、组件现在的样子、某个插件的设置（作废整块用 ["plugins"]） */
   plugins: ["plugins", "list"] as const,
+  /** 已装插件有没有新版本（product.md 第 103 条） */
+  pluginUpdates: ["plugins", "updates"] as const,
   pluginViews: ["plugins", "views"] as const,
   pluginSettings: (id: string) => ["plugins", "settings", id] as const,
   desktopCards: ["plugins", "desktop"] as const,

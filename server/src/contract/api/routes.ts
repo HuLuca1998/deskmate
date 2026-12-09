@@ -61,6 +61,7 @@ export const ROUTES = {
   discordUpdate: route("PUT", "/api/v1/discord/updateSettings"),
   pluginsRestart: route("POST", "/api/v1/plugins/restartPlugin"),
   pluginsList: route("GET", "/api/v1/plugins/listPlugins"),
+  pluginsListUpdates: route("GET", "/api/v1/plugins/listUpdates"),
   pluginsInspect: route("POST", "/api/v1/plugins/inspectPlugin"),
   pluginsInstall: route("POST", "/api/v1/plugins/installPlugin"),
   pluginsUpgrade: route("POST", "/api/v1/plugins/upgradePlugin"),

@@ -34,6 +34,7 @@ export const pluginsApi = (
   pluginsRestart: (({ body }) =>
     service.restart(idOf(field(body, "id")))) satisfies Handler,
   pluginsList: (() => service.list()) satisfies Handler,
+  pluginsListUpdates: (() => service.checkUpdates()) satisfies Handler,
   pluginsInspect: (async ({ body }) => {
     const source = readSource(field(body, "source"));
     if (!source) throw new ApiError(ERRORS.pluginBadSource);
