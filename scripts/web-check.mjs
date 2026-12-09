@@ -16,11 +16,16 @@ const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? path.join(root, "tmp", "web-shots"));
 
-/** 三种形态（product.md 第 116 条）：电脑浏览器、小窗口、iPhone */
+/**
+ * 三种形态（product.md 第 116 条）：电脑浏览器、小窗口、iPhone；外加一档按客户端外壳画的。
+ * roomy：左右下三个视图都停得下的档，走「停靠」那套步骤；不是的走「盖层」或手机那套
+ */
 const SIZES = [
-  { id: "wide", name: "宽 1280×800", width: 1280, height: 800 },
+  { id: "wide", name: "宽 1280×800", width: 1280, height: 800, roomy: true },
   { id: "mid", name: "中 820×600", width: 820, height: 600 },
   { id: "phone", name: "窄 390×844", width: 390, height: 844, touch: true },
+  // 客户端默认的窗口大小，界面按客户端外壳来画（?shell=desktop）：不起真客户端也看得到客户端那条分支
+  { id: "client", name: "客户端 1240×800", width: 1240, height: 800, shell: "desktop", roomy: true },
 ].filter((s) => !arg("size") || s.id === arg("size"));
 
 async function loadPlaywright() {
@@ -178,13 +183,17 @@ async function checkPhone(page, step, shot, settle) {
 
 async function checkDesktopOrMid(page, size, step, shot, settle) {
   const tap = (loc) => loc.click();
-  // H-21: 浏览器里不留 86px 红绿灯空白
+  const asClient = size.shell === "desktop";
+  // H-21: 浏览器里不留 86px 红绿灯空白；按客户端外壳画时要留着
   const topBtnBox = await page.locator("[data-topbar-buttons]").boundingBox();
-  step("浏览器不留红绿灯 86px 空白", Boolean(topBtnBox) && topBtnBox.x < 24, topBtnBox ? `left=${Math.round(topBtnBox.x)}px` : "无");
+  const left = topBtnBox ? `left=${Math.round(topBtnBox.x)}px` : "无";
+  if (asClient) step("客户端外壳给红绿灯留位", Boolean(topBtnBox) && topBtnBox.x >= 86, left);
+  else step("浏览器不留红绿灯 86px 空白", Boolean(topBtnBox) && topBtnBox.x < 24, left);
 
-  // H-22: 浏览器里不出现固定到桌面按钮
+  // H-22: 浏览器里不出现固定到桌面按钮；按客户端外壳画时要有
   const pinButtons = await page.locator('[aria-label="固定到桌面"], [title="固定到桌面"]').count();
-  step("浏览器隐藏客户端专属入口（固定到桌面）", pinButtons === 0, `${pinButtons} 个`);
+  if (asClient) step("客户端外壳有客户端专属入口（固定到桌面）", pinButtons > 0, `${pinButtons} 个`);
+  else step("浏览器隐藏客户端专属入口（固定到桌面）", pinButtons === 0, `${pinButtons} 个`);
 
   await tap(page.locator("text=新对话").first());
   await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
@@ -244,7 +253,7 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   step("拉伸分隔缝命中区 >= 10px 且光标为 col-resize", Boolean(sashInfo) && sashInfo.width >= 10 && sashInfo.cursor === "col-resize", JSON.stringify(sashInfo));
 
   // B-5: 拖宽后双击分隔缝复位回默认大小 240
-  if (sashInfo && size.id === "wide") {
+  if (sashInfo && size.roomy) {
     await page.mouse.move(sashInfo.x, sashInfo.y);
     await page.mouse.down();
     await page.mouse.move(sashInfo.x + 80, sashInfo.y, { steps: 8 });
@@ -279,7 +288,7 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   const previewOverlay = page.locator('[data-workbench-overlay="bench/preview"]');
   const hasOverlay = (await previewOverlay.count()) === 1;
 
-  if (size.id === "wide") {
+  if (size.roomy) {
     step("预览开在对话右边", Boolean(previewDocked) && previewDocked.left >= chat().left + chat().width - 2, JSON.stringify(previewDocked));
   } else {
     const dockAttr = await previewOverlay.getAttribute("data-overlay-dock");
@@ -318,7 +327,7 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   await shot("2-views");
 
   // 宽档补浅色视图截图 + 浅色分界检查
-  if (size.id === "wide") {
+  if (size.roomy) {
     await page.emulateMedia({ colorScheme: "light" });
     await settle();
     const sepLight = await readSeparation(page);
@@ -353,7 +362,9 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   await tap(page.locator('[data-workbench-bar] button[aria-label="更多视图"]'));
   await settle();
   const menuText = await page.locator('[data-slot="dropdown-menu-content"]').innerText();
-  step("浏览器下拉快捷键用 ⌥ 不抢 ⌘", menuText.includes("⌥") && !menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
+  if (size.shell === "desktop")
+    step("客户端外壳下拉快捷键用 ⌘", menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
+  else step("浏览器下拉快捷键用 ⌥ 不抢 ⌘", menuText.includes("⌥") && !menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
   await shot("3-menu");
   const reset = page.locator("text=回到只有对话");
   if ((await reset.count()) > 0) {
@@ -390,7 +401,8 @@ async function checkSize(chromium, size) {
     const shot = (name) => page.screenshot({ path: path.join(out, `${size.id}-${name}.png`) });
     const settle = () => page.waitForTimeout(450);
 
-    await page.goto(await server.url);
+    const url = await server.url;
+    await page.goto(size.shell ? url.replace("/#", `/?shell=${size.shell}#`) : url);
     if (size.touch) {
       await page.locator("[data-compact-shell]").waitFor({ timeout: 8000 });
     } else {

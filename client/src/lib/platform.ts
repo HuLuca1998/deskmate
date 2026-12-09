@@ -17,7 +17,20 @@ import {
  */
 export { COMPACT_WIDTH, hasDesktopFeatures, isCompactWidth, LIGHTS_END, type Shell, topbarFixedEnd, WEB_BAR_LEFT };
 
-export const shell: Shell = resolveShell(typeof window !== "undefined" && Boolean(window.deskmate));
+/** 真在客户端里（有 preload 桥）：插件页面的协议、系统窗口这些只有这时才有 */
+export const inClient = typeof window !== "undefined" && Boolean(window.deskmate);
+
+const SHELL_KEY = "deskmate.web.shell";
+
+/** 浏览器里点名的外壳（?shell=desktop，自查用）：记在 sessionStorage，刷新、页内跳转都还在 */
+function askedShell(): string | null {
+  if (typeof window === "undefined" || inClient) return null;
+  const asked = new URLSearchParams(location.search).get("shell");
+  if (asked) sessionStorage.setItem(SHELL_KEY, asked);
+  return asked ?? sessionStorage.getItem(SHELL_KEY);
+}
+
+export const shell: Shell = resolveShell(inClient, askedShell());
 
 export const isDesktop = hasDesktopFeatures(shell);
 

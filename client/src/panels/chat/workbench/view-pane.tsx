@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
-import { isDesktop } from "../../../lib/platform.ts";
+import { inClient } from "../../../lib/platform.ts";
 import { PluginErrorPanel } from "../../../plugins/plugin-error-panel.tsx";
 import { PluginFrame } from "../../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
@@ -34,7 +34,8 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
   const name = t(view.titleKey);
   const Icon = pluginIcon(view.icon);
   const src = viewSrc(view, session, project);
-  const webPluginUnsupported = !isDesktop && src.startsWith("deskmate-plugin:");
+  // 看的是「真在客户端里」，不是按哪种外壳来画：仿客户端外壳的浏览器照样加载不了插件的协议
+  const webPluginUnsupported = !inClient && src.startsWith("deskmate-plugin:");
 
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "timeout">("loading");
   const [attempt, setAttempt] = useState(0);

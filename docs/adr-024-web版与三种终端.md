@@ -54,6 +54,8 @@
 
 判断规则收在一处（`client/src/lib/platform.ts`）：`shell` 是 `"desktop"`（有 `window.deskmate`）还是 `"web"`；`compact` 是宽度不到 720。组件只问这两个，不各自去量。
 
+浏览器里地址带 `?shell=desktop` 时按客户端外壳来画（自查用，09-testing §8）：这样客户端那条分支也能无头测、能在内置浏览器里给用户看，不用起真客户端。真有没有客户端的能力（插件页面的协议、系统窗口）看的是 `inClient`，不看 `shell`。
+
 ---
 
 ## 4. 第一步：本机同源 + 无头自查（这次做）

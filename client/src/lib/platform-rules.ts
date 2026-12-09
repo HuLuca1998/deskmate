@@ -18,9 +18,14 @@ export const WEB_BAR_LEFT = 10;
 /** 切换菜单按钮宽度（28）+ 右侧留白（6） */
 const MENU_BUTTON_SPAN = 28 + 6;
 
-/** 根据 preload 桥是否存在判定运行外壳 */
-export function resolveShell(hasBridge: boolean): Shell {
-  return hasBridge ? "desktop" : "web";
+/**
+ * 界面按哪种外壳来画：有 preload 桥就是客户端。
+ * 浏览器里地址带 ?shell=desktop 时也按客户端来画（仿客户端外壳）——给自查用：
+ * 不起真客户端也能在浏览器里按客户端的尺寸看客户端那条分支（红绿灯留位、固定到桌面这些入口）。
+ * 只影响画法，窗口那些功能在浏览器里照样没有。
+ */
+export function resolveShell(hasBridge: boolean, asked?: string | null): Shell {
+  return hasBridge || asked === "desktop" ? "desktop" : "web";
 }
 
 /** 当前视口宽度是否属于手机/窄屏形态 */

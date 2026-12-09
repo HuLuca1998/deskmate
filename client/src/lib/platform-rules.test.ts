@@ -13,6 +13,11 @@ import {
 test("外壳判定：有 preload 桥是 desktop，否则是 web", () => {
   assert.equal(resolveShell(true), "desktop");
   assert.equal(resolveShell(false), "web");
+  // 浏览器里自查时可以点名按客户端来画；别的写法不认，真客户端不受它影响
+  assert.equal(resolveShell(false, "desktop"), "desktop");
+  assert.equal(resolveShell(false, "web"), "web");
+  assert.equal(resolveShell(false, "Desktop"), "web");
+  assert.equal(resolveShell(true, "web"), "desktop");
   assert.equal(hasDesktopFeatures("desktop"), true);
   assert.equal(hasDesktopFeatures("web"), false);
 });
