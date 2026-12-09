@@ -66,8 +66,8 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
               className={cn(
                 "grid size-10 shrink-0 place-items-center rounded-xl",
                 retrying
-                  ? "bg-warn/12 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_28%,transparent)]"
-                  : "bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]",
+                  ? "bg-warn-soft text-warn ring-1 ring-inset ring-warn-border"
+                  : "bg-destructive-soft text-destructive ring-1 ring-inset ring-destructive-border",
               )}
             >
               {retrying ? (

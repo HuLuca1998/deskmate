@@ -62,7 +62,7 @@ function ChatSlot(_props: IDockviewPanelProps) {
 function ViewPane({ api }: IDockviewPanelProps) {
   const scope = useContext(Scope);
   const view = scope?.views.get(api.id);
-  if (!scope || !view) return <div className="h-full bg-window" />;
+  if (!scope || !view) return <div className="h-full bg-surface-tool" />;
   return <ViewPaneBody session={scope.session} project={scope.project} view={view} />;
 }
 

@@ -343,10 +343,15 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
         ref={panel}
         data-chat-panel={sessionId}
         onKeyDown={workbench.onKeyDown}
-        className="@container relative flex h-full flex-col bg-background text-foreground [background-image:var(--panel-glow)]"
+        className={cn(
+          "@container relative flex h-full flex-col bg-background text-foreground",
+          // 有工作台时由对话槽自己铺柔和光晕，避免在顶栏和对话区叠两层
+          !(workbench.ready && workbench.views.length > 0 && projectId && !compact && workbench.initial) &&
+            "[background-image:var(--panel-glow)]",
+        )}
       >
         {!compact ? (
-          <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3">
+          <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
               <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
               <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
@@ -392,7 +397,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             </Button>
           </header>
         ) : workbench.views.length === 0 ? (
-          <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3">
+          <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border-strong px-3">
             <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
               <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>

@@ -76,7 +76,7 @@ export function Composer({
               void send();
             }}
             className={cn(
-              "max-h-48 flex-1 resize-none bg-transparent px-1 py-1 text-body leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-muted-foreground",
+              "max-h-48 flex-1 resize-none bg-transparent px-1 py-1 text-body leading-[1.55] outline-none select-text [field-sizing:content] placeholder:text-placeholder",
               compact ? "min-h-11 py-2.5" : "min-h-7",
             )}
           />

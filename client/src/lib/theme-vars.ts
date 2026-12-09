@@ -1,91 +1,185 @@
-import { isLight } from "../../../server/src/contract/theme/color.ts";
-import type { Theme } from "../../../server/src/contract/theme/themes.ts";
+import {
+  deriveByContrast,
+  ensureContrast,
+  fromOklch,
+  mixOklch,
+  oklch,
+  pickInk,
+  toRgba,
+} from "../../../server/src/contract/theme/color.ts";
+import { THEME_RULES, type Theme } from "../../../server/src/contract/theme/themes.ts";
 
 /**
- * 一套主题（方案 × 明暗）推出来的全部样式变量，写到 <html> 上（app.tsx 的 useTheme）。
- * 名字照 shadcn 的那一套（--background、--primary……），Tailwind 的 bg-card、text-muted-foreground
- * 这些类就是读它们；再加几样 shadcn 没有的（窗口底、组件格的阴影和圆角、状态色）。
- * 颜色规矩见 docs/rules/07-color.md。
+ * 一套主题（方案 × 明暗）推出来的全部样式变量，写到 <html> 上（hooks/use-look.ts），
+ * 同时经 plugins/plugin-frame.tsx 的 currentTheme() 自动同步给所有插件 iframe。
+ *
+ * 规则全收口在此，组件与样式表只用变量名、不各自 color-mix（docs/rules/07-color.md）：
+ * 1. 五层表面阶梯：L0(--window/--sidebar) → L1(--surface-tool) → L2(--background) → L3(--card) → L4(--popover)
+ * 2. 两级分界线：--border-strong（结构块分界，对两侧底色 ≥ 1.65）与 --border（装饰/行间，≥ 1.28）
+ * 3. 四档文字：--foreground / --muted-foreground（≥ 4.5）/ --text-placeholder（≥ 3.0）/ --text-disabled（≥ 2.2）
+ * 4. 强调色四态：--primary-soft / --primary-hover / --primary-border / --primary（及 ≥ 4.5 的 --primary-text）
+ * 5. 完整语义与代码改动色：ok / warn / destructive(danger) / info 及 diff 增删改重命名全套变量
  */
 export function themeVars(theme: Theme): Record<string, string> {
   const dark = theme.scheme === "dark";
-  // 深色主题里用白色的不同透明度来叠层次，浅色主题里用黑色
-  const ink = dark ? "255 255 255" : "0 0 0";
-  const a = (alpha: number) => `rgb(${ink} / ${alpha})`;
-  const accentMix = (pct: number) => `color-mix(in srgb, ${theme.accent} ${pct}%, transparent)`;
-  const glow = theme.glow
-    ? `radial-gradient(900px 520px at 10% -12%, ${accentMix(dark ? 17 : 12)}, transparent 62%), `
+  const dir = dark ? "lighter" : "darker";
+  const inkRgb = dark ? "255 255 255" : "0 0 0";
+  const alphaInk = (alpha: number) => `rgb(${inkRgb} / ${alpha})`;
+
+  // —— 1. 五层表面阶梯 ——
+  const windowBg = theme.bg;
+  const panelBg = theme.panel;
+  // L1 工具视图底取 L0(窗口/菜单) 与 L2(主面板) 在 OKLab 空间的中点：
+  // 既比对话收一档退居辅助位，又与最左侧菜单明显分层、不再融成一片
+  const surfaceTool = mixOklch(windowBg, panelBg, 0.5);
+  const cardBg = theme.tile;
+  // L4 浮层底：深色比卡片再抬一档（+0.040 OKLCH L）；浅色卡片已到纯白，浮层保持纯白并靠结构边与深阴影区分
+  const tileO = oklch(cardBg);
+  const popoverBg = dark ? fromOklch(Math.min(tileO.l + 0.04, 0.49), tileO.c, tileO.h) : "#ffffff";
+
+  const allGrounds = [windowBg, surfaceTool, panelBg, cardBg, popoverBg];
+  const workGrounds = [windowBg, surfaceTool, panelBg];
+
+  // —— 2. 四档文字（对所有 5 层底色保底） ——
+  const foreground = ensureContrast(theme.text, allGrounds, THEME_RULES.textContrastMin, dir);
+  const mutedForeground = ensureContrast(theme.muted, allGrounds, THEME_RULES.textContrastMin, dir);
+  const textPlaceholder = deriveByContrast(mutedForeground, allGrounds, 3.15, dir, 0.015);
+  const textDisabled = deriveByContrast(mutedForeground, allGrounds, 2.3, dir, 0.012);
+
+  // —— 3. 两级分界线与输入框描边（纯色 #rrggbb，保证在 1px 缝与各层底色上对比度稳定可测） ——
+  const borderStrong = deriveByContrast(dark ? panelBg : windowBg, workGrounds, dark ? 1.8 : 1.72, dir, 0.018);
+  const borderSoft = deriveByContrast(dark ? cardBg : panelBg, [panelBg, cardBg], 1.32, dir, 0.014);
+  const inputBorder = deriveByContrast(dark ? cardBg : panelBg, [panelBg, cardBg], 1.52, dir, 0.016);
+
+  // —— 4. 强调色四态与可读字色 ——
+  // 极端自定义主题若强调色与面板底过近，自动微调到 ≥ 3.0（WCAG 非文本控件底线）
+  const primary = ensureContrast(theme.accent, [panelBg], THEME_RULES.primaryContrastMin, dir);
+  const primaryInk = pickInk(primary);
+  const primaryText = ensureContrast(primary, [surfaceTool, panelBg, cardBg], THEME_RULES.textContrastMin, dir);
+  const primarySoft = toRgba(primary, dark ? 0.15 : 0.11);
+  const primaryHover = toRgba(primary, dark ? 0.23 : 0.18);
+  const primaryBorder = toRgba(primary, dark ? 0.44 : 0.38);
+  const sashHover = toRgba(primary, dark ? 0.52 : 0.48);
+  const dragOverlay = toRgba(primary, dark ? 0.18 : 0.14);
+
+  // —— 5. 语义状态色 + 代码改动 / Git Diff 色（宿主与插件 iframe 共用同一套） ——
+  const statusGrounds = [surfaceTool, panelBg];
+  const ok = ensureContrast(theme.ok, statusGrounds, THEME_RULES.statusContrastMin, dir);
+  const warn = ensureContrast(theme.warn, statusGrounds, THEME_RULES.statusContrastMin, dir);
+  const danger = ensureContrast(theme.danger, statusGrounds, THEME_RULES.statusContrastMin, dir);
+  const info = ensureContrast(theme.info, statusGrounds, THEME_RULES.statusContrastMin, dir);
+
+  const softAlpha = dark ? 0.14 : 0.11;
+  const edgeAlpha = dark ? 0.34 : 0.3;
+  const diffBgAlpha = dark ? 0.14 : 0.12;
+  const diffStrongAlpha = dark ? 0.28 : 0.24;
+
+  // —— 6. 氛围光晕（居中顶部衰减，到左右垂直分界缝之前已归零，与平底工具视图衔接干净） ——
+  const appGlow = theme.glow
+    ? `radial-gradient(900px 520px at 50% -18%, ${toRgba(primary, dark ? 0.12 : 0.08)}, transparent 64%), `
     : "";
+  const panelGlow = theme.glow
+    ? `radial-gradient(760px 380px at 50% -18%, ${toRgba(primary, dark ? 0.065 : 0.045)}, transparent 64%)`
+    : "none";
+
+  // —— 7. 圆角阶梯 ——
   const radius = Math.max(6, Math.min(14, Math.round(theme.radius * 0.75)));
   const tileRadius = Math.min(26, Math.round(theme.radius * 1.35) + 8);
   const tilePillRadius = theme.radius >= 6 ? "9999px" : `${tileRadius}px`;
-  const accentInk = isLight(theme.accent) ? "#0d0f1a" : "#ffffff";
+
   return {
     "color-scheme": theme.scheme,
-    // —— shadcn 的那一套 ——
-    "--background": theme.panel,
-    "--foreground": theme.text,
-    "--card": theme.tile,
-    "--card-foreground": theme.text,
-    "--popover": theme.panel,
-    "--popover-foreground": theme.text,
-    "--primary": theme.accent,
-    // 压在强调色上的字和图标：强调色亮就用深的，暗就用白的
-    "--primary-foreground": accentInk,
-    "--secondary": a(dark ? 0.065 : 0.05),
-    "--secondary-foreground": theme.text,
-    "--muted": a(dark ? 0.065 : 0.05),
-    "--muted-foreground": theme.muted,
-    "--accent": a(dark ? 0.13 : 0.1),
-    "--accent-foreground": theme.text,
-    "--destructive": theme.danger,
-    "--border": a(dark ? 0.09 : 0.09),
-    "--input": a(dark ? 0.12 : 0.12),
-    "--ring": theme.accent,
+    // —— shadcn 兼容核心变量 ——
+    "--background": panelBg,
+    "--foreground": foreground,
+    "--card": cardBg,
+    "--card-foreground": foreground,
+    "--popover": popoverBg,
+    "--popover-foreground": foreground,
+    "--primary": primary,
+    "--primary-foreground": primaryInk,
+    "--secondary": alphaInk(dark ? 0.08 : 0.055),
+    "--secondary-foreground": foreground,
+    "--muted": alphaInk(dark ? 0.08 : 0.055),
+    "--muted-foreground": mutedForeground,
+    "--accent": alphaInk(dark ? 0.13 : 0.095),
+    "--accent-foreground": foreground,
+    "--destructive": danger,
+    "--border": borderSoft,
+    "--input": inputBorder,
+    "--ring": primary,
     "--radius": `${radius}px`,
-    // 菜单：平的窗口底色，不透出光晕（用户 2026-12-01 截图指出过渐变）
-    "--sidebar": theme.bg,
-    "--sidebar-foreground": theme.text,
-    "--sidebar-primary": theme.accent,
-    "--sidebar-primary-foreground": accentInk,
-    "--sidebar-accent": a(dark ? 0.13 : 0.1),
-    "--sidebar-accent-foreground": theme.text,
-    "--sidebar-border": a(0.09),
-    "--sidebar-ring": theme.accent,
-    // —— Deskmate 自己加的 ——
-    /** 窗口底：面板之间 1 像素的缝里透出来的颜色，带光晕的方案叠一层 */
-    "--app-bg": `${glow}${theme.bg}`,
-    /** 不带光晕的窗口底 */
-    "--window": theme.bg,
-    "--panel-glow": theme.glow
-      ? `radial-gradient(720px 420px at 14% -6%, ${accentMix(dark ? 9 : 7)}, transparent 66%)`
-      : "none",
-    /** 灵动岛顶上那一条：和刘海、摄像头的外壳一样黑，哪个主题都不变；上面的字和图标用浅的 */
+    // 菜单：L0 纯色窗口底，不透出光晕（用户 2026-12-01 截图指出过渐变）
+    "--sidebar": windowBg,
+    "--sidebar-foreground": foreground,
+    "--sidebar-primary": primary,
+    "--sidebar-primary-foreground": primaryInk,
+    "--sidebar-accent": alphaInk(dark ? 0.13 : 0.095),
+    "--sidebar-accent-foreground": foreground,
+    "--sidebar-border": borderStrong,
+    "--sidebar-ring": primary,
+    // —— 层次、线条、四档文字、强调色四态 ——
+    "--app-bg": `${appGlow}${windowBg}`,
+    "--window": windowBg,
+    "--surface-tool": surfaceTool,
+    "--border-strong": borderStrong,
+    "--text-placeholder": textPlaceholder,
+    "--text-disabled": textDisabled,
+    "--primary-text": primaryText,
+    "--primary-soft": primarySoft,
+    "--primary-hover": primaryHover,
+    "--primary-border": primaryBorder,
+    "--sash-hover": sashHover,
+    "--drag-overlay": dragOverlay,
+    "--panel-glow": panelGlow,
+    // —— 语义状态色（宿主 + 插件统一） ——
+    "--ok": ok,
+    "--ok-soft": toRgba(ok, softAlpha),
+    "--ok-border": toRgba(ok, edgeAlpha),
+    "--warn": warn,
+    "--warn-soft": toRgba(warn, softAlpha),
+    "--warn-border": toRgba(warn, edgeAlpha),
+    "--destructive-soft": toRgba(danger, softAlpha),
+    "--destructive-border": toRgba(danger, edgeAlpha),
+    "--danger": danger,
+    "--danger-soft": toRgba(danger, softAlpha),
+    "--danger-border": toRgba(danger, edgeAlpha),
+    "--info": info,
+    "--info-soft": toRgba(info, softAlpha),
+    "--info-border": toRgba(info, edgeAlpha),
+    // —— 代码改动 / Git Diff 语义色（文件树 M/A/D/R 与 diff 增删行） ——
+    "--diff-add": ok,
+    "--diff-add-bg": toRgba(ok, diffBgAlpha),
+    "--diff-add-strong": toRgba(ok, diffStrongAlpha),
+    "--diff-del": danger,
+    "--diff-del-bg": toRgba(danger, diffBgAlpha),
+    "--diff-del-strong": toRgba(danger, diffStrongAlpha),
+    "--diff-mod": warn,
+    "--diff-mod-bg": toRgba(warn, diffBgAlpha),
+    "--diff-rename": info,
+    "--diff-hunk-bg": toRgba(info, dark ? 0.12 : 0.1),
+    // —— 桌面/灵动岛与组件材质（保留既有命名不破坏外部依赖） ——
     "--notch": "#000000",
     "--notch-foreground": "#f5f5f7",
-    /** 拿起来的组件（拖动的影子）下面的阴影颜色；减号角标的阴影 */
     "--lift-shadow": dark ? "rgb(0 0 0 / 0.38)" : "rgb(15 23 42 / 0.24)",
     "--shadow-badge": dark ? "0 2px 6px rgb(0 0 0 / 0.32)" : "0 2px 6px rgb(15 23 42 / 0.22)",
-    /** 对话框后面的遮罩：深色用黑，浅色用带蓝灰的暗色（纯黑在浅底上发脏，07-color §1） */
-    "--scrim": dark ? "rgb(0 0 0 / 0.45)" : "rgb(15 23 42 / 0.28)",
-    "--ok": theme.ok,
-    "--warn": theme.warn,
+    "--scrim": dark ? "rgb(0 0 0 / 0.48)" : "rgb(15 23 42 / 0.28)",
     "--tile-radius": `${tileRadius}px`,
     "--tile-pill-radius": tilePillRadius,
     "--tile-surface": dark
-      ? "linear-gradient(180deg, color-mix(in srgb, var(--foreground) 5%, var(--card)), var(--card))"
-      : "linear-gradient(180deg, color-mix(in srgb, rgb(255 255 255) 45%, var(--card)), var(--card))",
+      ? `linear-gradient(180deg, ${fromOklch(Math.min(tileO.l + 0.02, 0.52), tileO.c, tileO.h)}, ${cardBg})`
+      : "linear-gradient(180deg, #ffffff, #ffffff)",
     "--lyrics-scrim": dark ? "rgb(10 12 18 / 0.46)" : "rgb(255 255 255 / 0.56)",
     "--lyrics-shadow": dark ? "0 1px 8px rgb(0 0 0 / 0.62)" : "0 1px 6px rgb(255 255 255 / 0.78)",
     "--shadow-tile": dark
-      ? "inset 0 0 0 1px rgb(255 255 255 / 0.13), inset 0 1px 0.5px rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.26), 0 10px 26px rgb(0 0 0 / 0.30)"
-      : "inset 0 0 0 1px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px rgb(15 23 42 / 0.055), 0 8px 22px rgb(15 23 42 / 0.07)",
+      ? "inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0.5px rgb(255 255 255 / 0.20), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.26), 0 10px 26px rgb(0 0 0 / 0.30)"
+      : "inset 0 0 0 1px rgb(15 23 42 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 22px rgb(15 23 42 / 0.08)",
     "--shadow-tile-hover": dark
-      ? "inset 0 0 0 1px rgb(255 255 255 / 0.19), inset 0 1px 0.5px rgb(255 255 255 / 0.28), 0 4px 12px rgb(0 0 0 / 0.32), 0 16px 36px rgb(0 0 0 / 0.40)"
-      : "inset 0 0 0 1px rgb(15 23 42 / 0.11), inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px rgb(15 23 42 / 0.07), 0 12px 28px rgb(15 23 42 / 0.10)",
+      ? "inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0.5px rgb(255 255 255 / 0.26), 0 4px 12px rgb(0 0 0 / 0.32), 0 16px 36px rgb(0 0 0 / 0.40)"
+      : "inset 0 0 0 1px rgb(15 23 42 / 0.13), inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px rgb(15 23 42 / 0.08), 0 12px 28px rgb(15 23 42 / 0.11)",
     // 浅色用带一点蓝灰的暗色，纯黑的阴影在浅底上发脏（07-color §1）
     "--shadow-dialog": dark
-      ? `0 32px 96px rgb(0 0 0 / 0.62)`
-      : `0 20px 60px rgb(15 23 42 / 0.16), 0 4px 14px rgb(15 23 42 / 0.08)`,
+      ? "0 32px 96px rgb(0 0 0 / 0.64)"
+      : "0 20px 60px rgb(15 23 42 / 0.18), 0 4px 14px rgb(15 23 42 / 0.09)",
   };
 }

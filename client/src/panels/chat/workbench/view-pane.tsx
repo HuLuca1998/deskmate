@@ -13,7 +13,7 @@ import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
  * 会话工作台单个工具视图的内容区（停靠面板、中等宽度盖层、手机全屏页共用）：
- * - 底色比对话正文低一档（bg-window，对话是 bg-background），让「对话是主角、视图是工具」在深浅主题下都一眼可辨；
+ * - 底色落在 L1（bg-surface-tool，介于菜单 L0 与对话 L2 之间），深浅主题下都能同时与菜单和对话拉出层次；
  * - 加载中显示柔和转圈提示，出错或超时提供重试按钮，插件进程崩溃复用 PluginErrorPanel；
  * - 浏览器端遇到 deskmate-plugin:// 页面时给出清晰说明而不是一块空白（adr-024 §4）。
  */
@@ -59,7 +59,7 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
       <div
         data-workbench-view={view.key}
         data-workbench-state="plugin-error"
-        className={cn("h-full bg-window", className)}
+        className={cn("h-full bg-surface-tool", className)}
       >
         <PluginErrorPanel pluginId={view.plugin} error={pluginInfo.error} retryAt={pluginInfo.retryAt} />
       </div>
@@ -72,7 +72,7 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
         data-workbench-view={view.key}
         data-workbench-state="web-unavailable"
         className={cn(
-          "flex h-full animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col items-center justify-center gap-2.5 bg-window px-5 text-center",
+          "flex h-full animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col items-center justify-center gap-2.5 bg-surface-tool px-5 text-center",
           className,
         )}
       >
@@ -95,7 +95,7 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
       data-workbench-view={view.key}
       data-workbench-state={loadState}
       className={cn(
-        "relative h-full animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards] bg-window",
+        "relative h-full animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards] bg-surface-tool",
         className,
       )}
     >
@@ -114,7 +114,7 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
       {loadState === "loading" ? (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-window text-muted-foreground"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-tool text-muted-foreground"
         >
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           <span className="text-caption">{t("chat:workbench.loading", { name })}</span>
@@ -124,9 +124,9 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
       {failed ? (
         <div
           role="alert"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-window px-5 text-center"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface-tool px-5 text-center"
         >
-          <span className="grid size-9 place-items-center rounded-xl bg-destructive/12 text-destructive ring-1 ring-destructive/25">
+          <span className="grid size-9 place-items-center rounded-xl bg-destructive-soft text-destructive ring-1 ring-destructive-border">
             <TriangleAlert className="size-4" aria-hidden />
           </span>
           <p className="m-0 text-xs font-medium text-foreground">

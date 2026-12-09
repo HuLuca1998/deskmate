@@ -75,7 +75,7 @@ function inline(n: Inline, i: number): ReactNode {
           href={n.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          className="text-primary-text underline decoration-primary-border underline-offset-2 hover:decoration-primary-text"
         >
           {n.text}
         </a>
@@ -86,7 +86,7 @@ function inline(n: Inline, i: number): ReactNode {
           mode="link"
           variant="link"
           fallback={
-            <span title={n.href} className="font-medium text-primary">
+            <span title={n.href} className="font-medium text-primary-text">
               {n.text}
             </span>
           }

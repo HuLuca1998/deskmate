@@ -64,7 +64,7 @@ export function WorkbenchBar({ views, open, inline, onToggle, onReset }: BarProp
             className={cn(
               "relative",
               on
-                ? "bg-primary/14 text-primary ring-1 ring-inset ring-primary/35 hover:bg-primary/22 hover:text-primary"
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
             )}
           >
@@ -90,7 +90,7 @@ export function WorkbenchBar({ views, open, inline, onToggle, onReset }: BarProp
                 className={cn(
                   "gap-0.5 px-1.5 tabular-nums",
                   anyRestOpen
-                    ? "bg-primary/14 text-primary ring-1 ring-inset ring-primary/35 hover:bg-primary/22 hover:text-primary"
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               />

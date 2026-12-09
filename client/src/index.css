@@ -24,10 +24,37 @@
   --text-display: 18px;
   /* Deskmate 自己加的几样（lib/theme-vars.ts 推出来，写在 <html> 上） */
   --color-window: var(--window);
+  --color-surface-tool: var(--surface-tool);
+  --color-border-strong: var(--border-strong);
+  --color-placeholder: var(--text-placeholder);
+  --color-disabled: var(--text-disabled);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-border: var(--primary-border);
   --color-notch: var(--notch);
   --color-notch-foreground: var(--notch-foreground);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
   --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-border: var(--destructive-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-diff-add: var(--diff-add);
+  --color-diff-add-bg: var(--diff-add-bg);
+  --color-diff-add-strong: var(--diff-add-strong);
+  --color-diff-del: var(--diff-del);
+  --color-diff-del-bg: var(--diff-del-bg);
+  --color-diff-del-strong: var(--diff-del-strong);
+  --color-diff-mod: var(--diff-mod);
+  --color-diff-mod-bg: var(--diff-mod-bg);
+  --color-diff-rename: var(--diff-rename);
+  --color-diff-hunk-bg: var(--diff-hunk-bg);
   --shadow-tile: var(--shadow-tile);
   --shadow-tile-hover: var(--shadow-tile-hover);
   --shadow-dialog: var(--shadow-dialog);
@@ -406,6 +433,22 @@
 [data-slot="switch"],
 [data-slot="toggle"] {
   transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+}
+
+/* 对话框外框用结构分界线，浮层边界在深浅主题下都利落；输入框占位字与禁用态接四档文字变量 */
+[data-slot="dialog-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"] {
+  --tw-ring-color: var(--border-strong);
+}
+
+[data-slot="input"]::placeholder {
+  color: var(--text-placeholder);
+}
+
+[data-slot="input"]:disabled {
+  color: var(--text-disabled);
+  opacity: 1;
 }
 
 /* 滑杆的圆钮：生成的文件里写死了白色，换成主题的颜色 */

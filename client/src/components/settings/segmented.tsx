@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 export interface SegOption<T extends string> {
   value: T;
@@ -34,7 +35,10 @@ export function Segmented<T extends string>(props: {
           value={option.value}
           title={option.label}
           aria-label={option.label}
-          className={option.icon ? "w-10" : "px-3"}
+          className={cn(
+            "text-muted-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:hover:bg-primary-hover",
+            option.icon ? "w-10" : "px-3",
+          )}
         >
           {option.icon ?? option.label}
         </ToggleGroupItem>

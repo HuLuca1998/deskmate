@@ -197,7 +197,7 @@ export function CompactShell({ controls }: CompactShellProps) {
     >
       <header
         data-compact-topbar=""
-        className="flex shrink-0 items-center gap-2 border-b border-border bg-background px-1.5 pt-[var(--safe-top)]"
+        className="flex shrink-0 items-center gap-2 border-b border-border-strong bg-background px-1.5 pt-[var(--safe-top)]"
       >
         <Button
           variant="ghost"
@@ -247,7 +247,7 @@ export function CompactShell({ controls }: CompactShellProps) {
           <aside
             aria-label={t("shell:panel.menu")}
             className={cn(
-              "absolute inset-y-0 left-0 flex w-[min(300px,84vw)] flex-col border-r border-border bg-sidebar pt-[var(--safe-top)] pr-2 pb-[max(0.75rem,var(--safe-bottom))] pl-[max(0.5rem,var(--safe-left))] text-sidebar-foreground shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
+              "absolute inset-y-0 left-0 flex w-[min(300px,84vw)] flex-col border-r border-border-strong bg-sidebar pt-[var(--safe-top)] pr-2 pb-[max(0.75rem,var(--safe-bottom))] pl-[max(0.5rem,var(--safe-left))] text-sidebar-foreground shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
               drawerVisible
                 ? "translate-x-0 opacity-100 duration-(--dur-3) ease-(--ease-out-soft)"
                 : "-translate-x-full opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in",
