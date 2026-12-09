@@ -181,6 +181,11 @@
   --dv-tabs-and-actions-container-height: 32px;
 }
 
+/* 各块之间要有看得见的分界（用户 2026-12-09「没有明显边界啊」）：块与块之间那 1 像素的缝透出分隔线的颜色 */
+[data-workbench] {
+  background: var(--border);
+}
+
 [data-workbench] .dv-tabs-and-actions-container {
   padding: 0 4px;
   -webkit-app-region: no-drag;
@@ -188,4 +193,37 @@
 
 [data-workbench] .dockview-theme-deskmate .dv-tab {
   margin: 4px 1px !important;
+}
+
+/* 拉伸手柄（用户 2026-12-09「也没有拖动拉伸手柄」「希望鼠标移到到指定位置显示手柄」）：
+   平时不显示，鼠标移到缝上时正中淡入一小段短杠，整条缝同时亮起来（上面的 .dv-sash:hover） */
+[data-workbench] .dv-sash::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 1px;
+  background: var(--muted-foreground);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-out-soft);
+}
+
+[data-workbench] .dv-sash:hover::after {
+  opacity: 0.9;
+}
+
+[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::after {
+  width: 2px;
+  height: 28px;
+}
+
+[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
+  width: 28px;
+  height: 2px;
+}
+
+/* 视图是抓着标题拖走的：鼠标放上去给个「能抓」的样子 */
+[data-workbench] .dv-tab {
+  cursor: grab;
 }

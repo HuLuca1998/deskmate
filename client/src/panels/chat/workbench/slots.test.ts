@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dockOf, planOpen, sideSize, slotOf } from "./slots.ts";
+import { dockOf, overflowDocks, planOpen, sideSize, slotOf } from "./slots.ts";
 
 const chat = { left: 241, top: 40, width: 600, height: 500 };
 
@@ -55,4 +55,15 @@ test("重开：那一边有视图就叠进去，没有就另起一组；记过�
     kind: "within",
     reference: "a/b",
   });
+});
+
+test("变小了收哪几边：先右后左，够了就停；下面只看高度", () => {
+  const all = new Set(["left", "right", "bottom"] as const);
+  assert.deepEqual(overflowDocks({ width: 780, height: 600 }, all), []);
+  assert.deepEqual(overflowDocks({ width: 779, height: 600 }, all), ["right"]);
+  assert.deepEqual(overflowDocks({ width: 579, height: 600 }, all), ["right", "left"]);
+  assert.deepEqual(overflowDocks({ width: 579, height: 600 }, new Set(["left"] as const)), ["left"]);
+  assert.deepEqual(overflowDocks({ width: 300, height: 600 }, new Set(["bottom"] as const)), []);
+  assert.deepEqual(overflowDocks({ width: 900, height: 359 }, all), ["bottom"]);
+  assert.deepEqual(overflowDocks({ width: 900, height: 360 }, all), []);
 });

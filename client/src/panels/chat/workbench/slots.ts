@@ -73,3 +73,19 @@ export function planOpen(
   const size = sideSize(dock, chat, slot?.size);
   return size === undefined ? { kind: "noRoom" } : { kind: "side", dock, size };
 }
+
+/**
+ * 工作台变小了（窗口拉窄、换到小屏上恢复出大屏时存的版面）：哪几边放不下了、该收起来。
+ * 先收右边，再收左边；下面单算高度。收起来照常记位置，地方够了主人再点开。
+ */
+export function overflowDocks(size: Pick<Box, "width" | "height">, docks: ReadonlySet<Dock>): Dock[] {
+  const out: Dock[] = [];
+  let width = CHAT_MIN.width + (docks.has("left") ? VIEW_MIN.width : 0) + (docks.has("right") ? VIEW_MIN.width : 0);
+  for (const dock of ["right", "left"] as const) {
+    if (width <= size.width || !docks.has(dock)) continue;
+    out.push(dock);
+    width -= VIEW_MIN.width;
+  }
+  if (docks.has("bottom") && CHAT_MIN.height + VIEW_MIN.height > size.height) out.push("bottom");
+  return out;
+}

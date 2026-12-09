@@ -22,7 +22,7 @@ import { qk } from "../../../lib/query-keys.ts";
 import { PluginFrame } from "../../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import { dropWaiting, registerWorkbench } from "./bus.ts";
-import { CHAT_MIN, dockOf, planOpen, slotOf, VIEW_MIN } from "./slots.ts";
+import { CHAT_MIN, dockOf, overflowDocks, planOpen, slotOf, VIEW_MIN } from "./slots.ts";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
@@ -168,8 +168,20 @@ export function Workbench(props: WorkbenchProps) {
     const panel = api?.getPanel(key);
     const chat = api?.getPanel(WORKBENCH_CHAT);
     if (!panel) return;
-    if (chat) slots.current[key] = slotOf(boxOf(panel.api), boxOf(chat.api));
+    if (!chat) return panel.api.close();
+    const chatBox = boxOf(chat.api);
+    slots.current[key] = slotOf(boxOf(panel.api), chatBox);
+    // 关掉后空出来的地方全还给对话：dockview 默认按比例分给邻居，别的视图会跟着变大，
+    // 对话拿不回全部，再开时就让不出地方了。所以先记下别的视图那几组多大，关完照原样设回去
+    const others = new Map(
+      api?.panels
+        .filter((p) => p.id !== WORKBENCH_CHAT && p.group !== panel.group)
+        .map((p) => [p.group, { dock: dockOf(boxOf(p.api), chatBox), box: boxOf(p.api) }] as const),
+    );
     panel.api.close();
+    for (const [group, { dock, box }] of others) {
+      group.api.setSize(dock === "bottom" ? { height: box.height } : { width: box.width });
+    }
   }, []);
 
   const show = useCallback((key: string): boolean => {
@@ -255,6 +267,28 @@ export function Workbench(props: WorkbenchProps) {
     [flush, report],
   );
 
+  // 工作台变小了（窗口拉窄、小屏上恢复出大屏时存的版面）：放不下的那几边收起来，位置照常记着
+  const host = useRef<HTMLDivElement>(null);
+  const fit = useCallback(() => {
+    const api = apiRef.current;
+    const chat = api?.getPanel(WORKBENCH_CHAT);
+    const box = host.current?.getBoundingClientRect();
+    if (!api || !chat || !box || box.width === 0) return;
+    const chatBox = boxOf(chat.api);
+    const docked = api.panels
+      .filter((p) => p.id !== WORKBENCH_CHAT)
+      .map((p) => ({ id: p.id, dock: dockOf(boxOf(p.api), chatBox) }));
+    const over = overflowDocks(box, new Set(docked.map((v) => v.dock)));
+    for (const view of docked) if (over.includes(view.dock)) close(view.id);
+  }, [close]);
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
+
   // 插件列表变了：已经没有的视图收掉
   useEffect(() => {
     const api = apiRef.current;
@@ -290,7 +324,7 @@ export function Workbench(props: WorkbenchProps) {
   );
   return (
     <Scope.Provider value={scope}>
-      <div data-workbench="" className="min-h-0 flex-1">
+      <div ref={host} data-workbench="" className="min-h-0 flex-1">
         <DockviewReact
           components={COMPONENTS}
           defaultTabComponent={ViewTab}
