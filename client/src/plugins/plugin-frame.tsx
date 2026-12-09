@@ -68,6 +68,8 @@ interface FrameProps {
    * 只有菜单面板给；组件、桌面卡片、设置页不收。
    */
   openKey?: string;
+  /** 加载状态变化通知（供会话工作台画加载中/失败态） */
+  onLoadChange?(state: "loading" | "ready" | "error"): void;
 }
 
 /** 插件的页面。插件更新了地址不变，iframe 不会自己重新加载：按装的提交号换一个新的，跑的就是新代码 */
@@ -80,16 +82,22 @@ export function PluginFrame(props: FrameProps) {
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
-function Frame({ plugin, src, title, className, enter = "fade", cells, mode, openKey }: FrameProps) {
+function Frame({ plugin, src, title, className, enter = "fade", cells, mode, openKey, onLoadChange }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const readySource = useRef<string | undefined>(undefined);
   // 加载好之前是空底：先藏着，load 以后再出现，不硬切（Fable 5.2 第二轮审查第 11 条）
   const [shown, setShown] = useState(false);
+  const onLoadChangeRef = useRef(onLoadChange);
+  onLoadChangeRef.current = onLoadChange;
   const { i18n } = useTranslation();
 
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
+    if (readySource.current !== src) {
+      setShown(false);
+      onLoadChangeRef.current?.("loading");
+    }
     // 只发给这个插件的来源：页面要是被跳到了别处，主题也不往那里发
     const origin = `deskmate-plugin://${plugin}`;
     let pending = 0;
@@ -204,7 +212,11 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       sandbox="allow-scripts allow-same-origin"
       // 和插件页面的深浅不一致时 Chromium 会给 iframe 铺一层不透明的底：一律按 normal，底由插件自己用变量画
       style={{ colorScheme: "normal" }}
-      onLoad={() => setShown(true)}
+      onLoad={() => {
+        setShown(true);
+        onLoadChangeRef.current?.("ready");
+      }}
+      onError={() => onLoadChangeRef.current?.("error")}
       data-shown={shown}
       className={cn(
         "block size-full border-0 bg-transparent",
