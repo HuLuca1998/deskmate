@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { isDesktop } from "../../lib/platform.ts";
 import { ABOUT_SECTION } from "./about-section.tsx";
 import { AGY_SECTION } from "./agent/agy-section.tsx";
 import { CODEX_SECTION } from "./codex/codex-section.tsx";
@@ -15,16 +16,17 @@ import { SettingsDialog } from "./settings-dialog.tsx";
 /**
  * 设置对话框和它的全部分类，合成一块按需加载的代码（app.tsx 第一次打开设置时才 import）。
  * 分类表、按插件列表现拼的「插件」分类、它要的 MCP 和授权数据都在这里：不开设置就不取、不订。
+ * 浏览器里隐藏只在桌面客户端有意义的分类（灵动岛、macOS 系统权限，adr-024 §3）。
  */
 const SECTIONS = [
   GENERAL_SECTION,
   LOOK_SECTION,
-  ISLAND_SECTION,
+  ...(isDesktop ? [ISLAND_SECTION] : []),
   ENVIRONMENT_SECTION,
   CODEX_SECTION,
   AGY_SECTION,
   MCP_SECTION,
-  PERMISSIONS_SECTION,
+  ...(isDesktop ? [PERMISSIONS_SECTION] : []),
 ];
 
 type DialogProps = Parameters<typeof SettingsDialog>[0];

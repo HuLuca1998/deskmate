@@ -9,6 +9,7 @@ import { useMcp } from "../../hooks/use-mcp.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useWorkspaceGrants } from "../../hooks/use-workspace-grants.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import type { WorkspaceGrant } from "../../lib/workspace-grants.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
@@ -135,16 +136,19 @@ function pluginSubSection(
       control: () => <PluginFieldControl plugin={m.id} field={field} />,
     });
   }
-  for (const d of m.desktop) {
-    items.push({
-      id: `plugin.${m.id}.desktop.${d.id}`,
-      name: pluginTextKey.desktop(m.id, d.id),
-      note: "plugins:desktop.note",
-      noteParams: { name: m.name },
-      searchExtra: nameKey,
-      group: "plugins:groups.desktop",
-      control: () => <DesktopCardToggle plugin={plugin} card={d.id} />,
-    });
+  // 桌面卡片只在客户端有意义（adr-024 §3）
+  if (isDesktop) {
+    for (const d of m.desktop) {
+      items.push({
+        id: `plugin.${m.id}.desktop.${d.id}`,
+        name: pluginTextKey.desktop(m.id, d.id),
+        note: "plugins:desktop.note",
+        noteParams: { name: m.name },
+        searchExtra: nameKey,
+        group: "plugins:groups.desktop",
+        control: () => <DesktopCardToggle plugin={plugin} card={d.id} />,
+      });
+    }
   }
   if (m.settings.page) {
     items.push({
@@ -175,8 +179,8 @@ function pluginSubSection(
       ),
     });
   }
-  // 凡声明了 pet 权限的插件，在插件子菜单内自动挂载「灵动岛宠物联动」总开关与分项开关（product.md 第 79 条）
-  if (m.permissions.pet) {
+  // 凡声明了 pet 权限的插件，在插件子菜单内自动挂载「灵动岛宠物联动」总开关与分项开关（product.md 第 79 条）；浏览器里不显示
+  if (isDesktop && m.permissions.pet) {
     items.push({
       id: `plugin.${m.id}.pet`,
       name: "plugins:pet.title",
@@ -200,12 +204,12 @@ function pluginSubSection(
   }
   if (
     m.settings.fields.length === 0 &&
-    m.desktop.length === 0 &&
+    (!isDesktop || m.desktop.length === 0) &&
     !m.settings.page &&
     !hasWorkspace &&
     mcpServers.length === 0 &&
     !m.permissions.media &&
-    !m.permissions.pet
+    (!isDesktop || !m.permissions.pet)
   ) {
     items.push({
       id: `plugin.${m.id}.none`,

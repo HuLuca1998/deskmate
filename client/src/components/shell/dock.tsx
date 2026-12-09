@@ -5,6 +5,7 @@ import type { OpenRequest } from "../../../../server/src/contract/open.ts";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
 import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
@@ -39,13 +40,13 @@ function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
   return (
     <PinGate id="home">
-      <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={shell.homeEdit} />
+      <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={isDesktop ? shell.homeEdit : undefined} />
     </PinGate>
   );
 }
 
 function SessionsContent({ containerApi }: IDockviewPanelProps) {
-  return <SessionsPanel api={containerApi} />;
+  return <SessionsPanel onOpenPanel={(id) => openPanel(containerApi, id)} />;
 }
 
 /** 每个面板各包一层错误边界：一个面板出错只坏它自己，侧栏和别的面板照常（2026-12-04 黑屏） */

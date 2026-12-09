@@ -3,12 +3,20 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { WorkbenchState } from "../../../../../server/src/contract/workbench.ts";
 import { getWorkbench } from "../../../api/dock.ts";
 import { usePlugins } from "../../../hooks/use-plugins.ts";
+import { shell } from "../../../lib/platform.ts";
 import { qk } from "../../../lib/query-keys.ts";
+import { matchWorkbenchShortcut } from "./shortcuts.ts";
 import { type SessionView, sessionViews } from "./views.ts";
 import type { WorkbenchControls } from "./workbench.tsx";
 import { INLINE_MAX, INLINE_MIN_WIDTH } from "./workbench-bar.tsx";
 
 const NONE: ReadonlySet<string> = new Set();
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
 
 /**
  * 对话面板用工作台要的东西（docs/adr-023-会话工作台.md）：能开哪些视图、存着的版面、开关的动作、
@@ -26,8 +34,17 @@ export interface WorkbenchModel {
   inline: number;
   toggle(key: string): void;
   reset(): void;
-  /** ⌘1…⌘9：按顺序开关 */
-  onKeyDown(event: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; key: string; preventDefault(): void }): void;
+  /** 快捷键开关（客户端 ⌘1…⌘9，浏览器 ⌥1…⌥9） */
+  onKeyDown(event: {
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+    key: string;
+    code: string;
+    target: EventTarget | null;
+    preventDefault(): void;
+  }): void;
 }
 
 export function useWorkbench(session: string, root: RefObject<HTMLElement | null>): WorkbenchModel {
@@ -62,8 +79,20 @@ export function useWorkbench(session: string, root: RefObject<HTMLElement | null
 
   const onKeyDown = useCallback<WorkbenchModel["onKeyDown"]>(
     (event) => {
-      if (!event.metaKey || event.ctrlKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
-      const view = views[Number(event.key) - 1];
+      const idx = matchWorkbenchShortcut(
+        {
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          shiftKey: event.shiftKey,
+          key: event.key,
+          code: event.code,
+          editable: isEditableTarget(event.target),
+        },
+        shell,
+      );
+      if (idx === undefined) return;
+      const view = views[idx];
       if (!view) return;
       event.preventDefault();
       controls.current?.toggle(view.key);

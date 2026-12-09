@@ -11,6 +11,7 @@ import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
 import { RootFallback } from "./components/errors/fallbacks.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
+import { shell } from "./lib/platform.ts";
 import "./index.css";
 
 /** 缓存：不自己重试、不在窗口回到前台时重取——变化靠推送（docs/rules/15-api.md §6） */
@@ -34,6 +35,7 @@ const drag = view === "drag";
 const desktop = view === "desktop" ? { plugin: query.get("plugin") ?? "", card: query.get("card") ?? "" } : undefined;
 const desktopOk = desktop && PLUGIN_ID.test(desktop.plugin) && /^[a-z][a-z0-9-]{0,31}$/.test(desktop.card);
 const pinned = readPanelId(query.get("pin") ?? undefined);
+document.documentElement.dataset.shell = shell;
 if (island || stage || drag || desktop) document.documentElement.dataset.view = view ?? "";
 /** 盖在桌面上的透明窗口（岛、舞台、拖影、桌面卡片）出错时什么都不画，别在桌面上糊一块错误页 */
 const overlay = island || stage || drag || Boolean(desktop);

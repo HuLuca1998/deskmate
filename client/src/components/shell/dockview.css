@@ -54,9 +54,9 @@
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
-/* 贴着窗口上沿的那一排标签栏兼做标题栏：空白处可以拖着挪窗口。
-   标签和按钮要能点、能拖着重排，排除在外。开着设置时整排都不拖，否则盖在上面的按钮点不到。 */
-.dv-groupview[data-top] .dv-tabs-and-actions-container {
+/* 贴着窗口上沿的那一排标签栏兼做标题栏：仅在 macOS 客户端（data-shell="desktop"）空白处能拖窗口；
+   浏览器里不设拖动区（adr-024 §3）。开着设置时整排都不拖，否则盖在上面的按钮点不到。 */
+html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-container {
   -webkit-app-region: drag;
 }
 
@@ -167,8 +167,8 @@
   height: 100%;
 }
 
-/* 顶部栏：空白处能拖着挪窗口；最左边的固定按钮不拖（top-bar.tsx） */
-.dm-topbar {
+/* 顶部栏：仅客户端空白处能拖着挪窗口；最左边的固定按钮不拖（top-bar.tsx） */
+html[data-shell="desktop"] .dm-topbar {
   -webkit-app-region: drag;
 }
 
@@ -176,54 +176,165 @@
   -webkit-app-region: no-drag;
 }
 
-/* 对话面板里的工作台（panels/chat/workbench，adr-023）：里层的 dockview，标签栏矮一档，不兼做标题栏 */
-[data-workbench] .dockview-theme-deskmate {
-  --dv-tabs-and-actions-container-height: 32px;
+/*
+ * 对话面板里的工作台（panels/chat/workbench，adr-023）：
+ * - 对话是主角（var(--background)），工具视图降一档底色（var(--window)），深浅两套主题层次都明确；
+ * - 块与块之间 1px 分隔缝透出加浓后的分隔色，边界清晰不发糊；
+ * - 组里单视图画成「标题」+ 最右端关闭叉，多视图画成「页签」+ 页签自带叉；
+ * - 分隔缝命中区扩到 10px（不改版面宽度），悬停淡入短杠手柄，拖动中保持强调色，碰底切 warn 色。
+ */
+[data-workbench] {
+  background: color-mix(in srgb, var(--foreground) 16%, var(--background));
 }
 
-/* 各块之间要有看得见的分界（用户 2026-12-09「没有明显边界啊」）：块与块之间那 1 像素的缝透出分隔线的颜色 */
-[data-workbench] {
-  background: var(--border);
+[data-workbench] .dockview-theme-deskmate {
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-group-view-background-color: var(--window);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  --dv-drag-over-border-color: var(--primary);
+  --dv-drag-over-border: 2px solid var(--primary);
+}
+
+[data-workbench] .dv-content-container,
+[data-workbench] .dv-tabs-and-actions-container {
+  background: var(--window) !important;
+}
+
+[data-workbench] .dv-groupview[data-wb-chat] .dv-content-container {
+  background: var(--background) !important;
 }
 
 [data-workbench] .dv-tabs-and-actions-container {
   padding: 0 4px;
+  box-shadow: inset 0 -1px 0 var(--border);
   -webkit-app-region: no-drag;
 }
 
 [data-workbench] .dockview-theme-deskmate .dv-tab {
-  margin: 4px 1px !important;
+  margin: 4px 2px !important;
+  cursor: grab;
+  color: var(--muted-foreground);
 }
 
-/* 拉伸手柄（用户 2026-12-09「也没有拖动拉伸手柄」「希望鼠标移到到指定位置显示手柄」）：
-   平时不显示，鼠标移到缝上时正中淡入一小段短杠，整条缝同时亮起来（上面的 .dv-sash:hover） */
+[data-workbench] .dockview-theme-deskmate .dv-tab:active {
+  cursor: grabbing;
+}
+
+/* 多视图页签：亮着的是浮起一块（--background）配细描边，和低一档的工具标题栏（--window）拉出层次 */
+[data-workbench] .dockview-theme-deskmate .dv-tab.dv-active-tab {
+  background: var(--background) !important;
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* 单视图标题：不画页签框、收起页签里的叉（改由最右端 WorkbenchGroupActions 露一处叉），字重加一档 */
+[data-workbench] .dockview-theme-deskmate .dv-tab:only-child,
+[data-workbench] .dockview-theme-deskmate .dv-tab:only-child.dv-active-tab {
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--foreground);
+}
+
+[data-workbench] .dv-tab:only-child .dm-wb-tab {
+  padding-left: 6px;
+  padding-right: 8px;
+  font-weight: 600;
+}
+
+[data-workbench] .dv-tab:only-child .dm-wb-tab-close {
+  display: none;
+}
+
+[data-workbench] .dv-tabs-and-actions-container:hover .dm-wb-group-close {
+  opacity: 0.85;
+}
+
+/* 拉伸分隔缝：命中区扩到 10px（左右各溢出 3px，居中压在 1px 缝上），不改变布局宽度 */
+[data-workbench] .dv-sash {
+  background-color: transparent !important;
+}
+
+[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash {
+  width: 10px !important;
+  margin-left: -3px;
+}
+
+[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash.dv-enabled {
+  cursor: col-resize !important;
+}
+
+[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash {
+  height: 10px !important;
+  margin-top: -3px;
+}
+
+[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash.dv-enabled {
+  cursor: row-resize !important;
+}
+
+/* 整条缝的强调高亮线（::before）与居中的拉伸手柄短杠（::after），纯 opacity / transform */
+[data-workbench] .dv-sash::before,
 [data-workbench] .dv-sash::after {
   position: absolute;
   inset: 0;
   margin: auto;
-  border-radius: 1px;
-  background: var(--muted-foreground);
   content: "";
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-2) var(--ease-out-soft);
+  transition:
+    opacity var(--dur-2) var(--ease-out-soft),
+    transform var(--dur-2) var(--ease-out-soft),
+    background-color var(--dur-1) ease-out;
 }
 
-[data-workbench] .dv-sash:hover::after {
-  opacity: 0.9;
+[data-workbench] .dv-sash::before {
+  background: color-mix(in srgb, var(--primary) 65%, transparent);
+}
+
+[data-workbench] .dv-sash::after {
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  transform: scale(0.85);
+}
+
+[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::before {
+  width: 2px;
+  height: 100%;
 }
 
 [data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::after {
-  width: 2px;
-  height: 28px;
+  width: 4px;
+  height: 32px;
 }
 
-[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
-  width: 28px;
+[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::before {
+  width: 100%;
   height: 2px;
 }
 
-/* 视图是抓着标题拖走的：鼠标放上去给个「能抓」的样子 */
-[data-workbench] .dv-tab {
-  cursor: grab;
+[data-workbench] .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
+  width: 32px;
+  height: 4px;
+}
+
+[data-workbench] .dv-sash:hover::before,
+[data-workbench] .dv-sash[data-resizing="true"]::before {
+  opacity: 1;
+}
+
+[data-workbench] .dv-sash:hover::after,
+[data-workbench] .dv-sash[data-resizing="true"]::after {
+  opacity: 0.95;
+  transform: scale(1);
+}
+
+[data-workbench] .dv-sash[data-resizing="true"]::before,
+[data-workbench] .dv-sash[data-resizing="true"]::after {
+  background: var(--primary);
+}
+
+[data-workbench] .dv-sash[data-clamped]::before,
+[data-workbench] .dv-sash[data-clamped]::after {
+  background: var(--warn);
 }

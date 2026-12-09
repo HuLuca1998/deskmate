@@ -1,4 +1,3 @@
-import type { DockviewApi } from "dockview-react";
 import {
   Copy,
   Folder,
@@ -26,10 +25,10 @@ import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../serve
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
-import { openPanel } from "./menu-panel.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
@@ -50,13 +49,15 @@ type Dialog =
   | { kind: "delete"; session: SessionMeta };
 
 interface Props {
-  containerApi: DockviewApi;
+  onOpenPanel(id: string): void;
   compact: boolean;
+  /** 手机抽屉模式：放大点按区至 >= 44px，悬停按钮改为常驻可见 */
+  touch?: boolean;
   openPanels: ReadonlySet<string>;
   activePanel: string | undefined;
 }
 
-export function ProjectMenuGroup({ containerApi, compact, openPanels, activePanel }: Props) {
+export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, activePanel }: Props) {
   const { t } = useT();
   const projects = useProjects();
   const sessions = useSessions();
@@ -81,13 +82,13 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   };
   const hide = () => setDialog((prev) => prev && { ...prev, open: false });
   const open = (sessionId: string) => {
-    openPanel(containerApi, chatPanelId(sessionId));
+    onOpenPanel(chatPanelId(sessionId));
     setPopoverOpen(false);
   };
   /** 打开「对话」页：给了项目就只看它（侧栏项目的「查看这个项目的全部对话」），不给是全部 */
   const viewAll = (projectId?: string) => {
     requestSessionsScope(projectId);
-    openPanel(containerApi, SESSIONS_PANEL);
+    onOpenPanel(SESSIONS_PANEL);
     setPopoverOpen(false);
   };
   const archive = (session: SessionMeta) =>
@@ -111,18 +112,23 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
   const add = t("shell:projects.add");
   const title = t("shell:projects.title");
   const allLabel = t("shell:projects.viewAll");
-  const addButton = (primary: boolean) => (
-    <button
-      type="button"
-      title={add}
-      aria-label={add}
-      disabled={actions.addProject.pending}
-      onClick={() => void actions.addProject.run()}
-      className={cn(ICON_BTN, primary && "size-7 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90")}
-    >
-      <FolderPlus className="size-3.5" />
-    </button>
-  );
+  const addButton = (primary: boolean) =>
+    isDesktop ? (
+      <button
+        type="button"
+        title={add}
+        aria-label={add}
+        disabled={actions.addProject.pending}
+        onClick={() => void actions.addProject.run()}
+        className={cn(
+          ICON_BTN,
+          touch && "size-11",
+          primary && "size-7 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90",
+        )}
+      >
+        <FolderPlus className="size-3.5" />
+      </button>
+    ) : null;
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
@@ -134,7 +140,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
             aria-label={allLabel}
             data-sessions-view-all
             onClick={() => viewAll()}
-            className={ICON_BTN}
+            className={cn(ICON_BTN, touch && "size-11")}
           >
             <MessagesSquare className="size-3.5" />
           </button>
@@ -154,6 +160,7 @@ export function ProjectMenuGroup({ containerApi, compact, openPanels, activePane
             sessions={grouped.get(project.id) ?? []}
             agents={agents}
             collapsed={collapsed.has(project.id)}
+            touch={touch}
             now={now}
             creating={actions.create.pending}
             openPanels={openPanels}
@@ -250,6 +257,7 @@ interface RowProps {
   sessions: readonly SessionMeta[];
   agents: readonly AgentInfo[];
   collapsed: boolean;
+  touch?: boolean;
   now: number;
   creating: boolean;
   openPanels: ReadonlySet<string>;
@@ -278,7 +286,12 @@ function ProjectRow(p: RowProps) {
   const only = p.agents.length === 1 && p.agents[0]?.installed ? p.agents[0] : undefined;
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="group/project relative flex h-[30px] items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55">
+      <div
+        className={cn(
+          "group/project relative flex items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55",
+          p.touch ? "min-h-11" : "h-[30px]",
+        )}
+      >
         <button
           type="button"
           title={p.project.path}
@@ -287,16 +300,20 @@ function ProjectRow(p: RowProps) {
             name: p.project.name,
           })}
           onClick={p.onToggle}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+          className={cn(
+            "flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+            p.touch ? "min-h-11 pr-24" : "pr-2",
+          )}
         >
           <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
           <span
             className={cn(
               "min-w-0 flex-1 truncate",
-              menus > 0
-                ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
-                : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]",
+              !p.touch &&
+                (menus > 0
+                  ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
+                  : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"),
             )}
           >
             {p.project.name}
@@ -305,12 +322,18 @@ function ProjectRow(p: RowProps) {
         <div
           className={cn(
             "absolute right-1 flex items-center gap-0.5 transition-opacity duration-(--dur-1)",
-            menus > 0
+            p.touch || menus > 0
               ? "opacity-100"
               : "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
           )}
         >
-          <Menu label={more} icon={<MoreVertical className="size-3.5" />} onOpenChange={track} width="w-52">
+          <Menu
+            label={more}
+            icon={<MoreVertical className="size-3.5" />}
+            onOpenChange={track}
+            width="w-52"
+            className={p.touch ? "size-11" : undefined}
+          >
             <DropdownMenuItem
               onClick={() =>
                 void navigator.clipboard
@@ -321,10 +344,12 @@ function ProjectRow(p: RowProps) {
               <Copy />
               {t("shell:projects.copyName")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={p.onReveal}>
-              <FolderOpen />
-              {t("shell:projects.revealInFinder")}
-            </DropdownMenuItem>
+            {isDesktop ? (
+              <DropdownMenuItem onClick={p.onReveal}>
+                <FolderOpen />
+                {t("shell:projects.revealInFinder")}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onClick={p.onViewAll}>
               <MessagesSquare />
               {t("shell:projects.viewProject")}
@@ -342,12 +367,18 @@ function ProjectRow(p: RowProps) {
               aria-label={newChat}
               disabled={p.creating}
               onClick={() => p.onCreate(only.id)}
-              className={ICON_BTN}
+              className={cn(ICON_BTN, p.touch && "size-11")}
             >
               <Plus className="size-3.5" />
             </button>
           ) : (
-            <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={track} disabled={p.creating}>
+            <Menu
+              label={newChat}
+              icon={<Plus className="size-3.5" />}
+              onOpenChange={track}
+              disabled={p.creating}
+              className={p.touch ? "size-11" : undefined}
+            >
               {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>
@@ -399,6 +430,7 @@ function ProjectRow(p: RowProps) {
                   now={p.now}
                   open={p.openPanels.has(pid)}
                   active={p.activePanel === pid}
+                  touch={p.touch}
                   onOpen={() => p.onOpen(session.id)}
                   onRename={() => p.onRename(session)}
                   onArchive={() => p.onArchive(session)}

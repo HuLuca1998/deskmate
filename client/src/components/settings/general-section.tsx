@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
@@ -46,16 +47,18 @@ function HomeDirControl() {
       >
         <Copy />
       </Button>
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        title={openLabel}
-        aria-label={openLabel}
-        disabled={storage.open.pending}
-        onClick={() => void storage.open.run({ target: "home" })}
-      >
-        <FolderOpen />
-      </Button>
+      {isDesktop ? (
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          title={openLabel}
+          aria-label={openLabel}
+          disabled={storage.open.pending}
+          onClick={() => void storage.open.run({ target: "home" })}
+        >
+          <FolderOpen />
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -104,16 +107,18 @@ function CacheControl() {
           >
             <RefreshCw className={storage.refreshing ? "animate-spin" : undefined} />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={openCacheLabel}
-            aria-label={openCacheLabel}
-            disabled={storage.open.pending}
-            onClick={() => void storage.open.run({ target: "cache" })}
-          >
-            <FolderOpen />
-          </Button>
+          {isDesktop ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={openCacheLabel}
+              aria-label={openCacheLabel}
+              disabled={storage.open.pending}
+              onClick={() => void storage.open.run({ target: "cache" })}
+            >
+              <FolderOpen />
+            </Button>
+          ) : null}
           <Button
             variant="secondary"
             size="icon-sm"
@@ -160,16 +165,18 @@ function CacheControl() {
                 <span className="truncate font-medium">{label}</span>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span className="font-mono text-muted-foreground tabular-nums">{formatBytes(entry.bytes)}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title={openLabel}
-                    aria-label={openLabel}
-                    disabled={storage.open.pending}
-                    onClick={() => void storage.open.run({ target: "pluginCache", pluginId: entry.id })}
-                  >
-                    <FolderOpen />
-                  </Button>
+                  {isDesktop ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title={openLabel}
+                      aria-label={openLabel}
+                      disabled={storage.open.pending}
+                      onClick={() => void storage.open.run({ target: "pluginCache", pluginId: entry.id })}
+                    >
+                      <FolderOpen />
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -212,6 +219,7 @@ const ITEMS: SettingItem[] = [
     group: "settings:general.group.app",
     name: "settings:general.launchAtLogin.name",
     note: "settings:general.launchAtLogin.note",
+    visible: () => isDesktop,
     control: (env) => <GeneralSwitch env={env} field="launchAtLogin" labelKey="settings:general.launchAtLogin.name" />,
   },
   {
@@ -219,6 +227,7 @@ const ITEMS: SettingItem[] = [
     group: "settings:general.group.app",
     name: "settings:general.startHidden.name",
     note: "settings:general.startHidden.note",
+    visible: () => isDesktop,
     control: (env) => <GeneralSwitch env={env} field="startHidden" labelKey="settings:general.startHidden.name" />,
   },
   {
@@ -226,6 +235,7 @@ const ITEMS: SettingItem[] = [
     group: "settings:general.group.app",
     name: "settings:general.keepAwake.name",
     note: "settings:general.keepAwake.note",
+    visible: () => isDesktop,
     control: (env) => <GeneralSwitch env={env} field="keepAwake" labelKey="settings:general.keepAwake.name" />,
   },
   {
@@ -233,6 +243,7 @@ const ITEMS: SettingItem[] = [
     group: "settings:general.group.app",
     name: "settings:general.hideMenubarIcon.name",
     note: "settings:general.hideMenubarIcon.note",
+    visible: () => isDesktop,
     control: (env) => (
       <GeneralSwitch env={env} field="hideMenubarIcon" labelKey="settings:general.hideMenubarIcon.name" />
     ),

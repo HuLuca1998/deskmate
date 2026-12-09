@@ -2,11 +2,10 @@
 /**
  * 无头自查（docs/rules/09-testing.md §8，adr-024 §4）：不起 Electron、桌面上什么都不出现。
  * 每种尺寸起一个只放内存的服务（server/src/headless/index.ts），无头 Chromium 打开界面，
- * 走一遍会话工作台的操作，每一步核对版面、存截图。结果一行一条：WEB <尺寸> <哪一步>=通过 / 没过（实际值）。
+ * 走一遍会话工作台与三种尺寸适配（分界色差、10px 拉伸区、双击复位、盖层开收、手机抽屉与全屏切换、
+ * 44×44 点击区、浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
  *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|phone]
- *
- * 浏览器用本机全局装的 Playwright（不是仓库的依赖）：没有就 npm i -g playwright && npx playwright install chromium。
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -69,6 +68,304 @@ const readGroups = (page) =>
     }),
   );
 
+/** 读取对话与工具视图的底色与分隔缝颜色，检查视觉分界 */
+const readSeparation = (page) =>
+  page.evaluate(() => {
+    const wb = document.querySelector("[data-workbench]");
+    const chatEl = document.querySelector("[data-workbench-chat]");
+    const viewEl = document.querySelector("[data-workbench-view]");
+    if (!wb || !chatEl || !viewEl) return null;
+    const wbBg = getComputedStyle(wb).backgroundColor;
+    const chatBg = getComputedStyle(chatEl).backgroundColor;
+    const viewBg = getComputedStyle(viewEl).backgroundColor;
+    return { wbBg, chatBg, viewBg, distinct: chatBg !== viewBg && wbBg !== chatBg };
+  });
+
+/** 在浏览器里用 rAF 量一段动画的帧耗时（不与截图同时进行） */
+const measureFrames = (page, ms = 320) =>
+  page.evaluate(
+    (duration) =>
+      new Promise((resolve) => {
+        const gaps = [];
+        let last = performance.now();
+        const start = last;
+        const step = (now) => {
+          gaps.push(now - last);
+          last = now;
+          if (now - start < duration) requestAnimationFrame(step);
+          else {
+            const sorted = [...gaps].sort((a, b) => a - b);
+            const median = sorted[Math.floor(sorted.length / 2)] ?? 16.7;
+            const max = sorted.at(-1) ?? 0;
+            const slow = gaps.filter((g) => g > Math.max(median * 1.5, 25)).length;
+            resolve({
+              frames: gaps.length,
+              medianMs: Number(median.toFixed(1)),
+              maxMs: Number(max.toFixed(1)),
+              slowFrames: slow,
+            });
+          }
+        };
+        requestAnimationFrame(step);
+      }),
+    ms,
+  );
+
+async function checkPhone(page, step, shot, settle) {
+  const tap = (loc) => loc.tap();
+  const hasCompact = (await page.locator("[data-compact-shell]").count()) === 1;
+  const hasDesktopDock = (await page.locator("[data-dock]").count()) > 0;
+  step("手机档切到单面板壳（关掉 dockview 分栏）", hasCompact && !hasDesktopDock, `compact=${hasCompact} dock=${hasDesktopDock}`);
+
+  const menuBtn = page.locator("[data-compact-menu-trigger]");
+  const menuBox = await menuBtn.boundingBox();
+  step("菜单按钮尺寸 >= 44×44", Boolean(menuBox) && menuBox.width >= 44 && menuBox.height >= 44, menuBox ? `${Math.round(menuBox.width)}×${Math.round(menuBox.height)}` : "无");
+
+  await tap(menuBtn);
+  await settle();
+  const drawerOpen = (await page.locator('[data-compact-drawer][data-open="true"]').count()) === 1;
+  step("菜单做成左滑抽屉", drawerOpen);
+  await shot("0-drawer");
+
+  await tap(page.locator("[data-compact-drawer] >> text=新对话").first());
+  await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
+  await settle();
+  const drawerClosed = (await page.locator("[data-compact-drawer]").count()) === 0;
+  step("选中对话后抽屉自动收起", drawerClosed);
+  await shot("1-chat");
+
+  const switcher = page.locator("[data-workbench-switcher]");
+  const innerDock = await page.locator("[data-workbench] .dv-dockview").count();
+  step("手机工作台显示顶部切换栏（无里层 dockview）", (await switcher.count()) === 1 && innerDock === 0);
+
+  const minTouch = await page.evaluate(() => {
+    const els = [
+      ...document.querySelectorAll("[data-workbench-tab], [data-chat-env], [data-compact-menu-trigger]"),
+    ];
+    let minW = Number.POSITIVE_INFINITY;
+    let minH = Number.POSITIVE_INFINITY;
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      minW = Math.min(minW, r.width);
+      minH = Math.min(minH, r.height);
+    }
+    return { count: els.length, minW: Math.round(minW), minH: Math.round(minH) };
+  });
+  step("手机点击目标不小于 44×44", minTouch.count >= 4 && minTouch.minW >= 44 && minTouch.minH >= 44, `${minTouch.count} 个，最小 ${minTouch.minW}×${minTouch.minH}`);
+
+  await tap(page.locator('[data-workbench-tab="bench/tree"]'));
+  await settle();
+  const sheetBox = await page.locator('[data-workbench-sheet="bench/tree"]').boundingBox();
+  step("手机视图整屏盖在对话上", Boolean(sheetBox) && sheetBox.width >= 380 && sheetBox.height >= 600, sheetBox ? `${Math.round(sheetBox.width)}×${Math.round(sheetBox.height)}` : "无");
+  await shot("2-view");
+
+  // 浅色主题自查并存图
+  await page.emulateMedia({ colorScheme: "light" });
+  await settle();
+  const isLight = await page.evaluate(() => !document.documentElement.classList.contains("dark"));
+  step("手机浅色主题正常切换", isLight);
+  await shot("light-view");
+
+  await tap(page.locator('[data-workbench-tab="chat"]'));
+  await settle();
+  step("点「对话」切回对话", (await page.locator("[data-workbench-sheet]").count()) === 0);
+  await shot("light-chat");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await settle();
+}
+
+async function checkDesktopOrMid(page, size, step, shot, settle) {
+  const tap = (loc) => loc.click();
+  // H-21: 浏览器里不留 86px 红绿灯空白
+  const topBtnBox = await page.locator("[data-topbar-buttons]").boundingBox();
+  step("浏览器不留红绿灯 86px 空白", Boolean(topBtnBox) && topBtnBox.x < 24, topBtnBox ? `left=${Math.round(topBtnBox.x)}px` : "无");
+
+  // H-22: 浏览器里不出现固定到桌面按钮
+  const pinButtons = await page.locator('[aria-label="固定到桌面"], [title="固定到桌面"]').count();
+  step("浏览器隐藏客户端专属入口（固定到桌面）", pinButtons === 0, `${pinButtons} 个`);
+
+  await tap(page.locator("text=新对话").first());
+  await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
+  await settle();
+  let groups = await readGroups(page);
+  step("默认只显示对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
+  await shot("1-chat");
+
+  const bar = page.locator("[data-workbench-bar] button");
+  const toggle = async (label) => {
+    await tap(bar.and(page.locator(`[aria-label="${label}"]`)));
+    await settle();
+    groups = await readGroups(page);
+    return groups;
+  };
+  const find = (id) => groups.find((g) => g.id === id);
+  const chat = () => find("chat");
+  const inView = () => groups.every((g) => g.left >= 0 && g.left + g.width <= size.width + 1);
+
+  if ((await bar.count()) === 0) {
+    step("顶栏有视图开关", false, "一个都没有");
+    return;
+  }
+
+  // 开文件视图并量帧
+  const openFramesPromise = measureFrames(page, 300);
+  await toggle("文件");
+  const openFrames = await openFramesPromise;
+  const tree = find("bench/tree");
+  step("文件开在对话左边", Boolean(tree) && tree.left + tree.width <= chat().left + 2, JSON.stringify(tree));
+  step("视图打开动效量帧", openFrames.frames > 0, `${openFrames.frames} 帧，中位 ${openFrames.medianMs}ms，最大 ${openFrames.maxMs}ms，慢帧 ${openFrames.slowFrames}`);
+
+  // A-1: 深色分界看得见（工具底色 !== 对话底色，分隔缝颜色 !== 对话底色）
+  const sepDark = await readSeparation(page);
+  step("分界看得见（深色）", Boolean(sepDark?.distinct), JSON.stringify(sepDark));
+
+  // A-3: 单视图是标题、页签内叉隐藏、右侧露出唯一关闭叉
+  const singleHeader = await page.evaluate(() => {
+    const group = document.querySelector("[data-workbench] .dv-groupview:not([data-wb-chat])");
+    if (!group) return null;
+    const tabClose = group.querySelector(".dm-wb-tab-close");
+    const groupClose = group.querySelector(".dm-wb-group-close");
+    return {
+      tabCloseHidden: tabClose ? getComputedStyle(tabClose).display === "none" : false,
+      groupCloseShown: Boolean(groupClose && groupClose.getBoundingClientRect().width >= 20),
+    };
+  });
+  step("单视图呈标题态且只露最右端一处关闭按钮", Boolean(singleHeader?.tabCloseHidden && singleHeader?.groupCloseShown), JSON.stringify(singleHeader));
+
+  // B-4: 拉伸命中区 >= 10px，光标 col-resize
+  const sashInfo = await page.evaluate(() => {
+    const sash = document.querySelector("[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash");
+    if (!sash) return null;
+    const r = sash.getBoundingClientRect();
+    return { width: Math.round(r.width), cursor: getComputedStyle(sash).cursor, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  step("拉伸分隔缝命中区 >= 10px 且光标为 col-resize", Boolean(sashInfo) && sashInfo.width >= 10 && sashInfo.cursor === "col-resize", JSON.stringify(sashInfo));
+
+  // B-5: 拖宽后双击分隔缝复位回默认大小 240
+  if (sashInfo && size.id === "wide") {
+    await page.mouse.move(sashInfo.x, sashInfo.y);
+    await page.mouse.down();
+    await page.mouse.move(sashInfo.x + 80, sashInfo.y, { steps: 8 });
+    await page.mouse.up();
+    await settle();
+    const widened = (await readGroups(page)).find((g) => g.id === "bench/tree");
+    const movedSash = await page.evaluate(() => {
+      const sash = document.querySelector("[data-workbench] .dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash");
+      if (!sash) return null;
+      const r = sash.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    if (movedSash) await page.mouse.dblclick(movedSash.x, movedSash.y);
+    await settle();
+    const resetTree = (await readGroups(page)).find((g) => g.id === "bench/tree");
+    step(
+      "双击分隔缝复位默认大小",
+      Boolean(widened && resetTree) && widened.width >= 290 && Math.abs(resetTree.width - 240) <= 6,
+      `${tree.width} → 拖至 ${widened?.width} → 双击复位 ${resetTree?.width}`,
+    );
+  }
+
+  // E-13: 浏览器里显示清晰的占位提示而不是空白
+  const webState = await page.locator('[data-workbench-view="bench/tree"]').getAttribute("data-workbench-state");
+  step("浏览器插件视图显示清晰占位态", webState === "web-unavailable", `state=${webState}`);
+
+  // 预览视图：宽档停靠在右边；中档对话让不出地方时改用盖层滑入（F-14）
+  const overlayFramesPromise = size.id === "mid" ? measureFrames(page, 320) : null;
+  await toggle("预览");
+  const overlayFrames = overlayFramesPromise ? await overlayFramesPromise : null;
+  const previewDocked = find("bench/preview");
+  const previewOverlay = page.locator('[data-workbench-overlay="bench/preview"]');
+  const hasOverlay = (await previewOverlay.count()) === 1;
+
+  if (size.id === "wide") {
+    step("预览开在对话右边", Boolean(previewDocked) && previewDocked.left >= chat().left + chat().width - 2, JSON.stringify(previewDocked));
+  } else {
+    const dockAttr = await previewOverlay.getAttribute("data-overlay-dock");
+    step("中档空间不足时预览作为盖层从右边滑入", hasOverlay && dockAttr === "right", `overlay=${hasOverlay} dock=${dockAttr}`);
+    if (overlayFrames) {
+      step("盖层滑入动效量帧", overlayFrames.frames > 0, `${overlayFrames.frames} 帧，中位 ${overlayFrames.medianMs}ms，最大 ${overlayFrames.maxMs}ms，慢帧 ${overlayFrames.slowFrames}`);
+    }
+    await shot("2-overlay");
+    // 浅色盖层截图
+    await page.emulateMedia({ colorScheme: "light" });
+    await settle();
+    const sepLightMid = await readSeparation(page);
+    step("分界看得见（浅色）", Boolean(sepLightMid?.distinct), JSON.stringify(sepLightMid));
+    await shot("light-overlay");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await settle();
+
+    // 点遮罩收回
+    await tap(page.locator("[data-workbench-scrim]"));
+    await settle();
+    step("点遮罩收回盖层", (await page.locator("[data-workbench-overlay]").count()) === 0);
+
+    // 再开一次并按 Esc 收回
+    await toggle("预览");
+    const reopened = (await page.locator('[data-workbench-overlay="bench/preview"]').count()) === 1;
+    await page.keyboard.press("Escape");
+    await settle();
+    step("按 Esc 收回盖层", reopened && (await page.locator("[data-workbench-overlay]").count()) === 0);
+  }
+
+  await toggle("Git");
+  const git = find("bench/git");
+  step("Git 开在下面", Boolean(git) && git.top >= chat().top + chat().height - 2, JSON.stringify(git));
+  step("对话不被挤到保底以下", chat().width >= 380 && chat().height >= 220, `${chat().width}×${chat().height}`);
+  step("各块都在窗口里", inView(), groups.map((g) => `${g.id}@${g.left}+${g.width}`).join(" "));
+  await shot("2-views");
+
+  // 宽档补浅色视图截图 + 浅色分界检查
+  if (size.id === "wide") {
+    await page.emulateMedia({ colorScheme: "light" });
+    await settle();
+    const sepLight = await readSeparation(page);
+    step("分界看得见（浅色）", Boolean(sepLight?.distinct), JSON.stringify(sepLight));
+    await shot("light-views");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await settle();
+  }
+
+  // 再点一下关掉 & 重开回原处
+  await toggle("文件");
+  step("再点一下关掉", !find("bench/tree"));
+  await toggle("文件");
+  const again = find("bench/tree");
+  step("重开回原处", Boolean(again) && Math.abs(again.left - tree.left) <= 3 && Math.abs(again.width - 240) <= 6, `${tree.left}+240 → ${again?.left}+${again?.width}`);
+
+  // 刷新后停靠版面还在
+  const before = groups.map((g) => g.id).sort().join("、");
+  await page.waitForTimeout(600);
+  await page.reload();
+  await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 }).catch(() => {});
+  await settle();
+  groups = await readGroups(page);
+  if (groups.length === 0) {
+    await tap(page.locator("text=新对话").first());
+    await settle();
+    groups = await readGroups(page);
+  }
+  step("刷新后版面还在", groups.map((g) => g.id).sort().join("、") === before, `${before} → ${groups.map((g) => g.id).sort().join("、")}`);
+
+  // D-10 & D-11: 下拉菜单里快捷键用 ⌥ 而不是 ⌘（浏览器不抢标签页切换），末尾有「回到只有对话」
+  await tap(page.locator('[data-workbench-bar] button[aria-label="更多视图"]'));
+  await settle();
+  const menuText = await page.locator('[data-slot="dropdown-menu-content"]').innerText();
+  step("浏览器下拉快捷键用 ⌥ 不抢 ⌘", menuText.includes("⌥") && !menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
+  await shot("3-menu");
+  const reset = page.locator("text=回到只有对话");
+  if ((await reset.count()) > 0) {
+    await tap(reset);
+    await settle();
+    groups = await readGroups(page);
+    step("回到只有对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
+  } else {
+    await page.keyboard.press("Escape");
+  }
+}
+
 async function checkSize(chromium, size) {
   const server = startServer();
   const browser = await chromium.launch({ headless: true });
@@ -92,89 +389,25 @@ async function checkSize(chromium, size) {
     page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
     const shot = (name) => page.screenshot({ path: path.join(out, `${size.id}-${name}.png`) });
     const settle = () => page.waitForTimeout(450);
-    const tap = (locator) => (size.touch ? locator.tap() : locator.click());
 
     await page.goto(await server.url);
-    await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
+    if (size.touch) {
+      await page.locator("[data-compact-shell]").waitFor({ timeout: 8000 });
+    } else {
+      await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
+    }
     step("令牌不留在地址栏", (await page.evaluate(() => location.hash)) === "");
     await shot("0-home");
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     step("首页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
 
-    await tap(page.locator("text=新对话").first());
-    await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
-    await settle();
-    let groups = await readGroups(page);
-    step("默认只显示对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
-    await shot("1-chat");
-
-    const bar = page.locator("[data-workbench-bar] button");
-    const toggle = async (label) => {
-      await tap(bar.and(page.locator(`[aria-label="${label}"]`)));
-      await settle();
-      groups = await readGroups(page);
-      return groups;
-    };
-    const find = (id) => groups.find((g) => g.id === id);
-    const chat = () => find("chat");
-    const inView = () => groups.every((g) => g.left >= 0 && g.left + g.width <= size.width + 1);
-
-    if ((await bar.count()) === 0) {
-      step("顶栏有视图开关", false, "一个都没有");
-      return { lines, failed };
-    }
-    if ((await bar.and(page.locator('[aria-label="文件"]')).count()) > 0) {
-      await toggle("文件");
-      const tree = find("bench/tree");
-      step("文件开在对话左边", Boolean(tree) && tree.left + tree.width <= chat().left + 2, JSON.stringify(tree));
-      await toggle("预览");
-      const preview = find("bench/preview");
-      // 让不出地方时不开是对的；开了就必须在右边
-      step("预览开在对话右边（放不下就不开）", !preview || preview.left >= chat().left + chat().width - 2, JSON.stringify(preview));
-      await toggle("Git");
-      const git = find("bench/git");
-      step("Git 开在下面", !git || git.top >= chat().top + chat().height - 2, JSON.stringify(git));
-      step("对话不被挤到保底以下", chat().width >= 380 && chat().height >= 220, `${chat().width}×${chat().height}`);
-      step("各块都在窗口里", inView(), groups.map((g) => `${g.id}@${g.left}+${g.width}`).join(" "));
-      await shot("2-views");
-
-      if (tree) {
-        await toggle("文件");
-        step("再点一下关掉", !find("bench/tree"));
-        await toggle("文件");
-        const again = find("bench/tree");
-        step("重开回原处", Boolean(again) && Math.abs(again.left - tree.left) <= 2 && Math.abs(again.width - tree.width) <= 2, `${tree.left}+${tree.width} → ${again?.left}+${again?.width}`);
-      }
-      const before = groups.map((g) => g.id).sort().join("、");
-      await page.waitForTimeout(700);
-      await page.reload();
-      await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 }).catch(() => {});
-      await settle();
-      groups = await readGroups(page);
-      // 刷新后外层版面回到首页的话，对话面板要重新点开
-      if (groups.length === 0) {
-        await tap(page.locator("text=新对话").first());
-        await settle();
-        groups = await readGroups(page);
-      }
-      step("刷新后版面还在", groups.map((g) => g.id).sort().join("、") === before, `${before} → ${groups.map((g) => g.id).sort().join("、")}`);
+    if (size.touch) {
+      await checkPhone(page, step, shot, settle);
     } else {
-      step("窄的时候开关都收进下拉", (await bar.count()) === 1, `${await bar.count()} 个按钮`);
+      await checkDesktopOrMid(page, size, step, shot, settle);
     }
 
-    await tap(page.locator('[data-workbench-bar] button[aria-label="更多视图"]'));
-    await settle();
-    await shot("3-menu");
-    const reset = page.locator("text=回到只有对话");
-    if ((await reset.count()) > 0) {
-      await tap(reset);
-      await settle();
-      groups = await readGroups(page);
-      step("回到只有对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
-    } else {
-      await page.keyboard.press("Escape");
-    }
     step("对话页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     step("页面没有报错", errors.length === 0, errors.join(" | "));
     await shot("4-end");

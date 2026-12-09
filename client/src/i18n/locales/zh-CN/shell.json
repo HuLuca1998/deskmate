@@ -1,5 +1,8 @@
 {
   "toggleMenu": "切换菜单：图标加文字、只有图标、隐藏",
+  "openMenu": "打开菜单",
+  "closeMenu": "收起菜单",
+  "back": "返回",
   "panels": "面板",
   "panel": {
     "home": "首页",
