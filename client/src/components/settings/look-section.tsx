@@ -9,6 +9,7 @@ import {
   MENU_WIDTH,
   type MenuMode,
 } from "../../../../server/src/contract/settings.ts";
+import { mixOklch } from "../../../../server/src/contract/theme/color.ts";
 import {
   CUSTOM_ID,
   PALETTES,
@@ -20,21 +21,22 @@ import { useT } from "../../i18n/use-t.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
 
-/** 一张方案小样：窗口底、两块面板、一块组件、一道强调色。颜色就是那个方案在当前明暗下自己的数据 */
+/** 一张方案小样：窗口底(L0)、工具/侧栏(L1)、主面板(L2)、组件卡片(L3)与强调色，直映真实层次 */
 function PaletteCard({ theme, selected, onPick }: { theme: Theme; selected: boolean; onPick(): void }) {
   const { t } = useT();
+  const tool = mixOklch(theme.bg, theme.panel, 0.5);
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onPick}
       className={cn(
-        "flex flex-col gap-1.5 rounded-lg p-1.5 pb-2 text-left text-xs text-muted-foreground ring-1 ring-border transition-[color,transform,translate,scale] duration-(--dur-1) outline-none hover:text-foreground hover:ring-accent focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+        "flex flex-col gap-1.5 rounded-lg p-1.5 pb-2 text-left text-xs text-muted-foreground ring-1 ring-border transition-[color,transform,translate,scale] duration-(--dur-1) outline-none hover:text-foreground hover:ring-border-strong focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
         selected && "text-foreground ring-2 ring-primary hover:ring-primary",
       )}
     >
       <span className="grid h-[62px] grid-cols-[26%_1fr] gap-1 rounded-md p-[5px]" style={{ background: theme.bg }}>
-        <i className="rounded-sm" style={{ background: theme.panel }} />
+        <i className="rounded-sm" style={{ background: tool }} />
         <i className="flex flex-col gap-1 rounded-sm p-[5px]" style={{ background: theme.panel }}>
           <u className="block h-3 rounded-[3px]" style={{ background: theme.tile }} />
           <u className="block h-1 w-[46%] rounded-[3px]" style={{ background: theme.accent }} />

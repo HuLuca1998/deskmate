@@ -12,7 +12,7 @@ import { useShell } from "./shell-context.ts";
  */
 export function TopBarBackground() {
   return (
-    <div className="dm-topbar absolute inset-x-0 top-0 h-11 bg-background shadow-[inset_0_-1px_0_var(--border)]" />
+    <div className="dm-topbar absolute inset-x-0 top-0 h-11 bg-background shadow-[inset_0_-1px_0_var(--border-strong)]" />
   );
 }
 

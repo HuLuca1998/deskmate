@@ -26,7 +26,7 @@
   --dv-tab-margin-inline: 0;
   --dv-sash-color: transparent;
   --dv-active-sash-color: var(--primary);
-  --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  --dv-drag-over-background-color: var(--drag-overlay);
   --dv-drag-over-border-color: var(--primary);
   --dv-icon-hover-background-color: var(--secondary);
   --dv-floating-box-shadow: var(--shadow-dialog);
@@ -91,19 +91,20 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
   background: transparent;
 }
 
-/* 菜单和右边内容之间一条分界线（用户 2026-12-09「菜单这边也没有边界感」）：右边贴着的是暗一档的工具视图时，
-   两块底色太近分不开。画在菜单这一组的右沿，不占宽度（菜单的宽度是量过、会记下来的） */
+/* 菜单和右边内容之间一条结构分界线（用户 2026-12-09「菜单这边也没有边界感」）：
+   菜单本身是 L0（--sidebar），右边紧贴的是 L2 对话或 L1 工具视图；分界线从顶部栏下方开始，
+   画在菜单这一组的右沿不占宽度（菜单的宽度是量过、会记下来的），用 --border-strong 保证清晰不抢 */
 .dockview-theme-deskmate .dv-groupview[data-menu] {
   position: relative;
 }
 
 .dockview-theme-deskmate .dv-groupview[data-menu]::after {
   position: absolute;
-  top: 0;
+  top: var(--dv-tabs-and-actions-container-height, 44px);
   right: 0;
   bottom: 0;
   width: 1px;
-  background: var(--border);
+  background: var(--border-strong);
   content: "";
   pointer-events: none;
 }
@@ -139,7 +140,7 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
 }
 
 .dockview-theme-deskmate .dv-sash:hover {
-  background-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  background-color: var(--sash-hover);
 }
 
 /* 组里只有一个面板时，页签上的叉收起来：关闭按钮改放在这一组标签栏最右端（product.md 第 59 条 2026-12-07） */
@@ -195,26 +196,26 @@ html[data-shell="desktop"] .dm-topbar {
 
 /*
  * 对话面板里的工作台（panels/chat/workbench，adr-023）：
- * - 对话是主角（var(--background)），工具视图降一档底色（var(--window)），深浅两套主题层次都明确；
- * - 块与块之间 1px 分隔缝透出加浓后的分隔色，边界清晰不发糊；
+ * - 对话是主角 L2（var(--background)），工具视图是 L1（var(--surface-tool)，位于菜单 L0 与对话 L2 中间）；
+ * - 块与块之间 1px 分隔缝透出结构分界色 var(--border-strong)，对两侧底色对比度 ≥ 1.65，边界清晰不发糊；
  * - 组里单视图画成「标题」+ 最右端关闭叉，多视图画成「页签」+ 页签自带叉；
- * - 分隔缝命中区扩到 10px（不改版面宽度），悬停淡入短杠手柄，拖动中保持强调色，碰底切 warn 色。
+ * - 分隔缝命中区扩到 10px（不改版面宽度），悬停淡入 --sash-hover 与短杠手柄，拖动中切 --primary，碰底切 --warn。
  */
 [data-workbench] {
-  background: color-mix(in srgb, var(--foreground) 16%, var(--background));
+  background: var(--border-strong);
 }
 
 [data-workbench] .dockview-theme-deskmate {
   --dv-tabs-and-actions-container-height: 32px;
-  --dv-group-view-background-color: var(--window);
-  --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  --dv-group-view-background-color: var(--surface-tool);
+  --dv-drag-over-background-color: var(--drag-overlay);
   --dv-drag-over-border-color: var(--primary);
   --dv-drag-over-border: 2px solid var(--primary);
 }
 
 [data-workbench] .dv-content-container,
 [data-workbench] .dv-tabs-and-actions-container {
-  background: var(--window) !important;
+  background: var(--surface-tool) !important;
 }
 
 [data-workbench] .dv-groupview[data-wb-chat] .dv-content-container {
@@ -306,7 +307,7 @@ html[data-shell="desktop"] .dm-topbar {
 }
 
 [data-workbench] .dv-sash::before {
-  background: color-mix(in srgb, var(--primary) 65%, transparent);
+  background: var(--sash-hover);
 }
 
 [data-workbench] .dv-sash::after {

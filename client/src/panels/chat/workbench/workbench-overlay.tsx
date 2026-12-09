@@ -36,9 +36,9 @@ const SLIDE_CLOSED: Record<Dock, string> = {
 };
 
 const EDGE_POS: Record<Dock, string> = {
-  left: "inset-y-0 left-0 border-r border-border",
-  right: "inset-y-0 right-0 border-l border-border",
-  bottom: "inset-x-0 bottom-0 border-t border-border",
+  left: "inset-y-0 left-0 border-r border-border-strong",
+  right: "inset-y-0 right-0 border-l border-border-strong",
+  bottom: "inset-x-0 bottom-0 border-t border-border-strong",
 };
 
 export function WorkbenchOverlay({ session, project, overlay, onClose }: WorkbenchOverlayProps) {
@@ -114,14 +114,14 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
         aria-label={title}
         style={style}
         className={cn(
-          "absolute flex flex-col bg-window shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
+          "absolute flex flex-col bg-surface-tool shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
           EDGE_POS[dock],
           shown
             ? "translate-x-0 translate-y-0 opacity-100 duration-(--dur-3) ease-(--ease-out-soft)"
             : cn(SLIDE_CLOSED[dock], "opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in"),
         )}
       >
-        <header className="flex h-8 shrink-0 items-center justify-between gap-2 bg-window pr-1 pl-2.5 shadow-[inset_0_-1px_0_var(--border)]">
+        <header className="flex h-8 shrink-0 items-center justify-between gap-2 bg-surface-tool pr-1 pl-2.5 shadow-[inset_0_-1px_0_var(--border)]">
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground/90">
             <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden />
             <span className="truncate">{title}</span>

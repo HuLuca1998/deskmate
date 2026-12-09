@@ -202,7 +202,7 @@ export function RootFallback({ failure }: FallbackProps) {
       <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-5 [background-image:var(--panel-glow)] sm:p-8">
         <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)]">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive-soft text-destructive ring-1 ring-inset ring-destructive-border">
               <TriangleAlert className="size-5" aria-hidden />
             </span>
 

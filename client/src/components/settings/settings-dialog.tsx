@@ -119,7 +119,7 @@ export function SettingsDialog(props: DialogProps) {
           }
         }}
       >
-        <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border)]">
+        <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border-strong)]">
           <div className="flex items-center gap-1">
             {compact && !mobileList ? (
               <Button
@@ -149,7 +149,7 @@ export function SettingsDialog(props: DialogProps) {
         <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
           <nav
             className={cn(
-              "flex flex-col gap-3 overflow-y-auto bg-secondary/25 px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border)]",
+              "flex flex-col gap-3 overflow-y-auto bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
               compact && !mobileList && "hidden",
             )}
           >
@@ -232,7 +232,7 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(section.id)}
-                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {hitParent ? (
                         <>

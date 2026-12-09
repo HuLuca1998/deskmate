@@ -93,7 +93,7 @@ export function CompactWorkbench({
         role="tablist"
         aria-label={t("chat:workbench.more")}
         data-workbench-switcher=""
-        className="flex shrink-0 items-center gap-1 border-b border-border bg-window px-1.5 py-0.5"
+        className="flex shrink-0 items-center gap-1 border-b border-border-strong bg-surface-tool px-1.5 py-0.5"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]">
           <button
@@ -105,7 +105,7 @@ export function CompactWorkbench({
             className={cn(
               "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeKey === null
-                ? "bg-primary/14 text-primary ring-1 ring-inset ring-primary/35"
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
             )}
           >
@@ -127,7 +127,7 @@ export function CompactWorkbench({
                 className={cn(
                   "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected
-                    ? "bg-primary/14 text-primary ring-1 ring-inset ring-primary/35"
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
               >
@@ -156,7 +156,7 @@ export function CompactWorkbench({
         {activeView ? (
           <div
             data-workbench-sheet={activeView.key}
-            className="absolute inset-0 z-10 flex flex-col bg-window animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards]"
+            className="absolute inset-0 z-10 flex flex-col bg-surface-tool animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards]"
           >
             <ViewPaneBody session={session} project={project} view={activeView} />
           </div>

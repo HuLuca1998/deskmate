@@ -39,7 +39,7 @@ export function showPluginFailedToast(
           }}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-[background-color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-destructive/12 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-destructive-soft text-destructive ring-1 ring-inset ring-destructive-border">
             <TriangleAlert className="size-4" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
