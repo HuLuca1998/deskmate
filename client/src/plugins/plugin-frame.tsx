@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
 import { pinWidth } from "../lib/layout-motion.ts";
-import { listenOpen, type OpenDelivery } from "./open-bus.ts";
+import { listenOpen, type OpenDelivery, openOutbox } from "./open-bus.ts";
 
 /**
  * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
@@ -146,19 +146,20 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
     // 以前是加载后盲发几次碰运气（2026-12-01 实测：设置页的那一次没收到）
     // 「打开」的目标：页面报过 ready 才发，之前到的留最后一个。
     // follow（agent 顺带碰到的）只给露着的页面：藏在别的页签后面时不为它重画
-    let heldOpen: OpenDelivery | undefined;
+    // 发出去的等页面回「收到」；没回的在页面下次报 ready 时补发（面板挪组时 iframe 会重载，open-bus.ts 的 openOutbox）
+    const outbox = openOutbox((delivery) =>
+      frame.contentWindow?.postMessage({ type: "deskmate:open", ...delivery }, origin),
+    );
+    if (ready) outbox.ready();
     const postOpen = (delivery: OpenDelivery) => {
       if (delivery.source === "follow" && !(ready && intersecting && document.visibilityState === "visible")) return;
-      if (!ready) {
-        heldOpen = delivery;
-        return;
-      }
-      frame.contentWindow?.postMessage({ type: "deskmate:open", ...delivery }, origin);
+      outbox.send(delivery);
     };
     const offOpen = openKey ? listenOpen(openKey, postOpen) : undefined;
     const onReady = (event: MessageEvent) => {
       if (event.source !== frame.contentWindow || event.origin !== origin) return;
       const data = event.data as { type?: unknown } | null;
+      if (data?.type === "deskmate:opened") return outbox.received();
       if (data?.type !== "deskmate:ready") return;
       ready = true;
       readySource.current = src;
@@ -167,11 +168,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       post();
       postVisibility();
       postFrame();
-      if (heldOpen) {
-        const delivery = heldOpen;
-        heldOpen = undefined;
-        postOpen(delivery);
-      }
+      outbox.ready();
     };
     window.addEventListener("message", onReady);
     const watch = new MutationObserver(post);

@@ -151,6 +151,10 @@ page.addEventListener?.("message", (e) => {
     }
     const open = r.type === "deskmate:open" ? readOpen(r) : undefined;
     if (open) {
+      // 回一声「收到」：宿主没等到这一声的，会在页面下次就绪时再发（iframe 被挪动会整页重载）
+      (
+        page.parent as { postMessage(m: unknown, origin: string): void }
+      ).postMessage({ type: "deskmate:opened" }, "*");
       opening = open;
       if (openFns.size) {
         for (const fn of openFns) fn(opening);

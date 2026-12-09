@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropOpen, listenOpen, type OpenDelivery, sendOpen } from "./open-bus.ts";
+import { dropOpen, listenOpen, type OpenDelivery, openOutbox, sendOpen } from "./open-bus.ts";
 
 const file = (path: string, source: OpenDelivery["source"] = "user"): OpenDelivery => ({
   target: { kind: "file", project: "p", path },
@@ -37,4 +37,23 @@ test("各页面互不相干；后来的监听顶掉先来的，先来的退订�
   assert.deepEqual(c, []);
   offNew();
   assert.equal(sendOpen("b", file("z", "follow")), false);
+});
+
+test("发件箱：就绪前到的留最后一个；没回「收到」的在页面重新就绪时补发，回过的不再发", () => {
+  const posted: string[] = [];
+  const box = openOutbox((d) => posted.push("path" in d.target ? d.target.path : ""));
+  box.send(file("1.md"));
+  box.send(file("2.md"));
+  assert.deepEqual(posted, []);
+  box.ready();
+  assert.deepEqual(posted, ["2.md"]);
+  // 面板被挪动、iframe 重载：上一次发的落空了，新页面就绪时再来一遍
+  box.ready();
+  assert.deepEqual(posted, ["2.md", "2.md"]);
+  box.received();
+  box.ready();
+  assert.deepEqual(posted, ["2.md", "2.md"]);
+  // 就绪之后到的马上发
+  box.send(file("3.md"));
+  assert.deepEqual(posted, ["2.md", "2.md", "3.md"]);
 });

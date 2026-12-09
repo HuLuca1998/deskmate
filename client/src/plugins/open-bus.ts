@@ -44,3 +44,31 @@ export function listenOpen(page: string, listener: Listener): () => void {
 export function dropOpen(page: string): void {
   waiting.delete(page);
 }
+
+/**
+ * 一个 iframe 的发件箱：页面报 ready 之前到的留最后一个；发出去的要等页面回一声「收到」才算数。
+ * 没回的那个，页面下次报 ready 时再发一遍——面板被挪到别的组时 iframe 会整页重载，
+ * 这时发进去的目标落在正在卸掉的旧页面上，新页面只会开它自己的默认内容（2026-12-09 真客户端自查发现）。
+ */
+export function openOutbox(post: (delivery: OpenDelivery) => void) {
+  let waiting: OpenDelivery | undefined;
+  let ready = false;
+  const flush = () => {
+    if (ready && waiting) post(waiting);
+  };
+  return {
+    send(delivery: OpenDelivery): void {
+      waiting = delivery;
+      flush();
+    },
+    /** 页面（重新）就绪 */
+    ready(): void {
+      ready = true;
+      flush();
+    },
+    /** 页面说收到了 */
+    received(): void {
+      waiting = undefined;
+    },
+  };
+}

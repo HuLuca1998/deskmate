@@ -6,7 +6,12 @@ import { setImmediate as tick } from "node:timers/promises";
  * sdk 一加载就挂上 message 监听，所以页面环境要在 import 之前摆好：这个文件自己一个进程，放心改全局。
  */
 test("SDK 打开：页面登记前到的目标补发一次、只认父页面、后台不收；工具调用带来处；ctx.open 发给宿主", async (t) => {
-  const parent = { postMessage() {} };
+  const toHost: unknown[] = [];
+  const parent = {
+    postMessage(m: { type?: unknown }) {
+      toHost.push(m.type);
+    },
+  };
   let onMessage: ((e: { source: unknown; data: unknown }) => void) | undefined;
   const handlers = new Map<string, ((e: { data: string }) => void)[]>();
   class Source {
@@ -52,12 +57,19 @@ test("SDK 打开：页面登记前到的目标补发一次、只认父页面、�
     source: "user",
   });
   send({ type: "deskmate:open", target, source: "agent" });
+  // 收到一个就回宿主一声「收到」（宿主没等到的会在页面重载后补发）
+  assert.deepEqual(toHost, [
+    "deskmate:ready",
+    "deskmate:opened",
+    "deskmate:opened",
+  ]);
   // 不是父页面发的、没有目标的不理
   send(
     { type: "deskmate:open", target: { ...target, line: 9 }, source: "user" },
     {},
   );
   send({ type: "deskmate:open", source: "user" });
+  assert.equal(toHost.length, 3, "不收的不回「收到」");
   // 来源、种类、字段对不上的不收（不然会顶掉上面留着的那个）
   send({ type: "deskmate:open", target, source: "robot" });
   send({
