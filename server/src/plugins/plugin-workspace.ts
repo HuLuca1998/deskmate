@@ -9,6 +9,7 @@ import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import type { Cap } from "../modules/workspace/grants.ts";
 import * as access from "../workspace/access.ts";
+import { repoView } from "../workspace/git.ts";
 import { fileError, resolveInside } from "../workspace/paths.ts";
 import type { PluginApiDeps } from "./plugin-api.ts";
 import { streamResources } from "./plugin-streams.ts";
@@ -243,7 +244,7 @@ export async function handleWorkspaceApi(
         const git = service.git.withSignal(service.revoked(id, project));
         switch (action) {
           case "git.repo":
-            return repo;
+            return repoView(repo);
           case "git.status":
             return git.status(repo);
           case "git.log":

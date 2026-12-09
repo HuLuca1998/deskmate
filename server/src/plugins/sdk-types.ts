@@ -275,13 +275,11 @@ export interface WorkspaceInvalidation {
   git: { worktree: boolean; shared: boolean };
   resyncRequired: boolean;
 }
-/** Git 根目录与元数据位置。 */
+/** 项目和仓库的关系。不带本机的绝对路径。 */
 export interface WorkspaceRepo {
-  root: string;
-  toplevel: string;
-  gitDir: string;
-  commonDir: string;
+  /** 项目是仓库里的一个子目录：只有 status、numstat、diff 可用，路径都相对项目根 */
   subdir: boolean;
+  /** 项目是一个链接出来的工作树（git worktree add） */
   linked: boolean;
 }
 /** porcelain v2 文件状态。 */
@@ -325,7 +323,10 @@ export interface WorkspaceRef {
 }
 /** Git 工作树。 */
 export interface WorkspaceWorktree {
-  path: string;
+  /** 工作树目录的名字（不是完整路径） */
+  name: string;
+  /** 是不是项目所在的这一个 */
+  current: boolean;
   head?: string;
   branch?: string;
   detached: boolean;

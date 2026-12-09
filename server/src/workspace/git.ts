@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises";
+import path from "node:path";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import {
   parseLog,
@@ -11,7 +12,7 @@ import {
 import { runGit } from "./git-run.ts";
 import { fileError, relativePath } from "./paths.ts";
 
-/** 项目根与 worktree、共用元数据的真实路径。 */
+/** 项目根与 worktree、共用元数据的真实路径。只在宿主里用，不出宿主（给插件的是 `repoView`） */
 export interface RepoInfo {
   root: string;
   toplevel: string;
@@ -20,6 +21,24 @@ export interface RepoInfo {
   subdir: boolean;
   linked: boolean;
 }
+/** 给插件看的仓库信息：只有两个判断，不带本机的绝对路径（adr-020 §2.4） */
+export function repoView(r: RepoInfo): { subdir: boolean; linked: boolean } {
+  return { subdir: r.subdir, linked: r.linked };
+}
+/** 项目是仓库的子目录时，它在仓库里的前缀（`sub/`）；项目就是仓库根时是空串 */
+function prefixOf(r: RepoInfo): string {
+  return r.subdir
+    ? `${path.relative(r.toplevel, r.root).split(path.sep).join("/")}/`
+    : "";
+}
+/** 给插件看的一个工作树 */
+export type Worktree = Omit<
+  ReturnType<typeof parseWorktrees>[number],
+  "path"
+> & {
+  name: string;
+  current: boolean;
+};
 interface GitReaderOptions {
   git?: string;
   env?: NodeJS.ProcessEnv;
@@ -139,9 +158,9 @@ export class GitReader {
       throw fileError(error, rootReal);
     }
   }
-  /** 目录内工作区状态。 */
+  /** 目录内工作区状态；路径一律相对项目根（status 自己印的是相对仓库根的，这里去掉前缀）。 */
   async status(r: RepoInfo): Promise<ReturnType<typeof parseStatus>> {
-    return parseStatus(
+    const status = parseStatus(
       (
         await runGit(
           "query",
@@ -159,6 +178,23 @@ export class GitReader {
         )
       ).stdout,
     );
+    const prefix = prefixOf(r);
+    if (!prefix) return status;
+    const files = status.files.flatMap((file) => {
+      if (!file.path.startsWith(prefix)) return [];
+      const { origPath, ...rest } = file;
+      return [
+        {
+          ...rest,
+          path: file.path.slice(prefix.length),
+          // 从项目外面改名进来的：外面的路径不给，当成没有改名前路径
+          ...(origPath?.startsWith(prefix)
+            ? { origPath: origPath.slice(prefix.length) }
+            : {}),
+        },
+      ];
+    });
+    return { ...status, files };
   }
   /** 整仓库的提交历史，引用不允许成为选项。 */
   async log(
@@ -207,10 +243,19 @@ export class GitReader {
       ),
     );
   }
-  /** 工作树列表。 */
-  async worktrees(r: RepoInfo): Promise<ReturnType<typeof parseWorktrees>> {
-    return parseWorktrees(
+  /** 工作树列表：只给目录名和「是不是项目所在的这一个」，不给别的工作树在本机的绝对路径。 */
+  async worktrees(r: RepoInfo): Promise<Worktree[]> {
+    const list = parseWorktrees(
       await this.query(r, ["worktree", "list", "--porcelain", "-z"], true),
+    );
+    return Promise.all(
+      list.map(async ({ path: dir, ...rest }) => ({
+        name: path.basename(dir),
+        current:
+          dir === r.toplevel ||
+          (await realpath(dir).catch(() => "")) === r.toplevel,
+        ...rest,
+      })),
     );
   }
   /** stash 列表。 */
@@ -223,7 +268,7 @@ export class GitReader {
       ),
     );
   }
-  /** 目录内增删行数。 */
+  /** 目录内增删行数，路径相对项目根（`--relative`）。 */
   async numstat(
     r: RepoInfo,
     o?: { staged?: boolean },
@@ -238,9 +283,9 @@ export class GitReader {
             "--no-textconv",
             "--numstat",
             "-z",
+            "--relative",
             "--ignore-submodules=dirty",
             ...(o?.staged ? ["--cached"] : []),
-            ...(r.subdir ? ["--", "."] : []),
           ],
           { ...this.options, cwd: r.root, config: await this.filterConfig(r) },
         )
@@ -260,6 +305,8 @@ export class GitReader {
         "diff",
         "--no-ext-diff",
         "--no-textconv",
+        // 补丁头里的路径也相对项目根，和 status、numstat 一个口径
+        "--relative",
         "--ignore-submodules=dirty",
         ...(o?.staged ? ["--cached"] : []),
         "--",

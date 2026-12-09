@@ -248,6 +248,14 @@ test("真实仓库读接口、二进制无内容、流式内容与大小限制�
       0,
       action,
     );
+  // 仓库信息和工作树不带本机的绝对路径
+  assert.deepEqual((await s.data("git.repo?project=p")).data, {
+    subdir: false,
+    linked: false,
+  });
+  const trees = JSON.stringify((await s.data("git.worktrees?project=p")).data);
+  assert.match(trees, /"current":true/);
+  assert.doesNotMatch(trees, /"path"|\//);
   const diff = (await s.data("git.diff?project=p&path=a.txt")).data as {
     patch: string;
   };
