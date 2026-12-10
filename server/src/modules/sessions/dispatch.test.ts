@@ -241,7 +241,11 @@ test("层数和数量的上限：到顶的那一层拿不到派遣工具、系�
   const t = await tree({ maxDepth: 1, maxActive: 1 });
   assert.ok(t.dispatch.tools(t.lead).some((x) => x.name === "agents__start"));
   const child = await t.start(t.lead, "TASK:hold e");
-  assert.deepEqual(t.dispatch.tools(child), []);
+  // 到顶的那一层没有派遣工具，只剩报计划
+  assert.deepEqual(
+    t.dispatch.tools(child).map((x) => x.name),
+    ["agents__plan"],
+  );
   assert.match(
     String(
       (await t.call(child, "start", { role: "worker", task: "TASK:echo x" }))

@@ -193,7 +193,12 @@ export class SessionService {
   async create(
     projectId: string,
     agent: AgentId,
-    child?: { parent: string; role?: string; chosen?: Record<string, string> },
+    child?: {
+      parent: string;
+      role?: string;
+      step?: string;
+      chosen?: Record<string, string>;
+    },
   ): Promise<SessionMeta> {
     this.d.projects().get(projectId);
     const { command } = AGENTS[agent];
@@ -219,6 +224,7 @@ export class SessionService {
         ? {
             parent: child.parent,
             ...(child.role ? { role: child.role } : {}),
+            ...(child.step ? { step: child.step } : {}),
             job: "working" as const,
           }
         : {}),
@@ -286,6 +292,12 @@ export class SessionService {
   mark(id: string, patch: Pick<StoredSession, "job">): void {
     this.d.store.put({ ...this.stored(id), ...patch });
     this.changed(id);
+  }
+
+  /** 往一个对话的记录里记一条事件（派活那一层替 agent 记它报的计划） */
+  note(id: string, event: ChatEvent): void {
+    this.stored(id);
+    this.entry(id).recorder.add(event, true);
   }
 
   busy(id: string): boolean {

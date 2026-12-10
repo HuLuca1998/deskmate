@@ -3,6 +3,7 @@ import type {
   AskContent,
   FormValue,
 } from "../../contract/chat/events.ts";
+import { PLAN_STATUSES, type PlanEntry } from "../../contract/chat/events.ts";
 import { isRec } from "../../contract/chat/shape.ts";
 import type { JobState } from "../../contract/chat/views.ts";
 
@@ -61,4 +62,19 @@ export function answerOf(
     else if (typeof v === "boolean") content[name] = v;
   }
   return { kind: "form", action: "accept", content };
+}
+
+/** agent 报的计划（agents__plan 的 steps）→ 记录里的计划条目；不是一个清单回 undefined，坏的一条丢掉 */
+export function planOf(steps: unknown): PlanEntry[] | undefined {
+  if (!Array.isArray(steps)) return undefined;
+  const out: PlanEntry[] = [];
+  for (const raw of steps.slice(0, 200)) {
+    if (!isRec(raw) || typeof raw.text !== "string" || !raw.text.trim())
+      continue;
+    out.push({
+      content: raw.text.trim().slice(0, 4000),
+      status: PLAN_STATUSES.find((x) => x === raw.status) ?? "pending",
+    });
+  }
+  return out;
 }

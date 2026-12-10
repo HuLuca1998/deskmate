@@ -46,6 +46,7 @@ const stored = obj({
   parent: opt(sessionId),
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
+  step: opt(str(300)),
   mark: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;

@@ -76,7 +76,8 @@ export const configOption = obj({
 const usage = obj({ used: num, size: num });
 /**
  * error：status 为 error 时，词条的键；archivedAt：归档的时间（侧栏不列，「会话」页的「已归档」里列）；
- * parent：上级对话（有就是别的 agent 派出来的子对话，adr-026 §3.1）；role：派它时给的角色；job：这一路活做得怎么样
+ * parent：上级对话（有就是别的 agent 派出来的子对话，adr-026 §3.1）；role：派它时给的角色；job：这一路活做得怎么样；
+ * step：它对应上级计划里的哪一步（任务面板把它的计划挂在那一步下面，§3.11）
  */
 const sessionMeta = obj({
   id,
@@ -93,6 +94,7 @@ const sessionMeta = obj({
   parent: opt(id),
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
+  step: opt(str(300)),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

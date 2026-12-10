@@ -34,6 +34,8 @@ export const T = {
   roles: "agents__roles",
   roleNew: "agents__role_new",
   rate: "agents__rate",
+  plan: "agents__plan",
+  pause: "agents__pause",
   start: "agents__start",
   wait: "agents__wait",
   peek: "agents__peek",
@@ -108,9 +110,46 @@ const START: KernelTool = {
     {
       role: str("Code of the role to use"),
       task: str("Full self-contained brief for the helper"),
+      step: str(
+        "Optional: which step of your own plan this helper is doing, so the owner sees its progress under that step",
+      ),
     },
     ["role", "task"],
   ),
+  annotations: LOCAL,
+};
+const PLAN: KernelTool = {
+  name: T.plan,
+  title: "Deskmate · Report your plan",
+  description:
+    "Report your plan and progress so the owner (and your lead, if you have one) can follow the work: the full list of steps each time, in order, each with a status. Call it once you have a plan and again whenever a step changes status.",
+  inputSchema: object(
+    {
+      steps: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            text: { type: "string" },
+            status: {
+              type: "string",
+              enum: ["pending", "in_progress", "completed"],
+            },
+          },
+          required: ["text", "status"],
+        },
+      },
+    },
+    ["steps"],
+  ),
+  annotations: LOCAL,
+};
+const PAUSE: KernelTool = {
+  name: T.pause,
+  title: "Deskmate · Pause a helper",
+  description:
+    "Make a helper you started, and every helper under it, stop what it is doing right now without discarding it. Use this first when the direction changes, then tell it the new direction with agents__send (a paused helper continues when it gets a message). Its context is kept.",
+  inputSchema: object({ id: str("Helper id") }, ["id"]),
   annotations: LOCAL,
 };
 const WAIT: KernelTool = {
@@ -169,8 +208,21 @@ const STOP: KernelTool = {
 /** 一个对话拿得到的派活工具：到层数上限的没有「启动」；没派过人的照样全给（清单固定，agent 的缓存不抖） */
 export function kernelTools(canDelegate: boolean): KernelTool[] {
   return canDelegate
-    ? [ROLES, ROLE_NEW, LIST, START, WAIT, PEEK, SEND, ANSWER, RATE, STOP]
-    : [];
+    ? [
+        ROLES,
+        ROLE_NEW,
+        LIST,
+        START,
+        WAIT,
+        PEEK,
+        SEND,
+        PAUSE,
+        ANSWER,
+        RATE,
+        STOP,
+        PLAN,
+      ]
+    : [PLAN];
 }
 
 export const isKernelTool = (name: string) =>

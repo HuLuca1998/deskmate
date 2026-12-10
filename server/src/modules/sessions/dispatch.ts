@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { answerOf, jobOf } from "../../chat/dispatch/answer.ts";
+import { answerOf, jobOf, planOf } from "../../chat/dispatch/answer.ts";
 import {
   lastReply,
   nativeAgentNotice,
@@ -81,6 +81,8 @@ export class DispatchService {
   private readonly mail: Courier;
   /** 下级挂着等上级答的请求 */
   private readonly asks = new Map<string, Pending>();
+  /** 被上级暂停的：这一轮被取消不算交活，等上级再发话 */
+  private readonly paused = new Set<string>();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
   private readonly guarded = new Set<string>();
   /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
@@ -189,6 +191,18 @@ export class DispatchService {
         this.stopTree(c.id);
         return { ok: { stopped: c.id } };
       }
+      case T.pause: {
+        const c = this.childOf(me, a.id);
+        if (!c) return { error: "No such helper of yours." };
+        return { ok: { paused: this.pauseTree(c.id) } };
+      }
+      case T.plan: {
+        const entries = planOf(a.steps);
+        if (!entries)
+          return { error: "steps must be a list of {text, status}." };
+        this.d.sessions.note(me, { t: Date.now(), type: "plan", entries });
+        return { ok: { recorded: entries.length } };
+      }
     }
     return { error: `Unknown tool ${name}.` };
   }
@@ -215,10 +229,12 @@ export class DispatchService {
         error:
           "Too many helpers are working in this task tree. Wait for some to finish before starting more.",
       };
+    const step = text(a.step)?.trim().slice(0, 300);
     const meta = await this.d.sessions.create(lead.projectId, role.agent, {
       parent: me,
       role: role.code,
       chosen: role.chosen,
+      ...(step ? { step } : {}),
     });
     const child = this.d.sessions.raw(meta.id);
     if (!child) return { error: "Could not start the helper." };
@@ -250,6 +266,7 @@ export class DispatchService {
       job: c.job,
       status: detail.meta.status,
       latest: lastReply(detail.events).slice(-2000),
+      plan: detail.events.findLast((e) => e.type === "plan")?.entries,
       usage: c.usage,
       helpers: this.children(c.id).map((x) => ({ id: x.id, job: x.job })),
     };
@@ -263,6 +280,7 @@ export class DispatchService {
     const mode: SendMode = SEND_MODES.find((m) => m === a.mode) ?? "queue";
     const wrapped = taskEnvelope(markOf(c), me, message);
     if (c.job !== "working") this.d.sessions.mark(c.id, { job: "working" });
+    this.paused.delete(c.id);
     if (!this.d.sessions.busy(c.id)) {
       this.d.sessions.send(c.id, wrapped, { from: me });
       return { ok: { delivery: "started now" } };
@@ -317,6 +335,12 @@ export class DispatchService {
       this.asked.delete(id);
       asked();
       return;
+    }
+    // 被上级暂停的：被取消的这一轮不算交活，排着的话也先不发，等上级再发话。
+    // 之后它正常跑完一轮（上级发了话，或者被它下级的通知叫醒）就算恢复了
+    if (this.paused.has(id)) {
+      if (stop === "cancelled") return;
+      this.paused.delete(id);
     }
     // 等着发给它的话（上级排队的、打断后的新方向）：有就接着发，这一轮的结束不算交活
     const next = this.mail.next(id);
@@ -452,6 +476,16 @@ export class DispatchService {
     return depthOf(this.d.sessions, id) < (this.d.maxDepth ?? MAX_DEPTH);
   }
 
+  /** 暂停一个下级和它名下的全部：正在跑的那一轮取消，活还算在做，上下文留着。回暂停了哪几个 */
+  private pauseTree(id: string): string[] {
+    const out = this.children(id).flatMap((c) => this.pauseTree(c.id));
+    if (this.d.sessions.raw(id)?.job !== "working") return out;
+    this.paused.add(id);
+    this.settle(id, "cancelled");
+    void this.d.sessions.cancel(id);
+    return [...out, id];
+  }
+
   /** 停掉一个下级和它名下的全部：先标成被停（它们的收尾不再往上报），再取消 */
   private stopTree(id: string): void {
     for (const c of this.children(id)) this.stopTree(c.id);
@@ -461,6 +495,7 @@ export class DispatchService {
       this.d.sessions.mark(id, { job: "stopped" });
       this.d.roles.ended(id, "stopped", s.usage?.used);
     }
+    this.paused.delete(id);
     this.settle(id, "cancelled");
     this.mail.forget(id);
     void this.d.sessions.cancel(id);
