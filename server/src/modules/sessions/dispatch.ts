@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { answerOf, jobOf } from "../../chat/dispatch/answer.ts";
-import { type Notice, Outbox } from "../../chat/dispatch/outbox.ts";
 import {
   lastReply,
   nativeAgentNotice,
-  noticeEnvelope,
   rules,
   taskEnvelope,
 } from "../../chat/dispatch/text.ts";
@@ -30,6 +28,7 @@ import type { JsonFile } from "../../store/json-file.ts";
 import type { Settled } from "../owner/service.ts";
 import type { RoleService } from "../roles/service.ts";
 import { archiveTree } from "./dispatch-archive.ts";
+import { Courier } from "./dispatch-courier.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
 import type { SessionService } from "./service.ts";
 
@@ -68,8 +67,6 @@ const WAKE_MS = 1500;
 const MAX_DEPTH = 3;
 const MAX_ACTIVE = 8;
 const RATE_MS = 120_000;
-const WAIT_DEFAULT_S = 45;
-const WAIT_MAX_S = 90;
 
 interface Pending {
   child: string;
@@ -80,25 +77,22 @@ const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 export class DispatchService {
   private readonly d: DispatchDeps;
-  private readonly outbox: Outbox;
-  /** 上级正挂在「等待」工具里 */
-  private readonly waiters = new Map<string, (n: Notice[]) => void>();
+  /** 通知和排着的话怎么送到（dispatch-courier.ts） */
+  private readonly mail: Courier;
   /** 下级挂着等上级答的请求 */
   private readonly asks = new Map<string, Pending>();
-  /** 等这个对话这一轮结束再发给它的话（上级排队的、打断后的新方向） */
-  private readonly queued = new Map<
-    string,
-    { text: string; from?: string }[]
-  >();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
   private readonly guarded = new Set<string>();
-  private readonly waking = new Map<string, NodeJS.Timeout>();
   /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
   private readonly asked = new Map<string, () => void>();
 
   constructor(deps: DispatchDeps) {
     this.d = deps;
-    this.outbox = new Outbox(deps.file);
+    this.mail = new Courier({
+      sessions: deps.sessions,
+      file: deps.file,
+      wakeMs: deps.wakeMs ?? WAKE_MS,
+    });
     deps.sessions.hooks = {
       turnEnd: (id, stop) => this.onTurnEnd(id, stop),
       route: (id, ask, signal) => this.route(id, ask, signal),
@@ -179,7 +173,7 @@ export class DispatchService {
       case T.start:
         return this.start(me, a);
       case T.wait:
-        return { ok: await this.wait(me, a.timeout_s) };
+        return { ok: await this.mail.wait(me, a.timeout_s) };
       case T.peek: {
         const c = this.childOf(me, a.id);
         if (!c) return { error: "No such helper of yours." };
@@ -247,29 +241,6 @@ export class DispatchService {
     };
   }
 
-  private wait(me: string, timeout: unknown): Promise<Record<string, unknown>> {
-    const have = this.take(me);
-    if (have.length > 0) return Promise.resolve({ events: have.map(event) });
-    const s =
-      typeof timeout === "number" && timeout > 0
-        ? Math.min(timeout, WAIT_MAX_S)
-        : WAIT_DEFAULT_S;
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.waiters.delete(me);
-        resolve({
-          events: [],
-          note: "Nothing yet. You may end your turn; you will be notified.",
-        });
-      }, s * 1000);
-      timer.unref?.();
-      this.waiters.set(me, (ns) => {
-        clearTimeout(timer);
-        resolve({ events: ns.map(event) });
-      });
-    });
-  }
-
   private look(c: StoredSession): Record<string, unknown> {
     const detail = this.d.sessions.get(c.id);
     return {
@@ -304,11 +275,11 @@ export class DispatchService {
     if (mode === "interrupt") {
       // 打断：挂着的请求撤掉，新方向排在最前面（有话排着，这一轮的收尾就不算交活）
       this.settle(c.id, "cancelled");
-      this.queue(c.id, { text: wrapped, from: me }, true);
+      this.mail.queue(c.id, { text: wrapped, from: me }, true);
       await this.d.sessions.cancel(c.id);
       return { ok: { delivery: "interrupted; continuing with your message" } };
     }
-    this.queue(c.id, { text: wrapped, from: me });
+    this.mail.queue(c.id, { text: wrapped, from: me });
     return {
       ok: {
         delivery:
@@ -348,7 +319,7 @@ export class DispatchService {
       return;
     }
     // 等着发给它的话（上级排队的、打断后的新方向）：有就接着发，这一轮的结束不算交活
-    const next = this.queued.get(id)?.shift();
+    const next = this.mail.next(id);
     if (next) {
       try {
         this.d.sessions.send(id, next.text, {
@@ -356,13 +327,13 @@ export class DispatchService {
         });
       } catch {
         // 没发出去（正好又忙了）：放回去，它下一轮结束再发
-        this.queue(id, next, true);
+        this.mail.queue(id, next, true);
       }
       return;
     }
     // 它自己的下级来的通知还没投：叫醒它
-    if (this.outbox.pending(id).length > 0) {
-      this.wake(id);
+    if (this.mail.has(id)) {
+      this.mail.wake(id);
       return;
     }
     // 名下还有下级没交活：这一轮结束不算交活（主对话也不算空下来），等下级的通知把它叫醒
@@ -375,7 +346,7 @@ export class DispatchService {
     const job = jobOf(stop);
     this.d.sessions.mark(id, { job });
     this.d.roles.ended(id, job, s.usage?.used);
-    this.post({
+    this.mail.post({
       to: s.parent,
       from: id,
       kind: "finished",
@@ -408,7 +379,7 @@ export class DispatchService {
       },
       { once: true },
     );
-    this.post({
+    this.mail.post({
       to: s.parent,
       from: id,
       kind: ask.kind === "permission" ? "needs_decision" : "needs_answer",
@@ -462,68 +433,8 @@ export class DispatchService {
     const s = this.d.sessions.raw(id);
     if (!s || this.guarded.has(id)) return;
     this.guarded.add(id);
-    this.queue(id, { text: nativeAgentNotice(markOf(s)) }, true);
+    this.mail.queue(id, { text: nativeAgentNotice(markOf(s)) }, true);
     void this.d.sessions.cancel(id);
-  }
-
-  // —— 通知 ——
-
-  private post(n: Omit<Notice, "id" | "at">): void {
-    if (!this.d.sessions.raw(n.to)) return;
-    this.outbox.add(n);
-    const waiter = this.waiters.get(n.to);
-    if (waiter) {
-      this.waiters.delete(n.to);
-      waiter(this.take(n.to));
-      return;
-    }
-    // 正忙的不打扰：它这一轮结束时 onTurnEnd 会来叫醒
-    if (!this.d.sessions.busy(n.to)) this.wake(n.to);
-  }
-
-  private take(to: string): Notice[] {
-    const ns = this.outbox.pending(to);
-    this.outbox.done(ns.map((n) => n.id));
-    return ns;
-  }
-
-  /** 攒一小会儿再发一轮话叫醒：前后脚到的并成一轮。发成功才从盘上删 */
-  private wake(to: string): void {
-    if (this.waking.has(to)) return;
-    const timer = setTimeout(() => {
-      this.waking.delete(to);
-      const s = this.d.sessions.raw(to);
-      if (!s) {
-        this.outbox.drop((n) => n.to === to);
-        return;
-      }
-      const ns = this.outbox.pending(to);
-      if (ns.length === 0 || this.d.sessions.busy(to)) return;
-      const from = ns.every((n) => n.from === ns[0]?.from)
-        ? ns[0]?.from
-        : undefined;
-      try {
-        this.d.sessions.send(to, noticeEnvelope(markOf(s), ns), {
-          ...(from === undefined ? {} : { from }),
-        });
-        this.outbox.done(ns.map((n) => n.id));
-      } catch {
-        // 没发出去（正好又忙了）：留在盘上，它这一轮结束再来
-      }
-    }, this.d.wakeMs ?? WAKE_MS);
-    timer.unref?.();
-    this.waking.set(to, timer);
-  }
-
-  private queue(
-    id: string,
-    item: { text: string; from?: string },
-    first = false,
-  ): void {
-    const q = this.queued.get(id) ?? [];
-    if (first) q.unshift(item);
-    else q.push(item);
-    this.queued.set(id, q);
   }
 
   // —— 树 ——
@@ -550,9 +461,8 @@ export class DispatchService {
       this.d.sessions.mark(id, { job: "stopped" });
       this.d.roles.ended(id, "stopped", s.usage?.used);
     }
-    this.queued.delete(id);
     this.settle(id, "cancelled");
-    this.outbox.drop((n) => n.from === id || n.to === id);
+    this.mail.forget(id);
     void this.d.sessions.cancel(id);
   }
 
@@ -561,13 +471,13 @@ export class DispatchService {
    * 等上级答的请求答不回去了，丢掉。没投出去的「交活」通知留着，等上级下次结束一轮时投
    */
   private recover(): void {
-    this.outbox.drop((n) => n.kind !== "finished");
+    this.mail.outbox.drop((n) => n.kind !== "finished");
     for (const s of this.d.sessions.all()) {
       if (!s.parent || s.job !== "working") continue;
       this.d.sessions.mark(s.id, { job: "failed" });
       this.d.roles.ended(s.id, "failed", s.usage?.used);
       if (this.d.sessions.raw(s.parent))
-        this.outbox.add({
+        this.mail.outbox.add({
           to: s.parent,
           from: s.id,
           kind: "finished",
@@ -581,6 +491,3 @@ export class DispatchService {
 }
 
 const markOf = (s: StoredSession) => s.mark ?? s.id.slice(0, 8);
-
-/** 给上级看的一条事件 */
-const event = (n: Notice) => ({ from: n.from, type: n.kind, ...n.body });
