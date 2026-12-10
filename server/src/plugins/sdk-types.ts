@@ -57,7 +57,7 @@ export interface NowPlaying {
 /** 「打开」的目标（插件接口 1.8，adr-022）：路径一律是项目内的相对路径 */
 export type OpenTarget =
   | { kind: "file"; project: string; path: string; line?: number }
-  | { kind: "gitDiff"; project: string; path: string }
+  | { kind: "gitDiff"; project: string; path: string; commit?: string }
   | { kind: "commit"; project: string; oid: string }
   | { kind: "branch"; project: string; name: string };
 
