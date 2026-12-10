@@ -59,7 +59,7 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 一个模块 | `modules/<模块>/{api,service}.ts`，在 `http/mount.ts` 合进去 | tsc | [15-api](15-api.md) §7 |
 | 一种推送事件 | `contract/api/events.ts`；不该补发的进 `http/events-hub.ts` 的 `TRANSIENT`，重连不该重放的进界面的 `ONE_SHOT` | 靠自觉 | [15-api](15-api.md) §6 |
 | 一个错误码 | `contract/api/errors.ts` + 中英词条 | `scripts/check/i18n.mjs` | [15-api](15-api.md) §5 |
-| 一家 agent | `contract/chat/views.ts` 的 `AGENT_IDS` + `chat/agents/<名>.ts` + `agents/index.ts` | tsc（`Record<AgentId, AgentAdapter>`） | `chat/agents/adapter.ts` 文件头、adr-017 |
+| 一家 agent | `contract/chat/views.ts` 的 `AGENT_IDS` + `chat/agents/<名>.ts` + `agents/index.ts`。派子 agent 用的几项（关自带子 agent、系统提示词的私有写法、插话、忙时再发话怎么算）都是可选的，不写就按握手报的能力走标准 ACP | tsc（`Record<AgentId, AgentAdapter>`） | `chat/agents/adapter.ts` 文件头、adr-017、adr-026 §3.2 |
 | 环境里的一个依赖 | `env/catalog.ts` 的 `CATALOG` | 测试 | adr-018 |
 | 一条命令行子命令 | `cli/args.ts`；接口型的直接来自路由表 | 测试 | [15-api](15-api.md) §9 |
 | 一种窗口 | `windows/` 一个文件，由 `windows/desk-windows.ts` 编排 | 靠自觉 | [05-electron](05-electron.md) §1 |
