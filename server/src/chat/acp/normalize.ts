@@ -15,6 +15,7 @@ import {
 } from "../../contract/chat/events.ts";
 import { HINT_KEY } from "../../contract/chat/form.ts";
 import { isRec } from "../../contract/chat/shape.ts";
+import { canonicalArgs, mcpResultOf } from "../../contract/chat/tool-views.ts";
 import type { ConfigOption, Usage } from "../../contract/chat/views.ts";
 import type { AgentAdapter } from "../agents/adapter.ts";
 
@@ -98,6 +99,38 @@ export function inputOf(raw: unknown): string | undefined {
 const kindOf = (v: unknown): ToolKind | undefined =>
   v === undefined ? undefined : (TOOL_KINDS.find((k) => k === v) ?? "other");
 
+/**
+ * 认出 MCP 调用（adr-027 §6）：codex 把它报成 execute，`rawInput` 是 `{ server, tool, arguments }`，
+ * `_meta.is_mcp_tool_call`，结果在 `rawOutput: { result, error }`。认出来种类改成 mcp，参数只留 arguments。
+ * agy 的写法不一样，在它的适配文件里认。
+ */
+function mcpOf(u: Rec, p: ToolPatch): void {
+  const raw = isRec(u.rawInput) ? u.rawInput : undefined;
+  const server = str(raw?.server);
+  const tool = str(raw?.tool);
+  const flagged = isRec(u._meta) && u._meta.is_mcp_tool_call === true;
+  if (!(server && tool && raw && "arguments" in raw) && !flagged) return;
+  p.kind = "mcp";
+  if (server && tool) {
+    const args = canonicalArgs(raw?.arguments);
+    p.mcp = {
+      server: server.slice(0, 200),
+      tool: tool.slice(0, 200),
+      ...(args === undefined ? {} : { args }),
+    };
+    const shown = inputOf(raw?.arguments ?? {});
+    if (shown !== undefined) p.input = shown;
+  }
+  const out = isRec(u.rawOutput) ? u.rawOutput : undefined;
+  if (out) {
+    const result = mcpResultOf(out.result);
+    const error =
+      str(out.error) ?? (isRec(out.error) ? str(out.error.message) : undefined);
+    if (result) p.result = result;
+    else if (error) p.result = { text: error.slice(0, 4000), error: true };
+  }
+}
+
 /** tool_call / tool_call_update（还有权限请求里带的 toolCall）→ 一次更新 */
 export function toolPatch(u: Rec, dialect: Dialect): ToolPatch | undefined {
   const id = str(u.toolCallId);
@@ -111,6 +144,7 @@ export function toolPatch(u: Rec, dialect: Dialect): ToolPatch | undefined {
   if (status) p.status = status;
   const input = inputOf(u.rawInput);
   if (input !== undefined) p.input = input;
+  mcpOf(u, p);
 
   const texts: string[] = [];
   const diffs: ToolDiff[] = [];

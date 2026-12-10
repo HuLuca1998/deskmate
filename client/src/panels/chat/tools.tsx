@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Minus,
   Pencil,
+  Plug,
   Search,
   SlidersHorizontal,
   Terminal,
@@ -43,6 +44,7 @@ const ICONS: Record<ToolKind, typeof Terminal> = {
   fetch: Globe,
   think: Brain,
   switch_mode: SlidersHorizontal,
+  mcp: Plug,
   other: Wrench,
 };
 export const toolIcon = (kind: ToolKind) => ICONS[kind];

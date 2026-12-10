@@ -28,6 +28,8 @@ export interface ToolResult {
   content: unknown[];
   isError?: boolean;
   structuredContent?: unknown;
+  /** 插件交来的视图数据（adr-027 §7）：网关记给界面后摘掉，不交给 agent；下游服务给的不收 */
+  view?: unknown;
 }
 
 interface Rpc {

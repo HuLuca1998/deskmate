@@ -166,7 +166,12 @@ export class PluginToolHub {
     this.pending.delete(callId);
     if (typeof r?.error === "string")
       p.done(errorResult(r.error.slice(0, 1000)));
-    else p.done(capResult(readToolResult(r?.result)));
+    else {
+      // 视图数据只给界面：先量 content 的大小，再挂上 view（网关记下后摘掉）
+      const view = record(r?.result)?.view;
+      const out = capResult(readToolResult(r?.result));
+      p.done(view === undefined || out.isError ? out : { ...out, view });
+    }
     return true;
   }
 }

@@ -29,6 +29,12 @@ export const agy: AgentAdapter = {
       p.output = keepTail(out, LIMITS.output);
     const exit = rawExitCode(raw);
     if (exit !== undefined) p.exit = exit;
+    // 我们网关的工具：agy 叫它 mcp_deskmate_<工具>；参数落在哪还没实测，只按名字配对（adr-027 §5）
+    const name = gatewayName(raw);
+    if (name) {
+      p.kind = "mcp";
+      p.mcp = { server: "deskmate", tool: name };
+    }
   },
 
   // agy 把我们网关的工具叫 mcp_deskmate_<工具>（adr-016 实测），调之前每次都先问一遍权限
@@ -47,3 +53,17 @@ export const agy: AgentAdapter = {
     return base && names.has(base) ? { noteFor: base } : undefined;
   },
 };
+
+/** 从标题、调用 id、rawInput.ToolName 里找 mcp_deskmate_<工具>，回工具名 */
+function gatewayName(raw: Record<string, unknown>): string | undefined {
+  for (const v of [
+    raw.title,
+    isRec(raw.rawInput) ? raw.rawInput.ToolName : undefined,
+    raw.toolCallId,
+  ]) {
+    if (typeof v !== "string") continue;
+    const m = /mcp_deskmate_([\w-]{1,200})/.exec(v);
+    if (m?.[1]) return m[1];
+  }
+  return undefined;
+}

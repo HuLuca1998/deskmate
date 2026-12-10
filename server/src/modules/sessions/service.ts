@@ -12,6 +12,7 @@ import {
   keepTail,
   LIMITS,
 } from "../../contract/chat/events.ts";
+import type { McpCall } from "../../contract/chat/tool-views.ts";
 import {
   AGENT_IDS,
   type AgentId,
@@ -118,6 +119,16 @@ export class SessionService {
   ): { session: string; project: string } | undefined {
     const s = this.d.store.list().find((x) => x.mount === token);
     return s ? { session: s.id, project: s.projectId } : undefined;
+  }
+
+  /** 网关的一次调用记进挂载所属的对话（adr-027 §5）；不属于哪个对话的（命令行挂的）不记 */
+  recordCall(token: string, call: McpCall): void {
+    const session = this.originOfMount(token)?.session;
+    if (session)
+      this.entry(session).recorder.add(
+        { t: Date.now(), type: "mcp", call },
+        true,
+      );
   }
 
   /**

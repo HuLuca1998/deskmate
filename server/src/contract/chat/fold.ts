@@ -7,11 +7,13 @@ import {
   keepTail,
   LIMITS,
   type PlanEntry,
+  type ReceiptState,
   type ToolDiff,
   type ToolKind,
   type ToolPatch,
   type ToolStatus,
 } from "./events.ts";
+import type { McpCall, McpResult } from "./tool-views.ts";
 
 /**
  * 把对话事件叠成界面上的一条条（adr-017 §4）。纯函数，server 和界面共用：
@@ -34,6 +36,16 @@ export interface ToolItem {
   diffs: ToolDiff[];
   start: number;
   end?: number;
+  /** agent 报的是 MCP 调用（adr-027 §6） */
+  mcp?: { server: string; tool: string; args?: string };
+  /** agent 报来的 MCP 结果 */
+  result?: McpResult;
+  /** 网关记的同一次调用（adr-027 §5）：配上了才有；网关先到、agent 的卡没来时，这一条只有它 */
+  call?: McpCall;
+  /** 网关先开了这条，后来配上的 agent 那张卡的 id */
+  alias?: string;
+  /** 回执被撤回 / 恢复过（adr-026 §9.4） */
+  receipt?: ReceiptState;
 }
 
 export type ChatItem = { key: string } & (
@@ -96,7 +108,57 @@ function applyTool(item: ToolItem, p: ToolPatch, t: number): ToolItem {
   if (p.exit !== undefined) next.exit = p.exit;
   if (p.paths) next.paths = p.paths;
   if (p.diffs) next.diffs = p.diffs;
+  if (p.mcp) next.mcp = p.mcp;
+  if (p.result) next.result = p.result;
   return next;
+}
+
+/** 网关的一次调用并进一条：开始、结束两条按 id 合起来，后来的字段盖前面的 */
+function applyCall(item: ToolItem, call: McpCall, t: number): ToolItem {
+  const next: ToolItem = { ...item, call: { ...item.call, ...call } };
+  // 只有网关这一条（agent 的卡没配上）：状态、标题跟网关走
+  if (item.id.startsWith("gw:")) {
+    if (call.title) next.title = call.title;
+    next.status =
+      call.state === "running"
+        ? "in_progress"
+        : call.state === "done"
+          ? "completed"
+          : "failed";
+    if (call.state !== "running" && next.end === undefined) next.end = t;
+  }
+  return next;
+}
+
+/** 网关那次调用和 agent 报的那张卡是不是同一次：deskmate 网关、同一个工具名、参数（两边都有时）一样 */
+const sameCall = (
+  mcp: ToolItem["mcp"],
+  call: Pick<McpCall, "tool" | "args">,
+): boolean =>
+  mcp !== undefined &&
+  mcp.server === GATEWAY_SERVER &&
+  mcp.tool === call.tool &&
+  (mcp.args === undefined || call.args === undefined || mcp.args === call.args);
+
+/** 挂给 agent 的网关在 mcpServers 里的名字（adr-016 §4） */
+export const GATEWAY_SERVER = "deskmate";
+
+/** 这一轮（往回到主人说的那句为止）里第一个满足 pick 的工具：回条目下标和工具 */
+function findInTurn(
+  items: ChatItem[],
+  pick: (t: ToolItem) => boolean,
+): { i: number; tool: ToolItem } | undefined {
+  let found: { i: number; tool: ToolItem } | undefined;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (!item || item.kind === "user") break;
+    if (item.kind !== "tools") continue;
+    for (let k = item.tools.length - 1; k >= 0; k--) {
+      const tool = item.tools[k];
+      if (tool && pick(tool)) found = { i, tool };
+    }
+  }
+  return found;
 }
 
 /** 工具有结果了，或者它那一轮已经结束（没等到结果）：不再算「正在跑」 */
@@ -218,17 +280,43 @@ export function foldChat(
           });
         break;
       case "tool": {
-        const i = at(`tool:${e.tool.id}`);
+        const id = e.tool.id;
+        const mine = (x: ToolItem) => x.id === id || x.alias === id;
+        const i = at(`tool:${id}`);
         const item = i === undefined ? undefined : items[i];
-        if (
+        // 网关先到、开了一条只有它的：这张卡就并进那一条
+        const early =
+          item === undefined && e.tool.mcp
+            ? findInTurn(
+                items,
+                (x) =>
+                  x.alias === undefined &&
+                  x.call !== undefined &&
+                  x.id.startsWith("gw:") &&
+                  sameCall(e.tool.mcp, x.call),
+              )
+            : undefined;
+        if (early) {
+          const group = items[early.i];
+          if (group?.kind === "tools")
+            items[early.i] = {
+              ...group,
+              tools: group.tools.map((x) =>
+                x === early.tool
+                  ? applyTool({ ...x, alias: id }, e.tool, e.t)
+                  : x,
+              ),
+            };
+          index.set(`tool:${id}`, early.i);
+        } else if (
           i !== undefined &&
           item?.kind === "tools" &&
-          item.tools.some((x) => x.id === e.tool.id)
+          item.tools.some(mine)
         ) {
           items[i] = {
             ...item,
             tools: item.tools.map((x) =>
-              x.id === e.tool.id ? applyTool(x, e.tool, e.t) : x,
+              mine(x) ? applyTool(x, e.tool, e.t) : x,
             ),
           };
         } else {
@@ -241,6 +329,69 @@ export function foldChat(
             index.set(`tool:${e.tool.id}`, n);
           }
         }
+        break;
+      }
+      case "mcp": {
+        const key = `mcp:${e.call.id}`;
+        let i = at(key);
+        let hit =
+          i === undefined
+            ? undefined
+            : (() => {
+                const g = items[i];
+                return g?.kind === "tools"
+                  ? g.tools.find((x) => x.call?.id === e.call.id)
+                  : undefined;
+              })();
+        if (!hit) {
+          // agent 的卡先到：找这一轮里还没配上的同一次
+          const f = findInTurn(
+            items,
+            (x) => x.call === undefined && sameCall(x.mcp, e.call),
+          );
+          if (f) {
+            i = f.i;
+            hit = f.tool;
+          }
+        }
+        if (i !== undefined && hit) {
+          const g = items[i];
+          const target = hit;
+          if (g?.kind === "tools")
+            items[i] = {
+              ...g,
+              tools: g.tools.map((x) =>
+                x === target ? applyCall(x, e.call, e.t) : x,
+              ),
+            };
+          index.set(key, i);
+          break;
+        }
+        // 配不上：单独一条，插在这一轮的工具后面（adr-027 §5）
+        const tool = applyCall(
+          { ...newTool(`gw:${e.call.id}`, e.t), toolKind: "mcp" },
+          e.call,
+          e.t,
+        );
+        if (last?.kind === "tools") {
+          items[n - 1] = { ...last, tools: [...last.tools, tool] };
+          index.set(key, n - 1);
+        } else {
+          items.push({ kind: "tools", key: `e${no}`, tools: [tool] });
+          index.set(key, n);
+        }
+        break;
+      }
+      case "receipt": {
+        const i = at(`mcp:${e.call}`);
+        const g = i === undefined ? undefined : items[i];
+        if (i !== undefined && g?.kind === "tools")
+          items[i] = {
+            ...g,
+            tools: g.tools.map((x) =>
+              x.call?.id === e.call ? { ...x, receipt: e.state } : x,
+            ),
+          };
         break;
       }
       case "plan": {

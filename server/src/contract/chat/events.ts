@@ -13,6 +13,7 @@ import {
   str,
   tagged,
 } from "./shape.ts";
+import { mcpCall, readMcpResult } from "./tool-views.ts";
 
 /**
  * 对话记录的事件（docs/adr-017-对话与项目.md §4）：server 把 ACP 的原始消息换成这几样，追加写进每个对话的 .jsonl，
@@ -30,8 +31,13 @@ export const TOOL_KINDS = [
   "think",
   "fetch",
   "switch_mode",
+  /** MCP 工具调用（agent 自己的或经 Deskmate 网关的）：codex 报成 execute，normalize 认出来改成这个（adr-027 §6） */
+  "mcp",
   "other",
 ] as const;
+/** 回执的状态：撤回了、又恢复了 */
+export const RECEIPT_STATES = ["undone", "redone"] as const;
+export type ReceiptState = (typeof RECEIPT_STATES)[number];
 export const TOOL_STATUSES = [
   "pending",
   "in_progress",
@@ -96,6 +102,10 @@ const toolPatch = obj({
   exit: opt(int),
   paths: opt(arr(str(), 1000)),
   diffs: opt(arr(toolDiff, 200)),
+  /** 是 MCP 调用：哪个服务的哪个工具，参数的规范写法（和网关那一侧配对用，adr-027 §5） */
+  mcp: opt(obj({ server: str(200), tool: str(200), args: opt(str(4_001)) })),
+  /** agent 报来的 MCP 结果（codex 的 rawOutput） */
+  result: opt(readMcpResult),
 });
 const planEntry = obj({ content: str(4000), status: lit(PLAN_STATUSES) });
 
@@ -143,6 +153,10 @@ const chatEvent = tagged("type", {
   plan: obj({ t, entries: arr(planEntry, 500, true) }),
   ask: obj({ t, id, ask: askContent }),
   answer: obj({ t, id, state: lit(ASK_STATES), answer: opt(askAnswer) }),
+  /** 网关记的一次 MCP 调用（adr-027 §5） */
+  mcp: obj({ t, call: mcpCall }),
+  /** 主人点了回执的撤回 / 恢复，插件做完的结果（adr-026 §9.4）；call 是网关那次调用的 id */
+  receipt: obj({ t, call: str(120), state: lit(RECEIPT_STATES) }),
   turnStart: obj({ t }),
   turnEnd: obj({ t, stop: str(100) }),
   error: obj({ t, key: str(200), detail: opt(str(4000)) }),

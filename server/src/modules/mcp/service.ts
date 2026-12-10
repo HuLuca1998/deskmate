@@ -16,6 +16,8 @@ import {
   transportTarget,
 } from "../../contract/mcp.ts";
 import type { EventHub } from "../../http/events-hub.ts";
+import { type AskOwner, approve } from "../../mcp/approve.ts";
+import { type CallSink, recordCall } from "../../mcp/call-record.ts";
 import {
   Downstream,
   type DownstreamTool,
@@ -75,13 +77,6 @@ interface Desc {
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
-/** 要主人点头的一次工具调用：卡片上显示的那几样 */
-export interface ToolAsk {
-  title: string;
-  effect: ToolEffect;
-  args: unknown;
-}
-export type ToolAnswer = "once" | "always" | "deny" | "timeout";
 
 interface Exposure {
   exposed: string;
@@ -113,9 +108,9 @@ export class McpService {
    * 工具没设成「直接用」时，去调用它的那个对话里问主人：这次允许 / 以后都直接用 / 不允许。
    * 同样由对话那一层填；回 undefined 是这个挂载不属于哪个开着的对话，没处问。
    */
-  askOwner:
-    | ((token: string, tool: ToolAsk) => Promise<ToolAnswer | undefined>)
-    | undefined;
+  askOwner: AskOwner | undefined;
+  /** 每次调用记进那个对话（adr-027 §5）：对话那一层填 */
+  onCall: CallSink | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
@@ -375,50 +370,69 @@ export class McpService {
       return errorResult(
         `Tool ${name} is not available: the Deskmate owner turned it off or it does not exist.`,
       );
+    const title = `${e.desc.name} · ${e.tool.title ?? e.tool.name}`;
+    const rec = recordCall(this.onCall, mount.token, {
+      tool: name,
+      title,
+      ...(e.desc.source.kind === "plugin"
+        ? { plugin: e.desc.source.plugin }
+        : {}),
+      args,
+    });
+    return this.run(mount, e, name, args, title).then(
+      (r) => (r.denied ? rec.denied(r.result) : rec.done(r.result)),
+      (err: unknown) => rec.done(errorResult(String(err))),
+    );
+  }
+
+  /** 真去调：先过免问，再转给插件或下游；denied 是主人没放行 */
+  private async run(
+    mount: Mount,
+    e: Exposure,
+    name: string,
+    args: unknown,
+    title: string,
+  ): Promise<{ result: ToolResult; denied?: boolean }> {
     if (e.approval !== "auto") {
-      // 在调用它的那个对话里就地问主人（product.md 第 107 条）；不是从对话来的挂载没处问，照旧让主人去设置里放行
-      const answer = await this.askOwner?.(mount.token, {
-        title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
+      const ok = await approve(this.askOwner, mount.token, name, {
+        title,
         effect: e.effect,
         args,
       });
-      if (answer === undefined)
-        return errorResult(
-          `Tool ${name} needs the Deskmate owner's approval. Ask the owner to set it to "use directly" in Deskmate's MCP page, then try again.`,
-        );
-      if (answer === "timeout")
-        return errorResult(
-          `The owner has not answered the approval request for ${name} yet. Do not retry now; tell the owner it is waiting for them in the chat.`,
-        );
-      if (answer === "deny")
-        return errorResult(
-          `The owner declined to let you use ${name}. Do not retry it or work around it with another tool; ask the owner what they want instead.`,
-        );
-      if (answer === "always")
+      if (typeof ok !== "string") return { result: ok, denied: true };
+      if (ok === "always")
         this.updateTool(e.desc.id, e.tool.name, { approval: "auto" });
     }
     if (e.desc.kind === "tools") {
       const plugin =
         e.desc.source.kind === "plugin" ? e.desc.source.plugin : "";
-      return this.hub.call(
-        plugin,
-        e.tool.name,
-        args,
-        this.origin?.(mount.token),
-      );
+      return {
+        result: await this.hub.call(
+          plugin,
+          e.tool.name,
+          args,
+          this.origin?.(mount.token),
+        ),
+      };
     }
     try {
       await this.ensure(e.desc);
       const conn = this.runtime.get(e.desc.id)?.conn;
       if (!conn)
-        return errorResult(
-          `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
-        );
-      return capResult(await conn.callTool(e.tool.name, args));
+        return {
+          result: errorResult(
+            `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
+          ),
+        };
+      // 下游服务不许带视图数据（adr-027 §7）
+      const { view: _view, ...r } = await conn.callTool(e.tool.name, args);
+      return { result: capResult(r) };
     } catch (err) {
-      return errorResult(
-        `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
-      );
+      return {
+        result: errorResult(
+          `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
+        ),
+      };
     }
   }
 
