@@ -69,10 +69,8 @@ export function EnvironmentHeader() {
         <div className="flex items-center gap-3 px-4 py-3">
           <span
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-lg shadow-[inset_0_0_0_1px_var(--border)]",
-              shellOk
-                ? "bg-ok/12 text-ok shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ok)_24%,transparent)]"
-                : "bg-warn/14 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_28%,transparent)]",
+              "grid size-9 shrink-0 place-items-center rounded-lg",
+              shellOk ? "bg-ok/12 text-ok" : "bg-warn/14 text-warn",
             )}
           >
             {shellOk ? (
@@ -88,7 +86,7 @@ export function EnvironmentHeader() {
                 {t(shellOk ? "settings:env.shellOk" : "settings:env.shellFallback")}
               </b>
               {env?.shell.path ? (
-                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                <code className="rounded-md bg-secondary/75 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 select-text">
                   {env.shell.path}
                 </code>
               ) : null}

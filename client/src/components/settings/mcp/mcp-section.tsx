@@ -146,8 +146,15 @@ function McpManager() {
 
   return (
     <div ref={containerRef} className="flex flex-col gap-3.5">
-      {/* 紧凑网关状态与操作栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-secondary/35 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+      {/* 紧凑网关状态与操作栏（空状态无操作时收成轻状态行，避免与下方空卡片叠双框） */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2.5",
+          servers.length > 0
+            ? "rounded-xl bg-secondary/35 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+            : "px-0.5 py-0.5",
+        )}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <i aria-hidden className={cn("size-1.5 rounded-full", mounts > 0 ? "bg-ok" : "bg-muted-foreground/45")} />
@@ -227,7 +234,7 @@ function McpManager() {
         </div>
       ) : servers.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-card/70 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--border)]">
-          <span className="grid size-12 place-items-center rounded-2xl bg-secondary/80 text-primary shadow-[inset_0_0_0_1px_var(--border)]">
+          <span className="grid size-12 place-items-center rounded-2xl bg-secondary/75 text-primary">
             <Plug className="size-5" aria-hidden />
           </span>
           <div className="flex max-w-sm flex-col gap-1">

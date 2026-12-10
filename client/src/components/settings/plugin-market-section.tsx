@@ -53,7 +53,12 @@ function MarketHeader(props: {
   return (
     <div
       data-market-header=""
-      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2.5",
+        summary.installedCount > 0
+          ? "rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+          : "px-0.5 py-0.5",
+      )}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
@@ -225,7 +230,7 @@ function MarketCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

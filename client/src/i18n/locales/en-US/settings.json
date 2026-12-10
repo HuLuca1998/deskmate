@@ -58,8 +58,7 @@
       "clearedUpdates": "Cleared update package cache.",
       "openPlugin": "Open “{{name}}” cache folder in Finder",
       "clearPlugin": "Clear “{{name}}” cache",
-      "clearedPlugin": "Cleared cache for “{{name}}”.",
-      "empty": "No clearable cache right now. App settings and plugin data are never touched by cache cleanup."
+      "clearedPlugin": "Cleared cache for “{{name}}”."
     }
   },
   "mode": {

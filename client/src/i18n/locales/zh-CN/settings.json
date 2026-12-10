@@ -58,8 +58,7 @@
       "clearedUpdates": "已清理更新安装包缓存。",
       "openPlugin": "在访达中打开「{{name}}」缓存目录",
       "clearPlugin": "清理「{{name}}」缓存",
-      "clearedPlugin": "已清理「{{name}}」缓存。",
-      "empty": "当前没有可清理的缓存；应用配置与插件业务数据不会受清理影响。"
+      "clearedPlugin": "已清理「{{name}}」缓存。"
     }
   },
   "mode": {

@@ -24,8 +24,8 @@ import type { SessionView } from "./views.ts";
  * 快捷键随运行外壳切换（客户端 ⌘1…⌘9，浏览器 ⌥1…⌥9）并在悬停提示与下拉中清晰展示。
  */
 
-/** 最多直接排几个；面板不到这么宽时一个都不排 */
-export const INLINE_MAX = 4;
+/** 最多直接排几个（保留核心三视图直出，其余收进更多下拉以控顶栏图标数）；面板不到门槛宽时全收进下拉 */
+export const INLINE_MAX = 3;
 export const INLINE_MIN_WIDTH = 560;
 
 interface BarProps {

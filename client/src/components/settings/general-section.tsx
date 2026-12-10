@@ -151,9 +151,7 @@ function CacheControl() {
         </div>
       </div>
 
-      {updatesBytes === 0 && plugins.length === 0 ? (
-        <p className="m-0 px-1 text-xs leading-relaxed text-muted-foreground">{t("settings:general.cache.empty")}</p>
-      ) : (
+      {updatesBytes > 0 || plugins.length > 0 ? (
         <div className="flex flex-col divide-y divide-border rounded-lg bg-secondary/30 px-3 shadow-[inset_0_0_0_1px_var(--border)]">
           {updatesBytes > 0 ? (
             <div className="flex items-center justify-between gap-3 py-2 text-xs">
@@ -218,7 +216,7 @@ function CacheControl() {
             );
           })}
         </div>
-      )}
+      ) : null}
       <ConfirmDialog
         open={confirmClearAll}
         pending={storage.clear.pending}
