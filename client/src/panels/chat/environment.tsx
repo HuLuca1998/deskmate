@@ -45,7 +45,7 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
                 type="button"
                 title={t("chat:env.reveal")}
                 onClick={onReveal}
-                className="flex max-w-full items-center gap-1 text-left hover:text-primary"
+                className="dm-press flex max-w-full items-center gap-1 rounded text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="truncate">{env.project.name}</span>
                 <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />

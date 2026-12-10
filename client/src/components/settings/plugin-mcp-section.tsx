@@ -51,7 +51,7 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
               title={rowLabel}
               aria-label={rowLabel}
               onClick={() => onOpenMcp(server.id)}
-              className="group flex items-center gap-2.5 rounded-md px-1 py-2 text-left transition-colors duration-(--dur-1) outline-none first:mt-0.5 hover:bg-secondary/70 focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press-row group flex items-center gap-2.5 rounded-md px-1 py-2 text-left outline-none first:mt-0.5 hover:bg-secondary/70 focus-visible:ring-2 focus-visible:ring-ring"
             >
               <i
                 aria-hidden

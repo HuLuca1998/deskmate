@@ -23,7 +23,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
       <button
         type="button"
         className={cn(
-          "grid size-full place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]",
+          "dm-press-icon grid size-full place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
           view.on
             ? "bg-primary text-primary-foreground shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_32%,transparent),0_6px_18px_color-mix(in_srgb,var(--primary)_40%,transparent)]"
             : "text-foreground shadow-tile [background:var(--tile-surface)] hover:bg-accent/55",
@@ -42,7 +42,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
     <button
       type="button"
       className={cn(
-        "flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile transition-[background-color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+        "dm-press flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring",
         view.on
           ? "[background:linear-gradient(180deg,color-mix(in_srgb,var(--primary)_18%,var(--card)),color-mix(in_srgb,var(--primary)_11%,var(--card)))]"
           : "[background:var(--tile-surface)] hover:bg-accent/40",
@@ -193,7 +193,7 @@ export function LauncherView({ view, size, act }: { view: Of<"launcher">; size: 
           <button
             key={item.id}
             type="button"
-            className="grid size-8 place-items-center rounded-full bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-[background-color,transform,translate,scale] duration-(--dur-1) outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 active:scale-[0.92] [&_svg]:size-4"
+            className="dm-press-icon grid size-8 place-items-center rounded-full bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 [&_svg]:size-4"
             title={item.label}
             aria-label={item.label}
             onPointerDown={stop}

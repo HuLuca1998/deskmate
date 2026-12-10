@@ -58,7 +58,7 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
       <div className="pointer-events-none absolute right-3 bottom-3 z-20 flex scale-[0.94] items-center rounded-full bg-popover p-1 opacity-0 shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft [-webkit-app-region:no-drag] group-hover:pointer-events-auto group-hover:opacity-75 hover:!scale-100 hover:!opacity-100 focus-within:pointer-events-auto focus-within:scale-100 focus-within:opacity-100">
         <button
           type="button"
-          className="grid size-6 place-items-center rounded-full text-primary transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
+          className="dm-press-icon grid size-6 place-items-center rounded-full text-primary outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
           aria-pressed
           title={t("shell:pin.unpin")}
           aria-label={t("shell:pin.unpin")}

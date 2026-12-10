@@ -20,6 +20,7 @@ import { memo, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
+import { Collapse } from "../../components/collapse.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
@@ -111,7 +112,7 @@ function Row({
             title={toggleTip}
             aria-label={toggleTip}
             onClick={onToggle}
-            className="flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-row flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {meta}
             <ChevronRight
@@ -129,7 +130,7 @@ function Row({
           aria-expanded={open}
           onClick={onToggle}
           {...data}
-          className="group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {icon}
           <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-xs")}>{title}</span>
@@ -140,7 +141,7 @@ function Row({
           />
         </button>
       )}
-      {open ? <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]">{children}</div> : null}
+      <Collapse open={open}>{children}</Collapse>
     </div>
   );
 }
@@ -164,9 +165,11 @@ function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
       open={open}
       onToggle={() => setOpen((v) => !v)}
     >
-      <pre className={cn(PRE, "mt-1")}>
-        <code>{diff.new}</code>
-      </pre>
+      <div className="pt-1">
+        <pre className={PRE}>
+          <code>{diff.new}</code>
+        </pre>
+      </div>
     </Row>
   );
 }

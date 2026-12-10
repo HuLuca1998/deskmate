@@ -147,7 +147,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                 <button
                   type="button"
                   onClick={() => props.onOpen(id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press-row -m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-md p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="grid size-8 shrink-0 place-items-center rounded-md bg-background/80 text-foreground shadow-[inset_0_0_0_1px_var(--border)] [&_svg]:size-4">
                     <Icon />

@@ -81,7 +81,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                 data-sessions-tab={id}
                 onClick={() => setTab(id)}
                 className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-[background-color,color] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "dm-press flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tab === id
                     ? "bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
                     : "text-muted-foreground hover:text-foreground",
@@ -100,7 +100,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                 title={t("shell:sessions.allProjects")}
                 aria-label={t("shell:sessions.allProjects")}
                 onClick={() => setProjectId(undefined)}
-                className="grid size-5 place-items-center rounded-full outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
+                className="dm-press-icon grid size-5 place-items-center rounded-full outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3" />
               </button>
@@ -121,7 +121,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                 title={t("shell:sessions.clearSearch")}
                 aria-label={t("shell:sessions.clearSearch")}
                 onClick={() => setQuery("")}
-                className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3.5" />
               </button>
@@ -173,7 +173,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
 }
 
 const ROW_BTN =
-  "grid size-7 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform,translate,scale] duration-(--dur-1) hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]";
+  "dm-press-icon grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** 一行：agent 图标、标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
 function Row(p: {
@@ -199,7 +199,7 @@ function Row(p: {
         data-sessions-row={session.id}
         title={t("shell:sessions.open")}
         onClick={p.onOpen}
-        className="flex h-full min-w-0 flex-1 items-center rounded-lg pr-[15rem] pl-3 text-left outline-none transition-colors duration-(--dur-1) hover:bg-secondary/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="dm-press-row flex h-full min-w-0 flex-1 items-center rounded-lg pr-[15rem] pl-3 text-left outline-none hover:bg-secondary/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <AgentIconById id={session.agent} className="mr-2 size-4 text-muted-foreground" />
         {badge ? (

@@ -55,7 +55,7 @@ function SegChoice<T extends string>(props: {
             aria-pressed={active}
             onClick={() => props.onChange(opt.value)}
             className={cn(
-              "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-[color,background-color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+              "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
                 : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",

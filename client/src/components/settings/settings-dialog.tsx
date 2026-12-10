@@ -169,7 +169,7 @@ export function SettingsDialog(props: DialogProps) {
                   title={clearSearch}
                   aria-label={clearSearch}
                   onClick={() => setQuery("")}
-                  className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -187,7 +187,7 @@ export function SettingsDialog(props: DialogProps) {
                       onClick={() => pickTab(s.id)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        "dm-press flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
@@ -207,7 +207,7 @@ export function SettingsDialog(props: DialogProps) {
                               onClick={() => pickTab(child.id)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                "dm-press flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
@@ -232,7 +232,7 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(section.id)}
-                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      className="dm-press mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {hitParent ? (
                         <>
@@ -258,7 +258,7 @@ export function SettingsDialog(props: DialogProps) {
                       <button
                         type="button"
                         onClick={() => pickTab(parent.id)}
-                        className="rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="dm-press rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {t(parent.title)}
                       </button>

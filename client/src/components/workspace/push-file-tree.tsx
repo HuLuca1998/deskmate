@@ -132,7 +132,7 @@ export function PushFileTree({ files, total, compact, resetKey }: PushFileTreePr
           onClick={() => toggleDir(dir.path)}
           style={{ paddingLeft: `${indentPx}px` }}
           className={cn(
-            "flex w-full items-center gap-1.5 pr-3 text-left transition-colors duration-(--dur-1) hover:bg-secondary/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "dm-press-row flex w-full items-center gap-1.5 pr-3 text-left hover:bg-secondary/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             compact ? "min-h-11 py-2" : "h-7",
           )}
         >

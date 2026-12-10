@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { describeForm, type FormField } from "../../../../server/src/contract/chat/form.ts";
+import { Collapse } from "../../components/collapse.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { type Draft, draftValue, formAnswer, formSummary, permLabel, showsNote } from "./chat-panels.ts";
 import { toolIcon } from "./tools.tsx";
@@ -20,7 +21,7 @@ type AskItem = Extract<ChatItem, { kind: "ask" }>;
 type Answer = (id: string, answer: AskAnswer) => void;
 
 const CHOICE =
-  "flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 ring-1 transition-[background-color,box-shadow,transform,translate,scale] duration-(--dur-1) focus-within:ring-2 focus-within:ring-ring active:scale-[0.99] has-disabled:pointer-events-none has-disabled:opacity-50";
+  "dm-press-row flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 ring-1 focus-within:ring-2 focus-within:ring-ring has-disabled:pointer-events-none has-disabled:opacity-50";
 
 function Field({
   f,
@@ -97,15 +98,19 @@ function Field({
           onChange={(e) => set(f.name, e.currentTarget.value)}
         />
       ) : null}
-      {note && f.other ? (
-        <Input
-          value={typeof draft[f.other] === "string" ? (draft[f.other] as string) : ""}
-          disabled={pending}
-          placeholder={t("chat:ask.note")}
-          aria-label={t("chat:ask.note")}
-          className="h-8 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] text-body"
-          onChange={(e) => f.other && set(f.other, e.currentTarget.value)}
-        />
+      {f.other ? (
+        <Collapse open={note}>
+          <div className="p-0.5">
+            <Input
+              value={typeof draft[f.other] === "string" ? (draft[f.other] as string) : ""}
+              disabled={pending}
+              placeholder={t("chat:ask.note")}
+              aria-label={t("chat:ask.note")}
+              className="h-8 text-body"
+              onChange={(e) => f.other && set(f.other, e.currentTarget.value)}
+            />
+          </div>
+        </Collapse>
       ) : null}
     </fieldset>
   );

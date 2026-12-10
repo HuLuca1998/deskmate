@@ -30,18 +30,17 @@ export function useFileTarget(raw: string | undefined, mode: "link" | "code"): O
   return mode === "code" ? codeTarget(raw, files.project, files.root) : fileTarget(raw, files.project, files.root);
 }
 
-const BASE =
-  "group/ref max-w-full cursor-pointer outline-none transition-[color,background-color,border-color,opacity,transform,translate,scale] duration-(--dur-1) focus-visible:ring-2 focus-visible:ring-ring";
+const BASE = "dm-press group/ref max-w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const VARIANT: Record<FileRefVariant, string> = {
   // 正文链接：淡强调底 + 细边 + 文件小图标，告别满屏下划线，和外链下划线区分开
-  link: "inline-flex items-center gap-1 rounded-sm border border-primary/20 bg-primary/10 px-1.5 py-px align-[-0.18em] leading-[1.35] font-medium text-foreground hover:border-primary/40 hover:bg-primary/16 active:scale-[0.97]",
+  link: "inline-flex items-center gap-1 rounded-sm border border-primary/20 bg-primary/10 px-1.5 py-px align-[-0.18em] leading-[1.35] font-medium text-foreground hover:border-primary/40 hover:bg-primary/16",
   // 反引号路径：保住行内代码的等宽与次级底色，加细边与文件小图标标出「可点开」
-  code: "inline-flex items-center gap-1 rounded-sm border border-border bg-secondary/85 px-1.5 py-px align-[-0.18em] font-mono text-[0.9em] leading-[1.35] text-foreground hover:border-primary/40 hover:bg-primary/12 active:scale-[0.97]",
+  code: "inline-flex items-center gap-1 rounded-sm border border-border bg-secondary/85 px-1.5 py-px align-[-0.18em] font-mono text-[0.9em] leading-[1.35] text-foreground hover:border-primary/40 hover:bg-primary/12",
   // 工具卡附属路径芯片：紧凑等宽，悬停转强调浅底
-  chip: "inline-flex items-center gap-1 rounded-sm border border-border/80 bg-secondary/65 px-1.5 py-0.5 font-mono text-caption text-foreground/90 hover:border-primary/40 hover:bg-primary/12 hover:text-foreground active:scale-[0.97]",
+  chip: "inline-flex items-center gap-1 rounded-sm border border-border/80 bg-secondary/65 px-1.5 py-0.5 font-mono text-caption text-foreground/90 hover:border-primary/40 hover:bg-primary/12 hover:text-foreground",
   // 编辑卡 / Diff 行头文件名：只占文件名自身宽度，与同行右侧的展开钮互斥、不嵌套
-  row: "flex h-full min-w-0 shrink items-center gap-2 rounded-md px-1.5 text-left font-mono text-xs text-foreground/90 hover:bg-primary/10 hover:text-primary active:scale-[0.985]",
+  row: "flex h-full min-w-0 shrink items-center gap-2 rounded-md px-1.5 text-left font-mono text-xs text-foreground/90 hover:bg-primary/10 hover:text-primary",
 };
 
 function RefLabel({ children }: { children: ReactNode }) {

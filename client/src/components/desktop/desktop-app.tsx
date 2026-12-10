@@ -81,7 +81,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
           {hasExpanded ? (
             <button
               type="button"
-              className="grid size-5 place-items-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               title={sizeLabel}
               aria-label={sizeLabel}
               onClick={() => cards.setExpanded(plugin, card, !isExpanded)}
@@ -91,7 +91,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
           ) : null}
           <button
             type="button"
-            className="grid size-5 place-items-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             title={settingsLabel}
             aria-label={settingsLabel}
             onClick={() => void openPluginSettings.run(pluginSectionId(plugin))}
@@ -100,7 +100,7 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
           </button>
           <button
             type="button"
-            className="grid size-5 place-items-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-destructive/15 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-destructive/15 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
             title={closeLabel}
             aria-label={closeLabel}
             onClick={() => void dismiss()}

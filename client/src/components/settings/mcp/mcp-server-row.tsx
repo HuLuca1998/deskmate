@@ -28,6 +28,7 @@ import type {
   ToolEffect,
 } from "../../../../../server/src/contract/mcp.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Collapse } from "../../collapse.tsx";
 import { approvalMixed, formatMcpError, matchesToolQuery } from "./mcp-helpers.ts";
 import { McpSecretsSection } from "./mcp-secrets.tsx";
 import { McpToolRow } from "./mcp-tool-row.tsx";
@@ -158,7 +159,7 @@ export function McpServerRow(props: McpServerRowProps) {
           aria-expanded={expanded}
           aria-label={expandLabel}
           onClick={props.onToggleExpand}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row -m-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight
             aria-hidden
@@ -230,8 +231,8 @@ export function McpServerRow(props: McpServerRowProps) {
       </div>
 
       {/* 展开详情 */}
-      {expanded ? (
-        <div className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 border-t border-border/75 bg-secondary/15 px-3.5 pt-3 pb-3.5">
+      <Collapse open={expanded}>
+        <div className="flex flex-col gap-3 border-t border-border/75 bg-secondary/15 px-3.5 pt-3 pb-3.5">
           {errorInfo ? (
             <div
               role="alert"
@@ -250,126 +251,130 @@ export function McpServerRow(props: McpServerRowProps) {
           ) : null}
 
           {/* 连接目标 + 整体策略 + 重启 / 删除 */}
-          <div className="flex flex-col gap-2.5 rounded-lg bg-card/85 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
-            {server.target ? (
-              <div className="flex flex-col gap-1">
-                <span className="text-caption font-medium text-muted-foreground">
-                  {t(server.kind === "http" ? "mcp:server.targetUrl" : "mcp:server.targetCommand")}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
-                    {server.target}
-                  </code>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="shrink-0"
-                    title={copyLabel}
-                    aria-label={copyLabel}
-                    onClick={copyTarget}
+          <div className="flex flex-col">
+            <div className="flex flex-col gap-2.5 rounded-lg bg-card/85 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+              {server.target ? (
+                <div className="flex flex-col gap-1">
+                  <span className="text-caption font-medium text-muted-foreground">
+                    {t(server.kind === "http" ? "mcp:server.targetUrl" : "mcp:server.targetCommand")}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                      {server.target}
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="shrink-0"
+                      title={copyLabel}
+                      aria-label={copyLabel}
+                      onClick={copyTarget}
+                    >
+                      {copied ? <Check className="text-ok" /> : <Copy />}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div
+                className={cn(
+                  "flex flex-wrap items-center justify-between gap-2.5",
+                  server.target && "border-t border-border/65 pt-2",
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{t("mcp:server.approvalLabel")}</span>
+                  <ToggleGroup
+                    variant="outline"
+                    size="sm"
+                    spacing={0}
+                    aria-label={t("mcp:server.approvalLabel")}
+                    value={[server.approval]}
+                    onValueChange={(values) => {
+                      const next = values.find((v): v is ToolApproval => v === "ask" || v === "auto");
+                      if (next && (next !== server.approval || mixedApproval)) props.onUpdateServer({ approval: next });
+                    }}
                   >
-                    {copied ? <Check className="text-ok" /> : <Copy />}
+                    <ToggleGroupItem
+                      value="ask"
+                      disabled={pending.server}
+                      className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
+                    >
+                      {t("mcp:approval.ask")}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      value="auto"
+                      disabled={pending.server}
+                      className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
+                    >
+                      {t("mcp:approval.auto")}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                  {mixedApproval ? (
+                    <small className="text-caption text-muted-foreground">{t("mcp:server.approvalMixed")}</small>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="icon-xs"
+                    title={restartLabel}
+                    aria-label={restartLabel}
+                    disabled={restarting || pending.restart}
+                    onClick={() => void handleRestart()}
+                  >
+                    {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
                   </Button>
+                  {isOwner ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-muted-foreground hover:text-destructive"
+                      title={removeLabel}
+                      aria-label={removeLabel}
+                      aria-expanded={confirmRemove}
+                      onClick={() => setConfirmRemove((v) => !v)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  ) : null}
                 </div>
               </div>
-            ) : null}
+            </div>
 
-            <div
-              className={cn(
-                "flex flex-wrap items-center justify-between gap-2.5",
-                server.target && "border-t border-border/65 pt-2",
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">{t("mcp:server.approvalLabel")}</span>
-                <ToggleGroup
-                  variant="outline"
-                  size="sm"
-                  spacing={0}
-                  aria-label={t("mcp:server.approvalLabel")}
-                  value={[server.approval]}
-                  onValueChange={(values) => {
-                    const next = values.find((v): v is ToolApproval => v === "ask" || v === "auto");
-                    if (next && (next !== server.approval || mixedApproval)) props.onUpdateServer({ approval: next });
-                  }}
-                >
-                  <ToggleGroupItem
-                    value="ask"
-                    disabled={pending.server}
-                    className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
-                  >
-                    {t("mcp:approval.ask")}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="auto"
-                    disabled={pending.server}
-                    className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
-                  >
-                    {t("mcp:approval.auto")}
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                {mixedApproval ? (
-                  <small className="text-caption text-muted-foreground">{t("mcp:server.approvalMixed")}</small>
-                ) : null}
-              </div>
-
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="secondary"
-                  size="icon-xs"
-                  title={restartLabel}
-                  aria-label={restartLabel}
-                  disabled={restarting || pending.restart}
-                  onClick={() => void handleRestart()}
-                >
-                  {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-                </Button>
-                {isOwner ? (
+            <Collapse open={confirmRemove && isOwner}>
+              <div className="pt-3">
+                <div className="flex items-center gap-2.5 rounded-lg bg-destructive/8 px-3 py-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <b className="text-xs font-semibold text-foreground">
+                      {t("mcp:server.removeAsk", { name: server.name })}
+                    </b>
+                    <small className="text-caption text-muted-foreground">{t("mcp:server.removeNote")}</small>
+                  </div>
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="icon-xs"
-                    className="text-muted-foreground hover:text-destructive"
-                    title={removeLabel}
-                    aria-label={removeLabel}
-                    aria-expanded={confirmRemove}
-                    onClick={() => setConfirmRemove((v) => !v)}
+                    title={t("mcp:server.removeCancel")}
+                    aria-label={t("mcp:server.removeCancel")}
+                    onClick={() => setConfirmRemove(false)}
+                  >
+                    <X />
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="icon-xs"
+                    title={t("mcp:server.removeConfirm")}
+                    aria-label={t("mcp:server.removeConfirm")}
+                    disabled={pending.remove}
+                    onClick={() => void handleRemove()}
                   >
                     <Trash2 />
                   </Button>
-                ) : null}
+                </div>
               </div>
-            </div>
+            </Collapse>
           </div>
-
-          {confirmRemove && isOwner ? (
-            <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-2.5 rounded-lg bg-destructive/8 px-3 py-2">
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <b className="text-xs font-semibold text-foreground">
-                  {t("mcp:server.removeAsk", { name: server.name })}
-                </b>
-                <small className="text-caption text-muted-foreground">{t("mcp:server.removeNote")}</small>
-              </div>
-              <Button
-                variant="secondary"
-                size="icon-xs"
-                title={t("mcp:server.removeCancel")}
-                aria-label={t("mcp:server.removeCancel")}
-                onClick={() => setConfirmRemove(false)}
-              >
-                <X />
-              </Button>
-              <Button
-                variant="destructive"
-                size="icon-xs"
-                title={t("mcp:server.removeConfirm")}
-                aria-label={t("mcp:server.removeConfirm")}
-                disabled={pending.remove}
-                onClick={() => void handleRemove()}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-          ) : null}
 
           <McpSecretsSection secrets={server.secrets} pending={pending.secret} onSave={props.onUpdateSecret} />
 
@@ -398,7 +403,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       title={clearToolFilterLabel}
                       aria-label={clearToolFilterLabel}
                       onClick={() => setToolQuery("")}
-                      className="absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="dm-press-icon absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3" />
                     </button>
@@ -444,7 +449,7 @@ export function McpServerRow(props: McpServerRowProps) {
             )}
           </section>
         </div>
-      ) : null}
+      </Collapse>
     </article>
   );
 }

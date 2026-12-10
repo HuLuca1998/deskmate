@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { EFFORTS } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Collapse } from "../../collapse.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -44,7 +45,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <X className="size-3.5" />
     </button>
@@ -53,7 +54,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
 
 function effortPillClass(active: boolean): string {
   return cn(
-    "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-[color,background-color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     active
       ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
       : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -306,8 +307,8 @@ export function CodexCoreCard() {
       </div>
 
       {/* 有未保存改动时平滑浮现的提交栏：一次写入只留一份 .bak */}
-      {dirty ? (
-        <div className="flex animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2">
+      <Collapse open={dirty}>
+        <div className="flex items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-primary">
             <i aria-hidden className="size-1.5 rounded-full bg-primary" />
             <span>{t("settings:codex.core.unsaved")}</span>
@@ -334,7 +335,7 @@ export function CodexCoreCard() {
             </Button>
           </div>
         </div>
-      ) : null}
+      </Collapse>
     </section>
   );
 }

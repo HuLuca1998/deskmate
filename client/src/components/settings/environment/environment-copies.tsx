@@ -187,7 +187,7 @@ export function ToolDetailsDrawer({
   const multi = tool.copies.length > 1;
 
   return (
-    <div className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] border-t border-border/65 bg-secondary/20 px-3.5 py-2.5">
+    <div className="border-t border-border/65 bg-secondary/20 px-3.5 py-2.5">
       {multi ? (
         <div className="flex flex-col gap-1.5">
           <span className="px-0.5 text-caption font-medium text-muted-foreground">{t("settings:env.switchHint")}</span>

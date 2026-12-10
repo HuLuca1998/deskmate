@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_CUSTOM } from "../../../../server/src/contract/theme/themes.ts";
 import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Collapse } from "../collapse.tsx";
 import type { FallbackProps } from "./error-boundary.tsx";
 import type { Failure } from "./failure.ts";
 
@@ -160,14 +161,14 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               </Button>
             </div>
 
-            {expanded ? (
-              <div className="mt-2 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] space-y-2">
+            <Collapse open={expanded}>
+              <div className="space-y-2 pt-2">
                 <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-2.5 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text @[360px]:px-3 @[360px]:py-2.5">
                   {summary}
                 </pre>
                 <LogHint className="@[360px]:hidden" />
               </div>
-            ) : null}
+            </Collapse>
 
             <LogHint className="mt-2 hidden border-t border-border/50 pt-2 @[360px]:flex" />
           </div>
@@ -256,11 +257,13 @@ export function RootFallback({ failure }: FallbackProps) {
               </Button>
             </div>
 
-            {expanded ? (
-              <pre className="mt-2.5 mb-0 max-h-44 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
-                {summary}
-              </pre>
-            ) : null}
+            <Collapse open={expanded}>
+              <div className="pt-2.5">
+                <pre className="m-0 max-h-44 overflow-y-auto rounded-lg bg-background/80 px-3 py-2.5 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                  {summary}
+                </pre>
+              </div>
+            </Collapse>
 
             <LogHint className="mt-2.5 border-t border-border/50 pt-2.5" />
           </div>

@@ -208,7 +208,7 @@ export function WorkspacePushDialog() {
               data-push-tab="commits"
               onClick={() => setMobileTab("commits")}
               className={cn(
-                "relative flex min-h-11 items-center justify-center px-3 text-xs font-medium transition-colors duration-(--dur-1)",
+                "dm-press-row relative flex min-h-11 items-center justify-center px-3 text-xs font-medium",
                 mobileTab === "commits"
                   ? "bg-background text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
                   : "text-muted-foreground hover:text-foreground",
@@ -223,7 +223,7 @@ export function WorkspacePushDialog() {
               data-push-tab="files"
               onClick={() => setMobileTab("files")}
               className={cn(
-                "relative flex min-h-11 items-center justify-center px-3 text-xs font-medium transition-colors duration-(--dur-1)",
+                "dm-press-row relative flex min-h-11 items-center justify-center px-3 text-xs font-medium",
                 mobileTab === "files"
                   ? "bg-surface-tool text-foreground shadow-[inset_0_-2px_0_var(--primary)]"
                   : "text-muted-foreground hover:text-foreground",
