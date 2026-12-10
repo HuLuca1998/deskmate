@@ -10,11 +10,13 @@ import {
 } from "../../plugins/plugin-api.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
+import { GitWriter } from "../../workspace/git-write.ts";
 import type { PetService } from "../pet/service.ts";
 import type { DesktopCards } from "../plugins/desktop.ts";
 import type { ProjectService } from "../projects/service.ts";
 import { WorkspaceGrants } from "./grants.ts";
 import { WorkspaceHub } from "./hub.ts";
+import { PushRequests } from "./pushes.ts";
 import { GrantRequests } from "./requests.ts";
 import { WorkspaceService } from "./service.ts";
 
@@ -39,6 +41,7 @@ export function wireWorkspace(o: {
   const requests = new GrantRequests(grants, o.events, (id) =>
     projects().get(id),
   );
+  const pushes = new PushRequests(o.events);
   const hub = new WorkspaceHub({
     git,
     root: (id) => projects().get(id).path,
@@ -49,6 +52,8 @@ export function wireWorkspace(o: {
     requests,
     hub,
     git,
+    writer: new GitWriter({}),
+    pushes,
     projects: {
       list: () => projects().list(),
       get: (id) => projects().get(id),
@@ -63,6 +68,7 @@ export function wireWorkspace(o: {
       },
       stopped(id: string) {
         requests.cancelPlugin(id);
+        pushes.cancelPlugin(id);
         hub.dropOwner(id);
         closePluginStreams(id);
         o.desktop.closePlugin(id);

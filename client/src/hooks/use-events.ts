@@ -25,6 +25,7 @@ import { readPlace, readPlacements } from "../../../server/src/contract/placemen
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readStorageSummary } from "../../../server/src/contract/storage.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
+import { type PushPreview, readPushPreview } from "../../../server/src/contract/workspace-push.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
@@ -260,6 +261,30 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (requestId) {
             queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
               applyGrantClosed(prev, requestId),
+            );
+          }
+          break;
+        }
+        case "workspace.pushRequested": {
+          // 同一个插件对同一个项目只有一张：新的顶掉旧的
+          const preview = readPushPreview(event.payload);
+          if (preview) {
+            queryClient.setQueryData<PushPreview[]>(qk.workspacePushes, (prev) => [
+              ...(prev ?? []).filter(
+                (p) =>
+                  p.requestId !== preview.requestId &&
+                  !(p.plugin === preview.plugin && p.project.id === preview.project.id),
+              ),
+              preview,
+            ]);
+          }
+          break;
+        }
+        case "workspace.pushClosed": {
+          const requestId = readGrantClosed(event.payload);
+          if (requestId) {
+            queryClient.setQueryData<PushPreview[]>(qk.workspacePushes, (prev) =>
+              (prev ?? []).filter((p) => p.requestId !== requestId),
             );
           }
           break;

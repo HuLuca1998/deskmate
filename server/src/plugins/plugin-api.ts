@@ -285,6 +285,7 @@ const ACTIONS: Record<string, Action> = {
           workspace: {
             files: m.permissions.workspace?.files === "read",
             git: m.permissions.workspace?.git === "read",
+            gitWrite: m.permissions.workspace?.gitWrite === true,
           },
         },
       },

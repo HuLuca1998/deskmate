@@ -42,4 +42,5 @@ export const qk = {
   desktopExpanded: ["plugins", "desktop", "expanded"] as const,
   /** 插件对项目的工作区授权列表与待答卡片（adr-020 §3） */
   workspaceGrants: ["workspace", "grants"] as const,
+  workspacePushes: ["workspace", "pushes"] as const,
 };

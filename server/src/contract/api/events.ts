@@ -6,6 +6,8 @@ export const EVENT_TYPES = [
   "workspace.grantRequested",
   "workspace.grantClosed",
   "workspace.grantsChanged",
+  "workspace.pushRequested",
+  "workspace.pushClosed",
   "settings.changed",
   "update.changed",
   "ui.openSettings",

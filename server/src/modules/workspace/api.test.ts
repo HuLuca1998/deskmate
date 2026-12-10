@@ -5,10 +5,12 @@ import { EventHub } from "../../http/events-hub.ts";
 import { Router } from "../../http/router.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
+import { GitWriter } from "../../workspace/git-write.ts";
 import { apiCode, fixture } from "../../workspace/test-fixture.ts";
 import { workspaceApi } from "./api.ts";
 import { WorkspaceGrants } from "./grants.ts";
 import { WorkspaceHub } from "./hub.ts";
+import { PushRequests } from "./pushes.ts";
 import { GrantRequests } from "./requests.ts";
 import { WorkspaceService } from "./service.ts";
 
@@ -31,6 +33,8 @@ test("主人路由重连列 pending、答复、撤销与参数检查", async (t)
     hub,
     git,
     projects: { get: project, list: () => [project("p")] },
+    writer: new GitWriter({}),
+    pushes: new PushRequests(events),
   });
   t.after(() => service.dispose());
   const router = new Router();

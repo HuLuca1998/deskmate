@@ -15,6 +15,8 @@ export const ROUTES = {
   workspaceListGrants: route("GET", "/api/v1/workspace/listGrants"),
   workspaceAnswerGrant: route("POST", "/api/v1/workspace/answerGrant"),
   workspaceRevokeGrant: route("POST", "/api/v1/workspace/revokeGrant"),
+  workspaceListPushes: route("GET", "/api/v1/workspace/listPushes"),
+  workspaceAnswerPush: route("POST", "/api/v1/workspace/answerPush"),
   appGetInfo: route("GET", "/api/v1/app/getInfo"),
   storageGetSummary: route("GET", "/api/v1/storage/getSummary"),
   storageClearCache: route("POST", "/api/v1/storage/clearCache"),

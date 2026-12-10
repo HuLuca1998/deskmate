@@ -2,9 +2,11 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Project } from "../../contract/chat/views.ts";
 import type { OpenRequest } from "../../contract/open.ts";
 import type { GitReader, RepoInfo } from "../../workspace/git.ts";
+import type { GitWriter } from "../../workspace/git-write.ts";
 import { realRoot } from "../../workspace/paths.ts";
 import type { WorkspaceGrants } from "./grants.ts";
 import type { WorkspaceHub } from "./hub.ts";
+import type { PushRequests } from "./pushes.ts";
 import type { GrantRequests } from "./requests.ts";
 
 /** 主人授权接口与插件只读接口共用的工作区服务。 */
@@ -13,6 +15,10 @@ export class WorkspaceService {
   readonly requests: GrantRequests;
   readonly hub: WorkspaceHub;
   readonly git: GitReader;
+  /** 更新、推送（adr-025） */
+  readonly writer: GitWriter;
+  /** 等主人答复的推送确认框 */
+  readonly pushes: PushRequests;
   private projects: { list(): Project[]; get(id: string): Project };
   private roots = new Map<string, Promise<string>>();
   private repos = new Map<string, Promise<RepoInfo>>();
@@ -27,15 +33,20 @@ export class WorkspaceService {
     hub: WorkspaceHub;
     projects: WorkspaceService["projects"];
     git: GitReader;
+    writer: GitWriter;
+    pushes: PushRequests;
   }) {
     this.grants = o.grants;
     this.requests = o.requests;
     this.hub = o.hub;
     this.git = o.git;
+    this.writer = o.writer;
+    this.pushes = o.pushes;
     this.projects = o.projects;
     this.publishOpen = o.open;
     this.off = this.grants.onRevoke((plugin, project) => {
       this.hub.dropOwner(plugin, project);
+      this.pushes.cancelPlugin(plugin, project);
       // 撤销当场生效（adr-020 §3）：这个插件对这个项目正在进行的读和 git 查询立刻取消
       for (const [key, live] of this.inFlight) {
         if (
@@ -100,6 +111,7 @@ export class WorkspaceService {
   }
   dispose(): void {
     this.requests.dispose();
+    this.pushes.dispose();
     this.hub.dispose();
     this.grants.flush();
     this.off();

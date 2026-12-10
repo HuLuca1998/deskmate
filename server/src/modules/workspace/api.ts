@@ -1,5 +1,6 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { PLUGIN_ID } from "../../contract/plugins/manifest.ts";
+import { PUSH_ACTIONS } from "../../contract/workspace-push.ts";
 import type { Handler } from "../../http/router.ts";
 import type { WorkspaceService } from "./service.ts";
 
@@ -35,6 +36,18 @@ export const workspaceApi = (service: WorkspaceService | undefined) => {
       )
         throw new ApiError(ERRORS.invalid, { field: "project" });
       get().grants.revoke(r.plugin, r.project as string | undefined);
+      return null;
+    }) satisfies Handler,
+    /** 还在等主人答复的推送确认框：重连、重开窗口后补出来（adr-025 §5） */
+    workspaceListPushes: (() => get().pushes.pending()) satisfies Handler,
+    /** 主人在推送确认框里点了：推送、强制推送或取消 */
+    workspaceAnswerPush: (({ body }) => {
+      const r = record(body);
+      const action = PUSH_ACTIONS.find((a) => a === r.action);
+      if (typeof r.requestId !== "string")
+        throw new ApiError(ERRORS.invalid, { field: "requestId" });
+      if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
+      get().pushes.answer(r.requestId, action);
       return null;
     }) satisfies Handler,
   };

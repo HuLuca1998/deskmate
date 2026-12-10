@@ -108,7 +108,7 @@ export interface PluginContext {
       pet: boolean;
       systemMonitor: boolean;
       tools: boolean;
-      workspace: { files: boolean; git: boolean };
+      workspace: { files: boolean; git: boolean; gitWrite?: boolean };
     };
   };
   /** 页面可见性与尺寸；后台永远不可见。 */
@@ -410,6 +410,28 @@ export interface WorkspaceGitApi {
     project: string,
     opts?: { staged?: boolean },
   ): Promise<WorkspaceNumstat[]>;
+  /**
+   * 更新一个本地分支（插件接口 1.10，要清单声明 gitWrite）：取远端的新提交，本地只做快进。
+   * diverged 是两边都有新提交，没动；checkedOutElsewhere 是别的工作树签出着它，没动。
+   */
+  update(
+    project: string,
+    opts: { branch: string },
+  ): Promise<
+    | { status: "updated"; from: string; to: string }
+    | { status: "upToDate" | "diverged" | "noUpstream" | "checkedOutElsewhere" }
+  >;
+  /**
+   * 请宿主打开这个分支的推送确认框（插件接口 1.10，要清单声明 gitWrite）。推不推、强不强推是主人在框里点的；
+   * 主人答了才回。stale 是确认之后本地分支又动了；rejected 是远端不收。
+   */
+  push(
+    project: string,
+    opts: { branch: string },
+  ): Promise<
+    | { status: "pushed" | "forced" | "cancelled" | "stale" | "upToDate" }
+    | { status: "rejected"; detail: string }
+  >;
   /** 读取一个项目相对路径的补丁；给了 commit 就是那次提交里这个文件的改动（插件接口 1.10）。 */
   diff(
     project: string,

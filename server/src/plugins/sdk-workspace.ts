@@ -118,5 +118,8 @@ export function createWorkspace(
           ),
       ]),
   ) as unknown as SDK.PluginContext["git"];
+  // 写操作走 POST（adr-025 §5）
+  git.update = (project, opts) => call("git.update", { project, ...opts });
+  git.push = (project, opts) => call("git.push", { project, ...opts });
   return { workspace, git };
 }

@@ -1,11 +1,13 @@
 import { PLUGIN_ID } from "../../../server/src/contract/plugins/manifest.ts";
 
-/** 单个插件对单个项目的已授予能力（server/src/modules/workspace/grants.ts） */
-export type WorkspaceCap = "files" | "git";
+/** 单个插件对单个项目的已授予能力（server/src/modules/workspace/grants.ts）；gitWrite 是更新、推送（adr-025） */
+export type WorkspaceCap = "files" | "git" | "gitWrite";
 
 export interface WorkspaceCaps {
   files: boolean;
   git: boolean;
+  /** 给了才有这一项（和宿主存的一样） */
+  gitWrite?: true;
 }
 
 export interface WorkspaceGrant {
@@ -14,6 +16,7 @@ export interface WorkspaceGrant {
   project: string;
   files: boolean;
   git: boolean;
+  gitWrite?: true;
   at: number;
 }
 
@@ -75,6 +78,7 @@ export function readWorkspaceGrant(raw: unknown): WorkspaceGrant | undefined {
     project,
     files: r.files,
     git: r.git,
+    ...(r.gitWrite === true ? { gitWrite: true as const } : {}),
     at: r.at,
   };
 }
@@ -94,7 +98,7 @@ export function readWorkspaceGrants(raw: unknown): WorkspaceGrant[] {
   return [...byKey.values()].sort((a, b) => b.at - a.at || a.project.localeCompare(b.project));
 }
 
-/** 逐项检查一条待答授权卡；至少要声明读文件或读 Git 其中之一才有效。 */
+/** 逐项检查一条待答授权卡；读文件、读 Git、Git 写至少要了一样才有效。 */
 export function readGrantRequest(raw: unknown): WorkspaceGrantRequest | undefined {
   const r = record(raw);
   if (!r) return undefined;
@@ -108,12 +112,13 @@ export function readGrantRequest(raw: unknown): WorkspaceGrantRequest | undefine
   const projectPath = nonEmpty(proj.path, 4096);
   if (!id || !name || !projectPath) return undefined;
   if (typeof caps.files !== "boolean" || typeof caps.git !== "boolean") return undefined;
-  if (!caps.files && !caps.git) return undefined;
+  const gitWrite = caps.gitWrite === true;
+  if (!caps.files && !caps.git && !gitWrite) return undefined;
   return {
     requestId,
     plugin,
     project: { id, name, path: projectPath },
-    caps: { files: caps.files, git: caps.git },
+    caps: { files: caps.files, git: caps.git, ...(gitWrite ? { gitWrite: true as const } : {}) },
   };
 }
 
