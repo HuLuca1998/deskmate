@@ -37,7 +37,7 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
           <LoaderCircle className="size-4 animate-spin" aria-label={t("chat:env.loading")} />
         </div>
       ) : (
-        <dl className="m-0 grid max-h-[min(70vh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto">
+        <dl className="m-0 grid max-h-[min(70dvh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto overscroll-contain">
           {row(t("chat:env.host"), env.host)}
           {row(
             t("chat:env.project"),

@@ -92,7 +92,15 @@ async function boot(): Promise<void> {
           <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
             {content}
           </ErrorBoundary>
-          <Toaster position="bottom-right" />
+          <Toaster
+            position="bottom-right"
+            offset={{ bottom: "max(16px, var(--safe-bottom))", right: "max(16px, var(--safe-right))" }}
+            mobileOffset={{
+              bottom: "max(16px, var(--safe-bottom))",
+              left: "max(16px, var(--safe-left))",
+              right: "max(16px, var(--safe-right))",
+            }}
+          />
         </TipGroup>
       </QueryClientProvider>
     </I18nextProvider>,

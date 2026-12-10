@@ -14,6 +14,9 @@ export function applyThemeVars(palette: string, scheme: Scheme, custom: CustomTh
   const theme = resolveTheme(palette, scheme, custom);
   for (const [name, value] of Object.entries(themeVars(theme))) html.style.setProperty(name, value);
   html.classList.toggle("dark", scheme === "dark");
+  // 手机浏览器状态栏颜色跟顶栏底色同步（mobile-native §10）
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = theme.panel;
 }
 
 /**

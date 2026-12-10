@@ -132,10 +132,60 @@ async function checkPhone(page, step, shot, settle) {
   const menuBox = await menuBtn.boundingBox();
   step("菜单按钮尺寸 >= 44×44", Boolean(menuBox) && menuBox.width >= 44 && menuBox.height >= 44, menuBox ? `${Math.round(menuBox.width)}×${Math.round(menuBox.height)}` : "无");
 
+  const mobileCss = await page.evaluate(() => {
+    const vp = document.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "";
+    const themeColor = document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "";
+    const hs = getComputedStyle(document.documentElement);
+    const bs = getComputedStyle(document.body);
+    const btn = document.querySelector("[data-compact-menu-trigger]");
+    const btnS = btn ? getComputedStyle(btn) : null;
+    return {
+      vp,
+      themeColor,
+      tapHighlight: hs.getPropertyValue("-webkit-tap-highlight-color").trim(),
+      htmlOverscroll: hs.overscrollBehavior,
+      bodyOverscroll: bs.overscrollBehavior,
+      btnUserSelect: btnS?.userSelect ?? "",
+      btnTouchAction: btnS?.touchAction ?? "",
+      rootHeight: Math.round(document.documentElement.getBoundingClientRect().height),
+      innerHeight: window.innerHeight,
+    };
+  });
+  step(
+    "手机 viewport 含 viewport-fit=cover 且不禁用缩放",
+    mobileCss.vp.includes("viewport-fit=cover") &&
+      !/user-scalable\s*=\s*no/i.test(mobileCss.vp) &&
+      !/maximum-scale\s*=\s*1(\.0)?\b/i.test(mobileCss.vp),
+    mobileCss.vp,
+  );
+  step(
+    "手机去点击灰闪、禁整页回弹、按钮禁选且去点击延迟",
+    mobileCss.tapHighlight === "rgba(0, 0, 0, 0)" &&
+      mobileCss.htmlOverscroll === "none" &&
+      mobileCss.bodyOverscroll === "none" &&
+      mobileCss.btnUserSelect === "none" &&
+      mobileCss.btnTouchAction === "manipulation" &&
+      Math.abs(mobileCss.rootHeight - mobileCss.innerHeight) <= 1,
+    JSON.stringify(mobileCss),
+  );
+
   await tap(menuBtn);
   await settle();
   const drawerOpen = (await page.locator('[data-compact-drawer][data-open="true"]').count()) === 1;
   step("菜单做成左滑抽屉", drawerOpen);
+  const scrimCheck = await page.evaluate(() => {
+    const topEl = document.elementsFromPoint(350, 440)[0];
+    const scrim = document.querySelector("[data-compact-scrim]");
+    const bg = scrim ? getComputedStyle(scrim).backgroundColor : "";
+    const m = /rgba?\([^,]+,[^,]+,[^,]+(?:,\s*([\d.]+))?\)/.exec(bg);
+    const alpha = m ? (m[1] === undefined ? 1 : Number(m[1])) : 0;
+    return { isTop: Boolean(scrim && topEl === scrim), bg, alpha };
+  });
+  step(
+    "手机抽屉右侧遮罩在最顶层且浓度压住底层组件",
+    scrimCheck.isTop && scrimCheck.alpha >= 0.85,
+    JSON.stringify(scrimCheck),
+  );
   await shot("0-drawer");
 
   await tap(page.locator("[data-compact-drawer] >> text=新对话").first());
@@ -143,6 +193,20 @@ async function checkPhone(page, step, shot, settle) {
   await settle();
   const drawerClosed = (await page.locator("[data-compact-drawer]").count()) === 0;
   step("选中对话后抽屉自动收起", drawerClosed);
+  const inputCheck = await page.evaluate(() => {
+    const ta = document.querySelector("textarea");
+    const s = ta ? getComputedStyle(ta) : null;
+    return {
+      fontSize: s ? Number.parseFloat(s.fontSize) : 0,
+      userSelect: s?.userSelect ?? "",
+      coarse: window.matchMedia("(pointer: coarse)").matches,
+    };
+  });
+  step(
+    "手机对话输入框字号 >= 16px 且正文可选（防 iOS 自动缩放）",
+    inputCheck.fontSize >= 16 && inputCheck.userSelect === "text",
+    JSON.stringify(inputCheck),
+  );
   await shot("1-chat");
 
   const switcher = page.locator("[data-workbench-switcher]");
@@ -174,8 +238,15 @@ async function checkPhone(page, step, shot, settle) {
   // 浅色主题自查并存图
   await page.emulateMedia({ colorScheme: "light" });
   await settle();
-  const isLight = await page.evaluate(() => !document.documentElement.classList.contains("dark"));
-  step("手机浅色主题正常切换", isLight);
+  const lightTheme = await page.evaluate(() => ({
+    isLight: !document.documentElement.classList.contains("dark"),
+    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "",
+  }));
+  step(
+    "手机浅色主题正常切换且状态栏 theme-color 同步",
+    lightTheme.isLight && lightTheme.themeColor !== mobileCss.themeColor && lightTheme.themeColor.startsWith("#"),
+    JSON.stringify(lightTheme),
+  );
   await shot("light-view");
 
   await tap(page.locator('[data-workbench-tab="chat"]'));

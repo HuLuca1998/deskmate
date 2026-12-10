@@ -59,8 +59,8 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
   const archive = (s: SessionMeta, archived: boolean) => void actions.update.run(s.id, { archived });
 
   return (
-    <div className="h-full overflow-y-auto bg-background text-foreground [background-image:var(--panel-glow)]">
-      <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 px-5 pt-6 pb-20">
+    <div className="h-full overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]">
+      <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 px-5 pt-6 pb-[max(5rem,var(--safe-bottom))]">
         <header className="flex items-start gap-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_var(--border)]">
             <MessagesSquare className="size-5" aria-hidden />
@@ -121,6 +121,8 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
           <div className="relative ml-auto w-full sm:w-60">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
+              type="search"
+              enterKeyHint="search"
               value={query}
               placeholder={t("shell:sessions.search")}
               aria-label={t("shell:sessions.search")}

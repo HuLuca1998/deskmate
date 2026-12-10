@@ -108,7 +108,7 @@ export function SettingsDialog(props: DialogProps) {
         className={cn(
           "flex max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none",
           compact
-            ? "h-full w-full rounded-none pt-[var(--safe-top)] pb-[var(--safe-bottom)]"
+            ? "h-full w-full rounded-none pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]"
             : "h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))]",
         )}
         onKeyDownCapture={(event) => {
@@ -152,7 +152,7 @@ export function SettingsDialog(props: DialogProps) {
         <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
           <nav
             className={cn(
-              "flex flex-col gap-3 overflow-y-auto bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
+              "flex flex-col gap-3 overflow-y-auto overscroll-contain bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
               compact && !mobileList && "hidden",
             )}
           >
@@ -160,10 +160,12 @@ export function SettingsDialog(props: DialogProps) {
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 autoFocus
+                type="search"
+                enterKeyHint="search"
                 value={query}
                 placeholder={t("settings:search")}
                 aria-label={t("settings:search")}
-                className={cn("h-8 pl-8 select-text", query && "pr-7")}
+                className={cn(compact ? "h-10 pl-8 select-text" : "h-8 pl-8 select-text", query && "pr-7")}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
@@ -192,7 +194,8 @@ export function SettingsDialog(props: DialogProps) {
                       aria-label={t(s.title)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "dm-press flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        "dm-press flex items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        compact ? "min-h-11" : "h-[34px]",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
@@ -215,7 +218,8 @@ export function SettingsDialog(props: DialogProps) {
                               aria-label={t(child.title)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "dm-press flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                "dm-press flex items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                compact ? "min-h-11" : "h-[30px]",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
@@ -234,7 +238,14 @@ export function SettingsDialog(props: DialogProps) {
               })}
             </div>
           </nav>
-          <div ref={bodyRef} className={cn("overflow-y-auto px-6 pt-5 pb-7", compact && mobileList && "hidden")}>
+          <div
+            ref={bodyRef}
+            className={cn(
+              "overflow-y-auto overscroll-contain pt-5 pb-7",
+              compact ? "px-4" : "px-6",
+              compact && mobileList && "hidden",
+            )}
+          >
             {query ? (
               results.length > 0 ? (
                 results.map(({ section, parent: hitParent, items }) => (

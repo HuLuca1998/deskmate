@@ -94,7 +94,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
     <div
       role="alert"
       className={cn(
-        "@container flex h-full w-full flex-col overflow-y-auto bg-background text-foreground [background-image:var(--panel-glow)]",
+        "@container flex h-full w-full flex-col overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]",
         // 运行中菜单侧栏出错时，它的分组已经挂了 data-menu（顶上 44px 归顶部栏、底色归 sidebar）
         "[[data-menu]_&]:mt-11 [[data-menu]_&]:h-[calc(100%-2.75rem)] [[data-menu]_&]:bg-sidebar [[data-menu]_&]:[background-image:none]",
       )}
@@ -203,14 +203,14 @@ export function RootFallback({ failure }: FallbackProps) {
   return (
     <div
       role="alert"
-      className="flex h-screen flex-col overflow-hidden bg-background text-foreground [background:var(--app-bg)]"
+      className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [background:var(--app-bg)]"
     >
       {/* 顶上 44px 留给红绿灯与窗口拖动（titleBarStyle: hidden，左右避开 86px 红绿灯区） */}
       <header className="flex h-11 shrink-0 items-center justify-center border-b border-border/60 bg-background/70 px-[86px] [-webkit-app-region:drag]">
         <span className="text-xs font-medium tracking-[-0.01em] text-muted-foreground">Deskmate</span>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-5 [background-image:var(--panel-glow)] sm:p-8">
+      <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain p-5 [background-image:var(--panel-glow)] sm:p-8">
         <div className="w-full max-w-[480px] animate-[enter-rise_var(--dur-3)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-dialog)]">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive-soft text-destructive ring-1 ring-inset ring-destructive-border">

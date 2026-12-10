@@ -96,7 +96,7 @@ export function CompactWorkbench({
         data-workbench-switcher=""
         className="flex shrink-0 items-center gap-1 border-b border-border-strong bg-surface-tool px-1.5 py-0.5"
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]">
+        <div className="flex min-w-0 flex-1 touch-pan-x items-center gap-1 overflow-x-auto overscroll-x-contain pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-16px),transparent)]">
           <button
             type="button"
             role="tab"

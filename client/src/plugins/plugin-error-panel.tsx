@@ -59,7 +59,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
     <div
       role="alert"
       data-plugin-error-panel={retrying ? "retrying" : "stopped"}
-      className="@container flex h-full w-full flex-col overflow-y-auto bg-background text-foreground [background-image:var(--panel-glow)]"
+      className="@container flex h-full w-full flex-col overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]"
     >
       <div className="flex min-h-full w-full items-center justify-center p-4 @[420px]:p-6">
         <div className="w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-tile)]">

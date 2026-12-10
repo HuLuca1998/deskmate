@@ -164,6 +164,8 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--lift-shadow": dark ? "rgb(0 0 0 / 0.38)" : "rgb(15 23 42 / 0.24)",
     "--shadow-badge": dark ? "0 2px 6px rgb(0 0 0 / 0.32)" : "0 2px 6px rgb(15 23 42 / 0.22)",
     "--scrim": dark ? "rgb(0 0 0 / 0.48)" : "rgb(15 23 42 / 0.28)",
+    // 手机侧滑抽屉右侧窄条用更实的遮罩：既保留点空白收回的空间提示，又彻底压住底下高亮组件不显突兀
+    "--scrim-drawer": dark ? "rgb(0 0 0 / 0.88)" : "rgb(15 23 42 / 0.56)",
     "--tile-radius": `${tileRadius}px`,
     "--tile-pill-radius": tilePillRadius,
     "--tile-surface": dark
