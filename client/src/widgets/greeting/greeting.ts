@@ -15,7 +15,11 @@ export const GREETING: WidgetSpec = {
   id: "demo.greeting",
   name: "widgets:greeting.name",
   description: "widgets:greeting.description",
-  sizes: [{ w: 16, h: 2 }],
+  sizes: [
+    { w: 8, h: 2 },
+    { w: 12, h: 2 },
+    { w: 16, h: 2 },
+  ],
   places: ["home"],
   view: (_size, { locale, t }) => {
     const now = new Date();

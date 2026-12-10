@@ -27,6 +27,63 @@ async function readSettingsOverflow(page) {
   });
 }
 
+/** 首页默认摆法（深浅主题、居中、无占位/演示标记）自查（product.md 第 126 条） */
+export async function checkHomeLayout({ page, size, step, shot }) {
+  const homeInfo = await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll("[data-enter-tile]")];
+    const pane = tiles[0]?.closest(".relative.h-full.overflow-hidden");
+    const pr = pane?.getBoundingClientRect();
+    let minL = Number.POSITIVE_INFINITY;
+    let minT = Number.POSITIVE_INFINITY;
+    let maxR = 0;
+    let maxB = 0;
+    for (const t of tiles) {
+      const r = t.getBoundingClientRect();
+      minL = Math.min(minL, r.left);
+      minT = Math.min(minT, r.top);
+      maxR = Math.max(maxR, r.right);
+      maxB = Math.max(maxB, r.bottom);
+    }
+    const text = pane?.textContent ?? "";
+    const leftGap = pr ? Math.round(minL - pr.left) : 0;
+    const rightGap = pr ? Math.round(pr.right - maxR) : 0;
+    const topGap = pr ? Math.round(minT - pr.top) : 0;
+    const bottomGap = pr ? Math.round(pr.bottom - maxB) : 0;
+    return {
+      count: tiles.length,
+      hasDemoWord: text.includes("演示首页") || text.includes("占位"),
+      inPane: Boolean(pr && minL >= pr.left - 1 && maxR <= pr.right + 1 && minT >= pr.top - 1 && maxB <= pr.bottom + 1),
+      leftGap,
+      rightGap,
+      topGap,
+      bottomGap,
+    };
+  });
+  const balancedX = Math.abs(homeInfo.leftGap - homeInfo.rightGap) <= 80;
+  const notBottomHeavy = homeInfo.topGap <= homeInfo.bottomGap + 40;
+  step(
+    "首页仅含真组件、无占位/演示文案且居中端正",
+    homeInfo.count === 3 && !homeInfo.hasDemoWord && homeInfo.inPane && balancedX && notBottomHeavy,
+    JSON.stringify(homeInfo),
+  );
+  if (size.id === "wide" || size.id === "phone") {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForTimeout(120);
+    await page
+      .waitForFunction(
+        () =>
+          !document.querySelector("[data-enter]") &&
+          [...document.querySelectorAll("[data-enter-tile]")].every((el) => Number(getComputedStyle(el).opacity) >= 0.99),
+        { timeout: 6000 },
+      )
+      .catch(() => {});
+    await shot("0-home-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(120);
+    await page.waitForFunction(() => !document.querySelector("[data-enter]"), { timeout: 6000 }).catch(() => {});
+  }
+}
+
 /** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：rAF 原位采样，不依赖具体取样时刻，只校验无 animation、同节点、单调变化与最终到位 */
 export async function checkEditInterruptible({ page, size, step }) {
   if (size.shell !== "desktop") return;

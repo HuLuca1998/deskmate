@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow, Check, FolderLock, Pencil } from "lucide-react";
+import { AppWindow, Check, FolderLock, Pencil, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import { ISLAND_CELL, type IslandLayout, restRadius, span } from "../../../../server/src/contract/island.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
@@ -240,6 +240,25 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         }}
       >
         {editing ? <Slots cells={slots} /> : null}
+        {!editing && visible.length === 0 ? (
+          <div
+            className="col-span-full row-span-full flex items-center justify-center"
+            style={{ pointerEvents: open ? "auto" : "none", ...fade(40, open) }}
+          >
+            <Tip label={t("shell:island.edit")} side="bottom" disabled={!open}>
+              <button
+                type="button"
+                data-island-empty=""
+                className="dm-press flex items-center gap-1.5 rounded-full border border-dashed border-foreground/20 px-3 py-1.5 text-xs text-muted-foreground [background:var(--tile-surface)] outline-none hover:border-foreground/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t("shell:island.edit")}
+                onClick={() => setEditing(true)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                <span>{t("shell:island.empty")}</span>
+              </button>
+            </Tip>
+          </div>
+        ) : null}
         {items.map((item, index) => {
           const spec = registry.get(item.widget);
           if (!spec) return null;

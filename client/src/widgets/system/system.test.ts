@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isRetiredWidget } from "../../../../server/src/contract/placements.ts";
+import { DEFAULT_SETTINGS } from "../../../../server/src/contract/settings.ts";
 import { HOME_GRID, placeItems } from "../../panels/home/grid.ts";
 import { CLOCK } from "../clock/clock.ts";
 import { DEMO_LAYOUT, registerDemoWidgets } from "../demo-widgets.ts";
@@ -20,7 +21,7 @@ test("系统组件：只留真能用的 system. 组件，不含已下线占位�
   registerSystemWidgets(new WidgetRegistry({ cols: 10, rows: 6, cell: 44, gap: 8 }));
 });
 
-test("默认摆法：岛上与首页 21×13 里每一项都是真组件、摆得下、不重叠", () => {
+test("默认摆法：岛上默认格（6×2）与首页 21×13 里每一项都是真组件、摆得下、不重叠", () => {
   const homeReg = new WidgetRegistry(HOME_GRID);
   registerDemoWidgets(homeReg);
   registerSystemWidgets(homeReg);
@@ -30,10 +31,13 @@ test("默认摆法：岛上与首页 21×13 里每一项都是真组件、摆得
     assert.equal(isRetiredWidget(item.widget), false, item.widget);
   }
 
+  const { cols, rows } = DEFAULT_SETTINGS.island;
+  assert.equal(cols, 6);
+  assert.equal(rows, 2);
   const islandReg = new WidgetRegistry({ cols: 10, rows: 6, cell: 44, gap: 8 });
   registerSystemWidgets(islandReg);
   islandReg.register(CLOCK);
-  const island = placeItems(ISLAND_LAYOUT, islandReg.sizesOf, { cols: 8, rows: 3, cell: 44, gap: 8 });
+  const island = placeItems(ISLAND_LAYOUT, islandReg.sizesOf, { cols, rows, cell: 44, gap: 8 });
   assert.equal(island.length, ISLAND_LAYOUT.length);
   for (const item of ISLAND_LAYOUT) {
     assert.equal(isRetiredWidget(item.widget), false, item.widget);

@@ -87,11 +87,13 @@
     "toggleClient": "Open or hide the client",
     "edit": "Edit widgets & island",
     "doneEdit": "Done editing",
+    "empty": "No widgets yet",
     "pendingGrants": "{{count}} project access request(s) waiting for your approval — click to open client"
   },
   "home": {
     "edit": "Edit Home",
     "done": "Done",
+    "empty": "No widgets on Home yet",
     "remove": "Remove {{name}}",
     "resize": "Drag to resize {{name}}, or click to cycle size"
   },
@@ -105,7 +107,9 @@
       "system": "System",
       "demo": "Basics"
     },
-    "empty": "Nothing found.",
+    "empty": "No widgets in this category yet.",
+    "emptyQuery": "No widgets matching “{{query}}”.",
+    "resetFilter": "Reset filters",
     "pick": "Click to add to Home, or drag it there",
     "pickIsland": "Click to add to Home, or drag it to Home or the island",
     "full": "Home is full; remove something first",

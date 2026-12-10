@@ -46,7 +46,7 @@ export function PinApp({ panel, initial }: { panel: string; initial: Settings })
       {/* 小窗口露出来时内容浮上来（审查第 10 条；--dur-3 弹出，减少动态效果时不播），铺满整个窗口 */}
       <main className="size-full animate-[enter-rise_var(--dur-3)_var(--ease-pop)_backwards]">
         {panel === "home" ? (
-          <HomePanel registry={home.registry} layout={home.layout} />
+          <HomePanel registry={home.registry} layout={home.layout} pinned />
         ) : isPluginPanelId(panel) ? (
           // 插件列表还没到时它自己先空着，到了再画（plugins/plugin-panel.tsx）
           <PluginPanelBody id={panel} />

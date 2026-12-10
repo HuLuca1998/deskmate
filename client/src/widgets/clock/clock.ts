@@ -7,9 +7,11 @@ export const CLOCK: WidgetSpec = {
   name: "widgets:clock.name",
   description: "widgets:clock.description",
   sizes: [
+    { w: 4, h: 2 },
     { w: 4, h: 3 },
-    { w: 2, h: 1 },
+    { w: 2, h: 2 },
     { w: 3, h: 1 },
+    { w: 2, h: 1 },
   ],
   view: (size, { locale }) => {
     const now = new Date();

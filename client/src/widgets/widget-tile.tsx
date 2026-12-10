@@ -55,30 +55,42 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
   }
 }
 
-function Body({ view }: { view: WidgetView }) {
+function Body({ view, size }: { view: WidgetView; size: CellSize }) {
   if (view.shape !== "heading" && view.shape !== "figure") return null;
   if (view.shape === "heading") {
     return (
-      <div>
+      <div className="min-w-0">
         <h1 className="m-0 text-3xl leading-[1.12] font-bold tracking-[-0.028em]">{view.title}</h1>
-        {view.note ? <p className="mt-[7px] mb-0 text-sm text-muted-foreground">{view.note}</p> : null}
+        {view.note ? <p className="mt-[7px] mb-0 truncate text-sm text-muted-foreground">{view.note}</p> : null}
       </div>
     );
   }
   const longFigure = view.value.length >= 7;
+  const compactSquare = size.w <= 2 && size.h >= 2;
   return (
-    <div className="flex h-full flex-col justify-end gap-1 in-data-[short]:items-center in-data-[short]:justify-center">
+    <div
+      className={cn(
+        "flex h-full flex-col gap-1 in-data-[short]:items-center in-data-[short]:justify-center",
+        size.h === 2 ? "justify-center" : "justify-end",
+      )}
+    >
       <b
         className={cn(
           "font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums",
           longFigure
-            ? "[font-size:calc(min(var(--w)*7.4px,var(--h)*16px))]"
+            ? compactSquare
+              ? "text-[14px]"
+              : "[font-size:calc(min(var(--w)*7.4px,var(--h)*16px))]"
             : "[font-size:calc(min(var(--w)*11px,var(--h)*19px))]",
         )}
       >
         {view.value}
       </b>
-      {view.caption ? <small className="text-xs text-muted-foreground">{view.caption}</small> : null}
+      {view.caption ? (
+        <small className={cn("truncate text-muted-foreground", compactSquare ? "text-2xs" : "text-xs")}>
+          {view.caption}
+        </small>
+      ) : null}
     </div>
   );
 }
@@ -126,20 +138,25 @@ function TileView({
     // 问候这种一行大字：不画卡片底，直接坐在格子上
     return (
       <div className="flex h-full items-end px-1 pb-2.5">
-        <Body view={view} />
+        <Body view={view} size={item} />
       </div>
     );
   }
+  const compactSquare = item.w <= 2 && item.h >= 2;
   return (
     <Card
       data-short={isPill ? "" : undefined}
       // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
       className={cn(
         "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:hover:translate-y-0",
-        isPill ? "rounded-(--tile-pill-radius) px-2.5 py-0" : "rounded-tile px-3.5 py-3",
+        isPill
+          ? "rounded-(--tile-pill-radius) px-2.5 py-0"
+          : compactSquare
+            ? "rounded-tile px-2.5 py-2.5"
+            : "rounded-tile px-3.5 py-3",
       )}
     >
-      <Body view={view} />
+      <Body view={view} size={item} />
     </Card>
   );
 }
