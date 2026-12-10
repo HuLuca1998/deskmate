@@ -20,7 +20,7 @@ type AskItem = Extract<ChatItem, { kind: "ask" }>;
 type Answer = (id: string, answer: AskAnswer) => void;
 
 const CHOICE =
-  "flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 ring-1 transition-[background-color,box-shadow,transform,translate,scale] duration-(--dur-1) focus-within:ring-2 focus-within:ring-ring active:scale-[0.99] has-disabled:pointer-events-none has-disabled:opacity-50";
+  "dm-press-row flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 ring-1 focus-within:ring-2 focus-within:ring-ring has-disabled:pointer-events-none has-disabled:opacity-50";
 
 function Field({
   f,

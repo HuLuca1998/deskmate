@@ -207,7 +207,7 @@ export function CodexAuthCard() {
                   title={toggleVisibilityLabel}
                   aria-label={toggleVisibilityLabel}
                   onClick={() => setShowKey((v) => !v)}
-                  className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                 </button>

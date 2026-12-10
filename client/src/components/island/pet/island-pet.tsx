@@ -133,10 +133,8 @@ export function IslandPet({ layout, open, skin }: { layout: IslandLayout; open: 
             fireAction();
           }}
           className={cn(
-            "absolute z-20 flex max-w-[184px] -translate-x-1/2 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] items-center gap-1.5 rounded-full bg-notch/92 px-2.5 py-1 text-caption leading-none font-medium text-notch-foreground shadow-tile ring-1 ring-notch-foreground/15 backdrop-blur-md transition-transform duration-(--dur-1)",
-            bubbleSource.action
-              ? "pointer-events-auto cursor-pointer hover:scale-[1.03] active:scale-[0.96]"
-              : "pointer-events-none",
+            "dm-press absolute z-20 flex max-w-[184px] -translate-x-1/2 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] items-center gap-1.5 rounded-full bg-notch/92 px-2.5 py-1 text-caption leading-none font-medium text-notch-foreground shadow-tile ring-1 ring-notch-foreground/15 backdrop-blur-md",
+            bubbleSource.action ? "pointer-events-auto cursor-pointer hover:scale-[1.03]" : "pointer-events-none",
           )}
           style={{
             left: activeRect.x + activeRect.width / 2,

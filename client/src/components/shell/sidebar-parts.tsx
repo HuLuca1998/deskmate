@@ -4,7 +4,7 @@ import { useT } from "../../i18n/use-t.ts";
 /** 侧栏共用小件：34px 导航行样式、插件出错小签、开着/出错状态点（menu-panel、plugin-menu-group、project-menu 共用） */
 
 export const SIDEBAR_ROW =
-  "relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.97]";
+  "dm-press relative flex h-[34px] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring";
 
 /** 侧栏与浮层里的插件出错小签（自动重启中用 warn，已停止用 destructive） */
 export function PluginErrorTag({ retrying }: { retrying: boolean }) {

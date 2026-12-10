@@ -107,7 +107,7 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
         type="button"
         title={t("chat:header.rename")}
         onDoubleClick={() => setEditing(true)}
-        className="min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
       >
         {title}
       </button>

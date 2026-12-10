@@ -33,7 +33,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
         disabled={!text}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-body text-muted-foreground transition-colors duration-(--dur-1) outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-row flex h-7 items-center gap-1.5 rounded-md px-1.5 text-body text-muted-foreground outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
         <span className={cn("tabular-nums", active && "animate-breathe")}>{label}</span>
@@ -70,7 +70,7 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
         disabled={!item.detail}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-row -mx-1 -my-0.5 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-md px-1 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 break-words">{t(`messages:${item.errorKey}`)}</span>

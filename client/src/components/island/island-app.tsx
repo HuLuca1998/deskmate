@@ -128,7 +128,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
     transition: still
       ? "none"
       : show
-        ? `opacity var(--dur-2) var(--ease-out-soft) ${delay}ms, transform var(--dur-4) var(--ease-pop) ${delay}ms`
+        ? `opacity var(--dur-2) var(--ease-out-soft) ${delay}ms, transform var(--dur-4) var(--ease-pop) ${delay}ms, scale calc(var(--dur-1) * 0.6) var(--ease-out-soft)`
         : "opacity calc(var(--dur-2) * 0.6) ease-in, transform calc(var(--dur-3) * 0.6) ease-in",
   });
   const fullBgH = panel.height - h + rb;
@@ -172,7 +172,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         <button
           type="button"
           data-island-grant-btn=""
-          className="absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
+          className="dm-press-icon absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring"
           style={{
             left: panel.x + panel.width - rb - 60,
             top: Math.max(0, (h - 28) / 2),
@@ -191,7 +191,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       ) : null}
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
+        className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
         style={{
           left: panel.x + rb,
           top: Math.max(0, (h - 28) / 2),
@@ -207,7 +207,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       </button>
       <button
         type="button"
-        className="absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]"
+        className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
         style={{
           left: panel.x + panel.width - rb - 28,
           top: Math.max(0, (h - 28) / 2),

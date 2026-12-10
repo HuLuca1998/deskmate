@@ -77,7 +77,7 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           aria-label={label}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="dm-press-row flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none hover:bg-secondary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ChevronRight
             className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}

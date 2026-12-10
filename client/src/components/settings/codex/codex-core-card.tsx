@@ -44,7 +44,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <X className="size-3.5" />
     </button>
@@ -53,7 +53,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
 
 function effortPillClass(active: boolean): string {
   return cn(
-    "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-[color,background-color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     active
       ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
       : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",

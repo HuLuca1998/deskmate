@@ -45,7 +45,7 @@ export function LibraryCard({
       type="button"
       data-widget={spec.id}
       data-size={`${size.w}x${size.h}`}
-      className="group flex w-[148px] cursor-grab touch-none flex-col gap-1.5 rounded-xl p-1.5 text-left outline-none transition-[background-color,transform,translate,scale,opacity] duration-(--dur-1) hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97] data-[dragging]:opacity-40"
+      className="dm-press group flex w-[148px] cursor-grab touch-none flex-col gap-1.5 rounded-xl p-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:opacity-40"
       title={t(island ? "shell:library.pickIsland" : "shell:library.pick")}
       aria-label={`${name} ${size.w}×${size.h}`}
       onPointerDown={onGrab}

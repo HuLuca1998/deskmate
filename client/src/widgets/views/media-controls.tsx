@@ -10,7 +10,7 @@ const ART_BASE =
   "relative grid shrink-0 place-items-center overflow-hidden text-primary-foreground shadow-[inset_0_0_0_1px_var(--border)] [background:linear-gradient(140deg,var(--primary),color-mix(in_srgb,var(--primary)_35%,var(--card)))]";
 
 const CTRL_BTN =
-  "grid shrink-0 place-items-center rounded-full transition-[background-color,color,transform,translate,scale] duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.9] disabled:pointer-events-none";
+  "dm-press-icon grid shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none";
 
 const stop = (event: React.PointerEvent) => event.stopPropagation();
 

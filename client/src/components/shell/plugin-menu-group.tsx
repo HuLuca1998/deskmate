@@ -136,7 +136,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                       props.onTogglePin(p.id);
                     }}
                     className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[opacity,color,background-color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.92]",
+                      "dm-press-icon flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                       isPinned
                         ? "text-primary opacity-100"
                         : "opacity-40 group-hover:opacity-100 focus-visible:opacity-100",

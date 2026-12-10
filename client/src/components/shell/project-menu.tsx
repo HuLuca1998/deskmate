@@ -301,7 +301,7 @@ function ProjectRow(p: RowProps) {
           })}
           onClick={p.onToggle}
           className={cn(
-            "flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
             p.touch ? "min-h-11 pr-24" : "pr-2",
           )}
         >

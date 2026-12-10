@@ -26,7 +26,7 @@ export function showOpenNoHandlerToast(onOpenMarket: () => void): void {
             onOpenMarket();
             toast.dismiss(toastId);
           }}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-[background-color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
+          className="dm-press-row flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_24%,transparent)]">
             <Store className="size-4" aria-hidden />
@@ -42,7 +42,7 @@ export function showOpenNoHandlerToast(onOpenMarket: () => void): void {
           title={closeLabel}
           aria-label={closeLabel}
           onClick={() => toast.dismiss(toastId)}
-          className="grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-lg text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-icon grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-3.5" aria-hidden />
         </button>

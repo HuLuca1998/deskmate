@@ -111,7 +111,7 @@ function Row({
             title={toggleTip}
             aria-label={toggleTip}
             onClick={onToggle}
-            className="flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-row flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {meta}
             <ChevronRight
@@ -129,7 +129,7 @@ function Row({
           aria-expanded={open}
           onClick={onToggle}
           {...data}
-          className="group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {icon}
           <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-xs")}>{title}</span>

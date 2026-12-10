@@ -16,7 +16,7 @@ import { badgeOf } from "./project-menu.ts";
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
 export const ICON_BTN =
-  "grid size-6 place-items-center rounded-md text-muted-foreground transition-[opacity,background-color,color,transform,translate,scale] duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring active:scale-[0.92] disabled:opacity-40";
+  "dm-press-icon grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring disabled:opacity-40";
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
@@ -62,7 +62,7 @@ export function SessionRow(p: {
           setMenu(true);
         }}
         className={cn(
-          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+          "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
           p.touch ? "min-h-11 pr-12" : "pr-9",
           p.active
             ? "font-medium text-sidebar-foreground"

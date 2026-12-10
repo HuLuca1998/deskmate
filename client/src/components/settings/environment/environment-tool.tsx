@@ -118,7 +118,7 @@ export function ToolCard({ id }: { id: ToolId }) {
             aria-expanded={expanded}
             aria-label={toggleLabel}
             onClick={() => setExpanded((v) => !v)}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-row -m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {headerContent}
           </button>
@@ -183,7 +183,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                   aria-label={toggleLabel}
                   onClick={() => setExpanded((v) => !v)}
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "dm-press inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     expanded
                       ? "bg-accent text-foreground"
                       : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",

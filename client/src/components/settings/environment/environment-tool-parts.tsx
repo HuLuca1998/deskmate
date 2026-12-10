@@ -119,10 +119,7 @@ export function MissingActions({ tool, isBusy, picked }: { tool: ToolView; isBus
   if (installable(tool)) {
     const label = t(picked ? "settings:env.unpick" : "settings:env.pick", { name });
     return (
-      <label
-        title={label}
-        className="grid size-6 shrink-0 cursor-pointer place-items-center transition-[transform,translate,scale] duration-(--dur-1) active:scale-[0.92]"
-      >
+      <label title={label} className="dm-press-icon grid size-6 shrink-0 cursor-pointer place-items-center">
         <input
           type="checkbox"
           className="peer sr-only"

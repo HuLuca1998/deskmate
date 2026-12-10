@@ -41,7 +41,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
         aria-expanded={expanded}
         aria-label={toggleLabel}
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors duration-(--dur-1) outline-none hover:bg-secondary/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="dm-press-row flex w-full items-center gap-2.5 px-4 py-2.5 text-left outline-none hover:bg-secondary/35 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="text-body font-medium text-foreground">{t("settings:agent.models.title")}</span>
@@ -86,7 +86,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                     title={t("settings:agent.models.clearSearch")}
                     aria-label={t("settings:agent.models.clearSearch")}
                     onClick={() => setQuery("")}
-                    className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="size-3" />
                   </button>

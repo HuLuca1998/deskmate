@@ -158,7 +158,7 @@ export function McpServerRow(props: McpServerRowProps) {
           aria-expanded={expanded}
           aria-label={expandLabel}
           onClick={props.onToggleExpand}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row -m-1.5 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight
             aria-hidden
@@ -398,7 +398,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       title={clearToolFilterLabel}
                       aria-label={clearToolFilterLabel}
                       onClick={() => setToolQuery("")}
-                      className="absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="dm-press-icon absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3" />
                     </button>

@@ -23,7 +23,7 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-sm px-0.5 text-left text-xs text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-row flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1 text-left text-xs text-muted-foreground outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Files className="size-3.5 shrink-0 opacity-75" aria-hidden />
         <span className="min-w-0 flex-1 truncate font-medium">
@@ -51,7 +51,7 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
                 aria-label={tip}
                 onClick={() => chatFiles.open(f.target)}
                 className={cn(
-                  "group/tf inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-caption transition-[color,background-color,border-color,transform,translate,scale] duration-(--dur-1) outline-none active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring",
+                  "dm-press group/tf inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   f.edited
                     ? "border-primary/25 bg-primary/[0.08] font-medium text-foreground hover:border-primary/45 hover:bg-primary/14"
                     : "border-border/80 bg-secondary/55 text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground",

@@ -39,7 +39,7 @@ function EffectSelect({
         disabled={disabled}
         aria-label={t("mcp:effect.label")}
         title={t("mcp:effect.label")}
-        className="inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary/80 pr-1.5 pl-2 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-1) outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+        className="dm-press inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary/80 pr-1.5 pl-2 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
       >
         <CurrentIcon className={cn("size-3 shrink-0", EFFECT_META[value].tint)} aria-hidden />
         <span className="truncate">{t(`mcp:effect.${value}`)}</span>
@@ -166,7 +166,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
               aria-label={descToggleLabel}
               aria-expanded={expanded}
               onClick={() => setExpanded((v) => !v)}
-              className="mt-0.5 grid size-5 shrink-0 place-items-center rounded text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press-icon mt-0.5 grid size-5 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown
                 className={cn(

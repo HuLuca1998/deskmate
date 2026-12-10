@@ -103,7 +103,7 @@ export function CompactWorkbench({
             data-workbench-tab="chat"
             onClick={() => select(null)}
             className={cn(
-              "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "dm-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeKey === null
                 ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -125,7 +125,7 @@ export function CompactWorkbench({
                 data-workbench-tab={view.key}
                 onClick={() => select(selected ? null : view.key)}
                 className={cn(
-                  "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-(--dur-1) outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "dm-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected
                     ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",

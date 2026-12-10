@@ -31,7 +31,7 @@ function PaletteCard({ theme, selected, onPick }: { theme: Theme; selected: bool
       aria-pressed={selected}
       onClick={onPick}
       className={cn(
-        "flex flex-col gap-1.5 rounded-lg p-1.5 pb-2 text-left text-xs text-muted-foreground ring-1 ring-border transition-[color,transform,translate,scale] duration-(--dur-1) outline-none hover:text-foreground hover:ring-border-strong focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+        "dm-press flex flex-col gap-1.5 rounded-lg p-1.5 pb-2 text-left text-xs text-muted-foreground ring-1 ring-border outline-none hover:text-foreground hover:ring-border-strong focus-visible:ring-2 focus-visible:ring-ring",
         selected && "text-foreground ring-2 ring-primary hover:ring-primary",
       )}
     >

@@ -152,7 +152,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                     title={unpinLabel}
                     aria-label={unpinLabel}
                     onClick={() => togglePin(p.id)}
-                    className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+                    className="dm-press-icon absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
                   >
                     <PinOff className="size-3" />
                   </button>
