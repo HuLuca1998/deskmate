@@ -142,16 +142,33 @@ export class SessionService {
   private readonly notes = new Map<string, string[]>();
 
   /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
-  originOfMount(
-    token: string,
-  ):
-    | { session: string; project: string; audience: "owner" | "peer" }
+  originOfMount(token: string):
+    | {
+        session: string;
+        project: string;
+        projectName?: string;
+        audience: "owner" | "peer";
+      }
     | undefined {
     const s = this.d.store.list().find((x) => x.mount === token);
+    if (!s) return undefined;
+    const name = this.projectName(s.projectId);
     // 对等通信还没做：对话都是主人自己的（adr-027 §9.3）
-    return s
-      ? { session: s.id, project: s.projectId, audience: "owner" }
-      : undefined;
+    return {
+      session: s.id,
+      project: s.projectId,
+      ...(name ? { projectName: name } : {}),
+      audience: "owner",
+    };
+  }
+
+  /** 项目名给插件看（不给路径）；项目没了回 undefined */
+  private projectName(id: string): string | undefined {
+    try {
+      return this.d.projects().get(id).name;
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -330,11 +347,13 @@ export class SessionService {
     const said = notes ? `${notes.join("\n")}\n\n${text}` : text;
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
+      const name = this.projectName(s.projectId);
       // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发
       this.starting.add(id);
       void gatherContext(plugins, this.askContext, {
         session: id,
         project: s.projectId,
+        ...(name ? { projectName: name } : {}),
         agent: s.agent,
         audience: "owner",
       })

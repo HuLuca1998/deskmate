@@ -5,7 +5,8 @@ import { canonicalArgs } from "../contract/chat/tool-views.ts";
 import { EventHub } from "../http/events-hub.ts";
 import { mountAll } from "../http/mount.ts";
 import { createApiServer, listen, newToken } from "../http/server.ts";
-import { fakeChatLaunch, MEMO_SAVE } from "../selfcheck/chat-agent.ts";
+import { fakeChatLaunch } from "../selfcheck/chat-agent.ts";
+import { MEMO_SAVE } from "../selfcheck/chat-agent-memo.ts";
 import { memoryServices } from "./services.ts";
 
 /**
@@ -156,15 +157,15 @@ function seedMemo() {
         ms: 42,
         view: {
           kind: "receipt",
-          summary: `写入记忆：${MEMO_SAVE.args.title}`,
+          summary: `Saved memory: ${MEMO_SAVE.args.title}`,
           receipt: {
             id: "m-7q2w8e",
-            title: `写入记忆：${MEMO_SAVE.args.title}`,
-            scope: "本项目",
+            title: `Saved memory: ${MEMO_SAVE.args.title}`,
+            scope: "This project",
             changes: [
-              { label: "标题", after: MEMO_SAVE.args.title },
-              { label: "正文", after: MEMO_SAVE.args.body },
-              { label: "标签", after: MEMO_SAVE.args.tags.join(", ") },
+              { label: "Title", after: MEMO_SAVE.args.title },
+              { label: "Body", after: MEMO_SAVE.args.body },
+              { label: "Tags", after: MEMO_SAVE.args.tags.join(", ") },
             ],
             undo: true,
           },

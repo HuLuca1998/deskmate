@@ -42,6 +42,7 @@ export interface ContextCallEvent {
   request: {
     session: string;
     project: string;
+    projectName?: string;
     agent: string;
     audience: "owner" | "peer";
   };
@@ -52,6 +53,8 @@ type HubEvent = ToolCallEvent | ReceiptCallEvent | ContextCallEvent;
 export interface ToolOrigin {
   session: string;
   project: string;
+  /** 项目名（插件接口 1.11）：给插件显示用，不给路径 */
+  projectName?: string;
   /** 谁在问（adr-027 §9.3）：现在都是主人自己 */
   audience: "owner" | "peer";
 }

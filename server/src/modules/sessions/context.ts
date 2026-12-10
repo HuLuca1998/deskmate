@@ -18,6 +18,7 @@ export const CONTEXT_LIMITS = {
 export interface ContextRequest {
   session: string;
   project: string;
+  projectName?: string;
   agent: string;
   audience: "owner" | "peer";
 }

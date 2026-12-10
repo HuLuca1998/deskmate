@@ -79,6 +79,8 @@ export interface ToolCallInfo {
 export interface ToolOrigin {
   session: string;
   project: string;
+  /** 项目名（插件接口 1.11）：显示用，不给路径 */
+  projectName?: string;
   audience?: "owner" | "peer";
 }
 
@@ -94,6 +96,7 @@ export type ReceiptHandler = (req: ReceiptRequest) => unknown;
 export interface ContextRequest {
   session: string;
   project: string;
+  projectName?: string;
   agent: string;
   audience: "owner" | "peer";
 }

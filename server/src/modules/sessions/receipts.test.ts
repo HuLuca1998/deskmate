@@ -102,6 +102,7 @@ test("开场带入：只在第一轮问插件，文字包进块放在主人的�
       plugin: "memory",
       session: meta.id,
       project: p?.id,
+      projectName: p?.name,
       agent: "codex",
       audience: "owner",
     },
