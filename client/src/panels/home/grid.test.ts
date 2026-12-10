@@ -135,6 +135,7 @@ test("认不出的组件：位置留着画成淡格子；出界、和认得出�
     { key: "p3", widget: "lyrics.line", x: 20, y: 0, w: 4, h: 1 },
     { key: "p4", widget: "lyrics.line", x: 5, y: 0, w: 2, h: 1 },
     { key: "p5", widget: "lyrics.line", x: 4, y: 1, w: 2, h: 1 },
+    { key: "retired", widget: "system.wifi", x: 8, y: 0, w: 1, h: 1 },
   ];
   assert.deepEqual(
     placeMissing(raw, live, { cols: 21, rows: 13 }).map((i) => i.key),

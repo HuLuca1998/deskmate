@@ -1,3 +1,5 @@
+import { isRetiredWidget } from "../../../../server/src/contract/placements.ts";
+
 /**
  * 首页的方格（product.md 第 26、47、51 条）：整页 21 列 × 13 行，排版按 1×1 = 44、间距 8；
  * 排好之后整页随面板等比放大缩小，宽和高哪个先顶到边按哪个算。
@@ -187,6 +189,7 @@ export function placeMissing(
 ): HomeItem[] {
   const out: HomeItem[] = [];
   for (const item of raw) {
+    if (isRetiredWidget(item.widget)) continue;
     if (live.some((l) => l.key === item.key)) continue;
     if (!isCount(item.w, 1, grid.cols) || !isCount(item.h, 1, grid.rows)) continue;
     if (!isCount(item.x, 0, grid.cols - item.w) || !isCount(item.y, 0, grid.rows - item.h)) continue;
