@@ -20,6 +20,9 @@ const OTHER = "_other";
  *   （钩子不输出决定会被当成拒绝，所以绝不能匹配全部）。
  */
 
+/** 网关挂给 agent 时用的服务名（modules/mcp/api.ts 的 mountServers） */
+const GATEWAY = "deskmate";
+
 /** 能起别的 agent 的几个工具（后两个没单独实测过 deny） */
 const NATIVE_AGENT_TOOLS = [
   "invoke_subagent",
@@ -89,13 +92,15 @@ export const agy: AgentAdapter = {
     if (exit !== undefined) p.exit = exit;
   },
 
-  // agy 把我们网关的工具叫 mcp_deskmate_<工具>（adr-016 实测），调之前每次都先问一遍权限
+  // agy 调我们网关的工具前每次都先问一遍权限（adr-016 实测）。它经 call_mcp_tool 调：
+  // rawInput 是 {ServerName, ToolName, Arguments}，标题「MCP Tool <工具>」（2026-12-10 真 agy 1.5.27 的帧）；
+  // 工具直接进提示词的那种（eagerMcpServers）名字是 mcp_deskmate_<工具>，两种都认
   gatewayTool(raw) {
-    return [
-      raw.title,
-      raw.toolCallId,
-      isRec(raw.rawInput) ? raw.rawInput.ToolName : undefined,
-    ].some((v) => typeof v === "string" && v.includes("mcp_deskmate_"));
+    const input = isRec(raw.rawInput) ? raw.rawInput : undefined;
+    if (input?.ServerName === GATEWAY) return true;
+    return [raw.title, raw.toolCallId, raw.name, input?.ToolName].some(
+      (v) => typeof v === "string" && v.includes(`mcp_${GATEWAY}_`),
+    );
   },
 
   formHint(name, _prop, names) {

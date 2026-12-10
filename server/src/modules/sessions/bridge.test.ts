@@ -168,3 +168,29 @@ test("agy 适配：系统提示词只走它自己的 _meta 写法；钩子只匹
   agy.noNativeAgentsDir?.(dir);
   assert.equal(fs.statSync(file).mtimeMs, before);
 });
+
+test("agy 调我们网关的工具：按 ServerName 认出来（真 agy 的帧），别家服务的不认", () => {
+  // 帧取自 2026-12-10 实测：agy 1.5.27 经 call_mcp_tool 调网关，标题里没有 mcp_deskmate_ 字样
+  const call = (server: string) => ({
+    toolCallId: "call_2542924233415863774",
+    name: "call_mcp_tool",
+    title: "MCP Tool agents__start",
+    kind: "execute",
+    rawInput: {
+      ServerName: server,
+      ToolName: "agents__start",
+      Arguments: { agent: "codex", task: "x" },
+    },
+  });
+  assert.equal(agy.gatewayTool?.(call("deskmate")), true);
+  assert.equal(agy.gatewayTool?.(call("slow")), false);
+  // 工具直接进提示词的那种写法
+  assert.equal(
+    agy.gatewayTool?.({ name: "mcp_deskmate_agents__start", title: "x" }),
+    true,
+  );
+  assert.equal(
+    agy.gatewayTool?.({ name: "run_command", title: "wc -l a.txt" }),
+    false,
+  );
+});
