@@ -43,5 +43,20 @@
     "author": "HuLuca1998",
     "icon": "folder-git",
     "tags": ["files", "git", "workspace"]
+  },
+  {
+    "id": "memory",
+    "name": {
+      "zh-CN": "记忆",
+      "en-US": "Memory"
+    },
+    "summary": {
+      "zh-CN": "让 agent 记住你的偏好、项目里的决定和约定：agent 自己查、自己记，每次写入对话里都有一张能撤回、能看改动的卡；项目记忆只在本项目读得到，非项目记忆处处可用；你可以把某几条设成每个对话开头自动带给 agent。",
+      "en-US": "Lets agents remember your preferences and each project's decisions: agents search and save on their own, every write shows up in the chat as a card you can undo or inspect; project memories stay inside their project, general ones work everywhere, and you can pick a few to bring into every new conversation."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-memory",
+    "author": "HuLuca1998",
+    "icon": "brain",
+    "tags": ["agent", "memory", "mcp"]
   }
 ]
