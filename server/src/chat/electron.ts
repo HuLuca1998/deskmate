@@ -8,6 +8,7 @@ import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
+import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
@@ -28,6 +29,8 @@ const IDLE_MS = 10 * 60_000;
 export interface Chat {
   projects: ProjectService;
   sessions: SessionService;
+  /** 派子 agent（adr-026） */
+  dispatch: DispatchService;
   owner: OwnerService;
   /** 每个 agent 的设置（adr-019） */
   agents: AgentSettingsService;
@@ -53,6 +56,7 @@ export function createChat(opts: {
     opts.events,
   );
   let sessions: SessionService | undefined;
+  let dispatch: DispatchService | undefined;
   const projects = new ProjectService(
     new JsonFile(opts.home?.configDir, "projects-v1.json"),
     opts.events,
@@ -112,6 +116,7 @@ export function createChat(opts: {
     version: opts.version,
     idleMs: IDLE_MS,
     installed,
+    bridge: (s) => dispatch?.bridge(s),
     agentSettings: {
       chosenFor: (agent) => agents.chosenFor(agent),
       observe: (agent, config, version) =>
@@ -136,9 +141,20 @@ export function createChat(opts: {
       },
     },
   });
+  dispatch = new DispatchService({
+    sessions,
+    file: new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "outbox-v1.json",
+    ),
+    // 留给各家 agent 写文件的目录（拦自带子 agent 的钩子）：只放内存时不给
+    agentDir: (agent) =>
+      opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,
+  });
   return {
     projects,
     sessions,
+    dispatch,
     owner,
     agents,
     shutdown() {

@@ -116,6 +116,20 @@ export class McpService {
   askOwner:
     | ((token: string, tool: ToolAsk) => Promise<ToolAnswer | undefined>)
     | undefined;
+  /**
+   * 内核自己的工具（派子 agent，adr-026 §3.3）：不在登记表里、没有开关，哪个挂载拿得到由对话那一层说了算。
+   * 同样由对话那一层填；call 回 undefined 是「这个名字不是内核的工具」
+   */
+  kernel:
+    | {
+        list(token: string): Record<string, unknown>[];
+        call(
+          token: string,
+          name: string,
+          args: unknown,
+        ): Promise<ToolResult> | undefined;
+      }
+    | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
@@ -349,14 +363,18 @@ export class McpService {
       }),
     ]);
     clearTimeout(timer);
-    return this.visible(mount).map((e) => ({
-      name: e.exposed,
-      title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
-      description: e.tool.description,
-      inputSchema: e.tool.inputSchema,
-      // 不带的话协议按「有破坏性、会碰外面」算，agent 自己那层会按最坏情况拦
-      annotations: HINTS[e.effect],
-    }));
+    // 只读会话（局域网来的提问）拿不到内核的工具：派活会改东西
+    const kernel = mount.readonly ? [] : (this.kernel?.list(mount.token) ?? []);
+    return kernel.concat(
+      this.visible(mount).map((e) => ({
+        name: e.exposed,
+        title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
+        description: e.tool.description,
+        inputSchema: e.tool.inputSchema,
+        // 不带的话协议按「有破坏性、会碰外面」算，agent 自己那层会按最坏情况拦
+        annotations: HINTS[e.effect],
+      })),
+    );
   }
 
   /** 一个会话现在看得到几个工具：只数，不为了数去连下游（对话的环境卡片用） */
@@ -370,6 +388,10 @@ export class McpService {
     name: string,
     args: unknown,
   ): Promise<ToolResult> {
+    const own = mount.readonly
+      ? undefined
+      : this.kernel?.call(mount.token, name, args);
+    if (own) return own;
     const e = this.visible(mount).find((x) => x.exposed === name);
     if (!e)
       return errorResult(

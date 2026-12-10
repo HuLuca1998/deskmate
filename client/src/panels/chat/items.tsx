@@ -117,6 +117,13 @@ export const ItemView = memo(function ItemView({
           {item.text}
         </div>
       );
+    case "notice":
+      // Deskmate 自动发给 agent 的一轮话（下级的通知、上级派的任务）：不是主人说的，先朴素地显示，样子以后再做
+      return (
+        <div className="max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text">
+          {item.text}
+        </div>
+      );
     case "text":
       return <MarkdownView blocks={item.blocks} />;
     case "thought":

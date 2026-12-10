@@ -54,6 +54,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
       meta: p._meta,
       dirs: p.additionalDirectories,
     });
+  /** TASK:hold <名字> 的那一轮在等的放行 */
+  const holds = new Map<string, () => void>();
   let exitAll: (() => void)[] = [];
   const launch: Launch = (spec) => {
     seen.env.push({ ...spec.env });
@@ -123,6 +125,97 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
               content: { type: "text", text: t },
             },
           });
+        // 派活的测试（dispatch.test.ts）：话里带 TASK:<做什么> <参数>，外面可以包着信封
+        const task = /TASK:(\w+) ?([^\n]*)/.exec(text);
+        if (task?.[1] === "echo") {
+          // 先说一句开场白、调一次工具，再给结果：汇报只该取最后那一句
+          await say("opening the file. ");
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: sid,
+            update: {
+              sessionUpdate: "tool_call",
+              toolCallId: `t-${seen.prompts.length}`,
+              title: "read",
+              kind: "read",
+              status: "completed",
+            },
+          });
+          await say(`done ${task[2]}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "perm") {
+          const r = await ctx.client.request(
+            m.client.session.requestPermission,
+            {
+              sessionId: sid,
+              toolCall: {
+                toolCallId: "tp",
+                title: "rm b.txt",
+                kind: "execute",
+                rawInput: { command: "rm b.txt" },
+              },
+              options: [
+                { optionId: "yes", name: "Yes", kind: "allow_once" },
+                { optionId: "no", name: "No", kind: "reject_once" },
+              ],
+            },
+          );
+          await say(`perm ${JSON.stringify(r.outcome)}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "ask") {
+          const r = await ctx.client.request(m.client.elicitation.create, {
+            sessionId: sid,
+            mode: "form",
+            message: "which language?",
+            requestedSchema: {
+              type: "object",
+              properties: {
+                q1: {
+                  type: "string",
+                  oneOf: [
+                    { const: "1", title: "Python" },
+                    { const: "2", title: "Go" },
+                  ],
+                },
+              },
+            },
+          });
+          await say(`got ${JSON.stringify(r)}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "hold") {
+          // 一直干到外面放行（holds）或被取消
+          const how = await new Promise<string>((res) => {
+            holds.set(task[2] ?? "", () => res("released"));
+            cancelled = () => res("cancelled");
+          });
+          if (how === "cancelled") return { stopReason: "cancelled" };
+          await say(`held ${task[2]}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "native") {
+          // codex 自带子 agent 的那张卡（adr-026 §2.1 实测的形状），然后等着被停
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: sid,
+            update: {
+              sessionUpdate: "tool_call",
+              toolCallId: "call_native",
+              title: "Start subagent a",
+              kind: "other",
+              status: "in_progress",
+              rawInput: {
+                agentThreadId: "01a2",
+                agentPath: "/root/a",
+                activityKind: "started",
+              },
+            },
+          });
+          await new Promise<void>((res) => {
+            cancelled = res;
+          });
+          return { stopReason: "cancelled" };
+        }
         if (text === "hello") {
           await say("Hi");
           await say(` (${mode})`);
@@ -228,6 +321,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     launch,
     log,
     seen,
+    /** 放行一个 TASK:hold <名字> */
+    release: (name: string) => holds.get(name)?.(),
     killAll: () => {
       for (const k of exitAll) k();
       exitAll = [];

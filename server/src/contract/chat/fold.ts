@@ -38,6 +38,8 @@ export interface ToolItem {
 
 export type ChatItem = { key: string } & (
   | { kind: "user"; text: string; t: number }
+  /** Deskmate 自动发的一轮话（下级的通知、上级派的任务）：不是主人说的 */
+  | { kind: "notice"; text: string; t: number; from?: string }
   /** 正文按 Markdown 的块切好（blocks.ts）：流式时只有最后一块在变 */
   /** msg：最后一小块是哪条消息的（ACP messageId），换了就空一行另起一段 */
   | { kind: "text"; blocks: Blocks; msg?: string }
@@ -179,6 +181,19 @@ export function foldChat(
     switch (e.type) {
       case "user":
         items.push({ kind: "user", key: `e${no}`, text: e.text, t: e.t });
+        break;
+      case "notice":
+        items.push(
+          e.from === undefined
+            ? { kind: "notice", key: `e${no}`, text: e.text, t: e.t }
+            : {
+                kind: "notice",
+                key: `e${no}`,
+                text: e.text,
+                t: e.t,
+                from: e.from,
+              },
+        );
         break;
       case "text":
         if (last?.kind === "text")

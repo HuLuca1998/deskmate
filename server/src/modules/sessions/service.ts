@@ -8,6 +8,7 @@ import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
+  type AskContent,
   type ChatEvent,
   keepTail,
   LIMITS,
@@ -22,7 +23,7 @@ import {
   type SessionStatus,
 } from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
-import type { OwnerService } from "../owner/service.ts";
+import type { OwnerService, Settled } from "../owner/service.ts";
 import type { ProjectService } from "../projects/service.ts";
 
 /**
@@ -78,6 +79,18 @@ export interface SessionDeps {
   ): { systemPrompt?: string; agentDir?: string } | undefined;
 }
 
+/** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */
+export interface SessionHooks {
+  turnEnd(id: string, stop: string): void;
+  route(
+    id: string,
+    ask: AskContent,
+    signal: AbortSignal,
+  ): Promise<Settled> | undefined;
+  settle(id: string, state: "expired" | "cancelled"): void;
+  nativeAgent(id: string): void;
+}
+
 interface Entry {
   live: LiveSession;
   recorder: Recorder;
@@ -88,6 +101,8 @@ interface Entry {
 export class SessionService {
   private readonly d: SessionDeps;
   private readonly entries = new Map<string, Entry>();
+  /** 派活那一层装好后填（和网关的 origin、askOwner 同一个做法） */
+  hooks: SessionHooks | undefined;
   private changing = false;
   /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
   private dirty: Set<string> | "all" = new Set();
@@ -173,7 +188,11 @@ export class SessionService {
   }
 
   /** 新建：先查装没装，再起进程（后台，拿到模型、模式这些配置项给界面选） */
-  async create(projectId: string, agent: AgentId): Promise<SessionMeta> {
+  async create(
+    projectId: string,
+    agent: AgentId,
+    child?: { parent: string; role?: string },
+  ): Promise<SessionMeta> {
     this.d.projects().get(projectId);
     const { command } = AGENTS[agent];
     if (!(await this.d.installed(command)))
@@ -189,6 +208,8 @@ export class SessionService {
       // 新对话的默认值（adr-019 §2）：会话建好后照「主人选过的」一项项设上
       chosen: this.d.agentSettings?.chosenFor(agent) ?? {},
       config: [],
+      mark: randomUUID().slice(0, 8),
+      ...(child ? { ...child, job: "working" as const } : {}),
     };
     this.d.store.put(s);
     this.entry(s.id)
@@ -239,8 +260,36 @@ export class SessionService {
     return env;
   }
 
-  /** 发一句话：立刻回，这一轮在后台跑，进展全靠推送（adr-017 §7） */
-  send(id: string, text: string): SessionMeta {
+  /** 存盘里的那一份（派活那一层用）；没有回 undefined */
+  raw(id: string): StoredSession | undefined {
+    return this.d.store.get(id);
+  }
+
+  /** 全部对话存盘里的样子 */
+  all(): StoredSession[] {
+    return this.d.store.list();
+  }
+
+  /** 改派活那几样（这一路活的结果） */
+  mark(id: string, patch: Pick<StoredSession, "job">): void {
+    this.d.store.put({ ...this.stored(id), ...patch });
+    this.changed(id);
+  }
+
+  busy(id: string): boolean {
+    return this.entries.get(id)?.live.busy ?? false;
+  }
+
+  /** 一轮进行中插话：这家没有专门的方法回 failed，没有一轮在跑回 idle */
+  async steer(id: string, text: string) {
+    return (await this.entries.get(id)?.live.steer(text)) ?? "idle";
+  }
+
+  /**
+   * 发一句话：立刻回，这一轮在后台跑，进展全靠推送（adr-017 §7）。
+   * notice：这句不是主人说的，是 Deskmate 自动发的（下级的通知、上级派的任务，adr-026 §3.8）
+   */
+  send(id: string, text: string, notice?: { from?: string }): SessionMeta {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
     if (live.busy) throw new ApiError(ERRORS.chatBusy);
@@ -253,7 +302,13 @@ export class SessionService {
       title: s.title || text.replace(/\s+/g, " ").trim().slice(0, 80),
       updatedAt: now,
     });
-    recorder.add({ t: now, type: "user", text });
+    recorder.add(
+      notice
+        ? notice.from === undefined
+          ? { t: now, type: "notice", text }
+          : { t: now, type: "notice", text, from: notice.from }
+        : { t: now, type: "user", text },
+    );
     recorder.add({ t: now, type: "turnStart" }, true);
     void live.prompt(text);
     this.changed(id);
@@ -358,7 +413,7 @@ export class SessionService {
 
   private view(s: StoredSession): SessionMeta {
     const e = this.entries.get(s.id);
-    const { acpId: _a, chosen: _c, mount: _m, ...rest } = s;
+    const { acpId: _a, chosen: _c, mount: _m, mark: _k, ...rest } = s;
     const meta: SessionMeta = { ...rest, status: e?.status ?? "idle" };
     if (e?.error) meta.error = e.error;
     return meta;
@@ -416,6 +471,10 @@ export class SessionService {
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
           : {}),
+        turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
+        route: (ask, signal) => this.hooks?.route(id, ask, signal),
+        settle: (state) => this.hooks?.settle(id, state),
+        nativeAgent: () => this.hooks?.nativeAgent(id),
       }),
     };
     this.entries.set(id, entry);

@@ -21,9 +21,12 @@ export const useProjects = (): Project[] | undefined =>
 /** 认识的 agent 和装没装（装好新的过一分钟能看到） */
 export const useAgents = () => useQuery({ queryKey: qk.agents, queryFn: api.listAgents, staleTime: 60_000 }).data;
 
-/** 全部对话，最近动过的在前 */
+/** 别的 agent 派出来的子对话不进清单（adr-026 §7 的默认），它们挂在上级对话下面看 */
+const topLevel = (list: SessionMeta[]) => list.filter((s) => s.parent === undefined);
+
+/** 主人自己开的对话，最近动过的在前 */
 export const useSessions = (): SessionMeta[] | undefined =>
-  useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
+  useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: topLevel }).data;
 
 /** 一个对话：元数据（对话清单里那条，推送实时更新）和叠好的内容 */
 export function useChat(id: string): {

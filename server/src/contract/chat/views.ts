@@ -30,6 +30,18 @@ export const SESSION_STATUSES = [
   "error",
 ] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
+/**
+ * 派出去的一路活的结果（adr-026 §3.7），和「会话在干什么」（status）分开：
+ * working 在做（含等它自己的下级）；done 交活了；failed 出错；exhausted 撞了上限没做完；stopped 被上级停了
+ */
+export const JOB_STATES = [
+  "working",
+  "done",
+  "failed",
+  "exhausted",
+  "stopped",
+] as const;
+export type JobState = (typeof JOB_STATES)[number];
 
 const id = str(100);
 const many =
@@ -62,7 +74,10 @@ export const configOption = obj({
   choices: (raw: unknown) => arr(configChoice, 500)(raw) ?? [],
 });
 const usage = obj({ used: num, size: num });
-/** error：status 为 error 时，词条的键；archivedAt：归档的时间（侧栏不列，「会话」页的「已归档」里列） */
+/**
+ * error：status 为 error 时，词条的键；archivedAt：归档的时间（侧栏不列，「会话」页的「已归档」里列）；
+ * parent：上级对话（有就是别的 agent 派出来的子对话，adr-026 §3.1）；role：派它时给的角色；job：这一路活做得怎么样
+ */
 const sessionMeta = obj({
   id,
   projectId: id,
@@ -75,6 +90,9 @@ const sessionMeta = obj({
   usage: opt(usage),
   error: opt(str(200)),
   archivedAt: opt(num),
+  parent: opt(id),
+  role: opt(str(200)),
+  job: opt(lit(JOB_STATES)),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AgentLink, type SessionSetup } from "./acp/link.ts";
+import { AgentLink, type SessionSetup, type SteerOutcome } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
@@ -45,6 +46,15 @@ export interface LiveDeps {
   bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
   /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
   nativeAgent?(): void;
+  /** 一轮结束了（含轮外的话说完）：记录已经记好 */
+  turnEnd?(stop: string): void;
+  /**
+   * 这个请求不找主人、改交给别人答（adr-026 §3.5：子对话的决策交给上级 agent）：回那个答复；
+   * 回 undefined 照旧开卡片等主人。卡片和答复照样记在这个对话里
+   */
+  route?(ask: AskContent, signal: AbortSignal): Promise<Settled> | undefined;
+  /** 名下没答的请求一并作废（这一轮停了、进程没了）：改交出去的那些由接手的一方收掉 */
+  settle?(state: "expired" | "cancelled"): void;
 }
 
 const QUIET_MS = 3000;
@@ -237,6 +247,7 @@ export class LiveSession {
     this.quiet = undefined;
     this.d.record({ t: Date.now(), type: "turnEnd", stop: "end_turn" }, true);
     this.report();
+    this.d.turnEnd?.("end_turn");
   }
 
   /** 跑一轮：调用方已经记了用户的话和 turnStart */
@@ -276,7 +287,15 @@ export class LiveSession {
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
+      d.turnEnd?.(stop);
     }
+  }
+
+  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
+  async steer(text: string): Promise<SteerOutcome> {
+    if (!this.link || !this.running) return "idle";
+    const method = this.agent.steerMethod;
+    return method ? this.link.steer(this.acpId, text, method) : "failed";
   }
 
   /** 停下这一轮：没答的卡片回「取消」，再通知 agent */
@@ -285,6 +304,7 @@ export class LiveSession {
     if (!this.running) return;
     this.stopAsked = true;
     this.d.owner.settleSession(this.id, "cancelled");
+    this.d.settle?.("cancelled");
     await this.link?.cancel(this.acpId).catch(() => undefined);
   }
 
@@ -308,6 +328,7 @@ export class LiveSession {
     this.link?.close();
     this.link = undefined;
     this.d.owner.settleSession(this.id, "expired");
+    this.d.settle?.("expired");
   }
 
   /** 关掉之后（归档、删除）不再起定时器：这个 LiveSession 已经没人管了 */
@@ -330,6 +351,7 @@ export class LiveSession {
     this.exited = true;
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
+    this.d.settle?.("expired");
     if (!this.closing)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
@@ -369,11 +391,17 @@ export class LiveSession {
   /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
   private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
     const d = this.d;
-    const { id, settled } = d.owner.open(this.id, ask);
+    const routed = d.route?.(ask, signal);
+    const { id, settled } = routed
+      ? { id: randomUUID(), settled: routed }
+      : d.owner.open(this.id, ask);
     d.record({ t: Date.now(), type: "ask", id, ask }, true);
     this.waiting += 1;
     this.report();
-    const onAbort = () => d.owner.close(id, "cancelled");
+    // 改交出去的请求由接手的一方自己看 signal
+    const onAbort = () => {
+      if (!routed) d.owner.close(id, "cancelled");
+    };
     signal.addEventListener("abort", onAbort, { once: true });
     const got = await settled;
     signal.removeEventListener("abort", onAbort);

@@ -36,6 +36,22 @@ export function createAgentStack(opts: {
   mcp.service.origin = (token) => chat.sessions?.originOfMount(token);
   mcp.service.askOwner = async (token, tool) =>
     chat.sessions?.askTool(token, tool);
+  // 派子 agent 的工具（adr-026）：挂载属于哪个对话，就按那个对话在树里的位置给
+  mcp.service.kernel = {
+    list(token) {
+      const session = chat.sessions.originOfMount(token)?.session;
+      return session ? chat.dispatch.tools(session).map((t) => ({ ...t })) : [];
+    },
+    call(token, name, args) {
+      const session = chat.sessions.originOfMount(token)?.session;
+      return session
+        ? chat.dispatch.call(session, name, args)?.then((r) => ({
+            content: [{ type: "text", text: r.text }],
+            isError: r.isError,
+          }))
+        : undefined;
+    },
+  };
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),
