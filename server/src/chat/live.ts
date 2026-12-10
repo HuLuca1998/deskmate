@@ -2,7 +2,7 @@ import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AgentLink } from "./acp/link.ts";
+import { AgentLink, type SessionSetup } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
@@ -38,6 +38,13 @@ export interface LiveDeps {
   cwd(): string;
   idleMs: number;
   quietMs?: number;
+  /**
+   * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
+   * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
+   */
+  bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
+  /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
+  nativeAgent?(): void;
 }
 
 const QUIET_MS = 3000;
@@ -65,6 +72,8 @@ export class LiveSession {
   private exited = false;
   private waiting = 0;
   private idle: NodeJS.Timeout | undefined;
+  /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
+  private preface: string | undefined;
 
   constructor(deps: LiveDeps) {
     this.d = deps;
@@ -95,8 +104,15 @@ export class LiveSession {
     this.closing = false;
     d.status("starting");
     let opened: AgentLink | undefined;
+    const agent = this.agent;
+    const bridge = d.bridge?.();
+    // 不许用自带子 agent 的进程级开关（有的话）：只在走 Deskmate 派活时带
+    const env = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
     const link = await AgentLink.open(
-      d.launch(this.agent, d.cwd()),
+      d.launch(
+        env ? { command: agent.command, args: agent.args, env } : agent,
+        d.cwd(),
+      ),
       {
         update: (p) => this.onUpdate(p),
         permission: (p, signal) => this.onPermission(p, signal),
@@ -114,11 +130,12 @@ export class LiveSession {
     try {
       alive();
       const servers = d.mcpServers(link.hello.http);
+      const setup = this.setupFor(bridge);
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
         this.replaying = true;
         config = await link
-          .reopen(s.acpId, d.cwd(), servers)
+          .reopen(s.acpId, d.cwd(), servers, setup)
           .catch(() => undefined);
         this.replaying = false;
         // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
@@ -132,8 +149,10 @@ export class LiveSession {
       alive();
       if (config) d.meta({ config });
       else {
-        const got = await link.newSession(d.cwd(), servers);
+        const got = await link.newSession(d.cwd(), servers, setup);
         alive();
+        // 新会话里系统提示词没处放：拼进第一句话（接上的旧会话当初已经拼过，在它的上下文里）
+        if (!link.carries(setup)) this.preface = setup?.systemPrompt;
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
@@ -165,6 +184,27 @@ export class LiveSession {
     this.report();
     this.armIdle();
     return link;
+  }
+
+  /** 建会话、接会话要多带的：系统提示词按这家的写法放，拦自带子 agent 的目录让适配写好再挂 */
+  private setupFor(
+    bridge: ReturnType<NonNullable<LiveDeps["bridge"]>>,
+  ): SessionSetup | undefined {
+    if (!bridge) return undefined;
+    const agent = this.agent;
+    const setup: SessionSetup = {};
+    if (bridge.systemPrompt !== undefined) {
+      setup.systemPrompt = bridge.systemPrompt;
+      const meta = agent.systemPromptMeta?.(bridge.systemPrompt);
+      if (meta) setup.meta = meta;
+    }
+    if (bridge.agentDir !== undefined && agent.noNativeAgentsDir)
+      try {
+        setup.dirs = [agent.noNativeAgentsDir(bridge.agentDir)];
+      } catch {
+        // 目录写不了：少一道硬拦，系统提示词和事件流里的认定还在
+      }
+    return setup;
   }
 
   /** 这个对话用的那家 agent 的适配（怎么起、标准之外的写法） */
@@ -212,7 +252,14 @@ export class LiveSession {
       const link = await this.ensure();
       this.report();
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
-      stop = this.stopAsked ? "cancelled" : await link.prompt(this.acpId, text);
+      const preface = this.preface;
+      this.preface = undefined;
+      stop = this.stopAsked
+        ? "cancelled"
+        : await link.prompt(
+            this.acpId,
+            preface === undefined ? text : `${preface}\n\n${text}`,
+          );
     } catch (err) {
       // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
       if (this.closing) stop = "cancelled";
@@ -293,6 +340,13 @@ export class LiveSession {
 
   private onUpdate(params: unknown): void {
     if (this.replaying || !isRec(params)) return;
+    if (
+      this.d.nativeAgent &&
+      isRec(params.update) &&
+      params.update.sessionUpdate === "tool_call" &&
+      this.agent.nativeAgentCall?.(params.update)
+    )
+      this.d.nativeAgent();
     const { events, meta } = normalizeUpdate(
       params.update,
       Date.now(),

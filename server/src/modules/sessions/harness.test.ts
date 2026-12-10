@@ -30,13 +30,33 @@ const MODES = {
 };
 
 /** 假 agent：按发来的话决定这一轮干什么。agent 那边的会话跨进程留着（resume、load 用）；can 决定会哪种接法 */
-export function fakeAgents(
-  can: { resume?: boolean; load?: boolean } = { resume: true },
-) {
+export interface FakeCan {
+  resume?: boolean;
+  load?: boolean;
+  /** 认标准的追加系统提示词、额外目录（握手时报） */
+  systemPrompt?: boolean;
+  dirs?: boolean;
+}
+
+export function fakeAgents(can: FakeCan = { resume: true }) {
   const known = new Set<string>();
   const log: string[] = [];
+  /** 起进程带的环境、建和接会话多带的字段、收到的每句话：派活那一套的测试看这里（不进 log，老测试按 log 的顺序断言） */
+  const seen = {
+    env: [] as Record<string, string>[],
+    setups: [] as Record<string, unknown>[],
+    prompts: [] as string[],
+  };
+  const setupOf = (method: string, p: Record<string, unknown>) =>
+    seen.setups.push({
+      method,
+      systemPrompt: p.systemPrompt,
+      meta: p._meta,
+      dirs: p.additionalDirectories,
+    });
   let exitAll: (() => void)[] = [];
-  const launch: Launch = () => {
+  const launch: Launch = (spec) => {
+    seen.env.push({ ...spec.env });
     let mode = "ask";
     let cancelled: (() => void) | undefined;
     const exits: ((d: string) => void)[] = [];
@@ -46,7 +66,11 @@ export function fakeAgents(
       .onRequest(m.agent.initialize, () => ({
         protocolVersion: acp.PROTOCOL_VERSION,
         agentCapabilities: {
-          sessionCapabilities: can.resume ? { resume: {} } : {},
+          sessionCapabilities: {
+            ...(can.resume ? { resume: {} } : {}),
+            ...(can.systemPrompt ? { systemPrompt: {} } : {}),
+            ...(can.dirs ? { additionalDirectories: {} } : {}),
+          },
           loadSession: can.load === true,
           mcpCapabilities: { http: true },
         },
@@ -54,12 +78,14 @@ export function fakeAgents(
       }))
       .onRequest(m.agent.session.new, (ctx) => {
         log.push(`new mcp=${JSON.stringify(ctx.params.mcpServers)}`);
+        setupOf("new", ctx.params as Record<string, unknown>);
         const sessionId = `acp-${known.size + 1}`;
         known.add(sessionId);
         return { sessionId, configOptions: config() };
       })
       .onRequest(m.agent.session.resume, (ctx) => {
         log.push(`resume ${ctx.params.sessionId}`);
+        setupOf("resume", ctx.params as Record<string, unknown>);
         if (!known.has(ctx.params.sessionId))
           throw acp.RequestError.resourceNotFound(ctx.params.sessionId);
         mode = "ask"; // 和真 agent 一样：接上后回到默认值
@@ -88,6 +114,7 @@ export function fakeAgents(
         const sid = ctx.params.sessionId;
         const first = ctx.params.prompt[0];
         const text = first?.type === "text" ? first.text : "";
+        seen.prompts.push(text);
         const say = (t: string) =>
           ctx.client.notify(m.client.session.update, {
             sessionId: sid,
@@ -200,6 +227,7 @@ export function fakeAgents(
   return {
     launch,
     log,
+    seen,
     killAll: () => {
       for (const k of exitAll) k();
       exitAll = [];
@@ -209,9 +237,10 @@ export function fakeAgents(
 
 export function setup(
   dir?: string,
-  can?: { resume?: boolean; load?: boolean },
+  can?: FakeCan,
   idleMs = 60_000,
   agentSettings?: SessionDeps["agentSettings"],
+  bridge?: SessionDeps["bridge"],
 ) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
@@ -242,6 +271,7 @@ export function setup(
     idleMs,
     quietMs: 60,
     ...(agentSettings ? { agentSettings } : {}),
+    ...(bridge ? { bridge } : {}),
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
       remove: (token) => mounts.push(`removed ${token}`),

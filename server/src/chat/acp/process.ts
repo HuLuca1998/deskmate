@@ -7,10 +7,11 @@ import * as acp from "@agentclientprotocol/sdk";
  * 直接起，不包 shell。测试、自查换成进程内的假 agent（acp.agent()）。
  */
 
-/** 怎么起：命令和参数（各家 agent 的适配文件给，agents/） */
+/** 怎么起：命令和参数（各家 agent 的适配文件给，agents/）；env 是这一次要多带的环境变量，盖在主人的环境上 */
 export interface Command {
   command: string;
   args: readonly string[];
+  env?: Readonly<Record<string, string>>;
 }
 
 const STDERR_KEEP = 4000;
@@ -36,7 +37,7 @@ export const processLauncher =
     const found = resolve(spec.command);
     const proc = spawn(found?.file ?? spec.command, [...spec.args], {
       cwd,
-      env: found?.env ?? process.env,
+      env: { ...(found?.env ?? process.env), ...spec.env },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stderr = "";

@@ -69,6 +69,13 @@ export interface SessionDeps {
     ): void;
     icon(agent: AgentId): string | undefined;
   };
+  /**
+   * 派活走 Deskmate（adr-026）：每次给一个对话开进程时问一遍要追加的系统提示词和留给这家 agent 的目录。
+   * 不给就是老样子（各家自带的子 agent 照常）
+   */
+  bridge?(
+    session: StoredSession,
+  ): { systemPrompt?: string; agentDir?: string } | undefined;
 }
 
 interface Entry {
@@ -406,6 +413,9 @@ export class SessionService {
         cwd: () => this.d.projects().get(this.stored(id).projectId).path,
         idleMs: this.d.idleMs,
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
+        ...(this.d.bridge
+          ? { bridge: () => this.d.bridge?.(this.stored(id)) }
+          : {}),
       }),
     };
     this.entries.set(id, entry);

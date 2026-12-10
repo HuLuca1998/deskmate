@@ -15,6 +15,10 @@ export type Rec = Record<string, unknown>;
  * 1. `contract/chat/views.ts` 的 AGENT_IDS 加个 id；
  * 2. 照 codex.ts 写一个文件，只写它跟标准不一样的地方；
  * 3. 登记进 `agents/index.ts`（漏了 tsc 会报：表的类型是 Record<AgentId, …>）。
+ *
+ * 可选的项一样都不写也能用：内核按握手报的能力走标准 ACP（系统提示词用标准的 `systemPrompt`，
+ * 没有就拼在第一句话前面；忙时再发话当成排队）。写了的是这家比标准多出来的本事，
+ * 派子 agent 那一套（adr-026）靠它们拿到硬保证，不靠它们也跑得起来。
  */
 export interface AgentAdapter extends Command {
   id: AgentId;
@@ -41,6 +45,32 @@ export interface AgentAdapter extends Command {
     prop: Rec,
     names: ReadonlySet<string>,
   ): FormHint | undefined;
+
+  // —— 派子 agent 用的（adr-026）：都是可选的 ——
+
+  /**
+   * 一轮进行中再发一轮话，这家怎么处理（adr-026 §2.5）：queue 排在后面当下一轮，merge 并进当前这一轮。
+   * 不写按 queue（标准没规定，保守的那种）
+   */
+  whenBusy?: "queue" | "merge";
+  /** 一轮进行中插话的扩展方法（不是标准 ACP）：参数 `{sessionId, prompt}`，回 `{outcome}`。没有就不写 */
+  steerMethod?: string;
+  /** 追加系统提示词这家不走标准的 `systemPrompt` 字段时：回要放进 session/new、load、resume 的 `_meta` */
+  systemPromptMeta?(text: string): Rec;
+  /**
+   * 不许用这家自带的子 agent 时（派活一律走 Deskmate，adr-026 §3.2），起进程要多带的环境变量。
+   * base 是进程本来的环境：这家的开关和主人已有的设置要合并时从里面读
+   */
+  noNativeAgentsEnv?(
+    base: Readonly<Record<string, string | undefined>>,
+  ): Record<string, string>;
+  /**
+   * 同上，要挂进会话的额外目录：dir 是 Deskmate 留给这家的数据目录，适配把它要的文件写进去，回要挂的那个目录。
+   * agent 握手没报「额外目录」能力时不会挂
+   */
+  noNativeAgentsDir?(dir: string): string;
+  /** 这次工具调用是不是在用这家自带的子 agent：硬开关漏了的，对话那一层凭它认出来 */
+  nativeAgentCall?(raw: Rec): boolean;
 }
 
 /** 退出码：几家都放在 rawOutput.exit_code（不是 ACP 标准字段） */
