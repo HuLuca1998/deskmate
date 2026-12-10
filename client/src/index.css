@@ -1,5 +1,5 @@
 /*
- * 全局样式只有这一份和 components/shell/dockview.css（adr-007、docs/rules/13-client.md）。
+ * 全局基础样式（与 motion.css、components/shell/dockview.css 共三份白名单样式，见 docs/rules/03-code.md §1）。
  * 颜色变量：下面 :root / .dark 是 shadcn 给的出厂值，只在页面刚加载、主题还没套上的一瞬间用；
  * 套上之后由 lib/theme-vars.ts 按「主题方案 × 明暗」推出来，写在 <html> 上覆盖它们。
  * 组件里只用这些变量对应的 Tailwind 类（bg-card、text-muted-foreground……），不写死颜色。
@@ -178,26 +178,7 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
-  html {
-    @apply font-sans;
-    -webkit-tap-highlight-color: transparent;
-    overscroll-behavior: none;
-  }
-  button,
-  a,
-  [role="button"] {
-    touch-action: manipulation;
-  }
-  button,
-  [role="button"] {
-    -webkit-touch-callout: none;
-  }
-}
 
-@layer base {
   html,
   body,
   #root {
@@ -213,6 +194,12 @@
     }
   }
 
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
   /* 灵动岛、插件桌面卡片的窗口是透明的：页面也不能有底，深色主题的 color-scheme 默认会给画布铺一层深色 */
   html[data-view="island"],
   html[data-view="stage"],
@@ -222,12 +209,24 @@
   }
 
   body {
+    @apply text-foreground;
     /* 页面画出来之前透出窗口的底色（主进程按主题设的），不闪白 */
     background: transparent;
     font-size: 13px;
     -webkit-font-smoothing: antialiased;
     user-select: none;
     cursor: default;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="button"] {
+    -webkit-touch-callout: none;
   }
 
   /* 滚动条：细、圆、不占地方，鼠标移到那块上才显出来 */
@@ -255,77 +254,6 @@
   ::-webkit-scrollbar-thumb:hover {
     background-color: var(--muted-foreground);
   }
-}
-
-/*
- * 入场：窗口露面、换主题方案、恢复默认版面时，外层加上 data-enter，
- * 分组和组件格按 --enter-i 依次出现（docs/rules/08-motion.md §4）。
- * 用 backwards 不用 both：播完不再压着 transform，悬停的上浮才生效。
- */
-/* 编辑时冒出来的角标（减号）、空格子的虚线框（product.md 第 50 条，数值照测试客户端） */
-@keyframes dm-pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.45);
-  }
-}
-
-/* 退出编辑时减号、空格子的虚线框淡出缩小（退场 = 进场 × 0.6，ease-in） */
-@keyframes dm-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@keyframes dm-slot-in {
-  from {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-}
-
-@keyframes enter-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.96);
-  }
-}
-
-@keyframes enter-fade {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-/* 工作台工具视图出现（只动 opacity / transform，08-motion §1） */
-@keyframes wb-view-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.992);
-  }
-}
-
-/* 思考中、工作中的柔和呼吸感（只动 opacity，08-motion §1） */
-@keyframes dm-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-[data-enter] [data-enter-group] {
-  animation: enter-fade var(--dur-4) var(--ease-out-soft) backwards;
-  animation-delay: calc(var(--enter-i, 0) * 45ms);
-}
-
-[data-enter] [data-enter-tile] {
-  animation: enter-rise var(--dur-5) var(--ease-pop) backwards;
-  animation-delay: calc(var(--enter-i, 0) * 40ms + 120ms);
 }
 
 /*
@@ -365,244 +293,4 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-}
-
-/*
- * shadcn 生成的弹出层（components/ui/ 不手改）：动效在这里按 08 §3 改，按 data-slot 认。
- * 写在层外面：比 Tailwind、tw-animate-css 的工具类（都在层里）优先。
- * 进场 --dur-3 + --ease-pop、从 0.96 放大；退场 0.6 倍、ease-in；提示框用 --dur-2。
- */
-[data-slot="dialog-content"],
-[data-slot="dropdown-menu-content"],
-[data-slot="dropdown-menu-sub-content"] {
-  --tw-enter-scale: 0.96;
-  --tw-exit-scale: 0.96;
-}
-
-[data-slot="dialog-content"][data-open],
-[data-slot="dropdown-menu-content"][data-open],
-[data-slot="dropdown-menu-sub-content"][data-open] {
-  animation-duration: var(--dur-3);
-  animation-timing-function: var(--ease-pop);
-}
-
-[data-slot="dialog-overlay"][data-open] {
-  animation-duration: var(--dur-2);
-  animation-timing-function: var(--ease-out-soft);
-}
-
-[data-slot="dialog-content"][data-closed],
-[data-slot="dropdown-menu-content"][data-closed],
-[data-slot="dropdown-menu-sub-content"][data-closed] {
-  animation-duration: calc(var(--dur-3) * 0.6);
-  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
-}
-
-[data-slot="dialog-overlay"][data-closed] {
-  animation-duration: calc(var(--dur-2) * 0.6);
-  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
-}
-
-/* 对话框的遮罩：不糊整个窗口（整窗 blur 每帧都要重算），只铺一层主题给的暗色 */
-[data-slot="dialog-overlay"] {
-  background: var(--scrim);
-  backdrop-filter: none;
-}
-
-/*
- * 全应用统一的按下反馈（06-ui §3.1、08-motion §1、§3）：
- *   1. .dm-press / shadcn [data-slot="button"|"toggle"|"toggle-group-item"]：
- *      标准按钮、胶囊、页签、侧栏导航项、紧凑卡片 → scale: 0.97（60–220px 宽单边内缩 1–3px）。
- *   2. .dm-press-icon：
- *      ≤ 44px 紧凑图标钮（清除叉、密码眼、播控、灵动岛、编辑角标、1×1 开关）→ scale: 0.92（单边内缩约 1px）。
- *   3. .dm-press-row：
- *      通栏行与折叠卡片头（250–760px）→ 不缩放、用主题 --accent 压实底色，保持左对齐轴线与卡片边线不动。
- *   时序不对称：按下 --dur-1（120ms --ease-out-soft，起步快、收尾稳），松开 0.6 倍（72ms，利落回弹）；
- *   非按压属性沿用组件自身 --tw-duration（未设时默认 --dur-1），不覆盖显式 duration-(--dur-2)。
- *   shadcn 生成的文件不手改，在此按 data-slot 收窄 transition-all 并统一按下反馈。
- */
-.dm-press,
-.dm-press-icon,
-[data-slot="button"],
-[data-slot="toggle"],
-[data-slot="toggle-group-item"] {
-  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
-  transition-duration:
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)),
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)),
-    calc(var(--dur-1) * 0.6);
-  transition-timing-function: ease-out, ease-out, ease-out, ease-out, ease-out, ease-out, var(--ease-out-soft);
-}
-
-.dm-press-row {
-  transition-property: color, background-color, border-color, opacity;
-  transition-duration: var(--tw-duration, var(--dur-1));
-  transition-timing-function: ease-out;
-}
-
-.dm-press:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])),
-[data-slot="button"]:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])),
-[data-slot="toggle"]:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])),
-[data-slot="toggle-group-item"]:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])) {
-  scale: 0.97;
-  transition-duration:
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)),
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--dur-1);
-  transition-timing-function: ease-out, ease-out, ease-out, ease-out, ease-out, ease-out, var(--ease-out-soft);
-}
-
-/* 抵消 shadcn Button 生成类里的 active:not-aria-[haspopup]:translate-y-px，保留 --tw-translate-x */
-[data-slot="button"]:active:not([aria-haspopup]) {
-  --tw-translate-y: 0px;
-}
-
-.dm-press-icon:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])) {
-  scale: 0.92;
-  transition-duration:
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)),
-    var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--tw-duration, var(--dur-1)), var(--dur-1);
-  transition-timing-function: ease-out, ease-out, ease-out, ease-out, ease-out, ease-out, var(--ease-out-soft);
-}
-
-.dm-press-row:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])) {
-  background-color: var(--accent);
-}
-
-[data-slot="switch"],
-[data-slot="badge"] {
-  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
-}
-
-/*
- * 公共展开收起过渡（components/collapse.tsx，基于 Base UI Collapsible）：
- * 高度过渡是布局属性（硬规矩 5 例外，见 docs/rules/08-motion.md §1 例外表）：
- * 实测（2026-12-10，31 轮长对话工具组 3 开 3 关，75Hz）：中位 13.3–13.4ms、最长 14.3ms、slowFrames=0；
- * - 进场：height 与 opacity 同步 --dur-2（200ms）--ease-out-soft，从 0 到实测像素高度，到位后切回 auto；
- * - 退场：--dur-2 × 0.6（120ms）--ease-move，从当前插值高度反向收回，不跳不重播；
- * - 系统开启「减少动态效果」时下方媒体查询把 transition-duration 置 0s，Base UI 识别为无动效直接切换。
- */
-.dm-collapse {
-  height: var(--collapsible-panel-height);
-  overflow: hidden;
-  opacity: 1;
-  transition-property: height, opacity;
-  transition-duration: var(--dur-2);
-  transition-timing-function: var(--ease-out-soft);
-}
-
-.dm-collapse[data-starting-style] {
-  height: 0;
-  opacity: 0;
-}
-
-.dm-collapse[data-ending-style] {
-  height: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition-duration: calc(var(--dur-2) * 0.6);
-  transition-timing-function: var(--ease-move);
-}
-
-/* 系统开启「减少动态效果」时全局降级：五档时长归零，按压不缩放，一切过渡与动画瞬间收口、循环只播一次（06-ui §3.1、08-motion §6） */
-@media (prefers-reduced-motion: reduce) {
-  :is(:root) {
-    --dur-1: 0.01ms;
-    --dur-2: 0.01ms;
-    --dur-3: 0.01ms;
-    --dur-4: 0.01ms;
-    --dur-5: 0.01ms;
-  }
-
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms;
-    animation-delay: 0ms;
-    animation-iteration-count: 1;
-    transition-duration: 0.01ms;
-    transition-delay: 0ms;
-    scroll-behavior: auto;
-  }
-
-  [data-enter] [data-enter-group],
-  [data-enter] [data-enter-tile] {
-    animation-delay: 0ms;
-  }
-
-  .dm-press:active,
-  .dm-press-icon:active,
-  [data-slot="button"]:active,
-  [data-slot="toggle"]:active,
-  [data-slot="toggle-group-item"]:active {
-    scale: none;
-  }
-
-  .dm-collapse,
-  .dm-tooltip {
-    transition-duration: 0s;
-  }
-}
-
-/* 统一悬停提示（components/tooltip.tsx，06-ui §5.6）：从触发点展开，进场 --dur-2，退场 × 0.6，组内切换零动画 */
-.dm-tooltip {
-  transform-origin: var(--transform-origin);
-  transition-property: opacity, transform;
-  transition-duration: var(--dur-2);
-  transition-timing-function: var(--ease-out-soft);
-}
-
-.dm-tooltip[data-starting-style] {
-  opacity: 0;
-  transform: scale(0.96);
-}
-
-.dm-tooltip[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.96);
-  transition-duration: calc(var(--dur-2) * 0.6);
-  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
-}
-
-.dm-tooltip[data-instant] {
-  transition-duration: 0ms;
-}
-
-/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5） */
-@media (pointer: coarse) {
-  .dm-touch-target {
-    position: relative;
-  }
-  .dm-touch-target::after {
-    content: "";
-    position: absolute;
-    inset-inline: min(0px, calc((100% - 44px) / 2));
-    inset-block: min(0px, calc((100% - 44px) / 2));
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .dm-hover-reveal {
-    opacity: 1;
-  }
-}
-
-/* 对话框外框用结构分界线，浮层边界在深浅主题下都利落；输入框占位字与禁用态接四档文字变量 */
-[data-slot="dialog-content"],
-[data-slot="dropdown-menu-content"],
-[data-slot="dropdown-menu-sub-content"] {
-  --tw-ring-color: var(--border-strong);
-}
-
-[data-slot="input"]::placeholder {
-  color: var(--text-placeholder);
-}
-
-[data-slot="input"]:disabled {
-  color: var(--text-disabled);
-  opacity: 1;
-}
-
-/* 滑杆的圆钮：生成的文件里写死了白色，换成主题的颜色 */
-[data-slot="slider-thumb"] {
-  background-color: var(--background);
 }
