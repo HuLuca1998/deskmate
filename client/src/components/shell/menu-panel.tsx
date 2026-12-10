@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
+import { Tip } from "../tooltip.tsx";
 import { markGroups } from "./mark-groups.ts";
 import { partitionPluginPanels, togglePinnedPlugin } from "./menu-plugins.ts";
 import { OwnerMenu } from "./owner-menu.tsx";
@@ -122,40 +123,44 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
             const unpinLabel = t("shell:pluginsMenu.unpin", { name: title });
             return (
               <div key={p.id} className={cn("group relative flex shrink-0 items-center", compact && "justify-center")}>
-                <button
-                  type="button"
-                  title={buttonLabel}
-                  aria-label={buttonLabel}
-                  aria-current={active ? "page" : undefined}
-                  data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
-                  onClick={() => openPanel(containerApi, p.id)}
-                  className={cn(
-                    SIDEBAR_ROW,
-                    "w-full",
-                    (open || hasError) && "text-sidebar-foreground",
-                    active && "bg-sidebar-accent text-sidebar-foreground",
-                    compact && "w-11 justify-center px-0",
-                    !compact && isPinnedPlugin && "group-hover:pr-8 group-focus-within:pr-8",
-                  )}
-                >
-                  <Icon className={cn("size-4 shrink-0", hasError && (retrying ? "text-warn" : "text-destructive"))} />
-                  {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
-                  {hasError && !compact ? (
-                    <PluginErrorTag retrying={retrying} />
-                  ) : (
-                    <SidebarStatusDot open={open} error={compact && hasError} retrying={retrying} compact={compact} />
-                  )}
-                </button>
-                {!compact && isPinnedPlugin ? (
+                <Tip label={compact || hasError ? buttonLabel : undefined} side="right">
                   <button
                     type="button"
-                    title={unpinLabel}
-                    aria-label={unpinLabel}
-                    onClick={() => togglePin(p.id)}
-                    className="dm-press-icon absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+                    aria-label={buttonLabel}
+                    aria-current={active ? "page" : undefined}
+                    data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
+                    onClick={() => openPanel(containerApi, p.id)}
+                    className={cn(
+                      SIDEBAR_ROW,
+                      "w-full",
+                      (open || hasError) && "text-sidebar-foreground",
+                      active && "bg-sidebar-accent text-sidebar-foreground",
+                      compact && "w-11 justify-center px-0",
+                      !compact && isPinnedPlugin && "group-hover:pr-8 group-focus-within:pr-8",
+                    )}
                   >
-                    <PinOff className="size-3" />
+                    <Icon
+                      className={cn("size-4 shrink-0", hasError && (retrying ? "text-warn" : "text-destructive"))}
+                    />
+                    {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
+                    {hasError && !compact ? (
+                      <PluginErrorTag retrying={retrying} />
+                    ) : (
+                      <SidebarStatusDot open={open} error={compact && hasError} retrying={retrying} compact={compact} />
+                    )}
                   </button>
+                </Tip>
+                {!compact && isPinnedPlugin ? (
+                  <Tip label={unpinLabel} side="right">
+                    <button
+                      type="button"
+                      aria-label={unpinLabel}
+                      onClick={() => togglePin(p.id)}
+                      className="dm-press-icon dm-touch-target dm-hover-reveal absolute right-1 flex size-6 items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+                    >
+                      <PinOff className="size-3.5" />
+                    </button>
+                  </Tip>
                 ) : null}
               </div>
             );

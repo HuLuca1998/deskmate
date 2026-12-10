@@ -1,6 +1,7 @@
 import { ChevronRight, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import type { PluginInfo } from "../../../server/src/contract/plugins/info.ts";
+import { Tip } from "../components/tooltip.tsx";
 import { i18n } from "../i18n/index.ts";
 import { classifyPluginError, type PluginFailedPayload, pluginFailedTarget } from "./plugin-error.ts";
 import { pluginTextKey } from "./plugin-text.ts";
@@ -48,15 +49,16 @@ export function showPluginFailedToast(
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-        <button
-          type="button"
-          title={closeLabel}
-          aria-label={closeLabel}
-          onClick={() => toast.dismiss(toastId)}
-          className="dm-press-icon grid size-7 shrink-0 place-items-center self-start rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
+        <Tip label={closeLabel}>
+          <button
+            type="button"
+            aria-label={closeLabel}
+            onClick={() => toast.dismiss(toastId)}
+            className="dm-press-icon dm-touch-target grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </Tip>
       </div>
     ),
     {

@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
+import { LoaderCircle, Server, Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -55,9 +55,9 @@ function SegChoice<T extends string>(props: {
             aria-pressed={active}
             onClick={() => props.onChange(opt.value)}
             className={cn(
-              "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                 : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
             )}
           >
@@ -237,24 +237,12 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
         </div>
 
         <DialogFooter>
-          <Button
-            variant="secondary"
-            size="icon"
-            title={t("settings:codex.providers.dialog.cancel")}
-            aria-label={t("settings:codex.providers.dialog.cancel")}
-            onClick={onClose}
-            disabled={save.pending}
-          >
-            <X />
+          <Button variant="secondary" onClick={onClose} disabled={save.pending} className="rounded-lg">
+            {t("settings:codex.providers.dialog.cancel")}
           </Button>
-          <Button
-            size="icon"
-            title={t("settings:codex.providers.dialog.save")}
-            aria-label={t("settings:codex.providers.dialog.save")}
-            onClick={() => void submit()}
-            disabled={!canSubmit}
-          >
-            {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+          <Button onClick={() => void submit()} disabled={!canSubmit} className="rounded-lg">
+            {save.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
+            {t("settings:codex.providers.dialog.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

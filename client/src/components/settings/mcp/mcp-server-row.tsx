@@ -29,6 +29,7 @@ import type {
 } from "../../../../../server/src/contract/mcp.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { approvalMixed, formatMcpError, matchesToolQuery } from "./mcp-helpers.ts";
 import { McpSecretsSection } from "./mcp-secrets.tsx";
 import { McpToolRow } from "./mcp-tool-row.tsx";
@@ -262,16 +263,17 @@ export function McpServerRow(props: McpServerRowProps) {
                     <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
                       {server.target}
                     </code>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="shrink-0"
-                      title={copyLabel}
-                      aria-label={copyLabel}
-                      onClick={copyTarget}
-                    >
-                      {copied ? <Check className="text-ok" /> : <Copy />}
-                    </Button>
+                    <Tip label={copyLabel}>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground"
+                        aria-label={copyLabel}
+                        onClick={copyTarget}
+                      >
+                        {copied ? <Check className="text-ok" /> : <Copy />}
+                      </Button>
+                    </Tip>
                   </div>
                 </div>
               ) : null}
@@ -285,27 +287,28 @@ export function McpServerRow(props: McpServerRowProps) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-muted-foreground">{t("mcp:server.approvalLabel")}</span>
                   <ToggleGroup
-                    variant="outline"
+                    variant="default"
                     size="sm"
-                    spacing={0}
+                    spacing={1}
                     aria-label={t("mcp:server.approvalLabel")}
                     value={[server.approval]}
                     onValueChange={(values) => {
                       const next = values.find((v): v is ToolApproval => v === "ask" || v === "auto");
                       if (next && (next !== server.approval || mixedApproval)) props.onUpdateServer({ approval: next });
                     }}
+                    className="h-7 gap-0.5 rounded-md bg-secondary/70 p-0.5 ring-1 ring-inset ring-border"
                   >
                     <ToggleGroupItem
                       value="ask"
                       disabled={pending.server}
-                      className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
+                      className="dm-touch-target h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
                     >
                       {t("mcp:approval.ask")}
                     </ToggleGroupItem>
                     <ToggleGroupItem
                       value="auto"
                       disabled={pending.server}
-                      className="h-7 px-2.5 text-xs aria-pressed:bg-accent aria-pressed:text-foreground"
+                      className="dm-touch-target h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
                     >
                       {t("mcp:approval.auto")}
                     </ToggleGroupItem>
@@ -316,28 +319,35 @@ export function McpServerRow(props: McpServerRowProps) {
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <Button
-                    variant="secondary"
-                    size="icon-xs"
-                    title={restartLabel}
-                    aria-label={restartLabel}
-                    disabled={restarting || pending.restart}
-                    onClick={() => void handleRestart()}
-                  >
-                    {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-                  </Button>
-                  {isOwner ? (
+                  <Tip label={restartLabel}>
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       size="icon-xs"
-                      className="text-muted-foreground hover:text-destructive"
-                      title={removeLabel}
-                      aria-label={removeLabel}
-                      aria-expanded={confirmRemove}
-                      onClick={() => setConfirmRemove((v) => !v)}
+                      aria-label={restartLabel}
+                      aria-busy={restarting || undefined}
+                      disabled={restarting || pending.restart}
+                      onClick={() => void handleRestart()}
+                      className="dm-touch-target rounded-sm"
                     >
-                      <Trash2 />
+                      {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
                     </Button>
+                  </Tip>
+                  {isOwner ? (
+                    <>
+                      <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
+                      <Tip label={removeLabel}>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                          aria-label={removeLabel}
+                          aria-expanded={confirmRemove}
+                          onClick={() => setConfirmRemove((v) => !v)}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </Tip>
+                    </>
                   ) : null}
                 </div>
               </div>
@@ -352,25 +362,29 @@ export function McpServerRow(props: McpServerRowProps) {
                     </b>
                     <small className="text-caption text-muted-foreground">{t("mcp:server.removeNote")}</small>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="icon-xs"
-                    title={t("mcp:server.removeCancel")}
-                    aria-label={t("mcp:server.removeCancel")}
-                    onClick={() => setConfirmRemove(false)}
-                  >
-                    <X />
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="icon-xs"
-                    title={t("mcp:server.removeConfirm")}
-                    aria-label={t("mcp:server.removeConfirm")}
-                    disabled={pending.remove}
-                    onClick={() => void handleRemove()}
-                  >
-                    <Trash2 />
-                  </Button>
+                  <Tip label={t("mcp:server.removeCancel")}>
+                    <Button
+                      variant="secondary"
+                      size="icon-xs"
+                      aria-label={t("mcp:server.removeCancel")}
+                      onClick={() => setConfirmRemove(false)}
+                      className="dm-touch-target rounded-sm"
+                    >
+                      <X />
+                    </Button>
+                  </Tip>
+                  <Tip label={t("mcp:server.removeConfirm")}>
+                    <Button
+                      variant="destructive"
+                      size="icon-xs"
+                      aria-label={t("mcp:server.removeConfirm")}
+                      disabled={pending.remove}
+                      onClick={() => void handleRemove()}
+                      className="dm-touch-target rounded-sm"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </Tip>
                 </div>
               </div>
             </Collapse>
@@ -394,19 +408,20 @@ export function McpServerRow(props: McpServerRowProps) {
                     value={toolQuery}
                     placeholder={t("mcp:tools.filterPlaceholder")}
                     aria-label={t("mcp:tools.filterPlaceholder")}
-                    className={cn("h-6.5 pl-6.5 text-caption select-text md:text-caption", toolQuery && "pr-6")}
+                    className={cn("h-7 pl-6.5 text-caption select-text md:text-caption", toolQuery && "pr-7")}
                     onChange={(event) => setToolQuery(event.currentTarget.value)}
                   />
                   {toolQuery ? (
-                    <button
-                      type="button"
-                      title={clearToolFilterLabel}
-                      aria-label={clearToolFilterLabel}
-                      onClick={() => setToolQuery("")}
-                      className="dm-press-icon absolute top-1/2 right-1 grid size-4.5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <X className="size-3" />
-                    </button>
+                    <Tip label={clearToolFilterLabel}>
+                      <button
+                        type="button"
+                        aria-label={clearToolFilterLabel}
+                        onClick={() => setToolQuery("")}
+                        className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </Tip>
                   ) : null}
                 </div>
               ) : null}

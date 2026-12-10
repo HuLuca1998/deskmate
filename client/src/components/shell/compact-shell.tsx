@@ -20,6 +20,7 @@ import { PluginPanelBody } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, openerPanel } from "../../plugins/plugin-panels.ts";
 import { ErrorBoundary } from "../errors/error-boundary.tsx";
 import { PanelFallback } from "../errors/fallbacks.tsx";
+import { Tip } from "../tooltip.tsx";
 import type { DockControls } from "./dock.tsx";
 import { partitionPluginPanels, togglePinnedPlugin } from "./menu-plugins.ts";
 import type { OpenResult } from "./open-service.ts";
@@ -199,18 +200,19 @@ export function CompactShell({ controls }: CompactShellProps) {
         data-compact-topbar=""
         className="flex shrink-0 items-center gap-2 border-b border-border-strong bg-background px-1.5 pt-[var(--safe-top)]"
       >
-        <Button
-          variant="ghost"
-          size="icon"
-          data-compact-menu-trigger=""
-          title={t("shell:openMenu")}
-          aria-label={t("shell:openMenu")}
-          aria-expanded={drawerOpen}
-          onClick={() => setDrawerOpen(true)}
-          className="size-11 shrink-0 text-muted-foreground"
-        >
-          <Menu className="size-5" />
-        </Button>
+        <Tip label={t("shell:openMenu")} side="bottom" disabled={drawerOpen}>
+          <Button
+            variant="ghost"
+            size="icon"
+            data-compact-menu-trigger=""
+            aria-label={t("shell:openMenu")}
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+            className="size-11 shrink-0 rounded-lg text-muted-foreground"
+          >
+            <Menu className="size-5" />
+          </Button>
+        </Tip>
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-2">
           {Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : null}
           <h1 data-compact-title="" className="m-0 min-w-0 flex-1 truncate text-body font-semibold text-foreground">
@@ -255,16 +257,17 @@ export function CompactShell({ controls }: CompactShellProps) {
           >
             <div className="flex h-12 shrink-0 items-center justify-between px-1.5">
               <span className="pl-1 text-body font-semibold tracking-tight text-sidebar-foreground">Deskmate</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t("shell:closeMenu")}
-                aria-label={t("shell:closeMenu")}
-                onClick={() => setDrawerOpen(false)}
-                className="size-11 text-muted-foreground"
-              >
-                <X className="size-5" />
-              </Button>
+              <Tip label={t("shell:closeMenu")} side="bottom">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("shell:closeMenu")}
+                  onClick={() => setDrawerOpen(false)}
+                  className="size-11 rounded-lg text-muted-foreground"
+                >
+                  <X className="size-5" />
+                </Button>
+              </Tip>
             </div>
             <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-0.5" aria-label={t("shell:panels")}>
               {[...CONTENT_PANELS, ...pinned].map((p) => {

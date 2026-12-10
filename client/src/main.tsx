@@ -9,6 +9,7 @@ import { getLayout } from "./api/dock.ts";
 import { getSettings } from "./api/settings.ts";
 import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
 import { RootFallback } from "./components/errors/fallbacks.tsx";
+import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { shell } from "./lib/platform.ts";
@@ -86,10 +87,12 @@ async function boot(): Promise<void> {
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
-          {content}
-        </ErrorBoundary>
-        <Toaster position="bottom-right" />
+        <TipGroup>
+          <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
+            {content}
+          </ErrorBoundary>
+          <Toaster position="bottom-right" />
+        </TipGroup>
       </QueryClientProvider>
     </I18nextProvider>,
   );

@@ -6,6 +6,7 @@ import { DEFAULT_CUSTOM } from "../../../../server/src/contract/theme/themes.ts"
 import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Collapse } from "../collapse.tsx";
+import { Tip } from "../tooltip.tsx";
 import type { FallbackProps } from "./error-boundary.tsx";
 import type { Failure } from "./failure.ts";
 
@@ -101,15 +102,16 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
       <div className="flex min-h-full w-full items-center justify-center p-2.5 @[360px]:p-6">
         {/* 极窄态（如仅图标侧栏 < 120px）：只留徽标和重试图标钮，避免文字被挤成竖列 */}
         <div className="flex flex-col items-center gap-2.5 @[120px]:hidden">
-          <span
-            title={title}
-            className="grid size-8 place-items-center rounded-lg bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]"
-          >
-            <TriangleAlert className="size-4" aria-hidden />
-          </span>
-          <Button variant="default" size="icon-sm" title={retry} aria-label={retry} onClick={reset}>
-            <RotateCcw />
-          </Button>
+          <Tip label={title}>
+            <span className="grid size-8 place-items-center rounded-lg bg-destructive/10 text-destructive shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--destructive)_24%,transparent)]">
+              <TriangleAlert className="size-4" aria-hidden />
+            </span>
+          </Tip>
+          <Tip label={retry}>
+            <Button variant="default" size="icon-sm" className="dm-touch-target" aria-label={retry} onClick={reset}>
+              <RotateCcw />
+            </Button>
+          </Tip>
         </div>
 
         {/* 窄侧栏（120–359px 竖排紧凑卡）与宽面板（≥ 360px 横排舒展卡） */}
@@ -125,40 +127,48 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
-              <Button variant="default" size="icon-sm" title={retry} aria-label={retry} onClick={reset}>
-                <RotateCcw />
-              </Button>
-              <Button variant="secondary" size="icon-sm" title={copyLabel} aria-label={copyLabel} onClick={copy}>
-                {copied ? <Check className="text-ok" /> : <Copy />}
-              </Button>
+              <Tip label={retry}>
+                <Button variant="default" size="icon-sm" className="dm-touch-target" aria-label={retry} onClick={reset}>
+                  <RotateCcw />
+                </Button>
+              </Tip>
+              <Tip label={copyLabel}>
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  className="dm-touch-target"
+                  aria-label={copyLabel}
+                  onClick={copy}
+                >
+                  {copied ? <Check className="text-ok" /> : <Copy />}
+                </Button>
+              </Tip>
             </div>
           </div>
 
           <div className="border-t border-border/60 bg-secondary/25 px-3 py-2 @[360px]:px-5 @[360px]:py-2.5">
             <div className="flex items-center gap-2">
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
-              <code
-                title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
-              >
+              <code className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text">
                 {summary}
               </code>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                title={detailsLabel}
-                aria-label={detailsLabel}
-                aria-expanded={expanded}
-                onClick={() => setExpanded((open) => !open)}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <ChevronDown
-                  className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                    expanded && "rotate-180",
-                  )}
-                />
-              </Button>
+              <Tip label={detailsLabel}>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={detailsLabel}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((open) => !open)}
+                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-180",
+                    )}
+                  />
+                </Button>
+              </Tip>
             </div>
 
             <Collapse open={expanded}>
@@ -215,46 +225,54 @@ export function RootFallback({ failure }: FallbackProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-              <Button
-                variant="default"
-                size="icon"
-                title={reload}
-                aria-label={reload}
-                onClick={() => location.reload()}
-              >
-                <RefreshCw />
-              </Button>
-              <Button variant="secondary" size="icon" title={copyLabel} aria-label={copyLabel} onClick={copy}>
-                {copied ? <Check className="text-ok" /> : <Copy />}
-              </Button>
+              <Tip label={reload}>
+                <Button
+                  variant="default"
+                  size="icon"
+                  className="dm-touch-target"
+                  aria-label={reload}
+                  onClick={() => location.reload()}
+                >
+                  <RefreshCw />
+                </Button>
+              </Tip>
+              <Tip label={copyLabel}>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="dm-touch-target"
+                  aria-label={copyLabel}
+                  onClick={copy}
+                >
+                  {copied ? <Check className="text-ok" /> : <Copy />}
+                </Button>
+              </Tip>
             </div>
           </div>
 
           <div className="border-t border-border/60 bg-secondary/25 px-5 py-3 sm:px-6">
             <div className="flex items-center gap-2">
               <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
-              <code
-                title={summary}
-                className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text"
-              >
+              <code className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text">
                 {summary}
               </code>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                title={detailsLabel}
-                aria-label={detailsLabel}
-                aria-expanded={expanded}
-                onClick={() => setExpanded((open) => !open)}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <ChevronDown
-                  className={cn(
-                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                    expanded && "rotate-180",
-                  )}
-                />
-              </Button>
+              <Tip label={detailsLabel}>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={detailsLabel}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((open) => !open)}
+                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-180",
+                    )}
+                  />
+                </Button>
+              </Tip>
             </div>
 
             <Collapse open={expanded}>

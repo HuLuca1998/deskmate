@@ -6,6 +6,7 @@ import type { ToolCopy, ToolView } from "../../../../../server/src/contract/envi
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { envStore } from "./env-store.ts";
 import { sourceLabel, tilde, updating } from "./env-view.ts";
 import { ToolIconBtn } from "./environment-tool-parts.tsx";
@@ -38,16 +39,17 @@ function CopyPathBtn({ path }: { path: string }) {
 
   const label = t(copied ? "settings:env.copiedPath" : "settings:env.copyPath");
   return (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      title={label}
-      aria-label={label}
-      onClick={copy}
-      className="shrink-0 text-muted-foreground hover:text-foreground"
-    >
-      {copied ? <Check className="text-ok" /> : <Copy />}
-    </Button>
+    <Tip label={label}>
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        aria-label={label}
+        onClick={copy}
+        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+      >
+        {copied ? <Check className="text-ok" /> : <Copy />}
+      </Button>
+    </Tip>
   );
 }
 
@@ -88,37 +90,36 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
         (picked || using) && "bg-primary/[0.04]",
       )}
     >
-      <label
-        title={t("settings:env.pin")}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md text-left"
-      >
-        <input
-          type="radio"
-          name={`env-${tool.id}`}
-          className="peer sr-only"
-          checked={picked}
-          onChange={() => void choose.run(tool.id, copy.real)}
-        />
-        <RadioDot on={picked} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-medium text-foreground">{t(src.key, src.params)}</span>
-            {using ? (
-              <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-primary">
-                {t("settings:env.using")}
-              </span>
-            ) : null}
-            {!copy.onPath ? (
-              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
-                {t("settings:env.offPath")}
-              </span>
-            ) : null}
+      <Tip label={t("settings:env.pin")}>
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md text-left">
+          <input
+            type="radio"
+            name={`env-${tool.id}`}
+            className="peer sr-only"
+            checked={picked}
+            onChange={() => void choose.run(tool.id, copy.real)}
+          />
+          <RadioDot on={picked} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-medium text-foreground">{t(src.key, src.params)}</span>
+              {using ? (
+                <span className="rounded-full bg-primary/14 px-1.5 py-0.5 text-2xs leading-none font-medium text-primary">
+                  {t("settings:env.using")}
+                </span>
+              ) : null}
+              {!copy.onPath ? (
+                <span className="rounded-full bg-secondary px-1.5 py-0.5 text-2xs leading-none text-muted-foreground">
+                  {t("settings:env.offPath")}
+                </span>
+              ) : null}
+            </span>
+            <span className="truncate font-mono text-caption text-muted-foreground select-text">
+              {tilde(copy.path, home)}
+            </span>
           </span>
-          <span className="truncate font-mono text-caption text-muted-foreground select-text" title={copy.real}>
-            {tilde(copy.path, home)}
-          </span>
-        </span>
-      </label>
+        </label>
+      </Tip>
 
       <div className="flex shrink-0 items-center gap-1.5">
         {copy.latest ? (
@@ -148,12 +149,15 @@ function CopySelectorRow({ tool, copy, home }: { tool: ToolView; copy: ToolCopy;
           />
         ) : null}
         {copy.removable ? (
-          <ToolIconBtn
-            tone="danger"
-            icon={<Trash2 />}
-            label={t("settings:env.remove")}
-            onClick={() => setConfirmRemove(true)}
-          />
+          <>
+            <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
+            <ToolIconBtn
+              tone="danger"
+              icon={<Trash2 />}
+              label={t("settings:env.remove")}
+              onClick={() => setConfirmRemove(true)}
+            />
+          </>
         ) : null}
       </div>
 
@@ -219,13 +223,17 @@ export function ToolDetailsDrawer({
       ) : activeCopy ? (
         <div className="flex items-center justify-between gap-2 rounded-lg bg-background/75 px-3 py-2 shadow-[inset_0_0_0_1px_var(--border)]">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <code className="truncate font-mono text-caption text-foreground/90 select-text" title={activeCopy.path}>
-              {tilde(activeCopy.path, home)}
-            </code>
+            <Tip label={activeCopy.path}>
+              <code className="truncate font-mono text-caption text-foreground/90 select-text">
+                {tilde(activeCopy.path, home)}
+              </code>
+            </Tip>
             {activeCopy.real !== activeCopy.path ? (
-              <span className="truncate font-mono text-2xs text-muted-foreground select-text" title={activeCopy.real}>
-                {t("settings:env.realPath")}: {tilde(activeCopy.real, home)}
-              </span>
+              <Tip label={activeCopy.real}>
+                <span className="truncate font-mono text-2xs text-muted-foreground select-text">
+                  {t("settings:env.realPath")}: {tilde(activeCopy.real, home)}
+                </span>
+              </Tip>
             ) : null}
           </div>
           <CopyPathBtn path={activeCopy.path} />

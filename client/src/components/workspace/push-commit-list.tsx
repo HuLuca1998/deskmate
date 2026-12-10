@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import type { PushCommit } from "../../../../server/src/contract/workspace-push.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { extraPushCount, formatPushCount, formatRelativeCommitTime, shortCommitOid } from "../../lib/workspace-push.ts";
+import { Tip } from "../tooltip.tsx";
 
 interface PushCommitListProps {
   commits: readonly PushCommit[];
@@ -75,16 +76,16 @@ export function PushCommitList({ commits, total, nowSec, compact }: PushCommitLi
                     compact ? "py-2.5" : "py-2",
                   )}
                 >
-                  <span className="truncate text-xs leading-snug font-medium text-foreground" title={commit.subject}>
-                    {commit.subject}
-                  </span>
+                  <Tip label={commit.subject}>
+                    <span className="truncate text-xs leading-snug font-medium text-foreground">{commit.subject}</span>
+                  </Tip>
                   <div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
-                    <code className="shrink-0 font-mono text-2xs text-primary-text tabular-nums" title={commit.oid}>
-                      {shortHash}
-                    </code>
-                    <span className="min-w-0 truncate" title={commit.author}>
-                      {commit.author}
-                    </span>
+                    <Tip label={commit.oid}>
+                      <code className="shrink-0 font-mono text-2xs text-primary-text tabular-nums">{shortHash}</code>
+                    </Tip>
+                    <Tip label={commit.author}>
+                      <span className="min-w-0 truncate">{commit.author}</span>
+                    </Tip>
                     <span className="ml-auto shrink-0 tabular-nums">{renderTime(commit.time)}</span>
                   </div>
                 </li>

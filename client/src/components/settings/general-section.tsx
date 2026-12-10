@@ -6,6 +6,7 @@ import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
 /**
@@ -32,32 +33,35 @@ function HomeDirControl() {
 
   return (
     <div className="flex max-w-[65%] min-w-0 items-center gap-1.5">
-      <code
-        title={dir}
-        className="max-w-[260px] truncate rounded-md bg-secondary/70 px-2.5 py-1.5 font-mono text-xs text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text"
-      >
-        {dir}
-      </code>
-      <Button
-        variant="secondary"
-        size="icon-sm"
-        title={copyLabel}
-        aria-label={copyLabel}
-        onClick={() => void copyPath()}
-      >
-        <Copy />
-      </Button>
-      {isDesktop ? (
+      <Tip label={dir}>
+        <code className="max-w-[260px] truncate rounded-md bg-secondary/70 px-2.5 py-1.5 font-mono text-xs text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+          {dir}
+        </code>
+      </Tip>
+      <Tip label={copyLabel}>
         <Button
           variant="secondary"
           size="icon-sm"
-          title={openLabel}
-          aria-label={openLabel}
-          disabled={storage.open.pending}
-          onClick={() => void storage.open.run({ target: "home" })}
+          aria-label={copyLabel}
+          onClick={() => void copyPath()}
+          className="dm-touch-target rounded-md"
         >
-          <FolderOpen />
+          <Copy />
         </Button>
+      </Tip>
+      {isDesktop ? (
+        <Tip label={openLabel}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={openLabel}
+            disabled={storage.open.pending}
+            onClick={() => void storage.open.run({ target: "home" })}
+            className="dm-touch-target rounded-md"
+          >
+            <FolderOpen />
+          </Button>
+        </Tip>
       ) : null}
     </div>
   );
@@ -96,39 +100,48 @@ function CacheControl() {
           <span className="text-xs text-muted-foreground">{t("settings:general.cache.total")}</span>
           <b className="font-mono text-base font-semibold tabular-nums">{formatBytes(total)}</b>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={refreshLabel}
-            aria-label={refreshLabel}
-            disabled={storage.refreshing}
-            onClick={storage.refresh}
-          >
-            <RefreshCw className={storage.refreshing ? "animate-spin" : undefined} />
-          </Button>
-          {isDesktop ? (
+        <div className="flex items-center gap-1">
+          <Tip label={refreshLabel}>
             <Button
               variant="ghost"
               size="icon-sm"
-              title={openCacheLabel}
-              aria-label={openCacheLabel}
-              disabled={storage.open.pending}
-              onClick={() => void storage.open.run({ target: "cache" })}
+              aria-label={refreshLabel}
+              aria-busy={storage.refreshing || undefined}
+              disabled={storage.refreshing}
+              onClick={storage.refresh}
+              className="dm-touch-target rounded-md text-muted-foreground"
             >
-              <FolderOpen />
+              <RefreshCw className={storage.refreshing ? "animate-spin" : undefined} />
             </Button>
+          </Tip>
+          {isDesktop ? (
+            <Tip label={openCacheLabel}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={openCacheLabel}
+                disabled={storage.open.pending}
+                onClick={() => void storage.open.run({ target: "cache" })}
+                className="dm-touch-target rounded-md text-muted-foreground"
+              >
+                <FolderOpen />
+              </Button>
+            </Tip>
           ) : null}
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            title={clearAllLabel}
-            aria-label={clearAllLabel}
-            disabled={storage.clear.pending || total === 0}
-            onClick={() => void clearAll()}
-          >
-            <Eraser />
-          </Button>
+          <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+          <Tip label={clearAllLabel}>
+            <Button
+              variant="destructive"
+              size="sm"
+              aria-label={clearAllLabel}
+              disabled={storage.clear.pending || total === 0}
+              onClick={() => void clearAll()}
+              className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs ring-1 ring-inset ring-destructive-border"
+            >
+              <Eraser className="size-3.5" />
+              <span>{t("settings:general.cache.clearAllShort")}</span>
+            </Button>
+          </Tip>
         </div>
       </div>
 
@@ -141,16 +154,18 @@ function CacheControl() {
               <span className="truncate font-medium">{t("settings:general.cache.updates")}</span>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="font-mono text-muted-foreground tabular-nums">{formatBytes(updatesBytes)}</span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  title={t("settings:general.cache.clearUpdates")}
-                  aria-label={t("settings:general.cache.clearUpdates")}
-                  disabled={storage.clear.pending}
-                  onClick={() => void clearUpdates()}
-                >
-                  <Eraser />
-                </Button>
+                <Tip label={t("settings:general.cache.clearUpdates")}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t("settings:general.cache.clearUpdates")}
+                    disabled={storage.clear.pending}
+                    onClick={() => void clearUpdates()}
+                    className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                  >
+                    <Eraser />
+                  </Button>
+                </Tip>
               </div>
             </div>
           ) : null}
@@ -166,27 +181,32 @@ function CacheControl() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span className="font-mono text-muted-foreground tabular-nums">{formatBytes(entry.bytes)}</span>
                   {isDesktop ? (
+                    <Tip label={openLabel}>
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={openLabel}
+                        disabled={storage.open.pending}
+                        onClick={() => void storage.open.run({ target: "pluginCache", pluginId: entry.id })}
+                        className="dm-touch-target rounded-sm text-muted-foreground"
+                      >
+                        <FolderOpen />
+                      </Button>
+                    </Tip>
+                  ) : null}
+                  {isDesktop ? <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" /> : null}
+                  <Tip label={clearLabel}>
                     <Button
                       variant="ghost"
-                      size="icon-sm"
-                      title={openLabel}
-                      aria-label={openLabel}
-                      disabled={storage.open.pending}
-                      onClick={() => void storage.open.run({ target: "pluginCache", pluginId: entry.id })}
+                      size="icon-xs"
+                      aria-label={clearLabel}
+                      disabled={storage.clear.pending}
+                      onClick={() => void clearPlugin(entry.id, label)}
+                      className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                     >
-                      <FolderOpen />
+                      <Eraser />
                     </Button>
-                  ) : null}
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title={clearLabel}
-                    aria-label={clearLabel}
-                    disabled={storage.clear.pending}
-                    onClick={() => void clearPlugin(entry.id, label)}
-                  >
-                    <Eraser />
-                  </Button>
+                  </Tip>
                 </div>
               </div>
             );

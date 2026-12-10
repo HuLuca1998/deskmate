@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
@@ -119,33 +120,34 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
   if (view.transparent) {
     const compact = size.h < 2;
     return (
-      <div
-        ref={lineRef}
-        className={cn(
-          "flex h-full min-w-0 flex-col items-center justify-center px-1.5 text-center [text-shadow:var(--lyrics-shadow)]",
-          compact ? "gap-0" : "gap-0.5",
-        )}
-        title={view.line.text}
-      >
-        <b
+      <Tip label={view.line.text}>
+        <div
+          ref={lineRef}
           className={cn(
-            "w-full truncate font-semibold",
-            compact ? "text-body leading-[1.22]" : "text-display leading-snug",
+            "flex h-full min-w-0 flex-col items-center justify-center px-1.5 text-center [text-shadow:var(--lyrics-shadow)]",
+            compact ? "gap-0" : "gap-0.5",
           )}
         >
-          {activeLine}
-        </b>
-        {view.next ? (
-          <small
+          <b
             className={cn(
-              "w-full truncate font-medium text-foreground/72",
-              compact ? "text-2xs leading-[1.2]" : "text-xs leading-tight",
+              "w-full truncate font-semibold",
+              compact ? "text-body leading-[1.22]" : "text-display leading-snug",
             )}
           >
-            {view.next}
-          </small>
-        ) : null}
-      </div>
+            {activeLine}
+          </b>
+          {view.next ? (
+            <small
+              className={cn(
+                "w-full truncate font-medium text-foreground/72",
+                compact ? "text-2xs leading-[1.2]" : "text-xs leading-tight",
+              )}
+            >
+              {view.next}
+            </small>
+          ) : null}
+        </div>
+      </Tip>
     );
   }
 
@@ -173,13 +175,15 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
   // 2) 1 行高（44px）极致紧凑胶囊
   if (size.h < 2) {
     if (size.w <= 2 && view.controls) {
+      const trackTip = np?.title ? `${np.title}${np.artist ? ` · ${np.artist}` : ""}` : view.line.text;
       return (
-        <div
-          className="relative flex h-full items-center justify-center gap-3 overflow-hidden px-2"
-          title={np?.title ? `${np.title}${np.artist ? ` · ${np.artist}` : ""}` : view.line.text}
-        >
+        <div className="relative flex h-full items-center justify-center gap-3 overflow-hidden px-2">
           <LyricsBackdrop artwork={np?.artwork} />
-          <CoverArt src={np?.artwork} className="relative z-10 size-7 rounded-full" />
+          <Tip label={trackTip}>
+            <span className="relative z-10 inline-flex">
+              <CoverArt src={np?.artwork} className="size-7 rounded-full" />
+            </span>
+          </Tip>
           <PlayToggleButton
             playing={transportProps.playing}
             disabled={transportProps.disabled}
@@ -200,16 +204,17 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
           "relative flex h-full items-center gap-1.5 overflow-hidden",
           showArt ? "px-1.5" : view.controls ? "px-2" : "justify-center px-2.5 text-center",
         )}
-        title={view.next ? `${view.line.text}\n${view.next}` : view.line.text}
       >
         <LyricsBackdrop artwork={np?.artwork} />
         {showArt ? <CoverArt src={np?.artwork} className="relative z-10 size-6 rounded-full" /> : null}
-        <div ref={lineRef} className="relative z-10 flex min-w-0 flex-1 flex-col justify-center">
-          <b className={cn("block truncate text-body font-semibold", sub ? "leading-[1.2]" : "leading-tight")}>
-            {activeLine}
-          </b>
-          {sub ? <small className="block truncate text-2xs leading-[1.18] text-foreground/70">{sub}</small> : null}
-        </div>
+        <Tip label={view.next ? `${view.line.text} · ${view.next}` : view.line.text}>
+          <div ref={lineRef} className="relative z-10 flex min-w-0 flex-1 flex-col justify-center">
+            <b className={cn("block truncate text-body font-semibold", sub ? "leading-[1.2]" : "leading-tight")}>
+              {activeLine}
+            </b>
+            {sub ? <small className="block truncate text-2xs leading-[1.18] text-foreground/70">{sub}</small> : null}
+          </div>
+        </Tip>
         {view.controls ? (
           size.w >= 5 ? (
             <div className="relative z-10">
@@ -237,7 +242,7 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
     const trackArtist = np?.artist || "";
     if (size.h >= 3) {
       return (
-        <div className="relative flex h-full flex-col justify-between overflow-hidden p-2" title={view.line.text}>
+        <div className="relative flex h-full flex-col justify-between overflow-hidden p-2">
           <LyricsBackdrop artwork={np?.artwork} />
           <div className="relative z-10 flex items-center gap-2">
             <CoverArt src={np?.artwork} className="size-8 rounded-[9px]" />
@@ -247,17 +252,19 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
             </div>
             <TransportControls {...transportProps} size="compact" />
           </div>
-          <div ref={lineRef} className="relative z-10 my-auto flex min-w-0 flex-col gap-0.5 px-0.5 pt-1">
-            {view.prev ? <small className="truncate text-2xs text-foreground/42">{view.prev}</small> : null}
-            <b className="truncate text-title leading-snug font-semibold">{activeLine}</b>
-            {view.next ? <small className="truncate text-caption text-foreground/72">{view.next}</small> : null}
-          </div>
+          <Tip label={view.line.text}>
+            <div ref={lineRef} className="relative z-10 my-auto flex min-w-0 flex-col gap-0.5 px-0.5 pt-1">
+              {view.prev ? <small className="truncate text-2xs text-foreground/42">{view.prev}</small> : null}
+              <b className="truncate text-title leading-snug font-semibold">{activeLine}</b>
+              {view.next ? <small className="truncate text-caption text-foreground/72">{view.next}</small> : null}
+            </div>
+          </Tip>
           {progressBar}
         </div>
       );
     }
     return (
-      <div className="relative flex h-full flex-col justify-between overflow-hidden p-2" title={view.line.text}>
+      <div className="relative flex h-full flex-col justify-between overflow-hidden p-2">
         <LyricsBackdrop artwork={np?.artwork} />
         <div className="relative z-10 flex items-center gap-1.5">
           <CoverArt src={np?.artwork} className="size-7 rounded-[8px]" />
@@ -267,10 +274,14 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
           </div>
           <TransportControls {...transportProps} size="tight" />
         </div>
-        <div ref={lineRef} className="relative z-10 flex min-w-0 flex-col px-0.5">
-          <b className="truncate text-title leading-[1.25] font-semibold">{activeLine}</b>
-          {view.next ? <small className="truncate text-2xs leading-[1.2] text-foreground/70">{view.next}</small> : null}
-        </div>
+        <Tip label={view.line.text}>
+          <div ref={lineRef} className="relative z-10 flex min-w-0 flex-col px-0.5">
+            <b className="truncate text-title leading-[1.25] font-semibold">{activeLine}</b>
+            {view.next ? (
+              <small className="truncate text-2xs leading-[1.2] text-foreground/70">{view.next}</small>
+            ) : null}
+          </div>
+        </Tip>
         {progressBar}
       </div>
     );
@@ -278,19 +289,18 @@ export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: Cel
 
   // 4) 紧凑两行歌词卡片（5×2 / 6×2）：专辑封面动态模糊底 + 居中大字逐字歌词 + 次行 + 底部极细进度条
   return (
-    <div
-      className="relative flex h-full min-w-0 flex-col items-center justify-center overflow-hidden px-3.5 py-2.5 text-center"
-      title={view.line.text}
-    >
-      <LyricsBackdrop artwork={np?.artwork} />
-      <div ref={lineRef} className="relative z-10 flex w-full min-w-0 flex-col items-center gap-0.5">
-        {view.prev && size.h >= 3 ? (
-          <small className="w-full truncate text-caption text-foreground/42">{view.prev}</small>
-        ) : null}
-        <b className="w-full truncate text-display leading-snug font-semibold">{activeLine}</b>
-        {view.next ? <small className="w-full truncate text-xs text-foreground/72">{view.next}</small> : null}
+    <Tip label={view.line.text}>
+      <div className="relative flex h-full min-w-0 flex-col items-center justify-center overflow-hidden px-3.5 py-2.5 text-center">
+        <LyricsBackdrop artwork={np?.artwork} />
+        <div ref={lineRef} className="relative z-10 flex w-full min-w-0 flex-col items-center gap-0.5">
+          {view.prev && size.h >= 3 ? (
+            <small className="w-full truncate text-caption text-foreground/42">{view.prev}</small>
+          ) : null}
+          <b className="w-full truncate text-display leading-snug font-semibold">{activeLine}</b>
+          {view.next ? <small className="w-full truncate text-xs text-foreground/72">{view.next}</small> : null}
+        </div>
+        {progressBar}
       </div>
-      {progressBar}
-    </div>
+    </Tip>
   );
 }

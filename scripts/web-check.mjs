@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkControlsAndSettings } from "./web-check-controls.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
@@ -414,6 +415,10 @@ async function checkSize(chromium, size) {
       await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
     }
     step("令牌不留在地址栏", (await page.evaluate(() => location.hash)) === "");
+    // 等首页组件挂出且入场动画（data-enter）播完再截首页，避免截到动画前透明度 0 的空画布
+    await page.locator("[data-enter-tile]").first().waitFor({ state: "attached", timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => !document.querySelector("[data-enter]"), { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(120);
     await shot("0-home");
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -424,6 +429,8 @@ async function checkSize(chromium, size) {
     } else {
       await checkDesktopOrMid(page, size, step, shot, settle);
     }
+
+    await checkControlsAndSettings({ page, size, step, shot, settle });
 
     step("对话页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     step("页面没有报错", errors.length === 0, errors.join(" | "));

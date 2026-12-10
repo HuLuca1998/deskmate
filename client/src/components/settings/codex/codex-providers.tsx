@@ -7,6 +7,7 @@ import type { CodexProvider } from "../../../../../server/src/contract/codex.ts"
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { ProviderDialog } from "./codex-provider-dialog.tsx";
 import { canDeleteProvider, isLocked } from "./codex-view.ts";
 
@@ -65,16 +66,18 @@ export function CodexProvidersCard() {
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
             {t("settings:codex.providers.count", { count: codex.providers.length })}
           </span>
-          <Button
-            size="icon-xs"
-            variant="secondary"
-            title={t("settings:codex.providers.add")}
-            aria-label={t("settings:codex.providers.add")}
-            disabled={unreadable}
-            onClick={openAdd}
-          >
-            <Plus />
-          </Button>
+          <Tip label={t("settings:codex.providers.add")}>
+            <Button
+              size="icon-xs"
+              variant="secondary"
+              aria-label={t("settings:codex.providers.add")}
+              disabled={unreadable}
+              onClick={openAdd}
+              className="dm-touch-target rounded-sm"
+            >
+              <Plus />
+            </Button>
+          </Tip>
         </div>
 
         {codex.providers.length === 0 ? (
@@ -140,53 +143,58 @@ export function CodexProvidersCard() {
                         </span>
                       ) : null}
                     </div>
-                    <span
-                      title={p.baseUrl}
-                      className={cn(
-                        "truncate text-xs leading-snug text-muted-foreground",
-                        p.baseUrl && "font-mono text-caption select-text",
-                      )}
-                    >
-                      {p.baseUrl ?? t("settings:codex.providers.noBaseUrl")}
-                    </span>
+                    <Tip label={p.baseUrl}>
+                      <span
+                        className={cn(
+                          "truncate text-xs leading-snug text-muted-foreground",
+                          p.baseUrl && "font-mono text-caption select-text",
+                        )}
+                      >
+                        {p.baseUrl ?? t("settings:codex.providers.noBaseUrl")}
+                      </span>
+                    </Tip>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
                     {!active ? (
+                      <Tip label={t("settings:codex.providers.use")}>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={t("settings:codex.providers.use")}
+                          disabled={providerLocked || save.pending}
+                          onClick={() => void switchTo(p)}
+                          className="dm-touch-target rounded-sm text-muted-foreground hover:bg-primary-soft hover:text-primary-text"
+                        >
+                          <Check />
+                        </Button>
+                      </Tip>
+                    ) : null}
+                    <Tip label={t("settings:codex.providers.edit")}>
                       <Button
                         size="icon-xs"
                         variant="ghost"
-                        title={t("settings:codex.providers.use")}
-                        aria-label={t("settings:codex.providers.use")}
-                        disabled={providerLocked || save.pending}
-                        onClick={() => void switchTo(p)}
-                        className="text-muted-foreground hover:bg-primary/12 hover:text-primary"
+                        aria-label={t("settings:codex.providers.edit")}
+                        disabled={unreadable}
+                        onClick={() => openEdit(p)}
+                        className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
                       >
-                        <Check />
+                        <Pencil />
                       </Button>
-                    ) : null}
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      title={t("settings:codex.providers.edit")}
-                      aria-label={t("settings:codex.providers.edit")}
-                      disabled={unreadable}
-                      onClick={() => openEdit(p)}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      title={deleteLabel}
-                      aria-label={deleteLabel}
-                      disabled={!deletable || save.pending}
-                      onClick={() => setRemoving(p)}
-                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 />
-                    </Button>
+                    </Tip>
+                    <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
+                    <Tip label={deleteLabel}>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={deleteLabel}
+                        disabled={!deletable || save.pending}
+                        onClick={() => setRemoving(p)}
+                        className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                      >
+                        <Trash2 />
+                      </Button>
+                    </Tip>
                   </div>
                 </li>
               );

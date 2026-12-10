@@ -14,6 +14,7 @@ import type { SettingsField, SettingsValue } from "../../../../server/src/contra
 import { usePluginSettings } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 import { Segmented } from "./segmented.tsx";
 
 /**
@@ -69,7 +70,7 @@ function ChoiceField(props: {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={props.label}
-        className="flex h-8 w-56 items-center justify-between gap-2 rounded-lg border border-input px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className="dm-press dm-touch-target flex h-7 w-56 items-center justify-between gap-2 rounded-md border border-input px-2.5 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
       >
         <span className="truncate">{current?.label}</span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -134,14 +135,15 @@ export function PluginFieldControl({ plugin, field }: { plugin: string; field: S
       return <TextField label={label} value={String(value)} maxLength={field.maxLength} onCommit={change} />;
     case "color":
       return (
-        <input
-          type="color"
-          aria-label={label}
-          title={String(value)}
-          value={String(value)}
-          className="h-8 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
-          onChange={(event) => change(event.currentTarget.value)}
-        />
+        <Tip label={String(value)}>
+          <input
+            type="color"
+            aria-label={label}
+            value={String(value)}
+            className="dm-touch-target h-7 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+            onChange={(event) => change(event.currentTarget.value)}
+          />
+        </Tip>
       );
   }
 }

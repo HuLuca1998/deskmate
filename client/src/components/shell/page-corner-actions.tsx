@@ -6,6 +6,7 @@ import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
+import { Tip } from "../tooltip.tsx";
 import { getPluginPanels, panelMeta, subscribePluginPanels } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
@@ -54,35 +55,39 @@ export function PageCornerActions({ id }: { id: string }) {
       )}
     >
       {isHome ? (
+        <Tip label={editLabel} side="top">
+          <Button
+            variant={editing ? "default" : "ghost"}
+            size="icon"
+            className={cn(
+              "size-8 rounded-full",
+              !editing && "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
+            )}
+            aria-pressed={editing}
+            aria-label={editLabel}
+            onClick={() => homeEdit.setEditing(!editing)}
+          >
+            {editing ? <Check /> : <SquarePen />}
+          </Button>
+        </Tip>
+      ) : null}
+      <Tip label={pinLabel} side="top">
         <Button
-          variant={editing ? "default" : "ghost"}
+          variant="ghost"
           size="icon"
           className={cn(
             "size-8 rounded-full",
-            !editing && "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
+            pinOn
+              ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+              : "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
           )}
-          aria-pressed={editing}
-          title={editLabel}
-          aria-label={editLabel}
-          onClick={() => homeEdit.setEditing(!editing)}
+          aria-pressed={pinOn}
+          aria-label={pinLabel}
+          onClick={togglePin}
         >
-          {editing ? <Check /> : <SquarePen />}
+          <Pin fill={pinOn ? "currentColor" : "none"} />
         </Button>
-      ) : null}
-      <Button
-        variant="ghost"
-        size="icon"
-        className={cn(
-          "size-8 rounded-full hover:bg-foreground/12",
-          pinOn ? "text-primary" : "text-foreground/85 hover:text-foreground",
-        )}
-        aria-pressed={pinOn}
-        title={pinLabel}
-        aria-label={pinLabel}
-        onClick={togglePin}
-      >
-        <Pin fill={pinOn ? "currentColor" : "none"} />
-      </Button>
+      </Tip>
     </div>
   );
 }

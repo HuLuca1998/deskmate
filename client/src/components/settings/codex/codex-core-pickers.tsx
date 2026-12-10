@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { CodexModel, CodexProvider } from "../../../../../server/src/contract/codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import { splitModels } from "./codex-view.ts";
 
 /**
@@ -28,14 +29,15 @@ export function ModelPickerMenu(props: {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={props.disabled}
-        title={t("settings:codex.core.model.pick")}
-        aria-label={t("settings:codex.core.model.pick")}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-input bg-secondary/50 text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-      >
-        <ChevronDown className="size-3.5" />
-      </DropdownMenuTrigger>
+      <Tip label={t("settings:codex.core.model.pick")}>
+        <DropdownMenuTrigger
+          disabled={props.disabled}
+          aria-label={t("settings:codex.core.model.pick")}
+          className="dm-press dm-touch-target inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-input bg-secondary/50 text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+        >
+          <ChevronDown className="size-3.5" />
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuItem onClick={() => props.onSelect("")}>
           <span className="flex-1 text-xs text-muted-foreground">{t("settings:codex.core.model.useDefault")}</span>
@@ -104,7 +106,7 @@ export function ProviderPickerMenu(props: {
       <DropdownMenuTrigger
         disabled={props.disabled}
         aria-label={t("settings:codex.core.provider.pick")}
-        className="inline-flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
+        className="dm-press dm-touch-target inline-flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {props.value ? (

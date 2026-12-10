@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { transportTarget } from "../../../../server/src/contract/mcp.ts";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import { isUnpinnedRunner } from "./mcp/mcp-helpers.ts";
 import { stagedUpgradeDiff } from "./plugin-staged-diff.ts";
 
@@ -84,13 +85,15 @@ export function StagedCard({
         </Line>
         <Line label={t("plugins:staged.commit")}>
           {up ? (
-            <span className="font-mono" title={`${up.from} → ${staged.commit}`}>
-              {shortCommit(up.from)} → {shortCommit(staged.commit)}
-            </span>
+            <Tip label={`${up.from} → ${staged.commit}`}>
+              <span className="font-mono">
+                {shortCommit(up.from)} → {shortCommit(staged.commit)}
+              </span>
+            </Tip>
           ) : (
-            <span className="font-mono" title={staged.commit}>
-              {shortCommit(staged.commit)}
-            </span>
+            <Tip label={staged.commit}>
+              <span className="font-mono">{shortCommit(staged.commit)}</span>
+            </Tip>
           )}
         </Line>
         <Line label={t("plugins:staged.hosts")}>
@@ -295,27 +298,31 @@ export function StagedCard({
       </dl>
       <div className="flex items-center justify-end gap-2">
         <small className="mr-auto text-xs text-muted-foreground">{t("plugins:staged.ask")}</small>
-        <Button
-          variant="secondary"
-          size="icon"
-          data-staged-decline=""
-          title={decline}
-          aria-label={decline}
-          disabled={pending}
-          onClick={onDecline}
-        >
-          <X />
-        </Button>
-        <Button
-          size="icon"
-          data-staged-approve=""
-          title={approve}
-          aria-label={approve}
-          disabled={pending}
-          onClick={onApprove}
-        >
-          <Check />
-        </Button>
+        <Tip label={decline}>
+          <Button
+            variant="secondary"
+            size="icon"
+            data-staged-decline=""
+            aria-label={decline}
+            disabled={pending}
+            onClick={onDecline}
+            className="dm-touch-target rounded-lg"
+          >
+            <X />
+          </Button>
+        </Tip>
+        <Tip label={approve}>
+          <Button
+            size="icon"
+            data-staged-approve=""
+            aria-label={approve}
+            disabled={pending}
+            onClick={onApprove}
+            className="dm-touch-target rounded-lg"
+          >
+            <Check />
+          </Button>
+        </Tip>
       </div>
     </div>
   );

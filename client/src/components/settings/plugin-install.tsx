@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
 
 /**
@@ -64,16 +65,19 @@ export function PluginInstallControl() {
           className="h-8 w-36 font-mono text-xs select-text md:text-xs"
           onChange={(event) => setRef(event.currentTarget.value)}
         />
-        <Button
-          type="submit"
-          variant="secondary"
-          size="icon"
-          title={check}
-          aria-label={check}
-          disabled={!source.trim() || checking}
-        >
-          {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
-        </Button>
+        <Tip label={check}>
+          <Button
+            type="submit"
+            variant="secondary"
+            size="icon"
+            aria-label={check}
+            aria-busy={checking || undefined}
+            disabled={!source.trim() || checking}
+            className="dm-touch-target rounded-lg"
+          >
+            {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
+          </Button>
+        </Tip>
       </form>
       {staged ? (
         <StagedCard

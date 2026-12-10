@@ -9,6 +9,7 @@ import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
 import {
@@ -96,33 +97,38 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {actionableIds.length > 0 || updatingCount > 0 ? (
-            <Button
-              variant="default"
-              size="sm"
-              title={updateAllLabel}
-              aria-label={updateAllLabel}
-              disabled={updatingCount > 0 || actionableIds.length === 0}
-              onClick={() => void runUpdateAll()}
-              className="h-7 gap-1.5 px-2.5"
-            >
-              {updatingCount > 0 ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <ArrowUpCircle className="size-3.5" />
-              )}
-              <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
-            </Button>
+            <Tip label={updateAllLabel}>
+              <Button
+                variant="default"
+                size="sm"
+                aria-label={updateAllLabel}
+                aria-busy={updatingCount > 0 || undefined}
+                disabled={updatingCount > 0 || actionableIds.length === 0}
+                onClick={() => void runUpdateAll()}
+                className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5"
+              >
+                {updatingCount > 0 ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <ArrowUpCircle className="size-3.5" />
+                )}
+                <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
+              </Button>
+            </Tip>
           ) : null}
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            title={recheckLabel}
-            aria-label={recheckLabel}
-            disabled={updates.checking || updatingCount > 0}
-            onClick={updates.recheck}
-          >
-            <RefreshCw className={cn(updates.checking && "animate-spin")} />
-          </Button>
+          <Tip label={recheckLabel}>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              aria-label={recheckLabel}
+              aria-busy={updates.checking || undefined}
+              disabled={updates.checking || updatingCount > 0}
+              onClick={updates.recheck}
+              className="dm-touch-target rounded-md"
+            >
+              <RefreshCw className={cn(updates.checking && "animate-spin")} />
+            </Button>
+          </Tip>
         </div>
       </div>
 
@@ -174,38 +180,42 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                   </span>
                 </button>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    variant={view.hasUpdate && !view.review ? "default" : "ghost"}
-                    size="icon-sm"
-                    title={actionLabel}
-                    aria-label={actionLabel}
-                    disabled={view.busy}
-                    onClick={() => void runUpdateOne(id)}
-                  >
-                    {view.busy ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : view.hasUpdate && !view.review ? (
-                      <ArrowUpCircle />
-                    ) : (
-                      <RefreshCw />
-                    )}
-                  </Button>
+                  <Tip label={actionLabel}>
+                    <Button
+                      variant={view.hasUpdate && !view.review ? "default" : "ghost"}
+                      size="icon-sm"
+                      aria-label={actionLabel}
+                      aria-busy={view.busy || undefined}
+                      disabled={view.busy}
+                      onClick={() => void runUpdateOne(id)}
+                      className="dm-touch-target rounded-md"
+                    >
+                      {view.busy ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : view.hasUpdate && !view.review ? (
+                        <ArrowUpCircle />
+                      ) : (
+                        <RefreshCw />
+                      )}
+                    </Button>
+                  </Tip>
                   <Switch
                     aria-label={t(plugin.enabled ? "plugins:enable.off" : "plugins:enable.on", { name })}
                     checked={plugin.enabled}
                     disabled={actions.enable.pending}
                     onCheckedChange={(on) => void actions.enable.run(id, on)}
                   />
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="text-muted-foreground hover:text-foreground"
-                    title={openLabel}
-                    aria-label={openLabel}
-                    onClick={() => props.onOpen(id)}
-                  >
-                    <ChevronRight />
-                  </Button>
+                  <Tip label={openLabel}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="dm-touch-target rounded-md text-muted-foreground hover:text-foreground"
+                      aria-label={openLabel}
+                      onClick={() => props.onOpen(id)}
+                    >
+                      <ChevronRight />
+                    </Button>
+                  </Tip>
                 </div>
               </div>
               {view.checkError ? (

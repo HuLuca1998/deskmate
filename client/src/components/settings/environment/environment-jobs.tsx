@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import type { JobView } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { lastLogLine } from "./env-view.ts";
 
@@ -119,18 +120,11 @@ export function ConfirmJobsDialog() {
         </ol>
 
         <DialogFooter>
-          <Button
-            variant="secondary"
-            size="icon"
-            title={t("settings:env.cancel")}
-            aria-label={t("settings:env.cancel")}
-            onClick={() => envStore.close()}
-            disabled={run.pending}
-          >
-            <X />
+          <Button variant="secondary" onClick={() => envStore.close()} disabled={run.pending} className="rounded-lg">
+            {t("settings:env.cancel")}
           </Button>
-          {/* 执行本机安装/更新命令属于带系统副作用的最终确认，保留动词文字（adr-018 §4） */}
-          <Button onClick={() => void start()} disabled={!jobs || run.pending}>
+          {/* 执行本机安装/更新命令属于带系统副作用的最终确认，保留动词文字（product.md 第 124 条、adr-018 §4） */}
+          <Button onClick={() => void start()} disabled={!jobs || run.pending} className="rounded-lg">
             {run.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
             {t("settings:env.start")}
           </Button>
@@ -190,32 +184,36 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {hasFullLog ? (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              title={toggleLabel}
-              aria-label={toggleLabel}
-              aria-expanded={expanded}
-              onClick={() => setExpanded((v) => !v)}
-            >
-              <ChevronRight
-                className={cn(
-                  "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                  expanded && "rotate-90",
-                )}
-              />
-            </Button>
+            <Tip label={toggleLabel}>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={toggleLabel}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((v) => !v)}
+                className="dm-touch-target rounded-sm text-muted-foreground"
+              >
+                <ChevronRight
+                  className={cn(
+                    "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                    expanded && "rotate-90",
+                  )}
+                />
+              </Button>
+            </Tip>
           ) : null}
           {live ? (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              title={t("settings:env.cancelJob", { name })}
-              aria-label={t("settings:env.cancelJob", { name })}
-              onClick={() => onCancel(job.id)}
-            >
-              <X />
-            </Button>
+            <Tip label={t("settings:env.cancelJob", { name })}>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t("settings:env.cancelJob", { name })}
+                onClick={() => onCancel(job.id)}
+                className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              >
+                <X />
+              </Button>
+            </Tip>
           ) : null}
         </div>
       </div>
@@ -237,12 +235,11 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
           {job.log.trim()}
         </pre>
       ) : (
-        <code
-          title={job.command}
-          className="ml-7.5 truncate rounded-md bg-secondary/45 px-2 py-1 font-mono text-caption text-muted-foreground"
-        >
-          {tail || job.command}
-        </code>
+        <Tip label={job.command}>
+          <code className="ml-7.5 truncate rounded-md bg-secondary/45 px-2 py-1 font-mono text-caption text-muted-foreground">
+            {tail || job.command}
+          </code>
+        </Tip>
       )}
     </li>
   );

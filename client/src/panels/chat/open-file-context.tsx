@@ -2,6 +2,7 @@ import { FileText, PanelRight } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { cn } from "@/lib/utils";
 import { fileTarget, type OpenTarget } from "../../../../server/src/contract/open.ts";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { codeTarget, splitRefLabel } from "./open-file.ts";
 
@@ -85,32 +86,33 @@ export function FileRef({
   const display = target.kind === "file" ? (target.line ? `${target.path}:${target.line}` : target.path) : raw;
   const tip = t("chat:file.openInSide", { path: display });
   return (
-    <button
-      type="button"
-      data-file-ref={raw}
-      title={tip}
-      aria-label={tip}
-      onClick={() => files.open(target)}
-      className={cn(BASE, VARIANT[variant], className)}
-    >
-      {icon ?? (
-        <FileText
-          aria-hidden
-          className={cn(
-            "size-3 shrink-0 transition-colors duration-(--dur-1)",
-            variant === "link" ? "text-primary" : "text-primary/75 group-hover/ref:text-primary",
-          )}
-        />
-      )}
-      <span className="min-w-0 truncate">
-        <RefLabel>{children}</RefLabel>
-      </span>
-      {variant === "row" ? (
-        <PanelRight
-          aria-hidden
-          className="size-3 shrink-0 opacity-0 transition-opacity duration-(--dur-1) group-hover/ref:opacity-75 group-focus-visible/ref:opacity-75"
-        />
-      ) : null}
-    </button>
+    <Tip label={tip}>
+      <button
+        type="button"
+        data-file-ref={raw}
+        aria-label={tip}
+        onClick={() => files.open(target)}
+        className={cn(BASE, VARIANT[variant], className)}
+      >
+        {icon ?? (
+          <FileText
+            aria-hidden
+            className={cn(
+              "size-3 shrink-0 transition-colors duration-(--dur-1)",
+              variant === "link" ? "text-primary" : "text-primary/75 group-hover/ref:text-primary",
+            )}
+          />
+        )}
+        <span className="min-w-0 truncate">
+          <RefLabel>{children}</RefLabel>
+        </span>
+        {variant === "row" ? (
+          <PanelRight
+            aria-hidden
+            className="size-3 shrink-0 opacity-0 transition-opacity duration-(--dur-1) group-hover/ref:opacity-75 group-focus-visible/ref:opacity-75"
+          />
+        ) : null}
+      </button>
+    </Tip>
   );
 }

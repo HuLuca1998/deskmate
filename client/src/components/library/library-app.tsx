@@ -15,6 +15,7 @@ import { addItem } from "../../panels/home/edit-grid.ts";
 import { type CellSize, HOME_GRID, HOME_GRID_MAX, placeItems } from "../../panels/home/grid.ts";
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 import { canGoOn, categoryOf, type WidgetSpec } from "../../widgets/registry.ts";
+import { Tip } from "../tooltip.tsx";
 import { LibraryCard } from "./library-card.tsx";
 import { LibraryIslandSettings } from "./library-island-settings.tsx";
 import { useLibraryDrag } from "./use-library-drag.ts";
@@ -83,30 +84,34 @@ export function LibraryApp({ initial }: { initial: Settings }) {
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
         <b className="text-body font-semibold">{t("shell:library.title")}</b>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-pressed={showIslandSettings}
-          className={cn(
-            "ml-auto [-webkit-app-region:no-drag]",
-            showIslandSettings ? "bg-accent text-foreground" : "text-muted-foreground",
-          )}
-          title={t("shell:library.islandSettings")}
-          aria-label={t("shell:library.islandSettings")}
-          onClick={() => setShowIslandSettings((v) => !v)}
-        >
-          <SlidersHorizontal />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-primary [-webkit-app-region:no-drag]"
-          title={t("shell:home.done")}
-          aria-label={t("shell:home.done")}
-          onClick={() => setEditing(false)}
-        >
-          <Check />
-        </Button>
+        <Tip label={t("shell:library.islandSettings")} side="bottom">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-pressed={showIslandSettings}
+            className={cn(
+              "ml-auto [-webkit-app-region:no-drag]",
+              showIslandSettings
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+                : "text-muted-foreground",
+            )}
+            aria-label={t("shell:library.islandSettings")}
+            onClick={() => setShowIslandSettings((v) => !v)}
+          >
+            <SlidersHorizontal />
+          </Button>
+        </Tip>
+        <Tip label={t("shell:home.done")} side="bottom">
+          <Button
+            variant="default"
+            size="icon-sm"
+            className="[-webkit-app-region:no-drag]"
+            aria-label={t("shell:home.done")}
+            onClick={() => setEditing(false)}
+          >
+            <Check />
+          </Button>
+        </Tip>
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className="flex w-[136px] shrink-0 flex-col gap-0.5 p-2 shadow-[inset_-1px_0_0_var(--border)]">

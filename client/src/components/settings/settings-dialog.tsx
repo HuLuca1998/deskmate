@@ -8,6 +8,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
+import { Tip } from "../tooltip.tsx";
 import {
   resolveSection,
   type SettingItem,
@@ -122,29 +123,31 @@ export function SettingsDialog(props: DialogProps) {
         <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border-strong)]">
           <div className="flex items-center gap-1">
             {compact && !mobileList ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t("shell:back")}
-                aria-label={t("shell:back")}
-                onClick={() => setMobileList(true)}
-                className="-ml-2 size-11"
-              >
-                <ChevronLeft className="size-5" />
-              </Button>
+              <Tip label={t("shell:back")} side="bottom">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("shell:back")}
+                  onClick={() => setMobileList(true)}
+                  className="-ml-2 size-11"
+                >
+                  <ChevronLeft className="size-5" />
+                </Button>
+              </Tip>
             ) : null}
             <DialogTitle className="text-sm font-semibold">{t("settings:title")}</DialogTitle>
           </div>
-          <Button
-            variant="ghost"
-            size={compact ? "icon" : "icon-sm"}
-            title={t("common:close")}
-            aria-label={t("common:close")}
-            onClick={props.onClose}
-            className={compact ? "size-11" : undefined}
-          >
-            <X />
-          </Button>
+          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
+            <Button
+              variant="ghost"
+              size={compact ? "icon" : "icon-sm"}
+              aria-label={t("common:close")}
+              onClick={props.onClose}
+              className={compact ? "size-11" : "dm-touch-target rounded-md"}
+            >
+              <X />
+            </Button>
+          </Tip>
         </header>
         <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
           <nav
@@ -164,15 +167,16 @@ export function SettingsDialog(props: DialogProps) {
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
-                <button
-                  type="button"
-                  title={clearSearch}
-                  aria-label={clearSearch}
-                  onClick={() => setQuery("")}
-                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <Tip label={clearSearch}>
+                  <button
+                    type="button"
+                    aria-label={clearSearch}
+                    onClick={() => setQuery("")}
+                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </Tip>
               ) : null}
             </div>
             <div className="flex flex-col gap-0.5">
@@ -185,6 +189,7 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(s.id)}
+                      aria-label={t(s.title)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "dm-press flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
@@ -192,7 +197,9 @@ export function SettingsDialog(props: DialogProps) {
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
                     >
-                      {s.icon}
+                      <span aria-hidden="true" className="contents">
+                        {s.icon}
+                      </span>
                       <span className="truncate">{t(s.title)}</span>
                       {s.badge}
                     </button>
@@ -205,13 +212,16 @@ export function SettingsDialog(props: DialogProps) {
                               key={child.id}
                               type="button"
                               onClick={() => pickTab(child.id)}
+                              aria-label={t(child.title)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
                                 "dm-press flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
-                              {child.icon}
+                              <span aria-hidden="true" className="contents">
+                                {child.icon}
+                              </span>
                               <span className="truncate">{t(child.title)}</span>
                               {child.badge}
                             </button>

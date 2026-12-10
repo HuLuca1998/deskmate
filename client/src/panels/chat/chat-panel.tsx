@@ -8,6 +8,7 @@ import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useOpenTarget } from "../../components/shell/shell-context.ts";
+import { Tip } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useDuration, useProjects } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
@@ -137,14 +138,15 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
   const title = meta.title || t("chat:untitled");
   if (!editing)
     return (
-      <button
-        type="button"
-        title={t("chat:header.rename")}
-        onDoubleClick={() => setEditing(true)}
-        className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {title}
-      </button>
+      <Tip label={t("chat:header.rename")} side="bottom">
+        <button
+          type="button"
+          onDoubleClick={() => setEditing(true)}
+          className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {title}
+        </button>
+      </Tip>
     );
   const done = (value: string | undefined) => {
     setEditing(false);
@@ -335,21 +337,22 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          title={t("chat:composer.toBottom")}
-          aria-label={t("chat:composer.toBottom")}
-          tabIndex={feed.atBottom ? -1 : 0}
-          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
-          onClick={feed.follow}
-          className={cn(
-            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
-          )}
-        >
-          <ArrowDown />
-        </Button>
+        <Tip label={t("chat:composer.toBottom")} disabled={feed.atBottom}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={t("chat:composer.toBottom")}
+            tabIndex={feed.atBottom ? -1 : 0}
+            data-to-bottom={feed.atBottom ? "hidden" : "shown"}
+            onClick={feed.follow}
+            className={cn(
+              "dm-touch-target absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+            )}
+          >
+            <ArrowDown />
+          </Button>
+        </Tip>
       </div>
 
       {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
@@ -390,19 +393,21 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
               <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
                 {project ? (
-                  <span title={project.name} className="hidden min-w-0 max-w-44 truncate @[460px]:inline">
-                    {project.name}
-                  </span>
+                  <Tip label={project.name} side="bottom">
+                    <span className="hidden min-w-0 max-w-44 truncate @[460px]:inline">{project.name}</span>
+                  </Tip>
                 ) : null}
                 {project ? (
                   <span aria-hidden className="hidden shrink-0 @[460px]:inline">
                     ·
                   </span>
                 ) : null}
-                <span title={agent} className="inline-flex shrink-0 items-center gap-1">
-                  <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
-                  <span className="hidden @[380px]:inline">{agent}</span>
-                </span>
+                <Tip label={agent} side="bottom">
+                  <span className="inline-flex shrink-0 items-center gap-1">
+                    <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
+                    <span className="hidden @[380px]:inline">{agent}</span>
+                  </span>
+                </Tip>
               </span>
               {meta.status === "error" ? (
                 <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
@@ -417,18 +422,25 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               onToggle={workbench.toggle}
               onReset={workbench.reset}
             />
-            <Button
-              data-chat-env=""
-              variant={env ? "secondary" : "ghost"}
-              size="icon-sm"
-              title={t("chat:env.title")}
-              aria-label={t("chat:env.title")}
-              aria-pressed={env}
-              onClick={() => setEnv((v) => !v)}
-              className="shrink-0 text-muted-foreground"
-            >
-              <Info />
-            </Button>
+            {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
+            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+              <Button
+                data-chat-env=""
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("chat:env.title")}
+                aria-pressed={env}
+                onClick={() => setEnv((v) => !v)}
+                className={cn(
+                  "dm-touch-target shrink-0 rounded-md",
+                  env
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <Info />
+              </Button>
+            </Tip>
           </header>
         ) : workbench.views.length === 0 ? (
           <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border-strong px-3">
@@ -436,18 +448,24 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
               <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
             </span>
-            <Button
-              data-chat-env=""
-              variant={env ? "secondary" : "ghost"}
-              size="icon"
-              title={t("chat:env.title")}
-              aria-label={t("chat:env.title")}
-              aria-pressed={env}
-              onClick={() => setEnv((v) => !v)}
-              className="size-11 shrink-0 text-muted-foreground"
-            >
-              <Info className="size-4" />
-            </Button>
+            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+              <Button
+                data-chat-env=""
+                variant="ghost"
+                size="icon"
+                aria-label={t("chat:env.title")}
+                aria-pressed={env}
+                onClick={() => setEnv((v) => !v)}
+                className={cn(
+                  "size-11 shrink-0 rounded-lg",
+                  env
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <Info className="size-4" />
+              </Button>
+            </Tip>
           </header>
         ) : null}
         <div data-chat-env="" className="contents">
@@ -500,8 +518,15 @@ function ArchivedBar({ onRestore }: { onRestore(): void }) {
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
-        <Button variant="secondary" size="icon-sm" title={label} aria-label={label} onClick={onRestore}>
-          <ArchiveRestore />
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={label}
+          onClick={onRestore}
+          className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
+        >
+          <ArchiveRestore className="size-3.5" />
+          <span>{label}</span>
         </Button>
       </div>
     </div>

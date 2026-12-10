@@ -37,7 +37,7 @@ function SelectPill<T extends string>(props: {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={props.label}
-        className="flex h-8 min-w-28 items-center justify-between gap-2 rounded-full bg-secondary px-3 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none transition-colors duration-(--dur-1) hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press dm-touch-target flex h-7 min-w-28 items-center justify-between gap-2 rounded-md bg-secondary px-2.5 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none transition-colors duration-(--dur-1) hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="truncate">{current?.label}</span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />

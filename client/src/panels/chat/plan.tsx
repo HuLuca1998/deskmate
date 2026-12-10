@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PlanEntry } from "../../../../server/src/contract/chat/events.ts";
 import { Collapse } from "../../components/collapse.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { planProgress } from "./chat-panels.ts";
 
@@ -72,24 +73,30 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           className="absolute inset-x-0 top-0 h-0.5 origin-left bg-primary transition-transform duration-(--dur-3) ease-(--ease-out-soft)"
           style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
         />
-        <button
-          type="button"
-          title={label}
-          aria-label={label}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="dm-press-row flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none hover:bg-secondary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <ChevronRight
-            className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-            aria-hidden
-          />
-          <span className="shrink-0 font-medium">{t("chat:plan.title")}</span>
-          <span className="shrink-0 text-muted-foreground tabular-nums">
-            {done}/{total}
-          </span>
-          {!open && current ? <span className="min-w-0 truncate text-muted-foreground">{current.content}</span> : null}
-        </button>
+        <Tip label={label}>
+          <button
+            type="button"
+            aria-label={label}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="dm-press-row flex w-full items-center gap-2 px-3 py-2 text-left text-xs outline-none hover:bg-secondary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <ChevronRight
+              className={cn(
+                "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
+                open && "rotate-90",
+              )}
+              aria-hidden
+            />
+            <span className="shrink-0 font-medium">{t("chat:plan.title")}</span>
+            <span className="shrink-0 text-muted-foreground tabular-nums">
+              {done}/{total}
+            </span>
+            {!open && current ? (
+              <span className="min-w-0 truncate text-muted-foreground">{current.content}</span>
+            ) : null}
+          </button>
+        </Tip>
         <Collapse open={open}>
           <div className="max-h-40 overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5">
             <Entries entries={entries} />

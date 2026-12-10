@@ -8,6 +8,7 @@ import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { describeForm, type FormField } from "../../../../server/src/contract/chat/form.ts";
 import { Collapse } from "../../components/collapse.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { type Draft, draftValue, formAnswer, formSummary, permLabel, showsNote } from "./chat-panels.ts";
 import { toolIcon } from "./tools.tsx";
@@ -67,7 +68,7 @@ function Field({
         return (
           <label
             key={o.value}
-            className={cn(CHOICE, on ? "bg-primary/10 ring-primary/70" : "ring-border hover:bg-secondary/60")}
+            className={cn(CHOICE, on ? "bg-primary-soft ring-primary-border" : "ring-border hover:bg-secondary/60")}
           >
             <input
               type={f.type === "multi" ? "checkbox" : "radio"}
@@ -143,26 +144,30 @@ function Form({
         <Field key={f.name} f={f} draft={draft} set={set} pending={pending} />
       ))}
       <div className="flex justify-end gap-1.5">
-        <Button
-          variant="outline"
-          size="icon-sm"
-          title={t("chat:ask.decline")}
-          aria-label={t("chat:ask.decline")}
-          disabled={pending}
-          onClick={() => onAnswer(item.id, { kind: "form", action: "decline" })}
-        >
-          <X />
-        </Button>
-        <Button
-          size="icon-sm"
-          data-ask-submit
-          title={t("chat:ask.submit")}
-          aria-label={t("chat:ask.submit")}
-          disabled={pending || !content}
-          onClick={() => content && onAnswer(item.id, { kind: "form", action: "accept", content })}
-        >
-          <Check />
-        </Button>
+        <Tip label={t("chat:ask.decline")}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={t("chat:ask.decline")}
+            disabled={pending}
+            onClick={() => onAnswer(item.id, { kind: "form", action: "decline" })}
+            className="dm-touch-target rounded-md"
+          >
+            <X />
+          </Button>
+        </Tip>
+        <Tip label={t("chat:ask.submit")}>
+          <Button
+            size="icon-sm"
+            data-ask-submit
+            aria-label={t("chat:ask.submit")}
+            disabled={pending || !content}
+            onClick={() => content && onAnswer(item.id, { kind: "form", action: "accept", content })}
+            className="dm-touch-target rounded-md"
+          >
+            <Check />
+          </Button>
+        </Tip>
       </div>
     </>
   );
@@ -226,21 +231,24 @@ export const AskCard = memo(function AskCard({
             </pre>
           ) : null}
           <div className="flex flex-wrap gap-1.5">
-            {ask.options.map((o) => (
-              <Button
-                key={o.id}
-                size="sm"
-                data-permission-kind={o.kind}
-                // 按种类翻成主人的语言；agent 的原话（可能更具体）悬停看
-                title={o.name}
-                variant={o.kind === "allow_once" ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
-                disabled={pending}
-                onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
-              >
-                {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
-                {permLabel(o, ask.options, t)}
-              </Button>
-            ))}
+            {ask.options.map((o) => {
+              const label = permLabel(o, ask.options, t);
+              return (
+                <Tip key={o.id} label={o.name !== label ? o.name : undefined}>
+                  <Button
+                    size="sm"
+                    data-permission-kind={o.kind}
+                    variant={o.kind === "allow_once" ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
+                    disabled={pending}
+                    onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
+                    className="dm-touch-target rounded-md"
+                  >
+                    {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
+                    {label}
+                  </Button>
+                </Tip>
+              );
+            })}
           </div>
         </>
       ) : (

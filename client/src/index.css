@@ -183,6 +183,17 @@
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    -webkit-touch-callout: none;
   }
 }
 
@@ -526,8 +537,52 @@
     scale: none;
   }
 
-  .dm-collapse {
+  .dm-collapse,
+  .dm-tooltip {
     transition-duration: 0s;
+  }
+}
+
+/* 统一悬停提示（components/tooltip.tsx，06-ui §5.6）：从触发点展开，进场 --dur-2，退场 × 0.6，组内切换零动画 */
+.dm-tooltip {
+  transform-origin: var(--transform-origin);
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+.dm-tooltip[data-starting-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.dm-tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.dm-tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
+/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5） */
+@media (pointer: coarse) {
+  .dm-touch-target {
+    position: relative;
+  }
+  .dm-touch-target::after {
+    content: "";
+    position: absolute;
+    inset-inline: min(0px, calc((100% - 44px) / 2));
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .dm-hover-reveal {
+    opacity: 1;
   }
 }
 
