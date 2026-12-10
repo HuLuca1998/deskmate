@@ -232,6 +232,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
                   >
                     <ItemView
                       item={item}
+                      sessionId={sessionId}
                       root={project?.path}
                       answering={item.kind === "ask" && actions.answer.pending}
                       onAnswer={answer}

@@ -7,6 +7,7 @@ import { Collapse } from "../../components/collapse.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
+import { ContextItem } from "./context-item.tsx";
 import { MarkdownView } from "./markdown-view.tsx";
 import { Plan } from "./plan.tsx";
 import { ToolsItem } from "./tools.tsx";
@@ -100,11 +101,13 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
 
 export const ItemView = memo(function ItemView({
   item,
+  sessionId,
   root,
   answering,
   onAnswer,
 }: {
   item: ChatItem;
+  sessionId: string;
   root: string | undefined;
   answering: boolean;
   onAnswer(id: string, answer: AskAnswer): void;
@@ -122,11 +125,13 @@ export const ItemView = memo(function ItemView({
     case "thought":
       return <Thought item={item} />;
     case "tools":
-      return <ToolsItem tools={item.tools} root={root} />;
+      return <ToolsItem tools={item.tools} sessionId={sessionId} root={root} />;
     case "plan":
       return <Plan entries={item.entries} />;
     case "ask":
       return <AskCard item={item} pending={answering} onAnswer={onAnswer} />;
+    case "context":
+      return <ContextItem sources={item.sources} />;
     case "stop":
       return (
         <div className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">

@@ -1,13 +1,11 @@
 import {
   ArrowRightLeft,
   Brain,
-  Check,
   ChevronRight,
   FileSearch,
   FileText,
   Globe,
   LoaderCircle,
-  Minus,
   Pencil,
   Plug,
   Search,
@@ -15,19 +13,21 @@ import {
   Terminal,
   Trash2,
   Wrench,
-  X,
 } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
+import { pickView } from "../../../../server/src/contract/chat/tool-views.ts";
 import { Collapse } from "../../components/collapse.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
+import { McpToolRow, ToolStatusIcon } from "./mcp-views.tsx";
 import { FileRef, useFileTarget } from "./open-file-context.tsx";
+import { isMcpTool, splitToolSegments, toolDisplayTitle } from "./tool-views.ts";
 
 /**
  * 工具调用（adr-017 §4）。每条都只占一行、高度从出现到跑完不变，点开才露出命令、输出和改动：
@@ -49,16 +49,6 @@ const ICONS: Record<ToolKind, typeof Terminal> = {
 };
 export const toolIcon = (kind: ToolKind) => ICONS[kind];
 const GROUP_ICONS = { commands: Terminal, reads: FileSearch, tools: Wrench } as const;
-
-const failed = (t: ToolItem) => t.status === "failed" || (t.exit !== undefined && t.exit !== 0);
-
-function Status({ tool }: { tool: ToolItem }) {
-  if (failed(tool)) return <X className="size-3.5 shrink-0 text-destructive" aria-hidden />;
-  if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
-  // 那一轮结束了也没等到结果：不算成功也不算失败
-  if (toolSettled(tool)) return <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-  return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />;
-}
 
 /** 改动行数：+3 −1 */
 export function Stat({ added, removed }: { added: number; removed: number }) {
@@ -178,13 +168,22 @@ function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
   );
 }
 
-/** 一条工具调用：一行；点开看命令、输出、改了的文件 */
-export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; root: string | undefined }) {
+/** 一条工具调用：MCP 按视图画，其余一行点开看命令、输出和改动 */
+export const ToolRow = memo(function ToolRow({
+  tool,
+  sessionId,
+  root,
+}: {
+  tool: ToolItem;
+  sessionId: string;
+  root: string | undefined;
+}) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const time = useDuration(tool.start, tool.end, !toolSettled(tool));
+  if (isMcpTool(tool)) return <McpToolRow tool={tool} sessionId={sessionId} root={root} />;
   const Icon = ICONS[tool.toolKind];
   const command = tool.toolKind === "execute";
-  const time = useDuration(tool.start, tool.end, !toolSettled(tool));
   const stat = tool.diffs.reduce(
     (s, d) => {
       const x = statOf(d);
@@ -210,7 +209,7 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
             </span>
           ) : null}
           {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}
-          <Status tool={tool} />
+          <ToolStatusIcon tool={tool} />
         </>
       }
       open={open}
@@ -264,12 +263,12 @@ export const ToolRow = memo(function ToolRow({ tool, root }: { tool: ToolItem; r
   );
 });
 
-/** 连着的几条工具调用：一条就是一行；两条以上一行摘要，点开逐条列出 */
-export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolItem[]; root: string | undefined }) {
+/** 一组不含回执的连续工具调用：1 条单行，≥2 条收成一组 */
+function ToolGroup({ tools, sessionId, root }: { tools: ToolItem[]; sessionId: string; root: string | undefined }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const only = tools.length === 1 ? tools[0] : undefined;
-  if (only) return <ToolRow tool={only} root={root} />;
+  if (only) return <ToolRow tool={only} sessionId={sessionId} root={root} />;
   const s = toolsSummary(tools);
   const Icon = GROUP_ICONS[s.label];
   return (
@@ -283,9 +282,7 @@ export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolI
             <span className="opacity-70">
               {" · "}
               {t("chat:tool.now", {
-                what:
-                  stripRoot((s.current.toolKind === "execute" && s.current.input) || s.current.title, root) ||
-                  t("chat:tool.untitled"),
+                what: toolDisplayTitle(s.current, pickView(s.current), root, t("chat:tool.untitled")),
               })}
             </span>
           ) : null}
@@ -305,9 +302,43 @@ export const ToolsItem = memo(function ToolsItem({ tools, root }: { tools: ToolI
     >
       <div className="ml-[11px] border-l border-border pl-2.5">
         {tools.map((tool) => (
-          <ToolRow key={tool.id} tool={tool} root={root} />
+          <ToolRow key={tool.id} tool={tool} sessionId={sessionId} root={root} />
         ))}
       </div>
     </Row>
+  );
+}
+
+/** 连着的几条工具调用：回执单独露出（行上按钮不用点开），其余一条单行、两条以上收成一组 */
+export const ToolsItem = memo(function ToolsItem({
+  tools,
+  sessionId,
+  root,
+}: {
+  tools: ToolItem[];
+  sessionId: string;
+  root: string | undefined;
+}) {
+  const segments = splitToolSegments(tools);
+  if (segments.length === 0) return null;
+  if (segments.length === 1) {
+    const only = segments[0];
+    if (!only) return null;
+    return only.kind === "receipt" ? (
+      <McpToolRow tool={only.tool} sessionId={sessionId} root={root} />
+    ) : (
+      <ToolGroup tools={only.tools} sessionId={sessionId} root={root} />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      {segments.map((seg) =>
+        seg.kind === "receipt" ? (
+          <McpToolRow key={seg.tool.id} tool={seg.tool} sessionId={sessionId} root={root} />
+        ) : (
+          <ToolGroup key={seg.tools[0]?.id ?? "group"} tools={seg.tools} sessionId={sessionId} root={root} />
+        ),
+      )}
+    </div>
   );
 });
