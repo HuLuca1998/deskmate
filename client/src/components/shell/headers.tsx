@@ -21,6 +21,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
+import { Tip } from "../tooltip.tsx";
 import { markGroups } from "./mark-groups.ts";
 import {
   canCloseContentPanel,
@@ -351,76 +352,78 @@ export function PanelTab({ api, containerApi }: IDockviewPanelHeaderProps) {
   const isSelected = api.group.activePanel?.id === api.id;
 
   return (
-    <div
-      role="tab"
-      aria-selected={isSelected}
-      tabIndex={0}
-      title={title}
-      aria-label={accessibleLabel}
-      data-panel-tab={api.id}
-      data-pinned={isPinned ? "true" : undefined}
-      data-pinned-edge={isPinnedEdge ? "true" : undefined}
-      data-context-open={isContextOpen ? "true" : undefined}
-      onContextMenu={handleContextMenu}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={cancelLongPress}
-      onPointerCancel={cancelLongPress}
-      onDragStart={cancelLongPress}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      className={cn(
-        "dm-tab relative flex h-full items-center font-medium whitespace-nowrap outline-none",
-        isPinned ? "w-9 justify-center px-0" : "gap-1.5 pr-2 pl-[11px]",
-      )}
-    >
-      {Icon ? (
-        <Icon
-          className={cn(
-            "size-3.5 shrink-0",
-            pluginError ? (retrying ? "text-warn" : "text-destructive") : isPinned ? "opacity-90" : "opacity-80",
-          )}
-        />
-      ) : null}
-      {isPinned ? null : <span className={cn(isChat && "max-w-44 truncate")}>{title}</span>}
-      {waiting ? (
-        <i
-          aria-hidden
-          data-tab-waiting=""
-          className={cn(
-            "size-1.5 shrink-0 rounded-full bg-primary",
-            isPinned && "absolute top-1 right-1 ring-1 ring-background",
-          )}
-        />
-      ) : null}
-      {pluginError ? (
-        <i
-          aria-hidden
-          className={cn(
-            "size-1.5 shrink-0 rounded-full",
-            retrying ? "bg-warn" : "bg-destructive",
-            isPinned && "absolute top-1 right-1 ring-1 ring-background",
-          )}
-        />
-      ) : null}
-      {isPinned ? null : (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="dm-tab-close opacity-40 hover:opacity-100 focus-visible:opacity-100"
-          title={t("common:close")}
-          aria-label={t("shell:closePanel", { name: title })}
-          // 按下时别让 dockview 当成开始拖页签
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            closeContentPanel(containerApi, api.id);
-          }}
-        >
-          <X />
-        </Button>
-      )}
-    </div>
+    <Tip label={isPinned && !isContextOpen ? title : undefined} side="bottom">
+      <div
+        role="tab"
+        aria-selected={isSelected}
+        tabIndex={0}
+        aria-label={accessibleLabel}
+        data-panel-tab={api.id}
+        data-pinned={isPinned ? "true" : undefined}
+        data-pinned-edge={isPinnedEdge ? "true" : undefined}
+        data-context-open={isContextOpen ? "true" : undefined}
+        onContextMenu={handleContextMenu}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        onDragStart={cancelLongPress}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          "dm-tab relative flex h-full items-center font-medium whitespace-nowrap outline-none",
+          isPinned ? "w-9 justify-center px-0" : "gap-1.5 pr-2 pl-[11px]",
+        )}
+      >
+        {Icon ? (
+          <Icon
+            className={cn(
+              "size-3.5 shrink-0",
+              pluginError ? (retrying ? "text-warn" : "text-destructive") : isPinned ? "opacity-90" : "opacity-80",
+            )}
+          />
+        ) : null}
+        {isPinned ? null : <span className={cn(isChat && "max-w-44 truncate")}>{title}</span>}
+        {waiting ? (
+          <i
+            aria-hidden
+            data-tab-waiting=""
+            className={cn(
+              "size-1.5 shrink-0 rounded-full bg-primary",
+              isPinned && "absolute top-1 right-1 ring-1 ring-background",
+            )}
+          />
+        ) : null}
+        {pluginError ? (
+          <i
+            aria-hidden
+            className={cn(
+              "size-1.5 shrink-0 rounded-full",
+              retrying ? "bg-warn" : "bg-destructive",
+              isPinned && "absolute top-1 right-1 ring-1 ring-background",
+            )}
+          />
+        ) : null}
+        {isPinned ? null : (
+          <Tip label={t("common:close")} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="dm-tab-close dm-touch-target rounded-sm opacity-40 hover:opacity-100 focus-visible:opacity-100"
+              aria-label={t("shell:closePanel", { name: title })}
+              // 按下时别让 dockview 当成开始拖页签
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                closeContentPanel(containerApi, api.id);
+              }}
+            >
+              <X />
+            </Button>
+          </Tip>
+        )}
+      </div>
+    </Tip>
   );
 }
 
@@ -455,20 +458,21 @@ export function GroupRightActions({ containerApi, group }: IDockviewHeaderAction
 
   return (
     <div className="dm-group-actions flex h-full items-center">
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="dm-group-close opacity-40 hover:opacity-100 focus-visible:opacity-100"
-        title={t("common:close")}
-        aria-label={t("shell:closePanel", { name: title })}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          closeContentPanel(containerApi, singlePanelId);
-        }}
-      >
-        <X />
-      </Button>
+      <Tip label={t("common:close")} side="bottom">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="dm-group-close dm-touch-target rounded-sm opacity-40 hover:opacity-100 focus-visible:opacity-100"
+          aria-label={t("shell:closePanel", { name: title })}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            closeContentPanel(containerApi, singlePanelId);
+          }}
+        >
+          <X />
+        </Button>
+      </Tip>
     </div>
   );
 }

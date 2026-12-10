@@ -11,12 +11,13 @@ import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts"
 import { useT } from "../../i18n/use-t.ts";
 import { relativeTime } from "../../panels/chat/chat-panels.ts";
 import { AgentIconById } from "../agent-icon.tsx";
+import { Tip } from "../tooltip.tsx";
 import { badgeOf } from "./project-menu.ts";
 
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
 export const ICON_BTN =
-  "dm-press-icon grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring disabled:opacity-40";
+  "dm-press-icon dm-touch-target grid size-6 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring disabled:opacity-40";
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
@@ -51,41 +52,42 @@ export function SessionRow(p: {
           : "hover:bg-sidebar-accent/65",
       )}
     >
-      <button
-        type="button"
-        title={title}
-        data-chat-session={p.session.id}
-        aria-current={p.active ? "page" : undefined}
-        onClick={p.onOpen}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setMenu(true);
-        }}
-        className={cn(
-          "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
-          p.touch ? "min-h-11 pr-12" : "pr-9",
-          p.active
-            ? "font-medium text-sidebar-foreground"
-            : p.open
-              ? "text-sidebar-foreground/90"
-              : "text-muted-foreground group-hover/session:text-sidebar-foreground",
-        )}
-      >
-        <AgentIconById id={p.session.agent} className="size-3.5" />
-        {badge ? (
-          <>
-            {BADGES[badge]}
-            <span className="sr-only">{t(`chat:status.${badge}`)}</span>
-          </>
-        ) : null}
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-      </button>
-      {/* 桌面平时显示相对时间、悬停露出操作钮；手机无悬停，直接常驻 44×44 操作钮 */}
+      <Tip label={title} side="right" disabled={menu}>
+        <button
+          type="button"
+          data-chat-session={p.session.id}
+          aria-current={p.active ? "page" : undefined}
+          onClick={p.onOpen}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu(true);
+          }}
+          className={cn(
+            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+            p.touch ? "min-h-11 pr-12" : "pr-9",
+            p.active
+              ? "font-medium text-sidebar-foreground"
+              : p.open
+                ? "text-sidebar-foreground/90"
+                : "text-muted-foreground group-hover/session:text-sidebar-foreground",
+          )}
+        >
+          <AgentIconById id={p.session.agent} className="size-3.5" />
+          {badge ? (
+            <>
+              {BADGES[badge]}
+              <span className="sr-only">{t(`chat:status.${badge}`)}</span>
+            </>
+          ) : null}
+          <span className="min-w-0 flex-1 truncate">{title}</span>
+        </button>
+      </Tip>
+      {/* 桌面平时显示相对时间、悬停露出操作钮；手机与触屏设备无悬停，直接常驻操作钮且隐藏时间避免重叠 */}
       {!p.touch ? (
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
+            "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) [@media(hover:none),(pointer:coarse)]:hidden",
             menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
           )}
         >
@@ -94,17 +96,17 @@ export function SessionRow(p: {
       ) : null}
       <Menu
         label={t("shell:projects.sessionMore")}
-        icon={<MoreHorizontal className="size-4" />}
+        icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
         open={menu}
         onOpenChange={setMenu}
         width="w-36"
         className={cn(
           "absolute right-0.5",
           p.touch
-            ? "size-11 opacity-100"
+            ? "size-11 rounded-md opacity-100"
             : menu
               ? "opacity-100"
-              : "opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
+              : "dm-hover-reveal opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
         )}
       >
         <DropdownMenuItem onClick={p.onRename}>
@@ -135,17 +137,24 @@ export function Menu(p: {
   width?: string;
   className?: string;
 }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = p.open ?? localOpen;
+  const handleOpenChange = (next: boolean) => {
+    setLocalOpen(next);
+    p.onOpenChange(next);
+  };
   return (
-    <DropdownMenu open={p.open} onOpenChange={p.onOpenChange}>
-      <DropdownMenuTrigger
-        title={p.label}
-        aria-label={p.label}
-        disabled={p.disabled}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(ICON_BTN, p.className)}
-      >
-        {p.icon}
-      </DropdownMenuTrigger>
+    <DropdownMenu open={p.open} onOpenChange={handleOpenChange}>
+      <Tip label={p.label} disabled={isOpen}>
+        <DropdownMenuTrigger
+          aria-label={p.label}
+          disabled={p.disabled}
+          onClick={(e) => e.stopPropagation()}
+          className={cn(ICON_BTN, p.className)}
+        >
+          {p.icon}
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent side="right" align="start" className={p.width ?? "w-48"}>
         {p.children}
       </DropdownMenuContent>

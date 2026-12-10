@@ -1,4 +1,3 @@
-import { Check, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,22 +33,15 @@ function Frame({ open, onClose, title, note, children }: Base & { title: string;
   );
 }
 
-/** 危险操作的确认：取消用图标，最终确认保留红色动词（防误点不可逆移除/删除） */
+/** 危险操作的确认：取消在左、红色确认在右，均用明确动词（product.md 第 124 条、06-ui §5.3） */
 export function ConfirmDialog(props: Base & { title: string; note: string; confirm: string; onConfirm(): void }) {
   const { t } = useT();
   const cancel = t("shell:projects.cancel");
   return (
     <Frame {...props}>
       <DialogFooter>
-        <Button
-          variant="secondary"
-          size="icon"
-          title={cancel}
-          aria-label={cancel}
-          onClick={props.onClose}
-          disabled={props.pending}
-        >
-          <X />
+        <Button variant="secondary" onClick={props.onClose} disabled={props.pending}>
+          {cancel}
         </Button>
         <Button variant="destructive" onClick={props.onConfirm} disabled={props.pending}>
           {props.confirm}
@@ -59,7 +51,7 @@ export function ConfirmDialog(props: Base & { title: string; note: string; confi
   );
 }
 
-/** 改名：普通可逆表单，取消与保存统一用图标 + 悬停提示（硬规矩 7） */
+/** 改名对话框：底部取消在左、保存在右，文字明确（06-ui §5.3） */
 export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
   const [value, setValue] = useState(props.initial);
@@ -86,18 +78,11 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
         }}
       />
       <DialogFooter>
-        <Button
-          variant="secondary"
-          size="icon"
-          title={cancel}
-          aria-label={cancel}
-          onClick={props.onClose}
-          disabled={props.pending}
-        >
-          <X />
+        <Button variant="secondary" onClick={props.onClose} disabled={props.pending}>
+          {cancel}
         </Button>
-        <Button size="icon" title={save} aria-label={save} onClick={submit} disabled={props.pending}>
-          <Check />
+        <Button onClick={submit} disabled={props.pending}>
+          {save}
         </Button>
       </DialogFooter>
     </Frame>

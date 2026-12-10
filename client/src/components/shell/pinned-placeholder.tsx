@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
+import { Tip } from "../tooltip.tsx";
 import { PageCornerActions } from "./page-corner-actions.tsx";
 import { panelTitleKey } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
@@ -34,24 +35,28 @@ export function PinGate({ id, children }: { id: string; children: ReactNode }) {
         <p className="max-w-72 text-xs text-muted-foreground">{t("shell:pin.placeholderHint")}</p>
       </div>
       <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          title={t("shell:pin.show")}
-          aria-label={t("shell:pin.show")}
-          onClick={() => pins.pin(id)}
-        >
-          <AppWindow />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          title={t("shell:pin.unpin")}
-          aria-label={t("shell:pin.unpin")}
-          onClick={() => pins.unpin(id)}
-        >
-          <PinOff />
-        </Button>
+        <Tip label={t("shell:pin.show")}>
+          <Button
+            variant="secondary"
+            size="icon"
+            className="dm-touch-target"
+            aria-label={t("shell:pin.show")}
+            onClick={() => pins.pin(id)}
+          >
+            <AppWindow />
+          </Button>
+        </Tip>
+        <Tip label={t("shell:pin.unpin")}>
+          <Button
+            variant="secondary"
+            size="icon"
+            className="dm-touch-target"
+            aria-label={t("shell:pin.unpin")}
+            onClick={() => pins.unpin(id)}
+          >
+            <PinOff />
+          </Button>
+        </Tip>
       </div>
     </div>
   );

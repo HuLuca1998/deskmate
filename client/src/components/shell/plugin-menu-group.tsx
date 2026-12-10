@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import type { PanelMeta } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
@@ -48,30 +49,36 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        openOnHover={!props.touch}
-        delay={60}
-        closeDelay={140}
-        title={label}
-        aria-label={label}
-        aria-current={groupedActive ? "page" : undefined}
-        className={cn(
-          SIDEBAR_ROW,
-          props.touch && "min-h-11",
-          groupedOpen && "text-sidebar-foreground",
-          (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
-          props.compact && "w-11 justify-center px-0",
-        )}
-      >
-        <Plug className="size-4 shrink-0" />
-        {props.compact ? null : (
-          <>
-            <span className="flex-1 truncate text-left">{label}</span>
-            <ChevronRight className="size-3.5 shrink-0 opacity-60" />
-          </>
-        )}
-        <SidebarStatusDot open={groupedOpen} error={groupedError} retrying={!groupedStopped} compact={props.compact} />
-      </DropdownMenuTrigger>
+      <Tip label={props.compact ? label : undefined} side="right" disabled={open}>
+        <DropdownMenuTrigger
+          openOnHover={!props.touch}
+          delay={60}
+          closeDelay={140}
+          aria-label={label}
+          aria-current={groupedActive ? "page" : undefined}
+          className={cn(
+            SIDEBAR_ROW,
+            props.touch && "min-h-11",
+            groupedOpen && "text-sidebar-foreground",
+            (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
+            props.compact && "w-11 justify-center px-0",
+          )}
+        >
+          <Plug className="size-4 shrink-0" />
+          {props.compact ? null : (
+            <>
+              <span className="flex-1 truncate text-left">{label}</span>
+              <ChevronRight className="size-3.5 shrink-0 opacity-60" />
+            </>
+          )}
+          <SidebarStatusDot
+            open={groupedOpen}
+            error={groupedError}
+            retrying={!groupedStopped}
+            compact={props.compact}
+          />
+        </DropdownMenuTrigger>
+      </Tip>
 
       <DropdownMenuContent side="right" align="start" sideOffset={8} className="w-56 rounded-xl p-1.5 shadow-dialog">
         {props.allPlugins.length === 0 ? (
@@ -99,51 +106,58 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     isActive && "bg-accent text-accent-foreground",
                   )}
                 >
-                  <DropdownMenuItem
-                    title={itemLabel}
-                    aria-label={itemLabel}
-                    data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
-                    onClick={() => props.onOpenPanel(p.id)}
-                    className={cn(
-                      "min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium",
-                      props.touch ? "min-h-11" : "h-8",
-                    )}
-                  >
-                    <Icon
+                  <Tip label={hasError ? itemLabel : undefined} side="right">
+                    <DropdownMenuItem
+                      aria-label={itemLabel}
+                      data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
+                      onClick={() => props.onOpenPanel(p.id)}
                       className={cn(
-                        "size-4 shrink-0",
-                        hasError
-                          ? retrying
-                            ? "text-warn"
-                            : "text-destructive"
-                          : "text-muted-foreground group-hover:text-foreground",
+                        "min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium",
+                        props.touch ? "min-h-11" : "h-8",
                       )}
-                    />
-                    <span className="flex-1 truncate text-left">{title}</span>
-                    {hasError ? (
-                      <PluginErrorTag retrying={retrying} />
-                    ) : isOpen ? (
-                      <i aria-hidden className="size-[5px] shrink-0 rounded-full bg-primary" />
-                    ) : null}
-                  </DropdownMenuItem>
-                  <button
-                    type="button"
-                    title={pinLabel}
-                    aria-label={pinLabel}
-                    aria-pressed={isPinned}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      props.onTogglePin(p.id);
-                    }}
-                    className={cn(
-                      "dm-press-icon flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                      isPinned
-                        ? "text-primary opacity-100"
-                        : "opacity-40 group-hover:opacity-100 focus-visible:opacity-100",
-                    )}
-                  >
-                    {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                  </button>
+                    >
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          hasError
+                            ? retrying
+                              ? "text-warn"
+                              : "text-destructive"
+                            : "text-muted-foreground group-hover:text-foreground",
+                        )}
+                      />
+                      <span className="flex-1 truncate text-left">{title}</span>
+                      {hasError ? (
+                        <PluginErrorTag retrying={retrying} />
+                      ) : isOpen ? (
+                        <i aria-hidden className="size-[5px] shrink-0 rounded-full bg-primary" />
+                      ) : null}
+                    </DropdownMenuItem>
+                  </Tip>
+                  <Tip label={pinLabel} side="right">
+                    <button
+                      type="button"
+                      aria-label={pinLabel}
+                      aria-pressed={isPinned}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.onTogglePin(p.id);
+                      }}
+                      className={cn(
+                        "dm-press-icon dm-touch-target flex shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        props.touch ? "size-11 rounded-md" : "size-6 rounded-sm",
+                        isPinned
+                          ? "bg-primary-soft text-primary-text opacity-100 ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+                          : "dm-hover-reveal text-muted-foreground opacity-40 group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100",
+                      )}
+                    >
+                      {isPinned ? (
+                        <PinOff className={props.touch ? "size-4" : "size-3.5"} />
+                      ) : (
+                        <Pin className={props.touch ? "size-4" : "size-3.5"} />
+                      )}
+                    </button>
+                  </Tip>
                 </div>
               );
             })}
