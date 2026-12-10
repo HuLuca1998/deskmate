@@ -45,15 +45,12 @@ export function PushCommitList({ commits, total, nowSec, compact }: PushCommitLi
     >
       {!compact ? (
         <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-3.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-            <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span>{t("plugins:workspace.push.commitsTitle")}</span>
-          </span>
           <span
             data-push-commit-count={String(total)}
-            className="shrink-0 rounded-full bg-secondary px-2 py-0.5 font-mono text-caption text-muted-foreground tabular-nums"
+            className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground tabular-nums"
           >
-            {t("plugins:workspace.push.commitsCount", { count: totalLabel })}
+            <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span>{t("plugins:workspace.push.commitsCount", { count: totalLabel })}</span>
           </span>
         </div>
       ) : null}

@@ -16,7 +16,7 @@ import type { HomeItem } from "./grid.ts";
 
 const GRID = { cols: 6, rows: 3, cell: 44, gap: 8 };
 const A: HomeItem = { key: "a", widget: "system.media", x: 0, y: 0, w: 4, h: 2 };
-const B: HomeItem = { key: "b", widget: "system.wifi", x: 4, y: 0, w: 1, h: 1 };
+const B: HomeItem = { key: "b", widget: "demo.clock", x: 4, y: 0, w: 1, h: 1 };
 
 test("只能放空格子：出界、和别人重叠不行；挪自己不算和自己重叠", () => {
   assert.equal(canPlace([A, B], { w: 1, h: 1 }, { x: 5, y: 0 }, GRID), true);
@@ -40,10 +40,10 @@ test("第一个空位、空格子、挪、删、加", () => {
   assert.equal(emptyCells([A, B], GRID).length, 6 * 3 - 8 - 1);
   assert.deepEqual(moveItem([A, B], "b", { x: 5, y: 2 })[1], { ...B, x: 5, y: 2 });
   assert.deepEqual(removeItem([A, B], "a"), [B]);
-  const added = addItem([A, B], "system.wifi", { w: 1, h: 1 }, GRID);
-  assert.deepEqual(added?.at(-1), { key: "wifi-1", widget: "system.wifi", x: 5, y: 0, w: 1, h: 1 });
-  assert.equal(addItem(added ?? [], "system.wifi", { w: 1, h: 1 }, GRID)?.at(-1)?.key, "wifi-2", "编号不重复");
-  assert.equal(addItem([A, B], "system.wifi", { w: 1, h: 1 }, GRID, { x: 4, y: 0 }), undefined, "指定的格子有人就不加");
+  const added = addItem([A, B], "demo.clock", { w: 1, h: 1 }, GRID);
+  assert.deepEqual(added?.at(-1), { key: "clock-1", widget: "demo.clock", x: 5, y: 0, w: 1, h: 1 });
+  assert.equal(addItem(added ?? [], "demo.clock", { w: 1, h: 1 }, GRID)?.at(-1)?.key, "clock-2", "编号不重复");
+  assert.equal(addItem([A, B], "demo.clock", { w: 1, h: 1 }, GRID, { x: 4, y: 0 }), undefined, "指定的格子有人就不加");
 });
 
 test("右下角缩放：按目标尺寸吸附最近且不重叠的支持尺寸，单点循环切换", () => {
@@ -55,7 +55,7 @@ test("右下角缩放：按目标尺寸吸附最近且不重叠的支持尺寸�
   // B 在 (4,0)，右侧有 1 列空位、下方有空位：往右下拖能直接变 2×2
   assert.deepEqual(pickResizeSize([A, B], B, sizes, 2.2, 1.9, GRID), { x: 4, y: 0, w: 2, h: 2 });
   // 如果 (5,0) 被占着，2×1 放不下，只能保持 1×1
-  const C: HomeItem = { key: "c", widget: "system.focus", x: 5, y: 0, w: 1, h: 1 };
+  const C: HomeItem = { key: "c", widget: "demo.clock", x: 5, y: 0, w: 1, h: 1 };
   assert.deepEqual(pickResizeSize([A, B, C], B, sizes, 2, 1, GRID), { x: 4, y: 0, w: 1, h: 1 });
   // 单点循环切换：1×1 → 2×1 → 2×2
   const next = nextResizeSize([A, B], B, sizes, GRID);

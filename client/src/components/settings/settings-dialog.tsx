@@ -133,7 +133,9 @@ export function SettingsDialog(props: DialogProps) {
                 </Button>
               </Tip>
             ) : null}
-            <DialogTitle className="text-sm font-semibold">{t("settings:title")}</DialogTitle>
+            <DialogTitle className="truncate text-sm font-semibold">
+              {compact && !mobileList && current ? t(current.title) : t("settings:title")}
+            </DialogTitle>
           </div>
           <Tip label={t("common:close")} shortcut="Esc" side="bottom">
             <Button
@@ -271,28 +273,31 @@ export function SettingsDialog(props: DialogProps) {
               )
             ) : current ? (
               <>
-                <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
-                  {parent ? (
-                    <div className="mb-1.5 flex items-center gap-1 text-caption font-medium text-muted-foreground">
+                {compact && !mobileList ? (
+                  current.subtitle ? (
+                    <p className="mt-0 mb-3 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                  ) : null
+                ) : (
+                  <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
+                    {parent ? (
                       <button
                         type="button"
                         onClick={() => pickTab(parent.id)}
-                        className="dm-press rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="dm-press mb-1 inline-flex items-center gap-0.5 rounded text-caption font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {t(parent.title)}
+                        <ChevronLeft className="size-3 opacity-70" />
+                        <span>{t(parent.title)}</span>
                       </button>
-                      <ChevronRight className="size-3 opacity-60" />
-                      <span className="text-foreground/80">{t(current.title)}</span>
+                    ) : null}
+                    <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
+                      {current.icon}
+                      <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
                     </div>
-                  ) : null}
-                  <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
-                    {current.icon}
-                    <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
+                    {current.subtitle ? (
+                      <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                    ) : null}
                   </div>
-                  {current.subtitle ? (
-                    <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
-                  ) : null}
-                </div>
+                )}
                 <SectionItems items={current.items.filter(visible)} env={fullEnv} />
               </>
             ) : null}

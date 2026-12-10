@@ -4,6 +4,7 @@ import {
   FolderKanban,
   FolderOpen,
   FolderPlus,
+  History,
   MessagesSquare,
   MoreHorizontal,
   Plus,
@@ -119,15 +120,17 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
   const addButton = (primary: boolean) =>
     isDesktop ? (
       primary ? (
-        <Button
-          size="sm"
-          disabled={actions.addProject.pending}
-          onClick={() => void actions.addProject.run()}
-          className={cn(touch && "h-11 px-3.5")}
-        >
-          <FolderPlus className="size-3.5" />
-          <span>{add}</span>
-        </Button>
+        <Tip label={add}>
+          <Button
+            size="icon-sm"
+            aria-label={add}
+            disabled={actions.addProject.pending}
+            onClick={() => void actions.addProject.run()}
+            className={cn("dm-touch-target rounded-md", touch && "size-11 rounded-lg")}
+          >
+            <FolderPlus />
+          </Button>
+        </Tip>
       ) : (
         <Tip label={add}>
           <button
@@ -153,13 +156,9 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
               aria-label={allLabel}
               data-sessions-view-all
               onClick={() => viewAll()}
-              className={cn(
-                "dm-press-icon dm-touch-target inline-flex items-center gap-1 rounded-sm px-1.5 text-caption font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
-                touch ? "h-11 rounded-md px-2.5 text-xs" : "h-6",
-              )}
+              className={cn(ICON_BTN, touch && "size-11 rounded-md")}
             >
-              <MessagesSquare className="size-3.5 shrink-0" />
-              <span>{t("shell:projects.viewAllShort")}</span>
+              <History className={touch ? "size-4" : "size-3.5"} />
             </button>
           </Tip>
           {isEmpty ? null : addButton(false)}

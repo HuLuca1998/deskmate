@@ -1,4 +1,4 @@
-import { LoaderCircle, Lock, Plus, ShieldAlert, X } from "lucide-react";
+import { Check, LoaderCircle, Lock, Plus, ShieldAlert, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -390,19 +390,31 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
           </div>
 
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/80 bg-secondary/20 px-5 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={props.pending}
-              onClick={props.onClose}
-              className="rounded-lg"
-            >
-              {t("mcp:add.cancel")}
-            </Button>
-            <Button type="submit" disabled={!canSubmit || props.pending} className="rounded-lg">
-              {props.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
-              {t("mcp:add.submit")}
-            </Button>
+            <Tip label={t("mcp:add.cancel")}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label={t("mcp:add.cancel")}
+                disabled={props.pending}
+                onClick={props.onClose}
+                className="dm-touch-target rounded-lg"
+              >
+                <X />
+              </Button>
+            </Tip>
+            <Tip label={t("mcp:add.submit")}>
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t("mcp:add.submit")}
+                aria-busy={props.pending || undefined}
+                disabled={!canSubmit || props.pending}
+                className="dm-touch-target rounded-lg"
+              >
+                {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+              </Button>
+            </Tip>
           </footer>
         </form>
       </DialogContent>

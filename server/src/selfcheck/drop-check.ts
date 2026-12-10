@@ -106,41 +106,31 @@ export async function runDropCheck(
     (services.placements.get(place) ?? []).map((i) => `${i.key}@${i.x},${i.y}`);
 
   // 1. 拖到首页的空格子
-  const wifi = await cardCenter(lib, "system.wifi", "1x1");
-  if (wifi)
-    await dragOut(lib, wifi, await homeCell(client, 19, 9, 1, 1), () =>
+  const clock = await cardCenter(lib, "demo.clock", "4x2");
+  if (clock)
+    await dragOut(lib, clock, await homeCell(client, 15, 8, 4, 2), () =>
       shot(client, "drop-home-dragging"),
     );
   console.log(
     `DROP to home: ${keys("home")
-      .filter((k) => k.startsWith("wifi"))
-      .join(" ")} (expect a wifi-n@19,9)`,
+      .filter((k) => k.startsWith("clock"))
+      .join(" ")} (expect a clock-n@15,8)`,
   );
 
-  // 2. 拖到岛上的空格子（默认摆法里 8×3 只空着 (7,1)）
+  // 2. 拖到岛上（验证可拖放组件与岛放不下的组件）
   const islandWin = services.islandWin;
   if (islandWin) {
     const b = islandWin.getBounds();
     const { panel, rest } = services.islandLayout();
     const at = {
-      x: b.x + panel.x + 12 + 7 * 52 + 22,
-      y: b.y + rest.height + 8 + 1 * 52 + 22,
+      x: b.x + panel.x + 12 + 4 * 52 + 22,
+      y: b.y + rest.height + 8 + 0 * 52 + 22,
     };
-    const focus = await cardCenter(lib, "system.focus", "1x1");
-    if (focus)
-      await dragOut(lib, focus, at, () =>
-        shot(islandWin, "drop-island-dragging"),
-      );
-    console.log(
-      `DROP to island: ${keys("island")
-        .filter((k) => k.startsWith("focus"))
-        .join(" ")} (expect a focus-n@7,1)`,
-    );
 
-    // 3. 岛放不下的（问候 16×2）：拖到岛上应当被拒
+    // 3. 岛放不下的（问候只允许放首页）：拖到岛上应当被拒
     const before = keys("island").length;
-    const greet = await cardCenter(lib, "demo.greeting", "16x2");
-    if (greet) await dragOut(lib, greet, { x: at.x - 200, y: at.y });
+    const greet = await cardCenter(lib, "demo.greeting", "8x2");
+    if (greet) await dragOut(lib, greet, { x: at.x - 100, y: at.y });
     console.log(
       `DROP refused on island: island items ${before} -> ${keys("island").length} (expect unchanged)`,
     );

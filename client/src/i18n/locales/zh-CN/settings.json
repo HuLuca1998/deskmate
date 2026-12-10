@@ -50,14 +50,15 @@
       "open": "在访达中打开缓存目录",
       "clearAll": "清理全部缓存",
       "clearAllShort": "清理全部",
+      "clearAllConfirmTitle": "清理全部缓存（{{size}}）？",
+      "clearAllConfirmNote": "会删除已下载的更新安装包和所有插件缓存；不会影响应用配置、插件 setting.json 或业务数据。",
       "clearedAll": "已清理全部缓存。",
       "updates": "更新安装包缓存",
       "clearUpdates": "清理更新缓存",
       "clearedUpdates": "已清理更新安装包缓存。",
       "openPlugin": "在访达中打开「{{name}}」缓存目录",
       "clearPlugin": "清理「{{name}}」缓存",
-      "clearedPlugin": "已清理「{{name}}」缓存。",
-      "empty": "当前没有可清理的缓存；应用配置与插件业务数据不会受清理影响。"
+      "clearedPlugin": "已清理「{{name}}」缓存。"
     }
   },
   "mode": {
@@ -277,7 +278,6 @@
     "updateAll": "全部更新（{{count}} 项）",
     "installPicked": "装上勾选的 {{count}} 项",
     "pickAllMissing": "全选可安装的缺失项",
-    "pickAllShort": "全选缺失",
     "clearPicked": "清空已选项",
     "summaryInstalled": "{{installed}} / {{total}} 已装",
     "summaryUpdates": "{{count}} 份有新版",

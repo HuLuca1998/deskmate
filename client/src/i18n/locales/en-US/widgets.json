@@ -1,21 +1,16 @@
 {
   "greeting": {
     "name": "Greeting",
-    "description": "Says hello by the time of day. A demo widget.",
+    "description": "Greets you by the time of day with today's date.",
     "night": "It's late",
     "morning": "Good morning",
     "noon": "Good noon",
     "afternoon": "Good afternoon",
-    "evening": "Good evening",
-    "note": "This is the skeleton's demo home: widgets sit on a grid, and the whole page scales with the panel."
+    "evening": "Good evening"
   },
   "clock": {
     "name": "Clock",
-    "description": "The time and today's date. A demo widget."
-  },
-  "state": {
-    "on": "On",
-    "off": "Off"
+    "description": "Shows the current time with seconds and today's date."
   },
   "media": {
     "name": "Now Playing",
@@ -26,38 +21,5 @@
     "next": "Next",
     "idle": "Nothing playing",
     "unavailable": "Can't read what this Mac is playing"
-  },
-  "focus": {
-    "name": "Do Not Disturb",
-    "description": "Do Not Disturb switch. Looks only; does not touch the system."
-  },
-  "wifi": {
-    "name": "Wi-Fi",
-    "description": "Wi-Fi switch. Looks only; does not touch the system."
-  },
-  "bluetooth": {
-    "name": "Bluetooth",
-    "description": "Bluetooth switch. Looks only; does not touch the system."
-  },
-  "volume": {
-    "name": "Volume",
-    "description": "System volume. Looks only; does not touch the system."
-  },
-  "brightness": {
-    "name": "Brightness",
-    "description": "Display brightness. Looks only; does not touch the system."
-  },
-  "apps": {
-    "name": "Open App",
-    "description": "Shortcuts to common apps. Looks only; clicking opens nothing.",
-    "files": "Files",
-    "browser": "Browser",
-    "terminal": "Terminal",
-    "settings": "System Settings"
-  },
-  "battery": {
-    "name": "Battery",
-    "description": "Charge level and time left. Fixed numbers for now.",
-    "left": "About {{hours}} h left"
   }
 }

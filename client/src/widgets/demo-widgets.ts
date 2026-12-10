@@ -4,9 +4,8 @@ import { GREETING } from "./greeting/greeting.ts";
 import type { WidgetRegistry } from "./registry.ts";
 
 /**
- * 演示组件：只为把「组件登记 → 按格子摆 → 等比缩放」这条路走通，和业务无关。
- * 每个组件一个目录（widgets/<名>/），这里只负责登记和给出演示摆法。
- * 真正的组件以后由插件提供（docs/adr-004-插件接口.md §8）。
+ * 内建基础组件：问候、时钟（id 保留 demo.* 前缀以兼容已有存盘摆法）。
+ * 其余能力由系统组件与外来插件提供（docs/adr-004-插件接口.md §8）。
  */
 
 export function registerDemoWidgets(registry: WidgetRegistry): void {
@@ -15,20 +14,12 @@ export function registerDemoWidgets(registry: WidgetRegistry): void {
 }
 
 /**
- * 首页的演示摆法。格子是 21×13，往里收一点（product.md 第 51 条：四周空出来的格子留给主人自己加）。
- * 摆法由谁来定（AI 按工作状态换、主人钉住）还没做，见 adr-004 §11。
+ * 首页默认摆法：8×4 居中组合（问候 8×2 跨顶、时钟 4×2 与正在播放 4×2 并排对齐）。
+ * 落在 21×13（客户端 1240×800 动态铺满为 19×14）的视觉居中区（x=6..14, y=4..8），
+ * 四周留白留给主人按需拖入插件组件（product.md 第 51、126 条）。
  */
 export const DEMO_LAYOUT: HomeItem[] = [
-  { key: "greeting", widget: GREETING.id, x: 2, y: 1, w: 16, h: 2 },
-  { key: "clock", widget: CLOCK.id, x: 2, y: 3, w: 4, h: 3 },
-  { key: "clock-small", widget: CLOCK.id, x: 6, y: 3, w: 2, h: 1 },
-  // 系统组件（widgets/system/）：现在只是样子
-  { key: "focus", widget: "system.focus", x: 6, y: 4, w: 1, h: 1 },
-  { key: "wifi", widget: "system.wifi", x: 7, y: 4, w: 1, h: 1 },
-  { key: "media", widget: "system.media", x: 8, y: 3, w: 4, h: 2 },
-  { key: "battery", widget: "system.battery", x: 12, y: 3, w: 2, h: 2 },
-  { key: "bluetooth", widget: "system.bluetooth", x: 14, y: 3, w: 2, h: 1 },
-  { key: "volume", widget: "system.volume", x: 2, y: 6, w: 4, h: 1 },
-  { key: "brightness", widget: "system.brightness", x: 6, y: 6, w: 4, h: 1 },
-  { key: "apps", widget: "system.apps", x: 10, y: 6, w: 4, h: 1 },
+  { key: "greeting", widget: GREETING.id, x: 6, y: 4, w: 8, h: 2 },
+  { key: "clock", widget: CLOCK.id, x: 6, y: 6, w: 4, h: 2 },
+  { key: "media", widget: "system.media", x: 10, y: 6, w: 4, h: 2 },
 ];

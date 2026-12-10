@@ -2,7 +2,7 @@
  * 「减少动态效果」（prefers-reduced-motion: reduce）无头自查（docs/rules/08-motion.md §6）：
  * 在真实 reducedMotion: "reduce" 的 Chromium 上下文中验证：
  *   1. 位移与缩放去掉（编辑态角标无 scale、环境浮层关闭态无 translate/scale、按钮按压无 scale、弹窗无入场缩放）；
- *   2. 循环动画去掉（.animate-breathe / .animate-spin 停止播放）；
+ *   2. 装饰循环动画去掉（.animate-breathe 停止播放），加载指示（.animate-spin）改用无位移透明度呼吸（dm-breathe）；
  *   3. 透明度淡入与颜色过渡保留（--dur-1/2 为 120ms 而非 0.01ms，角标入场中段 opacity 在 (0, 1) 之间、按钮保留颜色过渡）。
  */
 
@@ -68,7 +68,7 @@ export async function checkReducedMotion({ chromium, startServer, size }) {
     const dur1Ms = parseCssMs(base.dur1);
     const dur2Ms = parseCssMs(base.dur2);
     step(
-      "保留缩短后的颜色与透明度过渡时长（非 0.01ms）且停掉循环动画",
+      "保留缩短后的颜色与透明度过渡时长（非 0.01ms）、停掉装饰循环且加载图标改透明度呼吸",
       base.matches &&
         dur1Ms === 120 &&
         dur2Ms === 120 &&
@@ -78,7 +78,7 @@ export async function checkReducedMotion({ chromium, startServer, size }) {
         !base.btnProp.includes("scale") &&
         !base.btnProp.includes("transform") &&
         base.breatheAnim === "none" &&
-        base.spinAnim === "none",
+        base.spinAnim === "dm-breathe",
       JSON.stringify(base),
     );
 

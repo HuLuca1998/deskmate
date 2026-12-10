@@ -53,7 +53,12 @@ function MarketHeader(props: {
   return (
     <div
       data-market-header=""
-      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2.5",
+        summary.installedCount > 0
+          ? "rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+          : "px-0.5 py-0.5",
+      )}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
@@ -225,7 +230,7 @@ function MarketCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -285,20 +290,15 @@ function MarketCard({
                 <Tip label={updateOneLabel}>
                   <Button
                     variant="default"
-                    size="sm"
+                    size="icon-sm"
                     data-market-update={entry.id}
                     disabled={view.busy}
                     aria-label={updateOneLabel}
                     aria-busy={view.busy || undefined}
                     onClick={onUpdate}
-                    className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
+                    className="dm-touch-target rounded-md"
                   >
-                    {view.busy ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
-                      <ArrowUpCircle className="size-3.5" />
-                    )}
-                    <span>{t("plugins:upgrade.updateShort")}</span>
+                    {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
                   </Button>
                 </Tip>
               ) : null}
@@ -318,15 +318,15 @@ function MarketCard({
             <Tip label={t("plugins:market.install", { name })}>
               <Button
                 variant="default"
-                size="sm"
+                size="icon-sm"
+                data-market-install={entry.id}
                 disabled={inspecting}
                 aria-label={t("plugins:market.install", { name })}
                 aria-busy={inspecting || undefined}
                 onClick={() => void startInstall()}
-                className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
+                className="dm-touch-target rounded-md"
               >
-                {inspecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                <span>{t("plugins:market.installShort")}</span>
+                {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
               </Button>
             </Tip>
           )}

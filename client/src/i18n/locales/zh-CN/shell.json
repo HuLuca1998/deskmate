@@ -48,7 +48,6 @@
     "archiveSession": "归档",
     "archivedToast": "已归档「{{name}}」",
     "viewAll": "查看全部对话",
-    "viewAllShort": "全部",
     "viewProject": "查看这个项目的全部对话",
     "installInSettings": "没装 · 去装"
   },
@@ -88,11 +87,13 @@
     "toggleClient": "打开或收起客户端",
     "edit": "编辑组件与灵动岛",
     "doneEdit": "完成编辑",
+    "empty": "暂无组件",
     "pendingGrants": "有 {{count}} 个项目访问请求等你点头，点此打开客户端处理"
   },
   "home": {
     "edit": "编辑首页",
     "done": "完成",
+    "empty": "首页还没有摆组件",
     "remove": "拿掉{{name}}",
     "resize": "拖动调整{{name}}大小，或点击切换尺寸"
   },
@@ -104,9 +105,11 @@
     "island": "灵动岛",
     "group": {
       "system": "系统",
-      "demo": "演示"
+      "demo": "基础"
     },
-    "empty": "没有找到。",
+    "empty": "这个分类暂时没有组件。",
+    "emptyQuery": "没有找到「{{query}}」相关组件。",
+    "resetFilter": "重置筛选",
     "pick": "点一下放到首页，或按住拖到首页",
     "pickIsland": "点一下放到首页，或按住拖到首页、灵动岛",
     "full": "首页放不下了，先拿掉几个",

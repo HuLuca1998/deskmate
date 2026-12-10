@@ -1,4 +1,5 @@
-import { Copy, Eraser, FolderOpen, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Copy, Eraser, FolderOpen, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -6,6 +7,7 @@ import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { ConfirmDialog } from "../shell/project-menu-dialogs.tsx";
 import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
@@ -70,6 +72,7 @@ function HomeDirControl() {
 function CacheControl() {
   const { t } = useT();
   const storage = useStorage();
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const summary = storage.summary;
   const total = summary?.totalCacheBytes ?? 0;
   const updatesBytes = summary?.updatesCacheBytes ?? 0;
@@ -80,7 +83,10 @@ function CacheControl() {
 
   const clearAll = async () => {
     const next = await storage.clear.run({ scope: "all" });
-    if (next) toast.success(t("settings:general.cache.clearedAll"));
+    if (next) {
+      setConfirmClearAll(false);
+      toast.success(t("settings:general.cache.clearedAll"));
+    }
   };
 
   const clearUpdates = async () => {
@@ -132,22 +138,20 @@ function CacheControl() {
           <Tip label={clearAllLabel}>
             <Button
               variant="destructive"
-              size="sm"
+              size="icon-sm"
+              data-cache-clear-all=""
               aria-label={clearAllLabel}
               disabled={storage.clear.pending || total === 0}
-              onClick={() => void clearAll()}
-              className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs ring-1 ring-inset ring-destructive-border"
+              onClick={() => setConfirmClearAll(true)}
+              className="dm-touch-target rounded-md ring-1 ring-inset ring-destructive-border"
             >
-              <Eraser className="size-3.5" />
-              <span>{t("settings:general.cache.clearAllShort")}</span>
+              <Trash2 />
             </Button>
           </Tip>
         </div>
       </div>
 
-      {updatesBytes === 0 && plugins.length === 0 ? (
-        <p className="m-0 px-1 text-xs leading-relaxed text-muted-foreground">{t("settings:general.cache.empty")}</p>
-      ) : (
+      {updatesBytes > 0 || plugins.length > 0 ? (
         <div className="flex flex-col divide-y divide-border rounded-lg bg-secondary/30 px-3 shadow-[inset_0_0_0_1px_var(--border)]">
           {updatesBytes > 0 ? (
             <div className="flex items-center justify-between gap-3 py-2 text-xs">
@@ -212,7 +216,16 @@ function CacheControl() {
             );
           })}
         </div>
-      )}
+      ) : null}
+      <ConfirmDialog
+        open={confirmClearAll}
+        pending={storage.clear.pending}
+        title={t("settings:general.cache.clearAllConfirmTitle", { size: formatBytes(total) })}
+        note={t("settings:general.cache.clearAllConfirmNote")}
+        confirm={t("settings:general.cache.clearAllShort")}
+        onClose={() => setConfirmClearAll(false)}
+        onConfirm={() => void clearAll()}
+      />
     </div>
   );
 }

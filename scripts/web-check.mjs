@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { checkControlsAndSettings, checkEditInterruptible } from "./web-check-controls.mjs";
+import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
@@ -494,6 +494,7 @@ async function checkSize(chromium, size) {
     await page.waitForFunction(() => !document.querySelector("[data-enter]"), { timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(120);
     await shot("0-home");
+    await checkHomeLayout({ page, size, step, shot });
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     step("首页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);

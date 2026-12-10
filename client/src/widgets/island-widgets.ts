@@ -7,18 +7,12 @@ import { WidgetRegistry, type WidgetSpec } from "./registry.ts";
 import { registerSystemWidgets } from "./system/index.ts";
 
 /**
- * 灵动岛上的组件（product.md 第 31、49 条：和首页同一套组件，岛上有自己的格子）。
- * 拖到岛上摆还没做，先用这一套默认摆法；格子比设置的列数行数大的，摆不下的自然不显示。
+ * 灵动岛默认摆法（product.md 第 31、49、126 条）：默认 6×2 满铺（正在播放 4×2 + 时钟 2×2），
+ * 零空洞且宽度（328px）自然覆盖有刘海 MacBook 收起态宽度（308px）。装插件后可随时调大行列数。
  */
 export const ISLAND_LAYOUT: HomeItem[] = [
   { key: "media", widget: "system.media", x: 0, y: 0, w: 4, h: 2 },
-  { key: "focus", widget: "system.focus", x: 4, y: 0, w: 1, h: 1 },
-  { key: "wifi", widget: "system.wifi", x: 5, y: 0, w: 1, h: 1 },
-  { key: "battery", widget: "system.battery", x: 6, y: 0, w: 2, h: 1 },
-  { key: "bluetooth", widget: "system.bluetooth", x: 4, y: 1, w: 1, h: 1 },
-  { key: "clock", widget: CLOCK.id, x: 5, y: 1, w: 2, h: 1 },
-  { key: "volume", widget: "system.volume", x: 0, y: 2, w: 4, h: 1 },
-  { key: "apps", widget: "system.apps", x: 4, y: 2, w: 4, h: 1 },
+  { key: "clock", widget: CLOCK.id, x: 4, y: 0, w: 2, h: 2 },
 ];
 
 const NO_PLUGINS: readonly WidgetSpec[] = [];

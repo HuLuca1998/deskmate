@@ -428,16 +428,17 @@ function ArchivedBar({ onRestore }: { onRestore(): void }) {
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={label}
-          onClick={onRestore}
-          className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
-        >
-          <ArchiveRestore className="size-3.5" />
-          <span>{label}</span>
-        </Button>
+        <Tip label={label}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onRestore}
+            className="dm-touch-target rounded-md"
+          >
+            <ArchiveRestore />
+          </Button>
+        </Tip>
       </div>
     </div>
   );

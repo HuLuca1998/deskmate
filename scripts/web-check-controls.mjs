@@ -27,85 +27,186 @@ async function readSettingsOverflow(page) {
   });
 }
 
-/** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：进到一半退出不跳回 1，退到一半重进不重建卸载 */
+/** 首页默认摆法（深浅主题、居中、无占位/演示标记）自查（product.md 第 126 条） */
+export async function checkHomeLayout({ page, size, step, shot }) {
+  const homeInfo = await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll("[data-enter-tile]")];
+    const pane = tiles[0]?.closest(".relative.h-full.overflow-hidden");
+    const pr = pane?.getBoundingClientRect();
+    let minL = Number.POSITIVE_INFINITY;
+    let minT = Number.POSITIVE_INFINITY;
+    let maxR = 0;
+    let maxB = 0;
+    for (const t of tiles) {
+      const r = t.getBoundingClientRect();
+      minL = Math.min(minL, r.left);
+      minT = Math.min(minT, r.top);
+      maxR = Math.max(maxR, r.right);
+      maxB = Math.max(maxB, r.bottom);
+    }
+    const text = pane?.textContent ?? "";
+    const leftGap = pr ? Math.round(minL - pr.left) : 0;
+    const rightGap = pr ? Math.round(pr.right - maxR) : 0;
+    const topGap = pr ? Math.round(minT - pr.top) : 0;
+    const bottomGap = pr ? Math.round(pr.bottom - maxB) : 0;
+    return {
+      count: tiles.length,
+      hasDemoWord: text.includes("演示首页") || text.includes("占位"),
+      inPane: Boolean(pr && minL >= pr.left - 1 && maxR <= pr.right + 1 && minT >= pr.top - 1 && maxB <= pr.bottom + 1),
+      leftGap,
+      rightGap,
+      topGap,
+      bottomGap,
+    };
+  });
+  const balancedX = Math.abs(homeInfo.leftGap - homeInfo.rightGap) <= 80;
+  const notBottomHeavy = homeInfo.topGap <= homeInfo.bottomGap + 40;
+  step(
+    "首页仅含真组件、无占位/演示文案且居中端正",
+    homeInfo.count === 3 && !homeInfo.hasDemoWord && homeInfo.inPane && balancedX && notBottomHeavy,
+    JSON.stringify(homeInfo),
+  );
+  if (size.id === "wide" || size.id === "phone") {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForTimeout(120);
+    await page
+      .waitForFunction(
+        () =>
+          !document.querySelector("[data-enter]") &&
+          [...document.querySelectorAll("[data-enter-tile]")].every((el) => Number(getComputedStyle(el).opacity) >= 0.99),
+        { timeout: 6000 },
+      )
+      .catch(() => {});
+    await shot("0-home-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(120);
+    await page.waitForFunction(() => !document.querySelector("[data-enter]"), { timeout: 6000 }).catch(() => {});
+  }
+}
+
+/** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：rAF 原位采样，不依赖具体取样时刻，只校验无 animation、同节点、单调变化与最终到位 */
 export async function checkEditInterruptible({ page, size, step }) {
   if (size.shell !== "desktop") return;
   const editBtn = page.locator('button[aria-label="编辑首页"]').first();
   if ((await editBtn.count()) === 0) return;
 
-  await editBtn.click();
-  await page.locator('[data-edit-badge="remove"]').first().waitFor({ state: "attached", timeout: 4000 });
-  await page.waitForTimeout(45);
-  // 同一宏任务里读进场中段并立刻触发退出，避免 Playwright 移动指针的几十毫秒把进场跑完
-  const midEnter = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    if (!el) return null;
-    window.__dmEditBadgeProbe = el;
-    const s = getComputedStyle(el);
-    const snap = { anim: s.animationName, opacity: Number(s.opacity), transform: s.transform };
-    document.querySelector('button[aria-label="完成"]')?.click();
-    return snap;
-  });
-
-  // 进场中途打断：同一 DOM 节点从当前插值原地反向收回（CSS 自动按已行进比例缩短反向时长，25ms 采样正处于回落中段）
-  await page.waitForTimeout(25);
-  const afterInterrupt = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    if (!el) return null;
-    const s = getComputedStyle(el);
-    const snap = {
-      sameNode: el === window.__dmEditBadgeProbe,
-      leaving: el.hasAttribute("data-leaving"),
-      opacity: Number(s.opacity),
-      anim: s.animationName,
+  const probe = await page.evaluate(async () => {
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    const isMonotonic = (values, dir) => {
+      for (let i = 1; i < values.length; i++) {
+        if (dir > 0 && values[i] < values[i - 1] - 0.01) return false;
+        if (dir < 0 && values[i] > values[i - 1] + 0.01) return false;
+      }
+      return true;
     };
-    document.querySelector('button[aria-label="编辑首页"]')?.click();
-    return snap;
-  });
 
-  // 退场中途再切回编辑态：同一 DOM 节点就地回弹，不跳回 0、不卸载重建
-  await page.waitForTimeout(40);
-  const midReenter = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    return el
-      ? {
-          sameNode: el === window.__dmEditBadgeProbe,
-          leaving: el.hasAttribute("data-leaving"),
-          opacity: Number(getComputedStyle(el).opacity),
-        }
-      : null;
-  });
-  await page.waitForTimeout(320);
-  const settled = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    const op = el ? Number(getComputedStyle(el).opacity) : -1;
-    delete window.__dmEditBadgeProbe;
-    return op;
+    const enterBtn = document.querySelector('button[aria-label="编辑首页"]');
+    if (!enterBtn) return { error: "missing enter button" };
+    enterBtn.click();
+
+    // 1) 等角标挂出并在进场中段采样（不依赖固定毫秒）
+    let node = null;
+    for (let i = 0; i < 30; i++) {
+      await nextFrame();
+      node = document.querySelector('[data-edit-badge="remove"]');
+      if (node) break;
+    }
+    if (!node) return { error: "badge not attached" };
+
+    let allNoAnim = true;
+    let allSameNode = true;
+    const enterOps = [];
+    for (let i = 0; i < 30; i++) {
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(node);
+      if (s.animationName !== "none") allNoAnim = false;
+      const op = Number(s.opacity);
+      enterOps.push(Number(op.toFixed(3)));
+      if (op >= 0.45) break;
+      await nextFrame();
+    }
+    const enterPeak = enterOps.at(-1) ?? 0;
+
+    // 2) 进场中段立刻打断：同一 DOM 节点进入 data-leaving 并单调回落，不跳到 1
+    document.querySelector('button[aria-label="完成"]')?.click();
+    const leaveOps = [];
+    let sawLeaving = false;
+    for (let i = 0; i < 30; i++) {
+      await nextFrame();
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (!cur) break;
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(cur);
+      if (s.animationName !== "none") allNoAnim = false;
+      if (!cur.hasAttribute("data-leaving")) continue;
+      sawLeaving = true;
+      const op = Number(s.opacity);
+      leaveOps.push(Number(op.toFixed(3)));
+      if (op < enterPeak - 0.02) break;
+    }
+
+    // 3) 退场中段立刻重进：同一 DOM 节点就地回弹（不卸载重建、不跳回 0），单调升至到位
+    document.querySelector('button[aria-label="编辑首页"]')?.click();
+    const reenterOps = [];
+    let sawReentered = false;
+    for (let i = 0; i < 60; i++) {
+      await nextFrame();
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (!cur) {
+        allSameNode = false;
+        break;
+      }
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(cur);
+      if (s.animationName !== "none") allNoAnim = false;
+      if (cur.hasAttribute("data-leaving")) continue;
+      sawReentered = true;
+      const op = Number(s.opacity);
+      reenterOps.push(Number(op.toFixed(3)));
+      if (op >= 0.99) break;
+    }
+
+    const enterMonotonic = enterOps.length >= 1 && isMonotonic(enterOps, 1);
+    const leaveMonotonic =
+      leaveOps.length >= 1 && isMonotonic([enterPeak, ...leaveOps], -1) && leaveOps.at(-1) < enterPeak;
+    const reenterMonotonic = reenterOps.length >= 1 && isMonotonic(reenterOps, 1);
+    const settled = reenterOps.at(-1) ?? -1;
+
+    return {
+      allNoAnim,
+      allSameNode,
+      sawLeaving,
+      sawReentered,
+      enterMonotonic,
+      leaveMonotonic,
+      reenterMonotonic,
+      settled,
+      enterOps,
+      leaveOps,
+      reenterOps: reenterOps.length > 6 ? [reenterOps[0], reenterOps[1], "...", reenterOps.at(-1)] : reenterOps,
+    };
   });
 
   await page.locator('button[aria-label="完成"]').first().click();
-  await page.waitForTimeout(220);
+  await page.locator('[data-edit-badge="remove"]').first().waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   const unmounted = (await page.locator('[data-edit-badge="remove"]').count()) === 0;
 
   const ok =
-    Boolean(midEnter && afterInterrupt && midReenter) &&
-    midEnter.anim === "none" &&
-    midEnter.opacity > 0.05 &&
-    midEnter.opacity < 0.95 &&
-    afterInterrupt.sameNode &&
-    afterInterrupt.anim === "none" &&
-    afterInterrupt.leaving &&
-    afterInterrupt.opacity > 0.02 &&
-    afterInterrupt.opacity < midEnter.opacity &&
-    midReenter.sameNode &&
-    !midReenter.leaving &&
-    midReenter.opacity > afterInterrupt.opacity &&
-    settled >= 0.99 &&
+    !probe.error &&
+    probe.allNoAnim &&
+    probe.allSameNode &&
+    probe.sawLeaving &&
+    probe.sawReentered &&
+    probe.enterMonotonic &&
+    probe.leaveMonotonic &&
+    probe.reenterMonotonic &&
+    probe.settled >= 0.99 &&
     unmounted;
   step(
     "首页编辑态角标走 transition 且中途打断不跳帧",
     ok,
-    JSON.stringify({ midEnter, afterInterrupt, midReenter, settled, unmounted }),
+    JSON.stringify({ ...probe, unmounted }),
   );
 }
 
@@ -120,6 +221,17 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
         return els.map((el) => `${el.tagName}:${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`);
       });
       step("主界面交互控件无原生 title 属性", nativeTitles.length === 0, nativeTitles.slice(0, 5).join(", "));
+
+      const viewAllBtn = await page.evaluate(() => {
+        const el = document.querySelector("[data-sessions-view-all]");
+        if (!el) return null;
+        return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+      });
+      step(
+        "侧栏项目区查看全部为纯图标按钮且具无障碍名",
+        Boolean(viewAllBtn) && viewAllBtn.text === "" && viewAllBtn.aria.length > 0,
+        JSON.stringify(viewAllBtn),
+      );
 
       const fileBtn = page.locator('[data-workbench-bar] button[aria-label="文件"]').first();
       const gitBtn = page.locator('[data-workbench-bar] button[aria-label="Git"]').first();
@@ -178,20 +290,31 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
     }
 
     const categories = [
-      ["通用", "settings-general"],
-      ["外观", "settings-look"],
-      ["环境", "settings-env"],
-      ["MCP", "settings-mcp"],
-      ["插件市场", "settings-market"],
+      ["通用", "settings-general", "[data-cache-clear-all]"],
+      ["外观", "settings-look", null],
+      ["环境", "settings-env", "[data-env-pick-all]"],
+      ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
+      ["插件市场", "settings-market", "[data-market-install]"],
     ];
     const overflowHits = [];
-    for (const [name, shotName] of categories) {
+    const iconOnlyFails = [];
+    for (const [name, shotName, iconOnlySel] of categories) {
       const btn = page.locator(`[role="dialog"] nav button[aria-label="${name}"]`).first();
       if ((await btn.count()) === 0) continue;
       await tap(btn);
       await settle();
       const ov = await readSettingsOverflow(page);
       if (ov.docOver > 0 || ov.bodyOver > 1) overflowHits.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
+      if (size.id === "wide" && iconOnlySel) {
+        const check = await page.evaluate((sel) => {
+          const el = document.querySelector(`[role="dialog"] ${sel}`);
+          if (!el) return null;
+          return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+        }, iconOnlySel);
+        if (!check || check.text !== "" || !check.aria) {
+          iconOnlyFails.push(`${name}:${JSON.stringify(check)}`);
+        }
+      }
       if (size.id === "wide") {
         await shot(shotName);
         if (name === "通用") {
@@ -202,6 +325,9 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
           await settle();
         }
       }
+    }
+    if (size.id === "wide") {
+      step("设置页收紧按钮（清理缓存/全选缺失/添加 MCP/安装插件）为纯图标且具无障碍名", iconOnlyFails.length === 0, iconOnlyFails.join("; ") || "全通过");
     }
     step("设置各分类不出横向滚动", overflowHits.length === 0, overflowHits.join("; ") || "0px");
 

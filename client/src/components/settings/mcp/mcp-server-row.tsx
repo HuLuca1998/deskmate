@@ -253,14 +253,14 @@ export function McpServerRow(props: McpServerRowProps) {
 
           {/* 连接目标 + 整体策略 + 重启 / 删除 */}
           <div className="flex flex-col">
-            <div className="flex flex-col gap-2.5 rounded-lg bg-card/85 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="flex flex-col gap-2.5 rounded-lg bg-card/70 px-3 py-2.5">
               {server.target ? (
                 <div className="flex flex-col gap-1">
                   <span className="text-caption font-medium text-muted-foreground">
                     {t(server.kind === "http" ? "mcp:server.targetUrl" : "mcp:server.targetCommand")}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                    <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 select-text">
                       {server.target}
                     </code>
                     <Tip label={copyLabel}>
@@ -395,12 +395,9 @@ export function McpServerRow(props: McpServerRowProps) {
           {/* 工具列表：超过 6 项独立限高滚动，超过 8 项自带迷你筛选框 */}
           <section className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-              <div className="flex items-center gap-2">
-                <h4 className="text-caption font-semibold tracking-wider text-muted-foreground">
-                  {t("mcp:tools.title")}
-                </h4>
-                <span className="font-mono text-2xs text-muted-foreground tabular-nums">{toolBadgeText}</span>
-              </div>
+              <h4 className="text-caption font-semibold tracking-wider text-muted-foreground">
+                {t("mcp:tools.title")}
+              </h4>
               {server.tools.length >= FILTER_TOOLS_THRESHOLD ? (
                 <div className="relative w-44">
                   <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />

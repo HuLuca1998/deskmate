@@ -45,6 +45,13 @@ test("内容边界与紧贴缩放：只包住实际组件，不为空行列留�
   // 内容左缘 104 映射后正好落在面板左边距 10，上缘 52 落在上边距 10
   assert.equal(tf.tx + b.left * tf.scale, 10);
   assert.equal(tf.ty + b.top * tf.scale, 10);
+
+  // 光学垂直居中（anchorY=0.45）在宽屏上略微上提，且不越过 margin 边界
+  const opt = fitViewTransform({ width: 1090, height: 756 }, b, { margin: 36, min: 0.2, max: 1.35, anchorY: 0.45 });
+  assert.equal(opt.scale, 1.35);
+  const topPx = opt.ty + b.top * opt.scale;
+  const bottomPx = 756 - (topPx + b.height * opt.scale);
+  assert.ok(topPx >= 36 && topPx < bottomPx, `预期上边距略小于下边距，top=${topPx}, bottom=${bottomPx}`);
 });
 
 test("动态铺满首页：按面板比例补满行数或列数，既保住已有组件又不留上下黑带", () => {
@@ -135,6 +142,7 @@ test("认不出的组件：位置留着画成淡格子；出界、和认得出�
     { key: "p3", widget: "lyrics.line", x: 20, y: 0, w: 4, h: 1 },
     { key: "p4", widget: "lyrics.line", x: 5, y: 0, w: 2, h: 1 },
     { key: "p5", widget: "lyrics.line", x: 4, y: 1, w: 2, h: 1 },
+    { key: "retired", widget: "system.wifi", x: 8, y: 0, w: 1, h: 1 },
   ];
   assert.deepEqual(
     placeMissing(raw, live, { cols: 21, rows: 13 }).map((i) => i.key),

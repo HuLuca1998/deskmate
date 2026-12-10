@@ -64,8 +64,8 @@ export interface MemoryFakes {
 const ISLAND_SETTINGS = {
   enabled: true,
   size: "m" as const,
-  cols: 8,
-  rows: 3,
+  cols: 6,
+  rows: 2,
   expanded: false,
   opacity: 1,
   background: "clear" as const,

@@ -254,6 +254,22 @@ export async function checkPushAndGrant({ chromium, startServer, size, out }) {
       `${grantTitleText} | ${gitWriteCapText}`,
     );
 
+    const grantBtns = await page.evaluate(() => {
+      const deny = document.querySelector("[data-workspace-grant-deny]");
+      const allow = document.querySelector("[data-workspace-grant-allow]");
+      return {
+        denyText: deny?.textContent?.trim() ?? null,
+        denyAria: deny?.getAttribute("aria-label") ?? "",
+        allowText: allow?.textContent?.trim() ?? null,
+        allowAria: allow?.getAttribute("aria-label") ?? "",
+      };
+    });
+    step(
+      "授权卡同意/拒绝为纯图标按钮且具无障碍名",
+      grantBtns.denyText === "" && grantBtns.allowText === "" && grantBtns.denyAria.length > 0 && grantBtns.allowAria.length > 0,
+      JSON.stringify(grantBtns),
+    );
+
     if (size.touch) {
       const grantTouch = await measureMinTouch(page, [
         "[data-workspace-grant-deny]",

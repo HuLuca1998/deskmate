@@ -30,7 +30,7 @@ export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope
     <div className="dm-wb-tab group/wb-tab flex h-full items-center gap-1.5 pr-1 pl-1.5 text-xs whitespace-nowrap">
       <GripVertical
         aria-hidden
-        className="dm-wb-grip size-3 shrink-0 text-muted-foreground opacity-30 transition-opacity duration-(--dur-1) group-hover/wb-tab:opacity-80"
+        className="dm-wb-grip size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-(--dur-1) group-hover/wb-tab:opacity-75"
       />
       <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden />
       <span className="max-w-36 truncate">{title}</span>
