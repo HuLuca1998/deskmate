@@ -11,7 +11,8 @@
 // 1.7.0（2026-12-08）：工作区只读——ctx.workspace、ctx.git、permissions.workspace、contributes.opens / launcher（adr-020 §4）
 // 1.8.0（2026-12-08）：「打开」中介——ctx.open、ctx.onOpen、opens[].menu、工具调用带来处 origin（adr-022）
 // 1.9.0（2026-12-09）：对话工作台的工具视图——contributes.views、opens[].view、ctx.view（adr-023）
-export const PLUGIN_API_VERSION = "1.9.0";
+// 1.10.0（2026-12-10）：git 只读补三样——log 能按分支看、commitFiles 列一次提交改的文件、diff 能看提交里的改动
+export const PLUGIN_API_VERSION = "1.10.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

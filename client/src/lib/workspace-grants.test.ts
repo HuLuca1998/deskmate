@@ -217,3 +217,18 @@ test("pickActiveRequest and stepRequestId keep selection stable and cycle across
   assert.equal(stepRequestId(pending, "r1", -1), "r3");
   assert.equal(stepRequestId([], "r1", 1), undefined);
 });
+
+test("Git 写（adr-025）：授权记录和待答卡都认得；只要了 Git 写的卡也是有效的卡", () => {
+  const grant = { plugin: "ws", source: "s", project: "p", files: true, git: true, at: 1 };
+  assert.equal(readWorkspaceGrant(grant)?.gitWrite, undefined);
+  assert.equal(readWorkspaceGrant({ ...grant, gitWrite: true })?.gitWrite, true);
+  assert.equal(readWorkspaceGrant({ ...grant, gitWrite: "yes" })?.gitWrite, undefined);
+  const card = { requestId: "r", plugin: "ws", project: { id: "p", name: "P", path: "/p" } };
+  assert.deepEqual(readGrantRequest({ ...card, caps: { files: false, git: false, gitWrite: true } })?.caps, {
+    files: false,
+    git: false,
+    gitWrite: true,
+  });
+  assert.equal(readGrantRequest({ ...card, caps: { files: false, git: false } }), undefined);
+  assert.equal(readGrantRequest({ ...card, caps: { files: false, git: false, gitWrite: false } }), undefined);
+});

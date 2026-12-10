@@ -57,7 +57,7 @@ export interface NowPlaying {
 /** 「打开」的目标（插件接口 1.8，adr-022）：路径一律是项目内的相对路径 */
 export type OpenTarget =
   | { kind: "file"; project: string; path: string; line?: number }
-  | { kind: "gitDiff"; project: string; path: string }
+  | { kind: "gitDiff"; project: string; path: string; commit?: string }
   | { kind: "commit"; project: string; oid: string }
   | { kind: "branch"; project: string; name: string };
 
@@ -108,7 +108,7 @@ export interface PluginContext {
       pet: boolean;
       systemMonitor: boolean;
       tools: boolean;
-      workspace: { files: boolean; git: boolean };
+      workspace: { files: boolean; git: boolean; gitWrite?: boolean };
     };
   };
   /** 页面可见性与尺寸；后台永远不可见。 */
@@ -389,11 +389,31 @@ export interface WorkspaceGitApi {
   repo(project: string): Promise<WorkspaceRepo>;
   /** 读取目录内工作区状态。 */
   status(project: string): Promise<WorkspaceStatus>;
-  /** 分页读取提交历史。 */
+  /** 分页读取提交历史；ref 给分支名或提交号就看它的（插件接口 1.10），不给是当前分支。 */
   log(
     project: string,
-    opts?: { limit?: number; skip?: number },
+    opts?: { limit?: number; skip?: number; ref?: string },
   ): Promise<WorkspaceCommit[]>;
+  /**
+   * 一次提交的详情（插件接口 1.10）：说明全文（body，不含第一行；超过 64 KiB 截断，truncated 为真）、
+   * 它在哪些分支里（最多 50 个，总数看 branchesTotal）。
+   */
+  commit(
+    project: string,
+    opts: { commit: string },
+  ): Promise<
+    WorkspaceCommit & {
+      body: string;
+      truncated: boolean;
+      branches: string[];
+      branchesTotal: number;
+    }
+  >;
+  /** 某次提交改了哪些文件、各增删多少行（插件接口 1.10）；commit 是 7 到 40 位的提交号。 */
+  commitFiles(
+    project: string,
+    opts: { commit: string },
+  ): Promise<WorkspaceNumstat[]>;
   /** 读取本地和远程分支。 */
   refs(project: string): Promise<WorkspaceRef[]>;
   /** 读取工作树列表。 */
@@ -405,11 +425,33 @@ export interface WorkspaceGitApi {
     project: string,
     opts?: { staged?: boolean },
   ): Promise<WorkspaceNumstat[]>;
-  /** 读取一个项目相对路径的补丁。 */
+  /**
+   * 更新一个本地分支（插件接口 1.10，要清单声明 gitWrite）：取远端的新提交，本地只做快进。
+   * diverged 是两边都有新提交，没动；checkedOutElsewhere 是别的工作树签出着它，没动。
+   */
+  update(
+    project: string,
+    opts: { branch: string },
+  ): Promise<
+    | { status: "updated"; from: string; to: string }
+    | { status: "upToDate" | "diverged" | "noUpstream" | "checkedOutElsewhere" }
+  >;
+  /**
+   * 请宿主打开这个分支的推送确认框（插件接口 1.10，要清单声明 gitWrite）。推不推、强不强推是主人在框里点的；
+   * 主人答了才回。stale 是确认之后本地分支又动了；rejected 是远端不收。
+   */
+  push(
+    project: string,
+    opts: { branch: string },
+  ): Promise<
+    | { status: "pushed" | "forced" | "cancelled" | "stale" | "upToDate" }
+    | { status: "rejected"; detail: string }
+  >;
+  /** 读取一个项目相对路径的补丁；给了 commit 就是那次提交里这个文件的改动（插件接口 1.10）。 */
   diff(
     project: string,
     path: string,
-    opts?: { staged?: boolean },
+    opts?: { staged?: boolean; commit?: string },
   ): Promise<{ patch: string; truncated: boolean }>;
 }
 /** SDK 内部的宿主回复信封。 */

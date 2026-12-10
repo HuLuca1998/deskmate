@@ -15,6 +15,7 @@ import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast
 import { OpenTarget, Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
+import { WorkspacePushDialog } from "./components/workspace/workspace-push-dialog.tsx";
 import { useAction } from "./hooks/use-action.ts";
 import { useAppInfo } from "./hooks/use-app-info.ts";
 import { useEditing } from "./hooks/use-editing.ts";
@@ -25,7 +26,7 @@ import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
-import { isDesktop, useCompact } from "./lib/platform.ts";
+import { inClient, isDesktop, useCompact } from "./lib/platform.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
@@ -120,6 +121,26 @@ export function App({ initial, savedDock }: AppProps) {
 
   // ⌘W 关到只剩最后一个面板：收回灵动岛（product.md 第 59 条）
   const hideClient = useAction(closeClient);
+  const handleClosePanel = useCallback(() => {
+    if (settingsTab !== undefined) {
+      setSettingsTab(undefined);
+      return;
+    }
+    if (!controls.current?.closeActive() && isDesktop) void hideClient.run();
+  }, [hideClient, settingsTab]);
+
+  // Electron 里 ⌘W 由应用菜单发 ui.closePanel；浏览器 / 客户端壳预览里直接监听 ⌘W（若浏览器未拦截）
+  useEffect(() => {
+    if (inClient) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.code !== "KeyW" && event.key.toLowerCase() !== "w") return;
+      event.preventDefault();
+      handleClosePanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleClosePanel]);
   // 「环境」里装、更新的开始和结果弹提示
   useEnvNotices();
   // 推送：设置、更新的变化写进缓存；叫界面做事的（应用菜单里的「设置…」、命令行、自查）在这里接
@@ -163,13 +184,7 @@ export function App({ initial, savedDock }: AppProps) {
         }
       });
     },
-    closePanel: () => {
-      if (settingsTab !== undefined) {
-        setSettingsTab(undefined);
-        return;
-      }
-      if (!controls.current?.closeActive() && isDesktop) void hideClient.run();
-    },
+    closePanel: handleClosePanel,
   });
 
   const shell: ShellContext = {
@@ -213,6 +228,7 @@ export function App({ initial, savedDock }: AppProps) {
         </OpenTarget.Provider>
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <WorkspaceGrantDialog />
+        <WorkspacePushDialog />
         {settingsLoaded ? (
           <Suspense fallback={null}>
             <SettingsHost

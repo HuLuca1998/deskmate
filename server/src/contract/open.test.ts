@@ -178,3 +178,18 @@ test("挑处理者：按声明的种类和扩展名，菜单页用声明的、�
     undefined,
   );
 });
+
+test("看改动的目标可以带提交号：只收十六进制，别的写法整条不收", () => {
+  const base = { kind: "gitDiff", project: "p", path: "a.ts" };
+  assert.deepEqual(readOpenTarget(base), base);
+  assert.deepEqual(readOpenTarget({ ...base, commit: "abc1234" }), {
+    ...base,
+    commit: "abc1234",
+  });
+  for (const commit of ["HEAD", "main", "--all", "abc", "ABC1234", 7])
+    assert.equal(
+      readOpenTarget({ ...base, commit }),
+      undefined,
+      String(commit),
+    );
+});

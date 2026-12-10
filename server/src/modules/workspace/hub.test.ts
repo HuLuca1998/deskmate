@@ -5,10 +5,12 @@ import { setTimeout as pause } from "node:timers/promises";
 import { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
+import { GitWriter } from "../../workspace/git-write.ts";
 import { fixture } from "../../workspace/test-fixture.ts";
 import type { Notice, WatchHandle } from "../../workspace/watch.ts";
 import { WorkspaceGrants } from "./grants.ts";
 import { WorkspaceHub } from "./hub.ts";
+import { PushRequests } from "./pushes.ts";
 import { GrantRequests } from "./requests.ts";
 import { WorkspaceService } from "./service.ts";
 
@@ -46,6 +48,8 @@ test("监听零订阅零 git、并发共享、最后退订关闭流、撤销只�
     hub,
     git: reader,
     projects: { get: project, list: () => [project("p")] },
+    writer: new GitWriter({}),
+    pushes: new PushRequests(events),
   });
   t.after(() => service.dispose());
   const opened = async (count: number) => {

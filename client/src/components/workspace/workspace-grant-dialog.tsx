@@ -9,31 +9,38 @@ import {
   Globe,
   LoaderCircle,
   TriangleAlert,
+  Upload,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { usePlugins } from "../../hooks/use-plugins.ts";
 import { useWorkspaceGrants } from "../../hooks/use-workspace-grants.ts";
+import { useWorkspacePushes } from "../../hooks/use-workspace-pushes.ts";
 import { i18n } from "../../i18n/index.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { useCompact } from "../../lib/platform.ts";
 import { pickActiveRequest, stepRequestId } from "../../lib/workspace-grants.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 
 /**
- * 宿主工作区授权卡（product.md 第 96 条、docs/adr-020-工作区与工作台.md §3）：
+ * 宿主工作区授权卡（product.md 第 96 条、adr-020 §3、adr-025 §2）：
  * - 收到 workspace.grantRequested 或启动/重连后 listGrants().pending 非空时弹出；
- * - 多张卡同时在等时按到达顺序单张聚焦展示，顶部提供队列计数与前后切换，底部有叠卡层次；
- * - 必须如实写出「能读到 .env、密钥文件并可发到已声明地址」，同时列出插件声明的地址表；
+ * - 若当前已有推送确认框在展示，先让位给推送确认框，避免双弹框叠在一起抢焦点，推完或取消后立即露出；
+ * - 支持读文件、读 Git 与 Git 写三种能力，如实写出对应后果（读文件可碰 .env/密钥、Git 写可更新分支并发起推送）；
  * - 同意用强调色实心图标按钮，拒绝用次要图标按钮（硬规矩 7、06-ui §5）。
  */
 export function WorkspaceGrantDialog() {
   const { t } = useT();
+  const compact = useCompact();
   const { pending, answer } = useWorkspaceGrants();
+  const { pending: pushPending } = useWorkspacePushes();
   const { plugins } = usePlugins();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [deciding, setDeciding] = useState<"allow" | "deny" | undefined>(undefined);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const active = pickActiveRequest(pending, selectedId);
   const request = active?.request;
@@ -50,15 +57,32 @@ export function WorkspaceGrantDialog() {
     }
   }, [request, selectedId]);
 
-  if (!active || !request) return null;
+  // 推送确认框打开时不叠第二层弹框，等推送确认框关掉后自动出现
+  if (!active || !request || pushPending.length > 0) return null;
 
   const pluginInfo = plugins.find((p) => p.manifest.id === request.plugin);
   const nameKey = pluginTextKey.name(request.plugin);
   const pluginName = i18n.exists(nameKey) ? t(nameKey) : (pluginInfo?.manifest.name ?? request.plugin);
   const declaredHosts = pluginInfo?.manifest.permissions.hosts ?? [];
   const total = pending.length;
-  const allowLabel = t("plugins:workspace.grant.allow", { plugin: pluginName, project: request.project.name });
-  const denyLabel = t("plugins:workspace.grant.deny", { plugin: pluginName, project: request.project.name });
+  const hasRead = request.caps.files || request.caps.git;
+  const hasGitWrite = request.caps.gitWrite === true;
+  const gitWriteOnly = hasGitWrite && !hasRead;
+
+  const titleText = gitWriteOnly
+    ? t("plugins:workspace.grant.titleGitWrite", { plugin: pluginName })
+    : t("plugins:workspace.grant.title", { plugin: pluginName });
+  const subtitleText = gitWriteOnly
+    ? t("plugins:workspace.grant.subtitleGitWrite")
+    : hasGitWrite
+      ? t("plugins:workspace.grant.subtitleMixed")
+      : t("plugins:workspace.grant.subtitle");
+  const allowLabel = gitWriteOnly
+    ? t("plugins:workspace.grant.allowGitWrite", { plugin: pluginName, project: request.project.name })
+    : t("plugins:workspace.grant.allow", { plugin: pluginName, project: request.project.name });
+  const denyLabel = gitWriteOnly
+    ? t("plugins:workspace.grant.denyGitWrite", { plugin: pluginName, project: request.project.name })
+    : t("plugins:workspace.grant.deny", { plugin: pluginName, project: request.project.name });
 
   const decide = async (allow: boolean) => {
     setDeciding(allow ? "allow" : "deny");
@@ -72,6 +96,8 @@ export function WorkspaceGrantDialog() {
   return (
     <Dialog open onOpenChange={() => undefined}>
       <DialogContent
+        ref={contentRef}
+        initialFocus={contentRef}
         showCloseButton={false}
         data-workspace-grant-dialog={request.requestId}
         className="w-[min(456px,calc(100%-32px))] max-w-none gap-0 overflow-visible bg-transparent p-0 shadow-none ring-0 sm:max-w-[456px]"
@@ -91,7 +117,7 @@ export function WorkspaceGrantDialog() {
             />
           ) : null}
 
-          <div className="relative flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-dialog ring-1 ring-border">
+          <div className="relative flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-dialog ring-1 ring-border-strong">
             <div className="flex items-center justify-between gap-2 bg-secondary/45 px-4 py-2.5 shadow-[inset_0_-1px_0_var(--border)]">
               <span className="flex items-center gap-2 text-caption font-semibold tracking-wide text-muted-foreground">
                 <i aria-hidden className="size-2 shrink-0 animate-breathe rounded-full bg-warn" />
@@ -102,7 +128,7 @@ export function WorkspaceGrantDialog() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="size-6"
+                    className={cn(compact ? "size-11" : "size-6")}
                     title={t("plugins:workspace.grant.prev")}
                     aria-label={t("plugins:workspace.grant.prev")}
                     disabled={answer.pending}
@@ -116,7 +142,7 @@ export function WorkspaceGrantDialog() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="size-6"
+                    className={cn(compact ? "size-11" : "size-6")}
                     title={t("plugins:workspace.grant.next")}
                     aria-label={t("plugins:workspace.grant.next")}
                     disabled={answer.pending}
@@ -133,21 +159,25 @@ export function WorkspaceGrantDialog() {
               className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3.5 p-5"
             >
               <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
-                  <FolderLock className="size-5" aria-hidden />
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-text ring-1 ring-primary-border">
+                  {gitWriteOnly ? (
+                    <Upload className="size-5" aria-hidden />
+                  ) : (
+                    <FolderLock className="size-5" aria-hidden />
+                  )}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <DialogTitle className="text-title leading-snug font-semibold text-foreground">
-                    {t("plugins:workspace.grant.title", { plugin: pluginName })}
+                    {titleText}
                   </DialogTitle>
                   <DialogDescription className="text-xs leading-snug text-muted-foreground">
-                    {t("plugins:workspace.grant.subtitle")}
+                    {subtitleText}
                   </DialogDescription>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5 rounded-lg bg-secondary/50 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
-                <Folder className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                <Folder className="mt-0.5 size-4 shrink-0 text-primary-text" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <b className="truncate text-body leading-snug font-semibold text-foreground">
                     {request.project.name}
@@ -158,38 +188,61 @@ export function WorkspaceGrantDialog() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3">
-                <span className="shrink-0 text-xs text-muted-foreground">{t("plugins:workspace.grant.capsLabel")}</span>
-                <div className="flex flex-wrap items-center justify-end gap-1.5">
-                  {request.caps.files ? (
-                    <span
-                      data-workspace-cap="files"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
-                    >
-                      <FileText className="size-3 text-primary" aria-hidden />
-                      {t("plugins:workspace.capFiles")}
-                    </span>
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-muted-foreground">{t("plugins:workspace.grant.capsLabel")}</span>
+                <div className="flex flex-col gap-1.5">
+                  {hasRead ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {request.caps.files ? (
+                        <span
+                          data-workspace-cap="files"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                        >
+                          <FileText className="size-3 text-primary-text" aria-hidden />
+                          {t("plugins:workspace.capFiles")}
+                        </span>
+                      ) : null}
+                      {request.caps.git ? (
+                        <span
+                          data-workspace-cap="git"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                        >
+                          <GitBranch className="size-3 text-primary-text" aria-hidden />
+                          {t("plugins:workspace.capGit")}
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
-                  {request.caps.git ? (
-                    <span
-                      data-workspace-cap="git"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-secondary/75 px-2.5 py-1 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                  {hasGitWrite ? (
+                    <div
+                      data-workspace-cap="gitWrite"
+                      className="flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
                     >
-                      <GitBranch className="size-3 text-primary" aria-hidden />
-                      {t("plugins:workspace.capGit")}
-                    </span>
+                      <Upload className="size-3.5 shrink-0 text-warn" aria-hidden />
+                      <span>{t("plugins:workspace.capGitWrite")}</span>
+                    </div>
                   ) : null}
                 </div>
               </div>
 
               <div
                 data-workspace-risk-note=""
-                className="flex flex-col gap-1.5 rounded-lg bg-warn/10 px-3 py-2.5 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_34%,transparent)]"
+                className="flex flex-col gap-1.5 rounded-lg bg-warn-soft px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--warn-border)]"
               >
-                <div className="flex items-start gap-2">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-                  <p className="m-0 text-xs leading-relaxed text-foreground">{t("plugins:workspace.riskNote")}</p>
-                </div>
+                {hasRead ? (
+                  <div className="flex items-start gap-2">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+                    <p className="m-0 text-xs leading-relaxed text-foreground">{t("plugins:workspace.riskNote")}</p>
+                  </div>
+                ) : null}
+                {hasGitWrite ? (
+                  <div data-workspace-git-write-note="" className="flex items-start gap-2">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+                    <p className="m-0 text-xs leading-relaxed text-foreground">
+                      {t("plugins:workspace.gitWriteRiskNote")}
+                    </p>
+                  </div>
+                ) : null}
                 <div className="flex items-start gap-1.5 pl-6 text-caption leading-snug text-muted-foreground">
                   <Globe className="mt-0.5 size-3 shrink-0 opacity-75" aria-hidden />
                   {declaredHosts.length > 0 ? (
@@ -212,6 +265,7 @@ export function WorkspaceGrantDialog() {
                   variant="secondary"
                   size="icon"
                   data-workspace-grant-deny=""
+                  className={cn(compact && "size-11")}
                   title={denyLabel}
                   aria-label={denyLabel}
                   disabled={answer.pending}
@@ -222,6 +276,7 @@ export function WorkspaceGrantDialog() {
                 <Button
                   size="icon"
                   data-workspace-grant-allow=""
+                  className={cn(compact && "size-11")}
                   title={allowLabel}
                   aria-label={allowLabel}
                   disabled={answer.pending}

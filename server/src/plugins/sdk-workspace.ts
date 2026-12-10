@@ -104,7 +104,7 @@ export function createWorkspace(
     },
   };
   const git = Object.fromEntries(
-    "repo status log refs worktrees stashes numstat diff"
+    "repo status log refs worktrees stashes numstat diff commit commitFiles"
       .split(" ")
       .map((method) => [
         method,
@@ -118,5 +118,8 @@ export function createWorkspace(
           ),
       ]),
   ) as unknown as SDK.PluginContext["git"];
+  // 写操作走 POST（adr-025 §5）
+  git.update = (project, opts) => call("git.update", { project, ...opts });
+  git.push = (project, opts) => call("git.push", { project, ...opts });
   return { workspace, git };
 }

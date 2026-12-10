@@ -11,6 +11,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkPushAndGrant } from "./web-check-push.mjs";
+import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -42,10 +44,11 @@ async function loadPlaywright() {
   return import(pathToFileURL(found).href);
 }
 
-/** 起一个无头服务，等它打出 READY <地址> */
-function startServer() {
+/** 起一个无头服务，等它打出 READY <地址>；可选追加环境变量（如 DESKMATE_SEED） */
+function startServer(extraEnv = {}) {
   const child = spawn(process.execPath, [path.join(root, "server/src/headless/index.ts")], {
     stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, ...extraEnv },
   });
   const url = new Promise((resolve, reject) => {
     let text = "";
@@ -444,6 +447,12 @@ if (hasFlag("themes")) {
     const result = await checkSize(chromium, size);
     for (const line of result.lines) console.log(line);
     failed += result.failed;
+    const seeded = await checkPushAndGrant({ chromium, startServer, size, out });
+    for (const line of seeded.lines) console.log(line);
+    failed += seeded.failed;
+    const tabs = await checkTabMenu({ chromium, startServer, size, out });
+    for (const line of tabs.lines) console.log(line);
+    failed += tabs.failed;
   }
   console.log(`截图在 ${out}`);
 }

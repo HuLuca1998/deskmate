@@ -6,7 +6,8 @@
 
 export type OpenTarget =
   | { kind: "file"; project: string; path: string; line?: number }
-  | { kind: "gitDiff"; project: string; path: string }
+  /** 一个文件的改动：工作区对 HEAD 的；带了 commit 就是那次提交里的（插件接口 1.10） */
+  | { kind: "gitDiff"; project: string; path: string; commit?: string }
   | { kind: "commit"; project: string; oid: string }
   | { kind: "branch"; project: string; name: string };
 
@@ -34,6 +35,8 @@ export interface OpenRequest {
 }
 
 const MAX_PATH = 4096;
+/** 提交号：7 到 40 位小写十六进制（和工作区的 git 接口同一个口径） */
+const COMMIT = /^[0-9a-f]{7,40}$/;
 const MAX_LINE = 10_000_000;
 
 function text(raw: unknown, max: number): string | undefined {
@@ -124,7 +127,11 @@ export function readOpenTarget(raw: unknown): OpenTarget | undefined {
     }
     case "gitDiff": {
       const path = typeof r.path === "string" ? projectPath(r.path) : undefined;
-      return path ? { kind: "gitDiff", project, path } : undefined;
+      if (!path) return undefined;
+      if (r.commit === undefined) return { kind: "gitDiff", project, path };
+      return typeof r.commit === "string" && COMMIT.test(r.commit)
+        ? { kind: "gitDiff", project, path, commit: r.commit }
+        : undefined;
     }
     case "commit":
       return typeof r.oid === "string" && /^[0-9a-f]{7,64}$/.test(r.oid)

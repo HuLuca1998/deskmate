@@ -84,6 +84,7 @@ deskmate-plugin-<id>/
   - `^1.7`：工作区只读——`permissions.workspace`（`files` / `git` 只认 `"read"`）、`ctx.workspace`（projects / request / list / stat / read / contentUrl / watch）、`ctx.git`（只读查询）、`contributes.opens` / `launcher`（先声明，宿主的「打开」中介后接）；读哪个项目要主人按项目点头（adr-020 §3、§4）
   - `^1.8`：「打开」中介——`ctx.open(target)` 请宿主把文件、改动、提交开到对话右边，`ctx.onOpen(fn)` 页面收目标（`source` 是 `user` / `agent` / `follow`），`contributes.opens[].menu` 指定由哪个菜单页处理，工具的 `run(args, call)` 拿得到 `call.origin`（哪个对话、哪个项目在调）（adr-022）；工作区的 git 路径一律相对项目根，`git.repo`、`git.worktrees` 不再带本机的绝对路径（adr-020 补记）
   - `^1.9`：会话插件——`contributes.views`（对话工作台里的工具视图，`dock` 是默认停靠边）、`opens[].view`、`ctx.view`（视图页面属于哪个对话、哪个项目）（adr-023）
+  - `^1.10`：Git 只读补三样——`ctx.git.log` 多一个 `ref`（看某个分支的历史）、`ctx.git.commitFiles(project, { commit })`（一次提交改了哪些文件、各增删多少行）、`ctx.git.commit(project, { commit })`（说明全文和包含它的分支）、`ctx.git.diff` 多一个 `commit`（提交里某个文件的改动）；提交号只收 7～40 位十六进制（adr-020 补记）。写操作第一批：清单 `permissions.workspace.gitWrite: true`（要同时有 `git: "read"`），`ctx.git.update(project, { branch })` 只做快进，`ctx.git.push(project, { branch })` 请宿主开推送确认框、主人点了才推，强推只能主人在框里选（adr-025）
 - **两种插件，严格二选一**（product.md 第 113 条）：声明了 `views` 的是**会话插件**，只在对话界面里用，不能再声明 `menu`、`widgets`、`desktop`、`launcher`，`opens` 每一项都要写 `view`；别的是 **app 插件**。设置字段、给 agent 的工具、MCP 两种都能有。一个会话插件可以给多个视图。
 - **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
 - **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。

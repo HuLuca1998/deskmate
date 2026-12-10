@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { EventHub } from "../../http/events-hub.ts";
-import type { Caps, WorkspaceGrants } from "./grants.ts";
+import { CAPS, type Caps, type WorkspaceGrants } from "./grants.ts";
 
 /** 客户端重连时重建授权卡所需的信息，不把安装来源交给插件决定。 */
 export interface GrantRequest {
@@ -44,7 +44,7 @@ export class GrantRequests {
   ): Promise<boolean> {
     const p = this.project(project);
     if (
-      (["files", "git"] as const).every(
+      CAPS.every(
         (cap) =>
           !caps[cap] || this.grants.allowed(plugin, source, project, cap),
       )

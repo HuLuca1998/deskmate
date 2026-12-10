@@ -92,7 +92,8 @@
     "git": {
       "notRepo": "这个项目不在 git 仓库里。",
       "failed": "git 出错了：{{detail}}",
-      "timeout": "git 太久没有回应。"
+      "timeout": "git 太久没有回应。",
+      "unsafeConfig": "这个仓库自己的配置里有「{{key}}」，更新或推送时它会执行程序或改掉远端地址，所以没有做。把它挪到你自己的全局配置里，或在终端里操作。"
     }
   },
   "update": {

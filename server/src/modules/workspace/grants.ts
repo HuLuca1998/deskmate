@@ -2,11 +2,13 @@ import { PLUGIN_ID } from "../../contract/plugins/manifest.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
 
-/** 授权能力分别记账，绑定插件的安装来源。 */
-export type Cap = "files" | "git";
+/** 授权能力分别记账，绑定插件的安装来源。gitWrite 是更新、推送这类写操作（adr-025 §2），单独问。 */
+export type Cap = "files" | "git" | "gitWrite";
+export const CAPS: readonly Cap[] = ["files", "git", "gitWrite"];
 export interface Caps {
   files: boolean;
   git: boolean;
+  gitWrite?: boolean;
 }
 export interface Grant extends Caps {
   plugin: string;
@@ -52,6 +54,7 @@ export class WorkspaceGrants {
           project: r.project,
           files: r.files,
           git: r.git,
+          ...(r.gitWrite === true ? { gitWrite: true } : {}),
           at: r.at,
         };
         const old = this.grants.find(
@@ -69,14 +72,27 @@ export class WorkspaceGrants {
         g.plugin === plugin &&
         g.source === source &&
         g.project === project &&
-        g[cap],
+        g[cap] === true,
     );
   }
+  /** 新给的并到已有的上面（同一个来源）：后来单独问「Git 写」时，先前给的读不会掉 */
   grant(plugin: string, source: string, project: string, caps: Caps): void {
+    const old = this.grants.find(
+      (g) =>
+        g.plugin === plugin && g.project === project && g.source === source,
+    );
     this.grants = this.grants.filter(
       (g) => g.plugin !== plugin || g.project !== project,
     );
-    this.grants.push({ plugin, source, project, ...caps, at: Date.now() });
+    this.grants.push({
+      plugin,
+      source,
+      project,
+      files: caps.files || old?.files === true,
+      git: caps.git || old?.git === true,
+      ...(caps.gitWrite || old?.gitWrite ? { gitWrite: true } : {}),
+      at: Date.now(),
+    });
     this.changed();
   }
   revoke(plugin: string, project?: string): void {

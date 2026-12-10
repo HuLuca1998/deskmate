@@ -111,8 +111,8 @@ export interface PluginPermissions {
   systemMonitor: boolean;
   /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
   tools: boolean;
-  /** 按项目另行授权的只读能力。 */
-  workspace?: { files?: "read"; git?: "read" };
+  /** 按项目另行授权的能力：读文件、读 Git；gitWrite 是更新、推送这类写操作（插件接口 1.10，adr-025） */
+  workspace?: { files?: "read"; git?: "read"; gitWrite?: true };
 }
 
 export interface PluginManifest {
@@ -333,7 +333,10 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
     (!workspace ||
       [workspace.files, workspace.git].some(
         (v) => v !== undefined && v !== "read",
-      ))
+      ) ||
+      (workspace.gitWrite !== undefined && workspace.gitWrite !== true) ||
+      // 没有读 Git 的不给写
+      (workspace.gitWrite === true && workspace.git !== "read"))
   )
     errors.push("permissions.workspace");
   return {
@@ -342,6 +345,7 @@ function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
           workspace: {
             ...(workspace.files === "read" ? { files: "read" as const } : {}),
             ...(workspace.git === "read" ? { git: "read" as const } : {}),
+            ...(workspace.gitWrite === true ? { gitWrite: true as const } : {}),
           },
         }
       : {}),

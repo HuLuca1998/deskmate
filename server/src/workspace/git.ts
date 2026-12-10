@@ -44,6 +44,26 @@ interface GitReaderOptions {
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
 }
+/** 提交号：7 到 40 位十六进制。别的写法（分支名、HEAD~1、带横杠的）一律不收，免得变成选项或别的引用 */
+const COMMIT = /^[0-9a-f]{7,40}$/;
+
+/** 「这个提交在哪些分支里」最多列多少个 */
+export const COMMIT_BRANCHES_MAX = 50;
+
+/** 看一次提交的改动的公共参数：不出提交说明，合并提交按第一个父提交比，不跑仓库配置里的外部程序 */
+function showCommit(commit: string): string[] {
+  if (!COMMIT.test(commit))
+    throw new ApiError(ERRORS.invalid, { field: "commit" });
+  return [
+    "show",
+    "--format=",
+    "--diff-merges=first-parent",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--relative",
+  ];
+}
+
 /** 只提供具体的只读操作，不向外部暴露任意 git 参数。 */
 export class GitReader {
   private options: GitReaderOptions;
@@ -292,23 +312,106 @@ export class GitReader {
       ).stdout,
     );
   }
-  /** 已删除文件也可查看补丁；路径只做字符串边界校验。 */
+  /**
+   * 一次提交的详情（插件接口 1.10）：说明全文，和它在哪些分支里（最多列 COMMIT_BRANCHES_MAX 个，另给总数）。
+   * 说明全文最多 64 KiB，超了截断。只给整仓库的项目。
+   */
+  async commit(r: RepoInfo, commit: string) {
+    if (r.subdir) throw new ApiError(ERRORS.gitNotRepo);
+    if (!COMMIT.test(commit))
+      throw new ApiError(ERRORS.invalid, { field: "commit" });
+    const shown = await runGit(
+      "query",
+      [
+        "show",
+        "-s",
+        "--format=%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x00%b",
+        "--end-of-options",
+        commit,
+      ],
+      { ...this.options, cwd: r.root, maxBytes: 64 * 1024 },
+    );
+    const [oid, parents, author, email, time, subject, ...body] = shown.stdout
+      .toString()
+      .split("\0");
+    if (!oid || !/^\d+$/.test(time ?? ""))
+      throw new ApiError(ERRORS.gitFailed, { detail: "unexpected output" });
+    const branches = (
+      await this.query(r, [
+        "branch",
+        "--all",
+        "--format=%(refname:short)",
+        "--contains",
+        oid,
+      ])
+    )
+      .toString()
+      .split("\n")
+      .filter((name) => name && !name.endsWith("/HEAD"));
+    return {
+      oid,
+      parents: (parents ?? "").split(" ").filter(Boolean),
+      author: author ?? "",
+      email: email ?? "",
+      time: Number(time),
+      subject: subject ?? "",
+      body: body.join("\0").trimEnd(),
+      truncated: shown.truncated,
+      branches: branches.slice(0, COMMIT_BRANCHES_MAX),
+      branchesTotal: branches.length,
+    };
+  }
+  /**
+   * 某次提交改了哪些文件、各增删多少行（插件接口 1.10）。合并提交按第一个父提交比，
+   * 第一个提交按「全是新增」算；和 log 一样只给整仓库的项目。
+   */
+  async commitFiles(
+    r: RepoInfo,
+    commit: string,
+  ): Promise<ReturnType<typeof parseNumstat>> {
+    if (r.subdir) throw new ApiError(ERRORS.gitNotRepo);
+    return parseNumstat(
+      (
+        await runGit(
+          "diff",
+          [
+            ...showCommit(commit),
+            "--numstat",
+            "-z",
+            "--end-of-options",
+            commit,
+          ],
+          { ...this.options, cwd: r.root, config: await this.filterConfig(r) },
+        )
+      ).stdout,
+    );
+  }
+  /**
+   * 一个文件的补丁：工作区或暂存区对 HEAD 的；给了 commit 就是那次提交里的（插件接口 1.10）。
+   * 已删除文件也可查看；路径只做字符串边界校验。
+   */
   async diff(
     r: RepoInfo,
     rel: string,
-    o?: { staged?: boolean; maxBytes?: number },
+    o?: { staged?: boolean; commit?: string; maxBytes?: number },
   ): Promise<{ patch: string; truncated: boolean }> {
     const normalized = relativePath(rel);
+    if (o?.commit !== undefined && r.subdir)
+      throw new ApiError(ERRORS.gitNotRepo);
     const result = await runGit(
       "diff",
       [
-        "diff",
-        "--no-ext-diff",
-        "--no-textconv",
-        // 补丁头里的路径也相对项目根，和 status、numstat 一个口径
-        "--relative",
-        "--ignore-submodules=dirty",
-        ...(o?.staged ? ["--cached"] : []),
+        ...(o?.commit === undefined
+          ? [
+              "diff",
+              "--no-ext-diff",
+              "--no-textconv",
+              // 补丁头里的路径也相对项目根，和 status、numstat 一个口径
+              "--relative",
+              "--ignore-submodules=dirty",
+              ...(o?.staged ? ["--cached"] : []),
+            ]
+          : [...showCommit(o.commit), "--end-of-options", o.commit]),
         "--",
         normalized,
       ],

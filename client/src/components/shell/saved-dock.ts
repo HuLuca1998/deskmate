@@ -8,6 +8,11 @@
 /** 已下线、不再作为 dockview 面板存在的内置面板 id */
 export const RETIRED_PANELS: ReadonlySet<string> = new Set(["mcp"]);
 
+/** 存盘版面里保存置顶页签的顶层字段名（不改动 dockview 自有结构，旧版读到会忽略） */
+export const SAVED_PINNED_TABS_KEY = "pinnedTabs";
+
+const MENU_PANEL_ID = "menu";
+
 type PlainObject = Record<string, unknown>;
 
 function isRecord(value: unknown): value is PlainObject {
@@ -179,6 +184,60 @@ export function pruneRetiredPanels(raw: unknown, retired: ReadonlySet<string> = 
   if (floating !== undefined) next.floatingGroups = floating;
   const popout = cleanFloatingList(raw.popoutGroups, retired, removedGroups, remainingGroups);
   if (popout !== undefined) next.popoutGroups = popout;
+  if (Array.isArray(raw[SAVED_PINNED_TABS_KEY])) {
+    const pinned = raw[SAVED_PINNED_TABS_KEY].filter((id): id is string => typeof id === "string" && !retired.has(id));
+    if (pinned.length > 0) next[SAVED_PINNED_TABS_KEY] = pinned;
+    else delete next[SAVED_PINNED_TABS_KEY];
+  }
 
   return next;
+}
+
+/**
+ * 从存下来的 dockview 版面里读取置顶页签（读回来当 unknown 逐项查，硬规矩 4）：
+ * - 必须是字符串数组，丢掉空串、非字符串、重复项、菜单面板和已下线面板；
+ * - 给了 allowedIds 时，只保留当前版面里真实存在的面板，防孤儿记录残留。
+ */
+export function readSavedPinnedTabs(raw: unknown, allowedIds?: ReadonlySet<string>): string[] {
+  if (!isRecord(raw)) return [];
+  const list = raw[SAVED_PINNED_TABS_KEY];
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of list) {
+    if (typeof item !== "string" || item.length === 0 || item.length > 200) continue;
+    if (item === MENU_PANEL_ID || RETIRED_PANELS.has(item)) continue;
+    if (allowedIds && !allowedIds.has(item)) continue;
+    if (seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * 把置顶页签附在 dockview.toJSON() 的结果上一起存盘：
+ * 只保留当前版面 panels 里真实存在且非菜单的面板；没有置顶项时不写该字段，保持存盘简洁。
+ */
+export function withSavedPinnedTabs(layout: PlainObject, pinned: ReadonlySet<string>): PlainObject {
+  const panels = isRecord(layout.panels) ? layout.panels : undefined;
+  const valid: string[] = [];
+  for (const id of pinned) {
+    if (id === MENU_PANEL_ID || RETIRED_PANELS.has(id)) continue;
+    if (panels && !(id in panels)) continue;
+    valid.push(id);
+  }
+  if (valid.length === 0) {
+    if (!(SAVED_PINNED_TABS_KEY in layout)) return layout;
+    const { [SAVED_PINNED_TABS_KEY]: _drop, ...rest } = layout;
+    return rest;
+  }
+  return { ...layout, [SAVED_PINNED_TABS_KEY]: valid };
+}
+
+/** 交给 dockview.fromJSON 之前剥掉自定义扩展字段，免得将来 dockview 严格校验顶层字段 */
+export function stripSavedDockExtras(layout: PlainObject): PlainObject {
+  if (!(SAVED_PINNED_TABS_KEY in layout)) return layout;
+  const { [SAVED_PINNED_TABS_KEY]: _drop, ...rest } = layout;
+  return rest;
 }

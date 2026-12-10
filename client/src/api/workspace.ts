@@ -1,4 +1,5 @@
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { type PushAction, type PushPreview, readPushPreviews } from "../../../server/src/contract/workspace-push.ts";
 import { request } from "../lib/http.ts";
 import { readWorkspaceGrantsSnapshot, type WorkspaceGrantsState } from "../lib/workspace-grants.ts";
 
@@ -22,4 +23,14 @@ export async function revokeGrant(plugin: string, project?: string): Promise<voi
   await request(ROUTES.workspaceRevokeGrant, {
     body: project === undefined ? { plugin } : { plugin, project },
   });
+}
+
+/** 还在等主人答复的推送确认框（adr-025 §5）：启动、重连后用来补出来。 */
+export async function listPushes(): Promise<PushPreview[]> {
+  return readPushPreviews(await request(ROUTES.workspaceListPushes));
+}
+
+/** 主人在推送确认框里点了：推送、强制推送或取消。 */
+export async function answerPush(requestId: string, action: PushAction): Promise<void> {
+  await request(ROUTES.workspaceAnswerPush, { body: { requestId, action } });
 }

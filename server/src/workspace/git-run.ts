@@ -34,9 +34,15 @@ export function gitEnv(
     GIT_OPTIONAL_LOCKS: "0",
   };
 }
-/** 无 shell、限时限量运行 git；diff 调用必须显式禁用外部程序。 */
+/** 联网的 git（更新、推送，adr-025）等得久一些 */
+const WRITE_TIMEOUT_MS = 120_000;
+
+/**
+ * 无 shell、限时限量运行 git；diff 调用必须显式禁用外部程序。
+ * write 是会改仓库或连远端的那几样（adr-025）：限时放长，并关掉 ext 传输（它等于执行命令）。
+ */
 export async function runGit(
-  kind: "query" | "diff",
+  kind: "query" | "diff" | "write",
   args: readonly string[],
   o: GitRunOptions,
 ): Promise<{ stdout: Buffer; truncated: boolean }> {
@@ -60,6 +66,7 @@ export async function runGit(
     "submodule.recurse=false",
     "-c",
     "log.showSignature=false",
+    ...(kind === "write" ? ["-c", "protocol.ext.allow=never"] : []),
   ];
   return new Promise((resolve, reject) => {
     const child = spawn(o.git ?? "git", [...prefix, ...args], {
@@ -85,10 +92,13 @@ export async function runGit(
       child.kill("SIGKILL");
       finish(o.signal?.reason);
     };
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      finish(new ApiError(ERRORS.gitTimeout));
-    }, o.timeoutMs ?? 10000);
+    const timer = setTimeout(
+      () => {
+        child.kill("SIGKILL");
+        finish(new ApiError(ERRORS.gitTimeout));
+      },
+      o.timeoutMs ?? (kind === "write" ? WRITE_TIMEOUT_MS : 10000),
+    );
     o.signal?.addEventListener("abort", abort, { once: true });
     if (o.signal?.aborted) abort();
     child.stdout.on("data", (chunk: Buffer) => {

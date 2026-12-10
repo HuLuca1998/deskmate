@@ -124,6 +124,8 @@ export async function handleWorkspaceApi(
     "workspace.stat",
     "workspace.watch",
     "workspace.unwatch",
+    "git.update",
+    "git.push",
   ].includes(action);
   if (req.method !== (post ? "POST" : "GET"))
     throw new ApiError(ERRORS.methodNotAllowed);
@@ -203,6 +205,35 @@ export async function handleWorkspaceApi(
   }
   if (!service.grants.allowed(id, source, project, cap))
     throw new ApiError(ERRORS.workspaceNotGranted, { project, cap });
+  if (action === "git.update" || action === "git.push") {
+    // 写操作（adr-025）：清单要声明 gitWrite；「Git 写」按项目另问一次，主人不给就不做
+    if (declared?.gitWrite !== true)
+      throw new ApiError(ERRORS.pluginPermission, { name: "workspace" });
+    const branch = text(r.branch, "branch");
+    const granted = await service.requests.request(id, source, project, {
+      files: false,
+      git: false,
+      gitWrite: true,
+    });
+    if (!granted)
+      throw new ApiError(ERRORS.workspaceNotGranted, {
+        project,
+        cap: "gitWrite",
+      });
+    const repo = await service.repo(project);
+    if (action === "git.update")
+      return reply(await service.writer.update(repo, branch));
+    // 推送：宿主出预览、画确认框，主人点了才照那份预览推；插件点名不了强推
+    const plan = await service.writer.pushPlan(repo, branch);
+    if (plan.aheadTotal === 0 && plan.behind === 0 && plan.remoteOid)
+      return reply({ status: "upToDate" });
+    const { id: pid, name } = service.project(project);
+    const answer = await service.pushes.ask(id, { id: pid, name }, plan);
+    if (answer.action === "cancel") return reply({ status: "cancelled" });
+    return reply(
+      await service.writer.push(repo, answer.plan, answer.action === "force"),
+    );
+  }
   if (action === "workspace.watch") {
     const resources = streamResources(id, r.stream);
     const key = `workspace:${project}`;
@@ -251,7 +282,13 @@ export async function handleWorkspaceApi(
             return git.log(repo, {
               limit: number(r.limit, "limit", 200),
               skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
+              // 看某个分支的历史（插件接口 1.10）；写法由 git.log 自己查
+              ...(r.ref === undefined ? {} : { ref: text(r.ref, "ref") }),
             });
+          case "git.commit":
+            return git.commit(repo, text(r.commit, "commit"));
+          case "git.commitFiles":
+            return git.commitFiles(repo, text(r.commit, "commit"));
           case "git.refs":
             return git.refs(repo);
           case "git.worktrees":
@@ -263,6 +300,9 @@ export async function handleWorkspaceApi(
           case "git.diff":
             return git.diff(repo, text(r.path, "path"), {
               staged: staged(r.staged),
+              ...(r.commit === undefined
+                ? {}
+                : { commit: text(r.commit, "commit") }),
             });
         }
         throw new ApiError(ERRORS.notFound);

@@ -1,133 +1,12 @@
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
 import { truncateSync } from "node:fs";
-import { type TestContext, test } from "node:test";
+import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { ApiError, ERRORS } from "../contract/api/errors.ts";
-import type { OpenRequest } from "../contract/open.ts";
-import { readManifest } from "../contract/plugins/manifest.ts";
-import { EventHub } from "../http/events-hub.ts";
-import type { PluginService } from "../modules/plugins/service.ts";
-import { PluginState } from "../modules/plugins/state.ts";
-import { WorkspaceGrants } from "../modules/workspace/grants.ts";
-import { WorkspaceHub } from "../modules/workspace/hub.ts";
-import { GrantRequests } from "../modules/workspace/requests.ts";
-import { WorkspaceService } from "../modules/workspace/service.ts";
-import { JsonFile } from "../store/json-file.ts";
+import { ERRORS } from "../contract/api/errors.ts";
 import { GitReader } from "../workspace/git.ts";
-import { fixture } from "../workspace/test-fixture.ts";
-import type { WatchHandle } from "../workspace/watch.ts";
-import { handlePluginApi, type PluginApiDeps } from "./plugin-api.ts";
 import { closePluginStreams, eventStream } from "./plugin-streams.ts";
 
-class Handle extends EventEmitter {
-  closed = false;
-  close() {
-    this.closed = true;
-  }
-}
-function setup(
-  t: TestContext,
-  permissions: { files?: "read"; git?: "read" } = {
-    files: "read",
-    git: "read",
-  },
-) {
-  const f = fixture(t);
-  f.init();
-  f.write("a.txt", "hello\n");
-  f.commit();
-  const events = new EventHub();
-  const state = new PluginState({}, events);
-  const grants = new WorkspaceGrants(new JsonFile(undefined, "g"), events);
-  const project = { id: "p", name: "Project", path: f.root, addedAt: 0 };
-  const projects = {
-    get(id: string) {
-      if (id !== "p") throw new ApiError(ERRORS.chatProjectNotFound, { id });
-      return project;
-    },
-    list: () => [project],
-  };
-  const requests = new GrantRequests(grants, events, projects.get);
-  const git = new GitReader({});
-  const handles: Handle[] = [];
-  const hub = new WorkspaceHub({
-    git,
-    root: () => f.root,
-    watch: () => {
-      const h = new Handle();
-      handles.push(h);
-      return h as WatchHandle;
-    },
-  });
-  const opened: OpenRequest[] = [];
-  const workspace = new WorkspaceService({
-    open: (request) => opened.push(request),
-    grants,
-    requests,
-    hub,
-    projects,
-    git,
-  });
-  const parsed = readManifest({
-    id: "sample",
-    name: "Sample",
-    description: "test",
-    version: "1.0.0",
-    engines: { deskmate: "^1.0" },
-    permissions: { workspace: permissions },
-  });
-  assert.ok(parsed.ok);
-  const manifest = parsed.manifest;
-  let source = "source-a";
-  const service = {
-    active: () => ({ manifest, dir: f.root, commit: "a".repeat(40) }),
-    sourceOf: () => source,
-  } as unknown as PluginService;
-  const deps: PluginApiDeps = { service, state, workspace };
-  t.after(() => {
-    closePluginStreams("sample");
-    workspace.dispose();
-    state.flush();
-  });
-  const call = (action: string, body?: unknown) =>
-    handlePluginApi(
-      new Request(
-        `deskmate-plugin://sample/__api/v1/${action}`,
-        body === undefined
-          ? {}
-          : {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(body),
-            },
-      ),
-      "sample",
-      deps,
-    );
-  const data = async (action: string, body?: unknown) =>
-    (await (await call(action, body)).json()) as {
-      code: number;
-      data: unknown;
-      params: unknown;
-    };
-  return {
-    ...f,
-    opened,
-    events,
-    grants,
-    requests,
-    workspace,
-    manifest,
-    deps,
-    handles,
-    call,
-    data,
-    setSource: (value: string) => {
-      source = value;
-    },
-  };
-}
+import { setup } from "./plugin-workspace-fixture.ts";
 
 test("工作区双重门禁：项目列表无路径、读文件必须授权、换来源失效、按清单请求能力", async (t) => {
   const s = setup(t);
@@ -264,6 +143,53 @@ test("真实仓库读接口、二进制无内容、流式内容与大小限制�
     subject: string;
   }[];
   assert.equal(log[0]?.subject, "initial");
+  // 插件接口 1.10：历史能点名看某个引用；一次提交改了哪些文件；提交里某个文件的改动
+  const oid = (log[0] as unknown as { oid: string }).oid;
+  const byRef = (await s.data(`git.log?project=p&limit=5&ref=${oid}`)).data as {
+    subject: string;
+  }[];
+  assert.deepEqual(
+    byRef.map((c) => c.subject),
+    ["initial"],
+  );
+  const files = (await s.data(`git.commitFiles?project=p&commit=${oid}`))
+    .data as { path: string; added: number | null }[];
+  assert.ok(files.some((f) => f.path === "a.txt" && (f.added ?? 0) > 0));
+  const inCommit = (await s.data(`git.diff?project=p&path=a.txt&commit=${oid}`))
+    .data as { patch: string };
+  assert.match(inCommit.patch, /^\+/m);
+  assert.doesNotMatch(inCommit.patch, /changed/);
+  const detail = (await s.data(`git.commit?project=p&commit=${oid}`)).data as {
+    oid: string;
+    subject: string;
+    body: string;
+    branches: string[];
+    branchesTotal: number;
+  };
+  assert.deepEqual(
+    [
+      detail.oid,
+      detail.subject,
+      detail.body,
+      detail.branches,
+      detail.branchesTotal,
+    ],
+    [oid, "initial", "", ["main"], 1],
+  );
+  assert.equal((await s.data("git.commit?project=p&commit=HEAD")).code, 40001);
+  // 提交号只收十六进制：分支名、HEAD、带横杠的都不收，变不成选项
+  for (const bad of ["HEAD", "main", "--output=x", "abc", "ABCDEF1"]) {
+    for (const action of [
+      `git.commitFiles?commit=${encodeURIComponent(bad)}`,
+      `git.diff?path=a.txt&commit=${encodeURIComponent(bad)}`,
+    ])
+      assert.equal((await s.data(`${action}&project=p`)).code, 40001, action);
+  }
+  assert.equal(
+    (await s.data("git.log?project=p&ref=--all")).code,
+    40001,
+    "ref 不能是选项",
+  );
   for (const action of [
     "workspace.list?limit=0",
     "workspace.read?maxBytes=no",
