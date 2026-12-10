@@ -29,7 +29,7 @@ export const agy: AgentAdapter = {
       p.output = keepTail(out, LIMITS.output);
     const exit = rawExitCode(raw);
     if (exit !== undefined) p.exit = exit;
-    // 我们网关的工具：agy 叫它 mcp_deskmate_<工具>；参数落在哪还没实测，只按名字配对（adr-027 §5）
+    // 我们网关的工具：agy 叫它 mcp_deskmate_<工具>；参数落在哪还没实测，只按名字配对（adr-028 §5）
     const name = gatewayName(raw);
     if (name) {
       p.kind = "mcp";

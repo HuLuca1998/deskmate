@@ -36,15 +36,15 @@ export interface ToolItem {
   diffs: ToolDiff[];
   start: number;
   end?: number;
-  /** agent 报的是 MCP 调用（adr-027 §6） */
+  /** agent 报的是 MCP 调用（adr-028 §6） */
   mcp?: { server: string; tool: string; args?: string };
   /** agent 报来的 MCP 结果 */
   result?: McpResult;
-  /** 网关记的同一次调用（adr-027 §5）：配上了才有；网关先到、agent 的卡没来时，这一条只有它 */
+  /** 网关记的同一次调用（adr-028 §5）：配上了才有；网关先到、agent 的卡没来时，这一条只有它 */
   call?: McpCall;
   /** 网关先开了这条，后来配上的 agent 那张卡的 id */
   alias?: string;
-  /** 回执被撤回 / 恢复过（adr-026 §9.4） */
+  /** 回执被撤回 / 恢复过（adr-027 §9.4） */
   receipt?: ReceiptState;
 }
 
@@ -367,7 +367,7 @@ export function foldChat(
           index.set(key, i);
           break;
         }
-        // 配不上：单独一条，插在这一轮的工具后面（adr-027 §5）
+        // 配不上：单独一条，插在这一轮的工具后面（adr-028 §5）
         const tool = applyCall(
           { ...newTool(`gw:${e.call.id}`, e.t), toolKind: "mcp" },
           e.call,

@@ -100,7 +100,7 @@ const kindOf = (v: unknown): ToolKind | undefined =>
   v === undefined ? undefined : (TOOL_KINDS.find((k) => k === v) ?? "other");
 
 /**
- * 认出 MCP 调用（adr-027 §6）：codex 把它报成 execute，`rawInput` 是 `{ server, tool, arguments }`，
+ * 认出 MCP 调用（adr-028 §6）：codex 把它报成 execute，`rawInput` 是 `{ server, tool, arguments }`，
  * `_meta.is_mcp_tool_call`，结果在 `rawOutput: { result, error }`。认出来种类改成 mcp，参数只留 arguments。
  * agy 的写法不一样，在它的适配文件里认。
  */

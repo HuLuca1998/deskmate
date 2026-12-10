@@ -4,7 +4,7 @@ import type { ChatEvent } from "./events.ts";
 import { type ChatItem, foldChat, type ToolItem } from "./fold.ts";
 import type { McpCall } from "./tool-views.ts";
 
-// 网关记的调用和 agent 报的卡片并成一张（adr-027 §5）
+// 网关记的调用和 agent 报的卡片并成一张（adr-028 §5）
 
 const start: ChatEvent[] = [
   { t: 0, type: "user", text: "记一下" },

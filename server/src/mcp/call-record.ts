@@ -8,7 +8,7 @@ import {
 import type { ToolResult } from "./downstream.ts";
 
 /**
- * 网关的一次调用记进对话（adr-027 §5）：开始记一条 running，结束同一个 id 再记一条。
+ * 网关的一次调用记进对话（adr-028 §5）：开始记一条 running，结束同一个 id 再记一条。
  * 插件交来的视图数据（view）在这里摘下来：记给界面，不交给 agent（agent 只看到正常的 content）。
  */
 

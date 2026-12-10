@@ -109,7 +109,7 @@ export class McpService {
    * 同样由对话那一层填；回 undefined 是这个挂载不属于哪个开着的对话，没处问。
    */
   askOwner: AskOwner | undefined;
-  /** 每次调用记进那个对话（adr-027 §5）：对话那一层填 */
+  /** 每次调用记进那个对话（adr-028 §5）：对话那一层填 */
   onCall: CallSink | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
@@ -424,7 +424,7 @@ export class McpService {
             `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
           ),
         };
-      // 下游服务不许带视图数据（adr-027 §7）
+      // 下游服务不许带视图数据（adr-028 §7）
       const { view: _view, ...r } = await conn.callTool(e.tool.name, args);
       return { result: capResult(r) };
     } catch (err) {

@@ -11,9 +11,9 @@ import {
 } from "./shape.ts";
 
 /**
- * 工具卡片点开后画成什么（docs/adr-027-工具卡片按种类显示.md §3）。纯数据，server 和界面共用：
+ * 工具卡片点开后画成什么（docs/adr-028-工具卡片按种类显示.md §3）。纯数据，server 和界面共用：
  * 插件交来的视图数据、MCP 结果都当 unknown 逐项查（硬规矩 4），推断规则也在这里，测试直接喂数。
- * 第一批只有 command、diff（agent 报的老样子）、receipt（改动回执，adr-026 §9.4）、json、markdown（兜底）。
+ * 第一批只有 command、diff（agent 报的老样子）、receipt（改动回执，adr-027 §9.4）、json、markdown（兜底）。
  */
 
 export const VIEW_LIMITS = {
@@ -176,7 +176,7 @@ function asJson(text: string): unknown {
   }
 }
 
-/** 从 MCP 结果的形状推断视图（adr-027 §4 第 2、3 步；第一批只分 json 和 markdown） */
+/** 从 MCP 结果的形状推断视图（adr-028 §4 第 2、3 步；第一批只分 json 和 markdown） */
 export function inferView(result: McpResult): ToolViewData {
   if (result.structured !== undefined)
     return { kind: "json", value: result.structured };
@@ -204,7 +204,7 @@ export interface ViewSource {
 export type ToolView = { kind: "command" } | { kind: "diff" } | ToolViewData;
 
 /**
- * 按可信程度依次找（adr-027 §4）：网关记的插件视图 → 网关记的结果推断 → agent 报的 MCP 结果推断 → agent 报的种类。
+ * 按可信程度依次找（adr-028 §4）：网关记的插件视图 → 网关记的结果推断 → agent 报的 MCP 结果推断 → agent 报的种类。
  * 都没有的 MCP 调用画成空的 json（界面显示「没有内容」），不再画成命令。
  */
 export function pickView(item: ViewSource): ToolView {
@@ -223,7 +223,7 @@ export const viewSummary = (v: ToolView): string | undefined =>
 
 export const MCP_CALL_STATES = ["running", "done", "failed", "denied"] as const;
 
-/** 网关记的一次调用（adr-027 §5）：开始一条、结束同一个 id 再一条，叠的时候并起来 */
+/** 网关记的一次调用（adr-028 §5）：开始一条、结束同一个 id 再一条，叠的时候并起来 */
 export const mcpCall = obj({
   id: str(120),
   /** 交给 agent 的那个带前缀的工具名 */
