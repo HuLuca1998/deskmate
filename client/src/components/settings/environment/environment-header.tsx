@@ -1,8 +1,8 @@
 import {
   ArrowUpCircle,
   Clock,
+  CopyCheck,
   Download,
-  ListChecks,
   LoaderCircle,
   RefreshCw,
   SquareTerminal,
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { envSummary, installRequests, selectableMissing, updates, updating } from "./env-view.ts";
 import { ConfirmJobsDialog, JobsPanel } from "./environment-jobs.tsx";
@@ -68,10 +69,8 @@ export function EnvironmentHeader() {
         <div className="flex items-center gap-3 px-4 py-3">
           <span
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-lg shadow-[inset_0_0_0_1px_var(--border)]",
-              shellOk
-                ? "bg-ok/12 text-ok shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ok)_24%,transparent)]"
-                : "bg-warn/14 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_28%,transparent)]",
+              "grid size-9 shrink-0 place-items-center rounded-lg",
+              shellOk ? "bg-ok/12 text-ok" : "bg-warn/14 text-warn",
             )}
           >
             {shellOk ? (
@@ -87,7 +86,7 @@ export function EnvironmentHeader() {
                 {t(shellOk ? "settings:env.shellOk" : "settings:env.shellFallback")}
               </b>
               {env?.shell.path ? (
-                <code className="rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                <code className="rounded-md bg-secondary/75 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 select-text">
                   {env.shell.path}
                 </code>
               ) : null}
@@ -106,57 +105,75 @@ export function EnvironmentHeader() {
 
           <div className="flex shrink-0 items-center gap-1.5">
             {missingIds.length > 1 ? (
-              <Button
-                size="icon-sm"
-                variant={allMissingPicked ? "secondary" : "ghost"}
-                title={pickAllLabel}
-                aria-label={pickAllLabel}
-                aria-pressed={allMissingPicked}
-                onClick={togglePickAll}
-              >
-                <ListChecks className={cn(allMissingPicked && "text-primary")} />
-              </Button>
+              <Tip label={pickAllLabel}>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  data-env-pick-all=""
+                  aria-label={pickAllLabel}
+                  aria-pressed={allMissingPicked}
+                  onClick={togglePickAll}
+                  className={cn(
+                    "dm-touch-target rounded-md",
+                    allMissingPicked
+                      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <CopyCheck />
+                </Button>
+              </Tip>
             ) : null}
             {installs.length > 0 ? (
-              <Button
-                size="sm"
-                title={installLabel}
-                aria-label={installLabel}
-                onClick={() => envStore.ask(installs)}
-                className="h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1 px-2"
-              >
-                <Download className="size-3.5" />
-                <span className="font-mono text-caption tabular-nums">{installs.length}</span>
-              </Button>
+              <Tip label={installLabel}>
+                <Button
+                  size="sm"
+                  data-env-install-picked=""
+                  aria-label={installLabel}
+                  onClick={() => envStore.ask(installs)}
+                  className="dm-touch-target h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1.5 rounded-md px-2.5"
+                >
+                  <Download className="size-3.5" />
+                  <span className="font-mono text-caption font-semibold tabular-nums">{installs.length}</span>
+                </Button>
+              </Tip>
             ) : null}
             {ups.length > 0 || updating(env) ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                title={updateAllLabel}
-                aria-label={updateAllLabel}
-                onClick={() => envStore.ask(ups)}
-                disabled={ups.length === 0}
-                className="h-7 gap-1 px-2 shadow-[inset_0_0_0_1px_var(--border)]"
-              >
-                {updating(env) ? (
-                  <LoaderCircle className="size-3.5 animate-spin text-primary" />
-                ) : (
-                  <ArrowUpCircle className="size-3.5 text-primary" />
-                )}
-                <span className="font-mono text-caption font-medium text-foreground tabular-nums">{ups.length}</span>
-              </Button>
+              <Tip label={updateAllLabel}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  data-env-update-all=""
+                  aria-label={updateAllLabel}
+                  aria-busy={updating(env) || undefined}
+                  onClick={() => envStore.ask(ups)}
+                  disabled={ups.length === 0}
+                  className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+                >
+                  {updating(env) ? (
+                    <LoaderCircle className="size-3.5 animate-spin text-primary" />
+                  ) : (
+                    <ArrowUpCircle className="size-3.5 text-primary" />
+                  )}
+                  <span className="font-mono text-caption font-semibold text-foreground tabular-nums">
+                    {ups.length}
+                  </span>
+                </Button>
+              </Tip>
             ) : null}
-            <Button
-              size="icon-sm"
-              variant="secondary"
-              title={refreshLabel}
-              aria-label={refreshLabel}
-              disabled={checking}
-              onClick={() => void check.run()}
-            >
-              <RefreshCw className={cn(checking && "animate-spin")} />
-            </Button>
+            <Tip label={refreshLabel}>
+              <Button
+                size="icon-sm"
+                variant="secondary"
+                aria-label={refreshLabel}
+                aria-busy={checking || undefined}
+                disabled={checking}
+                onClick={() => void check.run()}
+                className="dm-touch-target rounded-md"
+              >
+                <RefreshCw className={cn(checking && "animate-spin")} />
+              </Button>
+            </Tip>
           </div>
         </div>
 
@@ -196,16 +213,17 @@ export function EnvironmentHeader() {
                 <span className="font-medium tabular-nums">
                   {t("settings:env.summarySelected", { count: installs.length })}
                 </span>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  title={clearLabel}
-                  aria-label={clearLabel}
-                  onClick={() => envStore.clear()}
-                  className="size-5 text-muted-foreground hover:text-foreground"
-                >
-                  <X />
-                </Button>
+                <Tip label={clearLabel}>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={clearLabel}
+                    onClick={() => envStore.clear()}
+                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                  >
+                    <X />
+                  </Button>
+                </Tip>
               </span>
             ) : null}
           </div>

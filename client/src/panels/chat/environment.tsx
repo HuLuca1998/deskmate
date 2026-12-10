@@ -2,6 +2,7 @@ import { FolderOpen, LoaderCircle } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
@@ -28,7 +29,9 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
       inert={!open}
       className={cn(
         "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover p-3 text-xs text-popover-foreground shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-        open ? "opacity-100" : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0",
+        open
+          ? "opacity-100"
+          : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0 motion-reduce:translate-y-0 motion-reduce:scale-100",
       )}
     >
       {!env ? (
@@ -36,20 +39,22 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
           <LoaderCircle className="size-4 animate-spin" aria-label={t("chat:env.loading")} />
         </div>
       ) : (
-        <dl className="m-0 grid max-h-[min(70vh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto">
+        <dl className="m-0 grid max-h-[min(70dvh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto overscroll-contain">
           {row(t("chat:env.host"), env.host)}
           {row(
             t("chat:env.project"),
             isDesktop ? (
-              <button
-                type="button"
-                title={t("chat:env.reveal")}
-                onClick={onReveal}
-                className="dm-press flex max-w-full items-center gap-1 rounded text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="truncate">{env.project.name}</span>
-                <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
-              </button>
+              <Tip label={t("chat:env.reveal")}>
+                <button
+                  type="button"
+                  aria-label={t("chat:env.reveal")}
+                  onClick={onReveal}
+                  className="dm-press dm-touch-target flex max-w-full items-center gap-1 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="truncate">{env.project.name}</span>
+                  <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
+                </button>
+              </Tip>
             ) : (
               <span className="truncate">{env.project.name}</span>
             ),

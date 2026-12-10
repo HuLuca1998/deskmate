@@ -96,7 +96,7 @@ export async function runEditCheck(
   await wait(900);
   await shot("edit-home");
 
-  // 组件库窗口：进编辑时开了；存一张，再真点一下「电池 2×1」，首页应当多一个
+  // 组件库窗口：进编辑时开了；存一张，再真点一下「时钟」，首页应当多一个
   const { BrowserWindow: BW } = await import("electron");
   const lib = BW.getAllWindows().find((w) =>
     w.webContents.getURL().includes("view=library"),
@@ -110,10 +110,7 @@ export async function runEditCheck(
     await wait(600);
     const image = await lib.webContents.capturePage();
     fs.writeFileSync(path.join(dir, "library.png"), image.toPNG());
-    const card = await center(
-      lib,
-      '[data-widget="system.battery"][data-size="2x1"]',
-    );
+    const card = await center(lib, '[data-widget="demo.clock"]');
     const before = services.placements.get("home")?.length ?? 0;
     if (card) {
       lib.webContents.sendInputEvent({
@@ -134,29 +131,29 @@ export async function runEditCheck(
     await wait(700);
     const added = services.placements
       .get("home")
-      ?.find((i) => i.key === "battery-1");
+      ?.find((i) => i.key === "clock-1");
     console.log(
-      `EDIT library click: home items ${before} -> ${services.placements.get("home")?.length}, battery-1 at ${added ? `${added.x},${added.y}` : "missing"}`,
+      `EDIT library click: home items ${before} -> ${services.placements.get("home")?.length}, clock-1 at ${added ? `${added.x},${added.y}` : "missing"}`,
     );
     await shot("edit-library-added");
   }
 
-  const wifi = await center(win, '[data-key="wifi"]');
-  const target = await cellCenter(win, 18, 6);
-  if (wifi) await drag(win, wifi, target, () => shot("edit-dragging"));
+  const clock = await center(win, '[data-key="clock"]');
+  const target = await cellCenter(win, 14, 6);
+  if (clock) await drag(win, clock, target, () => shot("edit-dragging"));
   console.log(
-    `EDIT drop on empty cell: wifi at ${where(services.placements.get("home"), "wifi")} (expect 18,6)`,
+    `EDIT drop on empty cell: clock at ${where(services.placements.get("home"), "clock")} (expect 14,6)`,
   );
 
-  const wifi2 = await center(win, '[data-key="wifi"]');
+  const clock2 = await center(win, '[data-key="clock"]');
   const media = await center(win, '[data-key="media"]');
-  const before = where(services.placements.get("home"), "wifi");
-  if (wifi2 && media) await drag(win, wifi2, media);
+  const before = where(services.placements.get("home"), "clock");
+  if (clock2 && media) await drag(win, clock2, media);
   console.log(
-    `EDIT drop on occupied cell: wifi at ${where(services.placements.get("home"), "wifi")} (expect still ${before})`,
+    `EDIT drop on occupied cell: clock at ${where(services.placements.get("home"), "clock")} (expect still ${before})`,
   );
 
-  const minus = await center(win, '[data-key="focus"] > button');
+  const minus = await center(win, '[data-key="clock-1"] > button');
   if (minus) {
     win.webContents.sendInputEvent({
       type: "mouseDown",
@@ -175,7 +172,7 @@ export async function runEditCheck(
   }
   await wait(600);
   console.log(
-    `EDIT minus clicked: focus ${where(services.placements.get("home"), "focus")} (expect gone)`,
+    `EDIT minus clicked: clock-1 ${where(services.placements.get("home"), "clock-1")} (expect gone)`,
   );
   await shot("edit-after");
   services.ui.setEditing(false);

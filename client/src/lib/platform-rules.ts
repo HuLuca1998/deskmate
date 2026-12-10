@@ -45,3 +45,29 @@ export function topbarFixedEnd(shell: Shell): number {
 export function hasDesktopFeatures(shell: Shell): boolean {
   return shell === "desktop";
 }
+
+/** 视口缩减超过该像素视为移动端软键盘弹起，而非地址栏显隐 */
+export const KEYBOARD_THRESHOLD = 80;
+
+export interface VisualViewportLayout {
+  height: number;
+  offsetTop: number;
+}
+
+/**
+ * 计算移动端软键盘弹起时的可视视口布局：
+ * - 键盘弹起（innerHeight - viewportHeight > 80）时返回锁定高度与纵向偏移，防止输入框被键盘盖住或随布局滚动跳动；
+ * - 未弹起或数据异常时返回 undefined，交由 CSS 100dvh 自然跟随地址栏。
+ */
+export function visualViewportLayout(
+  innerHeight: number,
+  viewportHeight: number,
+  offsetTop: number,
+): VisualViewportLayout | undefined {
+  if (!Number.isFinite(innerHeight) || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return undefined;
+  if (innerHeight - viewportHeight <= KEYBOARD_THRESHOLD) return undefined;
+  return {
+    height: Math.round(viewportHeight),
+    offsetTop: Number.isFinite(offsetTop) && offsetTop > 0 ? Math.round(offsetTop) : 0,
+  };
+}

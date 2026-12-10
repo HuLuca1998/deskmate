@@ -7,6 +7,7 @@ import type { ConfigOption } from "../../../../../server/src/contract/chat/views
 import { useT } from "../../../i18n/use-t.ts";
 import type { ConfigWords } from "../../../panels/chat/chat-panels.ts";
 import { Collapse } from "../../collapse.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { defaultModelsExpanded, filterModelChoices, modelEffortSummary } from "./agent-view.ts";
 
 /**
@@ -82,15 +83,16 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                   className={cn("h-7 pl-8 text-xs select-text md:text-xs", query && "pr-7")}
                 />
                 {query ? (
-                  <button
-                    type="button"
-                    title={t("settings:agent.models.clearSearch")}
-                    aria-label={t("settings:agent.models.clearSearch")}
-                    onClick={() => setQuery("")}
-                    className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="size-3" />
-                  </button>
+                  <Tip label={t("settings:agent.models.clearSearch")}>
+                    <button
+                      type="button"
+                      aria-label={t("settings:agent.models.clearSearch")}
+                      onClick={() => setQuery("")}
+                      className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </Tip>
                 ) : null}
               </div>
               {query.trim() ? (
@@ -135,12 +137,11 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                         ) : null}
                       </div>
                       {choice.description ? (
-                        <small
-                          title={choice.description}
-                          className="line-clamp-2 text-caption leading-snug text-muted-foreground"
-                        >
-                          {choice.description}
-                        </small>
+                        <Tip label={choice.description}>
+                          <small className="line-clamp-2 text-caption leading-snug text-muted-foreground">
+                            {choice.description}
+                          </small>
+                        </Tip>
                       ) : null}
                     </div>
 

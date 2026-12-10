@@ -8,6 +8,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
+import { Tip } from "../tooltip.tsx";
 import {
   resolveSection,
   type SettingItem,
@@ -86,14 +87,12 @@ export function SettingsDialog(props: DialogProps) {
     props.onTab(id);
     const body = bodyRef.current;
     if (!body) return;
-    // 换了一页：回到顶上，内容淡入（只动透明度）
+    // 换了一页：回到顶上，内容淡入（只动透明度；减少动态效果时仍保留缩短后的淡入，08-motion §6）
     body.scrollTop = 0;
-    if (!reducedMotion()) {
-      body.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: DUR[2],
-        easing: EASE.outSoft,
-      });
-    }
+    body.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: reducedMotion() ? DUR[1] : DUR[2],
+      easing: EASE.outSoft,
+    });
   };
 
   const fullEnv: SettingsEnv = { ...env, openTab: pickTab };
@@ -107,7 +106,7 @@ export function SettingsDialog(props: DialogProps) {
         className={cn(
           "flex max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none",
           compact
-            ? "h-full w-full rounded-none pt-[var(--safe-top)] pb-[var(--safe-bottom)]"
+            ? "h-full w-full rounded-none pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]"
             : "h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))]",
         )}
         onKeyDownCapture={(event) => {
@@ -122,34 +121,38 @@ export function SettingsDialog(props: DialogProps) {
         <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border-strong)]">
           <div className="flex items-center gap-1">
             {compact && !mobileList ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t("shell:back")}
-                aria-label={t("shell:back")}
-                onClick={() => setMobileList(true)}
-                className="-ml-2 size-11"
-              >
-                <ChevronLeft className="size-5" />
-              </Button>
+              <Tip label={t("shell:back")} side="bottom">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("shell:back")}
+                  onClick={() => setMobileList(true)}
+                  className="-ml-2 size-11"
+                >
+                  <ChevronLeft className="size-5" />
+                </Button>
+              </Tip>
             ) : null}
-            <DialogTitle className="text-sm font-semibold">{t("settings:title")}</DialogTitle>
+            <DialogTitle className="truncate text-sm font-semibold">
+              {compact && !mobileList && current ? t(current.title) : t("settings:title")}
+            </DialogTitle>
           </div>
-          <Button
-            variant="ghost"
-            size={compact ? "icon" : "icon-sm"}
-            title={t("common:close")}
-            aria-label={t("common:close")}
-            onClick={props.onClose}
-            className={compact ? "size-11" : undefined}
-          >
-            <X />
-          </Button>
+          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
+            <Button
+              variant="ghost"
+              size={compact ? "icon" : "icon-sm"}
+              aria-label={t("common:close")}
+              onClick={props.onClose}
+              className={compact ? "size-11" : "dm-touch-target rounded-md"}
+            >
+              <X />
+            </Button>
+          </Tip>
         </header>
         <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
           <nav
             className={cn(
-              "flex flex-col gap-3 overflow-y-auto bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
+              "flex flex-col gap-3 overflow-y-auto overscroll-contain bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
               compact && !mobileList && "hidden",
             )}
           >
@@ -157,22 +160,25 @@ export function SettingsDialog(props: DialogProps) {
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 autoFocus
+                type="search"
+                enterKeyHint="search"
                 value={query}
                 placeholder={t("settings:search")}
                 aria-label={t("settings:search")}
-                className={cn("h-8 pl-8 select-text", query && "pr-7")}
+                className={cn(compact ? "h-10 pl-8 select-text" : "h-8 pl-8 select-text", query && "pr-7")}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
-                <button
-                  type="button"
-                  title={clearSearch}
-                  aria-label={clearSearch}
-                  onClick={() => setQuery("")}
-                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <Tip label={clearSearch}>
+                  <button
+                    type="button"
+                    aria-label={clearSearch}
+                    onClick={() => setQuery("")}
+                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </Tip>
               ) : null}
             </div>
             <div className="flex flex-col gap-0.5">
@@ -185,14 +191,18 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(s.id)}
+                      aria-label={t(s.title)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "dm-press flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        "dm-press flex items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
+                        compact ? "min-h-11" : "h-[34px]",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
                     >
-                      {s.icon}
+                      <span aria-hidden="true" className="contents">
+                        {s.icon}
+                      </span>
                       <span className="truncate">{t(s.title)}</span>
                       {s.badge}
                     </button>
@@ -205,13 +215,17 @@ export function SettingsDialog(props: DialogProps) {
                               key={child.id}
                               type="button"
                               onClick={() => pickTab(child.id)}
+                              aria-label={t(child.title)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "dm-press flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                "dm-press flex items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
+                                compact ? "min-h-11" : "h-[30px]",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
-                              {child.icon}
+                              <span aria-hidden="true" className="contents">
+                                {child.icon}
+                              </span>
                               <span className="truncate">{t(child.title)}</span>
                               {child.badge}
                             </button>
@@ -224,7 +238,14 @@ export function SettingsDialog(props: DialogProps) {
               })}
             </div>
           </nav>
-          <div ref={bodyRef} className={cn("overflow-y-auto px-6 pt-5 pb-7", compact && mobileList && "hidden")}>
+          <div
+            ref={bodyRef}
+            className={cn(
+              "overflow-y-auto overscroll-contain pt-5 pb-7",
+              compact ? "px-4" : "px-6",
+              compact && mobileList && "hidden",
+            )}
+          >
             {query ? (
               results.length > 0 ? (
                 results.map(({ section, parent: hitParent, items }) => (
@@ -252,28 +273,31 @@ export function SettingsDialog(props: DialogProps) {
               )
             ) : current ? (
               <>
-                <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
-                  {parent ? (
-                    <div className="mb-1.5 flex items-center gap-1 text-caption font-medium text-muted-foreground">
+                {compact && !mobileList ? (
+                  current.subtitle ? (
+                    <p className="mt-0 mb-3 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                  ) : null
+                ) : (
+                  <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
+                    {parent ? (
                       <button
                         type="button"
                         onClick={() => pickTab(parent.id)}
-                        className="dm-press rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="dm-press mb-1 inline-flex items-center gap-0.5 rounded text-caption font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {t(parent.title)}
+                        <ChevronLeft className="size-3 opacity-70" />
+                        <span>{t(parent.title)}</span>
                       </button>
-                      <ChevronRight className="size-3 opacity-60" />
-                      <span className="text-foreground/80">{t(current.title)}</span>
+                    ) : null}
+                    <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
+                      {current.icon}
+                      <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
                     </div>
-                  ) : null}
-                  <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
-                    {current.icon}
-                    <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
+                    {current.subtitle ? (
+                      <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                    ) : null}
                   </div>
-                  {current.subtitle ? (
-                    <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
-                  ) : null}
-                </div>
+                )}
                 <SectionItems items={current.items.filter(visible)} env={fullEnv} />
               </>
             ) : null}

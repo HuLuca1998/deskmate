@@ -7,6 +7,7 @@ import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf, updating } from "./env-view.ts";
 import { ToolDetailsDrawer } from "./environment-copies.tsx";
@@ -177,46 +178,48 @@ export function ToolCard({ id }: { id: ToolId }) {
               ) : null}
 
               {multi ? (
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  title={toggleLabel}
-                  aria-label={toggleLabel}
-                  onClick={() => setExpanded((v) => !v)}
-                  className={cn(
-                    "dm-press inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    expanded
-                      ? "bg-accent text-foreground"
-                      : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  {hasOtherUpdates ? <i aria-hidden className="size-1.5 rounded-full bg-primary" /> : null}
-                  <span className="tabular-nums">{t("settings:env.copiesCount", { count: tool.copies.length })}</span>
-                  <ChevronRight
-                    aria-hidden
+                <Tip label={toggleLabel}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={toggleLabel}
+                    onClick={() => setExpanded((v) => !v)}
                     className={cn(
-                      "size-3 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                      expanded && "rotate-90",
+                      "dm-press dm-touch-target inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      expanded
+                        ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+                        : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
                     )}
-                  />
-                </button>
+                  >
+                    {hasOtherUpdates ? <i aria-hidden className="size-1.5 rounded-full bg-primary" /> : null}
+                    <span className="tabular-nums">{t("settings:env.copiesCount", { count: tool.copies.length })}</span>
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-3 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                        expanded && "rotate-90",
+                      )}
+                    />
+                  </button>
+                </Tip>
               ) : (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  title={toggleLabel}
-                  aria-label={toggleLabel}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((v) => !v)}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronRight
-                    className={cn(
-                      "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                      expanded && "rotate-90",
-                    )}
-                  />
-                </Button>
+                <Tip label={toggleLabel}>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={toggleLabel}
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded((v) => !v)}
+                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                  >
+                    <ChevronRight
+                      className={cn(
+                        "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                        expanded && "rotate-90",
+                      )}
+                    />
+                  </Button>
+                </Tip>
               )}
             </>
           )}

@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import type { PushCommit } from "../../../../server/src/contract/workspace-push.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { extraPushCount, formatPushCount, formatRelativeCommitTime, shortCommitOid } from "../../lib/workspace-push.ts";
+import { Tip } from "../tooltip.tsx";
 
 interface PushCommitListProps {
   commits: readonly PushCommit[];
@@ -44,15 +45,12 @@ export function PushCommitList({ commits, total, nowSec, compact }: PushCommitLi
     >
       {!compact ? (
         <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-3.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-            <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span>{t("plugins:workspace.push.commitsTitle")}</span>
-          </span>
           <span
             data-push-commit-count={String(total)}
-            className="shrink-0 rounded-full bg-secondary px-2 py-0.5 font-mono text-caption text-muted-foreground tabular-nums"
+            className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground tabular-nums"
           >
-            {t("plugins:workspace.push.commitsCount", { count: totalLabel })}
+            <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span>{t("plugins:workspace.push.commitsCount", { count: totalLabel })}</span>
           </span>
         </div>
       ) : null}
@@ -75,16 +73,16 @@ export function PushCommitList({ commits, total, nowSec, compact }: PushCommitLi
                     compact ? "py-2.5" : "py-2",
                   )}
                 >
-                  <span className="truncate text-xs leading-snug font-medium text-foreground" title={commit.subject}>
-                    {commit.subject}
-                  </span>
+                  <Tip label={commit.subject}>
+                    <span className="truncate text-xs leading-snug font-medium text-foreground">{commit.subject}</span>
+                  </Tip>
                   <div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
-                    <code className="shrink-0 font-mono text-2xs text-primary-text tabular-nums" title={commit.oid}>
-                      {shortHash}
-                    </code>
-                    <span className="min-w-0 truncate" title={commit.author}>
-                      {commit.author}
-                    </span>
+                    <Tip label={commit.oid}>
+                      <code className="shrink-0 font-mono text-2xs text-primary-text tabular-nums">{shortHash}</code>
+                    </Tip>
+                    <Tip label={commit.author}>
+                      <span className="min-w-0 truncate">{commit.author}</span>
+                    </Tip>
                     <span className="ml-auto shrink-0 tabular-nums">{renderTime(commit.time)}</span>
                   </div>
                 </li>

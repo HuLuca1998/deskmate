@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import type { PermissionId } from "../../../../server/src/contract/permissions.ts";
 import { usePermissions } from "../../hooks/use-permissions.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import { PERMISSION_ICONS, PermissionState } from "./permission-meta.tsx";
 
 /** 允许了之后停多久再自己关：让主人看见那个勾 */
@@ -47,24 +48,28 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t("settings:permissions.dialog.later")}
-            aria-label={t("settings:permissions.dialog.later")}
-            onClick={onClose}
-          >
-            <X />
-          </Button>
-          <Button
-            size="icon"
-            disabled={granted || !id}
-            title={t("settings:permissions.grant")}
-            aria-label={t("settings:permissions.grant")}
-            onClick={() => id && request(id)}
-          >
-            <ShieldCheck />
-          </Button>
+          <Tip label={t("settings:permissions.dialog.later")}>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={t("settings:permissions.dialog.later")}
+              onClick={onClose}
+              className="dm-touch-target rounded-lg"
+            >
+              <X />
+            </Button>
+          </Tip>
+          <Tip label={t("settings:permissions.grant")}>
+            <Button
+              size="icon"
+              aria-label={t("settings:permissions.grant")}
+              disabled={granted || !id}
+              onClick={() => id && request(id)}
+              className="dm-touch-target rounded-lg"
+            >
+              <ShieldCheck />
+            </Button>
+          </Tip>
         </div>
       </DialogContent>
     </Dialog>

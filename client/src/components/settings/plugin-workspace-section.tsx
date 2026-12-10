@@ -8,6 +8,7 @@ import { useWorkspaceGrants } from "../../hooks/use-workspace-grants.ts";
 import { useT } from "../../i18n/use-t.ts";
 import type { WorkspaceGrant } from "../../lib/workspace-grants.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 
 /**
  * 单个插件设置子菜单里的「项目授权」卡片（product.md 第 96 条、adr-020 §3、adr-025 §2）：
@@ -59,18 +60,20 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
           </small>
         </div>
         {grants.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            data-workspace-revoke-all=""
-            className="text-muted-foreground hover:text-destructive"
-            title={revokeAllLabel}
-            aria-label={revokeAllLabel}
-            disabled={revoke.pending}
-            onClick={() => void revokeAll()}
-          >
-            {revokingKey === "*" ? <LoaderCircle className="animate-spin" /> : <ShieldOff />}
-          </Button>
+          <Tip label={revokeAllLabel}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              data-workspace-revoke-all=""
+              className="dm-touch-target rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              aria-label={revokeAllLabel}
+              aria-busy={revokingKey === "*" || undefined}
+              disabled={revoke.pending}
+              onClick={() => void revokeAll()}
+            >
+              {revokingKey === "*" ? <LoaderCircle className="animate-spin" /> : <ShieldOff />}
+            </Button>
+          </Tip>
         ) : null}
       </div>
 
@@ -101,9 +104,9 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
                 <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-xs font-medium text-foreground">{projectName}</span>
-                  <span className="truncate font-mono text-caption text-muted-foreground" title={projectPath}>
-                    {projectPath}
-                  </span>
+                  <Tip label={projectPath}>
+                    <span className="truncate font-mono text-caption text-muted-foreground">{projectPath}</span>
+                  </Tip>
                   {sourceMismatch ? (
                     <small className="text-2xs text-warn">{t("plugins:workspace.settings.sourceChanged")}</small>
                   ) : null}
@@ -128,28 +131,31 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
                     </span>
                   ) : null}
                   {grant.gitWrite ? (
-                    <span
-                      data-workspace-grant-cap="gitWrite"
-                      title={t("plugins:workspace.capGitWrite")}
-                      className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-2xs font-medium text-warn shadow-[inset_0_0_0_1px_var(--warn-border)]"
-                    >
-                      <Upload className="size-2.5 shrink-0" aria-hidden />
-                      {t("plugins:workspace.capGitWriteShort")}
-                    </span>
+                    <Tip label={t("plugins:workspace.capGitWrite")}>
+                      <span
+                        data-workspace-grant-cap="gitWrite"
+                        className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-2xs font-medium text-warn shadow-[inset_0_0_0_1px_var(--warn-border)]"
+                      >
+                        <Upload className="size-2.5 shrink-0" aria-hidden />
+                        {t("plugins:workspace.capGitWriteShort")}
+                      </span>
+                    </Tip>
                   ) : null}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-workspace-revoke={grant.project}
-                  className="shrink-0 text-muted-foreground hover:text-destructive"
-                  title={revokeLabel}
-                  aria-label={revokeLabel}
-                  disabled={revoke.pending}
-                  onClick={() => void revokeOne(grant.project, projectName)}
-                >
-                  {revokingKey === grant.project ? <LoaderCircle className="animate-spin" /> : <X />}
-                </Button>
+                <Tip label={revokeLabel}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    data-workspace-revoke={grant.project}
+                    className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                    aria-label={revokeLabel}
+                    aria-busy={revokingKey === grant.project || undefined}
+                    disabled={revoke.pending}
+                    onClick={() => void revokeOne(grant.project, projectName)}
+                  >
+                    {revokingKey === grant.project ? <LoaderCircle className="animate-spin" /> : <X />}
+                  </Button>
+                </Tip>
               </div>
             );
           })}

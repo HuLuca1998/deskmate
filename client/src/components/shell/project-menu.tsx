@@ -4,13 +4,15 @@ import {
   FolderKanban,
   FolderOpen,
   FolderPlus,
+  History,
   MessagesSquare,
-  MoreVertical,
+  MoreHorizontal,
   Plus,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +32,7 @@ import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
 import { Collapse } from "../collapse.tsx";
+import { Tip } from "../tooltip.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
@@ -113,42 +116,55 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
   const add = t("shell:projects.add");
   const title = t("shell:projects.title");
   const allLabel = t("shell:projects.viewAll");
+  const isEmpty = projects?.length === 0;
   const addButton = (primary: boolean) =>
     isDesktop ? (
-      <button
-        type="button"
-        title={add}
-        aria-label={add}
-        disabled={actions.addProject.pending}
-        onClick={() => void actions.addProject.run()}
-        className={cn(
-          ICON_BTN,
-          touch && "size-11",
-          primary && "size-7 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90",
-        )}
-      >
-        <FolderPlus className="size-3.5" />
-      </button>
+      primary ? (
+        <Tip label={add}>
+          <Button
+            size="icon-sm"
+            aria-label={add}
+            disabled={actions.addProject.pending}
+            onClick={() => void actions.addProject.run()}
+            className={cn("dm-touch-target rounded-md", touch && "size-11 rounded-lg")}
+          >
+            <FolderPlus />
+          </Button>
+        </Tip>
+      ) : (
+        <Tip label={add}>
+          <button
+            type="button"
+            aria-label={add}
+            disabled={actions.addProject.pending}
+            onClick={() => void actions.addProject.run()}
+            className={cn(ICON_BTN, touch && "size-11 rounded-md")}
+          >
+            <FolderPlus className="size-3.5" />
+          </button>
+        </Tip>
+      )
     ) : null;
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
         <span className="text-caption font-semibold tracking-wide text-muted-foreground">{title}</span>
         <span className="flex items-center gap-0.5">
-          <button
-            type="button"
-            title={allLabel}
-            aria-label={allLabel}
-            data-sessions-view-all
-            onClick={() => viewAll()}
-            className={cn(ICON_BTN, touch && "size-11")}
-          >
-            <MessagesSquare className="size-3.5" />
-          </button>
-          {addButton(false)}
+          <Tip label={allLabel}>
+            <button
+              type="button"
+              aria-label={allLabel}
+              data-sessions-view-all
+              onClick={() => viewAll()}
+              className={cn(ICON_BTN, touch && "size-11 rounded-md")}
+            >
+              <History className={touch ? "size-4" : "size-3.5"} />
+            </button>
+          </Tip>
+          {isEmpty ? null : addButton(false)}
         </span>
       </div>
-      {projects?.length === 0 ? (
+      {isEmpty ? (
         <div className="mx-1 flex flex-col items-start gap-2 rounded-xl bg-secondary/40 px-3 py-2.5 ring-1 ring-border/70">
           <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("shell:projects.emptyProjects")}</p>
           {addButton(true)}
@@ -187,21 +203,22 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
     <>
       {compact ? (
         <DropdownMenu open={popoverOpen} onOpenChange={setPopoverOpen}>
-          <DropdownMenuTrigger
-            title={title}
-            aria-label={title}
-            aria-current={chatActive ? "page" : undefined}
-            className={cn(
-              SIDEBAR_ROW,
-              "w-11 justify-center px-0",
-              (chatActive || popoverOpen) && "bg-sidebar-accent text-sidebar-foreground",
-            )}
-          >
-            <FolderKanban className="size-4" />
-            {anyWaiting ? (
-              <i aria-hidden className="absolute top-[6px] right-[6px] size-1.5 rounded-full bg-primary" />
-            ) : null}
-          </DropdownMenuTrigger>
+          <Tip label={title} side="right" disabled={popoverOpen}>
+            <DropdownMenuTrigger
+              aria-label={title}
+              aria-current={chatActive ? "page" : undefined}
+              className={cn(
+                SIDEBAR_ROW,
+                "w-11 justify-center px-0",
+                (chatActive || popoverOpen) && "bg-sidebar-accent text-sidebar-foreground",
+              )}
+            >
+              <FolderKanban className="size-4" />
+              {anyWaiting ? (
+                <i aria-hidden className="absolute top-[6px] right-[6px] size-1.5 rounded-full bg-primary" />
+              ) : null}
+            </DropdownMenuTrigger>
+          </Tip>
           <DropdownMenuContent
             side="right"
             align="start"
@@ -293,47 +310,48 @@ function ProjectRow(p: RowProps) {
           p.touch ? "min-h-11" : "h-[30px]",
         )}
       >
-        <button
-          type="button"
-          title={p.project.path}
-          aria-expanded={!p.collapsed}
-          aria-label={t(p.collapsed ? "shell:projects.expandProject" : "shell:projects.collapseProject", {
-            name: p.project.name,
-          })}
-          onClick={p.onToggle}
-          className={cn(
-            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
-            p.touch ? "min-h-11 pr-24" : "pr-2",
-          )}
-        >
-          <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
-          <span
+        <Tip label={p.project.path} side="right" disabled={menus > 0}>
+          <button
+            type="button"
+            aria-expanded={!p.collapsed}
+            aria-label={t(p.collapsed ? "shell:projects.expandProject" : "shell:projects.collapseProject", {
+              name: p.project.name,
+            })}
+            onClick={p.onToggle}
             className={cn(
-              "min-w-0 flex-1 truncate",
-              !p.touch &&
-                (menus > 0
-                  ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
-                  : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"),
+              "dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+              p.touch ? "min-h-11 pr-24" : "pr-2",
             )}
           >
-            {p.project.name}
-          </span>
-        </button>
+            <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
+            <span
+              className={cn(
+                "min-w-0 flex-1 truncate",
+                !p.touch &&
+                  (menus > 0
+                    ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
+                    : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"),
+              )}
+            >
+              {p.project.name}
+            </span>
+          </button>
+        </Tip>
         <div
           className={cn(
             "absolute right-1 flex items-center gap-0.5 transition-opacity duration-(--dur-1)",
             p.touch || menus > 0
               ? "opacity-100"
-              : "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
+              : "dm-hover-reveal opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
           )}
         >
           <Menu
             label={more}
-            icon={<MoreVertical className="size-3.5" />}
+            icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
             onOpenChange={track}
             width="w-52"
-            className={p.touch ? "size-11" : undefined}
+            className={p.touch ? "size-11 rounded-md" : undefined}
           >
             <DropdownMenuItem
               onClick={() =>
@@ -362,23 +380,24 @@ function ProjectRow(p: RowProps) {
             </DropdownMenuItem>
           </Menu>
           {only ? (
-            <button
-              type="button"
-              title={newChat}
-              aria-label={newChat}
-              disabled={p.creating}
-              onClick={() => p.onCreate(only.id)}
-              className={cn(ICON_BTN, p.touch && "size-11")}
-            >
-              <Plus className="size-3.5" />
-            </button>
+            <Tip label={newChat}>
+              <button
+                type="button"
+                aria-label={newChat}
+                disabled={p.creating}
+                onClick={() => p.onCreate(only.id)}
+                className={cn(ICON_BTN, p.touch && "size-11 rounded-md")}
+              >
+                <Plus className={p.touch ? "size-4" : "size-3.5"} />
+              </button>
+            </Tip>
           ) : (
             <Menu
               label={newChat}
-              icon={<Plus className="size-3.5" />}
+              icon={<Plus className={p.touch ? "size-4" : "size-3.5"} />}
               onOpenChange={track}
               disabled={p.creating}
-              className={p.touch ? "size-11" : undefined}
+              className={p.touch ? "size-11 rounded-md" : undefined}
             >
               {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
               <DropdownMenuGroup>

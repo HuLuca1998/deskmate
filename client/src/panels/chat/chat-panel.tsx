@@ -1,6 +1,6 @@
 import type { IDockviewPanelProps } from "dockview-react";
 import { Archive, ArchiveRestore, ArrowDown, Info, LoaderCircle } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
@@ -8,10 +8,11 @@ import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useOpenTarget } from "../../components/shell/shell-context.ts";
+import { Tip } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useDuration, useProjects } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
-import { keepFollowing, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
+import { pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { ItemView } from "./items.tsx";
@@ -19,6 +20,7 @@ import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-fil
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
 import { TurnFiles } from "./turn-files.tsx";
+import { useFeed } from "./use-feed.ts";
 import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
 import { useWorkbench } from "./workbench/use-workbench.ts";
 import { Workbench } from "./workbench/workbench.tsx";
@@ -32,104 +34,9 @@ import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
  * 长对话只画最后一段，往上翻到顶再多画一段，位置靠浏览器的滚动锚定保持。
  */
 
-const PAGE = 80;
 /** 跟随 agent 的合批时间（设计稿 A 第 5 条） */
 const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
-
-function useFeed(folded: Folded | undefined) {
-  const scroller = useRef<HTMLDivElement | null>(null);
-  const content = useRef<HTMLDivElement>(null);
-  // 对话的正文可能晚一步才挂上（放在工作台里时由 dockview 画）：挂上了再接滚动和大小的监听
-  const [mounted, setMounted] = useState(false);
-  const attach = useCallback((node: HTMLDivElement | null) => {
-    scroller.current = node;
-    setMounted(node !== null);
-  }, []);
-  const stick = useRef(true);
-  const [atBottom, setAtBottom] = useState(true);
-  const [limit, setLimit] = useState(PAGE);
-  /** 打开时已有的条目不播入场 */
-  const initial = useRef<Set<string>>(undefined);
-  if (folded && !initial.current) initial.current = new Set(folded.items.map((i) => i.key));
-
-  /** 滚了或长了以后重新判断跟不跟着底（判断规则在 keepFollowing） */
-  const lastTop = useRef(0);
-  const lastHeight = useRef(0);
-  /** 主人主动往上滚（滚轮 / 触摸 / 滚动条 / 翻页键）的有效窗口，防止折叠收起期间屏蔽真滚动 */
-  const userScrollUpUntil = useRef(0);
-  const markUserScrollUp = useCallback(() => {
-    userScrollUpUntil.current = performance.now() + 250;
-  }, []);
-  const toBottom = useCallback(() => {
-    const el = scroller.current;
-    if (!el) return;
-    el.scrollTop = el.scrollHeight;
-    // 跟到底的位置马上记下：滚动事件到之前主人往上翻一点，也认得出是往上翻
-    lastTop.current = el.scrollTop;
-    lastHeight.current = el.scrollHeight;
-  }, []);
-  const recheck = useCallback(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const collapsing = Boolean(content.current?.querySelector('[data-slot="collapse-panel"][data-ending-style]'));
-    const layoutShrinking = collapsing || el.scrollHeight < lastHeight.current;
-    const userScrollUp = performance.now() < userScrollUpUntil.current;
-    const next = keepFollowing(stick.current, lastTop.current, el, { layoutShrinking, userScrollUp });
-    stick.current = next;
-    if (next && layoutShrinking && el.scrollHeight - el.scrollTop - el.clientHeight >= 1) {
-      el.scrollTop = el.scrollHeight;
-    }
-    lastTop.current = el.scrollTop;
-    lastHeight.current = el.scrollHeight;
-    setAtBottom(stick.current);
-  }, []);
-  const loaded = folded !== undefined;
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    const inner = content.current;
-    if (!el || !inner || !loaded || !mounted) return;
-    toBottom();
-    // 不跟着底时内容缩到一屏放得下（收起卡片），也算回到底上
-    const ro = new ResizeObserver(() => (stick.current ? toBottom() : recheck()));
-    ro.observe(el);
-    ro.observe(inner);
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0) markUserScrollUp();
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.clientX >= el.getBoundingClientRect().left + el.clientWidth) markUserScrollUp();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home") markUserScrollUp();
-    };
-    el.addEventListener("wheel", onWheel, { passive: true });
-    el.addEventListener("touchmove", markUserScrollUp, { passive: true });
-    el.addEventListener("pointerdown", onPointerDown, { passive: true });
-    el.addEventListener("keydown", onKeyDown);
-    return () => {
-      ro.disconnect();
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchmove", markUserScrollUp);
-      el.removeEventListener("pointerdown", onPointerDown);
-      el.removeEventListener("keydown", onKeyDown);
-    };
-  }, [toBottom, recheck, markUserScrollUp, loaded, mounted]);
-
-  const onScroll = () => {
-    recheck();
-    const top = scroller.current?.scrollTop ?? Number.POSITIVE_INFINITY;
-    if (top < 300) setLimit((l) => (folded && l < folded.items.length ? l + PAGE : l));
-  };
-  const follow = () => {
-    stick.current = true;
-    setAtBottom(true);
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  };
-  const items = folded ? folded.items.slice(-limit) : [];
-  const fresh = (key: string) => !initial.current?.has(key);
-  return { attach, content, onScroll, atBottom, follow, items, fresh, stick };
-}
 
 function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string): void }) {
   const { t } = useT();
@@ -137,14 +44,15 @@ function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string):
   const title = meta.title || t("chat:untitled");
   if (!editing)
     return (
-      <button
-        type="button"
-        title={t("chat:header.rename")}
-        onDoubleClick={() => setEditing(true)}
-        className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {title}
-      </button>
+      <Tip label={t("chat:header.rename")} side="bottom">
+        <button
+          type="button"
+          onDoubleClick={() => setEditing(true)}
+          className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {title}
+        </button>
+      </Tip>
     );
   const done = (value: string | undefined) => {
     setEditing(false);
@@ -335,21 +243,22 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}
           </div>
         </div>
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          title={t("chat:composer.toBottom")}
-          aria-label={t("chat:composer.toBottom")}
-          tabIndex={feed.atBottom ? -1 : 0}
-          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
-          onClick={feed.follow}
-          className={cn(
-            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
-          )}
-        >
-          <ArrowDown />
-        </Button>
+        <Tip label={t("chat:composer.toBottom")} disabled={feed.atBottom}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={t("chat:composer.toBottom")}
+            tabIndex={feed.atBottom ? -1 : 0}
+            data-to-bottom={feed.atBottom ? "hidden" : "shown"}
+            onClick={feed.follow}
+            className={cn(
+              "dm-touch-target absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0 motion-reduce:translate-y-0" : "opacity-100",
+            )}
+          >
+            <ArrowDown />
+          </Button>
+        </Tip>
       </div>
 
       {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
@@ -390,19 +299,21 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
               <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
                 {project ? (
-                  <span title={project.name} className="hidden min-w-0 max-w-44 truncate @[460px]:inline">
-                    {project.name}
-                  </span>
+                  <Tip label={project.name} side="bottom">
+                    <span className="hidden min-w-0 max-w-44 truncate @[460px]:inline">{project.name}</span>
+                  </Tip>
                 ) : null}
                 {project ? (
                   <span aria-hidden className="hidden shrink-0 @[460px]:inline">
                     ·
                   </span>
                 ) : null}
-                <span title={agent} className="inline-flex shrink-0 items-center gap-1">
-                  <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
-                  <span className="hidden @[380px]:inline">{agent}</span>
-                </span>
+                <Tip label={agent} side="bottom">
+                  <span className="inline-flex shrink-0 items-center gap-1">
+                    <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
+                    <span className="hidden @[380px]:inline">{agent}</span>
+                  </span>
+                </Tip>
               </span>
               {meta.status === "error" ? (
                 <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
@@ -417,18 +328,25 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               onToggle={workbench.toggle}
               onReset={workbench.reset}
             />
-            <Button
-              data-chat-env=""
-              variant={env ? "secondary" : "ghost"}
-              size="icon-sm"
-              title={t("chat:env.title")}
-              aria-label={t("chat:env.title")}
-              aria-pressed={env}
-              onClick={() => setEnv((v) => !v)}
-              className="shrink-0 text-muted-foreground"
-            >
-              <Info />
-            </Button>
+            {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
+            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+              <Button
+                data-chat-env=""
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("chat:env.title")}
+                aria-pressed={env}
+                onClick={() => setEnv((v) => !v)}
+                className={cn(
+                  "dm-touch-target shrink-0 rounded-md",
+                  env
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <Info />
+              </Button>
+            </Tip>
           </header>
         ) : workbench.views.length === 0 ? (
           <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border-strong px-3">
@@ -436,18 +354,24 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
               <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
             </span>
-            <Button
-              data-chat-env=""
-              variant={env ? "secondary" : "ghost"}
-              size="icon"
-              title={t("chat:env.title")}
-              aria-label={t("chat:env.title")}
-              aria-pressed={env}
-              onClick={() => setEnv((v) => !v)}
-              className="size-11 shrink-0 text-muted-foreground"
-            >
-              <Info className="size-4" />
-            </Button>
+            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+              <Button
+                data-chat-env=""
+                variant="ghost"
+                size="icon"
+                aria-label={t("chat:env.title")}
+                aria-pressed={env}
+                onClick={() => setEnv((v) => !v)}
+                className={cn(
+                  "size-11 shrink-0 rounded-lg",
+                  env
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <Info className="size-4" />
+              </Button>
+            </Tip>
           </header>
         ) : null}
         <div data-chat-env="" className="contents">
@@ -494,15 +418,27 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
 /** 归档的对话：输入框的位置换成一条说明和「取消归档」（参考 Claude 桌面版），取消后输入框回来 */
 function ArchivedBar({ onRestore }: { onRestore(): void }) {
   const { t } = useT();
+  const compact = useCompact();
   const label = t("chat:archived.restore");
   return (
-    <div className="shrink-0 px-4 pb-3" data-chat-archived>
+    <div
+      className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}
+      data-chat-archived
+    >
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
-        <Button variant="secondary" size="icon-sm" title={label} aria-label={label} onClick={onRestore}>
-          <ArchiveRestore />
-        </Button>
+        <Tip label={label}>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onRestore}
+            className="dm-touch-target rounded-md"
+          >
+            <ArchiveRestore />
+          </Button>
+        </Tip>
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ import {
   type PushFileKind,
   type PushTreeRow,
 } from "../../lib/workspace-push.ts";
+import { Tip } from "../tooltip.tsx";
 
 /** 超过该可见行数后启用固定行高虚拟滚动，保持超大推送（最多 2000 文件）滚动零掉帧 */
 const VIRTUAL_THRESHOLD = 250;
@@ -148,9 +149,9 @@ export function PushFileTree({ files, total, compact, resetKey }: PushFileTreePr
           ) : (
             <Folder className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           )}
-          <span className="min-w-0 truncate text-xs font-medium text-foreground" title={dir.path}>
-            {dir.name}
-          </span>
+          <Tip label={dir.path} side="top">
+            <span className="min-w-0 truncate text-xs font-medium text-foreground">{dir.name}</span>
+          </Tip>
           <span className="shrink-0 font-mono text-caption text-muted-foreground tabular-nums">
             {t("plugins:workspace.push.filesCount", { count: formatPushCount(dir.fileCount) })}
           </span>
@@ -171,14 +172,12 @@ export function PushFileTree({ files, total, compact, resetKey }: PushFileTreePr
         )}
       >
         <FileTypeIcon kind={file.fileKind} />
-        <span className="min-w-0 flex-1 truncate text-xs text-foreground" title={file.path}>
-          {file.name}
-          {origName ? (
-            <span className="ml-1.5 text-caption text-diff-rename" title={file.origPath}>
-              ← {origName}
-            </span>
-          ) : null}
-        </span>
+        <Tip label={file.origPath ? `${file.path} ← ${file.origPath}` : file.path} side="top">
+          <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+            {file.name}
+            {origName ? <span className="ml-1.5 text-caption text-diff-rename">← {origName}</span> : null}
+          </span>
+        </Tip>
         <span className="ml-2 flex shrink-0 items-center gap-1.5 font-mono text-caption tabular-nums">
           {file.binary ? (
             <span
@@ -222,30 +221,38 @@ export function PushFileTree({ files, total, compact, resetKey }: PushFileTreePr
         </span>
         {allDirs.length > 0 ? (
           <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-push-expand-all=""
-              className={cn(compact ? "size-11" : "size-7", "text-muted-foreground hover:text-foreground")}
-              title={expandLabel}
-              aria-label={expandLabel}
-              disabled={collapsed.size === 0}
-              onClick={expandAll}
-            >
-              <ChevronsUpDown className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-push-collapse-all=""
-              className={cn(compact ? "size-11" : "size-7", "text-muted-foreground hover:text-foreground")}
-              title={collapseLabel}
-              aria-label={collapseLabel}
-              disabled={collapsed.size >= allDirs.length}
-              onClick={collapseAll}
-            >
-              <ChevronsDownUp className="size-3.5" />
-            </Button>
+            <Tip label={expandLabel}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                data-push-expand-all=""
+                className={cn(
+                  "dm-touch-target text-muted-foreground hover:text-foreground",
+                  compact ? "size-11 rounded-lg" : "size-7",
+                )}
+                aria-label={expandLabel}
+                disabled={collapsed.size === 0}
+                onClick={expandAll}
+              >
+                <ChevronsUpDown className="size-4" />
+              </Button>
+            </Tip>
+            <Tip label={collapseLabel}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                data-push-collapse-all=""
+                className={cn(
+                  "dm-touch-target text-muted-foreground hover:text-foreground",
+                  compact ? "size-11 rounded-lg" : "size-7",
+                )}
+                aria-label={collapseLabel}
+                disabled={collapsed.size >= allDirs.length}
+                onClick={collapseAll}
+              >
+                <ChevronsDownUp className="size-4" />
+              </Button>
+            </Tip>
           </div>
         ) : null}
       </div>

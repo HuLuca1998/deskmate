@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
+import { Tip } from "../components/tooltip.tsx";
 import type { CellSize } from "../panels/home/grid.ts";
 
 /** 一格加缝的基准步进（44 + 8 = 52），用来把鼠标位移换算成目标格数 */
@@ -76,36 +77,36 @@ export function ResizeHandle({
   };
 
   return (
-    <button
-      type="button"
-      tabIndex={leaving ? -1 : undefined}
-      className={cn(
-        "dm-press-icon absolute -right-1.5 -bottom-1.5 z-10 grid size-6 cursor-nwse-resize touch-none place-items-center text-foreground/95 outline-none hover:scale-[1.14] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        leaving
-          ? "pointer-events-none animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]"
-          : "animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards]",
-      )}
-      title={label}
-      aria-label={label}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(event) => finish(event, true)}
-      onPointerCancel={(event) => finish(event, false)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onCycleSize();
-        }
-      }}
-    >
-      <svg
-        viewBox="0 0 20 20"
-        className="size-[18px] drop-shadow-[0_1px_2.5px_color-mix(in_srgb,var(--background)_75%,transparent)]"
-        fill="none"
-        aria-hidden
+    <Tip label={label} disabled={leaving}>
+      <button
+        type="button"
+        data-edit-badge="resize"
+        data-leaving={leaving ? "" : undefined}
+        tabIndex={leaving ? -1 : undefined}
+        className={cn(
+          "dm-press-icon dm-edit-badge absolute -right-1.5 -bottom-1.5 z-10 grid size-6 cursor-nwse-resize touch-none place-items-center text-foreground/95 outline-none hover:scale-[1.14] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        )}
+        aria-label={label}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(event) => finish(event, true)}
+        onPointerCancel={(event) => finish(event, false)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onCycleSize();
+          }
+        }}
       >
-        <path d="M16 5.5A10.5 10.5 0 0 1 5.5 16" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-      </svg>
-    </button>
+        <svg
+          viewBox="0 0 20 20"
+          className="size-[18px] drop-shadow-[0_1px_2.5px_color-mix(in_srgb,var(--background)_75%,transparent)]"
+          fill="none"
+          aria-hidden
+        >
+          <path d="M16 5.5A10.5 10.5 0 0 1 5.5 16" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+        </svg>
+      </button>
+    </Tip>
   );
 }

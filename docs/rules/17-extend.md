@@ -75,8 +75,8 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | --- | --- | --- |
 | 一个面板 | `src/panels/<面板>/` + `components/shell/dock.tsx` 的 `COMPONENTS` | [06-ui](06-ui.md) |
 | 一种窗口页面 | `src/main.tsx` 按 `?view=` 动态引入，各自一包 | `client/AGENTS.md` |
-| 一个内建组件 | `src/widgets/<组件>/` 只交数据（`WidgetSpec`），画法在 `widgets/views/` | [04-kernel](04-kernel.md) §5 |
-| 组件的一种样子 | `widgets/registry.ts` 的 `WidgetView` + `widgets/views/` 一个画法 | [06-ui](06-ui.md) |
+| 一个内建组件 | `src/widgets/<组件>/` 只交数据（`WidgetSpec`，须接真功能，不上占位假组件），画法在 `widgets/views/`；下线旧内建组件 id 记入 `server/src/contract/placements.ts` 的 `RETIRED_WIDGETS` | [04-kernel](04-kernel.md) §5、[06-ui](06-ui.md) §5.7 |
+| 组件的一种样子 | `widgets/registry.ts` 的 `WidgetView` + `widgets/read-view.ts` 校验 + `widgets/views/` 一个画法 | [06-ui](06-ui.md) |
 | 设置的一个分类 | `components/settings/sections.ts` 的条目 + 一个 `*-section.tsx` | [06-ui](06-ui.md) |
 | 一个主题 | `server/src/contract/theme/themes.ts` 的 `PALETTES` | [07-color](07-color.md)，对比度由 `themes.test.ts` 守 |
 | 一种语言、一个词条 | `src/i18n/locales/<语言>/` | `scripts/check/i18n.mjs` |

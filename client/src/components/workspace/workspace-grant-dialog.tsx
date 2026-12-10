@@ -24,6 +24,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { pickActiveRequest, stepRequestId } from "../../lib/workspace-grants.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 
 /**
  * 宿主工作区授权卡（product.md 第 96 条、adr-020 §3、adr-025 §2）：
@@ -125,31 +126,33 @@ export function WorkspaceGrantDialog() {
               </span>
               {total > 1 ? (
                 <div className="flex items-center gap-1" data-workspace-grant-queue={`${active.index + 1}/${total}`}>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn(compact ? "size-11" : "size-6")}
-                    title={t("plugins:workspace.grant.prev")}
-                    aria-label={t("plugins:workspace.grant.prev")}
-                    disabled={answer.pending}
-                    onClick={() => setSelectedId(stepRequestId(pending, request.requestId, -1))}
-                  >
-                    <ChevronLeft className="size-3.5" />
-                  </Button>
+                  <Tip label={t("plugins:workspace.grant.prev")}>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className={cn("dm-touch-target", compact ? "size-11 rounded-lg" : "rounded-sm")}
+                      aria-label={t("plugins:workspace.grant.prev")}
+                      disabled={answer.pending}
+                      onClick={() => setSelectedId(stepRequestId(pending, request.requestId, -1))}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </Button>
+                  </Tip>
                   <span className="px-1 font-mono text-caption text-muted-foreground tabular-nums">
                     {t("plugins:workspace.grant.queueCount", { current: active.index + 1, total })}
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn(compact ? "size-11" : "size-6")}
-                    title={t("plugins:workspace.grant.next")}
-                    aria-label={t("plugins:workspace.grant.next")}
-                    disabled={answer.pending}
-                    onClick={() => setSelectedId(stepRequestId(pending, request.requestId, 1))}
-                  >
-                    <ChevronRight className="size-3.5" />
-                  </Button>
+                  <Tip label={t("plugins:workspace.grant.next")}>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className={cn("dm-touch-target", compact ? "size-11 rounded-lg" : "rounded-sm")}
+                      aria-label={t("plugins:workspace.grant.next")}
+                      disabled={answer.pending}
+                      onClick={() => setSelectedId(stepRequestId(pending, request.requestId, 1))}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </Tip>
                 </div>
               ) : null}
             </div>
@@ -261,29 +264,33 @@ export function WorkspaceGrantDialog() {
                 {t("plugins:workspace.grant.footerHint")}
               </small>
               <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  data-workspace-grant-deny=""
-                  className={cn(compact && "size-11")}
-                  title={denyLabel}
-                  aria-label={denyLabel}
-                  disabled={answer.pending}
-                  onClick={() => void decide(false)}
-                >
-                  {deciding === "deny" ? <LoaderCircle className="animate-spin" /> : <X />}
-                </Button>
-                <Button
-                  size="icon"
-                  data-workspace-grant-allow=""
-                  className={cn(compact && "size-11")}
-                  title={allowLabel}
-                  aria-label={allowLabel}
-                  disabled={answer.pending}
-                  onClick={() => void decide(true)}
-                >
-                  {deciding === "allow" ? <LoaderCircle className="animate-spin" /> : <Check />}
-                </Button>
+                <Tip label={denyLabel}>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    data-workspace-grant-deny=""
+                    className={cn("dm-touch-target rounded-lg", compact && "size-11")}
+                    aria-label={denyLabel}
+                    aria-busy={deciding === "deny" || undefined}
+                    disabled={answer.pending}
+                    onClick={() => void decide(false)}
+                  >
+                    {deciding === "deny" ? <LoaderCircle className="animate-spin" /> : <X />}
+                  </Button>
+                </Tip>
+                <Tip label={allowLabel}>
+                  <Button
+                    size="icon"
+                    data-workspace-grant-allow=""
+                    className={cn("dm-touch-target rounded-lg", compact && "size-11")}
+                    aria-label={allowLabel}
+                    aria-busy={deciding === "allow" || undefined}
+                    disabled={answer.pending}
+                    onClick={() => void decide(true)}
+                  >
+                    {deciding === "allow" ? <LoaderCircle className="animate-spin" /> : <Check />}
+                  </Button>
+                </Tip>
               </div>
             </div>
           </div>

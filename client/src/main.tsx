@@ -9,10 +9,12 @@ import { getLayout } from "./api/dock.ts";
 import { getSettings } from "./api/settings.ts";
 import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
 import { RootFallback } from "./components/errors/fallbacks.tsx";
+import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { shell } from "./lib/platform.ts";
 import "./index.css";
+import "./motion.css";
 
 /** 缓存：不自己重试、不在窗口回到前台时重取——变化靠推送（docs/rules/15-api.md §6） */
 const queryClient = new QueryClient({
@@ -86,10 +88,20 @@ async function boot(): Promise<void> {
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
-          {content}
-        </ErrorBoundary>
-        <Toaster position="bottom-right" />
+        <TipGroup>
+          <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
+            {content}
+          </ErrorBoundary>
+          <Toaster
+            position="bottom-right"
+            offset={{ bottom: "max(16px, var(--safe-bottom))", right: "max(16px, var(--safe-right))" }}
+            mobileOffset={{
+              bottom: "max(16px, var(--safe-bottom))",
+              left: "max(16px, var(--safe-left))",
+              right: "max(16px, var(--safe-right))",
+            }}
+          />
+        </TipGroup>
       </QueryClientProvider>
     </I18nextProvider>,
   );

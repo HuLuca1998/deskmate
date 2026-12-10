@@ -1,4 +1,5 @@
 import { ChevronsUpDown, History, Languages, Monitor, Moon, Palette, Settings, Sun } from "lucide-react";
+import { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { COLOR_MODES, LANGUAGES } from "../../../../server/src/contract/settings.ts";
 import { CUSTOM_ID, PALETTES, resolveTheme } from "../../../../server/src/contract/theme/themes.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import { useShell } from "./shell-context.ts";
 
 const MODE_ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
@@ -45,29 +47,31 @@ function Swatch({ palette }: { palette: string }) {
 export function OwnerMenu({ compact, touch }: { compact: boolean; touch?: boolean }) {
   const { t } = useT();
   const { settings, patch, openSettings, appInfo, connected } = useShell();
+  const [open, setOpen] = useState(false);
   const owner = appInfo?.owner ?? "…";
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t("shell:owner.menu")}
-        title={owner}
-        className={cn(
-          "flex w-full items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-sidebar-accent",
-          touch ? "min-h-11" : "h-10",
-          compact && "justify-center px-0",
-        )}
-      >
-        <Avatar size="sm">
-          <AvatarFallback>{owner.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
-        {compact ? null : (
-          <>
-            <span className="min-w-0 flex-1 truncate text-body font-medium">{owner}</span>
-            <span className={cn("size-1.5 rounded-full", connected ? "bg-ok" : "bg-muted-foreground")} />
-            <ChevronsUpDown className="size-3.5 text-muted-foreground" />
-          </>
-        )}
-      </DropdownMenuTrigger>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <Tip label={compact ? owner : undefined} side="right" disabled={open}>
+        <DropdownMenuTrigger
+          aria-label={t("shell:owner.menu")}
+          className={cn(
+            "dm-press-row flex w-full items-center gap-2 rounded-lg px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-sidebar-accent",
+            touch ? "min-h-11" : "h-10",
+            compact && "justify-center px-0",
+          )}
+        >
+          <Avatar size="sm">
+            <AvatarFallback>{owner.slice(0, 1).toUpperCase()}</AvatarFallback>
+          </Avatar>
+          {compact ? null : (
+            <>
+              <span className="min-w-0 flex-1 truncate text-body font-medium">{owner}</span>
+              <span className={cn("size-1.5 rounded-full", connected ? "bg-ok" : "bg-muted-foreground")} />
+              <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+            </>
+          )}
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent side="top" align="start" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{owner}</DropdownMenuLabel>

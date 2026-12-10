@@ -27,6 +27,7 @@ import { readStorageSummary } from "../../../server/src/contract/storage.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
 import { type PushPreview, readPushPreview } from "../../../server/src/contract/workspace-push.ts";
 import { dragBus } from "../lib/drag-bus.ts";
+import { editingSync } from "../lib/editing-sync.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 import {
@@ -120,7 +121,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         }
         case "ui.editingChanged":
-          queryClient.setQueryData(qk.editing, payload?.editing === true);
+          editingSync.onEvent(payload?.editing === true, event.seq, (value) =>
+            queryClient.setQueryData(qk.editing, value),
+          );
           break;
         case "island.changed": {
           const layout = readIslandLayout(event.payload);
@@ -314,6 +317,7 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           ui.current.closePanel?.();
           break;
         case "reset":
+          editingSync.onReset();
           void queryClient.invalidateQueries();
           break;
         case "ping":

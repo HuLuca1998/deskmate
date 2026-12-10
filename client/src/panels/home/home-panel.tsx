@@ -1,6 +1,10 @@
+import { LayoutGrid, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
+import { Tip } from "../../components/tooltip.tsx";
+import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { DUR, exit } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
@@ -35,6 +39,8 @@ interface HomePanelProps {
   registry: WidgetRegistry;
   layout: readonly HomeItem[];
   edit?: HomeEdit;
+  /** 是否在桌面固定小窗口里（紧贴内容放大填满小窗；主窗口浏览器模式则按视觉居中与舒展留白排布） */
+  pinned?: boolean;
 }
 
 /** 退出编辑的那段淡出播多久（--dur-2 × 0.6 = 120ms，多给一点余量再卸载） */
@@ -47,7 +53,8 @@ const LEAVE_MS = 140;
  * 编辑（第 48、50、77 条）：底下正中的按钮进出；空格子画成虚线框，组件左上角冒出减号、右下角冒出弧形缩放手柄，
  * 拖着换位置或改尺寸，只能放空格子。摆法里认不出的组件画成淡格子，存的时候原样留着，装回来还在原处。
  */
-export function HomePanel({ registry, layout, edit }: HomePanelProps) {
+export function HomePanel({ registry, layout, edit, pinned = false }: HomePanelProps) {
+  const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const [grid, setGrid] = useState<GridSpec>(() => (edit ? HOME_GRID : HOME_GRID_MAX));
@@ -57,20 +64,18 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   const missing = useMemo(() => placeMissing(layout, items, grid), [layout, items, grid]);
   const visible = useMemo(() => [...items, ...missing], [items, missing]);
   const editing = edit?.editing ?? false;
-  // 退出编辑时虚线框、减号先播一段淡出缩小（退场 = 进场 × 0.6），播完再卸载（docs/rules/08-motion.md §3）
+  // 退出编辑时在同一次渲染内切到 leaving，不让 DOM 先卸载再重挂，保证角标与虚线框能从当前插值状态反向收回（08-motion §5）
+  const [prevEditing, setPrevEditing] = useState(editing);
   const [leaving, setLeaving] = useState(false);
-  const wasEditing = useRef(editing);
+  if (editing !== prevEditing) {
+    setPrevEditing(editing);
+    setLeaving(!editing);
+  }
   useEffect(() => {
-    const was = wasEditing.current;
-    wasEditing.current = editing;
-    if (!was || editing || reducedMotion()) {
-      setLeaving(false);
-      return;
-    }
-    setLeaving(true);
+    if (!leaving) return;
     const timer = setTimeout(() => setLeaving(false), LEAVE_MS);
     return () => clearTimeout(timer);
-  }, [editing]);
+  }, [leaving]);
   const chrome = editing || leaving;
   // 进出编辑时量帧（docs/rules/08-motion.md §2）：第一次进编辑曾经卡到 146ms（现建组件库窗口）
   const firstRun = useRef(true);
@@ -145,10 +150,10 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   }, [editing, setEditing]);
 
   // 客户端里的首页按面板尺寸动态铺满格子，不留上下/左右黑带（product.md 第 78 条），进出编辑位置零跳变；
-  // 固定在桌面的只读小窗口则按实际组件边界紧贴居中放大，彻底消除空行列造成的四周浪费
+  // 固定在桌面的只读小窗口紧贴实际组件边界放大；浏览器 / 手机主窗口则限制最大倍率并采用光学居中，避免内容过大或压底
   const pinnedBounds = useMemo(() => (edit ? undefined : contentBounds(visible, grid)), [edit, visible, grid]);
   const hasEdit = Boolean(edit);
-  const margin = hasEdit ? 12 : 10;
+  const margin = hasEdit ? 12 : pinned ? 10 : 36;
 
   useLayoutEffect(() => {
     const pane = paneRef.current;
@@ -164,11 +169,12 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
         return;
       }
       if (!pinnedBounds) return;
-      const { tx, ty, scale } = fitViewTransform({ width: pane.clientWidth, height: pane.clientHeight }, pinnedBounds, {
-        margin,
-        min: 0.2,
-        max: 2,
-      });
+      const webMargin = pane.clientWidth < 520 ? 16 : margin;
+      const { tx, ty, scale } = fitViewTransform(
+        { width: pane.clientWidth, height: pane.clientHeight },
+        pinnedBounds,
+        pinned ? { margin: 10, min: 0.2, max: 2 } : { margin: webMargin, min: 0.2, max: 1.35, anchorY: 0.45 },
+      );
       pageEl.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
       pageEl.dataset.scale = scale.toFixed(3);
     };
@@ -176,7 +182,7 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
     const observer = new ResizeObserver(fit);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, [hasEdit, layout, pinnedBounds, margin]);
+  }, [hasEdit, pinned, layout, pinnedBounds, margin]);
 
   return (
     <div
@@ -261,6 +267,26 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
           />
         ) : null}
       </div>
+      {visible.length === 0 && !chrome ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <span className="grid size-11 place-items-center rounded-2xl bg-secondary/70 text-muted-foreground ring-1 ring-inset ring-border">
+            <LayoutGrid className="size-5" aria-hidden />
+          </span>
+          <p className="text-sm text-muted-foreground">{t("shell:home.empty")}</p>
+          {edit ? (
+            <Tip label={t("shell:home.edit")}>
+              <Button
+                variant="default"
+                size="icon"
+                aria-label={t("shell:home.edit")}
+                onClick={() => edit.setEditing(true)}
+              >
+                <SquarePen />
+              </Button>
+            </Tip>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

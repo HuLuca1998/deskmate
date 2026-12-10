@@ -3,6 +3,7 @@ import { GripVertical, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { WORKBENCH_CHAT } from "../../../../../server/src/contract/workbench.ts";
+import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import type { SessionView } from "./views.ts";
@@ -29,25 +30,26 @@ export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope
     <div className="dm-wb-tab group/wb-tab flex h-full items-center gap-1.5 pr-1 pl-1.5 text-xs whitespace-nowrap">
       <GripVertical
         aria-hidden
-        className="dm-wb-grip size-3 shrink-0 text-muted-foreground opacity-30 transition-opacity duration-(--dur-1) group-hover/wb-tab:opacity-80"
+        className="dm-wb-grip size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-(--dur-1) group-hover/wb-tab:opacity-75"
       />
       <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden />
       <span className="max-w-36 truncate">{title}</span>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="dm-wb-tab-close size-6 rounded-sm text-muted-foreground opacity-40 transition-[opacity,color,background-color] duration-(--dur-1) group-hover/wb-tab:opacity-80 hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
-        title={t("common:close")}
-        aria-label={t("shell:closePanel", { name: title })}
-        // 按下时别让 dockview 当成开始拖页签
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          scope?.close(api.id);
-        }}
-      >
-        <X className="size-3.5" />
-      </Button>
+      <Tip label={t("common:close")} side="bottom">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="dm-wb-tab-close dm-touch-target dm-hover-reveal size-6 rounded-sm text-muted-foreground opacity-40 transition-[opacity,color,background-color] duration-(--dur-1) group-hover/wb-tab:opacity-80 hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+          aria-label={t("shell:closePanel", { name: title })}
+          // 按下时别让 dockview 当成开始拖页签
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            scope?.close(api.id);
+          }}
+        >
+          <X className="size-3.5" />
+        </Button>
+      </Tip>
     </div>
   );
 }
@@ -87,20 +89,21 @@ export function WorkbenchGroupActions({
 
   return (
     <div className="dm-wb-group-actions flex h-full items-center pr-1">
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="dm-wb-group-close size-6 rounded-sm text-muted-foreground opacity-45 transition-[opacity,color,background-color] duration-(--dur-1) hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
-        title={t("common:close")}
-        aria-label={t("shell:closePanel", { name: title })}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          scope?.close(single.id);
-        }}
-      >
-        <X className="size-3.5" />
-      </Button>
+      <Tip label={t("common:close")} side="bottom">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="dm-wb-group-close dm-touch-target dm-hover-reveal size-6 rounded-sm text-muted-foreground opacity-45 transition-[opacity,color,background-color] duration-(--dur-1) hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+          aria-label={t("shell:closePanel", { name: title })}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            scope?.close(single.id);
+          }}
+        >
+          <X className="size-3.5" />
+        </Button>
+      </Tip>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { PERMISSION_IDS, type PermissionId } from "../../../../server/src/contra
 import { usePermissions } from "../../hooks/use-permissions.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { PERMISSION_ICONS, PermissionState } from "../permissions/permission-meta.tsx";
+import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsSection } from "./sections.ts";
 
 /**
@@ -19,15 +20,17 @@ function PermissionControl({ id }: { id: PermissionId }) {
   return (
     <div className="flex items-center gap-3">
       <PermissionState status={status} />
-      <Button
-        variant={granted || status === "unknown" ? "secondary" : "default"}
-        size="icon"
-        title={label}
-        aria-label={label}
-        onClick={() => (granted || status === "unknown" ? openSettings(id) : request(id))}
-      >
-        {granted || status === "unknown" ? <ExternalLink /> : <ShieldCheck />}
-      </Button>
+      <Tip label={label}>
+        <Button
+          variant={granted || status === "unknown" ? "secondary" : "default"}
+          size="icon-sm"
+          aria-label={label}
+          onClick={() => (granted || status === "unknown" ? openSettings(id) : request(id))}
+          className="dm-touch-target rounded-md"
+        >
+          {granted || status === "unknown" ? <ExternalLink /> : <ShieldCheck />}
+        </Button>
+      </Tip>
     </div>
   );
 }

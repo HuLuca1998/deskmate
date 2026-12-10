@@ -1,6 +1,7 @@
 import { ChevronRight, Store, X } from "lucide-react";
 import { toast } from "sonner";
 import { i18n } from "../../i18n/index.ts";
+import { Tip } from "../tooltip.tsx";
 
 /**
  * 没有开着的插件能打开目标（如对话里的文件）时弹出的整条可点提示（adr-022 §5）：
@@ -37,15 +38,16 @@ export function showOpenNoHandlerToast(onOpenMarket: () => void): void {
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-        <button
-          type="button"
-          title={closeLabel}
-          aria-label={closeLabel}
-          onClick={() => toast.dismiss(toastId)}
-          className="dm-press-icon grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-lg text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
+        <Tip label={closeLabel}>
+          <button
+            type="button"
+            aria-label={closeLabel}
+            onClick={() => toast.dismiss(toastId)}
+            className="dm-press-icon dm-touch-target grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </Tip>
       </div>
     ),
     {

@@ -1,5 +1,4 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "../components/errors/error-boundary.tsx";
@@ -56,30 +55,42 @@ function ControlBody({ view, size, act }: { view: WidgetView; size: CellSize; ac
   }
 }
 
-function Body({ view }: { view: WidgetView }) {
+function Body({ view, size }: { view: WidgetView; size: CellSize }) {
   if (view.shape !== "heading" && view.shape !== "figure") return null;
   if (view.shape === "heading") {
     return (
-      <div>
+      <div className="min-w-0">
         <h1 className="m-0 text-3xl leading-[1.12] font-bold tracking-[-0.028em]">{view.title}</h1>
-        {view.note ? <p className="mt-[7px] mb-0 text-sm text-muted-foreground">{view.note}</p> : null}
+        {view.note ? <p className="mt-[7px] mb-0 truncate text-sm text-muted-foreground">{view.note}</p> : null}
       </div>
     );
   }
   const longFigure = view.value.length >= 7;
+  const compactSquare = size.w <= 2 && size.h >= 2;
   return (
-    <div className="flex h-full flex-col justify-end gap-1 in-data-[short]:items-center in-data-[short]:justify-center">
+    <div
+      className={cn(
+        "flex h-full flex-col gap-1 in-data-[short]:items-center in-data-[short]:justify-center",
+        size.h === 2 ? "justify-center" : "justify-end",
+      )}
+    >
       <b
         className={cn(
           "font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums",
           longFigure
-            ? "[font-size:calc(min(var(--w)*7.4px,var(--h)*16px))]"
+            ? compactSquare
+              ? "text-[14px]"
+              : "[font-size:calc(min(var(--w)*7.4px,var(--h)*16px))]"
             : "[font-size:calc(min(var(--w)*11px,var(--h)*19px))]",
         )}
       >
         {view.value}
       </b>
-      {view.caption ? <small className="text-xs text-muted-foreground">{view.caption}</small> : null}
+      {view.caption ? (
+        <small className={cn("truncate text-muted-foreground", compactSquare ? "text-2xs" : "text-xs")}>
+          {view.caption}
+        </small>
+      ) : null}
     </div>
   );
 }
@@ -96,31 +107,9 @@ function TileView({
   const { t } = useT();
   const view = useView(spec, item);
   const act = (action: WidgetAction) => spec.act?.(action);
-  // 演示、占位的标记：宽、高的格子标字；窄的、矮的放不下字，角上一个小点，悬停说明（不挡内容）
-  const mark = spec.demo ? "demo" : spec.stub ? "stub" : undefined;
-  const wide = item.h > 1 && (item.w >= 4 || mark === "demo");
-  const demo = !mark ? null : wide ? (
-    <Badge variant="secondary" title={t(`common:${mark}Hint`)} className="pointer-events-none">
-      {t(`common:${mark}`)}
-    </Badge>
-  ) : (
-    <i
-      role="img"
-      title={t(`common:${mark}Hint`)}
-      aria-label={t(`common:${mark}`)}
-      className="block size-1.5 rounded-full bg-warn"
-    />
-  );
   // 开关与单行滑杆：正圆 / 胶囊本身就是这一格，绝不套外层方盒子（docs/rules/06-ui.md §3.1）
   if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;
-  if (view.shape === "slider" && item.h === 1) {
-    return (
-      <div className="relative h-full">
-        <SliderView view={view} size={item} act={act} />
-        {demo ? <span className="pointer-events-none absolute top-1.5 right-3 flex opacity-75">{demo}</span> : null}
-      </div>
-    );
-  }
+  if (view.shape === "slider" && item.h === 1) return <SliderView view={view} size={item} act={act} />;
   // 透明纯歌词，或无播控且无字/未播放的歌词：不画卡片底和描边，自动保持透明（product.md 第 73、84 条）
   if (view.shape === "lyrics" && (view.transparent || shouldHideLyrics(view))) {
     return <LyricsView view={view} size={item} emptyLabel={showEmptyPlaceholder ? t(spec.name) : undefined} />;
@@ -142,44 +131,32 @@ function TileView({
         )}
       >
         <ControlBody view={view} size={item} act={act} />
-        {demo ? (
-          <span
-            className={
-              wide
-                ? "absolute top-2 right-2.5 z-10"
-                : isPill
-                  ? "pointer-events-none absolute top-1.5 right-3 z-10 flex opacity-75"
-                  : "pointer-events-none absolute top-2 right-2.5 z-10 flex opacity-75"
-            }
-          >
-            {demo}
-          </span>
-        ) : null}
       </Card>
     );
   }
   if (view.shape === "heading") {
-    // 问候这种一行大字：不画卡片底，直接坐在格子上，演示标记跟在字后面
+    // 问候这种一行大字：不画卡片底，直接坐在格子上
     return (
-      <div className="flex h-full items-end gap-3.5 px-1 pb-2.5">
-        <Body view={view} />
-        <span className="mb-1.5">{demo}</span>
+      <div className="flex h-full items-end px-1 pb-2.5">
+        <Body view={view} size={item} />
       </div>
     );
   }
+  const compactSquare = item.w <= 2 && item.h >= 2;
   return (
     <Card
       data-short={isPill ? "" : undefined}
       // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
       className={cn(
-        "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100",
-        isPill ? "rounded-(--tile-pill-radius) px-2.5 py-0" : "rounded-tile px-3.5 py-3",
+        "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:hover:translate-y-0",
+        isPill
+          ? "rounded-(--tile-pill-radius) px-2.5 py-0"
+          : compactSquare
+            ? "rounded-tile px-2.5 py-2.5"
+            : "rounded-tile px-3.5 py-3",
       )}
     >
-      <Body view={view} />
-      {demo ? (
-        <span className={isPill ? "absolute top-1.5 right-3.5 opacity-75" : "absolute top-2.5 right-2.5"}>{demo}</span>
-      ) : null}
+      <Body view={view} size={item} />
     </Card>
   );
 }
@@ -232,8 +209,8 @@ export function WidgetTile({
         "relative min-w-0 transition-[scale,opacity] duration-(--dur-2) ease-out-soft",
         edit &&
           !edit.leaving &&
-          "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",
-        edit?.lifted && "scale-[0.94] opacity-[0.22]",
+          "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945] motion-reduce:scale-100 motion-reduce:hover:scale-100 motion-reduce:active:scale-100",
+        edit?.lifted && "scale-[0.94] opacity-[0.22] motion-reduce:scale-100",
       )}
       style={style}
       onPointerDown={edit?.onGrab}

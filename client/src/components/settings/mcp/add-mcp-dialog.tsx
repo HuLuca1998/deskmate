@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { readPastedConfig } from "../../../../../server/src/contract/mcp.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import { Segmented } from "../segmented.tsx";
 import { type KeyValueRow, parseArgsLines, parseKeyValues } from "./mcp-helpers.ts";
 
@@ -54,16 +55,18 @@ function KeyValueEditor(props: {
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-foreground">{props.label}</span>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-xs"
-          title={addLabel}
-          aria-label={addLabel}
-          onClick={props.onAdd}
-        >
-          <Plus />
-        </Button>
+        <Tip label={addLabel}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon-xs"
+            aria-label={addLabel}
+            onClick={props.onAdd}
+            className="dm-touch-target rounded-sm"
+          >
+            <Plus />
+          </Button>
+        </Tip>
       </div>
       {props.rows.length > 0 ? (
         <div className="flex flex-col gap-1.5">
@@ -85,17 +88,18 @@ function KeyValueEditor(props: {
                 className="h-8 min-w-0 flex-1 font-mono text-xs select-text md:text-xs"
                 onChange={(event) => props.onChange(row.id, "value", event.currentTarget.value)}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0 text-muted-foreground hover:text-destructive"
-                title={removeLabel}
-                aria-label={removeLabel}
-                onClick={() => props.onRemove(row.id)}
-              >
-                <X />
-              </Button>
+              <Tip label={removeLabel}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="dm-touch-target shrink-0 rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                  aria-label={removeLabel}
+                  onClick={() => props.onRemove(row.id)}
+                >
+                  <X />
+                </Button>
+              </Tip>
             </div>
           ))}
         </div>
@@ -196,15 +200,17 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
       >
         <header className="flex h-[48px] shrink-0 items-center justify-between pr-2.5 pl-5 shadow-[inset_0_-1px_0_var(--border)]">
           <DialogTitle className="text-sm font-semibold">{t("mcp:add.title")}</DialogTitle>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={t("common:close")}
-            aria-label={t("common:close")}
-            onClick={props.onClose}
-          >
-            <X />
-          </Button>
+          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("common:close")}
+              onClick={props.onClose}
+              className="dm-touch-target rounded-md"
+            >
+              <X />
+            </Button>
+          </Tip>
         </header>
 
         <form
@@ -227,7 +233,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
             />
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-4">
             {mode === "paste" ? (
               <div className="flex flex-col gap-2">
                 <label htmlFor="mcp-paste-config" className="text-xs font-medium text-foreground">
@@ -384,26 +390,31 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
           </div>
 
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/80 bg-secondary/20 px-5 py-3">
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              title={t("mcp:add.cancel")}
-              aria-label={t("mcp:add.cancel")}
-              disabled={props.pending}
-              onClick={props.onClose}
-            >
-              <X />
-            </Button>
-            <Button
-              type="submit"
-              size="icon"
-              title={t("mcp:add.submit")}
-              aria-label={t("mcp:add.submit")}
-              disabled={!canSubmit || props.pending}
-            >
-              {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            </Button>
+            <Tip label={t("mcp:add.cancel")}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label={t("mcp:add.cancel")}
+                disabled={props.pending}
+                onClick={props.onClose}
+                className="dm-touch-target rounded-lg"
+              >
+                <X />
+              </Button>
+            </Tip>
+            <Tip label={t("mcp:add.submit")}>
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t("mcp:add.submit")}
+                aria-busy={props.pending || undefined}
+                disabled={!canSubmit || props.pending}
+                className="dm-touch-target rounded-lg"
+              >
+                {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+              </Button>
+            </Tip>
           </footer>
         </form>
       </DialogContent>

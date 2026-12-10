@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
+import { Tip } from "../../components/tooltip.tsx";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetAction, WidgetView } from "../registry.ts";
 import { ICONS } from "./icons.ts";
@@ -20,54 +21,56 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
   const title = `${view.label} · ${view.note}`;
   if (size.w < 2) {
     return (
+      <Tip label={title}>
+        <button
+          type="button"
+          className={cn(
+            "dm-press-icon grid size-full place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            view.on
+              ? "bg-primary text-primary-foreground shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_32%,transparent),0_6px_18px_color-mix(in_srgb,var(--primary)_40%,transparent)]"
+              : "text-foreground shadow-tile [background:var(--tile-surface)] hover:bg-accent/55",
+          )}
+          aria-label={view.label}
+          aria-pressed={view.on}
+          onPointerDown={stop}
+          onClick={() => act({ type: "toggle" })}
+        >
+          <Icon className="size-[45%]" strokeWidth={2.1} />
+        </button>
+      </Tip>
+    );
+  }
+  return (
+    <Tip label={title}>
       <button
         type="button"
         className={cn(
-          "dm-press-icon grid size-full place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "dm-press flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring",
           view.on
-            ? "bg-primary text-primary-foreground shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_32%,transparent),0_6px_18px_color-mix(in_srgb,var(--primary)_40%,transparent)]"
-            : "text-foreground shadow-tile [background:var(--tile-surface)] hover:bg-accent/55",
+            ? "[background:linear-gradient(180deg,color-mix(in_srgb,var(--primary)_18%,var(--card)),color-mix(in_srgb,var(--primary)_11%,var(--card)))]"
+            : "[background:var(--tile-surface)] hover:bg-accent/40",
         )}
-        title={title}
         aria-label={view.label}
         aria-pressed={view.on}
         onPointerDown={stop}
         onClick={() => act({ type: "toggle" })}
       >
-        <Icon className="size-[45%]" strokeWidth={2.1} />
+        <span
+          className={cn(
+            "grid aspect-square h-full shrink-0 place-items-center rounded-full transition-[background-color,color] duration-(--dur-1)",
+            view.on
+              ? "bg-primary text-primary-foreground shadow-[0_2px_8px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
+              : "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
+          )}
+        >
+          <Icon className="size-[46%]" strokeWidth={2.1} />
+        </span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <b className="truncate text-xs font-semibold text-foreground">{view.label}</b>
+          <small className="truncate text-2xs text-muted-foreground">{view.note}</small>
+        </span>
       </button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className={cn(
-        "dm-press flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        view.on
-          ? "[background:linear-gradient(180deg,color-mix(in_srgb,var(--primary)_18%,var(--card)),color-mix(in_srgb,var(--primary)_11%,var(--card)))]"
-          : "[background:var(--tile-surface)] hover:bg-accent/40",
-      )}
-      title={title}
-      aria-label={view.label}
-      aria-pressed={view.on}
-      onPointerDown={stop}
-      onClick={() => act({ type: "toggle" })}
-    >
-      <span
-        className={cn(
-          "grid aspect-square h-full shrink-0 place-items-center rounded-full transition-[background-color,color] duration-(--dur-1)",
-          view.on
-            ? "bg-primary text-primary-foreground shadow-[0_2px_8px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
-            : "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
-        )}
-      >
-        <Icon className="size-[46%]" strokeWidth={2.1} />
-      </span>
-      <span className="flex min-w-0 flex-col leading-tight">
-        <b className="truncate text-xs font-semibold text-foreground">{view.label}</b>
-        <small className="truncate text-2xs text-muted-foreground">{view.note}</small>
-      </span>
-    </button>
+    </Tip>
   );
 }
 
@@ -90,80 +93,81 @@ export function SliderView({ view, size, act }: { view: Of<"slider">; size: Cell
   };
 
   const track = (
-    <div
-      ref={trackRef}
-      role="slider"
-      tabIndex={0}
-      aria-label={view.label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={pct}
-      title={`${view.label} · ${pct}%`}
-      className={cn(
-        "relative flex w-full cursor-pointer items-center overflow-hidden rounded-(--tile-pill-radius) outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-ring",
-        singleRow
-          ? "h-full shadow-tile [background:var(--tile-surface)]"
-          : "h-7 bg-secondary shadow-[inset_0_0_0_1px_var(--border)]",
-      )}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        updateFromClientX(e.clientX);
-      }}
-      onPointerMove={(e) => {
-        if (e.buttons === 0) return;
-        e.stopPropagation();
-        updateFromClientX(e.clientX);
-      }}
-      onKeyDown={(e) => {
-        const step = e.shiftKey ? 0.1 : 0.05;
-        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-          e.preventDefault();
-          act({ type: "set", value: clamp01(view.value + step) });
-        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-          e.preventDefault();
-          act({ type: "set", value: clamp01(view.value - step) });
-        } else if (e.key === "Home") {
-          e.preventDefault();
-          act({ type: "set", value: 0 });
-        } else if (e.key === "End") {
-          e.preventDefault();
-          act({ type: "set", value: 1 });
-        }
-      }}
-    >
-      {/* 填充条：纯 scaleX 合成层，不触发布局（08-motion §1） */}
-      <i
-        aria-hidden
-        className="pointer-events-none absolute inset-0 origin-left bg-primary"
-        style={{ transform: `scaleX(${clamp01(view.value)})` }}
-      />
-      {/* 顶缘玻璃微高光，让胶囊填充更有液态立体感（只用主题变量，07-color §2） */}
-      <i
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_22%,transparent)]"
-      />
-      <Icon
-        aria-hidden
+    <Tip label={`${view.label} · ${pct}%`}>
+      <div
+        ref={trackRef}
+        role="slider"
+        tabIndex={0}
+        aria-label={view.label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
         className={cn(
-          "pointer-events-none relative z-10 shrink-0 transition-colors duration-(--dur-1)",
-          singleRow ? (size.w <= 2 ? "ml-2.5 size-3.5" : "ml-3.5 size-4") : "ml-2.5 size-3.5",
-          pct >= 14 ? "text-primary-foreground" : "text-muted-foreground",
+          "relative flex w-full cursor-pointer items-center overflow-hidden rounded-(--tile-pill-radius) outline-none select-none touch-none focus-visible:ring-2 focus-visible:ring-ring",
+          singleRow
+            ? "h-full shadow-tile [background:var(--tile-surface)]"
+            : "h-7 bg-secondary shadow-[inset_0_0_0_1px_var(--border)]",
         )}
-        strokeWidth={2.2}
-      />
-      {singleRow ? (
-        <span
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          updateFromClientX(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons === 0) return;
+          e.stopPropagation();
+          updateFromClientX(e.clientX);
+        }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 0.1 : 0.05;
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+            e.preventDefault();
+            act({ type: "set", value: clamp01(view.value + step) });
+          } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+            e.preventDefault();
+            act({ type: "set", value: clamp01(view.value - step) });
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            act({ type: "set", value: 0 });
+          } else if (e.key === "End") {
+            e.preventDefault();
+            act({ type: "set", value: 1 });
+          }
+        }}
+      >
+        {/* 填充条：纯 scaleX 合成层，不触发布局（08-motion §1） */}
+        <i
+          aria-hidden
+          className="pointer-events-none absolute inset-0 origin-left bg-primary"
+          style={{ transform: `scaleX(${clamp01(view.value)})` }}
+        />
+        {/* 顶缘玻璃微高光，让胶囊填充更有液态立体感（只用主题变量，07-color §2） */}
+        <i
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--primary-foreground)_22%,transparent)]"
+        />
+        <Icon
+          aria-hidden
           className={cn(
-            "pointer-events-none relative z-10 ml-auto font-mono font-semibold tabular-nums transition-colors duration-(--dur-1)",
-            size.w <= 2 ? "mr-2.5 text-2xs" : "mr-3.5 text-caption",
-            pct >= 84 ? "text-primary-foreground" : "text-muted-foreground",
+            "pointer-events-none relative z-10 shrink-0 transition-colors duration-(--dur-1)",
+            singleRow ? (size.w <= 2 ? "ml-2.5 size-3.5" : "ml-3.5 size-4") : "ml-2.5 size-3.5",
+            pct >= 14 ? "text-primary-foreground" : "text-muted-foreground",
           )}
-        >
-          {pct}%
-        </span>
-      ) : null}
-    </div>
+          strokeWidth={2.2}
+        />
+        {singleRow ? (
+          <span
+            className={cn(
+              "pointer-events-none relative z-10 ml-auto font-mono font-semibold tabular-nums transition-colors duration-(--dur-1)",
+              size.w <= 2 ? "mr-2.5 text-2xs" : "mr-3.5 text-caption",
+              pct >= 84 ? "text-primary-foreground" : "text-muted-foreground",
+            )}
+          >
+            {pct}%
+          </span>
+        ) : null}
+      </div>
+    </Tip>
   );
 
   if (singleRow) return track;
@@ -190,17 +194,17 @@ export function LauncherView({ view, size, act }: { view: Of<"launcher">; size: 
       {view.items.map((item) => {
         const Icon = ICONS[item.icon];
         return (
-          <button
-            key={item.id}
-            type="button"
-            className="dm-press-icon grid size-8 place-items-center rounded-full bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 [&_svg]:size-4"
-            title={item.label}
-            aria-label={item.label}
-            onPointerDown={stop}
-            onClick={() => act({ type: "press", id: item.id })}
-          >
-            <Icon strokeWidth={2} />
-          </button>
+          <Tip key={item.id} label={item.label}>
+            <button
+              type="button"
+              className="dm-press-icon grid size-8 place-items-center rounded-full bg-secondary/85 text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:-translate-y-0.5 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:translate-y-0 [&_svg]:size-4"
+              aria-label={item.label}
+              onPointerDown={stop}
+              onClick={() => act({ type: "press", id: item.id })}
+            >
+              <Icon strokeWidth={2} />
+            </button>
+          </Tip>
         );
       })}
     </div>
@@ -221,13 +225,12 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
 
   if (size.w === 1 && size.h === 1) {
     return (
-      <div
-        className="flex h-full flex-col items-center justify-center gap-0.5"
-        title={`${view.label} · ${percent} · ${view.caption}`}
-      >
-        <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
-        <b className="font-mono text-2xs leading-none font-semibold tabular-nums">{percent}</b>
-      </div>
+      <Tip label={`${view.label} · ${percent} · ${view.caption}`}>
+        <div className="flex h-full flex-col items-center justify-center gap-0.5">
+          <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
+          <b className="font-mono text-2xs leading-none font-semibold tabular-nums">{percent}</b>
+        </div>
+      </Tip>
     );
   }
 
@@ -239,13 +242,15 @@ export function MeterView({ view, size }: { view: Of<"meter">; size: CellSize })
 
   if (size.h < 2) {
     return (
-      <div className="flex h-full flex-col justify-center gap-1 px-1" title={`${view.label} · ${view.caption}`}>
-        <span className="flex items-center justify-between gap-1.5">
-          <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
-          <b className="font-mono text-body font-semibold tabular-nums">{percent}</b>
-        </span>
-        {bar}
-      </div>
+      <Tip label={`${view.label} · ${view.caption}`}>
+        <div className="flex h-full flex-col justify-center gap-1 px-1">
+          <span className="flex items-center justify-between gap-1.5">
+            <Icon className={`size-3.5 ${tone.text}`} strokeWidth={2.2} />
+            <b className="font-mono text-body font-semibold tabular-nums">{percent}</b>
+          </span>
+          {bar}
+        </div>
+      </Tip>
     );
   }
   return (

@@ -30,8 +30,8 @@ const at = (
   y: number,
 ) => ({
   phase,
-  widget: "system.wifi",
-  w: 1,
+  widget: "demo.clock",
+  w: 2,
   h: 1,
   x,
   y,

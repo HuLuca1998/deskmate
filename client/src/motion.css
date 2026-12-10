@@ -1,0 +1,435 @@
+/*
+ * 全局动效与公共交互控件样式（与 index.css、components/shell/dockview.css 共三份白名单样式，见 docs/rules/03-code.md §1）。
+ * 只放跨组件复用的关键帧、公共交互原语（按压反馈、展开收起、悬停提示、触屏命中区、减少动态效果）与 shadcn 生成物按 data-slot 的收窄覆盖；
+ * 颜色与时长曲线变量在 index.css 定义，具体业务布局样式写在各组件 className 上。
+ */
+
+/*
+ * 入场：窗口露面、换主题方案、恢复默认版面时，外层加上 data-enter，
+ * 分组和组件格按 --enter-i 依次出现（docs/rules/08-motion.md §4）。
+ * 用 backwards 不用 both：播完不再压着 transform，悬停的上浮才生效。
+ */
+/* 一次性入场弹出（插件审批卡、批量更新钮、宠物气泡）：从 0.94 起步与弹窗/提示同家族，不凭空缩放冒出 */
+@keyframes dm-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* 工作台工具视图出现（只动 opacity / transform，08-motion §1） */
+@keyframes wb-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.992);
+  }
+}
+
+/* 思考中、工作中的柔和呼吸感（只动 opacity，08-motion §1） */
+@keyframes dm-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+[data-enter] [data-enter-group] {
+  animation: enter-fade var(--dur-4) var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--enter-i, 0) * 45ms);
+}
+
+[data-enter] [data-enter-tile] {
+  animation: enter-rise var(--dur-5) var(--ease-pop) backwards;
+  animation-delay: calc(var(--enter-i, 0) * 40ms + 120ms);
+}
+
+/*
+ * shadcn 生成的弹出层（components/ui/ 不手改）：动效在这里按 08 §3 改，按 data-slot 认。
+ * 写在层外面：比 Tailwind、tw-animate-css 的工具类（都在层里）优先。
+ * 进场 --dur-3 + --ease-pop、从 0.96 放大；退场 0.6 倍、ease-in；提示框用 --dur-2。
+ */
+[data-slot="dialog-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"] {
+  --tw-enter-scale: 0.96;
+  --tw-exit-scale: 0.96;
+  --tw-ring-color: var(--border-strong);
+}
+
+[data-slot="dialog-content"][data-open],
+[data-slot="dropdown-menu-content"][data-open],
+[data-slot="dropdown-menu-sub-content"][data-open] {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-pop);
+}
+
+[data-slot="dialog-overlay"][data-open] {
+  animation-duration: var(--dur-2);
+  animation-timing-function: var(--ease-out-soft);
+}
+
+[data-slot="dialog-content"][data-closed],
+[data-slot="dropdown-menu-content"][data-closed],
+[data-slot="dropdown-menu-sub-content"][data-closed] {
+  animation-duration: calc(var(--dur-3) * 0.6);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+[data-slot="dialog-overlay"][data-closed] {
+  animation-duration: calc(var(--dur-2) * 0.6);
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* 对话框的遮罩：不糊整个窗口（整窗 blur 每帧都要重算），只铺一层主题给的暗色 */
+[data-slot="dialog-overlay"] {
+  background: var(--scrim);
+  backdrop-filter: none;
+}
+
+/*
+ * 全应用统一的按下反馈（06-ui §3.1、08-motion §1、§3）：
+ *   1. .dm-press / shadcn [data-slot="button"|"toggle"|"toggle-group-item"]：
+ *      标准按钮、胶囊、页签、侧栏导航项、紧凑卡片 → scale: 0.97（60–220px 宽单边内缩 1–3px）。
+ *   2. .dm-press-icon：
+ *      ≤ 44px 紧凑图标钮（清除叉、密码眼、播控、灵动岛、编辑角标、1×1 开关）→ scale: 0.92（单边内缩约 1px）。
+ *   3. .dm-press-row：
+ *      通栏行与折叠卡片头（250–760px）→ 不缩放、用主题 --accent 压实底色，保持左对齐轴线与卡片边线不动。
+ *   时序不对称：按下 --dur-1（120ms --ease-out-soft，起步快、收尾稳），松开 0.6 倍（72ms，利落回弹）；
+ *   非按压属性沿用组件自身 --tw-duration（未设时默认 --dur-1），不覆盖显式 duration-(--dur-2)。
+ *   shadcn 生成的文件不手改，在此按 data-slot 收窄 transition-all 并统一按下反馈。
+ */
+:is(.dm-press, .dm-press-icon, [data-slot="button"], [data-slot="toggle"], [data-slot="toggle-group-item"]) {
+  --dm-press-t: var(--tw-duration, var(--dur-1));
+  --dm-scale-dur: calc(var(--dur-1) * 0.6);
+  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+  transition-duration:
+    var(--dm-press-t), var(--dm-press-t), var(--dm-press-t), var(--dm-press-t), var(--dm-press-t), var(--dm-press-t),
+    var(--dm-scale-dur);
+  transition-timing-function: ease-out, ease-out, ease-out, ease-out, ease-out, ease-out, var(--ease-out-soft);
+}
+
+.dm-press-row {
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: var(--tw-duration, var(--dur-1));
+  transition-timing-function: ease-out;
+}
+
+:is(.dm-press, [data-slot="button"], [data-slot="toggle"], [data-slot="toggle-group-item"]):active:where(
+  :not(:disabled):not([aria-disabled="true"]):not([data-disabled])
+) {
+  --dm-scale-dur: var(--dur-1);
+  scale: 0.97;
+}
+
+/* 抵消 shadcn Button 生成类里的 active:not-aria-[haspopup]:translate-y-px，保留 --tw-translate-x */
+[data-slot="button"]:active:not([aria-haspopup]) {
+  --tw-translate-y: 0px;
+}
+
+.dm-press-icon:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])) {
+  --dm-scale-dur: var(--dur-1);
+  scale: 0.92;
+}
+
+.dm-press-row:active:where(:not(:disabled):not([aria-disabled="true"]):not([data-disabled])) {
+  background-color: var(--accent);
+}
+
+[data-slot="switch"],
+[data-slot="badge"] {
+  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+}
+
+/*
+ * 公共展开收起过渡（components/collapse.tsx，基于 Base UI Collapsible）：
+ * 高度过渡是布局属性（硬规矩 5 例外，见 docs/rules/08-motion.md §1 例外表）：
+ * 实测（2026-12-10，31 轮长对话工具组 3 开 3 关，75Hz）：中位 13.3–13.4ms、最长 14.3ms、slowFrames=0；
+ * - 进场：height 与 opacity 同步 --dur-2（200ms）--ease-out-soft，从 0 到实测像素高度，到位后切回 auto；
+ * - 退场：--dur-2 × 0.6（120ms）--ease-move，从当前插值高度反向收回，不跳不重播；
+ * - 系统开启「减少动态效果」时下方媒体查询把 transition-duration 置 0s，Base UI 识别为无动效直接切换。
+ */
+.dm-collapse {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  opacity: 1;
+  transition-property: height, opacity;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+.dm-collapse[data-starting-style] {
+  height: 0;
+  opacity: 0;
+}
+
+.dm-collapse[data-ending-style] {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: var(--ease-move);
+}
+
+/*
+ * 编辑态角标与空格子（panels/home/edit-layer.tsx、widgets/remove-badge.tsx、widgets/resize-handle.tsx）：
+ * 改用 CSS transition + @starting-style，快速进出编辑态时从当前插值状态就地反向收回，不重播、不跳帧（08-motion §5）。
+ * 角标（22–24px 小目标）从 scale(0.88) 起步以保持清晰弹出感且不突兀；空格子（44px 格）从 scale(0.92) 轻柔呼吸入场。
+ * 进出场用 transform，与 .dm-press-icon / hover:scale-* 使用的独立 scale 属性正交叠加、互不覆盖。
+ */
+.dm-edit-badge {
+  opacity: 1;
+  transform: scale(1);
+  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+  transition-duration:
+    var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-3), var(--dur-3), var(--dur-1),
+    var(--dm-scale-dur, calc(var(--dur-1) * 0.6));
+  transition-timing-function:
+    ease-out, ease-out, ease-out, var(--ease-out-soft), var(--ease-pop), ease-out, var(--ease-out-soft);
+}
+
+@starting-style {
+  .dm-edit-badge {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+.dm-edit-badge[data-leaving] {
+  opacity: 0;
+  transform: scale(0.88);
+  pointer-events: none;
+  transition-duration:
+    var(--dur-1), var(--dur-1), var(--dur-1), calc(var(--dur-2) * 0.6), calc(var(--dur-2) * 0.6), var(--dur-1),
+    calc(var(--dur-1) * 0.6);
+  transition-timing-function:
+    ease-out, ease-out, ease-out, var(--ease-move), var(--ease-move), ease-out, var(--ease-out-soft);
+}
+
+.dm-edit-slot {
+  opacity: 1;
+  transform: scale(1);
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+@starting-style {
+  .dm-edit-slot {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.dm-edit-slot[data-leaving] {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: var(--ease-move);
+}
+
+/* 统一悬停提示（components/tooltip.tsx，06-ui §5.6）：从触发点展开，进场 --dur-2，退场 × 0.6，组内切换零动画 */
+.dm-tooltip {
+  transform-origin: var(--transform-origin);
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+.dm-tooltip[data-starting-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.dm-tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.dm-tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
+/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5） */
+@media (pointer: coarse) {
+  .dm-touch-target {
+    position: relative;
+  }
+  .dm-touch-target::after {
+    content: "";
+    position: absolute;
+    inset-inline: min(0px, calc((100% - 44px) / 2));
+    inset-block: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .dm-hover-reveal {
+    opacity: 1;
+  }
+}
+
+/* 输入框占位字与禁用态接四档文字变量；滑杆圆钮替换 shadcn 写死的白色 */
+[data-slot="input"]::placeholder {
+  color: var(--text-placeholder);
+}
+
+[data-slot="input"]:disabled {
+  color: var(--text-disabled);
+  opacity: 1;
+}
+
+[data-slot="slider-thumb"] {
+  background-color: var(--background);
+}
+
+/*
+ * 系统开启「减少动态效果」时精细降级（不一刀切清零，docs/rules/08-motion.md §6、06-ui §3.1、§5.6）：
+ * - 去掉：位移、缩放、高度形变、循环动画、交错延迟与平滑滚动；
+ * - 保留并收短：透明度和颜色过渡统一收紧至 120ms（--dur-1，退场 × 0.6 ≈ 72ms），状态切换仍有柔和上下文。
+ */
+@media (prefers-reduced-motion: reduce) {
+  :is(:root) {
+    --dur-1: 120ms;
+    --dur-2: 120ms;
+    --dur-3: 120ms;
+    --dur-4: 120ms;
+    --dur-5: 120ms;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  /* 入场关键帧去掉位移与缩放，保留纯透明度淡入 */
+  @keyframes dm-pop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes enter-rise {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes enter-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes wb-view-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  [data-enter] [data-enter-group],
+  [data-enter] [data-enter-tile] {
+    animation-delay: 0ms;
+  }
+
+  /* 装饰性循环动画停掉 */
+  .animate-breathe,
+  .animate-pulse,
+  .animate-bounce,
+  .animate-ping {
+    animation: none;
+  }
+
+  /* 加载指示（.animate-spin）属于帮助理解状态的动效：去掉旋转与位移，改用柔和透明度呼吸，避免停转像卡死（08-motion §6） */
+  .animate-spin {
+    animation: dm-breathe 1.8s ease-in-out infinite;
+  }
+
+  /* 弹窗与下拉菜单去掉缩放和滑移，保留 fade-in / fade-out 淡入淡出 */
+  [data-slot="dialog-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"] {
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+  }
+
+  /* 按下反馈去掉缩放，保留颜色与底色过渡 */
+  :is(.dm-press, .dm-press-icon, [data-slot="button"], [data-slot="toggle"], [data-slot="toggle-group-item"]) {
+    transition-property: color, background-color, border-color, opacity;
+    transition-duration: var(--tw-duration, var(--dur-1));
+    transition-timing-function: ease-out;
+  }
+
+  :is(.dm-press, .dm-press-icon, [data-slot="button"], [data-slot="toggle"], [data-slot="toggle-group-item"]):active {
+    scale: none;
+  }
+
+  /* 编辑态角标与空格子去掉缩放与悬停放大，保留纯透明度淡入淡出 */
+  .dm-edit-badge,
+  .dm-edit-slot {
+    transition-property: color, background-color, border-color, opacity;
+    transition-duration: var(--dur-2);
+    transition-timing-function: var(--ease-out-soft);
+  }
+
+  .dm-edit-badge:hover {
+    scale: none;
+  }
+
+  @starting-style {
+    .dm-edit-badge,
+    .dm-edit-slot {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  .dm-edit-badge[data-leaving],
+  .dm-edit-slot[data-leaving] {
+    opacity: 0;
+    transform: none;
+    transition-duration: calc(var(--dur-2) * 0.6);
+  }
+
+  /* 展开收起去掉高度形变，保留纯透明度淡入淡出 */
+  .dm-collapse {
+    transition-property: opacity;
+  }
+
+  .dm-collapse[data-starting-style],
+  .dm-collapse[data-ending-style] {
+    height: var(--collapsible-panel-height);
+  }
+
+  /* 悬停提示去掉缩放，保留纯透明度淡入淡出 */
+  .dm-tooltip {
+    transition-property: opacity;
+  }
+
+  .dm-tooltip[data-starting-style],
+  .dm-tooltip[data-ending-style] {
+    transform: none;
+  }
+}

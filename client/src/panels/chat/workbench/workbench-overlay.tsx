@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Dock } from "../../../../../server/src/contract/workbench.ts";
+import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { DUR, exit } from "../../../lib/motion.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
@@ -50,10 +51,6 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
   useEffect(() => {
     if (overlay) {
       setRendered(overlay);
-      if (reducedMotion()) {
-        setShown(true);
-        return;
-      }
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => setShown(true));
@@ -64,11 +61,8 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
       };
     }
     setShown(false);
-    if (reducedMotion()) {
-      setRendered(null);
-      return;
-    }
-    const timer = setTimeout(() => setRendered(null), exit(DUR[3]) + 20);
+    const delay = exit(reducedMotion() ? DUR[1] : DUR[3]) + 20;
+    const timer = setTimeout(() => setRendered(null), delay);
     return () => clearTimeout(timer);
   }, [overlay]);
 
@@ -118,7 +112,10 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
           EDGE_POS[dock],
           shown
             ? "translate-x-0 translate-y-0 opacity-100 duration-(--dur-3) ease-(--ease-out-soft)"
-            : cn(SLIDE_CLOSED[dock], "opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in"),
+            : cn(
+                SLIDE_CLOSED[dock],
+                "opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in motion-reduce:translate-x-0 motion-reduce:translate-y-0",
+              ),
         )}
       >
         <header className="flex h-8 shrink-0 items-center justify-between gap-2 bg-surface-tool pr-1 pl-2.5 shadow-[inset_0_-1px_0_var(--border)]">
@@ -126,16 +123,17 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
             <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden />
             <span className="truncate">{title}</span>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
-            title={t("common:close")}
-            aria-label={t("shell:closePanel", { name: title })}
-            onClick={onClose}
-          >
-            <X className="size-3.5" />
-          </Button>
+          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="dm-touch-target size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
+              aria-label={t("shell:closePanel", { name: title })}
+              onClick={onClose}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </Tip>
         </header>
         <div className="min-h-0 flex-1">
           <ViewPaneBody session={session} project={project} view={view} />

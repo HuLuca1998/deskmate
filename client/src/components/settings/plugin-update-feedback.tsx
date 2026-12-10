@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import type { UpdateOutcome } from "../../plugins/plugin-updates.ts";
+import { Tip } from "../tooltip.tsx";
 import {
   type FormattedUpdateError,
   formatUpdateError,
@@ -53,15 +54,16 @@ export function UpdateStatusBadge({ view }: { view: PluginUpdateView }) {
         ? t("plugins:upgrade.commits", { from: view.shortCommit, to: view.latestShortCommit })
         : undefined;
     return (
-      <Badge
-        variant="secondary"
-        data-plugin-update-status="update-available"
-        title={title}
-        className="gap-1 bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
-      >
-        <ArrowUpCircle className="size-3" aria-hidden />
-        <span>{t("plugins:upgrade.hasUpdate")}</span>
-      </Badge>
+      <Tip label={title}>
+        <Badge
+          variant="secondary"
+          data-plugin-update-status="update-available"
+          className="gap-1 bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_28%,transparent)]"
+        >
+          <ArrowUpCircle className="size-3" aria-hidden />
+          <span>{t("plugins:upgrade.hasUpdate")}</span>
+        </Badge>
+      </Tip>
     );
   }
 
@@ -93,23 +95,26 @@ export function CheckErrorStrip(props: { pluginId: string; error: string; checki
   return (
     <div
       data-plugin-check-error={props.pluginId}
-      title={props.error}
       className="flex items-center gap-2 rounded-lg bg-secondary/55 px-3 py-1.5 text-caption text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]"
     >
       <CloudOff className="size-3.5 shrink-0 opacity-75" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{t("plugins:upgrade.checkFailed")}</span>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        data-plugin-recheck={props.pluginId}
-        disabled={props.checking}
-        title={recheckLabel}
-        aria-label={recheckLabel}
-        onClick={props.onRecheck}
-        className="text-muted-foreground hover:text-foreground"
-      >
-        <RefreshCw className={cn(props.checking && "animate-spin")} />
-      </Button>
+      <Tip label={props.error}>
+        <span className="min-w-0 flex-1 truncate">{t("plugins:upgrade.checkFailed")}</span>
+      </Tip>
+      <Tip label={recheckLabel}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          data-plugin-recheck={props.pluginId}
+          disabled={props.checking}
+          aria-label={recheckLabel}
+          aria-busy={props.checking || undefined}
+          onClick={props.onRecheck}
+          className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+        >
+          <RefreshCw className={cn(props.checking && "animate-spin")} />
+        </Button>
+      </Tip>
     </div>
   );
 }
@@ -130,16 +135,17 @@ export function UpdateErrorStrip(props: { pluginId: string; error: FormattedUpda
           <small className="font-mono text-2xs opacity-80">{t("messages:traceId", { id: props.error.traceId })}</small>
         ) : null}
       </div>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        title={closeLabel}
-        aria-label={closeLabel}
-        onClick={props.onDismiss}
-        className="text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
-      >
-        <X />
-      </Button>
+      <Tip label={closeLabel}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={closeLabel}
+          onClick={props.onDismiss}
+          className="dm-touch-target rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+        >
+          <X />
+        </Button>
+      </Tip>
     </div>
   );
 }

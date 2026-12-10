@@ -2,6 +2,7 @@ import { LoaderCircle, RotateCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Tip } from "../../../components/tooltip.tsx";
 import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { inClient } from "../../../lib/platform.ts";
@@ -132,15 +133,17 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
           <p className="m-0 text-xs font-medium text-foreground">
             {t(loadState === "timeout" ? "chat:workbench.loadTimeout" : "chat:workbench.loadFailed", { name })}
           </p>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            title={retryLabel}
-            aria-label={retryLabel}
-            onClick={() => setAttempt((n) => n + 1)}
-          >
-            <RotateCw />
-          </Button>
+          <Tip label={retryLabel}>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              aria-label={retryLabel}
+              onClick={() => setAttempt((n) => n + 1)}
+              className="dm-touch-target rounded-md"
+            >
+              <RotateCw />
+            </Button>
+          </Tip>
         </div>
       ) : null}
     </div>

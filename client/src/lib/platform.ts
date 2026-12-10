@@ -7,6 +7,8 @@ import {
   resolveShell,
   type Shell,
   topbarFixedEnd,
+  type VisualViewportLayout,
+  visualViewportLayout,
   WEB_BAR_LEFT,
 } from "./platform-rules.ts";
 
@@ -71,21 +73,20 @@ export function useCompact(): boolean {
 }
 
 /**
- * 移动端虚拟键盘弹起时的可视视口高度：配合 100dvh，在 iOS Safari / 移动浏览器中
- * 让输入框随可视区域收紧而保持在键盘上方可见，键盘收起时回退到 undefined（用 CSS 100dvh）。
+ * 移动端虚拟键盘弹起时的可视视口布局：配合 100dvh，在 iOS Safari / 移动浏览器中
+ * 让外壳随可视区域收紧并贴合 offsetTop，保证输入框在键盘上方可见且不跳；收起时回退 undefined（用 CSS 100dvh）。
  */
-export function useVisualViewportHeight(enabled: boolean): number | undefined {
-  const [height, setHeight] = useState<number | undefined>(undefined);
+export function useVisualViewportLayout(enabled: boolean): VisualViewportLayout | undefined {
+  const [layout, setLayout] = useState<VisualViewportLayout | undefined>(undefined);
   useEffect(() => {
     if (!enabled || typeof window === "undefined" || !window.visualViewport) {
-      setHeight(undefined);
+      setLayout(undefined);
       return;
     }
     const vv = window.visualViewport;
     const sync = () => {
-      // 仅在可视高度明显小于布局高度（虚拟键盘弹起）时显式锁高，避免普通滚动工具条抖动
-      const keyboardOpen = window.innerHeight - vv.height > 80;
-      setHeight(keyboardOpen ? Math.round(vv.height) : undefined);
+      const next = visualViewportLayout(window.innerHeight, vv.height, vv.offsetTop);
+      setLayout((prev) => (prev?.height === next?.height && prev?.offsetTop === next?.offsetTop ? prev : next));
     };
     sync();
     vv.addEventListener("resize", sync);
@@ -95,5 +96,5 @@ export function useVisualViewportHeight(enabled: boolean): number | undefined {
       vv.removeEventListener("scroll", sync);
     };
   }, [enabled]);
-  return height;
+  return layout;
 }

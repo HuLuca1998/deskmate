@@ -9,6 +9,7 @@
 - **按职责分包，不按文件类型堆。** 能用一句话说清这个目录负责什么，且不需要用「和」连接两件事。
 - **不预建空目录**，首次需要时才落位。
 - **禁止 `utils/` `helpers/` `common/` 这类杂物抽屉。** 一个函数说不清该放哪，说明它的职责还没想清楚。
+- **`client/` 全局样式白名单（`scripts/check/layout.mjs` 守）**：只允许三份 CSS——`client/src/index.css`（Tailwind 入口、主题与时长/安全区变量、基础层与滚动条）、`client/src/motion.css`（全局关键帧、公共交互控件原语 `.dm-*`、shadcn 按 `data-slot` 的收窄覆盖与 `prefers-reduced-motion` 规则）、`client/src/components/shell/dockview.css`（覆盖 dockview 自带样式）。业务组件一律用 Tailwind `className`，不另开 CSS 文件，防止全局类名串门。
 - 主进程和页面都要用的规则（比如格子摆放）写成**一份纯函数**，两边共用，不各写一份。
   测试客户端里 `grid.ts` 经 preload 交给页面就是这么做的：拖动时每一下都要判断「能不能放」，来回问主进程太慢，但规则只有一处。
 

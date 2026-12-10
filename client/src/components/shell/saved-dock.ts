@@ -241,3 +241,21 @@ export function stripSavedDockExtras(layout: PlainObject): PlainObject {
   const { [SAVED_PINNED_TABS_KEY]: _drop, ...rest } = layout;
   return rest;
 }
+
+/**
+ * 启动时读完版面后，第一屏停在哪个面板（product.md 第 127 条：重启后和上次关闭时一样）。
+ * - 版面没恢复出来（第一次打开、存盘读不了）：停在首页，首页由默认版面给（第 34 条）。
+ * - 恢复出来了：上次停在哪个内容面板就还停在哪；主人关掉的首页不补回来。
+ * - 恢复出来但一个内容面板都没有：补一个首页（`addHome`），不让窗口只剩菜单。
+ * `panelIds` 是版面里现有的全部面板，`activeId` 是 dockview 恢复出来的当前面板。
+ */
+export function startupPanel(
+  restored: boolean,
+  panelIds: readonly string[],
+  activeId: string | undefined,
+): { addHome: boolean; active: string } {
+  const content = panelIds.filter((id) => id !== MENU_PANEL_ID);
+  if (!restored || content.length === 0) return { addHome: !content.includes("home"), active: "home" };
+  if (activeId !== undefined && content.includes(activeId)) return { addHome: false, active: activeId };
+  return { addHome: false, active: content.includes("home") ? "home" : (content[0] as string) };
+}

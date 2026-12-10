@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Collapse } from "../components/collapse.tsx";
 import { pluginSectionId } from "../components/settings/plugins-section.tsx";
 import { Shell } from "../components/shell/shell-context.ts";
+import { Tip } from "../components/tooltip.tsx";
 import { usePluginActions } from "../hooks/use-plugins.ts";
 import { i18n } from "../i18n/index.ts";
 import { useT } from "../i18n/use-t.ts";
@@ -58,7 +59,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
     <div
       role="alert"
       data-plugin-error-panel={retrying ? "retrying" : "stopped"}
-      className="@container flex h-full w-full flex-col overflow-y-auto bg-background text-foreground [background-image:var(--panel-glow)]"
+      className="@container flex h-full w-full flex-col overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]"
     >
       <div className="flex min-h-full w-full items-center justify-center p-4 @[420px]:p-6">
         <div className="w-full max-w-[460px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-tile)]">
@@ -101,27 +102,31 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
-              <Button
-                variant="default"
-                size="icon-sm"
-                data-plugin-restart=""
-                title={restartLabel}
-                aria-label={restartLabel}
-                disabled={actions.restart.pending}
-                onClick={() => void actions.restart.run(pluginId)}
-              >
-                {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
-              </Button>
-              {shell ? (
+              <Tip label={restartLabel}>
                 <Button
-                  variant="secondary"
+                  variant="default"
                   size="icon-sm"
-                  title={settingsLabel}
-                  aria-label={settingsLabel}
-                  onClick={() => shell.openSettings(pluginSectionId(pluginId))}
+                  className="dm-touch-target"
+                  data-plugin-restart=""
+                  aria-label={restartLabel}
+                  disabled={actions.restart.pending}
+                  onClick={() => void actions.restart.run(pluginId)}
                 >
-                  <Settings />
+                  {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
                 </Button>
+              </Tip>
+              {shell ? (
+                <Tip label={settingsLabel}>
+                  <Button
+                    variant="secondary"
+                    size="icon-sm"
+                    className="dm-touch-target"
+                    aria-label={settingsLabel}
+                    onClick={() => shell.openSettings(pluginSectionId(pluginId))}
+                  >
+                    <Settings />
+                  </Button>
+                </Tip>
               ) : null}
             </div>
           </div>
@@ -136,23 +141,24 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                   {t("plugins:error.detailsTitle")}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  data-plugin-error-details=""
-                  title={detailsToggleLabel}
-                  aria-label={detailsToggleLabel}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((open) => !open)}
-                  className="shrink-0 text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronDown
-                    className={cn(
-                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                      expanded && "rotate-180",
-                    )}
-                  />
-                </Button>
+                <Tip label={detailsToggleLabel}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    data-plugin-error-details=""
+                    aria-label={detailsToggleLabel}
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded((open) => !open)}
+                    className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                  >
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                        expanded && "rotate-180",
+                      )}
+                    />
+                  </Button>
+                </Tip>
               </div>
 
               <Collapse open={expanded}>

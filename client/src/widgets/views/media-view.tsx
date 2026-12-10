@@ -1,3 +1,4 @@
+import { Tip } from "../../components/tooltip.tsx";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetAction, WidgetView } from "../registry.ts";
 import { CoverArt, MediaProgress, PlayToggleButton, StepButton } from "./media-controls.tsx";
@@ -35,12 +36,14 @@ export function MediaView({ view, size, act }: { view: Media; size: CellSize; ac
   );
 
   if (size.h < 2) {
+    const trackLabel = view.artist ? `${view.title} · ${view.artist}` : view.title;
     return (
-      <div
-        className="flex h-full items-center justify-between gap-2"
-        title={view.artist ? `${view.title} · ${view.artist}` : view.title}
-      >
-        <CoverArt src={view.artwork} className="size-7 rounded-full" />
+      <div className="flex h-full items-center justify-between gap-2">
+        <Tip label={trackLabel}>
+          <span className="inline-flex">
+            <CoverArt src={view.artwork} className="size-7 rounded-full" />
+          </span>
+        </Tip>
         {playBtn(true)}
       </div>
     );

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { CodexProvider } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import {
   buildProviderPatch,
   type ProviderDraft,
@@ -55,9 +56,9 @@ function SegChoice<T extends string>(props: {
             aria-pressed={active}
             onClick={() => props.onChange(opt.value)}
             className={cn(
-              "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                 : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
             )}
           >
@@ -237,25 +238,30 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
         </div>
 
         <DialogFooter>
-          <Button
-            variant="secondary"
-            size="icon"
-            title={t("settings:codex.providers.dialog.cancel")}
-            aria-label={t("settings:codex.providers.dialog.cancel")}
-            onClick={onClose}
-            disabled={save.pending}
-          >
-            <X />
-          </Button>
-          <Button
-            size="icon"
-            title={t("settings:codex.providers.dialog.save")}
-            aria-label={t("settings:codex.providers.dialog.save")}
-            onClick={() => void submit()}
-            disabled={!canSubmit}
-          >
-            {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-          </Button>
+          <Tip label={t("settings:codex.providers.dialog.cancel")}>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={t("settings:codex.providers.dialog.cancel")}
+              onClick={onClose}
+              disabled={save.pending}
+              className="dm-touch-target rounded-lg"
+            >
+              <X />
+            </Button>
+          </Tip>
+          <Tip label={t("settings:codex.providers.dialog.save")}>
+            <Button
+              size="icon"
+              aria-label={t("settings:codex.providers.dialog.save")}
+              aria-busy={save.pending || undefined}
+              onClick={() => void submit()}
+              disabled={!canSubmit}
+              className="dm-touch-target rounded-lg"
+            >
+              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            </Button>
+          </Tip>
         </DialogFooter>
       </DialogContent>
     </Dialog>

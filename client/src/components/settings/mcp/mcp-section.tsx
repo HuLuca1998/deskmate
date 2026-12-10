@@ -9,6 +9,7 @@ import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { pluginTextKey } from "../../../plugins/plugin-text.ts";
+import { Tip } from "../../tooltip.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { Segmented } from "../segmented.tsx";
 import { AddMcpDialog } from "./add-mcp-dialog.tsx";
@@ -145,8 +146,15 @@ function McpManager() {
 
   return (
     <div ref={containerRef} className="flex flex-col gap-3.5">
-      {/* 紧凑网关状态与操作栏 */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-secondary/35 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+      {/* 紧凑网关状态与操作栏（空状态无操作时收成轻状态行，避免与下方空卡片叠双框） */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2.5",
+          servers.length > 0
+            ? "rounded-xl bg-secondary/35 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+            : "px-0.5 py-0.5",
+        )}
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground tabular-nums">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <i aria-hidden className={cn("size-1.5 rounded-full", mounts > 0 ? "bg-ok" : "bg-muted-foreground/45")} />
@@ -161,15 +169,18 @@ function McpManager() {
             </>
           ) : null}
         </div>
-        <Button
-          size="icon-sm"
-          title={addLabel}
-          aria-label={addLabel}
-          onClick={() => setAddOpen(true)}
-          className="shrink-0"
-        >
-          <Plus />
-        </Button>
+        {servers.length > 0 ? (
+          <Tip label={addLabel}>
+            <Button
+              size="icon-sm"
+              aria-label={addLabel}
+              onClick={() => setAddOpen(true)}
+              className="dm-touch-target shrink-0 rounded-md"
+            >
+              <Plus />
+            </Button>
+          </Tip>
+        ) : null}
       </div>
 
       {/* 来源筛选与列表搜索（仅在需要时出现，减少小列表干扰） */}
@@ -200,15 +211,16 @@ function McpManager() {
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
-                <button
-                  type="button"
-                  title={clearSearchLabel}
-                  aria-label={clearSearchLabel}
-                  onClick={() => setQuery("")}
-                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <Tip label={clearSearchLabel}>
+                  <button
+                    type="button"
+                    aria-label={clearSearchLabel}
+                    onClick={() => setQuery("")}
+                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </Tip>
               ) : null}
             </div>
           ) : null}
@@ -222,23 +234,24 @@ function McpManager() {
         </div>
       ) : servers.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-card/70 px-6 py-12 text-center shadow-[inset_0_0_0_1px_var(--border)]">
-          <span className="grid size-12 place-items-center rounded-2xl bg-secondary/80 text-primary shadow-[inset_0_0_0_1px_var(--border)]">
+          <span className="grid size-12 place-items-center rounded-2xl bg-secondary/75 text-primary">
             <Plug className="size-5" aria-hidden />
           </span>
           <div className="flex max-w-sm flex-col gap-1">
             <b className="text-sm font-semibold text-foreground">{t("mcp:empty.title")}</b>
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("mcp:empty.note")}</p>
           </div>
-          <Button
-            size="icon"
-            title={addLabel}
-            aria-label={addLabel}
-            onClick={() => setAddOpen(true)}
-            className="mt-0.5 rounded-full"
-          >
-            <Plus />
-          </Button>
-          <small className="text-caption text-muted-foreground">{t("mcp:empty.hint")}</small>
+          <Tip label={addLabel}>
+            <Button
+              size="icon"
+              data-mcp-empty-add=""
+              aria-label={addLabel}
+              onClick={() => setAddOpen(true)}
+              className="dm-touch-target mt-1 rounded-lg"
+            >
+              <Plus />
+            </Button>
+          </Tip>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

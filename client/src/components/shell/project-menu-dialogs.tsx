@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 
 /** 项目菜单的弹窗（不用浏览器的 confirm，06-ui §5）：确认移除项目、删除对话，和给对话改名 */
 
@@ -34,22 +35,15 @@ function Frame({ open, onClose, title, note, children }: Base & { title: string;
   );
 }
 
-/** 危险操作的确认：取消用图标，最终确认保留红色动词（防误点不可逆移除/删除） */
+/** 危险操作的确认：取消在左、红色确认在右，均用明确动词（product.md 第 124 条、06-ui §5.3） */
 export function ConfirmDialog(props: Base & { title: string; note: string; confirm: string; onConfirm(): void }) {
   const { t } = useT();
   const cancel = t("shell:projects.cancel");
   return (
     <Frame {...props}>
       <DialogFooter>
-        <Button
-          variant="secondary"
-          size="icon"
-          title={cancel}
-          aria-label={cancel}
-          onClick={props.onClose}
-          disabled={props.pending}
-        >
-          <X />
+        <Button variant="secondary" onClick={props.onClose} disabled={props.pending}>
+          {cancel}
         </Button>
         <Button variant="destructive" onClick={props.onConfirm} disabled={props.pending}>
           {props.confirm}
@@ -59,7 +53,7 @@ export function ConfirmDialog(props: Base & { title: string; note: string; confi
   );
 }
 
-/** 改名：普通可逆表单，取消与保存统一用图标 + 悬停提示（硬规矩 7） */
+/** 改名表单弹窗：底部用 ✕ / ✓ 图标按钮（06-ui §5.3） */
 export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
   const [value, setValue] = useState(props.initial);
@@ -86,19 +80,29 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
         }}
       />
       <DialogFooter>
-        <Button
-          variant="secondary"
-          size="icon"
-          title={cancel}
-          aria-label={cancel}
-          onClick={props.onClose}
-          disabled={props.pending}
-        >
-          <X />
-        </Button>
-        <Button size="icon" title={save} aria-label={save} onClick={submit} disabled={props.pending}>
-          <Check />
-        </Button>
+        <Tip label={cancel}>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={cancel}
+            onClick={props.onClose}
+            disabled={props.pending}
+            className="dm-touch-target rounded-lg"
+          >
+            <X />
+          </Button>
+        </Tip>
+        <Tip label={save}>
+          <Button
+            size="icon"
+            aria-label={save}
+            onClick={submit}
+            disabled={props.pending}
+            className="dm-touch-target rounded-lg"
+          >
+            <Check />
+          </Button>
+        </Tip>
       </DialogFooter>
     </Frame>
   );

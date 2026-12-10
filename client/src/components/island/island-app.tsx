@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow, Check, FolderLock, Pencil } from "lucide-react";
+import { AppWindow, Check, FolderLock, Pencil, Plus } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef } from "react";
 import { ISLAND_CELL, type IslandLayout, restRadius, span } from "../../../../server/src/contract/island.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
@@ -33,6 +33,7 @@ import { usePluginWidgets } from "../../plugins/use-plugin-widgets.ts";
 import { ISLAND_LAYOUT, useIslandWidgets } from "../../widgets/island-widgets.ts";
 import { MissingTile } from "../../widgets/missing-tile.tsx";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
+import { Tip } from "../tooltip.tsx";
 import { IslandHead } from "./island-head.tsx";
 import { IslandPet } from "./pet/island-pet.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
@@ -169,57 +170,60 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
       ) : null}
       {/* 顶栏左侧编辑按钮（与右侧打开客户端对称，product.md 第 74 条）：一键进出编辑并呼出组件库 */}
       {pendingCount > 0 ? (
+        <Tip label={t("shell:island.pendingGrants", { count: pendingCount })} side="bottom" disabled={!open}>
+          <button
+            type="button"
+            data-island-grant-btn=""
+            className="dm-press-icon absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring"
+            style={{
+              left: panel.x + panel.width - rb - 60,
+              top: Math.max(0, (h - 28) / 2),
+              pointerEvents: open ? "auto" : "none",
+              ...fade(60),
+            }}
+            aria-label={t("shell:island.pendingGrants", { count: pendingCount })}
+            onClick={() => void showClient.run()}
+          >
+            <FolderLock className="size-3.5" aria-hidden />
+            <span className="absolute -top-0.5 -right-0.5 grid min-w-3.5 place-items-center rounded-full bg-warn px-0.5 font-mono text-2xs leading-[14px] font-bold text-background tabular-nums">
+              {pendingCount}
+            </span>
+          </button>
+        </Tip>
+      ) : null}
+      <Tip label={t(editing ? "shell:island.doneEdit" : "shell:island.edit")} side="bottom" disabled={!open}>
         <button
           type="button"
-          data-island-grant-btn=""
-          className="dm-press-icon absolute grid size-7 place-items-center rounded-full bg-warn/20 text-warn outline-none hover:bg-warn/30 focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
           style={{
-            left: panel.x + panel.width - rb - 60,
+            left: panel.x + rb,
             top: Math.max(0, (h - 28) / 2),
             pointerEvents: open ? "auto" : "none",
             ...fade(60),
           }}
-          title={t("shell:island.pendingGrants", { count: pendingCount })}
-          aria-label={t("shell:island.pendingGrants", { count: pendingCount })}
-          onClick={() => void showClient.run()}
+          aria-label={t(editing ? "shell:island.doneEdit" : "shell:island.edit")}
+          aria-pressed={editing}
+          onClick={() => setEditing(!editing)}
         >
-          <FolderLock className="size-3.5" aria-hidden />
-          <span className="absolute -top-0.5 -right-0.5 grid min-w-3.5 place-items-center rounded-full bg-warn px-0.5 font-mono text-2xs leading-[14px] font-bold text-background tabular-nums">
-            {pendingCount}
-          </span>
+          {editing ? <Check className="size-4 text-primary" /> : <Pencil className="size-3.5" />}
         </button>
-      ) : null}
-      <button
-        type="button"
-        className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
-        style={{
-          left: panel.x + rb,
-          top: Math.max(0, (h - 28) / 2),
-          pointerEvents: open ? "auto" : "none",
-          ...fade(60),
-        }}
-        title={t(editing ? "shell:island.doneEdit" : "shell:island.edit")}
-        aria-label={t(editing ? "shell:island.doneEdit" : "shell:island.edit")}
-        aria-pressed={editing}
-        onClick={() => setEditing(!editing)}
-      >
-        {editing ? <Check className="size-4 text-primary" /> : <Pencil className="size-3.5" />}
-      </button>
-      <button
-        type="button"
-        className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
-        style={{
-          left: panel.x + panel.width - rb - 28,
-          top: Math.max(0, (h - 28) / 2),
-          pointerEvents: open ? "auto" : "none",
-          ...fade(60),
-        }}
-        title={t("shell:island.toggleClient")}
-        aria-label={t("shell:island.toggleClient")}
-        onClick={() => void toggle.run()}
-      >
-        <AppWindow className="size-4" />
-      </button>
+      </Tip>
+      <Tip label={t("shell:island.toggleClient")} side="bottom" disabled={!open}>
+        <button
+          type="button"
+          className="dm-press-icon absolute grid size-7 place-items-center rounded-full text-notch-foreground outline-none hover:bg-notch-foreground/15 focus-visible:ring-2 focus-visible:ring-ring"
+          style={{
+            left: panel.x + panel.width - rb - 28,
+            top: Math.max(0, (h - 28) / 2),
+            pointerEvents: open ? "auto" : "none",
+            ...fade(60),
+          }}
+          aria-label={t("shell:island.toggleClient")}
+          onClick={() => void toggle.run()}
+        >
+          <AppWindow className="size-4" />
+        </button>
+      </Tip>
       <div
         ref={gridRef}
         data-scale="1"
@@ -236,6 +240,25 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         }}
       >
         {editing ? <Slots cells={slots} /> : null}
+        {!editing && visible.length === 0 ? (
+          <div
+            className="col-span-full row-span-full flex items-center justify-center"
+            style={{ pointerEvents: open ? "auto" : "none", ...fade(40, open) }}
+          >
+            <Tip label={t("shell:island.edit")} side="bottom" disabled={!open}>
+              <button
+                type="button"
+                data-island-empty=""
+                className="dm-press flex items-center gap-1.5 rounded-full border border-dashed border-foreground/20 px-3 py-1.5 text-xs text-muted-foreground [background:var(--tile-surface)] outline-none hover:border-foreground/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t("shell:island.edit")}
+                onClick={() => setEditing(true)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                <span>{t("shell:island.empty")}</span>
+              </button>
+            </Tip>
+          </div>
+        ) : null}
         {items.map((item, index) => {
           const spec = registry.get(item.widget);
           if (!spec) return null;

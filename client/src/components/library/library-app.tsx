@@ -1,4 +1,4 @@
-import { Check, Cpu, LayoutGrid, PanelTop, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Check, Cpu, LayoutGrid, PanelTop, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { addItem } from "../../panels/home/edit-grid.ts";
 import { type CellSize, HOME_GRID, HOME_GRID_MAX, placeItems } from "../../panels/home/grid.ts";
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 import { canGoOn, categoryOf, type WidgetSpec } from "../../widgets/registry.ts";
+import { Tip } from "../tooltip.tsx";
 import { LibraryCard } from "./library-card.tsx";
 import { LibraryIslandSettings } from "./library-island-settings.tsx";
 import { useLibraryDrag } from "./use-library-drag.ts";
@@ -49,11 +50,20 @@ export function LibraryApp({ initial }: { initial: Settings }) {
   const [showIslandSettings, setShowIslandSettings] = useState(true);
   const specs = useMemo(() => home.registry.list(), [home.registry]);
   const groups = useMemo(() => ["all", "island", ...new Set(specs.map(categoryOf))], [specs]);
+  // 已选分类在插件停用后消失时自动回落到「全部」，不卡在空列表里
+  const activeGroup = groups.includes(group) ? group : "all";
+
+  const countOf = (g: Group) =>
+    g === "all"
+      ? specs.length
+      : g === "island"
+        ? specs.filter((s) => canGoOn(s, "island")).length
+        : specs.filter((s) => categoryOf(s) === g).length;
 
   const q = query.trim().toLowerCase();
   const shown = specs.filter(
     (s) =>
-      (group === "all" || (group === "island" ? canGoOn(s, "island") : categoryOf(s) === group)) &&
+      (activeGroup === "all" || (activeGroup === "island" ? canGoOn(s, "island") : categoryOf(s) === activeGroup)) &&
       (!q || `${t(s.name)} ${t(s.description)} ${s.id}`.toLowerCase().includes(q)),
   );
   const sections = [...new Set(shown.map(categoryOf))];
@@ -83,30 +93,34 @@ export function LibraryApp({ initial }: { initial: Settings }) {
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex h-11 shrink-0 items-center gap-1 pr-1.5 pl-4 shadow-[inset_0_-1px_0_var(--border)] select-none [-webkit-app-region:drag]">
         <b className="text-body font-semibold">{t("shell:library.title")}</b>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-pressed={showIslandSettings}
-          className={cn(
-            "ml-auto [-webkit-app-region:no-drag]",
-            showIslandSettings ? "bg-accent text-foreground" : "text-muted-foreground",
-          )}
-          title={t("shell:library.islandSettings")}
-          aria-label={t("shell:library.islandSettings")}
-          onClick={() => setShowIslandSettings((v) => !v)}
-        >
-          <SlidersHorizontal />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-primary [-webkit-app-region:no-drag]"
-          title={t("shell:home.done")}
-          aria-label={t("shell:home.done")}
-          onClick={() => setEditing(false)}
-        >
-          <Check />
-        </Button>
+        <Tip label={t("shell:library.islandSettings")} side="bottom">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-pressed={showIslandSettings}
+            className={cn(
+              "ml-auto [-webkit-app-region:no-drag]",
+              showIslandSettings
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+                : "text-muted-foreground",
+            )}
+            aria-label={t("shell:library.islandSettings")}
+            onClick={() => setShowIslandSettings((v) => !v)}
+          >
+            <SlidersHorizontal />
+          </Button>
+        </Tip>
+        <Tip label={t("shell:home.done")} side="bottom">
+          <Button
+            variant="default"
+            size="icon-sm"
+            className="[-webkit-app-region:no-drag]"
+            aria-label={t("shell:home.done")}
+            onClick={() => setEditing(false)}
+          >
+            <Check />
+          </Button>
+        </Tip>
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className="flex w-[136px] shrink-0 flex-col gap-0.5 p-2 shadow-[inset_-1px_0_0_var(--border)]">
@@ -124,15 +138,16 @@ export function LibraryApp({ initial }: { initial: Settings }) {
             <button
               key={g}
               type="button"
-              aria-pressed={group === g}
+              aria-pressed={activeGroup === g}
               onClick={() => setGroup(g)}
               className={cn(
                 "dm-press flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5",
-                group === g && "bg-accent font-medium text-foreground",
+                activeGroup === g && "bg-accent font-medium text-foreground",
               )}
             >
               {ICONS[g] ?? <LayoutGrid />}
               <span className="truncate">{label(g)}</span>
+              <span className="ml-auto font-mono text-2xs text-muted-foreground/80 tabular-nums">{countOf(g)}</span>
             </button>
           ))}
         </nav>
@@ -151,7 +166,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
                       .map((spec) => {
                         // 每个组件在组件库只露一张默认卡片，拖到首页或灵动岛后再用右下角弧形手柄改尺寸（product.md 第 77 条）
                         const size =
-                          group === "island"
+                          activeGroup === "island"
                             ? (spec.sizes.find((s) => canGoOn(spec, "island", s)) ?? spec.sizes[0])
                             : spec.sizes[0];
                         if (!size) return null;
@@ -169,7 +184,29 @@ export function LibraryApp({ initial }: { initial: Settings }) {
                 </section>
               ))}
               {sections.length === 0 ? (
-                <p className="py-10 text-center text-xs text-muted-foreground">{t("shell:library.empty")}</p>
+                <div className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
+                  <span className="grid size-9 place-items-center rounded-xl bg-secondary/70 text-muted-foreground ring-1 ring-inset ring-border">
+                    <Search className="size-4" aria-hidden />
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    {q ? t("shell:library.emptyQuery", { query: query.trim() }) : t("shell:library.empty")}
+                  </p>
+                  {q || activeGroup !== "all" ? (
+                    <Tip label={t("shell:library.resetFilter")} side="bottom">
+                      <Button
+                        variant="secondary"
+                        size="icon-sm"
+                        aria-label={t("shell:library.resetFilter")}
+                        onClick={() => {
+                          setQuery("");
+                          setGroup("all");
+                        }}
+                      >
+                        <RotateCcw />
+                      </Button>
+                    </Tip>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </ScrollArea>

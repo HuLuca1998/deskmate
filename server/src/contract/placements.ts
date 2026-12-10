@@ -43,7 +43,32 @@ export function readPlace(raw: unknown): Place | undefined {
 const int = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
-/** 一份摆法：不是数组就不收；数组里外形不对、出界、编号重复的项丢掉 */
+/**
+ * 已下线的占位系统组件 id（product.md 第 126 条）：
+ * 读旧存盘的首页 / 灵动岛摆法时直接滤掉，不留「已停用」空壳；
+ * 不在这张表里的不认识 id（例如暂时停用或未装上的插件组件）仍照旧保留。
+ */
+export const RETIRED_WIDGETS: ReadonlySet<string> = new Set([
+  "system.focus",
+  "system.wifi",
+  "system.bluetooth",
+  "system.volume",
+  "system.brightness",
+  "system.apps",
+  "system.battery",
+]);
+
+export function isRetiredWidget(widget: unknown): boolean {
+  return typeof widget === "string" && RETIRED_WIDGETS.has(widget);
+}
+
+export function filterRetiredPlacements(
+  items: readonly Placement[],
+): Placement[] {
+  return items.filter((item) => !isRetiredWidget(item.widget));
+}
+
+/** 一份摆法：不是数组就不收；数组里外形不对、已下线、出界、编号重复的项丢掉 */
 export function readPlacements(
   raw: unknown,
   place: Place,
@@ -62,6 +87,7 @@ export function readPlacements(
     ) {
       continue;
     }
+    if (isRetiredWidget(r.widget)) continue;
     if (
       !int(r.w, 1, cols) ||
       !int(r.h, 1, rows) ||

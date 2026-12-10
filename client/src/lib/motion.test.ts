@@ -27,6 +27,30 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
+const motionCss = fs.readFileSync(path.join(import.meta.dirname, "../motion.css"), "utf8");
+
+test("编辑态角标与空格子走可打断 @starting-style transition，且 dm-pop-in 不再从极小比例冒出", () => {
+  assert.match(motionCss, /@starting-style\s*\{[\s\S]*\.dm-edit-badge\s*\{[\s\S]*scale\(0\.88\)/);
+  assert.match(motionCss, /\.dm-edit-badge\[data-leaving\]\s*\{[\s\S]*opacity:\s*0/);
+  assert.match(motionCss, /@starting-style\s*\{[\s\S]*\.dm-edit-slot\s*\{[\s\S]*scale\(0\.92\)/);
+  assert.match(motionCss, /\.dm-edit-slot\[data-leaving\]\s*\{[\s\S]*opacity:\s*0/);
+  assert.doesNotMatch(motionCss, /@keyframes\s+(dm-pop-out|dm-slot-in)\b/);
+  const pop = /@keyframes\s+dm-pop-in\s*\{[\s\S]*?scale\(([\d.]+)\)/.exec(motionCss);
+  assert.ok(pop && Number(pop[1]) >= 0.85, `dm-pop-in 起始缩放应 >= 0.85，实际 ${pop?.[1]}`);
+});
+
+test("减少动态效果：不一刀切压成 0.01ms，去位移缩放与装饰循环，加载图标改无位移透明度呼吸并保留淡入过渡", () => {
+  const reduced = motionCss.slice(motionCss.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.ok(reduced.includes("@media (prefers-reduced-motion: reduce)"), "存在减少动态效果媒体查询");
+  assert.doesNotMatch(reduced, /0\.01ms/, "不再把全部时长一刀切压成 0.01ms");
+  assert.match(reduced, /--dur-1:\s*120ms;/);
+  assert.match(reduced, /--dur-2:\s*120ms;/);
+  assert.match(reduced, /@keyframes\s+enter-rise\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
+  assert.match(reduced, /\.animate-breathe[\s\S]*animation:\s*none;/);
+  assert.match(reduced, /\.animate-spin\s*\{\s*animation:\s*dm-breathe\b/);
+  assert.match(reduced, /\.dm-tooltip\s*\{\s*transition-property:\s*opacity;\s*\}/);
+});
+
 test("过渡清单里有 transform 就也要有 translate、scale：Tailwind 4 的 translate-*、scale-* 写的是这两个属性，漏了就是一下跳过去", () => {
   const src = path.join(import.meta.dirname, "..");
   const lists = tsxFiles(src).flatMap((f) =>

@@ -10,6 +10,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import rawMarket from "../../plugins/plugin-market.json";
 import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
+import { Tip } from "../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
 import {
   CheckErrorStrip,
@@ -52,7 +53,12 @@ function MarketHeader(props: {
   return (
     <div
       data-market-header=""
-      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2.5",
+        summary.installedCount > 0
+          ? "rounded-xl bg-card/90 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+          : "px-0.5 py-0.5",
+      )}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
@@ -116,35 +122,40 @@ function MarketHeader(props: {
       {summary.installedCount > 0 ? (
         <div className="flex shrink-0 items-center gap-1.5">
           {showUpdateAll ? (
-            <Button
-              size="sm"
-              variant="default"
-              data-market-update-all=""
-              title={updateAllLabel}
-              aria-label={updateAllLabel}
-              disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
-              onClick={props.onUpdateAll}
-              className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 px-2.5"
-            >
-              {summary.updatingCount > 0 ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <ArrowUpCircle className="size-3.5" />
-              )}
-              <span className="font-mono text-caption font-semibold tabular-nums">{updateCount}</span>
-            </Button>
+            <Tip label={updateAllLabel}>
+              <Button
+                size="sm"
+                variant="default"
+                data-market-update-all=""
+                aria-label={updateAllLabel}
+                aria-busy={summary.updatingCount > 0 || undefined}
+                disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
+                onClick={props.onUpdateAll}
+                className="dm-touch-target h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 rounded-md px-2.5"
+              >
+                {summary.updatingCount > 0 ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : (
+                  <ArrowUpCircle className="size-3.5" />
+                )}
+                <span className="font-mono text-caption font-semibold tabular-nums">{updateCount}</span>
+              </Button>
+            </Tip>
           ) : null}
-          <Button
-            size="icon-sm"
-            variant="secondary"
-            data-market-recheck=""
-            title={recheckLabel}
-            aria-label={recheckLabel}
-            disabled={checking || summary.updatingCount > 0}
-            onClick={props.onRecheck}
-          >
-            <RefreshCw className={cn(checking && "animate-spin")} />
-          </Button>
+          <Tip label={recheckLabel}>
+            <Button
+              size="icon-sm"
+              variant="secondary"
+              data-market-recheck=""
+              aria-label={recheckLabel}
+              aria-busy={checking || undefined}
+              disabled={checking || summary.updatingCount > 0}
+              onClick={props.onRecheck}
+              className="dm-touch-target rounded-md"
+            >
+              <RefreshCw className={cn(checking && "animate-spin")} />
+            </Button>
+          </Tip>
         </div>
       ) : null}
     </div>
@@ -219,7 +230,7 @@ function MarketCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -227,22 +238,25 @@ function MarketCard({
             <b className="text-title font-semibold text-foreground">{name}</b>
             <span className="font-mono text-caption text-muted-foreground">@{entry.author}</span>
             {installed ? (
-              <span
-                data-market-version={installed.manifest.version}
-                data-market-commit={view.shortCommit}
-                title={t("plugins:upgrade.versionTitle", {
+              <Tip
+                label={t("plugins:upgrade.versionTitle", {
                   version: installed.manifest.version,
                   commit: view.shortCommit,
                 })}
-                className="inline-flex h-5 items-center gap-1 rounded-full bg-secondary/90 px-2 font-mono text-caption leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] tabular-nums"
               >
-                <Check className="size-3 shrink-0 text-ok" aria-hidden />
-                <span>v{installed.manifest.version}</span>
-                <span aria-hidden className="text-muted-foreground/45">
-                  ·
+                <span
+                  data-market-version={installed.manifest.version}
+                  data-market-commit={view.shortCommit}
+                  className="inline-flex h-5 items-center gap-1 rounded-full bg-secondary/90 px-2 font-mono text-caption leading-none text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)] tabular-nums"
+                >
+                  <Check className="size-3 shrink-0 text-ok" aria-hidden />
+                  <span>v{installed.manifest.version}</span>
+                  <span aria-hidden className="text-muted-foreground/45">
+                    ·
+                  </span>
+                  <span className="text-muted-foreground">{view.shortCommit}</span>
                 </span>
-                <span className="text-muted-foreground">{view.shortCommit}</span>
-              </span>
+              </Tip>
             ) : null}
             <UpdateStatusBadge view={view} />
           </div>
@@ -256,64 +270,65 @@ function MarketCard({
                 {tag}
               </span>
             ))}
-            <a
-              href={entry.repo}
-              target="_blank"
-              rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 font-mono text-caption text-muted-foreground underline-offset-4 transition-colors duration-(--dur-1) hover:text-foreground hover:underline"
-              title={t("plugins:market.openRepo", { name })}
-            >
-              <span>GitHub</span>
-              <ExternalLink className="size-3" />
-            </a>
+            <Tip label={t("plugins:market.openRepo", { name })}>
+              <a
+                href={entry.repo}
+                target="_blank"
+                rel="noreferrer"
+                className="ml-auto inline-flex items-center gap-1 font-mono text-caption text-muted-foreground underline-offset-4 transition-colors duration-(--dur-1) hover:text-foreground hover:underline"
+              >
+                <span>GitHub</span>
+                <ExternalLink className="size-3" />
+              </a>
+            </Tip>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={t("plugins:market.openRepo", { name })}
-            aria-label={t("plugins:market.openRepo", { name })}
-            onClick={() => window.open(entry.repo, "_blank", "noopener,noreferrer")}
-          >
-            <ExternalLink className="size-4" />
-          </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
           {installed ? (
             <>
               {showUpdateBtn ? (
-                <Button
-                  variant="default"
-                  size="icon-sm"
-                  data-market-update={entry.id}
-                  disabled={view.busy}
-                  title={updateOneLabel}
-                  aria-label={updateOneLabel}
-                  onClick={onUpdate}
-                >
-                  {view.busy ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUpCircle className="size-4" />}
-                </Button>
+                <Tip label={updateOneLabel}>
+                  <Button
+                    variant="default"
+                    size="icon-sm"
+                    data-market-update={entry.id}
+                    disabled={view.busy}
+                    aria-label={updateOneLabel}
+                    aria-busy={view.busy || undefined}
+                    onClick={onUpdate}
+                    className="dm-touch-target rounded-md"
+                  >
+                    {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
+                  </Button>
+                </Tip>
               ) : null}
-              <Button
-                variant="secondary"
-                size="icon-sm"
-                title={t("plugins:installed.open", { name })}
-                aria-label={t("plugins:installed.open", { name })}
-                onClick={onOpenInstalled}
-              >
-                <ArrowRight className="size-4" />
-              </Button>
+              <Tip label={t("plugins:installed.open", { name })}>
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={t("plugins:installed.open", { name })}
+                  onClick={onOpenInstalled}
+                  className="dm-touch-target rounded-md"
+                >
+                  <ArrowRight className="size-4" />
+                </Button>
+              </Tip>
             </>
           ) : (
-            <Button
-              variant="default"
-              size="icon-sm"
-              disabled={inspecting}
-              title={t("plugins:market.install", { name })}
-              aria-label={t("plugins:market.install", { name })}
-              onClick={() => void startInstall()}
-            >
-              {inspecting ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-            </Button>
+            <Tip label={t("plugins:market.install", { name })}>
+              <Button
+                variant="default"
+                size="icon-sm"
+                data-market-install={entry.id}
+                disabled={inspecting}
+                aria-label={t("plugins:market.install", { name })}
+                aria-busy={inspecting || undefined}
+                onClick={() => void startInstall()}
+                className="dm-touch-target rounded-md"
+              >
+                {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
+              </Button>
+            </Tip>
           )}
         </div>
       </div>

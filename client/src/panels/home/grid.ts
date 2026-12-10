@@ -1,3 +1,5 @@
+import { isRetiredWidget } from "../../../../server/src/contract/placements.ts";
+
 /**
  * 首页的方格（product.md 第 26、47、51 条）：整页 21 列 × 13 行，排版按 1×1 = 44、间距 8；
  * 排好之后整页随面板等比放大缩小，宽和高哪个先顶到边按哪个算。
@@ -66,18 +68,24 @@ export function contentBounds(items: readonly HomeItem[], grid: GridSpec): Conte
   };
 }
 
-/** 按内容边界（或整页）算出以左上角为原点的 translate + scale，让内容正好居中填满面板 */
+/** 按内容边界（或整页）算出以左上角为原点的 translate + scale，让内容正好居中（或按 anchorY 视觉居中）填满面板 */
 export function fitViewTransform(
   pane: Size,
   bounds: ContentBounds,
-  fit = HOME_FIT,
+  fit: { margin: number; min: number; max: number; anchorY?: number } = HOME_FIT,
 ): { tx: number; ty: number; scale: number } {
   const scale = fitScale(pane, bounds, fit);
   const cx = bounds.left + bounds.width / 2;
   const cy = bounds.top + bounds.height / 2;
+  const halfH = (bounds.height * scale) / 2;
+  const desiredCy = pane.height * (fit.anchorY ?? 0.5);
+  const targetCy =
+    pane.height >= halfH * 2 + fit.margin * 2
+      ? Math.min(pane.height - fit.margin - halfH, Math.max(fit.margin + halfH, desiredCy))
+      : pane.height / 2;
   return {
     tx: Math.round((pane.width / 2 - cx * scale) * 100) / 100,
-    ty: Math.round((pane.height / 2 - cy * scale) * 100) / 100,
+    ty: Math.round((targetCy - cy * scale) * 100) / 100,
     scale,
   };
 }
@@ -187,6 +195,7 @@ export function placeMissing(
 ): HomeItem[] {
   const out: HomeItem[] = [];
   for (const item of raw) {
+    if (isRetiredWidget(item.widget)) continue;
     if (live.some((l) => l.key === item.key)) continue;
     if (!isCount(item.w, 1, grid.cols) || !isCount(item.h, 1, grid.rows)) continue;
     if (!isCount(item.x, 0, grid.cols - item.w) || !isCount(item.y, 0, grid.rows - item.h)) continue;
