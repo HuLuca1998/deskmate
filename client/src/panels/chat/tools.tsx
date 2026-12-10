@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { Collapse } from "../../components/collapse.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
@@ -106,23 +107,24 @@ function Row({
           <FileRef raw={filePath} mode="link" variant="row" icon={icon} fallback={null}>
             {title}
           </FileRef>
-          <button
-            type="button"
-            aria-expanded={open}
-            title={toggleTip}
-            aria-label={toggleTip}
-            onClick={onToggle}
-            className="dm-press-row flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {meta}
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
-                open && "rotate-90",
-              )}
-            />
-          </button>
+          <Tip label={toggleTip}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={toggleTip}
+              onClick={onToggle}
+              className="dm-press-row flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {meta}
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
+                  open && "rotate-90",
+                )}
+              />
+            </button>
+          </Tip>
         </div>
       ) : (
         <button

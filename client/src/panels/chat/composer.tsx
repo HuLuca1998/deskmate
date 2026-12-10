@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
@@ -81,30 +82,32 @@ export function Composer({
             )}
           />
           {running ? (
-            <Button
-              variant="secondary"
-              size={compact ? "icon" : "icon-sm"}
-              title={t("chat:composer.stop")}
-              aria-label={t("chat:composer.stop")}
-              onClick={onCancel}
-              className={cn("rounded-lg", compact && "size-11")}
-            >
-              <Square className="size-3 fill-current" />
-            </Button>
+            <Tip label={t("chat:composer.stop")}>
+              <Button
+                variant="secondary"
+                size={compact ? "icon" : "icon-sm"}
+                aria-label={t("chat:composer.stop")}
+                onClick={onCancel}
+                className={cn(compact ? "size-11 rounded-lg" : "dm-touch-target rounded-md")}
+              >
+                <Square className="size-3 fill-current" />
+              </Button>
+            </Tip>
           ) : (
-            <Button
-              size={compact ? "icon" : "icon-sm"}
-              title={t("chat:composer.send")}
-              aria-label={t("chat:composer.send")}
-              disabled={!can}
-              onClick={() => {
-                void send();
-                area.current?.focus();
-              }}
-              className={cn("rounded-lg", compact && "size-11")}
-            >
-              <ArrowUp />
-            </Button>
+            <Tip label={t("chat:composer.send")} shortcut="⏎">
+              <Button
+                size={compact ? "icon" : "icon-sm"}
+                aria-label={t("chat:composer.send")}
+                disabled={!can}
+                onClick={() => {
+                  void send();
+                  area.current?.focus();
+                }}
+                className={cn(compact ? "size-11 rounded-lg" : "dm-touch-target rounded-md")}
+              >
+                <ArrowUp />
+              </Button>
+            </Tip>
           )}
         </div>
         <div
@@ -115,18 +118,19 @@ export function Composer({
         >
           {configPills(config, words).map(({ option, label }) => (
             <DropdownMenu key={option.id}>
-              <DropdownMenuTrigger
-                disabled={option.choices.length === 0}
-                title={words.name(option)}
-                aria-label={words.name(option)}
-                className={cn(
-                  "flex max-w-48 shrink-0 items-center gap-1 rounded-md px-1.5 text-caption text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  compact ? "min-h-11 px-2.5" : "h-6",
-                )}
-              >
-                <span className="truncate">{label}</span>
-                <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
-              </DropdownMenuTrigger>
+              <Tip label={words.name(option)}>
+                <DropdownMenuTrigger
+                  disabled={option.choices.length === 0}
+                  aria-label={words.name(option)}
+                  className={cn(
+                    "dm-press flex max-w-48 shrink-0 items-center gap-1 rounded-sm px-1.5 text-caption text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                    compact ? "min-h-11 rounded-md px-2.5" : "h-6",
+                  )}
+                >
+                  <span className="truncate">{label}</span>
+                  <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden />
+                </DropdownMenuTrigger>
+              </Tip>
               <DropdownMenuContent side="top" align="start" className="max-w-72 min-w-44">
                 <DropdownMenuRadioGroup
                   value={option.value}
@@ -147,12 +151,13 @@ export function Composer({
             </DropdownMenu>
           ))}
           {usage ? (
-            <span
-              title={usageLabel}
-              className={`ml-auto shrink-0 pl-2 text-caption tabular-nums ${pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}
-            >
-              {t("chat:composer.context", { percent: pct })}
-            </span>
+            <Tip label={usageLabel}>
+              <span
+                className={`ml-auto shrink-0 pl-2 text-caption tabular-nums ${pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}
+              >
+                {t("chat:composer.context", { percent: pct })}
+              </span>
+            </Tip>
           ) : null}
         </div>
       </div>

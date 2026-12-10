@@ -2,6 +2,7 @@ import { FolderOpen, LoaderCircle } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
@@ -41,15 +42,17 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
           {row(
             t("chat:env.project"),
             isDesktop ? (
-              <button
-                type="button"
-                title={t("chat:env.reveal")}
-                onClick={onReveal}
-                className="dm-press flex max-w-full items-center gap-1 rounded text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="truncate">{env.project.name}</span>
-                <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
-              </button>
+              <Tip label={t("chat:env.reveal")}>
+                <button
+                  type="button"
+                  aria-label={t("chat:env.reveal")}
+                  onClick={onReveal}
+                  className="dm-press dm-touch-target flex max-w-full items-center gap-1 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="truncate">{env.project.name}</span>
+                  <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
+                </button>
+              </Tip>
             ) : (
               <span className="truncate">{env.project.name}</span>
             ),

@@ -2,6 +2,7 @@ import { Info, MessageSquare } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import { dropWaiting, registerWorkbench } from "./bus.ts";
@@ -137,18 +138,24 @@ export function CompactWorkbench({
             );
           })}
         </div>
-        <Button
-          data-chat-env=""
-          variant={envOpen ? "secondary" : "ghost"}
-          size="icon"
-          title={t("chat:env.title")}
-          aria-label={t("chat:env.title")}
-          aria-pressed={envOpen}
-          onClick={onToggleEnv}
-          className="size-11 shrink-0 text-muted-foreground"
-        >
-          <Info className="size-4" />
-        </Button>
+        <Tip label={t("chat:env.title")} side="bottom" disabled={envOpen}>
+          <Button
+            data-chat-env=""
+            variant="ghost"
+            size="icon"
+            aria-label={t("chat:env.title")}
+            aria-pressed={envOpen}
+            onClick={onToggleEnv}
+            className={cn(
+              "size-11 shrink-0 rounded-lg",
+              envOpen
+                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            )}
+          >
+            <Info className="size-4" />
+          </Button>
+        </Tip>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

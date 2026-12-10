@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Dock } from "../../../../../server/src/contract/workbench.ts";
+import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { DUR, exit } from "../../../lib/motion.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
@@ -126,16 +127,17 @@ export function WorkbenchOverlay({ session, project, overlay, onClose }: Workben
             <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden />
             <span className="truncate">{title}</span>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
-            title={t("common:close")}
-            aria-label={t("shell:closePanel", { name: title })}
-            onClick={onClose}
-          >
-            <X className="size-3.5" />
-          </Button>
+          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="dm-touch-target size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
+              aria-label={t("shell:closePanel", { name: title })}
+              onClick={onClose}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </Tip>
         </header>
         <div className="min-h-0 flex-1">
           <ViewPaneBody session={session} project={project} view={view} />

@@ -2,6 +2,7 @@ import { ChevronRight, Files, FileText, Pencil } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Collapse } from "../../components/collapse.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { fileLabels, type TurnFile } from "./open-file.ts";
 import { useChatFiles } from "./open-file-context.tsx";
@@ -43,31 +44,31 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
             const status = t(f.edited ? "chat:turnFiles.edited" : "chat:turnFiles.read");
             const tip = t("chat:turnFiles.openItem", { path, status });
             return (
-              <button
-                key={path}
-                type="button"
-                data-turn-file={path}
-                data-turn-file-edited={f.edited ? "true" : "false"}
-                title={tip}
-                aria-label={tip}
-                onClick={() => chatFiles.open(f.target)}
-                className={cn(
-                  "dm-press group/tf inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  f.edited
-                    ? "border-primary/25 bg-primary/[0.08] font-medium text-foreground hover:border-primary/45 hover:bg-primary/14"
-                    : "border-border/80 bg-secondary/55 text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {f.edited ? (
-                  <Pencil className="size-3 shrink-0 text-primary" aria-hidden />
-                ) : (
-                  <FileText
-                    aria-hidden
-                    className="size-3 shrink-0 opacity-70 transition-opacity duration-(--dur-1) group-hover/tf:opacity-100"
-                  />
-                )}
-                <span className="min-w-0 truncate">{label}</span>
-              </button>
+              <Tip key={path} label={tip}>
+                <button
+                  type="button"
+                  data-turn-file={path}
+                  data-turn-file-edited={f.edited ? "true" : "false"}
+                  aria-label={tip}
+                  onClick={() => chatFiles.open(f.target)}
+                  className={cn(
+                    "dm-press group/tf inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-caption outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    f.edited
+                      ? "border-primary/25 bg-primary/[0.08] font-medium text-foreground hover:border-primary/45 hover:bg-primary/14"
+                      : "border-border/80 bg-secondary/55 text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  {f.edited ? (
+                    <Pencil className="size-3 shrink-0 text-primary" aria-hidden />
+                  ) : (
+                    <FileText
+                      aria-hidden
+                      className="size-3 shrink-0 opacity-70 transition-opacity duration-(--dur-1) group-hover/tf:opacity-100"
+                    />
+                  )}
+                  <span className="min-w-0 truncate">{label}</span>
+                </button>
+              </Tip>
             );
           })}
         </div>
