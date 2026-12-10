@@ -2,6 +2,7 @@ import type { EventHub } from "../http/events-hub.ts";
 import { AgentSettingsService } from "../modules/agents/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
+import { RoleService } from "../modules/roles/service.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
 import type { Launch } from "./acp/process.ts";
@@ -57,5 +58,10 @@ export function memoryChat(events: EventHub, launch?: Launch) {
       throw new Error("no agents in memory chat");
     },
   });
-  return { projects, sessions, owner, agents };
+  const roles = new RoleService(
+    new JsonFile(undefined, "r.json"),
+    new JsonFile(undefined, "rc.json"),
+    events,
+  );
+  return { projects, sessions, owner, agents, roles };
 }

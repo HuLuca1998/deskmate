@@ -8,6 +8,7 @@ import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
+import { RoleService } from "../modules/roles/service.ts";
 import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
@@ -31,6 +32,8 @@ export interface Chat {
   sessions: SessionService;
   /** 派子 agent（adr-026） */
   dispatch: DispatchService;
+  /** 子代理的角色和调用记录（adr-026 §3.9） */
+  roles: RoleService;
   owner: OwnerService;
   /** 每个 agent 的设置（adr-019） */
   agents: AgentSettingsService;
@@ -141,8 +144,17 @@ export function createChat(opts: {
       },
     },
   });
+  const roles = new RoleService(
+    new JsonFile(opts.home?.configDir, "agent-roles-v1.json"),
+    new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "calls-v1.json",
+    ),
+    opts.events,
+  );
   dispatch = new DispatchService({
     sessions,
+    roles,
     file: new JsonFile(
       opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
       "outbox-v1.json",
@@ -155,9 +167,11 @@ export function createChat(opts: {
     projects,
     sessions,
     dispatch,
+    roles,
     owner,
     agents,
     shutdown() {
+      roles.flush();
       sessions?.shutdown();
       projects.flush();
       owner.flush();

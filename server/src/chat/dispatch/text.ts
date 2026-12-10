@@ -38,7 +38,7 @@ export function rules(o: {
   ];
   if (o.canDelegate)
     out.push(
-      "Delegation: your built-in sub-agent facilities must NOT be used here. To delegate work, use the `agents__*` tools of the deskmate MCP server (agents__start, agents__wait, agents__send, agents__answer, agents__peek, agents__stop). A helper started with agents__start works in the background in its own session. You do not need to wait or poll: when a helper finishes or needs a decision, Deskmate notifies you, even after your turn has ended. Do not redo a helper's work yourself while it is running.",
+      "Delegation: your built-in sub-agent facilities must NOT be used here. To delegate work, use the `agents__*` tools of the deskmate MCP server (agents__roles to see the helper roles, agents__start with a role code, then agents__wait, agents__send, agents__answer, agents__peek, agents__rate, agents__stop). A helper started with agents__start works in the background in its own session. You do not need to wait or poll: when a helper finishes or needs a decision, Deskmate notifies you, even after your turn has ended. Do not redo a helper's work yourself while it is running.",
       "A helper's permission requests and questions come to you, not to the owner. Answer them with agents__answer; if you cannot decide, ask the owner yourself and then answer.",
     );
   else

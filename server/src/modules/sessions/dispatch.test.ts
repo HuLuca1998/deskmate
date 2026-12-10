@@ -1,93 +1,15 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import { test } from "node:test";
 import { Outbox } from "../../chat/dispatch/outbox.ts";
 import { defuse, lastReply, rules } from "../../chat/dispatch/text.ts";
-import { JsonFile } from "../../store/json-file.ts";
 import { DispatchService } from "./dispatch.ts";
-import { setup, until } from "./harness.test.ts";
+import { tick, tree } from "./dispatch-harness.test.ts";
+import { until } from "./harness.test.ts";
 
 /**
  * 派子 agent（adr-026）：上级和下级都是进程内的假 agent（harness.test.ts）。
  * 上级「调工具」由测试直接调 dispatch.call 代替；下级按任务里的 TASK:<做什么> 干活。
  */
-
-async function tree(o: { maxDepth?: number; maxActive?: number } = {}) {
-  let dispatch: DispatchService | undefined;
-  const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>
-    dispatch?.bridge(s),
-  );
-  const file = new JsonFile(path.join(ctx.root, "dispatch"), "outbox.json");
-  dispatch = new DispatchService({
-    sessions: ctx.sessions,
-    file,
-    wakeMs: 15,
-    ...o,
-  });
-  const project = await ctx.projects.add();
-  assert.ok(project);
-  const lead = (await ctx.sessions.create(project.id, "codex")).id;
-  await ready(ctx.sessions, lead);
-  const d = dispatch;
-  /** 调一个派活工具，回解析好的结果；出错的回 {error} */
-  const call = async (
-    session: string,
-    name: string,
-    args: Record<string, unknown> = {},
-  ): Promise<Record<string, unknown>> => {
-    const r = await d.call(session, `agents__${name}`, args);
-    assert.ok(r, name);
-    return r.isError ? { error: r.text } : JSON.parse(r.text);
-  };
-  const start = async (session: string, task: string, role?: string) => {
-    const r = await call(session, "start", {
-      agent: "codex",
-      task,
-      ...(role ? { role } : {}),
-    });
-    assert.equal(typeof r.id, "string", JSON.stringify(r));
-    return r.id as string;
-  };
-  /** 发给某个对话的每一轮话（按存盘里的记录） */
-  const told = (id: string) =>
-    ctx.sessions
-      .get(id)
-      .events.flatMap((e) =>
-        e.type === "notice" || e.type === "user" ? [e] : [],
-      );
-  /** 假 agent 已经收到 TASK:hold <名字>、正挂着（busy 在进程还没起好时就是真的，不能凭它放行） */
-  const holding = async (name: string) => {
-    await until(() =>
-      ctx.agents.seen.prompts.some((p) => p.includes(`TASK:hold ${name}`))
-        ? true
-        : undefined,
-    );
-    await tick(10);
-  };
-  /** 盘上还没投出去的通知 */
-  const boxed = (to: string) => {
-    file.flush();
-    return new Outbox(file).pending(to);
-  };
-  return {
-    ...ctx,
-    dispatch: d,
-    file,
-    lead,
-    call,
-    start,
-    told,
-    project,
-    holding,
-    boxed,
-  };
-}
-
-const ready = (s: { list(): { id: string; status: string }[] }, id: string) =>
-  until(() =>
-    s.list().find((x) => x.id === id)?.status === "ready" ? true : undefined,
-  );
-const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
 test("派出一个下级：是带上级的对话，任务包着信封、记成通知不记成主人的话；它交活后上级被叫醒，汇报只取最后一句", async () => {
   const t = await tree();
@@ -322,7 +244,7 @@ test("层数和数量的上限：到顶的那一层拿不到派遣工具、系�
   assert.deepEqual(t.dispatch.tools(child), []);
   assert.match(
     String(
-      (await t.call(child, "start", { agent: "codex", task: "TASK:echo x" }))
+      (await t.call(child, "start", { role: "worker", task: "TASK:echo x" }))
         .error,
     ),
     /deepest level/,
@@ -335,7 +257,7 @@ test("层数和数量的上限：到顶的那一层拿不到派遣工具、系�
   // 已经有一个在干了：再派被拒
   assert.match(
     String(
-      (await t.call(t.lead, "start", { agent: "codex", task: "TASK:echo y" }))
+      (await t.call(t.lead, "start", { role: "worker", task: "TASK:echo y" }))
         .error,
     ),
     /Too many helpers/,
@@ -362,7 +284,12 @@ test("app 重启：还标着在干活的下级记成出错并留一条通知给�
   box.add({ to: t.lead, from: "gone", kind: "finished", body: { n: 1 } });
   // 换一个新的派遣服务读同一份盘（相当于重启）
   t.file.flush();
-  new DispatchService({ sessions: t.sessions, file: t.file, wakeMs: 15 });
+  new DispatchService({
+    sessions: t.sessions,
+    roles: t.roles,
+    file: t.file,
+    wakeMs: 15,
+  });
   assert.equal(t.sessions.raw(child)?.job, "failed");
   const left = t.boxed(t.lead);
   assert.deepEqual(

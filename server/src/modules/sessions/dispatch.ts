@@ -16,12 +16,20 @@ import {
   type SendMode,
   T,
 } from "../../chat/dispatch/tools.ts";
+import {
+  activeIn,
+  childrenOf,
+  depthOf,
+  rootOf,
+} from "../../chat/dispatch/tree.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import type { AskContent } from "../../contract/chat/events.ts";
 import { isRec } from "../../contract/chat/shape.ts";
-import { AGENT_IDS, type AgentId } from "../../contract/chat/views.ts";
+import type { AgentId } from "../../contract/chat/views.ts";
 import type { JsonFile } from "../../store/json-file.ts";
 import type { Settled } from "../owner/service.ts";
+import type { RoleService } from "../roles/service.ts";
+import { type Reply, roleTool } from "./dispatch-roles.ts";
 import type { SessionService } from "./service.ts";
 
 /**
@@ -35,6 +43,8 @@ import type { SessionService } from "./service.ts";
 
 export interface DispatchDeps {
   sessions: SessionService;
+  /** 角色和调用记录：派活必须带角色代码，每次调用记一行（§3.9） */
+  roles: RoleService;
   file: JsonFile;
   /** 留给某家 agent 写文件的目录（拦自带子 agent 的钩子之类）；不给就少一道硬拦 */
   agentDir?(agent: AgentId): string | undefined;
@@ -52,7 +62,6 @@ const MAX_ACTIVE = 8;
 const WAIT_DEFAULT_S = 45;
 const WAIT_MAX_S = 90;
 
-type Reply = { ok: Record<string, unknown> } | { error: string };
 interface Pending {
   child: string;
   ask: AskContent;
@@ -93,10 +102,17 @@ export class DispatchService {
     const systemPrompt = rules({
       mark: markOf(s),
       canDelegate: this.canDelegate(s.id),
-      ...(s.parent ? { helper: s.role ? { role: s.role } : {} } : {}),
+      ...(s.parent ? { helper: this.helperOf(s) } : {}),
     });
     const agentDir = this.d.agentDir?.(s.agent);
     return agentDir ? { systemPrompt, agentDir } : { systemPrompt };
+  }
+
+  /** 子对话的角色写进系统提示词：名字加角色介绍（角色后来被删了就只剩代码） */
+  private helperOf(s: StoredSession): { role?: string } {
+    if (!s.role) return {};
+    const role = this.d.roles.get(s.role);
+    return { role: role ? `${role.name}. ${role.intro}`.trim() : s.role };
   }
 
   /** 给网关的：这个对话拿得到的派活工具 */
@@ -130,6 +146,8 @@ export class DispatchService {
     name: string,
     a: Record<string, unknown>,
   ): Promise<Reply> {
+    const role = roleTool(this.d.roles, me, name, a);
+    if (role) return role;
     switch (name) {
       case T.list:
         return {
@@ -167,25 +185,37 @@ export class DispatchService {
   private async start(me: string, a: Record<string, unknown>): Promise<Reply> {
     const lead = this.d.sessions.raw(me);
     if (!lead) return { error: "Your session is gone." };
-    const agent = AGENT_IDS.find((x) => x === a.agent);
     const task = text(a.task)?.trim();
-    if (!agent)
-      return { error: `agent must be one of: ${AGENT_IDS.join(", ")}.` };
+    const role = this.d.roles.get(text(a.role) ?? "");
+    if (!role) {
+      const codes = this.d.roles.view().roles.map((r) => r.code);
+      return {
+        error: `role must be the code of an existing role (${codes.join(", ") || "none yet"}). See agents__roles, or create one for this task with agents__role_new.`,
+      };
+    }
     if (!task) return { error: "task is required." };
     if (!this.canDelegate(me))
       return { error: "You are at the deepest level and cannot delegate." };
-    if (this.active(this.rootOf(me)) >= (this.d.maxActive ?? MAX_ACTIVE))
+    const root = rootOf(this.d.sessions, me);
+    if (activeIn(this.d.sessions, root) >= (this.d.maxActive ?? MAX_ACTIVE))
       return {
         error:
           "Too many helpers are working in this task tree. Wait for some to finish before starting more.",
       };
-    const role = text(a.role)?.trim().slice(0, 200);
-    const meta = await this.d.sessions.create(lead.projectId, agent, {
+    const meta = await this.d.sessions.create(lead.projectId, role.agent, {
       parent: me,
-      ...(role ? { role } : {}),
+      role: role.code,
+      chosen: role.chosen,
     });
     const child = this.d.sessions.raw(meta.id);
     if (!child) return { error: "Could not start the helper." };
+    this.d.roles.began({
+      id: child.id,
+      role: role.code,
+      agent: role.agent,
+      chosen: role.chosen,
+      parent: me,
+    });
     this.d.sessions.send(child.id, taskEnvelope(markOf(child), me, task), {
       from: me,
     });
@@ -314,6 +344,7 @@ export class DispatchService {
     if (this.children(id).some((c) => c.job === "working")) return;
     const job = jobOf(stop);
     this.d.sessions.mark(id, { job });
+    this.d.roles.ended(id, job, s.usage?.used);
     this.post({
       to: s.parent,
       from: id,
@@ -445,7 +476,7 @@ export class DispatchService {
   // —— 树 ——
 
   private children(id: string): StoredSession[] {
-    return this.d.sessions.all().filter((s) => s.parent === id);
+    return childrenOf(this.d.sessions, id);
   }
 
   private childOf(me: string, id: unknown): StoredSession | undefined {
@@ -453,42 +484,8 @@ export class DispatchService {
     return c?.parent === me ? c : undefined;
   }
 
-  private depth(id: string): number {
-    let n = 0;
-    for (
-      let s = this.d.sessions.raw(id);
-      s?.parent && n < 100;
-      s = this.d.sessions.raw(s.parent)
-    )
-      n++;
-    return n;
-  }
-
-  private rootOf(id: string): string {
-    let at = id;
-    for (let i = 0; i < 100; i++) {
-      const parent = this.d.sessions.raw(at)?.parent;
-      if (!parent) break;
-      at = parent;
-    }
-    return at;
-  }
-
   private canDelegate(id: string): boolean {
-    return this.depth(id) < (this.d.maxDepth ?? MAX_DEPTH);
-  }
-
-  /** 一棵树里还在干活的下级有几个 */
-  private active(root: string): number {
-    let n = 0;
-    const walk = (id: string) => {
-      for (const c of this.children(id)) {
-        if (c.job === "working") n++;
-        walk(c.id);
-      }
-    };
-    walk(root);
-    return n;
+    return depthOf(this.d.sessions, id) < (this.d.maxDepth ?? MAX_DEPTH);
   }
 
   /** 停掉一个下级和它名下的全部：先标成被停（它们的收尾不再往上报），再取消 */
@@ -496,7 +493,10 @@ export class DispatchService {
     for (const c of this.children(id)) this.stopTree(c.id);
     const s = this.d.sessions.raw(id);
     if (!s) return;
-    if (s.job === "working") this.d.sessions.mark(id, { job: "stopped" });
+    if (s.job === "working") {
+      this.d.sessions.mark(id, { job: "stopped" });
+      this.d.roles.ended(id, "stopped", s.usage?.used);
+    }
     this.queued.delete(id);
     this.settle(id, "cancelled");
     this.outbox.drop((n) => n.from === id || n.to === id);
@@ -512,6 +512,7 @@ export class DispatchService {
     for (const s of this.d.sessions.all()) {
       if (!s.parent || s.job !== "working") continue;
       this.d.sessions.mark(s.id, { job: "failed" });
+      this.d.roles.ended(s.id, "failed", s.usage?.used);
       if (this.d.sessions.raw(s.parent))
         this.outbox.add({
           to: s.parent,

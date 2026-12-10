@@ -37,6 +37,8 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import { projectsApi } from "../modules/projects/api.ts";
 import type { ProjectService } from "../modules/projects/service.ts";
+import { rolesApi } from "../modules/roles/api.ts";
+import type { RoleService } from "../modules/roles/service.ts";
 import { sessionsApi } from "../modules/sessions/api.ts";
 import type { SessionService } from "../modules/sessions/service.ts";
 import { settingsApi } from "../modules/settings/api.ts";
@@ -94,6 +96,8 @@ export interface Services {
     owner: OwnerService;
     /** 每个 agent 的设置（adr-019） */
     agents: AgentSettingsService;
+    /** 子代理的角色和调用记录（adr-026 §3.9） */
+    roles: RoleService;
   };
 }
 
@@ -126,6 +130,7 @@ export function mountAll(s: Services): Router {
     ...environmentApi(s.environment),
     ...codexApi(s.codex),
     ...projectsApi(s.chat.projects),
+    ...rolesApi(s.chat.roles),
     ...sessionsApi(s.chat.sessions),
     ...ownerApi(s.chat.owner),
     ...agentsApi(s.chat.agents),

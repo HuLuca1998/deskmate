@@ -191,7 +191,7 @@ export class SessionService {
   async create(
     projectId: string,
     agent: AgentId,
-    child?: { parent: string; role?: string },
+    child?: { parent: string; role?: string; chosen?: Record<string, string> },
   ): Promise<SessionMeta> {
     this.d.projects().get(projectId);
     const { command } = AGENTS[agent];
@@ -206,10 +206,20 @@ export class SessionService {
       createdAt: now,
       updatedAt: now,
       // 新对话的默认值（adr-019 §2）：会话建好后照「主人选过的」一项项设上
-      chosen: this.d.agentSettings?.chosenFor(agent) ?? {},
+      // 子对话：角色里配的（模型、思考深度……）盖在这家的默认值上
+      chosen: {
+        ...this.d.agentSettings?.chosenFor(agent),
+        ...child?.chosen,
+      },
       config: [],
       mark: randomUUID().slice(0, 8),
-      ...(child ? { ...child, job: "working" as const } : {}),
+      ...(child
+        ? {
+            parent: child.parent,
+            ...(child.role ? { role: child.role } : {}),
+            job: "working" as const,
+          }
+        : {}),
     };
     this.d.store.put(s);
     this.entry(s.id)
