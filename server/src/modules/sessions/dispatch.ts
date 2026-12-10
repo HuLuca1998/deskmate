@@ -29,6 +29,7 @@ import type { AgentId } from "../../contract/chat/views.ts";
 import type { JsonFile } from "../../store/json-file.ts";
 import type { Settled } from "../owner/service.ts";
 import type { RoleService } from "../roles/service.ts";
+import { archiveTree } from "./dispatch-archive.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
 import type { SessionService } from "./service.ts";
 
@@ -54,11 +55,14 @@ export interface DispatchDeps {
   maxDepth?: number;
   /** 一棵树里同时在干活的下级最多几个 */
   maxActive?: number;
+  /** 归档时等上级补评分最多等多久 */
+  rateMs?: number;
 }
 
 const WAKE_MS = 1500;
 const MAX_DEPTH = 3;
 const MAX_ACTIVE = 8;
+const RATE_MS = 120_000;
 const WAIT_DEFAULT_S = 45;
 const WAIT_MAX_S = 90;
 
@@ -84,6 +88,8 @@ export class DispatchService {
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
   private readonly guarded = new Set<string>();
   private readonly waking = new Map<string, NodeJS.Timeout>();
+  /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
+  private readonly asked = new Map<string, () => void>();
 
   constructor(deps: DispatchDeps) {
     this.d = deps;
@@ -93,6 +99,14 @@ export class DispatchService {
       route: (id, ask, signal) => this.route(id, ask, signal),
       settle: (id, state) => this.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
+      archiving: (id) =>
+        archiveTree(id, {
+          sessions: this.d.sessions,
+          roles: this.d.roles,
+          stop: (child) => this.stopTree(child),
+          ask: (who, words) => this.askOnce(who, words),
+          waitMs: this.d.rateMs ?? RATE_MS,
+        }),
     };
     this.recover();
   }
@@ -321,6 +335,13 @@ export class DispatchService {
     const s = this.d.sessions.raw(id);
     if (!s) return;
     this.guarded.delete(id);
+    // 归档前那一轮补评分结束了：交回去接着归档，不做别的
+    const asked = this.asked.get(id);
+    if (asked) {
+      this.asked.delete(id);
+      asked();
+      return;
+    }
     // 等着发给它的话（上级排队的、打断后的新方向）：有就接着发，这一轮的结束不算交活
     const next = this.queued.get(id)?.shift();
     if (next) {
@@ -402,6 +423,29 @@ export class DispatchService {
         this.asks.delete(request);
         p.resolve({ state });
       }
+  }
+
+  /** 发一轮话并等它结束（或到点）；正忙、发不出去就不等 */
+  private askOnce(id: string, words: string): Promise<void> {
+    if (this.d.sessions.busy(id)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.asked.delete(id);
+        resolve();
+      }, this.d.rateMs ?? RATE_MS);
+      timer.unref?.();
+      this.asked.set(id, () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      try {
+        this.d.sessions.send(id, words, {});
+      } catch {
+        this.asked.delete(id);
+        clearTimeout(timer);
+        resolve();
+      }
+    });
   }
 
   /** 硬开关漏了：停下这一轮，让它改走我们的工具 */

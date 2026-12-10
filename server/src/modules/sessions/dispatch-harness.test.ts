@@ -11,7 +11,9 @@ import { setup, until } from "./harness.test.ts";
  * 上级「调工具」由测试直接调 dispatch.call 代替；下级按任务里的 TASK:<做什么> 干活。
  */
 
-export async function tree(o: { maxDepth?: number; maxActive?: number } = {}) {
+export async function tree(
+  o: { maxDepth?: number; maxActive?: number; rateMs?: number } = {},
+) {
   let dispatch: DispatchService | undefined;
   const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>
     dispatch?.bridge(s),

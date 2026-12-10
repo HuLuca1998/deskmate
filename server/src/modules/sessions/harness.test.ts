@@ -194,6 +194,14 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
           await say(`held ${task[2]}`);
           return { stopReason: "end_turn" };
         }
+        if (text.includes("is being archived")) {
+          // 归档前请它补评分的那一轮：挂着，等测试替它调完 agents__rate 再放行
+          await new Promise<void>((res) => {
+            holds.set("archive", res);
+            cancelled = res;
+          });
+          return { stopReason: "end_turn" };
+        }
         if (task?.[1] === "native") {
           // codex 自带子 agent 的那张卡（adr-026 §2.1 实测的形状），然后等着被停
           await ctx.client.notify(m.client.session.update, {

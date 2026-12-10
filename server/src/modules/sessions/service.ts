@@ -89,6 +89,8 @@ export interface SessionHooks {
   ): Promise<Settled> | undefined;
   settle(id: string, state: "expired" | "cancelled"): void;
   nativeAgent(id: string): void;
+  /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
+  archiving(id: string): Promise<void>;
 }
 
 interface Entry {
@@ -342,6 +344,8 @@ export class SessionService {
       archived?: boolean;
     },
   ): Promise<SessionMeta> {
+    if (patch.archived === true && this.stored(id).archivedAt === undefined)
+      await this.hooks?.archiving(id);
     let s = this.stored(id);
     if (patch.title !== undefined) s = { ...s, title: patch.title };
     // 先查完参数再动进程：参数不对时什么都不变

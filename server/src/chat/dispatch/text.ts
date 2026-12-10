@@ -74,6 +74,17 @@ export function noticeEnvelope(
   ].join("\n\n");
 }
 
+/** 归档前请它给还没打分的下级补评分（adr-026 §3.10） */
+export function rateEnvelope(
+  mark: string,
+  helpers: readonly { id: string; role: string; result?: string }[],
+): string {
+  return [
+    `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. This conversation is being archived. Before it closes, rate each helper below with agents__rate: an integer score from 0 to 100 for the quality and usefulness of what it delivered against the brief you gave it, a short task_type, and a one-sentence reason. Decide each criterion you care about first, then give the score. Do not start new work.`,
+    JSON.stringify(helpers, null, 1),
+  ].join("\n\n");
+}
+
 /** 硬开关漏了、agent 还是用了自带的子 agent：这一轮被停下后发的话 */
 export const nativeAgentNotice = (mark: string) =>
   `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. Your last turn was stopped because it used a built-in sub-agent, which is not allowed here. Redo that delegation with the agents__start tool of the deskmate MCP server instead.`;
