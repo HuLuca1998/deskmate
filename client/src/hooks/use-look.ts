@@ -20,7 +20,7 @@ export function applyThemeVars(palette: string, scheme: Scheme, custom: CustomTh
  * 现在实际是深是浅：明暗交给了系统的 nativeTheme（主进程），页面里的 prefers-color-scheme 就是它的结果，
  * 选「跟随系统」时也自动跟着 macOS 变。
  */
-function useScheme(): Scheme {
+function useScheme(mode: Settings["appearance"]["mode"]): Scheme {
   const [dark, setDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
   useEffect(() => {
     const query = window.matchMedia(DARK_QUERY);
@@ -28,6 +28,7 @@ function useScheme(): Scheme {
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
   }, []);
+  if (mode === "dark" || mode === "light") return mode;
   return dark ? "dark" : "light";
 }
 
@@ -38,7 +39,7 @@ function useScheme(): Scheme {
  */
 export function useLook(settings: Settings, onLookChange?: () => void): Scheme {
   const { i18n } = useTranslation();
-  const scheme = useScheme();
+  const scheme = useScheme(settings.appearance.mode);
   const palette = settings.appearance.palette;
   const lastLook = useRef(`${palette}/${scheme}`);
   const changed = useRef(onLookChange);

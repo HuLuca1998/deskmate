@@ -110,6 +110,7 @@ if (home && mode.migrateLegacy) {
 }
 const settingsFile = new JsonFile(home?.configDir, "settings.json");
 const dockFile = new JsonFile(home?.configDir, "dock.json");
+const workbenchFile = new JsonFile(home?.configDir, "workbench.json");
 const placementsFile = new JsonFile(home?.configDir, "placements.json");
 const pluginsFile = new JsonFile(home?.pluginsDir, "registry.json");
 const discordFile = new JsonFile(home?.configDir, "discord.json");
@@ -325,7 +326,7 @@ async function start(): Promise<void> {
       version: app.getVersion(),
     })),
     settings,
-    dock: new DockService(dockFile),
+    dock: new DockService(dockFile, workbenchFile),
     diag: new DiagService((line) => console.log(line)),
     ui,
     pins,

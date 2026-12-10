@@ -1,11 +1,9 @@
-import type { DockviewApi } from "dockview-react";
 import { Archive, ArchiveRestore, LoaderCircle, MessagesSquare, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
-import { openPanel } from "../../components/shell/menu-panel.tsx";
 import { badgeOf } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
@@ -25,7 +23,7 @@ import {
  * 「对话」页（product.md 第 90 条 2026-12-04 追加，参考 Claude 桌面版的会话页、Codex 的归档列表）：
  * 活跃 / 已归档两栏，按项目筛、按字搜；一行一个对话，点开就是对话面板，悬停露出归档（或取消归档）和删除。
  */
-export function SessionsPanel({ api }: { api: DockviewApi }) {
+export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }) {
   const { t } = useT();
   const sessions = useSessions();
   const projects = useProjects();
@@ -149,7 +147,7 @@ export function SessionsPanel({ api }: { api: DockviewApi }) {
                 row={row}
                 now={now}
                 untitled={untitled}
-                onOpen={() => openPanel(api, chatPanelId(row.session.id))}
+                onOpen={() => onOpenPanel(chatPanelId(row.session.id))}
                 onArchive={(archived) => archive(row.session, archived)}
                 onDelete={() => setDeleting({ session: row.session, open: true })}
               />

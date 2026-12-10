@@ -23,7 +23,8 @@
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
-| `src/selfcheck/` | 自查：存窗口画面、量帧 |
+| `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8） |
+| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口，`fixture-plugin/` 是自查用的会话插件 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑
@@ -39,4 +40,4 @@
 
 ## 命令（在仓库根跑）
 
-`make build`、`make start`（隔离开发态；加 `ARGS=--island` 开开发态灵动岛、`ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make dev-stop`（精准停开发进程，绝不关正式版）、`make dev-cli ARGS="status"`、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。
+`make build`、`make web-check` / `make web-serve`（无头自查，不起 Electron）、`make start`（隔离开发态；加 `ARGS=--island` 开开发态灵动岛、`ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make dev-stop`（精准停开发进程，绝不关正式版）、`make dev-cli ARGS="status"`、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。

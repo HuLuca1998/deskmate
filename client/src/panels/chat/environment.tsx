@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 
 /**
@@ -39,15 +40,19 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
           {row(t("chat:env.host"), env.host)}
           {row(
             t("chat:env.project"),
-            <button
-              type="button"
-              title={t("chat:env.reveal")}
-              onClick={onReveal}
-              className="flex max-w-full items-center gap-1 text-left hover:text-primary"
-            >
+            isDesktop ? (
+              <button
+                type="button"
+                title={t("chat:env.reveal")}
+                onClick={onReveal}
+                className="flex max-w-full items-center gap-1 text-left hover:text-primary"
+              >
+                <span className="truncate">{env.project.name}</span>
+                <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
+              </button>
+            ) : (
               <span className="truncate">{env.project.name}</span>
-              <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />
-            </button>,
+            ),
           )}
           {row(
             t("chat:env.path"),

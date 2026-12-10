@@ -27,6 +27,7 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 位置 | 插件怎么声明 | 宿主这边 | 细则 |
 | --- | --- | --- | --- |
 | 菜单页 | `contributes.menu` | 变成 dockview 面板（`client/src/plugins/plugin-panels.ts`） | adr-009 |
+| 对话工作台里的视图（会话插件） | `contributes.views` + `opens[].view` | 对话面板里层版面的一个面板（`client/src/panels/chat/workbench/`） | adr-023 |
 | 首页 / 灵动岛组件 | `contributes.widgets` | 登记进组件登记处（`client/src/widgets/registry.ts`） | adr-004 §11、[06-ui](06-ui.md) |
 | 桌面卡片 | `contributes.desktop` | 透明无框小窗 | product.md 第 70 条 |
 | 设置 | `contributes.settings.fields` + 仓库根 `setting.json` | 设置页按字段生成 | [16-plugins](16-plugins.md) §3 |

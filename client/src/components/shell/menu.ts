@@ -1,4 +1,5 @@
 import { MENU_MODES, MENU_WIDTH, type MenuMode } from "../../../../server/src/contract/settings.ts";
+import { LIGHTS_END, topbarFixedEnd } from "../../lib/platform-rules.ts";
 
 /**
  * 菜单三档的尺寸规矩（product.md 第 46 条）：
@@ -9,16 +10,12 @@ import { MENU_MODES, MENU_WIDTH, type MenuMode } from "../../../../server/src/co
 export const MENU_RAIL = 60;
 /** 图标加文字那一档最宽占窗口宽度的多少（用户定的：20%） */
 export const MENU_MAX_SHARE = 0.2;
+export { LIGHTS_END, topbarFixedEnd };
 /**
- * 窗口左上角红绿灯的右边缘离窗口左边多远：这台机器（macOS 27）上实测约 78，再留一点空。
- * 左边缘落在这个范围里的标签栏要往右让开（docs/rules/05-electron.md §4）。换系统版本时重新量。
+ * 客户端里顶部栏最左边固定区域的右边缘（红绿灯 86 + 切换菜单 28 + 空 6 = 120）；
+ * 浏览器里按 platform-rules 的 topbarFixedEnd("web") 算，不留红绿灯空白。
  */
-export const LIGHTS_END = 86;
-/**
- * 顶部栏最左边固定的那一段到哪为止：红绿灯（86）+ 切换菜单的按钮（28）+ 一点空（6）。
- * 左边缘落在这里面的那组标签往右让开（product.md 第 56 条：按钮不挪，页签挪）。和 base.css 的 --lights、dock.css 的 .topbar-fixed 配套。
- */
-export const TOPBAR_FIXED_END = LIGHTS_END + 28 + 6;
+export const TOPBAR_FIXED_END = topbarFixedEnd("desktop");
 
 /** 图标加文字那一档现在最宽能到多少；窗口太窄时也不比最小宽度小 */
 export function menuMax(windowWidth: number): number {

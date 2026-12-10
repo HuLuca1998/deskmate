@@ -1,4 +1,3 @@
-import type { DockviewApi } from "dockview-react";
 import { ChevronRight, Pin, PinOff, Plug, Settings2, Store } from "lucide-react";
 import { useState } from "react";
 import {
@@ -10,14 +9,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
-import { openPanel } from "./menu-panel.tsx";
 import type { PanelMeta } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
 
 interface PluginMenuGroupProps {
-  containerApi: DockviewApi;
+  onOpenPanel(id: string): void;
   compact: boolean;
+  /** 触摸/手机抽屉模式：放大点击区至 >= 44px，不依赖悬停 */
+  touch?: boolean;
   /** 所有已启用插件的菜单项（浮层里全部展示，方便一键固定/取消固定） */
   allPlugins: readonly PanelMeta[];
   /** 未固定在外层、收在聚合里的插件面板 */
@@ -49,7 +49,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        openOnHover
+        openOnHover={!props.touch}
         delay={60}
         closeDelay={140}
         title={label}
@@ -57,6 +57,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
         aria-current={groupedActive ? "page" : undefined}
         className={cn(
           SIDEBAR_ROW,
+          props.touch && "min-h-11",
           groupedOpen && "text-sidebar-foreground",
           (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
           props.compact && "w-11 justify-center px-0",
@@ -102,8 +103,11 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                     title={itemLabel}
                     aria-label={itemLabel}
                     data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
-                    onClick={() => openPanel(props.containerApi, p.id)}
-                    className="h-8 min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium"
+                    onClick={() => props.onOpenPanel(p.id)}
+                    className={cn(
+                      "min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium",
+                      props.touch ? "min-h-11" : "h-8",
+                    )}
                   >
                     <Icon
                       className={cn(

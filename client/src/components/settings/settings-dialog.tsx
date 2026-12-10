@@ -1,4 +1,4 @@
-import { ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
+import { useCompact } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import {
   resolveSection,
@@ -60,20 +61,26 @@ function SectionItems({ items, env }: { items: readonly SettingItem[]; env: Sett
  */
 export function SettingsDialog(props: DialogProps) {
   const { t } = useT();
+  const compact = useCompact();
   const { sections, env } = props;
   const [query, setQuery] = useState("");
+  const [mobileList, setMobileList] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
   const resolved = resolveSection(sections, props.tab);
   const current = resolved?.section;
   const parent = resolved?.parent;
   const visible = shown(env);
 
-  // 关掉再打开时，搜索框清空
+  // 关掉再打开时，搜索框清空；窄屏下默认回到分类列表
   useEffect(() => {
-    if (!props.open) setQuery("");
+    if (!props.open) {
+      setQuery("");
+      setMobileList(true);
+    }
   }, [props.open]);
 
   const pickTab = (id: string) => {
+    setMobileList(false);
     if (id === current?.id && !query) return;
     setQuery("");
     props.onTab(id);
@@ -97,7 +104,12 @@ export function SettingsDialog(props: DialogProps) {
     <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))] max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none"
+        className={cn(
+          "flex max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none",
+          compact
+            ? "h-full w-full rounded-none pt-[var(--safe-top)] pb-[var(--safe-bottom)]"
+            : "h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))]",
+        )}
         onKeyDownCapture={(event) => {
           // 搜着的时候 Esc 先清搜索
           if (event.key === "Escape" && query) {
@@ -107,20 +119,40 @@ export function SettingsDialog(props: DialogProps) {
           }
         }}
       >
-        <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border)]">
-          <DialogTitle className="text-sm font-semibold">{t("settings:title")}</DialogTitle>
+        <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border-strong)]">
+          <div className="flex items-center gap-1">
+            {compact && !mobileList ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t("shell:back")}
+                aria-label={t("shell:back")}
+                onClick={() => setMobileList(true)}
+                className="-ml-2 size-11"
+              >
+                <ChevronLeft className="size-5" />
+              </Button>
+            ) : null}
+            <DialogTitle className="text-sm font-semibold">{t("settings:title")}</DialogTitle>
+          </div>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size={compact ? "icon" : "icon-sm"}
             title={t("common:close")}
             aria-label={t("common:close")}
             onClick={props.onClose}
+            className={compact ? "size-11" : undefined}
           >
             <X />
           </Button>
         </header>
-        <div className="grid min-h-0 flex-1 grid-cols-[224px_minmax(0,1fr)]">
-          <nav className="flex flex-col gap-3 overflow-y-auto bg-secondary/25 px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border)]">
+        <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
+          <nav
+            className={cn(
+              "flex flex-col gap-3 overflow-y-auto bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
+              compact && !mobileList && "hidden",
+            )}
+          >
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -192,7 +224,7 @@ export function SettingsDialog(props: DialogProps) {
               })}
             </div>
           </nav>
-          <div ref={bodyRef} className="overflow-y-auto px-6 pt-5 pb-7">
+          <div ref={bodyRef} className={cn("overflow-y-auto px-6 pt-5 pb-7", compact && mobileList && "hidden")}>
             {query ? (
               results.length > 0 ? (
                 results.map(({ section, parent: hitParent, items }) => (
@@ -200,7 +232,7 @@ export function SettingsDialog(props: DialogProps) {
                     <button
                       type="button"
                       onClick={() => pickTab(section.id)}
-                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                      className="mb-1 inline-flex items-center gap-1 rounded text-caption font-semibold tracking-wide text-primary-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {hitParent ? (
                         <>

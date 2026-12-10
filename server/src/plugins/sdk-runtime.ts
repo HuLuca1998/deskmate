@@ -7,7 +7,7 @@
  */
 
 import type * as SDK from "./sdk-types.ts";
-import { createWorkspace } from "./sdk-workspace.ts";
+import { createWorkspace, readView } from "./sdk-workspace.ts";
 
 export type * from "./sdk-types.ts";
 
@@ -405,6 +405,7 @@ export async function connect(opts?: {
       return () => openFns.delete(fn);
     },
     id: info.id,
+    view: role === "page" ? readView(page.location?.search) : undefined,
     apiVersion: info.apiVersion,
     api: info.api,
     ui: {

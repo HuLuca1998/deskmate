@@ -30,6 +30,7 @@ export function SessionRow(p: {
   now: number;
   open: boolean;
   active: boolean;
+  touch?: boolean;
   onOpen(): void;
   onRename(): void;
   onArchive(): void;
@@ -43,7 +44,8 @@ export function SessionRow(p: {
   return (
     <div
       className={cn(
-        "group/session relative flex h-[30px] items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
+        "group/session relative flex items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
+        p.touch ? "min-h-11" : "h-[30px]",
         p.active
           ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--border)]"
           : "hover:bg-sidebar-accent/65",
@@ -60,7 +62,8 @@ export function SessionRow(p: {
           setMenu(true);
         }}
         className={cn(
-          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+          "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+          p.touch ? "min-h-11 pr-12" : "pr-9",
           p.active
             ? "font-medium text-sidebar-foreground"
             : p.open
@@ -77,25 +80,31 @@ export function SessionRow(p: {
         ) : null}
         <span className="min-w-0 flex-1 truncate">{title}</span>
       </button>
-      {/* 平时显示相对时间，悬停或开着菜单时淡出，露出操作按钮 */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
-          menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
-        )}
-      >
-        {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
-      </span>
+      {/* 桌面平时显示相对时间、悬停露出操作钮；手机无悬停，直接常驻 44×44 操作钮 */}
+      {!p.touch ? (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
+            menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
+          )}
+        >
+          {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
+        </span>
+      ) : null}
       <Menu
         label={t("shell:projects.sessionMore")}
-        icon={<MoreHorizontal className="size-3.5" />}
+        icon={<MoreHorizontal className="size-4" />}
         open={menu}
         onOpenChange={setMenu}
         width="w-36"
         className={cn(
-          "absolute right-1",
-          menu ? "opacity-100" : "opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
+          "absolute right-0.5",
+          p.touch
+            ? "size-11 opacity-100"
+            : menu
+              ? "opacity-100"
+              : "opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
         )}
       >
         <DropdownMenuItem onClick={p.onRename}>

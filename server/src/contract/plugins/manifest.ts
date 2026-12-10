@@ -5,6 +5,7 @@
  */
 
 import { type McpEntry, readMcpEntry } from "../mcp.ts";
+import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
 import {
   MAX_FIELDS,
   readField,
@@ -132,8 +133,12 @@ export interface PluginManifest {
     exts?: string[];
     /** 由哪个菜单页处理（插件接口 1.8）；不写是第一个菜单项 */
     menu?: string;
+    /** 在对话的工作台里由哪个视图处理（插件接口 1.9，adr-023）；不写只走菜单页 */
+    view?: string;
   }[];
   launcher?: MenuEntry[];
+  /** 对话工作台里的工具视图（插件接口 1.9，adr-023） */
+  views?: ViewEntry[];
   widgets: WidgetEntry[];
   desktop: DesktopEntry[];
   petEvents: PetEventEntry[];
@@ -448,6 +453,12 @@ export function readManifest(raw: unknown): ManifestResult {
     readMenu,
   );
   if (launcher.length > 4) errors.push("contributes.launcher");
+  const views = readList(c.views, "contributes.views", errors, readView);
+  // 会话插件只在对话界面里用（product.md 第 113 条）：不能再挂菜单页、组件、桌面卡片
+  const appSide =
+    menu.length + widgets.length + desktop.length + launcher.length;
+  if (views.length > MAX_VIEWS || (views.length > 0 && appSide > 0))
+    errors.push("contributes.views");
   const opens: NonNullable<PluginManifest["opens"]> = [];
   if (c.opens !== undefined) {
     if (!Array.isArray(c.opens) || c.opens.length > MAX_ITEMS)
@@ -467,7 +478,9 @@ export function readManifest(raw: unknown): ManifestResult {
                   typeof ext === "string" &&
                   /^\.[a-z0-9][a-z0-9.-]*$/.test(ext),
               ))) ||
-          (o.menu !== undefined && !menu.some((x) => x.id === o.menu))
+          (o.menu !== undefined && !menu.some((x) => x.id === o.menu)) ||
+          (o.view !== undefined && !views.some((x) => x.id === o.view)) ||
+          (views.length > 0 && o.view === undefined)
         ) {
           errors.push("contributes.opens");
         } else
@@ -475,6 +488,7 @@ export function readManifest(raw: unknown): ManifestResult {
             kind: o.kind as (typeof opens)[number]["kind"],
             ...(o.exts ? { exts: o.exts as string[] } : {}),
             ...(o.menu ? { menu: o.menu as string } : {}),
+            ...(o.view ? { view: o.view as string } : {}),
           });
       }
   }
@@ -503,6 +517,7 @@ export function readManifest(raw: unknown): ManifestResult {
       menu,
       opens,
       launcher,
+      ...(views.length > 0 ? { views } : {}),
       widgets,
       desktop,
       petEvents,

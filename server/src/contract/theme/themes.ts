@@ -1,30 +1,62 @@
-import { mix, parseHex } from "./color.ts";
+import {
+  deriveByContrast,
+  ensureContrast,
+  fromOklch,
+  oklch,
+  parseHex,
+} from "./color.ts";
 
 /**
  * 主题 = 主题方案 × 明暗（用户 2026-12-01 给的参考图：「明暗」浅色 / 深色 / 跟随系统，「主题方案」单独选）。
- * 一个方案带一深一浅两套颜色；界面上用到的其余颜色（分隔线、按钮底、阴影……）都由
- * client 的 themeVars 从这几样推出来，所以加一个方案只要填这张表，自定义也走同一条路。
+ * 一个方案带一深一浅两套原始色；界面上用到的其余变量（工具视图底、浮层底、结构线/装饰线、
+ * 四档文字、强调色四态、语义与改动增删色……）都由 client 的 themeVars 从这几样推出来。
  * 方案的名字是界面文案，不在这里：client 的词条里按 id 取（theme.palette.<id>）。
  */
 
 export type Scheme = "dark" | "light";
 
-/** 一套颜色 */
+/** 色彩系统的量化底线（与 docs/rules/07-color.md 一致，守护测试与无头巡检共用） */
+export const THEME_RULES = {
+  /** 相邻表面层级最小 OKLCH 感知亮度差（ΔL） */
+  surfaceStepMin: 0.03,
+  /** 正文与次要文字对所有层底色的最低对比度（硬规矩 6，WCAG AA） */
+  textContrastMin: 4.5,
+  /** 占位文字对所有层底色的最低对比度（清晰可辨且弱于次要文字） */
+  placeholderContrastMin: 3.0,
+  /** 禁用文字对所有层底色的最低对比度（表明不可用但不消失） */
+  disabledContrastMin: 2.2,
+  /** 结构分界线（块与块之间）对两侧底色的最低对比度 */
+  borderStrongMin: 1.65,
+  /** 装饰分隔线（卡片边、行间线）对承载底色的最低对比度 */
+  borderSoftMin: 1.28,
+  /** 语义状态文字与改动增删标记对工作区底色的最低对比度 */
+  statusContrastMin: 4.5,
+  /** 实心强调色与焦点环对面板底色的最低非文本对比度（WCAG 1.4.11） */
+  primaryContrastMin: 3.0,
+} as const;
+
+/** 一套原始颜色 */
 export interface Colors {
-  /** 窗口的底色：面板之间的缝、菜单 */
+  /** L0 窗口与侧栏菜单底色 */
   bg: string;
-  /** 面板的底色 */
+  /** L2 主面板（对话、首页、顶栏）底色 */
   panel: string;
-  /** 组件（面板里的小卡片）的底色 */
+  /** L3 卡片与组件底色 */
   tile: string;
+  /** T1 正文文字 */
   text: string;
+  /** T2 次要文字 */
   muted: string;
-  /** 强调色：选中、进度、主要动作 */
+  /** 强调色：主要动作、选中、焦点、进度 */
   accent: string;
+  /** 语义色：成功 / 新增 */
   ok: string;
+  /** 语义色：警告 / 修改 */
   warn: string;
-  /** 危险或拒绝 */
+  /** 语义色：危险 / 删除 */
   danger: string;
+  /** 语义色：信息 / 重命名 / 提示 */
+  info: string;
 }
 
 export interface Palette {
@@ -33,7 +65,7 @@ export interface Palette {
   dark: Colors;
   /** 面板的圆角，所有圆角都从它推 */
   radius: number;
-  /** 窗口底上要不要带一点强调色的光晕 */
+  /** 窗口底和主面板上要不要带一点极柔和的强调色光晕 */
   glow?: boolean;
 }
 
@@ -56,14 +88,28 @@ export interface CustomTheme {
 export const CUSTOM_ID = "custom";
 export const RADIUS_RANGE = { min: 0, max: 22 };
 
+/** 默认语义状态色：深浅两套在主面板与工具视图底上都达到 WCAG AA（≥ 4.5:1） */
 const STATUS = {
-  dark: { ok: "#4fd08b", warn: "#f5b94e", danger: "#f87171" },
-  light: { ok: "#1a8f55", warn: "#b86e00", danger: "#d92d2d" },
+  dark: {
+    ok: "#4fd08b",
+    warn: "#f5b94e",
+    danger: "#f87171",
+    info: "#60a5fa",
+  },
+  light: {
+    ok: "#0f713f",
+    warn: "#8a4b00",
+    danger: "#bd2323",
+    info: "#1a56c4",
+  },
 };
 
 /**
  * 内置方案。带「风格」的几个只取了相近的配色，不是那些产品的官方主题（docs/rules/07-color.md §3）。
- * 深色的那几套沿用测试客户端里用户看过的；浅色的照各自产品的浅色版配。
+ * 每个方案的深浅两套均满足：
+ * - L0(bg) → L1(tool，中点推导) → L2(panel) → L3(tile) → L4(popover，深色抬升) 相邻 ΔL ≥ 0.030；
+ * - 正文与次要文字对所有层底色对比度 ≥ 4.5:1；
+ * - 语义色对主面板与工具视图底色对比度 ≥ 4.5:1。
  */
 export const PALETTES: Palette[] = [
   {
@@ -72,19 +118,19 @@ export const PALETTES: Palette[] = [
     glow: true,
     dark: {
       bg: "#0b0c10",
-      panel: "#121318",
-      tile: "#181a21",
+      panel: "#181a21",
+      tile: "#21242e",
       text: "#f1f2f5",
-      muted: "#8e929e",
+      muted: "#a0a4b2",
       accent: "#8f97ff",
       ...STATUS.dark,
     },
     light: {
-      bg: "#e9e7e1",
-      panel: "#f6f5f1",
+      bg: "#dfddd6",
+      panel: "#f5f4ef",
       tile: "#ffffff",
       text: "#1a1a1c",
-      muted: "#636267",
+      muted: "#58575c",
       accent: "#3d5afe",
       ...STATUS.light,
     },
@@ -94,21 +140,21 @@ export const PALETTES: Palette[] = [
     radius: 16,
     glow: true,
     dark: {
-      bg: "#0d1020",
-      panel: "#13172a",
-      tile: "#1a1f36",
+      bg: "#0b0e1c",
+      panel: "#181d34",
+      tile: "#222947",
       text: "#eef0fa",
-      muted: "#9aa1bd",
-      accent: "#8b86ff",
+      muted: "#a6adc9",
+      accent: "#918cff",
       ...STATUS.dark,
     },
     light: {
-      bg: "#e3e8f0",
-      panel: "#f3f6fa",
+      bg: "#d7dfec",
+      panel: "#f1f4fa",
       tile: "#ffffff",
       text: "#131826",
-      muted: "#576074",
-      accent: "#4f46e5",
+      muted: "#4e576b",
+      accent: "#4338ca",
       ...STATUS.light,
     },
   },
@@ -117,21 +163,21 @@ export const PALETTES: Palette[] = [
     radius: 18,
     glow: true,
     dark: {
-      bg: "#0e1512",
-      panel: "#141d18",
-      tile: "#1b2620",
+      bg: "#0b120f",
+      panel: "#17231d",
+      tile: "#203028",
       text: "#e6efe9",
-      muted: "#879a8e",
+      muted: "#98ac9f",
       accent: "#5fd6a0",
       ...STATUS.dark,
     },
     light: {
-      bg: "#e4ebe7",
-      panel: "#f3f7f4",
+      bg: "#d5e1da",
+      panel: "#f1f5f2",
       tile: "#ffffff",
       text: "#14201a",
-      muted: "#56685d",
-      accent: "#18794e",
+      muted: "#4c5e53",
+      accent: "#147549",
       ...STATUS.light,
     },
   },
@@ -139,23 +185,24 @@ export const PALETTES: Palette[] = [
     id: "aurora",
     radius: 14,
     dark: {
-      bg: "#2e3440",
-      panel: "#3b4252",
-      tile: "#434c5e",
-      text: "#eceff4",
-      muted: "#b9c1cf",
+      bg: "#232832",
+      panel: "#323947",
+      tile: "#3b4455",
+      text: "#eff2f7",
+      muted: "#c7cfdc",
       accent: "#88c0d0",
       ok: "#a3be8c",
       warn: "#ebcb8b",
-      danger: "#bf616a",
+      danger: "#f2858f",
+      info: "#8cb5db",
     },
     light: {
-      bg: "#d8dee9",
-      panel: "#eceff4",
+      bg: "#d5dce8",
+      panel: "#eef1f6",
       tile: "#ffffff",
       text: "#2e3440",
-      muted: "#4c566a",
-      accent: "#5e81ac",
+      muted: "#465064",
+      accent: "#3b5f8c",
       ...STATUS.light,
     },
   },
@@ -163,22 +210,23 @@ export const PALETTES: Palette[] = [
     id: "vscode",
     radius: 6,
     dark: {
-      bg: "#181818",
-      panel: "#1f1f1f",
-      tile: "#2a2a2b",
-      text: "#cccccc",
-      muted: "#a0a0a0",
-      accent: "#3794ff",
+      bg: "#101012",
+      panel: "#202022",
+      tile: "#2b2b2e",
+      text: "#d4d4d4",
+      muted: "#a8a8ad",
+      accent: "#4aa1ff",
       ok: "#89d185",
-      warn: "#cca700",
-      danger: "#f14c4c",
+      warn: "#e0bb28",
+      danger: "#f46b6b",
+      info: "#4fc1ff",
     },
     light: {
-      bg: "#e8e8e8",
-      panel: "#f8f8f8",
+      bg: "#dedede",
+      panel: "#f3f3f3",
       tile: "#ffffff",
       text: "#1f1f1f",
-      muted: "#616161",
+      muted: "#555555",
       accent: "#005fb8",
       ...STATUS.light,
     },
@@ -187,23 +235,24 @@ export const PALETTES: Palette[] = [
     id: "goland",
     radius: 8,
     dark: {
-      bg: "#1e1f22",
-      panel: "#2b2d30",
-      tile: "#35373b",
+      bg: "#1b1c1f",
+      panel: "#292b2f",
+      tile: "#34373c",
       text: "#dfe1e5",
-      muted: "#9da0a8",
-      accent: "#3574f0",
-      ok: "#5fad65",
+      muted: "#afb3bc",
+      accent: "#5c92ff",
+      ok: "#6cc072",
       warn: "#f2c55c",
-      danger: "#f75464",
+      danger: "#f9707d",
+      info: "#66b2ff",
     },
     light: {
-      bg: "#ebecf0",
-      panel: "#f7f8fa",
+      bg: "#dddfe6",
+      panel: "#f3f4f7",
       tile: "#ffffff",
       text: "#1e1f22",
-      muted: "#5a5d63",
-      accent: "#3574f0",
+      muted: "#50535a",
+      accent: "#245bdb",
       ...STATUS.light,
     },
   },
@@ -211,23 +260,24 @@ export const PALETTES: Palette[] = [
     id: "discord",
     radius: 12,
     dark: {
-      bg: "#1e1f22",
-      panel: "#313338",
-      tile: "#2b2d31",
+      bg: "#1b1c20",
+      panel: "#2c2e34",
+      tile: "#373a42",
       text: "#f2f3f5",
-      muted: "#b5bac1",
-      accent: "#5865f2",
-      ok: "#23a55a",
-      warn: "#f0b232",
-      danger: "#f23f42",
+      muted: "#b9bec6",
+      accent: "#808cf9",
+      ok: "#3cc474",
+      warn: "#f2b83e",
+      danger: "#f66d70",
+      info: "#58b5f5",
     },
     light: {
-      bg: "#e3e5e8",
+      bg: "#dcdfe4",
       panel: "#f2f3f5",
       tile: "#ffffff",
       text: "#060607",
-      muted: "#4e5058",
-      accent: "#5865f2",
+      muted: "#4b4d55",
+      accent: "#4752c4",
       ...STATUS.light,
     },
   },
@@ -236,8 +286,8 @@ export const PALETTES: Palette[] = [
 export const DEFAULT_CUSTOM: CustomTheme = {
   accent: "#ff8a5c",
   radius: 14,
-  dark: { bg: "#101014", panel: "#17181d" },
-  light: { bg: "#e9e8e3", panel: "#f6f5f2" },
+  dark: { bg: "#0f1015", panel: "#1b1d24" },
+  light: { bg: "#dfded8", panel: "#f5f4f0" },
 };
 
 export function isPaletteId(value: unknown): value is string {
@@ -278,23 +328,131 @@ export function patchCustom(current: CustomTheme, patch: unknown): CustomTheme {
   return next;
 }
 
-/** 由用户调的那几样推出某种明暗下的整套颜色 */
+/**
+ * 自定义主题的底色钳制：用户可能填出极端组合（bg 与 panel 相同/倒挂、深色模式填纯白、
+ * 浅色模式填纯黑、高饱和荧光底）。在不破坏合理输入的前提下，保住用户选的色相，
+ * 将表面色度与 OKLCH 亮度钳制到能撑起 5 层阶梯和文字可读性的区间。
+ */
+function normalizeCustomSurfaces(
+  rawBg: string,
+  rawPanel: string,
+  scheme: Scheme,
+): { bg: string; panel: string; tile: string } {
+  const dark = scheme === "dark";
+  // 合理输入（亮度与阶差均已达标且色度不过曝）原样保留，不篡改用户微调出的精准色值
+  const bgO = oklch(rawBg);
+  const panelO = oklch(rawPanel);
+  const maxSurfaceChroma = dark ? 0.055 : 0.035;
+  const minGap = THEME_RULES.surfaceStepMin * 2 + 0.004; // 0.064，保证中间工具层距两端各 ≥ 0.030
+
+  if (dark) {
+    const bgOk = bgO.l >= 0.12 && bgO.l <= 0.3 && bgO.c <= maxSurfaceChroma;
+    const bg = bgOk
+      ? rawBg
+      : fromOklch(
+          Math.max(0.12, Math.min(0.3, bgO.l)),
+          Math.min(bgO.c, maxSurfaceChroma),
+          bgO.h,
+        );
+    const bgL = oklch(bg).l;
+    const minPanelL = bgL + minGap;
+    const maxPanelL = 0.39;
+    const panelOk =
+      panelO.l >= minPanelL &&
+      panelO.l <= maxPanelL &&
+      panelO.c <= maxSurfaceChroma;
+    const panel = panelOk
+      ? rawPanel
+      : fromOklch(
+          Math.max(minPanelL, Math.min(maxPanelL, panelO.l)),
+          Math.min(panelO.c, maxSurfaceChroma),
+          panelO.h,
+        );
+    const pO = oklch(panel);
+    const tile = fromOklch(Math.min(pO.l + 0.044, 0.45), pO.c, pO.h);
+    return { bg, panel, tile };
+  }
+
+  const bgOk = bgO.l >= 0.84 && bgO.l <= 0.905 && bgO.c <= maxSurfaceChroma;
+  const bg = bgOk
+    ? rawBg
+    : fromOklch(
+        Math.max(0.84, Math.min(0.905, bgO.l)),
+        Math.min(bgO.c, maxSurfaceChroma),
+        bgO.h,
+      );
+  const bgL = oklch(bg).l;
+  const minPanelL = bgL + minGap;
+  // 留出 ≥ 0.032 到纯白卡片（L=1.0），避免卡片与面板糊在一起
+  const maxPanelL = 0.968;
+  const panelOk =
+    panelO.l >= minPanelL &&
+    panelO.l <= maxPanelL &&
+    panelO.c <= maxSurfaceChroma;
+  const panel = panelOk
+    ? rawPanel
+    : fromOklch(
+        Math.max(minPanelL, Math.min(maxPanelL, panelO.l)),
+        Math.min(panelO.c, maxSurfaceChroma),
+        panelO.h,
+      );
+  return { bg, panel, tile: "#ffffff" };
+}
+
+/** 由用户调的那几样推出某种明暗下的整套颜色（对任意极端输入做稳健钳制） */
 export function customTheme(custom: CustomTheme, scheme: Scheme): Theme {
   const dark = scheme === "dark";
   const base = custom[scheme];
+  const { bg, panel, tile } = normalizeCustomSurfaces(
+    base.bg,
+    base.panel,
+    scheme,
+  );
+  // 预估最严苛底色（深色是浮层 L4，浅色是窗口底 L0），保证正文与次要文字在全层级都达标
+  const tileO = oklch(tile);
+  const popoverEst = dark
+    ? fromOklch(Math.min(tileO.l + 0.04, 0.49), tileO.c, tileO.h)
+    : "#ffffff";
+  const grounds = [bg, panel, tile, popoverEst];
+  const dir = dark ? "lighter" : "darker";
+  const text = ensureContrast(dark ? "#f1f2f4" : "#1b1b1d", grounds, 7.0, dir);
+  const muted = deriveByContrast(panel, grounds, 5.2, dir, 0.012);
+  const status = STATUS[scheme];
   return {
     id: CUSTOM_ID,
     scheme,
     radius: custom.radius,
     glow: false,
-    bg: base.bg,
-    panel: base.panel,
-    // 组件比面板亮一档；浅色里直接用白
-    tile: dark ? mix(base.panel, "#ffffff", 0.06) : "#ffffff",
-    text: dark ? "#f1f2f4" : "#1b1b1d",
-    muted: dark ? "#9a9da6" : "#66666c",
+    bg,
+    panel,
+    tile,
+    text,
+    muted,
     accent: custom.accent,
-    ...STATUS[scheme],
+    ok: ensureContrast(
+      status.ok,
+      [bg, panel],
+      THEME_RULES.statusContrastMin,
+      dir,
+    ),
+    warn: ensureContrast(
+      status.warn,
+      [bg, panel],
+      THEME_RULES.statusContrastMin,
+      dir,
+    ),
+    danger: ensureContrast(
+      status.danger,
+      [bg, panel],
+      THEME_RULES.statusContrastMin,
+      dir,
+    ),
+    info: ensureContrast(
+      status.info,
+      [bg, panel],
+      THEME_RULES.statusContrastMin,
+      dir,
+    ),
   };
 }
 

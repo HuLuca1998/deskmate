@@ -19,6 +19,7 @@ export const qk = {
   agentSettings: ["agents", "settings"] as const,
   settings: ["settings"] as const,
   dock: ["dock"] as const,
+  workbench: (session: string) => ["dock", "workbench", session] as const,
   update: ["update", "state"] as const,
   pins: ["pins"] as const,
   island: ["island", "layout"] as const,

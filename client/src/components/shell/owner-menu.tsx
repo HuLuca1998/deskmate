@@ -42,7 +42,7 @@ function Swatch({ palette }: { palette: string }) {
  * 点开是设置、外观（明暗 + 主题方案）、语言、关于与更新，最底下一行是连接状态和版本。
  * 只有图标那一档只露头像。
  */
-export function OwnerMenu({ compact }: { compact: boolean }) {
+export function OwnerMenu({ compact, touch }: { compact: boolean; touch?: boolean }) {
   const { t } = useT();
   const { settings, patch, openSettings, appInfo, connected } = useShell();
   const owner = appInfo?.owner ?? "…";
@@ -52,7 +52,8 @@ export function OwnerMenu({ compact }: { compact: boolean }) {
         aria-label={t("shell:owner.menu")}
         title={owner}
         className={cn(
-          "flex h-10 w-full items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-sidebar-accent",
+          "flex w-full items-center gap-2 rounded-md px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-sidebar-accent",
+          touch ? "min-h-11" : "h-10",
           compact && "justify-center px-0",
         )}
       >

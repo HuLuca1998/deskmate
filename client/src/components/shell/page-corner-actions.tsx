@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { isDesktop } from "../../lib/platform.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { getPluginPanels, panelMeta, subscribePluginPanels } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
@@ -19,6 +20,9 @@ export function PageCornerActions({ id }: { id: string }) {
   const { plugins } = usePlugins();
   const cards = useDesktopCards();
   useSyncExternalStore(subscribePluginPanels, getPluginPanels);
+
+  // 固定到桌面、桌面卡片、编辑首页（打开组件库窗口）只在客户端有意义（docs/adr-024 §3）
+  if (!isDesktop) return null;
 
   const isHome = id === "home";
   const editing = isHome && homeEdit.editing;

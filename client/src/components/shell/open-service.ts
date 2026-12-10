@@ -1,7 +1,10 @@
 import type { DockviewApi } from "dockview-react";
 import type { OpenRequest } from "../../../../server/src/contract/open.ts";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import { chatPanelId, isChatPanelId } from "../../panels/chat/chat-panels.ts";
+import { viewKey } from "../../../../server/src/contract/workbench.ts";
+import { chatPanelId, isChatPanelId, sessionIdFromPanel } from "../../panels/chat/chat-panels.ts";
+import { showWhenReady, workbenchOf } from "../../panels/chat/workbench/bus.ts";
+import { viewOpener, viewOpenKey } from "../../panels/chat/workbench/views.ts";
 import { sendOpen } from "../../plugins/open-bus.ts";
 import { isPluginPanelId, openerPanel } from "../../plugins/plugin-panels.ts";
 import { openPanel } from "./menu-panel.tsx";
@@ -11,6 +14,7 @@ import { MENU_PANEL, panelMeta } from "./panels.ts";
 /**
  * 「打开」中介在界面这一侧（docs/adr-022-打开中介与对话联动.md §2）：对话里点文件、agent 调工具、
  * 插件自己请求，都走到这里。挑一个声明了能处理的插件 → 把它的面板摆到对话右边 → 目标送进页面。
+ * 从对话里来的先看会话插件（adr-023 §3.5）：有视图声明了能处理，就开在那个对话自己的工作台里。
  * 这里不认识任何插件：只看清单里的 opens。
  */
 export type OpenResult =
@@ -33,7 +37,34 @@ function referencePanel(api: DockviewApi, session: string | undefined): string |
   return active && isChatPanelId(active) ? active : undefined;
 }
 
+/**
+ * 开在对话自己的工作台里。没有会话插件能处理、或者没有对话可挨着，回 undefined，由菜单面板那条老路接。
+ * 对话面板藏在页签后面时工作台没挂着：主人点的、agent 开的先把对话切到前面，视图等工作台挂上再开；跟随的不动。
+ */
+function routeToWorkbench(
+  api: DockviewApi,
+  request: OpenRequest,
+  plugins: readonly PluginInfo[],
+): OpenResult | undefined {
+  const opener = viewOpener(plugins, request.target);
+  const chat = opener ? referencePanel(api, request.session) : undefined;
+  const session = chat ? sessionIdFromPanel(chat) : undefined;
+  if (!opener || !chat || !session) return undefined;
+  const key = viewKey(opener.plugin, opener.view);
+  const page = viewOpenKey(session, key);
+  const delivery = { target: request.target, source: request.source };
+  if (request.source === "follow") {
+    return workbenchOf(session)?.showing(key) && sendOpen(page, delivery) ? "followed" : "skipped";
+  }
+  api.getPanel(chat)?.api.setActive();
+  // 开不出来（对话让不出地方）时工作台自己提示过了，目标不留着
+  if (showWhenReady(session, key)) sendOpen(page, delivery);
+  return "opened";
+}
+
 export function routeOpen(api: DockviewApi, request: OpenRequest, plugins: readonly PluginInfo[]): OpenResult {
+  const inWorkbench = routeToWorkbench(api, request, plugins);
+  if (inWorkbench) return inWorkbench;
   const id = openerPanel(plugins, request.target);
   if (!id || !panelMeta(id)?.plugin) return "noHandler";
   const delivery = { target: request.target, source: request.source };

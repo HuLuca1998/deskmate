@@ -1,45 +1,17 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
-import path from "node:path";
 import { after, before, test } from "node:test";
-import { memoryChat } from "../chat/memory.ts";
 import { readEnvelope } from "../contract/api/envelope.ts";
 import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
-import { AppService } from "../modules/app/service.ts";
-import { memoryCodex } from "../modules/codex/memory.ts";
-import { DiagService } from "../modules/diag/service.ts";
-import { DiscordService } from "../modules/discord/service.ts";
-import { DockService } from "../modules/dock/service.ts";
-import { DragService } from "../modules/drag/service.ts";
-import { memoryEnvironment } from "../modules/environment/memory.ts";
-import { IslandService } from "../modules/island/service.ts";
-import { McpService } from "../modules/mcp/service.ts";
-import { MediaService } from "../modules/media/service.ts";
-import { PermissionService } from "../modules/permissions/service.ts";
-import { PetService } from "../modules/pet/service.ts";
-import { PinService } from "../modules/pins/service.ts";
-import { PlacementService } from "../modules/placements/service.ts";
-import { DesktopCards } from "../modules/plugins/desktop.ts";
-import { PluginService } from "../modules/plugins/service.ts";
-import { PluginState } from "../modules/plugins/state.ts";
-import { SettingsService } from "../modules/settings/service.ts";
-import { ClientMotion } from "../modules/stage/service.ts";
-import { StorageService } from "../modules/storage/service.ts";
-import { SystemMonitorService } from "../modules/system-monitor/service.ts";
-import { UiService } from "../modules/ui/service.ts";
-import { Updater } from "../modules/update/updater.ts";
-import { createDeskmateHome } from "../store/home.ts";
-import { JsonFile } from "../store/json-file.ts";
+import { memoryServices } from "../headless/services.ts";
 import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
 import { mountAll } from "./mount.ts";
 import { BODY_LIMIT, createApiServer, listen } from "./server.ts";
 
 /**
  * 起一个真的本机服务，按 docs/rules/15-api.md 把鉴权、信封、错误码、推送都真调一遍。
- * 用的是真的 service（设置、版面……），存盘落在临时目录。
+ * 用的是真的 service（设置、版面……），存盘落在临时目录；装配和无头自查共用（headless/services.ts）。
  */
 const TOKEN = "t".repeat(32);
 let port = 0;
@@ -63,142 +35,31 @@ const islandSettings = {
   pet: true,
   petSkin: "mochi" as const,
 };
-const island = new IslandService(events, {
-  screen: () => ({
-    bounds: { x: 0, y: 0, width: 1512, height: 982 },
-    workArea: { x: 0, y: 38, width: 1512, height: 944 },
-    internal: true,
-  }),
-  settings: () => islandSettings,
-  window: {
-    setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
-    setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
-    setVisible: (visible) => islandCalls.push(`visible ${visible}`),
-  },
-  openClient: () => islandCalls.push("openClient"),
-  toggleClient: () => islandCalls.push("toggleClient"),
-  closeClient: () => islandCalls.push("closeClient"),
-});
-const pins = new PinService(events, {
-  open: (panel, onGone) => opened.set(panel, onGone),
-  close: (panel) => {
-    const gone = opened.get(panel);
-    opened.delete(panel);
-    gone?.();
-  },
-  focus: (panel) => focused.push(panel),
-});
-const testHome = createDeskmateHome(
-  fs.mkdtempSync(path.join(os.tmpdir(), "api-home-")),
-);
-const pluginState = new PluginState(
-  { stateDir: testHome.pluginsStateDir, cacheDir: testHome.pluginsCacheDir },
-  events,
-);
-const storage = new StorageService({
-  home: testHome,
-  displayHomeDir: testHome.root,
-  pluginState,
-  events,
-});
-const router = mountAll({
-  app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
-  settings: new SettingsService(
-    new JsonFile(fs.mkdtempSync(path.join(os.tmpdir(), "api-")), "s.json"),
-    events,
-    () => {},
-  ),
-  dock: new DockService(new JsonFile(undefined, "d.json")),
-  diag: new DiagService((line) => frames.push(line)),
-  ui: new UiService(events),
-  pins,
-  placements: new PlacementService(new JsonFile(undefined, "p.json"), events),
-  island,
-  pet: new PetService({
-    file: new JsonFile(undefined, "pet.json"),
-    events,
-    petEnabled: () => true,
-    manifestOf: () => undefined,
-    activeManifestOf: () => undefined,
-  }),
-  drag: new DragService(events, {
-    layer: { show: () => {}, hide: () => {} },
-    islandPanel: () => undefined,
-    clientBounds: () => undefined,
-  }),
-  permissions: new PermissionService(events, {
-    status: () => "denied",
-    ask: async () => {},
-    openSettings: () => {},
-  }),
-  motion: new ClientMotion(
-    events,
-    {
-      client: {
-        isShown: () => false,
-        isFocused: () => false,
-        bounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
-        show: () => {},
-        hide: () => {},
-        focus: () => {},
-        capture: async () => null,
-      },
-      stage: {
-        bounds: () => ({ x: 0, y: 0, width: 1512, height: 982 }),
-        show: () => {},
-        hide: () => {},
-      },
-      island: () => ({ x: 0, y: 0, width: 190, height: 38 }),
+const services = memoryServices(events, {
+  frame: (line) => frames.push(line),
+  island: {
+    settings: () => islandSettings,
+    window: {
+      setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
+      setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
+      setVisible: (visible) => islandCalls.push(`visible ${visible}`),
     },
-    "closed",
-  ),
-  update: new Updater({
-    currentVersion: "9.9.9",
-    build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },
-    cacheDir: undefined,
-    bundle: null,
-    arch: "arm64",
-    onChange: (state) => events.publish("update.changed", state),
-    quit: () => {},
-  }),
-  media: new MediaService(events, undefined),
-  discord: new DiscordService({
-    file: new JsonFile(undefined, "discord.json"),
-    events,
-    media: new MediaService(events, undefined),
-    ipc: undefined,
-  }),
-  plugins: new PluginService({
-    root: fs.mkdtempSync(path.join(os.tmpdir(), "plugins-")),
-    records: new JsonFile(undefined, "pl.json"),
-    git: { clone: () => Promise.reject(new Error("no git in this test")) },
-    hosts: { start: () => {}, stop: () => {} },
-    events,
-    state: pluginState,
-  }),
-  pluginState,
-  desktop: new DesktopCards(events, {
-    open: () => {},
-    close: () => {},
-    focus: () => {},
-  }),
-  storage,
-  systemMonitor: new SystemMonitorService(),
-  mcp: new McpService({
-    file: new JsonFile(undefined, "mcp.json"),
-    secretsFile: new JsonFile(undefined, "mcp-secrets.json"),
-    vault: { seal: async (t) => t, open: async (t) => t },
-    events,
-    activePlugins: () => [],
-  }),
-  mcpEndpoints: {
-    base: () => "http://127.0.0.1:0/mcp/",
-    bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
+    openClient: () => islandCalls.push("openClient"),
+    toggleClient: () => islandCalls.push("toggleClient"),
+    closeClient: () => islandCalls.push("closeClient"),
   },
-  environment: memoryEnvironment(events),
-  codex: memoryCodex(events),
-  chat: memoryChat(events),
+  pins: {
+    open: (panel, onGone) => opened.set(panel, onGone),
+    close: (panel) => {
+      const gone = opened.get(panel);
+      opened.delete(panel);
+      gone?.();
+    },
+    focus: (panel) => focused.push(panel),
+  },
 });
+const { pins, island } = services;
+const router = mountAll(services);
 
 before(async () => {
   server = createApiServer({ token: TOKEN, router, events, pingMs: 200 });

@@ -97,90 +97,90 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   }, [containerApi]);
 
   return (
-    <div
-      ref={ref}
-      data-menu-pane=""
-      // 从顶部栏下面开始：上面留出顶部栏的高度（44），透出后面那一整条顶部栏
-      className={cn(
-        "mt-11 flex h-[calc(100%-2.75rem)] flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
-        shell.settings.menu.mode === "hidden" && "opacity-0",
-        compact && "items-center",
-      )}
-    >
-      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
-        {[...CONTENT_PANELS, ...pinned].map((p) => {
-          const open = state.open.has(p.id);
-          const active = state.active === p.id;
-          const title = t(panelTitleKey(p.id));
-          const Icon = p.icon;
-          const isPinnedPlugin = Boolean(p.plugin);
-          const pluginError = p.plugin?.error;
-          const hasError = Boolean(pluginError);
-          const retrying = pluginError?.retryAt !== undefined;
-          const buttonLabel = hasError
-            ? t(retrying ? "plugins:error.menuRetrying" : "plugins:error.menuError", { name: title })
-            : title;
-          const unpinLabel = t("shell:pluginsMenu.unpin", { name: title });
-          return (
-            <div key={p.id} className={cn("group relative flex shrink-0 items-center", compact && "justify-center")}>
-              <button
-                type="button"
-                title={buttonLabel}
-                aria-label={buttonLabel}
-                aria-current={active ? "page" : undefined}
-                data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
-                onClick={() => openPanel(containerApi, p.id)}
-                className={cn(
-                  SIDEBAR_ROW,
-                  "w-full",
-                  (open || hasError) && "text-sidebar-foreground",
-                  active && "bg-sidebar-accent text-sidebar-foreground",
-                  compact && "w-11 justify-center px-0",
-                  !compact && isPinnedPlugin && "group-hover:pr-8 group-focus-within:pr-8",
-                )}
-              >
-                <Icon className={cn("size-4 shrink-0", hasError && (retrying ? "text-warn" : "text-destructive"))} />
-                {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
-                {hasError && !compact ? (
-                  <PluginErrorTag retrying={retrying} />
-                ) : (
-                  <SidebarStatusDot open={open} error={compact && hasError} retrying={retrying} compact={compact} />
-                )}
-              </button>
-              {!compact && isPinnedPlugin ? (
+    <div ref={ref} data-menu-pane="" className="flex h-full flex-col pt-11">
+      {/* 用外层 pt-11 留出顶部栏（44px），避免 margin-top 折叠导致宽屏首帧把「首页」顶到切换菜单钮下面 */}
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
+          shell.settings.menu.mode === "hidden" && "opacity-0",
+          compact && "items-center",
+        )}
+      >
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
+          {[...CONTENT_PANELS, ...pinned].map((p) => {
+            const open = state.open.has(p.id);
+            const active = state.active === p.id;
+            const title = t(panelTitleKey(p.id));
+            const Icon = p.icon;
+            const isPinnedPlugin = Boolean(p.plugin);
+            const pluginError = p.plugin?.error;
+            const hasError = Boolean(pluginError);
+            const retrying = pluginError?.retryAt !== undefined;
+            const buttonLabel = hasError
+              ? t(retrying ? "plugins:error.menuRetrying" : "plugins:error.menuError", { name: title })
+              : title;
+            const unpinLabel = t("shell:pluginsMenu.unpin", { name: title });
+            return (
+              <div key={p.id} className={cn("group relative flex shrink-0 items-center", compact && "justify-center")}>
                 <button
                   type="button"
-                  title={unpinLabel}
-                  aria-label={unpinLabel}
-                  onClick={() => togglePin(p.id)}
-                  className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+                  title={buttonLabel}
+                  aria-label={buttonLabel}
+                  aria-current={active ? "page" : undefined}
+                  data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
+                  onClick={() => openPanel(containerApi, p.id)}
+                  className={cn(
+                    SIDEBAR_ROW,
+                    "w-full",
+                    (open || hasError) && "text-sidebar-foreground",
+                    active && "bg-sidebar-accent text-sidebar-foreground",
+                    compact && "w-11 justify-center px-0",
+                    !compact && isPinnedPlugin && "group-hover:pr-8 group-focus-within:pr-8",
+                  )}
                 >
-                  <PinOff className="size-3" />
+                  <Icon className={cn("size-4 shrink-0", hasError && (retrying ? "text-warn" : "text-destructive"))} />
+                  {compact ? null : <span className="flex-1 truncate text-left">{title}</span>}
+                  {hasError && !compact ? (
+                    <PluginErrorTag retrying={retrying} />
+                  ) : (
+                    <SidebarStatusDot open={open} error={compact && hasError} retrying={retrying} compact={compact} />
+                  )}
                 </button>
-              ) : null}
-            </div>
-          );
-        })}
-        <PluginMenuGroup
-          containerApi={containerApi}
-          compact={compact}
-          allPlugins={plugins.list}
-          groupedPlugins={grouped}
-          pinnedSet={pinnedSet}
-          openPanels={state.open}
-          activePanel={state.active}
-          onTogglePin={togglePin}
-        />
-        {/* 插件在项目上面（用户 2026-12-04 定） */}
-        <ProjectMenuGroup
-          containerApi={containerApi}
-          compact={compact}
-          openPanels={state.open}
-          activePanel={state.active}
-        />
-      </nav>
-      <div className={cn("w-full pt-2", compact && "flex justify-center")}>
-        <OwnerMenu compact={compact} />
+                {!compact && isPinnedPlugin ? (
+                  <button
+                    type="button"
+                    title={unpinLabel}
+                    aria-label={unpinLabel}
+                    onClick={() => togglePin(p.id)}
+                    className="absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color,background-color] duration-(--dur-1) outline-none group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+                  >
+                    <PinOff className="size-3" />
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+          <PluginMenuGroup
+            onOpenPanel={(id) => openPanel(containerApi, id)}
+            compact={compact}
+            allPlugins={plugins.list}
+            groupedPlugins={grouped}
+            pinnedSet={pinnedSet}
+            openPanels={state.open}
+            activePanel={state.active}
+            onTogglePin={togglePin}
+          />
+          {/* 插件在项目上面（用户 2026-12-04 定） */}
+          <ProjectMenuGroup
+            onOpenPanel={(id) => openPanel(containerApi, id)}
+            compact={compact}
+            openPanels={state.open}
+            activePanel={state.active}
+          />
+        </nav>
+        <div className={cn("w-full pt-2", compact && "flex justify-center")}>
+          <OwnerMenu compact={compact} />
+        </div>
       </div>
     </div>
   );
