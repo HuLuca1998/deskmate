@@ -36,16 +36,24 @@ export function createAgentStack(opts: {
   mcp.service.origin = (token) => chat.sessions?.originOfMount(token);
   mcp.service.askOwner = async (token, tool) =>
     chat.sessions?.askTool(token, tool);
-  // 派子 agent 的工具（adr-026）：挂载属于哪个对话，就按那个对话在树里的位置给
+  // 派子 agent 和目标的工具（adr-026）：挂载属于哪个对话，就按那个对话在树里的位置、有没有目标给
   mcp.service.kernel = {
     list(token) {
       const session = chat.sessions.originOfMount(token)?.session;
-      return session ? chat.dispatch.tools(session).map((t) => ({ ...t })) : [];
+      return session
+        ? [...chat.dispatch.tools(session), ...chat.goals.tools(session)].map(
+            (t) => ({ ...t }),
+          )
+        : [];
     },
     call(token, name, args) {
       const session = chat.sessions.originOfMount(token)?.session;
-      return session
-        ? chat.dispatch.call(session, name, args)?.then((r) => ({
+      if (!session) return undefined;
+      const done =
+        chat.dispatch.call(session, name, args) ??
+        chat.goals.call(session, name, args);
+      return done
+        ? Promise.resolve(done).then((r) => ({
             content: [{ type: "text", text: r.text }],
             isError: r.isError,
           }))

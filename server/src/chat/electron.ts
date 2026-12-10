@@ -4,6 +4,9 @@ import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import { AgentSettingsService } from "../modules/agents/service.ts";
+import { fingerprint, runCheck } from "../modules/goals/probe.ts";
+import type { GoalService } from "../modules/goals/service.ts";
+import { createGoals } from "../modules/goals/wire.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
@@ -34,6 +37,8 @@ export interface Chat {
   dispatch: DispatchService;
   /** 子代理的角色和调用记录（adr-026 §3.9） */
   roles: RoleService;
+  /** 主对话的目标（adr-026 §3.14） */
+  goals: GoalService;
   owner: OwnerService;
   /** 每个 agent 的设置（adr-019） */
   agents: AgentSettingsService;
@@ -152,9 +157,22 @@ export function createChat(opts: {
     ),
     opts.events,
   );
+  const all = sessions;
+  const goals = createGoals({
+    file: new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "goals-v1.json",
+    ),
+    events: opts.events,
+    sessions: () => all,
+    projects: () => projects,
+    run: (cwd, command) => runCheck(cwd, command),
+    fingerprint,
+  });
   dispatch = new DispatchService({
     sessions,
     roles,
+    idle: (id, stop) => void goals.idle(id, stop),
     file: new JsonFile(
       opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
       "outbox-v1.json",
@@ -168,10 +186,12 @@ export function createChat(opts: {
     sessions,
     dispatch,
     roles,
+    goals,
     owner,
     agents,
     shutdown() {
       roles.flush();
+      goals.flush();
       sessions?.shutdown();
       projects.flush();
       owner.flush();

@@ -17,7 +17,7 @@
 | `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
 | `src/workspace/` | 工作区（adr-020）：项目内读文件、监听、只读的 git；授权、监听中枢、接口在 `modules/workspace/`，「打开」中介的约定在 `contract/open.ts`（adr-022） |
-| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`） |
+| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
 | `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
 | `src/codex/` | 按行改 TOML，只动指定的几行（product.md 第 92 条）；读写 codex 自己配置的服务和接口在 `modules/codex/` |
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |

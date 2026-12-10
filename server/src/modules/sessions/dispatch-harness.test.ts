@@ -12,7 +12,12 @@ import { setup, until } from "./harness.test.ts";
  */
 
 export async function tree(
-  o: { maxDepth?: number; maxActive?: number; rateMs?: number } = {},
+  o: {
+    maxDepth?: number;
+    maxActive?: number;
+    rateMs?: number;
+    idle?: (id: string, stop: string) => void;
+  } = {},
 ) {
   let dispatch: DispatchService | undefined;
   const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>

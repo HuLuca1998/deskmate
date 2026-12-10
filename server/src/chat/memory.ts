@@ -1,5 +1,6 @@
 import type { EventHub } from "../http/events-hub.ts";
 import { AgentSettingsService } from "../modules/agents/service.ts";
+import { createGoals } from "../modules/goals/wire.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
 import { RoleService } from "../modules/roles/service.ts";
@@ -63,5 +64,15 @@ export function memoryChat(events: EventHub, launch?: Launch) {
     new JsonFile(undefined, "rc.json"),
     events,
   );
-  return { projects, sessions, owner, agents, roles };
+  const all = sessions;
+  const goals = createGoals({
+    file: new JsonFile(undefined, "g.json"),
+    events,
+    sessions: () => all,
+    projects: () => projects,
+    // 只放内存的这一套不跑主人的命令
+    run: async () => ({ ok: false, tail: "checks do not run in memory chat" }),
+    fingerprint: async () => "memory",
+  });
+  return { projects, sessions, owner, agents, roles, goals };
 }

@@ -39,6 +39,7 @@ export const EVENT_TYPES = [
   "mcp.changed",
   "projects.changed",
   "roles.changed",
+  "goals.changed",
   "sessions.changed",
   "sessions.meta",
   "sessions.event",

@@ -15,6 +15,8 @@ import { dragApi } from "../modules/drag/api.ts";
 import type { DragService } from "../modules/drag/service.ts";
 import { environmentApi } from "../modules/environment/api.ts";
 import type { EnvironmentService } from "../modules/environment/service.ts";
+import { goalsApi } from "../modules/goals/api.ts";
+import type { GoalService } from "../modules/goals/service.ts";
 import { islandApi } from "../modules/island/api.ts";
 import type { IslandService } from "../modules/island/service.ts";
 import { type MountEndpoints, mcpApi } from "../modules/mcp/api.ts";
@@ -98,6 +100,8 @@ export interface Services {
     agents: AgentSettingsService;
     /** 子代理的角色和调用记录（adr-026 §3.9） */
     roles: RoleService;
+    /** 主对话的目标（adr-026 §3.14） */
+    goals: GoalService;
   };
 }
 
@@ -131,6 +135,7 @@ export function mountAll(s: Services): Router {
     ...codexApi(s.codex),
     ...projectsApi(s.chat.projects),
     ...rolesApi(s.chat.roles),
+    ...goalsApi(s.chat.goals),
     ...sessionsApi(s.chat.sessions),
     ...ownerApi(s.chat.owner),
     ...agentsApi(s.chat.agents),

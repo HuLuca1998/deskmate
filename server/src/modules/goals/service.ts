@@ -1,0 +1,304 @@
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import {
+  type CheckResult,
+  type Criterion,
+  type Goal,
+  readGoals,
+  spinning,
+  unmet,
+} from "../../contract/chat/goal.ts";
+import { isRec } from "../../contract/chat/shape.ts";
+import type { EventHub } from "../../http/events-hub.ts";
+import type { JsonFile } from "../../store/json-file.ts";
+import {
+  continueEnvelope,
+  type GoalTool,
+  goalTools,
+  wrapUpEnvelope,
+} from "./text.ts";
+
+/**
+ * 主对话的目标（adr-026 §3.14、§3.15）：主人设，Deskmate 管。主对话一轮结束、名下没人在干时来这里：
+ * 1. Deskmate 自己在项目里跑完成标准里的命令（不信 agent 说的「测试过了」）；
+ * 2. 没命令的那几条要 agent 用 goal__claim 逐条举证；
+ * 3. 都过了记成 claimed，等主人说了算；没过就发下一轮，写明还差哪几条。
+ * 预算用完只发一轮收尾；连续几次检查工作区都没变、或者改回了以前的样子，就停下来报给主人。
+ * 第三道（另一个 agent 验收）还没做。
+ */
+
+export interface GoalDeps {
+  file: JsonFile;
+  events: EventHub;
+  /** 这个对话还在不在、是不是主对话、信封的标记、项目目录 */
+  session(id: string): { root: boolean; mark: string; cwd: string } | undefined;
+  /** 往主对话里发一轮话（Deskmate 自动发的，不是主人说的）；发不出去回 false */
+  send(id: string, text: string): boolean;
+  /** 在项目目录里跑一条检查命令：退出码是不是 0、输出的尾巴 */
+  run(cwd: string, command: string): Promise<{ ok: boolean; tail: string }>;
+  /** 工作区现在的指纹：内容一样就一样 */
+  fingerprint(cwd: string): Promise<string>;
+  /** 连续几次检查指纹不变算没进展 */
+  stallAfter?: number;
+}
+
+export interface GoalInput {
+  session?: unknown;
+  objective?: unknown;
+  criteria?: unknown;
+  maxTurns?: unknown;
+  maxMinutes?: unknown;
+}
+
+export const GOAL_ACTIONS = [
+  "pause",
+  "resume",
+  "accept",
+  "reject",
+  "clear",
+] as const;
+export type GoalAction = (typeof GOAL_ACTIONS)[number];
+
+const STALL_AFTER = 3;
+const positive = (v: unknown) =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined;
+
+export class GoalService {
+  private readonly d: GoalDeps;
+  private goals: Goal[];
+  /** 正在跑检查的：同一个对话不叠着跑 */
+  private readonly checking = new Set<string>();
+
+  constructor(deps: GoalDeps) {
+    this.d = deps;
+    this.goals = readGoals(
+      (deps.file.read() as { goals?: unknown } | null)?.goals,
+    );
+  }
+
+  get(session: string): Goal | undefined {
+    return this.goals.find((g) => g.session === session);
+  }
+
+  /** 主人设目标（或整个换掉）：只能设给主对话。完成标准没给 id 的按顺序编号 */
+  save(input: GoalInput): Goal {
+    const session = typeof input.session === "string" ? input.session : "";
+    if (!this.d.session(session)?.root)
+      throw new ApiError(ERRORS.invalid, { field: "session" });
+    const objective =
+      typeof input.objective === "string" ? input.objective.trim() : "";
+    if (!objective || objective.length > 8000)
+      throw new ApiError(ERRORS.invalid, { field: "objective" });
+    const criteria: Criterion[] = [];
+    for (const raw of Array.isArray(input.criteria) ? input.criteria : []) {
+      const text = isRec(raw) && typeof raw.text === "string" ? raw.text : raw;
+      if (typeof text !== "string" || !text.trim()) continue;
+      const command =
+        isRec(raw) && typeof raw.command === "string" && raw.command.trim()
+          ? raw.command.trim().slice(0, 2000)
+          : undefined;
+      criteria.push({
+        id: `c${criteria.length + 1}`,
+        text: text.trim().slice(0, 1000),
+        ...(command ? { command } : {}),
+      });
+      if (criteria.length >= 50) break;
+    }
+    const now = Date.now();
+    const maxTurns = positive(input.maxTurns);
+    const maxMinutes = positive(input.maxMinutes);
+    const goal: Goal = {
+      session,
+      objective,
+      criteria,
+      ...(maxTurns ? { maxTurns } : {}),
+      ...(maxMinutes ? { maxMinutes } : {}),
+      status: "active",
+      turns: 0,
+      startedAt: now,
+      updatedAt: now,
+      checks: [],
+      evidence: {},
+      prints: [],
+    };
+    this.put(goal);
+    return goal;
+  }
+
+  /** 主人的几个动作：暂停、继续、认可（达成）、打回（接着干）、清掉 */
+  act(session: string, action: GoalAction, note?: string): Goal | undefined {
+    const g = this.get(session);
+    if (!g) throw new ApiError(ERRORS.invalid, { field: "session" });
+    if (action === "clear") {
+      this.goals = this.goals.filter((x) => x.session !== session);
+      this.changed(session);
+      return undefined;
+    }
+    const next: Goal = { ...g, updatedAt: Date.now() };
+    delete next.reason;
+    if (action === "pause") next.status = "paused";
+    else if (action === "accept") next.status = "achieved";
+    else {
+      // 继续、打回：重新开始算空转；打回的清掉举证，带上主人的话接着干
+      next.status = "active";
+      next.prints = [];
+      if (action === "reject") next.evidence = {};
+    }
+    this.put(next);
+    if (action === "reject") this.continueWith(next, note);
+    return next;
+  }
+
+  /** 对话删了：目标一起清 */
+  forget(session: string): void {
+    if (!this.get(session)) return;
+    this.goals = this.goals.filter((g) => g.session !== session);
+    this.changed(session);
+  }
+
+  // —— 给网关的 ——
+
+  /** 有在做的目标的主对话才拿得到这两个工具 */
+  tools(session: string): GoalTool[] {
+    return this.get(session)?.status === "active" ? goalTools() : [];
+  }
+
+  call(
+    session: string,
+    name: string,
+    args: unknown,
+  ): { text: string; isError: boolean } | undefined {
+    const g = this.get(session);
+    if (name === "goal__get")
+      return g
+        ? { text: JSON.stringify(brief(g)), isError: false }
+        : { text: "No goal is set for this conversation.", isError: true };
+    if (name !== "goal__claim") return undefined;
+    if (g?.status !== "active")
+      return { text: "There is no active goal to claim.", isError: true };
+    const given = isRec(args) && isRec(args.evidence) ? args.evidence : {};
+    const evidence: Record<string, string> = {};
+    for (const c of g.criteria) {
+      const v = given[c.id];
+      if (typeof v === "string" && v.trim())
+        evidence[c.id] = v.trim().slice(0, 2000);
+    }
+    this.put({ ...g, evidence, updatedAt: Date.now() });
+    const missing = g.criteria.filter((c) => !evidence[c.id]);
+    return {
+      text: JSON.stringify({
+        recorded: Object.keys(evidence),
+        missing_evidence: missing.map((c) => c.id),
+        note: "Deskmate will now run its own checks. If any criterion is not actually met, you will be asked to continue.",
+      }),
+      isError: false,
+    };
+  }
+
+  // —— 一轮结束 ——
+
+  /**
+   * 主对话一轮结束、名下没有在干的下级、没有要发给它的话时由派遣那一层来叫。
+   * stop 是这一轮怎么结束的：主人点了停止（cancelled）就不续跑，等主人再说话
+   */
+  async idle(session: string, stop: string): Promise<void> {
+    const g = this.get(session);
+    const s = this.d.session(session);
+    if (!s || g?.status !== "active" || stop === "cancelled") return;
+    if (this.checking.has(session)) return;
+    this.checking.add(session);
+    try {
+      await this.evaluate(g, s.cwd);
+    } finally {
+      this.checking.delete(session);
+    }
+  }
+
+  private async evaluate(g: Goal, cwd: string): Promise<void> {
+    const checks: CheckResult[] = [];
+    for (const c of g.criteria) {
+      if (c.command === undefined) continue;
+      const r = await this.d
+        .run(cwd, c.command)
+        .catch((err) => ({ ok: false, tail: String(err) }));
+      checks.push({ id: c.id, ok: r.ok, tail: r.tail.slice(-4000) });
+    }
+    const passed = checks.filter((k) => k.ok).length;
+    const print = `${await this.d.fingerprint(cwd).catch(() => "?")}|${passed}`;
+    // 跑检查的这段时间里主人可能改了目标：以现在的为准
+    const now = this.get(g.session);
+    if (now?.status !== "active" || now.startedAt !== g.startedAt) return;
+    let next: Goal = {
+      ...now,
+      checks,
+      prints: [...now.prints, print].slice(-50),
+      updatedAt: Date.now(),
+    };
+    if (unmet(next).length === 0) {
+      next.status = "claimed";
+      this.put(next);
+      return;
+    }
+    const spin = spinning(next.prints, this.d.stallAfter ?? STALL_AFTER);
+    if (spin) {
+      next = { ...next, status: "blocked", reason: `goal.${spin}` };
+      this.put(next);
+      return;
+    }
+    const minutes = (Date.now() - next.startedAt) / 60_000;
+    const spent =
+      (next.maxTurns !== undefined && next.turns >= next.maxTurns) ||
+      (next.maxMinutes !== undefined && minutes >= next.maxMinutes);
+    if (spent) {
+      // 预算用完：只发一轮收尾，然后停
+      next.status = "exhausted";
+      this.put(next);
+      const mark = this.d.session(next.session)?.mark ?? "";
+      this.d.send(next.session, wrapUpEnvelope(mark, next));
+      return;
+    }
+    this.continueWith(next);
+  }
+
+  /** 发下一轮：写明还差哪几条、预算还剩多少；发出去了才算一轮 */
+  private continueWith(g: Goal, note?: string): void {
+    const mark = this.d.session(g.session)?.mark ?? "";
+    if (this.d.send(g.session, continueEnvelope(mark, g, note)))
+      this.put({ ...g, turns: g.turns + 1, updatedAt: Date.now() });
+    else this.put(g);
+  }
+
+  flush(): void {
+    this.d.file.flush();
+  }
+
+  private put(g: Goal): void {
+    this.goals = [...this.goals.filter((x) => x.session !== g.session), g];
+    this.changed(g.session);
+  }
+
+  private changed(session: string): void {
+    this.d.file.write({ goals: this.goals });
+    this.d.events.publish("goals.changed", {
+      session,
+      goal: this.get(session) ?? null,
+    });
+  }
+}
+
+/** 给 agent 看的目标：最终状态、每一条过没过、预算 */
+function brief(g: Goal): Record<string, unknown> {
+  const open = new Set(unmet(g).map((c) => c.id));
+  return {
+    objective: g.objective,
+    criteria: g.criteria.map((c) => ({
+      id: c.id,
+      text: c.text,
+      verified_by: c.command ? `Deskmate runs: ${c.command}` : "your evidence",
+      met: !open.has(c.id),
+    })),
+    turns_used: g.turns,
+    ...(g.maxTurns === undefined ? {} : { max_turns: g.maxTurns }),
+    ...(g.maxMinutes === undefined ? {} : { max_minutes: g.maxMinutes }),
+    status: g.status,
+  };
+}

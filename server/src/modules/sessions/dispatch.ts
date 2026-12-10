@@ -57,6 +57,11 @@ export interface DispatchDeps {
   maxActive?: number;
   /** 归档时等上级补评分最多等多久 */
   rateMs?: number;
+  /**
+   * 主对话一轮结束、没有要发给它的话、名下没有在干的下级：目标那一层接着看要不要续跑（§3.14）。
+   * stop 是这一轮怎么结束的
+   */
+  idle?(id: string, stop: string): void;
 }
 
 const WAKE_MS = 1500;
@@ -360,9 +365,13 @@ export class DispatchService {
       this.wake(id);
       return;
     }
-    if (!s.parent || s.job !== "working") return;
-    // 名下还有下级没交活：这一轮结束不算交活，等下级的通知把它叫醒
+    // 名下还有下级没交活：这一轮结束不算交活（主对话也不算空下来），等下级的通知把它叫醒
     if (this.children(id).some((c) => c.job === "working")) return;
+    if (!s.parent) {
+      this.d.idle?.(id, stop);
+      return;
+    }
+    if (s.job !== "working") return;
     const job = jobOf(stop);
     this.d.sessions.mark(id, { job });
     this.d.roles.ended(id, job, s.usage?.used);
