@@ -35,7 +35,40 @@
     "untitled": "工具调用",
     "noDetail": "没有更多内容",
     "expand": "展开详情",
-    "collapse": "收起详情"
+    "collapse": "收起详情",
+    "empty": "没有内容",
+    "json": {
+      "items": "{{count}} 项",
+      "keys": "{{count}} 个字段",
+      "more": "显示其余 {{count}} 项",
+      "copy": "复制 JSON"
+    },
+    "raw": {
+      "show": "查看原始数据",
+      "hide": "隐藏原始数据",
+      "args": "参数",
+      "result": "原始结果"
+    },
+    "receipt": {
+      "undo": "撤回这次改动",
+      "redo": "恢复这次改动",
+      "undone": "已撤回",
+      "viewChanges": "查看改动前后",
+      "changesCount": "{{count}} 项改动",
+      "added": "新增",
+      "removed": "移除",
+      "changed": "修改",
+      "unchanged": "未变化",
+      "before": "改动前",
+      "after": "改动后",
+      "close": "关闭"
+    }
+  },
+  "context": {
+    "items": "带入{{name}} {{count}} 条",
+    "brought": "已带入{{name}}",
+    "late": "{{name}} 没赶上",
+    "lateDetail": "超过时限，本轮未带入"
   },
   "file": {
     "openInSide": "在右侧打开 {{path}}"
