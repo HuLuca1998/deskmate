@@ -19,13 +19,17 @@ test("认得出自己在不在 .app 里", () => {
   assert.equal(bundleOf("/usr/local/bin/node"), null);
 });
 
-/** 造一个假的 .app：MacOS/Deskmate 是个睡 20 秒的脚本；假的 open 前 fails 次什么都不起，之后把它起起来 */
+/**
+ * 造一个假的 .app：MacOS/Deskmate 是个睡 20 秒的脚本；假的 open 前 fails 次什么都不起，之后把它起起来。
+ * 脚本里不用 exec：exec 之后进程的命令行变成 sleep，按路径就找不到它了，只剩 exec 之前那几毫秒能被看见——
+ * 机器忙的时候（2026-12-10：同时有别的构建在跑）那一下错过去，测试就红。
+ */
 function fakeApp(fails: number) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "dm-relaunch-"));
   const bundle = path.join(root, "My Apps", "Deskmate.app");
   fs.mkdirSync(path.join(bundle, "Contents", "MacOS"), { recursive: true });
   const exe = path.join(bundle, "Contents", "MacOS", "Deskmate");
-  fs.writeFileSync(exe, "#!/bin/sh\nexec sleep 20\n", { mode: 0o755 });
+  fs.writeFileSync(exe, "#!/bin/sh\nsleep 20\n", { mode: 0o755 });
   const count = path.join(root, "count");
   const opener = path.join(root, "open");
   fs.writeFileSync(
