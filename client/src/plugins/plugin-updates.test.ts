@@ -30,6 +30,9 @@ test("要不要再点头：什么都没多要就不用；多要任何一样、�
     { addedTools: true },
     { addedWorkspace: ["git"] },
     { mcpChanged: ["srv"] },
+    { addedContext: true },
+    { addedFreeTools: ["memory_save"] },
+    { grewDataQuota: 8 },
   ];
   for (const c of cases)
     assert.equal(upgradeNeedsReview(staged("x", NEW, { ...noAdds, ...c })), true, JSON.stringify(c));

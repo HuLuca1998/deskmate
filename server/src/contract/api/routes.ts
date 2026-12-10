@@ -100,6 +100,7 @@ export const ROUTES = {
   sessionsDelete: route("DELETE", "/api/v1/sessions/deleteSession"),
   sessionsSendPrompt: route("POST", "/api/v1/sessions/sendPrompt"),
   sessionsCancelTurn: route("POST", "/api/v1/sessions/cancelTurn"),
+  sessionsUndoReceipt: route("POST", "/api/v1/sessions/undoReceipt"),
   ownerListRequests: route("GET", "/api/v1/owner/listRequests"),
   ownerAnswerRequest: route("POST", "/api/v1/owner/answerRequest"),
   environmentGet: route("GET", "/api/v1/environment/getEnvironment"),

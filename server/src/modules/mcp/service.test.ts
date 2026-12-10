@@ -29,7 +29,7 @@ function fakeConn(started: McpTransport[], calls: string[]) {
       ],
       callTool: async (name) => {
         calls.push(name);
-        // 下游自己塞了 view：网关不该收、也不该交给 agent（adr-027 §7）
+        // 下游自己塞了 view：网关不该收、也不该交给 agent（adr-028 §7）
         return {
           content: [{ type: "text", text: `ran ${name}` }],
           view: { kind: "markdown", text: "spoofed" },
@@ -41,7 +41,14 @@ function fakeConn(started: McpTransport[], calls: string[]) {
   };
 }
 
-function setup(plugins: { id: string; name: string; mcp: McpEntry[] }[] = []) {
+function setup(
+  plugins: {
+    id: string;
+    name: string;
+    mcp: McpEntry[];
+    freeTools?: string[];
+  }[] = [],
+) {
   const started: McpTransport[] = [];
   const calls: string[] = [];
   const service = new McpService({
@@ -159,7 +166,14 @@ test("插件的工具：经插件的推送流调过去，插件交回结果；�
   service.hub.subscribe("monitor", (e) => {
     service.hub.answer("monitor", {
       callId: e.callId,
-      result: { content: [{ type: "text", text: `cpu for ${e.name}` }] },
+      result: {
+        content: [
+          {
+            type: "text",
+            text: `cpu for ${e.type === "tool.call" ? e.name : ""}`,
+          },
+        ],
+      },
     });
   });
   const mount = service.createMount("t", false);
@@ -366,4 +380,74 @@ test("下游服务带了 view 也不收、不交给 agent", async () => {
   assert.equal("view" in r, false);
   assert.equal(calls[1]?.view, undefined);
   assert.deepEqual(calls[1]?.result, { text: "ran search" });
+});
+
+test("装时免问：清单列了的工具默认直接用；自标别人会看到的不算；主人改回每次问以主人为准", async () => {
+  const { service } = setup([
+    { id: "memory", name: "记忆", mcp: [], freeTools: ["save", "post"] },
+  ]);
+  service.hub.set("memory", [
+    {
+      name: "save",
+      description: "d",
+      inputSchema: { type: "object" },
+      effect: "local",
+    },
+    {
+      name: "post",
+      description: "d",
+      inputSchema: { type: "object" },
+      effect: "outward",
+    },
+    {
+      name: "list",
+      description: "d",
+      inputSchema: { type: "object" },
+      effect: "read",
+    },
+  ]);
+  const approval = () =>
+    Object.fromEntries(
+      (
+        service.view().servers.find((x) => x.id === "plugin.memory")?.tools ??
+        []
+      ).map((t) => [t.name, t.approval]),
+    );
+  assert.deepEqual(approval(), { save: "auto", post: "ask", list: "ask" });
+  service.updateTool("plugin.memory", "save", { approval: "ask" });
+  assert.deepEqual(approval(), { save: "ask", post: "ask", list: "ask" });
+});
+
+test("中枢：回执、开场带入经同一条推送流发给插件，插件交回；没在跑回错误结果", async () => {
+  const { service } = setup();
+  const hub = service.hub;
+  assert.equal((await hub.receipt("memory", "undo", "m1")).isError, true);
+  const seen: unknown[] = [];
+  hub.subscribe("memory", (e) => {
+    seen.push(e);
+    hub.answer("memory", {
+      callId: e.callId,
+      result: { content: [{ type: "text", text: e.type }] },
+    });
+  });
+  const r = await hub.receipt("memory", "redo", "m1");
+  assert.deepEqual(r.content, [{ type: "text", text: "receipt.call" }]);
+  const req = {
+    session: "s",
+    project: "p",
+    agent: "codex",
+    audience: "owner" as const,
+  };
+  const c = await hub.context("memory", req, 800);
+  assert.deepEqual(c.content, [{ type: "text", text: "context.call" }]);
+  assert.deepEqual(
+    seen.map((e) => {
+      const { callId: _, ...rest } = e as { callId: string };
+      return rest;
+    }),
+    [
+      { type: "receipt.call", action: "redo", receipt: "m1" },
+      { type: "context.call", request: req },
+    ],
+  );
 });

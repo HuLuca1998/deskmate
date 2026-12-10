@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { EventHub } from "../../http/events-hub.ts";
 import {
+  dataQuotaBytes,
   PLUGIN_CACHE_MAX_BYTES,
   PLUGIN_DATA_MAX_BYTES,
   PluginState,
@@ -90,4 +91,18 @@ test("读盘重建字节表；清空和整份替换重建；插件 data/cache �
       /\n/,
     );
   }
+});
+
+test("数据配额：按清单申请到的上限放开，不给就是 1 MB", () => {
+  const s = new PluginState({}, new EventHub());
+  const big = "x".repeat(1024 * 1024);
+  assert.throws(() => s.patchData("p", "k", big), {
+    message: "err.request.tooLarge",
+  });
+  s.patchData("p", "k", big, dataQuotaBytes(2));
+  assert.equal(typeof s.data("p").k, "string");
+  assert.throws(() => s.saveData("p", { a: big, b: big }, dataQuotaBytes(2)), {
+    message: "err.request.tooLarge",
+  });
+  assert.equal(dataQuotaBytes(undefined), PLUGIN_DATA_MAX_BYTES);
 });

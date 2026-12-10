@@ -69,8 +69,44 @@ export interface OpenEvent {
 
 /** 工具被调时的来处：哪个对话、哪个项目的 agent 在调；不是从对话来的没有 */
 export interface ToolCallInfo {
-  origin?: { session: string; project: string };
+  origin?: ToolOrigin;
 }
+
+/**
+ * 哪个对话、哪个项目的 agent 在调。audience 是谁在问（插件接口 1.11，adr-027 §9.3）：
+ * 主人自己的对话是 owner；对等通信做好后，同事来问的只读会话是 peer。
+ */
+export interface ToolOrigin {
+  session: string;
+  project: string;
+  audience?: "owner" | "peer";
+}
+
+/** 主人点了回执的撤回或恢复（插件接口 1.11，adr-027 §9.4）：receipt 是插件自己在回执里给的编号 */
+export interface ReceiptRequest {
+  action: "undo" | "redo";
+  receipt: string;
+}
+/** 做成就正常返回，做不成就抛错（错误信息会显示给主人） */
+export type ReceiptHandler = (req: ReceiptRequest) => unknown;
+
+/** 对话第一轮发出前，内核来要的开场文字（插件接口 1.11，adr-027 §9.1） */
+export interface ContextRequest {
+  session: string;
+  project: string;
+  agent: string;
+  audience: "owner" | "peer";
+}
+export interface ContextOffer {
+  /** 带给 agent 的文字，≤ 4000 字，超了内核截掉 */
+  text: string;
+  /** 带了哪几条：只给界面画小标记 */
+  items?: { id: string; title: string }[];
+}
+/** 限时 800 毫秒；回 undefined 或空文字就是这次不带 */
+export type ContextProvider = (
+  req: ContextRequest,
+) => ContextOffer | undefined | Promise<ContextOffer | undefined>;
 
 /** 对话工作台里的视图页面：自己是哪个视图、属于哪个对话和项目（插件接口 1.9） */
 export interface ViewContext {
@@ -109,6 +145,11 @@ export interface PluginContext {
       systemMonitor: boolean;
       tools: boolean;
       workspace: { files: boolean; git: boolean; gitWrite?: boolean };
+      /** 插件接口 1.11 起有 */
+      context?: boolean;
+      freeTools?: string[];
+      /** ctx.data 的上限，单位 MB */
+      dataQuota?: number;
     };
   };
   /** 页面可见性与尺寸；后台永远不可见。 */
@@ -221,6 +262,17 @@ export interface PluginContext {
    */
   tools: {
     register(tools: PluginToolSpec[]): Promise<void>;
+  };
+  /**
+   * 接住主人在对话里点的撤回、恢复（插件接口 1.11）：工具结果里带 view.kind = "receipt" 且 undo 为真的回执才有按钮。
+   * 在后台登记；再登记一次替换前一个，回的函数取消登记。
+   */
+  receipts: {
+    handle(fn: ReceiptHandler): () => void;
+  };
+  /** 开场带入（插件接口 1.11，清单需声明 permissions.context）：在后台登记，一个插件一个 */
+  context: {
+    provide(fn: ContextProvider): () => void;
   };
   /** 只在页面里有：客户端交来的主题和语言（宿主页面里一直是 undefined） */
   theme(): Theme | undefined;
@@ -478,5 +530,14 @@ export interface SdkToolCall {
   callId: string;
   name: string;
   args: unknown;
-  origin?: { session: string; project: string };
+  origin?: ToolOrigin;
+}
+export interface SdkReceiptCall {
+  callId: string;
+  action: "undo" | "redo";
+  receipt: string;
+}
+export interface SdkContextCall {
+  callId: string;
+  request: ContextRequest;
 }

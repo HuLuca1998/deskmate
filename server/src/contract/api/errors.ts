@@ -212,6 +212,16 @@ export const ERRORS = {
     "err.chat.askNotFound",
     "This request is no longer waiting for an answer (answered, expired or cancelled).",
   ),
+  chatReceiptNotFound: def(
+    40409,
+    "err.chat.receiptNotFound",
+    "This conversation has no undoable receipt with this call id (params.call).",
+  ),
+  chatReceiptFailed: def(
+    50212,
+    "err.chat.receiptFailed",
+    "The plugin could not undo or redo its change; params.detail has its reason.",
+  ),
   chatBusy: def(
     40904,
     "err.chat.busy",

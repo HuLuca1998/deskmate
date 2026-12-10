@@ -37,6 +37,17 @@ export function createAgentStack(opts: {
   mcp.service.askOwner = async (token, tool) =>
     chat.sessions?.askTool(token, tool);
   mcp.service.onCall = (token, call) => chat.sessions?.recordCall(token, call);
+  if (chat.sessions) {
+    chat.sessions.receipts = (plugin, action, receipt) =>
+      mcp.service.hub.receipt(plugin, action, receipt);
+    // 开场带入（adr-027 §9.1）：开着、清单声明了 permissions.context 的插件
+    chat.sessions.contextPlugins = () =>
+      (opts.plugins()?.activeAll() ?? [])
+        .filter((p) => p.manifest.permissions.context)
+        .map((p) => p.id);
+    chat.sessions.askContext = (plugin, req, ms) =>
+      mcp.service.hub.context(plugin, req, ms);
+  }
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),

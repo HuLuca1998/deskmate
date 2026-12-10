@@ -12,7 +12,9 @@
 // 1.8.0（2026-12-08）：「打开」中介——ctx.open、ctx.onOpen、opens[].menu、工具调用带来处 origin（adr-022）
 // 1.9.0（2026-12-09）：对话工作台的工具视图——contributes.views、opens[].view、ctx.view（adr-023）
 // 1.10.0（2026-12-10）：git 只读补三样——log 能按分支看、commitFiles 列一次提交改的文件、diff 能看提交里的改动
-export const PLUGIN_API_VERSION = "1.10.0";
+// 1.11.0（2026-12-10）：agent 一侧补四样——开场带入 ctx.context 与 permissions.context、回执撤回 ctx.receipts、
+//   装时免问 permissions.freeTools、数据配额 permissions.dataQuota；工具结果可带 view，来处带 audience（adr-027 §9、adr-028）
+export const PLUGIN_API_VERSION = "1.11.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

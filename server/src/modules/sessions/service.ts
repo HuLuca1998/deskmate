@@ -25,6 +25,13 @@ import {
 import type { EventHub } from "../../http/events-hub.ts";
 import type { OwnerService } from "../owner/service.ts";
 import type { ProjectService } from "../projects/service.ts";
+import { type ContextAsk, gatherContext } from "./context.ts";
+import {
+  findReceipt,
+  type ReceiptRunner,
+  reasonOf,
+  receiptNote,
+} from "./receipts.ts";
 
 /**
  * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
@@ -113,15 +120,72 @@ export class SessionService {
     );
   }
 
+  /** 回执交给插件去撤回 / 恢复：装配时填（agent-stack.ts），没填就没有可撤回的 */
+  receipts: ReceiptRunner | undefined;
+  /** 开场带入（adr-027 §9.1）：开着 permissions.context 的插件、怎么问它们；装配时填 */
+  contextPlugins: (() => string[]) | undefined;
+  askContext: ContextAsk | undefined;
+  /** 正在问插件要开场文字的对话：这时再发话算忙 */
+  private readonly starting = new Set<string>();
+
+  /** 这个对话还没说过话：只在记录短的时候读一遍 */
+  private isFirstTurn(id: string): boolean {
+    this.entry(id).recorder.flush();
+    const n = this.d.store.count(id);
+    return (
+      n === 0 ||
+      (n < 200 && !this.d.store.read(id).some((e) => e.type === "user"))
+    );
+  }
+
+  /** 下一轮要附给 agent 的话 */
+  private readonly notes = new Map<string, string[]>();
+
   /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
   originOfMount(
     token: string,
-  ): { session: string; project: string } | undefined {
+  ):
+    | { session: string; project: string; audience: "owner" | "peer" }
+    | undefined {
     const s = this.d.store.list().find((x) => x.mount === token);
-    return s ? { session: s.id, project: s.projectId } : undefined;
+    // 对等通信还没做：对话都是主人自己的（adr-027 §9.3）
+    return s
+      ? { session: s.id, project: s.projectId, audience: "owner" }
+      : undefined;
   }
 
-  /** 网关的一次调用记进挂载所属的对话（adr-027 §5）；不属于哪个对话的（命令行挂的）不记 */
+  /**
+   * 主人点了回执的撤回 / 恢复（adr-027 §9.4）：找到那次调用的插件和回执，交给插件；
+   * 做完记一条 receipt 事件，下一轮给 agent 附一句。插件没在跑、做不成回 50212。
+   */
+  async undoReceipt(
+    id: string,
+    call: string,
+    action: "undo" | "redo",
+  ): Promise<void> {
+    this.stored(id);
+    const { recorder } = this.entry(id);
+    recorder.flush();
+    const target = findReceipt(this.d.store.read(id), call);
+    if (!target || !this.receipts)
+      throw new ApiError(ERRORS.chatReceiptNotFound, { call });
+    const r = await this.receipts(target.plugin, action, target.receipt);
+    if (r.isError)
+      throw new ApiError(ERRORS.chatReceiptFailed, { detail: reasonOf(r) });
+    recorder.add(
+      {
+        t: Date.now(),
+        type: "receipt",
+        call,
+        state: action === "undo" ? "undone" : "redone",
+      },
+      true,
+    );
+    const notes = this.notes.get(id) ?? [];
+    this.notes.set(id, [...notes, receiptNote(action, target.title)]);
+  }
+
+  /** 网关的一次调用记进挂载所属的对话（adr-028 §5）；不属于哪个对话的（命令行挂的）不记 */
   recordCall(token: string, call: McpCall): void {
     const session = this.originOfMount(token)?.session;
     if (session)
@@ -247,9 +311,10 @@ export class SessionService {
   send(id: string, text: string): SessionMeta {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
-    if (live.busy) throw new ApiError(ERRORS.chatBusy);
+    if (live.busy || this.starting.has(id)) throw new ApiError(ERRORS.chatBusy);
     live.endAside();
     const now = Date.now();
+    const first = this.isFirstTurn(id);
     // 归档的对话再说话就回到活跃里
     const { archivedAt: _, ...rest } = s;
     this.d.store.put({
@@ -259,7 +324,31 @@ export class SessionService {
     });
     recorder.add({ t: now, type: "user", text });
     recorder.add({ t: now, type: "turnStart" }, true);
-    void live.prompt(text);
+    // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
+    const notes = this.notes.get(id);
+    this.notes.delete(id);
+    const said = notes ? `${notes.join("\n")}\n\n${text}` : text;
+    const plugins = first ? (this.contextPlugins?.() ?? []) : [];
+    if (plugins.length && this.askContext) {
+      // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发
+      this.starting.add(id);
+      void gatherContext(plugins, this.askContext, {
+        session: id,
+        project: s.projectId,
+        agent: s.agent,
+        audience: "owner",
+      })
+        .catch(() => undefined)
+        .then((got) => {
+          this.starting.delete(id);
+          if (got)
+            recorder.add(
+              { t: Date.now(), type: "context", sources: got.sources },
+              true,
+            );
+          return live.prompt(`${got?.prefix ?? ""}${said}`);
+        });
+    } else void live.prompt(said);
     this.changed(id);
     return this.view(this.stored(id));
   }

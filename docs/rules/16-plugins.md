@@ -85,6 +85,13 @@ deskmate-plugin-<id>/
   - `^1.8`：「打开」中介——`ctx.open(target)` 请宿主把文件、改动、提交开到对话右边，`ctx.onOpen(fn)` 页面收目标（`source` 是 `user` / `agent` / `follow`），`contributes.opens[].menu` 指定由哪个菜单页处理，工具的 `run(args, call)` 拿得到 `call.origin`（哪个对话、哪个项目在调）（adr-022）；工作区的 git 路径一律相对项目根，`git.repo`、`git.worktrees` 不再带本机的绝对路径（adr-020 补记）
   - `^1.9`：会话插件——`contributes.views`（对话工作台里的工具视图，`dock` 是默认停靠边）、`opens[].view`、`ctx.view`（视图页面属于哪个对话、哪个项目）（adr-023）
   - `^1.10`：Git 只读补三样——`ctx.git.log` 多一个 `ref`（看某个分支的历史）、`ctx.git.commitFiles(project, { commit })`（一次提交改了哪些文件、各增删多少行）、`ctx.git.commit(project, { commit })`（说明全文和包含它的分支）、`ctx.git.diff` 多一个 `commit`（提交里某个文件的改动）；提交号只收 7～40 位十六进制（adr-020 补记）。写操作第一批：清单 `permissions.workspace.gitWrite: true`（要同时有 `git: "read"`），`ctx.git.update(project, { branch })` 只做快进，`ctx.git.push(project, { branch })` 请宿主开推送确认框、主人点了才推，强推只能主人在框里选（adr-025）
+  - `^1.11`：agent 一侧补四样（adr-027 §9、adr-028）——
+    - **工具结果带视图**：`run` 回 `{ content, view }`，`view` 只给界面画卡片、不交给 agent；现在认 `receipt`（改动回执）、`json`、`markdown` 三种，超限或坏的整个丢掉、结果照常。
+    - **回执撤回**：回执 `{ id, title, scope?, changes: [{ label, before?, after? }], undo }`，`undo` 为真时对话里有「撤回」「恢复」；在后台用 `ctx.receipts.handle(({ action, receipt }) => …)` 接住，做成就返回、做不成就抛错。
+    - **开场带入**：`permissions.context: true`（要有 `main`），后台用 `ctx.context.provide(req => ({ text, items }))`；对话第一轮发出前来要，限时 800 毫秒、每家 ≤ 4000 字，内核包成 `<deskmate-context>` 块。
+    - **装时免问**：`permissions.freeTools: ["工具名"]`（要先有 `tools: true`），agent 调它们不再问主人；自标 `outward` 的不算，主人在 MCP 管理器里改回「每次问」以主人为准。
+    - **数据配额**：`permissions.dataQuota`（MB，1～16），`ctx.data` 上限跟着放开。
+    - `run(args, call)` 的 `call.origin` 多一个 `audience`（现在都是 `owner`）。三项权限在更新时变多都要主人再点头。
 - **两种插件，严格二选一**（product.md 第 113 条）：声明了 `views` 的是**会话插件**，只在对话界面里用，不能再声明 `menu`、`widgets`、`desktop`、`launcher`，`opens` 每一项都要写 `view`；别的是 **app 插件**。设置字段、给 agent 的工具、MCP 两种都能有。一个会话插件可以给多个视图。
 - **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
 - **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。
@@ -122,7 +129,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 | 存储面 | SDK 接口 | 磁盘位置 | 配额 | 用途 | 清理缓存时 |
 | --- | --- | --- | --- | --- | --- |
 | **配置** | `ctx.settings` | `~/.deskmate/plugins/state/<id>/setting.json` | 受字段表约束 | 用户偏好、开关、阈值、单位 | **保留** |
-| **持久数据** | `ctx.data` | `~/.deskmate/plugins/state/<id>/data.json` | ≤ 1 MB | 不可轻易重建的用户数据（手动歌词偏移、自建歌单、自定义规则等） | **保留** |
+| **持久数据** | `ctx.data` | `~/.deskmate/plugins/state/<id>/data.json` | ≤ 1 MB，清单 `dataQuota` 可申请到 16 MB | 不可轻易重建的用户数据（手动歌词偏移、自建歌单、自定义规则等） | **保留** |
 | **缓存** | `ctx.cache` | `~/.deskmate/cache/plugins/<id>/cache.json` | ≤ 16 MB | **可重新拉取/重建的缓存**（歌词查询结果、封面缩略、接口响应、历史快照） | **清空并通知插件** |
 
 **缓存编写硬要求**：

@@ -69,6 +69,9 @@ export function createMcp(opts: {
         id,
         name: manifest.name,
         mcp: manifest.mcp,
+        ...(manifest.permissions.freeTools
+          ? { freeTools: manifest.permissions.freeTools }
+          : {}),
       })),
     log: opts.log,
   });

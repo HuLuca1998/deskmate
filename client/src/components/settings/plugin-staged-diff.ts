@@ -45,7 +45,10 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
     addedSystemMonitor ||
     addedTools ||
     addedWorkspace.size > 0 ||
-    changedMcp.size > 0;
+    changedMcp.size > 0 ||
+    up.addedContext === true ||
+    (up.addedFreeTools?.length ?? 0) > 0 ||
+    up.grewDataQuota !== undefined;
   return {
     moreAsked,
     addedHosts,

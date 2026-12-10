@@ -4,6 +4,7 @@ import {
   type AskContent,
   type AskState,
   type ChatEvent,
+  type ContextSource,
   keepTail,
   LIMITS,
   type PlanEntry,
@@ -66,6 +67,7 @@ export type ChatItem = { key: string } & (
     }
   /** 一轮没正常结束：cancelled、max_tokens、error…… */
   | { kind: "stop"; stop: string }
+  | { kind: "context"; sources: ContextSource[] }
   | { kind: "error"; errorKey: string; detail?: string }
 );
 
@@ -434,6 +436,9 @@ export function foldChat(
           items.push({ kind: "stop", key: `e${no}`, stop: e.stop });
         running = false;
         turnStart = undefined;
+        break;
+      case "context":
+        items.push({ kind: "context", key: `e${no}`, sources: e.sources });
         break;
       case "error":
         items.push(

@@ -62,6 +62,15 @@ export const sessionsApi = (service: SessionService) => ({
       throw new ApiError(ERRORS.invalid, { field: "text" });
     return service.send(idOf(b.id), b.text);
   }) satisfies Handler,
+  sessionsUndoReceipt: (async ({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.call !== "string" || b.call.length > 120)
+      throw new ApiError(ERRORS.invalid, { field: "call" });
+    if (b.action !== "undo" && b.action !== "redo")
+      throw new ApiError(ERRORS.invalid, { field: "action" });
+    await service.undoReceipt(idOf(b.id), b.call, b.action);
+    return {};
+  }) satisfies Handler,
   sessionsCancelTurn: (async ({ body: raw }) => {
     await service.cancel(idOf(body(raw).id));
     return {};

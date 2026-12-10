@@ -1,5 +1,6 @@
 import {
   arr,
+  bool,
   dict,
   int,
   isRec,
@@ -142,6 +143,13 @@ const askAnswer = tagged("kind", {
 
 const t = num;
 const text = obj({ t, text: str(LIMITS.text) });
+/** 一个插件这次带了什么：不存原文，只记条目和字数；late 是 800 毫秒没赶上 */
+const contextSource = obj({
+  plugin: str(64),
+  items: arr(obj({ id: str(120), title: str(200) }), 50, true),
+  chars: num,
+  late: opt(bool),
+});
 /** agent 说的话、想的：msg 是 ACP 的 messageId，同一条消息的小块共用一个，换了就是新的一条 */
 const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
@@ -157,12 +165,15 @@ const chatEvent = tagged("type", {
   mcp: obj({ t, call: mcpCall }),
   /** 主人点了回执的撤回 / 恢复，插件做完的结果（adr-027 §9.4）；call 是网关那次调用的 id */
   receipt: obj({ t, call: str(120), state: lit(RECEIPT_STATES) }),
+  /** 第一轮发出前插件带给 agent 的开场文字（adr-027 §9.1） */
+  context: obj({ t, sources: arr(contextSource, 16, true) }),
   turnStart: obj({ t }),
   turnEnd: obj({ t, stop: str(100) }),
   error: obj({ t, key: str(200), detail: opt(str(4000)) }),
 });
 
 export type ToolDiff = Out<typeof toolDiff>;
+export type ContextSource = Out<typeof contextSource>;
 export type ToolPatch = Out<typeof toolPatch>;
 export type PlanEntry = Out<typeof planEntry>;
 export type AskContent = Out<typeof askContent>;

@@ -61,7 +61,13 @@ export interface McpServiceDeps {
   vault: Vault;
   events: EventHub;
   /** 正在用的插件：id、名字、清单里的 contributes.mcp */
-  activePlugins(): { id: string; name: string; mcp: McpEntry[] }[];
+  activePlugins(): {
+    id: string;
+    name: string;
+    mcp: McpEntry[];
+    /** 清单里装时免问的工具（adr-027 §9.5） */
+    freeTools?: string[];
+  }[];
   connect?: (t: McpTransport, onExit: (reason: string) => void) => Conn;
   log?: (line: string) => void;
 }
@@ -74,6 +80,7 @@ interface Desc {
   kind: McpKind;
   prefix: string;
   transport?: McpTransport;
+  free?: string[];
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
@@ -450,6 +457,7 @@ export class McpService {
           source: { kind: "plugin", plugin: p.id },
           kind: "tools",
           prefix: p.id,
+          ...(p.freeTools?.length ? { free: p.freeTools } : {}),
         });
       for (const m of p.mcp)
         out.push({
@@ -505,17 +513,24 @@ export class McpService {
       const s = this.setting(desc.id);
       for (const tool of this.toolsOf(desc)) {
         const ts = s.tools[tool.name] ?? {};
+        const effect =
+          ts.effect ??
+          tool.pluginEffect ??
+          (tool.readOnly ? "read" : "outward");
         out.push({
           exposed: exposedName(desc.prefix, tool.name, taken),
           desc,
           tool,
           enabled: s.enabled && ts.enabled !== false,
-          effect:
-            ts.effect ??
-            tool.pluginEffect ??
-            (tool.readOnly ? "read" : "outward"),
+          effect,
           ownerRead: ts.effect === "read",
-          approval: ts.approval ?? s.approval ?? "ask",
+          approval:
+            ts.approval ??
+            s.approval ??
+            // 装时免问：主人装的时候点过头；自标「别人会看到」的不算（adr-027 §9.5）
+            (desc.free?.includes(tool.name) && effect !== "outward"
+              ? "auto"
+              : "ask"),
         });
       }
     }

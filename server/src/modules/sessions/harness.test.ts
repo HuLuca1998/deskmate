@@ -35,6 +35,8 @@ export function fakeAgents(
 ) {
   const known = new Set<string>();
   const log: string[] = [];
+  /** agent 收到的每一轮原话（含内核附在前面的） */
+  const prompts: string[] = [];
   let exitAll: (() => void)[] = [];
   const launch: Launch = () => {
     let mode = "ask";
@@ -88,6 +90,7 @@ export function fakeAgents(
         const sid = ctx.params.sessionId;
         const first = ctx.params.prompt[0];
         const text = first?.type === "text" ? first.text : "";
+        prompts.push(text);
         const say = (t: string) =>
           ctx.client.notify(m.client.session.update, {
             sessionId: sid,
@@ -200,6 +203,7 @@ export function fakeAgents(
   return {
     launch,
     log,
+    prompts,
     killAll: () => {
       for (const k of exitAll) k();
       exitAll = [];

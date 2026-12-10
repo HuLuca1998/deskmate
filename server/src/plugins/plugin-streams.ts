@@ -107,7 +107,10 @@ export function eventStream(
     ...(role === "main" ? ["presence"] : []),
     ...(m.permissions.media ? ["media"] : []),
     ...(m.permissions.systemMonitor ? ["system"] : []),
-    ...(m.permissions.tools && role === "main" ? ["tools"] : []),
+    // 工具、回执、开场带入都走 tools 主题（adr-027 §9）
+    ...((m.permissions.tools || m.permissions.context) && role === "main"
+      ? ["tools"]
+      : []),
   ]);
   let set = streams.get(id);
   if (!set) {

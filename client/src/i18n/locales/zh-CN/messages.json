@@ -65,6 +65,8 @@
       "projectNotFound": "找不到这个项目。",
       "sessionNotFound": "找不到这个对话。",
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
+      "receiptNotFound": "这张回执找不到了，或者它不能撤回。",
+      "receiptFailed": "插件没能撤回或恢复这次改动：{{detail}}",
       "busy": "这一轮还在跑，等它结束或先停下。",
       "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",
       "agentFailed": "agent 没能启动或回应：{{detail}}",

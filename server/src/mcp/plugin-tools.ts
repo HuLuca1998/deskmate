@@ -26,13 +26,39 @@ export interface ToolCallEvent {
   origin?: ToolOrigin;
 }
 
+/** 主人点了回执的撤回 / 恢复（adr-027 §9.4）：经同一条推送流发给插件，插件照样 POST toolResult 交回 */
+export interface ReceiptCallEvent {
+  type: "receipt.call";
+  callId: string;
+  action: "undo" | "redo";
+  /** 插件自己在回执里给的编号 */
+  receipt: string;
+}
+
+/** 对话第一轮发出前来要开场文字（adr-027 §9.1）：插件照样 POST toolResult 交回 */
+export interface ContextCallEvent {
+  type: "context.call";
+  callId: string;
+  request: {
+    session: string;
+    project: string;
+    agent: string;
+    audience: "owner" | "peer";
+  };
+}
+
+type HubEvent = ToolCallEvent | ReceiptCallEvent | ContextCallEvent;
+
 export interface ToolOrigin {
   session: string;
   project: string;
+  /** 谁在问（adr-027 §9.3）：现在都是主人自己 */
+  audience: "owner" | "peer";
 }
 
 const MAX_TOOLS = 32;
 const CALL_TIMEOUT_MS = 60_000;
+const RECEIPT_TIMEOUT_MS = 15_000;
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -74,10 +100,7 @@ export function readPluginTools(raw: unknown): PluginTool[] | undefined {
 
 export class PluginToolHub {
   private readonly tools = new Map<string, PluginTool[]>();
-  private readonly listeners = new Map<
-    string,
-    Set<(e: ToolCallEvent) => void>
-  >();
+  private readonly listeners = new Map<string, Set<(e: HubEvent) => void>>();
   private readonly pending = new Map<
     string,
     { plugin: string; done(r: ToolResult): void }
@@ -115,7 +138,7 @@ export class PluginToolHub {
   }
 
   /** 插件的推送流订阅调用 */
-  subscribe(plugin: string, fn: (e: ToolCallEvent) => void): () => void {
+  subscribe(plugin: string, fn: (e: HubEvent) => void): () => void {
     let set = this.listeners.get(plugin);
     if (!set) {
       set = new Set();
@@ -131,6 +154,47 @@ export class PluginToolHub {
     args: unknown,
     origin?: ToolOrigin,
   ): Promise<ToolResult> {
+    return this.send(plugin, CALL_TIMEOUT_MS, (callId) => ({
+      type: "tool.call",
+      callId,
+      name,
+      args,
+      ...(origin ? { origin } : {}),
+    }));
+  }
+
+  /** 让插件撤回 / 恢复它交过的一张回执；插件没在跑、没答都回错误结果 */
+  receipt(
+    plugin: string,
+    action: "undo" | "redo",
+    receipt: string,
+  ): Promise<ToolResult> {
+    return this.send(plugin, RECEIPT_TIMEOUT_MS, (callId) => ({
+      type: "receipt.call",
+      callId,
+      action,
+      receipt,
+    }));
+  }
+
+  /** 要一段开场文字；限时由调用方定（800 毫秒） */
+  context(
+    plugin: string,
+    request: ContextCallEvent["request"],
+    timeoutMs: number,
+  ): Promise<ToolResult> {
+    return this.send(plugin, timeoutMs, (callId) => ({
+      type: "context.call",
+      callId,
+      request,
+    }));
+  }
+
+  private send(
+    plugin: string,
+    timeoutMs: number,
+    event: (callId: string) => HubEvent,
+  ): Promise<ToolResult> {
     const fns = this.listeners.get(plugin);
     if (!fns || fns.size === 0)
       return Promise.resolve(errorResult("The plugin is not running."));
@@ -139,7 +203,7 @@ export class PluginToolHub {
       const timer = setTimeout(() => {
         this.pending.delete(callId);
         resolve(errorResult("The plugin did not answer in time."));
-      }, CALL_TIMEOUT_MS);
+      }, timeoutMs);
       this.pending.set(callId, {
         plugin,
         done: (r) => {
@@ -147,13 +211,7 @@ export class PluginToolHub {
           resolve(r);
         },
       });
-      [...fns].at(-1)?.({
-        type: "tool.call",
-        callId,
-        name,
-        args,
-        ...(origin ? { origin } : {}),
-      });
+      [...fns].at(-1)?.(event(callId));
     });
   }
 

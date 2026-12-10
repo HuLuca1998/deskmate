@@ -65,6 +65,8 @@
       "projectNotFound": "This project no longer exists.",
       "sessionNotFound": "This conversation no longer exists.",
       "askNotFound": "This request is no longer waiting (answered, expired, or the turn was stopped).",
+      "receiptNotFound": "This change can no longer be undone.",
+      "receiptFailed": "The plugin could not undo or redo this change: {{detail}}",
       "busy": "A turn is still running. Wait for it or stop it first.",
       "agentMissing": "{{command}} was not found; install it under Settings → Environment.",
       "agentFailed": "The agent failed to start or respond: {{detail}}",
