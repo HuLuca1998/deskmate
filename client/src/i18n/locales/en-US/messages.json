@@ -92,7 +92,8 @@
     "git": {
       "notRepo": "This project is not inside a git repository.",
       "failed": "git failed: {{detail}}",
-      "timeout": "git took too long to respond."
+      "timeout": "git took too long to respond.",
+      "unsafeConfig": "This repository's own config sets \"{{key}}\", which would run a program or redirect the remote during update or push, so nothing was done. Move it to your global config, or use the terminal."
     }
   },
   "update": {

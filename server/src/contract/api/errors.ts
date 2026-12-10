@@ -287,6 +287,11 @@ export const ERRORS = {
     "err.git.notRepo",
     "The project folder is not inside a git work tree.",
   ),
+  gitUnsafeConfig: def(
+    42206,
+    "err.git.unsafeConfig",
+    "The repository's own config would run a program or redirect the remote; params.key names the setting.",
+  ),
   gitFailed: def(
     50211,
     "err.git.failed",
