@@ -48,10 +48,10 @@ export function PageCornerActions({ id }: { id: string }) {
   return (
     <div
       className={cn(
-        "absolute right-3.5 bottom-3.5 z-30 flex items-center gap-1 rounded-full bg-popover p-1 shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft",
+        "absolute right-[max(0.875rem,var(--safe-right))] bottom-[max(0.875rem,var(--safe-bottom))] z-30 flex items-center gap-1 rounded-full bg-popover p-1 shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-out-soft",
         editing
           ? "scale-100 opacity-95 hover:opacity-100"
-          : "scale-[0.95] opacity-65 hover:scale-100 hover:opacity-100 focus-within:scale-100 focus-within:opacity-100",
+          : "scale-[0.95] opacity-65 hover:scale-100 hover:opacity-100 focus-within:scale-100 focus-within:opacity-100 motion-reduce:scale-100",
       )}
     >
       {isHome ? (

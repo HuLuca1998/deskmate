@@ -57,20 +57,18 @@ export function HomePanel({ registry, layout, edit }: HomePanelProps) {
   const missing = useMemo(() => placeMissing(layout, items, grid), [layout, items, grid]);
   const visible = useMemo(() => [...items, ...missing], [items, missing]);
   const editing = edit?.editing ?? false;
-  // 退出编辑时虚线框、减号先播一段淡出缩小（退场 = 进场 × 0.6），播完再卸载（docs/rules/08-motion.md §3）
+  // 退出编辑时在同一次渲染内切到 leaving，不让 DOM 先卸载再重挂，保证角标与虚线框能从当前插值状态反向收回（08-motion §5）
+  const [prevEditing, setPrevEditing] = useState(editing);
   const [leaving, setLeaving] = useState(false);
-  const wasEditing = useRef(editing);
+  if (editing !== prevEditing) {
+    setPrevEditing(editing);
+    setLeaving(!editing);
+  }
   useEffect(() => {
-    const was = wasEditing.current;
-    wasEditing.current = editing;
-    if (!was || editing || reducedMotion()) {
-      setLeaving(false);
-      return;
-    }
-    setLeaving(true);
+    if (!leaving) return;
     const timer = setTimeout(() => setLeaving(false), LEAVE_MS);
     return () => clearTimeout(timer);
-  }, [editing]);
+  }, [leaving]);
   const chrome = editing || leaving;
   // 进出编辑时量帧（docs/rules/08-motion.md §2）：第一次进编辑曾经卡到 146ms（现建组件库窗口）
   const firstRun = useRef(true);

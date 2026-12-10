@@ -107,7 +107,10 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
           compact && "items-center",
         )}
       >
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label={t("shell:panels")}>
+        <nav
+          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
+          aria-label={t("shell:panels")}
+        >
           {[...CONTENT_PANELS, ...pinned].map((p) => {
             const open = state.open.has(p.id);
             const active = state.active === p.id;

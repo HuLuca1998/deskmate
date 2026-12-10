@@ -7,7 +7,7 @@ import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts
 import { viewKey } from "../../../../server/src/contract/workbench.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, exit } from "../../lib/motion.ts";
-import { isDesktop, useVisualViewportHeight } from "../../lib/platform.ts";
+import { isDesktop, useVisualViewportLayout } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { ChatPanel } from "../../panels/chat/chat-panel.tsx";
 import { chatPanelId, isChatPanelId, sessionIdFromPanel } from "../../panels/chat/chat-panels.ts";
@@ -70,7 +70,7 @@ export function CompactShell({ controls }: CompactShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const viewportHeight = useVisualViewportHeight(true);
+  const viewport = useVisualViewportLayout(true);
 
   const plugins = useSyncExternalStore(subscribePluginPanels, getPluginPanels);
   const chats = useSyncExternalStore(subscribeChatPanels, getChatPanels);
@@ -88,14 +88,10 @@ export function CompactShell({ controls }: CompactShellProps) {
     if (isChatPanelId(activeId) && chats.loaded && !panelMeta(activeId)) setActiveId("home");
   }, [activeId, plugins, chats]);
 
-  // 抽屉进出场（纯 transform + opacity，08-motion §1、§3）
+  // 抽屉进出场（纯 transform + opacity，减少动态效果时去掉滑移、保留柔和淡入淡出，08-motion §1、§6）
   useEffect(() => {
     if (drawerOpen) {
       setDrawerMounted(true);
-      if (reducedMotion()) {
-        setDrawerVisible(true);
-        return;
-      }
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => setDrawerVisible(true));
@@ -106,11 +102,8 @@ export function CompactShell({ controls }: CompactShellProps) {
       };
     }
     setDrawerVisible(false);
-    if (reducedMotion()) {
-      setDrawerMounted(false);
-      return;
-    }
-    const timer = setTimeout(() => setDrawerMounted(false), exit(DUR[3]) + 20);
+    const delay = exit(reducedMotion() ? DUR[1] : DUR[3]) + 20;
+    const timer = setTimeout(() => setDrawerMounted(false), delay);
     return () => clearTimeout(timer);
   }, [drawerOpen]);
 
@@ -193,12 +186,20 @@ export function CompactShell({ controls }: CompactShellProps) {
   return (
     <div
       data-compact-shell=""
-      style={viewportHeight !== undefined ? { height: viewportHeight } : undefined}
+      style={
+        viewport
+          ? {
+              height: viewport.height,
+              transform: viewport.offsetTop > 0 ? `translateY(${viewport.offsetTop}px)` : undefined,
+            }
+          : undefined
+      }
       className="relative flex h-full w-full flex-col overflow-hidden bg-background text-foreground"
     >
       <header
         data-compact-topbar=""
-        className="flex shrink-0 items-center gap-2 border-b border-border-strong bg-background px-1.5 pt-[var(--safe-top)]"
+        inert={drawerOpen}
+        className="flex shrink-0 items-center gap-2 border-b border-border-strong bg-background pt-[var(--safe-top)] pr-[max(0.375rem,var(--safe-right))] pl-[max(0.375rem,var(--safe-left))]"
       >
         <Tip label={t("shell:openMenu")} side="bottom" disabled={drawerOpen}>
           <Button
@@ -221,7 +222,10 @@ export function CompactShell({ controls }: CompactShellProps) {
         </div>
       </header>
 
-      <main className="relative min-h-0 flex-1 overflow-hidden">
+      <main
+        inert={drawerOpen}
+        className="relative min-h-0 flex-1 overflow-hidden pr-[var(--safe-right)] pl-[var(--safe-left)]"
+      >
         <ErrorBoundary key={activeId} scope={`panel:${activeId}`} fallback={PanelFallback}>
           {renderPanel()}
         </ErrorBoundary>
@@ -240,7 +244,7 @@ export function CompactShell({ controls }: CompactShellProps) {
             aria-label={t("shell:closeMenu")}
             onClick={() => setDrawerOpen(false)}
             className={cn(
-              "absolute inset-0 bg-[var(--scrim)] transition-opacity",
+              "absolute inset-0 bg-[var(--scrim-drawer)] transition-opacity",
               drawerVisible
                 ? "opacity-100 duration-(--dur-2) ease-(--ease-out-soft)"
                 : "opacity-0 [transition-duration:calc(var(--dur-2)*0.6)] ease-in",
@@ -252,7 +256,7 @@ export function CompactShell({ controls }: CompactShellProps) {
               "absolute inset-y-0 left-0 flex w-[min(300px,84vw)] flex-col border-r border-border-strong bg-sidebar pt-[var(--safe-top)] pr-2 pb-[max(0.75rem,var(--safe-bottom))] pl-[max(0.5rem,var(--safe-left))] text-sidebar-foreground shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
               drawerVisible
                 ? "translate-x-0 opacity-100 duration-(--dur-3) ease-(--ease-out-soft)"
-                : "-translate-x-full opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in",
+                : "-translate-x-full opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in motion-reduce:translate-x-0",
             )}
           >
             <div className="flex h-12 shrink-0 items-center justify-between px-1.5">
@@ -269,7 +273,10 @@ export function CompactShell({ controls }: CompactShellProps) {
                 </Button>
               </Tip>
             </div>
-            <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-0.5" aria-label={t("shell:panels")}>
+            <nav
+              className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-0.5"
+              aria-label={t("shell:panels")}
+            >
               {[...CONTENT_PANELS, ...pinned].map((p) => {
                 const active = activeId === p.id;
                 const itemTitle = t(panelTitleKey(p.id));

@@ -80,12 +80,11 @@ export function ResizeHandle({
     <Tip label={label} disabled={leaving}>
       <button
         type="button"
+        data-edit-badge="resize"
+        data-leaving={leaving ? "" : undefined}
         tabIndex={leaving ? -1 : undefined}
         className={cn(
-          "dm-press-icon absolute -right-1.5 -bottom-1.5 z-10 grid size-6 cursor-nwse-resize touch-none place-items-center text-foreground/95 outline-none hover:scale-[1.14] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          leaving
-            ? "pointer-events-none animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]"
-            : "animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards]",
+          "dm-press-icon dm-edit-badge absolute -right-1.5 -bottom-1.5 z-10 grid size-6 cursor-nwse-resize touch-none place-items-center text-foreground/95 outline-none hover:scale-[1.14] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
         )}
         aria-label={label}
         onPointerDown={onPointerDown}

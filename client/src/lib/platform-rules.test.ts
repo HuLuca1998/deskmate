@@ -4,9 +4,11 @@ import {
   COMPACT_WIDTH,
   hasDesktopFeatures,
   isCompactWidth,
+  KEYBOARD_THRESHOLD,
   LIGHTS_END,
   resolveShell,
   topbarFixedEnd,
+  visualViewportLayout,
   WEB_BAR_LEFT,
 } from "./platform-rules.ts";
 
@@ -35,4 +37,16 @@ test("顶部栏左端固定区：客户端留红绿灯，浏览器不留 86px �
   assert.equal(topbarFixedEnd("desktop"), LIGHTS_END + 34);
   assert.equal(topbarFixedEnd("web"), WEB_BAR_LEFT + 34);
   assert.ok(topbarFixedEnd("desktop") - topbarFixedEnd("web") === LIGHTS_END - WEB_BAR_LEFT);
+});
+
+test("移动端软键盘可视视口：仅在高度缩减超过阈值时锁高并同步纵向偏移", () => {
+  // 地址栏显隐（缩减 <= 80）交回 CSS 100dvh
+  assert.equal(visualViewportLayout(844, 844, 0), undefined);
+  assert.equal(visualViewportLayout(844, 844 - KEYBOARD_THRESHOLD, 0), undefined);
+  // 软键盘弹起：锁高到可视高度并保留非负 offsetTop
+  assert.deepEqual(visualViewportLayout(844, 510.4, 24.6), { height: 510, offsetTop: 25 });
+  assert.deepEqual(visualViewportLayout(844, 500, -10), { height: 500, offsetTop: 0 });
+  // 非法值不锁高
+  assert.equal(visualViewportLayout(844, 0, 0), undefined);
+  assert.equal(visualViewportLayout(Number.NaN, 500, 0), undefined);
 });

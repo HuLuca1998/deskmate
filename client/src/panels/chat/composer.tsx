@@ -45,7 +45,6 @@ export function Composer({
   const words = configWords(t);
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
-  const box = useRef<HTMLDivElement>(null);
   const can = ready && !running && text.trim().length > 0;
   const send = async () => {
     if (!can) return;
@@ -58,18 +57,16 @@ export function Composer({
     ? t("chat:composer.usage", { used: tokens(usage.used), size: tokens(usage.size), percent: pct })
     : "";
   return (
-    <div ref={box} className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}>
+    <div className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}>
       <div className="mx-auto w-full max-w-[760px]">
         <div className="flex items-end gap-2 rounded-xl bg-card px-2.5 py-2 shadow-tile ring-1 ring-border transition-shadow duration-(--dur-1) focus-within:ring-primary/50">
           <textarea
             ref={area}
             rows={1}
+            enterKeyHint="send"
             value={text}
             placeholder={t("chat:composer.placeholder", { agent })}
             aria-label={t("chat:composer.placeholder", { agent })}
-            onFocus={() => {
-              if (compact) box.current?.scrollIntoView({ block: "nearest" });
-            }}
             onChange={(e) => setText(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -112,7 +109,7 @@ export function Composer({
         </div>
         <div
           className={cn(
-            "flex items-center gap-0.5 overflow-x-auto px-1 pt-1",
+            "flex items-center gap-0.5 overflow-x-auto overscroll-x-contain px-1 pt-1",
             compact ? "min-h-11" : "h-7 overflow-hidden",
           )}
         >

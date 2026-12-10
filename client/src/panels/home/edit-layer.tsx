@@ -4,7 +4,7 @@ import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import type { Cell } from "./edit-grid.ts";
 import type { GridSpec, HomeItem } from "./grid.ts";
 
-/** 编辑时空着的格子：虚线框、中间一个小点，淡入；退出编辑时（leaving）淡出缩小（product.md 第 48、51 条） */
+/** 编辑时空着的格子：虚线框、中间一个小点，transition + @starting-style 可打断进出（product.md 第 48、51 条） */
 export function Slots({ cells, leaving }: { cells: readonly Cell[]; leaving?: boolean }) {
   return (
     <>
@@ -12,7 +12,9 @@ export function Slots({ cells, leaving }: { cells: readonly Cell[]; leaving?: bo
         <i
           key={`${x}-${y}`}
           aria-hidden
-          className={`relative ${leaving ? "animate-[dm-pop-out_calc(var(--dur-2)*0.6)_ease-in_forwards]" : "animate-[dm-slot-in_var(--dur-2)_var(--ease-out-soft)_backwards]"} rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20`}
+          data-edit-slot=""
+          data-leaving={leaving ? "" : undefined}
+          className="dm-edit-slot relative rounded-[calc(var(--tile-radius)*0.55)] border border-dashed border-foreground/20 bg-foreground/[0.02] after:absolute after:top-1/2 after:left-1/2 after:size-[3px] after:-translate-1/2 after:rounded-full after:bg-foreground/20"
           style={{ gridColumn: x + 1, gridRow: y + 1 }}
         />
       ))}

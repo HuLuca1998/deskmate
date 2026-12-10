@@ -101,7 +101,7 @@ export function WorkspacePushDialog() {
         className={cn(
           "flex max-w-none flex-col gap-0 overflow-hidden bg-popover p-0 text-popover-foreground shadow-dialog ring-1 ring-border-strong sm:max-w-none",
           compact
-            ? "inset-0 top-0 left-0 h-full w-full translate-x-0 translate-y-0 rounded-none pt-[var(--safe-top)] pb-[var(--safe-bottom)] ring-0"
+            ? "inset-0 top-0 left-0 h-full w-full translate-x-0 translate-y-0 rounded-none pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] ring-0"
             : "h-[min(580px,calc(100%-32px))] w-[min(860px,calc(100%-32px))] rounded-xl",
         )}
       >

@@ -14,6 +14,7 @@ import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { shell } from "./lib/platform.ts";
 import "./index.css";
+import "./motion.css";
 
 /** 缓存：不自己重试、不在窗口回到前台时重取——变化靠推送（docs/rules/15-api.md §6） */
 const queryClient = new QueryClient({
@@ -91,7 +92,15 @@ async function boot(): Promise<void> {
           <ErrorBoundary scope={`root:${view ?? (pinned ? "pin" : "client")}`} fallback={overlay ? null : RootFallback}>
             {content}
           </ErrorBoundary>
-          <Toaster position="bottom-right" />
+          <Toaster
+            position="bottom-right"
+            offset={{ bottom: "max(16px, var(--safe-bottom))", right: "max(16px, var(--safe-right))" }}
+            mobileOffset={{
+              bottom: "max(16px, var(--safe-bottom))",
+              left: "max(16px, var(--safe-left))",
+              right: "max(16px, var(--safe-right))",
+            }}
+          />
         </TipGroup>
       </QueryClientProvider>
     </I18nextProvider>,
