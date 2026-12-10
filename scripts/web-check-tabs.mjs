@@ -164,7 +164,13 @@ export async function checkTabMenu({ chromium, startServer, size, out }) {
     await choose("close-all");
     tabs = await chats();
     const all = await readTabs(page);
-    step("关闭全部：对话页签都关了，还留着一个内容面板", tabs.length === 0 && all.length >= 1, `对话 ${tabs.length}，全部 ${all.length}`);
+    // 前面「关闭其他」把首页也关了，刷新后首页不再被补回来（product.md 第 127 条），整窗只剩这两个对话：
+    // 「关闭全部」按 panel-tabs.ts 的保底规则留下右键的那一个，窗口不会空掉
+    step(
+      "关闭全部：只剩对话时保底留下右键的那一个",
+      tabs.length === 1 && tabs[0].id === order[1] && all.filter((t) => t.id !== "menu").length === 1,
+      `对话 ${tabs.length}，全部 ${all.map((t) => t.id).join("、")}`,
+    );
     step("页面没有报错", errors.length === 0, errors.join(" | "));
   } catch (err) {
     step("走完全程", false, String(err?.message ?? err).split("\n")[0].slice(0, 200));
