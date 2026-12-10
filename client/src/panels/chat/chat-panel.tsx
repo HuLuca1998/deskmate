@@ -253,7 +253,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             onClick={feed.follow}
             className={cn(
               "dm-touch-target absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0" : "opacity-100",
+              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0 motion-reduce:translate-y-0" : "opacity-100",
             )}
           >
             <ArrowDown />

@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible } from "./web-check-controls.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
+import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 
@@ -532,6 +533,9 @@ if (hasFlag("themes")) {
     const tabs = await checkTabMenu({ chromium, startServer, size, out });
     for (const line of tabs.lines) console.log(line);
     failed += tabs.failed;
+    const reduced = await checkReducedMotion({ chromium, startServer, size });
+    for (const line of reduced.lines) console.log(line);
+    failed += reduced.failed;
   }
   console.log(`截图在 ${out}`);
 }

@@ -88,14 +88,10 @@ export function CompactShell({ controls }: CompactShellProps) {
     if (isChatPanelId(activeId) && chats.loaded && !panelMeta(activeId)) setActiveId("home");
   }, [activeId, plugins, chats]);
 
-  // 抽屉进出场（纯 transform + opacity，08-motion §1、§3）
+  // 抽屉进出场（纯 transform + opacity，减少动态效果时去掉滑移、保留柔和淡入淡出，08-motion §1、§6）
   useEffect(() => {
     if (drawerOpen) {
       setDrawerMounted(true);
-      if (reducedMotion()) {
-        setDrawerVisible(true);
-        return;
-      }
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
         raf2 = requestAnimationFrame(() => setDrawerVisible(true));
@@ -106,11 +102,8 @@ export function CompactShell({ controls }: CompactShellProps) {
       };
     }
     setDrawerVisible(false);
-    if (reducedMotion()) {
-      setDrawerMounted(false);
-      return;
-    }
-    const timer = setTimeout(() => setDrawerMounted(false), exit(DUR[3]) + 20);
+    const delay = exit(reducedMotion() ? DUR[1] : DUR[3]) + 20;
+    const timer = setTimeout(() => setDrawerMounted(false), delay);
     return () => clearTimeout(timer);
   }, [drawerOpen]);
 
@@ -263,7 +256,7 @@ export function CompactShell({ controls }: CompactShellProps) {
               "absolute inset-y-0 left-0 flex w-[min(300px,84vw)] flex-col border-r border-border-strong bg-sidebar pt-[var(--safe-top)] pr-2 pb-[max(0.75rem,var(--safe-bottom))] pl-[max(0.5rem,var(--safe-left))] text-sidebar-foreground shadow-dialog will-change-transform transition-[opacity,transform,translate,scale]",
               drawerVisible
                 ? "translate-x-0 opacity-100 duration-(--dur-3) ease-(--ease-out-soft)"
-                : "-translate-x-full opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in",
+                : "-translate-x-full opacity-0 [transition-duration:calc(var(--dur-3)*0.6)] ease-in motion-reduce:translate-x-0",
             )}
           >
             <div className="flex h-12 shrink-0 items-center justify-between px-1.5">

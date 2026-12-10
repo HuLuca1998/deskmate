@@ -101,5 +101,9 @@ Tailwind 里写 `duration-(--dur-2) ease-(--ease-pop)`；行内 style 写 `var(-
 
 ## 6. 减少动态效果
 
-系统打开了「减少动态效果」时，入场动画、循环动画（呼吸的小点）、拖动的倾斜都关掉，岛和客户端之间的形变直接切换，只留必要的状态变化。
-样式里用 `@media (prefers-reduced-motion: reduce)`，脚本里用 `matchMedia("(prefers-reduced-motion: reduce)")`。
+系统打开了「减少动态效果」时，**不一刀切把所有过渡压成 0ms**：
+
+- **去掉**：位移、缩放、高度形变、循环动画（呼吸、脉冲、旋转等）、入场交错延迟、拖动的倾斜、宠物漫游；岛和客户端之间的形变仍然直接切换。
+- **保留并收短**：透明度（淡入淡出）与颜色（悬停、聚焦、状态切换）过渡保留，统一收紧至 `--dur-1`（120ms，退场 × 0.6 ≈ 72ms），既消除眩晕感，又保留状态变化的柔和上下文。
+
+样式里用 `@media (prefers-reduced-motion: reduce)`（`client/src/motion.css`），脚本里用 `matchMedia("(prefers-reduced-motion: reduce)")`。

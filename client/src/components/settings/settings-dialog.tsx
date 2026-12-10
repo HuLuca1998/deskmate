@@ -87,14 +87,12 @@ export function SettingsDialog(props: DialogProps) {
     props.onTab(id);
     const body = bodyRef.current;
     if (!body) return;
-    // 换了一页：回到顶上，内容淡入（只动透明度）
+    // 换了一页：回到顶上，内容淡入（只动透明度；减少动态效果时仍保留缩短后的淡入，08-motion §6）
     body.scrollTop = 0;
-    if (!reducedMotion()) {
-      body.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: DUR[2],
-        easing: EASE.outSoft,
-      });
-    }
+    body.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: reducedMotion() ? DUR[1] : DUR[2],
+      easing: EASE.outSoft,
+    });
   };
 
   const fullEnv: SettingsEnv = { ...env, openTab: pickTab };

@@ -167,7 +167,7 @@ function TileView({
       data-short={isPill ? "" : undefined}
       // 悬停时浮起来：更重的阴影画在伪元素上、只过渡它的透明度，不过渡 box-shadow（docs/rules/08-motion.md §1）
       className={cn(
-        "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100",
+        "relative h-full gap-0 border-0 shadow-tile ring-0 [background:var(--tile-surface)] transition-[translate] duration-(--dur-3) ease-out-soft after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:shadow-tile-hover after:transition-opacity after:duration-(--dur-3) hover:-translate-y-0.5 hover:after:opacity-100 motion-reduce:hover:translate-y-0",
         isPill ? "rounded-(--tile-pill-radius) px-2.5 py-0" : "rounded-tile px-3.5 py-3",
       )}
     >
@@ -227,8 +227,8 @@ export function WidgetTile({
         "relative min-w-0 transition-[scale,opacity] duration-(--dur-2) ease-out-soft",
         edit &&
           !edit.leaving &&
-          "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945]",
-        edit?.lifted && "scale-[0.94] opacity-[0.22]",
+          "cursor-grab touch-none scale-[0.962] hover:scale-[0.985] active:cursor-grabbing active:scale-[0.945] motion-reduce:scale-100 motion-reduce:hover:scale-100 motion-reduce:active:scale-100",
+        edit?.lifted && "scale-[0.94] opacity-[0.22] motion-reduce:scale-100",
       )}
       style={style}
       onPointerDown={edit?.onGrab}
