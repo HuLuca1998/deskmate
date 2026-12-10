@@ -38,7 +38,13 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
-import { pruneRetiredPanels, readSavedPinnedTabs, stripSavedDockExtras, withSavedPinnedTabs } from "./saved-dock.ts";
+import {
+  pruneRetiredPanels,
+  readSavedPinnedTabs,
+  startupPanel,
+  stripSavedDockExtras,
+  withSavedPinnedTabs,
+} from "./saved-dock.ts";
 import { useShell } from "./shell-context.ts";
 import { TabContextMenu } from "./tab-context-menu.tsx";
 import { createTabStore, type TabContextMenuRequest, TabMenuContext } from "./tab-menu-context.ts";
@@ -83,6 +89,7 @@ function pruneGonePlugins(api: DockviewApi): void {
   for (const panel of [...api.panels]) {
     if (isPluginPanelId(panel.id) && !panelMeta(panel.id)) panel.api.close();
   }
+  keepOneContent(api);
 }
 
 /** 对话删了：对应的对话面板从版面里收掉（对话清单还没到时不收） */
@@ -91,6 +98,18 @@ function pruneGoneChats(api: DockviewApi): void {
   for (const panel of [...api.panels]) {
     if (isChatPanelId(panel.id) && !panelMeta(panel.id)) panel.api.close();
   }
+  keepOneContent(api);
+}
+
+/** 收掉没了的面板之后一个内容面板都不剩：补一个首页，不让窗口只剩菜单 */
+function keepOneContent(api: DockviewApi): void {
+  if (api.panels.some((p) => p.id !== MENU_PANEL) || !api.getPanel(MENU_PANEL)) return;
+  api.addPanel({
+    id: "home",
+    component: "home",
+    title: "home",
+    position: { referencePanel: MENU_PANEL, direction: "right" },
+  });
 }
 
 /** 刚装好时的版面：菜单在左边通顶，首页占其余 */
@@ -309,8 +328,13 @@ export function DockShell(props: DockShellProps) {
         }
       }
       if (!restored) defaultDock(api);
-      // 打开后第一屏是首页（product.md 第 34 条）：上次关掉了也放回来
-      if (!api.getPanel("home")) {
+      // 重启后和上次关闭时一样（product.md 第 127 条）：关掉的首页不补回来，上次停在哪还停在哪
+      const startup = startupPanel(
+        restored,
+        api.panels.map((p) => p.id),
+        api.activePanel?.id,
+      );
+      if (startup.addHome) {
         api.addPanel({
           id: "home",
           component: "home",
@@ -325,8 +349,8 @@ export function DockShell(props: DockShellProps) {
       if (livePinned.size > 0) {
         for (const group of api.groups) reconcileGroup(group);
       }
-      api.getPanel("home")?.api.setActive();
-      lastContentPanelRef.current = "home";
+      api.getPanel(startup.active)?.api.setActive();
+      lastContentPanelRef.current = startup.active;
       settle(api);
       pruneGonePlugins(api);
       pruneGoneChats(api);

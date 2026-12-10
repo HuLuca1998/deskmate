@@ -429,6 +429,8 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 }).catch(() => {});
   await settle();
   groups = await readGroups(page);
+  // 重启后和上次关闭时一样（product.md 第 127 条）：上次停在对话上，刷新后不该被首页抢走
+  step("刷新后还停在上次的对话上", groups.length > 0, `停靠视图 ${groups.length} 个`);
   if (groups.length === 0) {
     await tap(page.locator("text=新对话").first());
     await settle();

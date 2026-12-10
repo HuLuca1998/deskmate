@@ -5,6 +5,7 @@ import {
   RETIRED_PANELS,
   readSavedPinnedTabs,
   SAVED_PINNED_TABS_KEY,
+  startupPanel,
   stripSavedDockExtras,
   withSavedPinnedTabs,
 } from "./saved-dock.ts";
@@ -213,4 +214,18 @@ test("withSavedPinnedTabs 与 stripSavedDockExtras 往返一致，pruneRetiredPa
   const legacy = { ...base, [SAVED_PINNED_TABS_KEY]: ["mcp", "home"] };
   const cleaned = pruneRetiredPanels(legacy) as Record<string, unknown>;
   assert.deepEqual(cleaned[SAVED_PINNED_TABS_KEY], ["home"]);
+});
+
+test("启动停在哪：没恢复出版面就停在首页；恢复了就和上次关闭时一样，关掉的首页不补回来", () => {
+  assert.deepEqual(startupPanel(false, ["menu", "home"], "home"), { addHome: false, active: "home" });
+  assert.deepEqual(startupPanel(false, ["menu"], undefined), { addHome: true, active: "home" });
+  // 上次关了首页、停在对话上：不补首页，还停在那个对话
+  assert.deepEqual(startupPanel(true, ["menu", "chat:a", "chat:b"], "chat:b"), { addHome: false, active: "chat:b" });
+  // 首页还在，但上次停在对话上：不抢回首页
+  assert.deepEqual(startupPanel(true, ["menu", "home", "chat:a"], "chat:a"), { addHome: false, active: "chat:a" });
+  // 上次焦点在菜单上或读不出来：有首页停首页，没有就停第一个内容面板
+  assert.deepEqual(startupPanel(true, ["menu", "home", "chat:a"], "menu"), { addHome: false, active: "home" });
+  assert.deepEqual(startupPanel(true, ["menu", "chat:a"], undefined), { addHome: false, active: "chat:a" });
+  // 恢复出来只剩菜单：补一个首页
+  assert.deepEqual(startupPanel(true, ["menu"], "menu"), { addHome: true, active: "home" });
 });
