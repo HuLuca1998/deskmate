@@ -17,6 +17,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { formatPushCount, pickActivePush } from "../../lib/workspace-push.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Tip } from "../tooltip.tsx";
 import { PushCommitList } from "./push-commit-list.tsx";
 import { PushFileTree } from "./push-file-tree.tsx";
 
@@ -35,6 +36,7 @@ export function WorkspacePushDialog() {
   const { pending, answer } = useWorkspacePushes();
   const { plugins } = usePlugins();
   const [confirmForce, setConfirmForce] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("commits");
   const [submitting, setSubmitting] = useState<PushAction | undefined>(undefined);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -136,18 +138,22 @@ export function WorkspacePushDialog() {
                 {t("plugins:workspace.push.queueCount", { current: 1, total: totalQueue })}
               </span>
             ) : null}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-push-close=""
-              className={cn(compact ? "size-11" : "size-7", "text-muted-foreground hover:text-foreground")}
-              title={closeLabel}
-              aria-label={closeLabel}
-              disabled={answer.pending}
-              onClick={() => void submit("cancel")}
-            >
-              <X className="size-4" />
-            </Button>
+            <Tip label={closeLabel} side="bottom">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                data-push-close=""
+                className={cn(
+                  "dm-touch-target text-muted-foreground hover:text-foreground",
+                  compact ? "size-11 rounded-lg" : "size-7",
+                )}
+                aria-label={closeLabel}
+                disabled={answer.pending}
+                onClick={() => void submit("cancel")}
+              >
+                <X className="size-4" />
+              </Button>
+            </Tip>
           </div>
         </header>
 
@@ -158,18 +164,18 @@ export function WorkspacePushDialog() {
         >
           <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground">
             <GitBranch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span data-push-local-branch="" className="truncate" title={preview.branch}>
-              {preview.branch}
-            </span>
+            <Tip label={preview.branch} side="bottom">
+              <span data-push-local-branch="" className="truncate">
+                {preview.branch}
+              </span>
+            </Tip>
           </span>
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          <span
-            data-push-remote-target=""
-            className="min-w-0 truncate font-semibold text-primary-text"
-            title={targetLabel}
-          >
-            {targetLabel}
-          </span>
+          <Tip label={targetLabel} side="bottom">
+            <span data-push-remote-target="" className="min-w-0 truncate font-semibold text-primary-text">
+              {targetLabel}
+            </span>
+          </Tip>
           {isNewBranch ? (
             <span
               data-push-new-branch=""
@@ -321,40 +327,42 @@ export function WorkspacePushDialog() {
 
               {/* 照 GoLand 的主按钮 + 右侧下拉（强制推送） */}
               <div className={cn("inline-flex items-stretch", compact && "flex-1")}>
-                <Button
-                  data-push-submit=""
-                  title={pushTitle}
-                  aria-label={pushTitle}
-                  disabled={answer.pending || isBehind}
-                  onClick={() => void submit("push")}
-                  className={cn(
-                    "rounded-r-none border-r border-primary-foreground/20",
-                    compact ? "min-h-11 flex-1 px-4" : "px-4",
-                  )}
-                >
-                  {submitting === "push" ? (
-                    <>
-                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
-                      {t("plugins:workspace.push.pushing")}
-                    </>
-                  ) : (
-                    t("plugins:workspace.push.push")
-                  )}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        data-push-more-trigger=""
-                        title={moreActionsLabel}
-                        aria-label={moreActionsLabel}
-                        disabled={answer.pending}
-                        className={cn("rounded-l-none px-0", compact ? "min-h-11 min-w-11" : "w-8")}
-                      />
-                    }
+                <Tip label={isBehind ? pushTitle : undefined}>
+                  <Button
+                    data-push-submit=""
+                    aria-label={pushTitle}
+                    disabled={answer.pending || isBehind}
+                    onClick={() => void submit("push")}
+                    className={cn(
+                      "rounded-r-none border-r border-primary-foreground/20",
+                      compact ? "min-h-11 flex-1 px-4" : "px-4",
+                    )}
                   >
-                    <ChevronDown className="size-4" aria-hidden />
-                  </DropdownMenuTrigger>
+                    {submitting === "push" ? (
+                      <>
+                        <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+                        {t("plugins:workspace.push.pushing")}
+                      </>
+                    ) : (
+                      t("plugins:workspace.push.push")
+                    )}
+                  </Button>
+                </Tip>
+                <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
+                  <Tip label={moreActionsLabel} disabled={moreOpen}>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          data-push-more-trigger=""
+                          aria-label={moreActionsLabel}
+                          disabled={answer.pending}
+                          className={cn("rounded-l-none px-0", compact ? "min-h-11 min-w-11" : "w-8")}
+                        />
+                      }
+                    >
+                      <ChevronDown className="size-4" aria-hidden />
+                    </DropdownMenuTrigger>
+                  </Tip>
                   <DropdownMenuContent align="end" side="top" sideOffset={6} className="z-60 min-w-52">
                     <DropdownMenuItem
                       variant="destructive"

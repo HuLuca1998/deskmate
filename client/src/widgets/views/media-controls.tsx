@@ -1,6 +1,7 @@
 import { Music, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { progressAt } from "../system/media.ts";
 
@@ -131,28 +132,29 @@ export function PlayToggleButton({
   const { t } = useT();
   const label = t(playing ? "widgets:media.pause" : "widgets:media.play");
   return (
-    <button
-      type="button"
-      className={cn(
-        CTRL_BTN,
-        "disabled:opacity-40",
-        sizeClass,
-        playing && !disabled ? "bg-primary text-primary-foreground hover:bg-primary/90" : idleClass,
-        className,
-      )}
-      title={label}
-      aria-label={label}
-      aria-pressed={playing}
-      disabled={disabled}
-      onPointerDown={stop}
-      onClick={onToggle}
-    >
-      {playing ? (
-        <Pause className={iconClass} fill="currentColor" />
-      ) : (
-        <Play className={cn(iconClass, "translate-x-[0.5px]")} fill="currentColor" />
-      )}
-    </button>
+    <Tip label={label} disabled={disabled}>
+      <button
+        type="button"
+        className={cn(
+          CTRL_BTN,
+          "disabled:opacity-40",
+          sizeClass,
+          playing && !disabled ? "bg-primary text-primary-foreground hover:bg-primary/90" : idleClass,
+          className,
+        )}
+        aria-label={label}
+        aria-pressed={playing}
+        disabled={disabled}
+        onPointerDown={stop}
+        onClick={onToggle}
+      >
+        {playing ? (
+          <Pause className={iconClass} fill="currentColor" />
+        ) : (
+          <Play className={cn(iconClass, "translate-x-[0.5px]")} fill="currentColor" />
+        )}
+      </button>
+    </Tip>
   );
 }
 
@@ -176,17 +178,18 @@ export function StepButton({
   const label = t(dir === "prev" ? "widgets:media.prev" : "widgets:media.next");
   const Icon = dir === "prev" ? SkipBack : SkipForward;
   return (
-    <button
-      type="button"
-      className={cn(CTRL_BTN, "text-muted-foreground disabled:opacity-35", hoverClass, sizeClass)}
-      title={label}
-      aria-label={label}
-      disabled={disabled}
-      onPointerDown={stop}
-      onClick={onStep}
-    >
-      <Icon className={iconClass} fill="currentColor" />
-    </button>
+    <Tip label={label} disabled={disabled}>
+      <button
+        type="button"
+        className={cn(CTRL_BTN, "text-muted-foreground disabled:opacity-35", hoverClass, sizeClass)}
+        aria-label={label}
+        disabled={disabled}
+        onPointerDown={stop}
+        onClick={onStep}
+      >
+        <Icon className={iconClass} fill="currentColor" />
+      </button>
+    </Tip>
   );
 }
 

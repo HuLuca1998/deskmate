@@ -7,6 +7,7 @@ import { AgentIconById } from "../../components/agent-icon.tsx";
 import { badgeOf } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, relativeTime } from "../chat/chat-panels.ts";
@@ -71,7 +72,10 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
         </header>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" className="flex rounded-lg bg-secondary/60 p-0.5 shadow-[inset_0_0_0_1px_var(--border)]">
+          <div
+            role="tablist"
+            className="inline-flex h-7 items-center gap-0.5 rounded-md bg-secondary/75 p-0.5 shadow-[inset_0_0_0_1px_var(--border)]"
+          >
             {(["active", "archived"] as const).map((id) => (
               <button
                 key={id}
@@ -81,29 +85,37 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                 data-sessions-tab={id}
                 onClick={() => setTab(id)}
                 className={cn(
-                  "dm-press flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "dm-press flex h-6 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   tab === id
-                    ? "bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border)]"
+                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {t(`shell:sessions.${id}`)}
-                <span className="text-caption text-muted-foreground tabular-nums">{view.counts[id]}</span>
+                <span
+                  className={cn(
+                    "text-caption tabular-nums",
+                    tab === id ? "text-primary-text/80" : "text-muted-foreground",
+                  )}
+                >
+                  {view.counts[id]}
+                </span>
               </button>
             ))}
           </div>
           {scoped ? (
-            <span className="flex h-7 items-center gap-1 rounded-full bg-primary/10 pr-1 pl-2.5 text-xs text-primary shadow-[inset_0_0_0_1px_var(--border)]">
+            <span className="flex h-7 items-center gap-1 rounded-full bg-primary-soft pr-1 pl-2.5 text-xs text-primary-text ring-1 ring-inset ring-primary-border">
               <span className="max-w-48 truncate">{t("shell:sessions.onlyProject", { name: scoped.name })}</span>
-              <button
-                type="button"
-                title={t("shell:sessions.allProjects")}
-                aria-label={t("shell:sessions.allProjects")}
-                onClick={() => setProjectId(undefined)}
-                className="dm-press-icon grid size-5 place-items-center rounded-full outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="size-3" />
-              </button>
+              <Tip label={t("shell:sessions.allProjects")}>
+                <button
+                  type="button"
+                  aria-label={t("shell:sessions.allProjects")}
+                  onClick={() => setProjectId(undefined)}
+                  className="dm-press-icon dm-touch-target grid size-5 place-items-center rounded-full outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3" />
+                </button>
+              </Tip>
             </span>
           ) : null}
           <div className="relative ml-auto w-full sm:w-60">
@@ -112,19 +124,20 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
               value={query}
               placeholder={t("shell:sessions.search")}
               aria-label={t("shell:sessions.search")}
-              className={cn("h-8 pl-8 text-xs select-text md:text-xs", query && "pr-7")}
+              className={cn("h-8 pl-8 text-xs select-text md:text-xs", query && "pr-8")}
               onChange={(e) => setQuery(e.currentTarget.value)}
             />
             {query ? (
-              <button
-                type="button"
-                title={t("shell:sessions.clearSearch")}
-                aria-label={t("shell:sessions.clearSearch")}
-                onClick={() => setQuery("")}
-                className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <X className="size-3.5" />
-              </button>
+              <Tip label={t("shell:sessions.clearSearch")}>
+                <button
+                  type="button"
+                  aria-label={t("shell:sessions.clearSearch")}
+                  onClick={() => setQuery("")}
+                  className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </Tip>
             ) : null}
           </div>
         </div>
@@ -173,7 +186,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
 }
 
 const ROW_BTN =
-  "dm-press-icon grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "dm-press-icon dm-touch-target grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** 一行：agent 图标、标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
 function Row(p: {
@@ -197,7 +210,7 @@ function Row(p: {
       <button
         type="button"
         data-sessions-row={session.id}
-        title={t("shell:sessions.open")}
+        aria-label={`${title} · ${t("shell:sessions.open")}`}
         onClick={p.onOpen}
         className="dm-press-row flex h-full min-w-0 flex-1 items-center rounded-lg pr-[15rem] pl-3 text-left outline-none hover:bg-secondary/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
@@ -210,36 +223,39 @@ function Row(p: {
         ) : null}
         <span className="min-w-0 flex-1 truncate text-body text-foreground">{title}</span>
       </button>
-      {/* 项目名一直在；右边一格平时是时间，悬停时淡出换成两个按钮（只动透明度，不重排） */}
+      {/* 项目名一直在；右边一格平时是时间，悬停时淡出换成两个按钮；触屏设备常显按钮并隐藏时间避免重叠 */}
       <span className="pointer-events-none absolute right-[6.5rem] max-w-32 truncate text-caption text-muted-foreground">
         {project?.name ?? t("shell:sessions.noProject")}
       </span>
       <span
         aria-hidden
-        className="pointer-events-none absolute right-3 w-[5.5rem] truncate text-right text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) group-focus-within/row:opacity-0 group-hover/row:opacity-0"
+        className="pointer-events-none absolute right-3 w-[5.5rem] truncate text-right text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) group-focus-within/row:opacity-0 group-hover/row:opacity-0 [@media(hover:none),(pointer:coarse)]:hidden"
       >
         {archived ? t("shell:sessions.archivedAt", { time }) : time}
       </span>
-      <span className="absolute right-2 flex items-center gap-0.5 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100">
-        <button
-          type="button"
-          title={archiveLabel}
-          aria-label={archiveLabel}
-          data-sessions-archive={session.id}
-          onClick={() => p.onArchive(!archived)}
-          className={ROW_BTN}
-        >
-          {archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
-        </button>
-        <button
-          type="button"
-          title={t("shell:sessions.delete")}
-          aria-label={t("shell:sessions.delete")}
-          onClick={p.onDelete}
-          className={cn(ROW_BTN, "hover:text-destructive")}
-        >
-          <Trash2 className="size-4" />
-        </button>
+      <span className="dm-hover-reveal absolute right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+        <Tip label={archiveLabel}>
+          <button
+            type="button"
+            aria-label={archiveLabel}
+            data-sessions-archive={session.id}
+            onClick={() => p.onArchive(!archived)}
+            className={ROW_BTN}
+          >
+            {archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+          </button>
+        </Tip>
+        <span aria-hidden className="h-3.5 w-px bg-border" />
+        <Tip label={t("shell:sessions.delete")}>
+          <button
+            type="button"
+            aria-label={t("shell:sessions.delete")}
+            onClick={p.onDelete}
+            className={cn(ROW_BTN, "hover:bg-destructive/12 hover:text-destructive")}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </Tip>
       </span>
     </li>
   );

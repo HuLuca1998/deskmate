@@ -16,6 +16,7 @@ import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { pluginSectionId } from "../settings/plugins-section.tsx";
+import { Tip } from "../tooltip.tsx";
 
 /** 叫界面做事的推送归客户端窗口管，卡片不接 */
 const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
@@ -79,34 +80,37 @@ export function DesktopApp({ initial, plugin, card }: { initial: AppSettings; pl
       <div className="absolute inset-x-0 top-0 flex h-8 items-center px-2 opacity-0 transition-opacity duration-(--dur-2) ease-(--ease-out-soft) select-none [-webkit-app-region:drag] group-hover:opacity-100 focus-within:opacity-100">
         <div className="ml-auto flex items-center gap-0.5 rounded-full bg-background/75 p-0.5 shadow-[inset_0_0_0_1px_var(--border)] [-webkit-app-region:no-drag]">
           {hasExpanded ? (
+            <Tip label={sizeLabel} side="bottom">
+              <button
+                type="button"
+                className="dm-press-icon grid size-6 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={sizeLabel}
+                onClick={() => cards.setExpanded(plugin, card, !isExpanded)}
+              >
+                {isExpanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+              </button>
+            </Tip>
+          ) : null}
+          <Tip label={settingsLabel} side="bottom">
             <button
               type="button"
-              className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              title={sizeLabel}
-              aria-label={sizeLabel}
-              onClick={() => cards.setExpanded(plugin, card, !isExpanded)}
+              className="dm-press-icon grid size-6 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={settingsLabel}
+              onClick={() => void openPluginSettings.run(pluginSectionId(plugin))}
             >
-              {isExpanded ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
+              <Settings className="size-3.5" />
             </button>
-          ) : null}
-          <button
-            type="button"
-            className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            title={settingsLabel}
-            aria-label={settingsLabel}
-            onClick={() => void openPluginSettings.run(pluginSectionId(plugin))}
-          >
-            <Settings className="size-3" />
-          </button>
-          <button
-            type="button"
-            className="dm-press-icon grid size-5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-destructive/15 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
-            title={closeLabel}
-            aria-label={closeLabel}
-            onClick={() => void dismiss()}
-          >
-            <X className="size-3" strokeWidth={2.4} />
-          </button>
+          </Tip>
+          <Tip label={closeLabel} side="bottom">
+            <button
+              type="button"
+              className="dm-press-icon grid size-6 place-items-center rounded-full text-muted-foreground outline-none hover:bg-destructive/15 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={closeLabel}
+              onClick={() => void dismiss()}
+            >
+              <X className="size-3.5" strokeWidth={2.4} />
+            </button>
+          </Tip>
         </div>
       </div>
     </div>

@@ -127,6 +127,7 @@ export function IslandPet({ layout, open, skin }: { layout: IslandLayout; open: 
         <button
           type="button"
           tabIndex={-1}
+          aria-label={bubbleSource.text}
           disabled={!bubbleSource.action}
           onClick={(event) => {
             event.stopPropagation();

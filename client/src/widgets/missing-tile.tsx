@@ -1,6 +1,7 @@
 import { LoaderCircle, PlugZap, TriangleAlert } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
+import { Tip } from "../components/tooltip.tsx";
 import { usePlugins } from "../hooks/use-plugins.ts";
 import { i18n } from "../i18n/index.ts";
 import { useT } from "../i18n/use-t.ts";
@@ -33,35 +34,36 @@ export function MissingTile({ item, onRemove, leaving }: { item: HomeItem; onRem
     : t("common:disabledWidget", { name });
   const tooltip = errored ? `${label} · ${t(`plugins:error.reason.${classifyPluginError(info?.error)}`)}` : label;
   return (
-    <section
-      data-key={item.key}
-      data-missing=""
-      data-plugin-error={errored ? (retrying ? "retrying" : "stopped") : undefined}
-      aria-label={label}
-      title={tooltip}
-      className={cn(
-        "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-caption",
-        errored
-          ? retrying
-            ? "border-warn/40 bg-warn/8 text-foreground"
-            : "border-destructive/40 bg-destructive/8 text-foreground"
-          : "border-foreground/20 text-muted-foreground opacity-70",
-      )}
-      style={style}
-    >
-      {errored ? (
-        retrying ? (
-          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn" aria-hidden />
+    <Tip label={onRemove ? undefined : tooltip}>
+      <section
+        data-key={item.key}
+        data-missing=""
+        data-plugin-error={errored ? (retrying ? "retrying" : "stopped") : undefined}
+        aria-label={label}
+        className={cn(
+          "relative flex min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-tile border border-dashed px-2 text-caption",
+          errored
+            ? retrying
+              ? "border-warn/40 bg-warn/8 text-foreground"
+              : "border-destructive/40 bg-destructive/8 text-foreground"
+            : "border-foreground/20 text-muted-foreground opacity-70",
+        )}
+        style={style}
+      >
+        {errored ? (
+          retrying ? (
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warn" aria-hidden />
+          ) : (
+            <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
+          )
         ) : (
-          <TriangleAlert className="size-3.5 shrink-0 text-destructive" aria-hidden />
-        )
-      ) : (
-        <PlugZap className="size-3.5 shrink-0" aria-hidden />
-      )}
-      {item.h > 1 || item.w > 1 ? <span className="truncate">{label}</span> : null}
-      {onRemove ? (
-        <RemoveBadge label={t("shell:home.remove", { name: label })} leaving={leaving} onRemove={onRemove} />
-      ) : null}
-    </section>
+          <PlugZap className="size-3.5 shrink-0" aria-hidden />
+        )}
+        {item.h > 1 || item.w > 1 ? <span className="truncate">{label}</span> : null}
+        {onRemove ? (
+          <RemoveBadge label={t("shell:home.remove", { name: label })} leaving={leaving} onRemove={onRemove} />
+        ) : null}
+      </section>
+    </Tip>
   );
 }

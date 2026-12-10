@@ -1,4 +1,4 @@
-import { Check, ShieldCheck, X } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -47,23 +47,12 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            title={t("settings:permissions.dialog.later")}
-            aria-label={t("settings:permissions.dialog.later")}
-            onClick={onClose}
-          >
-            <X />
+          <Button variant="secondary" onClick={onClose}>
+            {t("settings:permissions.dialog.later")}
           </Button>
-          <Button
-            size="icon"
-            disabled={granted || !id}
-            title={t("settings:permissions.grant")}
-            aria-label={t("settings:permissions.grant")}
-            onClick={() => id && request(id)}
-          >
+          <Button disabled={granted || !id} onClick={() => id && request(id)}>
             <ShieldCheck />
+            <span>{t("settings:permissions.grant")}</span>
           </Button>
         </div>
       </DialogContent>

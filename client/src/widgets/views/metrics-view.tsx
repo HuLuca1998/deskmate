@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { Tip } from "../../components/tooltip.tsx";
 import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
 
@@ -106,14 +107,16 @@ export function MetricsView({ view, size }: { view: MetricsViewData; size: CellS
   const first = view.items[0];
   if (!first) return null;
 
-  // 1×1 正圆：单个圆环 + 居中读数（完整指标名放 title，不在 36px 环内硬塞 7px 小字）
+  // 1×1 正圆：单个圆环 + 居中读数（完整指标名放统一悬停提示，不在 36px 环内硬塞 7px 小字）
   if (size.w === 1 && size.h === 1) {
     return (
-      <div className="flex h-full w-full items-center justify-center" title={`${first.label} · ${first.value}`}>
-        <Ring ratio={first.ratio} tone={first.tone} size={36} stroke={3}>
-          <b className="font-mono text-2xs leading-none font-bold tabular-nums">{first.value}</b>
-        </Ring>
-      </div>
+      <Tip label={`${first.label} · ${first.value}`}>
+        <div className="flex h-full w-full items-center justify-center">
+          <Ring ratio={first.ratio} tone={first.tone} size={36} stroke={3}>
+            <b className="font-mono text-2xs leading-none font-bold tabular-nums">{first.value}</b>
+          </Ring>
+        </div>
+      </Tip>
     );
   }
 

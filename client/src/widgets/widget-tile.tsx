@@ -100,16 +100,11 @@ function TileView({
   const mark = spec.demo ? "demo" : spec.stub ? "stub" : undefined;
   const wide = item.h > 1 && (item.w >= 4 || mark === "demo");
   const demo = !mark ? null : wide ? (
-    <Badge variant="secondary" title={t(`common:${mark}Hint`)} className="pointer-events-none">
+    <Badge variant="secondary" className="pointer-events-none">
       {t(`common:${mark}`)}
     </Badge>
   ) : (
-    <i
-      role="img"
-      title={t(`common:${mark}Hint`)}
-      aria-label={t(`common:${mark}`)}
-      className="block size-1.5 rounded-full bg-warn"
-    />
+    <i role="img" aria-label={t(`common:${mark}Hint`)} className="block size-1.5 rounded-full bg-warn" />
   );
   // 开关与单行滑杆：正圆 / 胶囊本身就是这一格，绝不套外层方盒子（docs/rules/06-ui.md §3.1）
   if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;

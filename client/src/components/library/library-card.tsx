@@ -4,6 +4,7 @@ import { useT } from "../../i18n/use-t.ts";
 import type { CellSize } from "../../panels/home/grid.ts";
 import { canGoOn, type WidgetSpec } from "../../widgets/registry.ts";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
+import { Tip } from "../tooltip.tsx";
 
 const CELL = 44;
 const GAP = 8;
@@ -41,30 +42,36 @@ export function LibraryCard({
     transform: `scale(${scale})`,
   };
   return (
-    <button
-      type="button"
-      data-widget={spec.id}
-      data-size={`${size.w}x${size.h}`}
-      className="dm-press group flex w-[148px] cursor-grab touch-none flex-col gap-1.5 rounded-xl p-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:opacity-40"
-      title={t(island ? "shell:library.pickIsland" : "shell:library.pick")}
-      aria-label={`${name} ${size.w}×${size.h}`}
-      onPointerDown={onGrab}
-      onClick={onPick}
-    >
-      <span className="grid h-[104px] w-full place-items-center rounded-lg bg-muted/60 [background-image:var(--panel-glow)]">
-        <span className="pointer-events-none block" style={{ width: width * scale, height: height * scale }}>
-          <span className="grid origin-top-left" style={stage}>
-            <WidgetTile spec={spec} item={{ key: "preview", widget: spec.id, x: 0, y: 0, ...size }} order={0} preview />
+    <Tip label={t(island ? "shell:library.pickIsland" : "shell:library.pick")} side="bottom">
+      <button
+        type="button"
+        data-widget={spec.id}
+        data-size={`${size.w}x${size.h}`}
+        className="dm-press group flex w-[148px] cursor-grab touch-none flex-col gap-1.5 rounded-xl p-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[dragging]:opacity-40"
+        aria-label={`${name} ${size.w}×${size.h}`}
+        onPointerDown={onGrab}
+        onClick={onPick}
+      >
+        <span className="grid h-[104px] w-full place-items-center rounded-lg bg-muted/60 [background-image:var(--panel-glow)]">
+          <span className="pointer-events-none block" style={{ width: width * scale, height: height * scale }}>
+            <span className="grid origin-top-left" style={stage}>
+              <WidgetTile
+                spec={spec}
+                item={{ key: "preview", widget: spec.id, x: 0, y: 0, ...size }}
+                order={0}
+                preview
+              />
+            </span>
           </span>
         </span>
-      </span>
-      <span className="flex items-center gap-1 px-0.5 text-xs">
-        <b className="truncate font-medium">{name}</b>
-        <small className="shrink-0 font-mono text-caption text-muted-foreground">
-          {size.w}×{size.h}
-        </small>
-        {island ? <PanelTop className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
-      </span>
-    </button>
+        <span className="flex items-center gap-1 px-0.5 text-xs">
+          <b className="truncate font-medium">{name}</b>
+          <small className="shrink-0 font-mono text-caption text-muted-foreground">
+            {size.w}×{size.h}
+          </small>
+          {island ? <PanelTop className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden /> : null}
+        </span>
+      </button>
+    </Tip>
   );
 }
