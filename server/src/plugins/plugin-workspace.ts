@@ -251,7 +251,11 @@ export async function handleWorkspaceApi(
             return git.log(repo, {
               limit: number(r.limit, "limit", 200),
               skip: number(r.skip, "skip", Number.MAX_SAFE_INTEGER, 0),
+              // 看某个分支的历史（插件接口 1.10）；写法由 git.log 自己查
+              ...(r.ref === undefined ? {} : { ref: text(r.ref, "ref") }),
             });
+          case "git.commitFiles":
+            return git.commitFiles(repo, text(r.commit, "commit"));
           case "git.refs":
             return git.refs(repo);
           case "git.worktrees":
@@ -263,6 +267,9 @@ export async function handleWorkspaceApi(
           case "git.diff":
             return git.diff(repo, text(r.path, "path"), {
               staged: staged(r.staged),
+              ...(r.commit === undefined
+                ? {}
+                : { commit: text(r.commit, "commit") }),
             });
         }
         throw new ApiError(ERRORS.notFound);

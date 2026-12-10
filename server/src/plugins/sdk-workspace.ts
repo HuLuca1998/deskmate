@@ -104,7 +104,7 @@ export function createWorkspace(
     },
   };
   const git = Object.fromEntries(
-    "repo status log refs worktrees stashes numstat diff"
+    "repo status log refs worktrees stashes numstat diff commitFiles"
       .split(" ")
       .map((method) => [
         method,

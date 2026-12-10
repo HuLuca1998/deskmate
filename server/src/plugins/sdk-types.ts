@@ -389,11 +389,16 @@ export interface WorkspaceGitApi {
   repo(project: string): Promise<WorkspaceRepo>;
   /** 读取目录内工作区状态。 */
   status(project: string): Promise<WorkspaceStatus>;
-  /** 分页读取提交历史。 */
+  /** 分页读取提交历史；ref 给分支名或提交号就看它的（插件接口 1.10），不给是当前分支。 */
   log(
     project: string,
-    opts?: { limit?: number; skip?: number },
+    opts?: { limit?: number; skip?: number; ref?: string },
   ): Promise<WorkspaceCommit[]>;
+  /** 某次提交改了哪些文件、各增删多少行（插件接口 1.10）；commit 是 7 到 40 位的提交号。 */
+  commitFiles(
+    project: string,
+    opts: { commit: string },
+  ): Promise<WorkspaceNumstat[]>;
   /** 读取本地和远程分支。 */
   refs(project: string): Promise<WorkspaceRef[]>;
   /** 读取工作树列表。 */
@@ -405,11 +410,11 @@ export interface WorkspaceGitApi {
     project: string,
     opts?: { staged?: boolean },
   ): Promise<WorkspaceNumstat[]>;
-  /** 读取一个项目相对路径的补丁。 */
+  /** 读取一个项目相对路径的补丁；给了 commit 就是那次提交里这个文件的改动（插件接口 1.10）。 */
   diff(
     project: string,
     path: string,
-    opts?: { staged?: boolean },
+    opts?: { staged?: boolean; commit?: string },
   ): Promise<{ patch: string; truncated: boolean }>;
 }
 /** SDK 内部的宿主回复信封。 */

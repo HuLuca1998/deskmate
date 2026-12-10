@@ -264,6 +264,35 @@ test("真实仓库读接口、二进制无内容、流式内容与大小限制�
     subject: string;
   }[];
   assert.equal(log[0]?.subject, "initial");
+  // 插件接口 1.10：历史能点名看某个引用；一次提交改了哪些文件；提交里某个文件的改动
+  const oid = (log[0] as unknown as { oid: string }).oid;
+  const byRef = (await s.data(`git.log?project=p&limit=5&ref=${oid}`)).data as {
+    subject: string;
+  }[];
+  assert.deepEqual(
+    byRef.map((c) => c.subject),
+    ["initial"],
+  );
+  const files = (await s.data(`git.commitFiles?project=p&commit=${oid}`))
+    .data as { path: string; added: number | null }[];
+  assert.ok(files.some((f) => f.path === "a.txt" && (f.added ?? 0) > 0));
+  const inCommit = (await s.data(`git.diff?project=p&path=a.txt&commit=${oid}`))
+    .data as { patch: string };
+  assert.match(inCommit.patch, /^\+/m);
+  assert.doesNotMatch(inCommit.patch, /changed/);
+  // 提交号只收十六进制：分支名、HEAD、带横杠的都不收，变不成选项
+  for (const bad of ["HEAD", "main", "--output=x", "abc", "ABCDEF1"]) {
+    for (const action of [
+      `git.commitFiles?commit=${encodeURIComponent(bad)}`,
+      `git.diff?path=a.txt&commit=${encodeURIComponent(bad)}`,
+    ])
+      assert.equal((await s.data(`${action}&project=p`)).code, 40001, action);
+  }
+  assert.equal(
+    (await s.data("git.log?project=p&ref=--all")).code,
+    40001,
+    "ref 不能是选项",
+  );
   for (const action of [
     "workspace.list?limit=0",
     "workspace.read?maxBytes=no",
