@@ -121,6 +121,17 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       });
       step("主界面交互控件无原生 title 属性", nativeTitles.length === 0, nativeTitles.slice(0, 5).join(", "));
 
+      const viewAllBtn = await page.evaluate(() => {
+        const el = document.querySelector("[data-sessions-view-all]");
+        if (!el) return null;
+        return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+      });
+      step(
+        "侧栏项目区查看全部为纯图标按钮且具无障碍名",
+        Boolean(viewAllBtn) && viewAllBtn.text === "" && viewAllBtn.aria.length > 0,
+        JSON.stringify(viewAllBtn),
+      );
+
       const fileBtn = page.locator('[data-workbench-bar] button[aria-label="文件"]').first();
       const gitBtn = page.locator('[data-workbench-bar] button[aria-label="Git"]').first();
       if ((await fileBtn.count()) > 0 && (await gitBtn.count()) > 0) {
@@ -178,20 +189,31 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
     }
 
     const categories = [
-      ["通用", "settings-general"],
-      ["外观", "settings-look"],
-      ["环境", "settings-env"],
-      ["MCP", "settings-mcp"],
-      ["插件市场", "settings-market"],
+      ["通用", "settings-general", "[data-cache-clear-all]"],
+      ["外观", "settings-look", null],
+      ["环境", "settings-env", "[data-env-pick-all]"],
+      ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
+      ["插件市场", "settings-market", "[data-market-install]"],
     ];
     const overflowHits = [];
-    for (const [name, shotName] of categories) {
+    const iconOnlyFails = [];
+    for (const [name, shotName, iconOnlySel] of categories) {
       const btn = page.locator(`[role="dialog"] nav button[aria-label="${name}"]`).first();
       if ((await btn.count()) === 0) continue;
       await tap(btn);
       await settle();
       const ov = await readSettingsOverflow(page);
       if (ov.docOver > 0 || ov.bodyOver > 1) overflowHits.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
+      if (size.id === "wide" && iconOnlySel) {
+        const check = await page.evaluate((sel) => {
+          const el = document.querySelector(`[role="dialog"] ${sel}`);
+          if (!el) return null;
+          return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+        }, iconOnlySel);
+        if (!check || check.text !== "" || !check.aria) {
+          iconOnlyFails.push(`${name}:${JSON.stringify(check)}`);
+        }
+      }
       if (size.id === "wide") {
         await shot(shotName);
         if (name === "通用") {
@@ -202,6 +224,9 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
           await settle();
         }
       }
+    }
+    if (size.id === "wide") {
+      step("设置页收紧按钮（清理缓存/全选缺失/添加 MCP/安装插件）为纯图标且具无障碍名", iconOnlyFails.length === 0, iconOnlyFails.join("; ") || "全通过");
     }
     step("设置各分类不出横向滚动", overflowHits.length === 0, overflowHits.join("; ") || "0px");
 

@@ -234,10 +234,17 @@ function McpManager() {
             <b className="text-sm font-semibold text-foreground">{t("mcp:empty.title")}</b>
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("mcp:empty.note")}</p>
           </div>
-          <Button size="default" onClick={() => setAddOpen(true)} className="mt-1 gap-1.5 rounded-lg px-3.5 text-body">
-            <Plus className="size-4" />
-            <span>{addLabel}</span>
-          </Button>
+          <Tip label={addLabel}>
+            <Button
+              size="icon"
+              data-mcp-empty-add=""
+              aria-label={addLabel}
+              onClick={() => setAddOpen(true)}
+              className="dm-touch-target mt-1 rounded-lg"
+            >
+              <Plus />
+            </Button>
+          </Tip>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

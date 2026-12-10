@@ -285,20 +285,15 @@ function MarketCard({
                 <Tip label={updateOneLabel}>
                   <Button
                     variant="default"
-                    size="sm"
+                    size="icon-sm"
                     data-market-update={entry.id}
                     disabled={view.busy}
                     aria-label={updateOneLabel}
                     aria-busy={view.busy || undefined}
                     onClick={onUpdate}
-                    className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
+                    className="dm-touch-target rounded-md"
                   >
-                    {view.busy ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : (
-                      <ArrowUpCircle className="size-3.5" />
-                    )}
-                    <span>{t("plugins:upgrade.updateShort")}</span>
+                    {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
                   </Button>
                 </Tip>
               ) : null}
@@ -318,15 +313,15 @@ function MarketCard({
             <Tip label={t("plugins:market.install", { name })}>
               <Button
                 variant="default"
-                size="sm"
+                size="icon-sm"
+                data-market-install={entry.id}
                 disabled={inspecting}
                 aria-label={t("plugins:market.install", { name })}
                 aria-busy={inspecting || undefined}
                 onClick={() => void startInstall()}
-                className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs"
+                className="dm-touch-target rounded-md"
               >
-                {inspecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                <span>{t("plugins:market.installShort")}</span>
+                {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
               </Button>
             </Tip>
           )}

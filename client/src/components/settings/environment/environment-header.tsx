@@ -1,8 +1,8 @@
 import {
   ArrowUpCircle,
   Clock,
+  CopyCheck,
   Download,
-  ListChecks,
   LoaderCircle,
   RefreshCw,
   SquareTerminal,
@@ -109,20 +109,20 @@ export function EnvironmentHeader() {
             {missingIds.length > 1 ? (
               <Tip label={pickAllLabel}>
                 <Button
-                  size="sm"
+                  size="icon-sm"
                   variant="ghost"
+                  data-env-pick-all=""
                   aria-label={pickAllLabel}
                   aria-pressed={allMissingPicked}
                   onClick={togglePickAll}
                   className={cn(
-                    "dm-touch-target h-7 gap-1.5 rounded-md px-2 text-xs",
+                    "dm-touch-target rounded-md",
                     allMissingPicked
                       ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
-                  <ListChecks className="size-3.5" />
-                  <span>{t("settings:env.pickAllShort")}</span>
+                  <CopyCheck />
                 </Button>
               </Tip>
             ) : null}
@@ -130,13 +130,13 @@ export function EnvironmentHeader() {
               <Tip label={installLabel}>
                 <Button
                   size="sm"
+                  data-env-install-picked=""
                   aria-label={installLabel}
                   onClick={() => envStore.ask(installs)}
-                  className="dm-touch-target h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1.5 rounded-md px-2.5 text-xs"
+                  className="dm-touch-target h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1.5 rounded-md px-2.5"
                 >
                   <Download className="size-3.5" />
-                  <span>{t("settings:env.action.install")}</span>
-                  <span className="font-mono text-caption tabular-nums">{installs.length}</span>
+                  <span className="font-mono text-caption font-semibold tabular-nums">{installs.length}</span>
                 </Button>
               </Tip>
             ) : null}
@@ -145,19 +145,21 @@ export function EnvironmentHeader() {
                 <Button
                   size="sm"
                   variant="secondary"
+                  data-env-update-all=""
                   aria-label={updateAllLabel}
                   aria-busy={updating(env) || undefined}
                   onClick={() => envStore.ask(ups)}
                   disabled={ups.length === 0}
-                  className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 text-xs shadow-[inset_0_0_0_1px_var(--border)]"
+                  className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
                 >
                   {updating(env) ? (
                     <LoaderCircle className="size-3.5 animate-spin text-primary" />
                   ) : (
                     <ArrowUpCircle className="size-3.5 text-primary" />
                   )}
-                  <span>{t("settings:env.action.update")}</span>
-                  <span className="font-mono text-caption font-medium text-foreground tabular-nums">{ups.length}</span>
+                  <span className="font-mono text-caption font-semibold text-foreground tabular-nums">
+                    {ups.length}
+                  </span>
                 </Button>
               </Tip>
             ) : null}

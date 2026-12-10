@@ -1,3 +1,4 @@
+import { Check, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 
 /** 项目菜单的弹窗（不用浏览器的 confirm，06-ui §5）：确认移除项目、删除对话，和给对话改名 */
 
@@ -51,7 +53,7 @@ export function ConfirmDialog(props: Base & { title: string; note: string; confi
   );
 }
 
-/** 改名对话框：底部取消在左、保存在右，文字明确（06-ui §5.3） */
+/** 改名表单弹窗：底部用 ✕ / ✓ 图标按钮（06-ui §5.3） */
 export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
   const [value, setValue] = useState(props.initial);
@@ -78,12 +80,29 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
         }}
       />
       <DialogFooter>
-        <Button variant="secondary" onClick={props.onClose} disabled={props.pending}>
-          {cancel}
-        </Button>
-        <Button onClick={submit} disabled={props.pending}>
-          {save}
-        </Button>
+        <Tip label={cancel}>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={cancel}
+            onClick={props.onClose}
+            disabled={props.pending}
+            className="dm-touch-target rounded-lg"
+          >
+            <X />
+          </Button>
+        </Tip>
+        <Tip label={save}>
+          <Button
+            size="icon"
+            aria-label={save}
+            onClick={submit}
+            disabled={props.pending}
+            className="dm-touch-target rounded-lg"
+          >
+            <Check />
+          </Button>
+        </Tip>
       </DialogFooter>
     </Frame>
   );

@@ -48,7 +48,6 @@
     "archiveSession": "Archive",
     "archivedToast": "Archived “{{name}}”",
     "viewAll": "View all chats",
-    "viewAllShort": "All",
     "viewProject": "View all chats in this project",
     "installInSettings": "Not installed · Install"
   },

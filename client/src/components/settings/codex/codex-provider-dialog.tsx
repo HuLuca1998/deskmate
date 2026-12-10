@@ -1,4 +1,4 @@
-import { LoaderCircle, Server, Terminal } from "lucide-react";
+import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { CodexProvider } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import {
   buildProviderPatch,
   type ProviderDraft,
@@ -237,13 +238,30 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
         </div>
 
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose} disabled={save.pending} className="rounded-lg">
-            {t("settings:codex.providers.dialog.cancel")}
-          </Button>
-          <Button onClick={() => void submit()} disabled={!canSubmit} className="rounded-lg">
-            {save.pending ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
-            {t("settings:codex.providers.dialog.save")}
-          </Button>
+          <Tip label={t("settings:codex.providers.dialog.cancel")}>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={t("settings:codex.providers.dialog.cancel")}
+              onClick={onClose}
+              disabled={save.pending}
+              className="dm-touch-target rounded-lg"
+            >
+              <X />
+            </Button>
+          </Tip>
+          <Tip label={t("settings:codex.providers.dialog.save")}>
+            <Button
+              size="icon"
+              aria-label={t("settings:codex.providers.dialog.save")}
+              aria-busy={save.pending || undefined}
+              onClick={() => void submit()}
+              disabled={!canSubmit}
+              className="dm-touch-target rounded-lg"
+            >
+              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            </Button>
+          </Tip>
         </DialogFooter>
       </DialogContent>
     </Dialog>

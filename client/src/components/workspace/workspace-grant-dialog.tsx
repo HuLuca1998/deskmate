@@ -267,26 +267,28 @@ export function WorkspaceGrantDialog() {
                 <Tip label={denyLabel}>
                   <Button
                     variant="secondary"
+                    size="icon"
                     data-workspace-grant-deny=""
-                    className={cn(compact && "min-h-11")}
+                    className={cn("dm-touch-target rounded-lg", compact && "size-11")}
                     aria-label={denyLabel}
+                    aria-busy={deciding === "deny" || undefined}
                     disabled={answer.pending}
                     onClick={() => void decide(false)}
                   >
                     {deciding === "deny" ? <LoaderCircle className="animate-spin" /> : <X />}
-                    <span>{t("plugins:workspace.grant.denyShort")}</span>
                   </Button>
                 </Tip>
                 <Tip label={allowLabel}>
                   <Button
+                    size="icon"
                     data-workspace-grant-allow=""
-                    className={cn(compact && "min-h-11")}
+                    className={cn("dm-touch-target rounded-lg", compact && "size-11")}
                     aria-label={allowLabel}
+                    aria-busy={deciding === "allow" || undefined}
                     disabled={answer.pending}
                     onClick={() => void decide(true)}
                   >
                     {deciding === "allow" ? <LoaderCircle className="animate-spin" /> : <Check />}
-                    <span>{t("plugins:workspace.grant.allowShort")}</span>
                   </Button>
                 </Tip>
               </div>
