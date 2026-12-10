@@ -53,9 +53,17 @@ async function goalTree(o: {
   return { ...t, goals: g, ran, say, status, pushed };
 }
 
-test("设目标：只能设给主对话，完成标准按顺序编号；主对话有在做的目标才拿得到两个工具", async () => {
+test("设目标：只能设给主对话，完成标准按顺序编号；主对话一直有两个目标工具（没目标时调用得到明确的提示），子对话没有", async () => {
   const t = await goalTree({});
-  assert.deepEqual(t.goals.tools(t.lead), []);
+  assert.deepEqual(
+    t.goals.tools(t.lead).map((x) => x.name),
+    ["goal__get", "goal__claim"],
+  );
+  assert.equal(t.goals.call(t.lead, "goal__get", {})?.isError, true);
+  assert.match(
+    t.goals.call(t.lead, "goal__claim", { evidence: {} })?.text ?? "",
+    /no active goal/,
+  );
   const child = await t.start(t.lead, "TASK:hold g");
   assert.throws(() => t.goals.save({ session: child, objective: "x" }));
   assert.throws(() => t.goals.save({ session: t.lead, objective: "  " }));

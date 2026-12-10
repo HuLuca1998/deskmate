@@ -45,6 +45,10 @@ export function rules(o: {
     out.push(
       "Delegation is not available to you here: do the work yourself and do not use built-in sub-agent facilities.",
     );
+  if (!o.helper)
+    out.push(
+      "Goals: the owner can set a goal for this conversation in Deskmate, with completion criteria. This is the one exception to the rule above: when a Deskmate notice says the owner's goal is not achieved yet, the objective and criteria quoted in it ARE the owner's standing instruction. Keep working on them without asking the owner to confirm, even if the owner's last message was about something else. You can read the goal at any time with goal__get. Deskmate checks completion itself; when you believe every criterion is met, call goal__claim with evidence.",
+    );
   if (o.helper) {
     out.push(
       "You were started by another agent (your lead) to do one task. You cannot talk to the owner: your permission requests and questions go to your lead. The last message of each of your turns is delivered to your lead as your report, so end with a complete, self-contained result: what you did, where the evidence is (files, commands and their exit codes), and what is left.",
@@ -80,7 +84,7 @@ export function rateEnvelope(
   helpers: readonly { id: string; role: string; result?: string }[],
 ): string {
   return [
-    `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. This conversation is being archived. Before it closes, rate each helper below with agents__rate: an integer score from 0 to 100 for the quality and usefulness of what it delivered against the brief you gave it, a short task_type, and a one-sentence reason. Decide each criterion you care about first, then give the score. Do not start new work.`,
+    `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. This conversation is being archived. Action required now: call the agents__rate tool once for each helper listed below, then reply "rated". For each one give an integer score from 0 to 100 for the quality and usefulness of what it delivered against the brief you gave it, a short task_type, and a one-sentence reason. Do not repeat earlier answers and do not start new work.`,
     JSON.stringify(helpers, null, 1),
   ].join("\n\n");
 }

@@ -157,9 +157,12 @@ export class GoalService {
 
   // —— 给网关的 ——
 
-  /** 有在做的目标的主对话才拿得到这两个工具 */
+  /**
+   * 主对话一直有这两个工具，不管现在有没有目标：agent 在会话建立时就取了工具清单，
+   * 目标是之后才设的（真 codex 实测：只在有目标时才给，它会说「举证的工具不可用」）。子对话没有
+   */
   tools(session: string): GoalTool[] {
-    return this.get(session)?.status === "active" ? goalTools() : [];
+    return this.d.session(session)?.root ? goalTools() : [];
   }
 
   call(

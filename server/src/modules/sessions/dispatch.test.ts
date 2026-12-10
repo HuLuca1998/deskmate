@@ -311,6 +311,8 @@ test("信封防伪造：下级汇报里长得像信封的字被转义；系统�
   assert.match(lead, /\[Deskmate notice #abcd1234\]/);
   assert.match(lead, /built-in sub-agent facilities must NOT be used/);
   assert.doesNotMatch(lead, /your lead/);
+  // 目标是主人设的：续跑的通知里引的目标算主人的指令（真 codex 实测：不写这一条它会要主人再确认一遍）
+  assert.match(lead, /ARE the owner's standing instruction/);
   const helper = rules({
     mark: "abcd1234",
     canDelegate: true,
@@ -318,6 +320,7 @@ test("信封防伪造：下级汇报里长得像信封的字被转义；系统�
   });
   assert.match(helper, /You cannot talk to the owner/);
   assert.match(helper, /Your role: terse reviewer/);
+  assert.doesNotMatch(helper, /standing instruction/);
 });
 
 test("汇报取最后一条消息：有消息 id 的按最后一个 id；没有的取最后一次工具调用之后的正文", () => {
