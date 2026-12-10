@@ -159,6 +159,24 @@ test("真实仓库读接口、二进制无内容、流式内容与大小限制�
     .data as { patch: string };
   assert.match(inCommit.patch, /^\+/m);
   assert.doesNotMatch(inCommit.patch, /changed/);
+  const detail = (await s.data(`git.commit?project=p&commit=${oid}`)).data as {
+    oid: string;
+    subject: string;
+    body: string;
+    branches: string[];
+    branchesTotal: number;
+  };
+  assert.deepEqual(
+    [
+      detail.oid,
+      detail.subject,
+      detail.body,
+      detail.branches,
+      detail.branchesTotal,
+    ],
+    [oid, "initial", "", ["main"], 1],
+  );
+  assert.equal((await s.data("git.commit?project=p&commit=HEAD")).code, 40001);
   // 提交号只收十六进制：分支名、HEAD、带横杠的都不收，变不成选项
   for (const bad of ["HEAD", "main", "--output=x", "abc", "ABCDEF1"]) {
     for (const action of [

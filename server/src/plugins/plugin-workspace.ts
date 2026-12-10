@@ -285,6 +285,8 @@ export async function handleWorkspaceApi(
               // 看某个分支的历史（插件接口 1.10）；写法由 git.log 自己查
               ...(r.ref === undefined ? {} : { ref: text(r.ref, "ref") }),
             });
+          case "git.commit":
+            return git.commit(repo, text(r.commit, "commit"));
           case "git.commitFiles":
             return git.commitFiles(repo, text(r.commit, "commit"));
           case "git.refs":

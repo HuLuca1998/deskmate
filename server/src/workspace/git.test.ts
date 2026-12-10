@@ -130,3 +130,34 @@ test("GitReader：子目录单文件 diff 不包含同目录的另一个文件",
   assert.match(patch, /first-after/);
   assert.doesNotMatch(patch, /second/);
 });
+
+test("提交详情：说明分成第一行和正文；列出包含它的分支，数得出总数", async (t) => {
+  const f = fixture(t);
+  f.init();
+  f.write("file", "one\n");
+  f.git("add", ".");
+  f.git("commit", "-qm", "subject line\n\nbody line 1\nbody line 2");
+  const reader = new GitReader({});
+  const r = await reader.repo(f.root);
+  const oid = f.git("rev-parse", "HEAD").toString().trim();
+  f.git("branch", "feat/a");
+  f.write("file", "two\n");
+  f.commit("second");
+  const first = await reader.commit(r, oid);
+  assert.equal(first.subject, "subject line");
+  assert.equal(first.body, "body line 1\nbody line 2");
+  assert.equal(first.truncated, false);
+  assert.deepEqual(first.parents, []);
+  assert.deepEqual(first.branches, ["feat/a", "main"]);
+  assert.equal(first.branchesTotal, 2);
+  // 第二个提交只在 main 里
+  const head = f.git("rev-parse", "HEAD").toString().trim();
+  const second = await reader.commit(r, head);
+  assert.deepEqual([second.branches, second.parents], [["main"], [oid]]);
+  for (const bad of ["HEAD", "main", "-x", "abc"])
+    await assert.rejects(reader.commit(r, bad), apiCode(40001, "commit"), bad);
+  await assert.rejects(
+    reader.commit({ ...r, subdir: true }, oid),
+    apiCode(42205),
+  );
+});
