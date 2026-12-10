@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { canonicalArgs } from "../contract/chat/tool-views.ts";
 import { EventHub } from "../http/events-hub.ts";
 import { mountAll } from "../http/mount.ts";
 import { createApiServer, listen, newToken } from "../http/server.ts";
-import { fakeChatLaunch } from "../selfcheck/chat-agent.ts";
+import { fakeChatLaunch, MEMO_SAVE } from "../selfcheck/chat-agent.ts";
 import { memoryServices } from "./services.ts";
 
 /**
@@ -58,6 +59,7 @@ const staged = (await services.plugins.inspect(
 await services.plugins.install(staged.token);
 
 seedCards(process.env.DESKMATE_SEED ?? "", added);
+seedMemo();
 
 const token = newToken();
 const server = createApiServer({
@@ -123,5 +125,51 @@ function seedCards(
     behind: 3,
     files,
     filesTotal: files.length,
+  });
+}
+
+/**
+ * 「memo」场景的网关那一半（adr-028）：无头里没有插件沙箱，主人一说 memo，就照 MEMO_SAVE 记一条网关调用，
+ * 带一张能撤回的回执；撤回、恢复直接算成功。内存版对话的挂载令牌都是 "memory"。
+ */
+function seedMemo() {
+  const sessions = services.chat.sessions;
+  sessions.receipts = async () => ({ content: [{ type: "text", text: "ok" }] });
+  let n = 0;
+  events.subscribe((e) => {
+    if (e.type !== "sessions.event") return;
+    const p = e.payload as { events?: { type?: string; text?: string }[] };
+    if (!p.events?.some((x) => x.type === "user" && x.text === "memo")) return;
+    const id = `g_memo${++n}`;
+    const base = {
+      id,
+      tool: MEMO_SAVE.tool,
+      title: "Save memory",
+      plugin: "memo",
+      args: canonicalArgs(MEMO_SAVE.args) ?? "",
+    };
+    setTimeout(() => {
+      sessions.recordCall("memory", { ...base, state: "running" });
+      sessions.recordCall("memory", {
+        ...base,
+        state: "done",
+        ms: 42,
+        view: {
+          kind: "receipt",
+          summary: `写入记忆：${MEMO_SAVE.args.title}`,
+          receipt: {
+            id: "m-7q2w8e",
+            title: `写入记忆：${MEMO_SAVE.args.title}`,
+            scope: "本项目",
+            changes: [
+              { label: "标题", after: MEMO_SAVE.args.title },
+              { label: "正文", after: MEMO_SAVE.args.body },
+              { label: "标签", after: MEMO_SAVE.args.tags.join(", ") },
+            ],
+            undo: true,
+          },
+        },
+      });
+    }, 350);
   });
 }

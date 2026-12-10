@@ -9,7 +9,19 @@ import type { Launch } from "../chat/acp/process.ts";
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
  * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
+ * - 「memo」：三次 MCP 调用（codex 报成 execute + rawInput.server/tool）：查记忆（结构化结果）、存记忆、读说明（Markdown）。
+ *   存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（headless/index.ts），卡片画成回执
  */
+
+/** 「memo」场景里存记忆那次调用：无头入口照这个记一条网关记录，参数要一模一样才配得上 */
+export const MEMO_SAVE = {
+  tool: "memo__memory_save",
+  args: {
+    title: "发布前先查漏合的分支",
+    body: "合 main、发布前列出比 main 多提交的分支，逐个确认。",
+    tags: ["release"],
+  },
+} as const;
 
 const m = acp.methods;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -199,6 +211,74 @@ export const fakeChatLaunch: Launch = () => {
         await update({
           sessionUpdate: "agent_message_chunk",
           content: { type: "text", text: `TOOL ${name} ${out}` },
+        });
+        return { stopReason: "end_turn" };
+      }
+      if (text === "memo") {
+        const mcp = async (
+          id: string,
+          tool: string,
+          args: Record<string, unknown>,
+          result: Record<string, unknown>,
+        ) => {
+          await update({
+            sessionUpdate: "tool_call",
+            toolCallId: id,
+            title: `deskmate: ${tool}`,
+            kind: "execute",
+            status: "in_progress",
+            rawInput: { server: "deskmate", tool, arguments: args },
+          });
+          await wait(300);
+          await update({
+            sessionUpdate: "tool_call_update",
+            toolCallId: id,
+            status: "completed",
+            rawOutput: { result, error: null },
+          });
+        };
+        await mcp(
+          "mcp-0",
+          "memo__memory_search",
+          { query: "release" },
+          {
+            content: [{ type: "text", text: "2 memories" }],
+            structuredContent: {
+              hits: [
+                { id: "m-3k9a2x", title: "别关正式版", score: 4.2 },
+                { id: "m-a12b3c", title: "发布由用户发起", score: 2.9 },
+              ],
+              facets: { release: 2, dev: 1 },
+            },
+          },
+        );
+        await mcp(
+          "mcp-1",
+          MEMO_SAVE.tool,
+          { ...MEMO_SAVE.args },
+          {
+            content: [{ type: "text", text: "Saved m-7q2w8e rev 1." }],
+          },
+        );
+        await mcp(
+          "mcp-2",
+          "memo__memory_get",
+          { ids: ["m-3k9a2x"] },
+          {
+            content: [
+              {
+                type: "text",
+                text: "## 别关正式版\n\n开发时只停开发态进程，**不** `pkill`。\n\n- 为什么：会把主人的正式版关掉\n- 怎么用：`make dev-stop`",
+              },
+            ],
+          },
+        );
+        await update({
+          sessionUpdate: "agent_message_chunk",
+          content: {
+            type: "text",
+            text: "Saved the release checklist to memory.",
+          },
         });
         return { stopReason: "end_turn" };
       }

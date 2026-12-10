@@ -329,3 +329,33 @@ test("不是 MCP：普通命令照旧是 execute，没有 mcp 字段", () => {
   assert.equal(p?.kind, "execute");
   assert.equal(p?.mcp, undefined);
 });
+
+test("MCP 收尾那条只带 rawOutput：认出结果；别的 rawOutput 不当成 MCP", () => {
+  const done = toolPatch(
+    {
+      toolCallId: "t1",
+      status: "completed",
+      rawOutput: {
+        result: {
+          content: [{ type: "text", text: "2 memories" }],
+          structuredContent: { n: 2 },
+        },
+        error: null,
+      },
+    },
+    plain,
+  );
+  assert.equal(done?.kind, "mcp");
+  assert.equal(done?.result?.text, "2 memories");
+  const failed = toolPatch(
+    { toolCallId: "t2", rawOutput: { result: null, error: "boom" } },
+    plain,
+  );
+  assert.deepEqual(failed?.result, { text: "boom", error: true });
+  const exec = toolPatch(
+    { toolCallId: "t3", rawOutput: { exit_code: 0, result: { content: [] } } },
+    plain,
+  );
+  assert.equal(exec?.kind, undefined);
+  assert.equal(exec?.result, undefined);
+});

@@ -101,6 +101,14 @@ export async function cancelTurn(id: string): Promise<void> {
   await request(ROUTES.sessionsCancelTurn, { body: { id } });
 }
 
+/**
+ * 撤回 / 恢复一张回执（adr-027 §9.4、adr-028）：call 是 ToolItem.call.id（网关那次调用的编号）。
+ * 成了对话会推一条 receipt 事件，ToolItem.receipt 跟着变；插件做不成抛 err.chat.receiptFailed（params.detail 是原因）。
+ */
+export async function undoReceipt(id: string, call: string, action: "undo" | "redo"): Promise<void> {
+  await request(ROUTES.sessionsUndoReceipt, { body: { id, call, action } });
+}
+
 // ---- 找主人 ----
 
 export async function answerOwnerRequest(id: string, answer: AskAnswer): Promise<OwnerRequest[]> {

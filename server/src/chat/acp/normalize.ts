@@ -109,7 +109,15 @@ function mcpOf(u: Rec, p: ToolPatch): void {
   const server = str(raw?.server);
   const tool = str(raw?.tool);
   const flagged = isRec(u._meta) && u._meta.is_mcp_tool_call === true;
-  if (!(server && tool && raw && "arguments" in raw) && !flagged) return;
+  const out = isRec(u.rawOutput) ? u.rawOutput : undefined;
+  // 收尾那条更新常常只带 rawOutput：codex 的 MCP 结果是 { result: CallToolResult, error }，只有这两个键
+  const mcpOut =
+    out !== undefined &&
+    Object.keys(out).every((k) => k === "result" || k === "error") &&
+    ((isRec(out.result) && Array.isArray(out.result.content)) ||
+      (out.result == null && out.error != null));
+  if (!(server && tool && raw && "arguments" in raw) && !flagged && !mcpOut)
+    return;
   p.kind = "mcp";
   if (server && tool) {
     const args = canonicalArgs(raw?.arguments);
@@ -121,7 +129,6 @@ function mcpOf(u: Rec, p: ToolPatch): void {
     const shown = inputOf(raw?.arguments ?? {});
     if (shown !== undefined) p.input = shown;
   }
-  const out = isRec(u.rawOutput) ? u.rawOutput : undefined;
   if (out) {
     const result = mcpResultOf(out.result);
     const error =
