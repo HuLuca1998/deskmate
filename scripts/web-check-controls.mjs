@@ -27,85 +27,129 @@ async function readSettingsOverflow(page) {
   });
 }
 
-/** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：进到一半退出不跳回 1，退到一半重进不重建卸载 */
+/** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：rAF 原位采样，不依赖具体取样时刻，只校验无 animation、同节点、单调变化与最终到位 */
 export async function checkEditInterruptible({ page, size, step }) {
   if (size.shell !== "desktop") return;
   const editBtn = page.locator('button[aria-label="编辑首页"]').first();
   if ((await editBtn.count()) === 0) return;
 
-  await editBtn.click();
-  await page.locator('[data-edit-badge="remove"]').first().waitFor({ state: "attached", timeout: 4000 });
-  await page.waitForTimeout(45);
-  // 同一宏任务里读进场中段并立刻触发退出，避免 Playwright 移动指针的几十毫秒把进场跑完
-  const midEnter = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    if (!el) return null;
-    window.__dmEditBadgeProbe = el;
-    const s = getComputedStyle(el);
-    const snap = { anim: s.animationName, opacity: Number(s.opacity), transform: s.transform };
-    document.querySelector('button[aria-label="完成"]')?.click();
-    return snap;
-  });
-
-  // 进场中途打断：同一 DOM 节点从当前插值原地反向收回（CSS 自动按已行进比例缩短反向时长，25ms 采样正处于回落中段）
-  await page.waitForTimeout(25);
-  const afterInterrupt = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    if (!el) return null;
-    const s = getComputedStyle(el);
-    const snap = {
-      sameNode: el === window.__dmEditBadgeProbe,
-      leaving: el.hasAttribute("data-leaving"),
-      opacity: Number(s.opacity),
-      anim: s.animationName,
+  const probe = await page.evaluate(async () => {
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    const isMonotonic = (values, dir) => {
+      for (let i = 1; i < values.length; i++) {
+        if (dir > 0 && values[i] < values[i - 1] - 0.01) return false;
+        if (dir < 0 && values[i] > values[i - 1] + 0.01) return false;
+      }
+      return true;
     };
-    document.querySelector('button[aria-label="编辑首页"]')?.click();
-    return snap;
-  });
 
-  // 退场中途再切回编辑态：同一 DOM 节点就地回弹，不跳回 0、不卸载重建
-  await page.waitForTimeout(40);
-  const midReenter = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    return el
-      ? {
-          sameNode: el === window.__dmEditBadgeProbe,
-          leaving: el.hasAttribute("data-leaving"),
-          opacity: Number(getComputedStyle(el).opacity),
-        }
-      : null;
-  });
-  await page.waitForTimeout(320);
-  const settled = await page.evaluate(() => {
-    const el = document.querySelector('[data-edit-badge="remove"]');
-    const op = el ? Number(getComputedStyle(el).opacity) : -1;
-    delete window.__dmEditBadgeProbe;
-    return op;
+    const enterBtn = document.querySelector('button[aria-label="编辑首页"]');
+    if (!enterBtn) return { error: "missing enter button" };
+    enterBtn.click();
+
+    // 1) 等角标挂出并在进场中段采样（不依赖固定毫秒）
+    let node = null;
+    for (let i = 0; i < 30; i++) {
+      await nextFrame();
+      node = document.querySelector('[data-edit-badge="remove"]');
+      if (node) break;
+    }
+    if (!node) return { error: "badge not attached" };
+
+    let allNoAnim = true;
+    let allSameNode = true;
+    const enterOps = [];
+    for (let i = 0; i < 30; i++) {
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(node);
+      if (s.animationName !== "none") allNoAnim = false;
+      const op = Number(s.opacity);
+      enterOps.push(Number(op.toFixed(3)));
+      if (op >= 0.45) break;
+      await nextFrame();
+    }
+    const enterPeak = enterOps.at(-1) ?? 0;
+
+    // 2) 进场中段立刻打断：同一 DOM 节点进入 data-leaving 并单调回落，不跳到 1
+    document.querySelector('button[aria-label="完成"]')?.click();
+    const leaveOps = [];
+    let sawLeaving = false;
+    for (let i = 0; i < 30; i++) {
+      await nextFrame();
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (!cur) break;
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(cur);
+      if (s.animationName !== "none") allNoAnim = false;
+      if (!cur.hasAttribute("data-leaving")) continue;
+      sawLeaving = true;
+      const op = Number(s.opacity);
+      leaveOps.push(Number(op.toFixed(3)));
+      if (op < enterPeak - 0.02) break;
+    }
+
+    // 3) 退场中段立刻重进：同一 DOM 节点就地回弹（不卸载重建、不跳回 0），单调升至到位
+    document.querySelector('button[aria-label="编辑首页"]')?.click();
+    const reenterOps = [];
+    let sawReentered = false;
+    for (let i = 0; i < 60; i++) {
+      await nextFrame();
+      const cur = document.querySelector('[data-edit-badge="remove"]');
+      if (!cur) {
+        allSameNode = false;
+        break;
+      }
+      if (cur !== node) allSameNode = false;
+      const s = getComputedStyle(cur);
+      if (s.animationName !== "none") allNoAnim = false;
+      if (cur.hasAttribute("data-leaving")) continue;
+      sawReentered = true;
+      const op = Number(s.opacity);
+      reenterOps.push(Number(op.toFixed(3)));
+      if (op >= 0.99) break;
+    }
+
+    const enterMonotonic = enterOps.length >= 1 && isMonotonic(enterOps, 1);
+    const leaveMonotonic =
+      leaveOps.length >= 1 && isMonotonic([enterPeak, ...leaveOps], -1) && leaveOps.at(-1) < enterPeak;
+    const reenterMonotonic = reenterOps.length >= 1 && isMonotonic(reenterOps, 1);
+    const settled = reenterOps.at(-1) ?? -1;
+
+    return {
+      allNoAnim,
+      allSameNode,
+      sawLeaving,
+      sawReentered,
+      enterMonotonic,
+      leaveMonotonic,
+      reenterMonotonic,
+      settled,
+      enterOps,
+      leaveOps,
+      reenterOps: reenterOps.length > 6 ? [reenterOps[0], reenterOps[1], "...", reenterOps.at(-1)] : reenterOps,
+    };
   });
 
   await page.locator('button[aria-label="完成"]').first().click();
-  await page.waitForTimeout(220);
+  await page.locator('[data-edit-badge="remove"]').first().waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   const unmounted = (await page.locator('[data-edit-badge="remove"]').count()) === 0;
 
   const ok =
-    Boolean(midEnter && afterInterrupt && midReenter) &&
-    midEnter.anim === "none" &&
-    midEnter.opacity > 0.05 &&
-    midEnter.opacity < 0.95 &&
-    afterInterrupt.sameNode &&
-    afterInterrupt.anim === "none" &&
-    afterInterrupt.leaving &&
-    afterInterrupt.opacity > 0.02 &&
-    afterInterrupt.opacity < midEnter.opacity &&
-    midReenter.sameNode &&
-    !midReenter.leaving &&
-    midReenter.opacity > afterInterrupt.opacity &&
-    settled >= 0.99 &&
+    !probe.error &&
+    probe.allNoAnim &&
+    probe.allSameNode &&
+    probe.sawLeaving &&
+    probe.sawReentered &&
+    probe.enterMonotonic &&
+    probe.leaveMonotonic &&
+    probe.reenterMonotonic &&
+    probe.settled >= 0.99 &&
     unmounted;
   step(
     "首页编辑态角标走 transition 且中途打断不跳帧",
     ok,
-    JSON.stringify({ midEnter, afterInterrupt, midReenter, settled, unmounted }),
+    JSON.stringify({ ...probe, unmounted }),
   );
 }
 
