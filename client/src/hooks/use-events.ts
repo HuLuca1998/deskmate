@@ -343,8 +343,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           setStatus("open");
           attempt = 0;
           watch();
-          // 断线重连后从宿主重取一次工作区授权与 pending，确保漏掉或已关闭的授权卡状态一致
-          if (lastSeq > 0) void queryClient.invalidateQueries({ queryKey: qk.workspaceGrants });
+          // 断线重连后从宿主重取一次工作区授权与推送确认框，确保漏掉或已关闭的状态一致
+          if (lastSeq > 0) {
+            void queryClient.invalidateQueries({ queryKey: qk.workspaceGrants });
+            void queryClient.invalidateQueries({ queryKey: qk.workspacePushes });
+          }
         };
         ws.onmessage = (message) => {
           watch();

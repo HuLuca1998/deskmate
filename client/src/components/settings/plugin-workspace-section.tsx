@@ -1,4 +1,4 @@
-import { FileText, Folder, FolderLock, GitBranch, LoaderCircle, ShieldOff, X } from "lucide-react";
+import { FileText, Folder, FolderLock, GitBranch, LoaderCircle, ShieldOff, Upload, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,8 @@ import type { WorkspaceGrant } from "../../lib/workspace-grants.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 
 /**
- * 单个插件设置子菜单里的「项目授权」卡片（product.md 第 96 条、docs/adr-020-工作区与工作台.md §3）：
- * 列出此插件已获授权的项目与读文件/读 Git 能力，每个项目可单独撤销，右上角支持一键全撤；撤销立即生效。
+ * 单个插件设置子菜单里的「项目授权」卡片（product.md 第 96 条、adr-020 §3、adr-025 §2）：
+ * 列出此插件已获授权的项目与读文件/读 Git/Git 写能力，每个项目可单独撤销，右上角支持一键全撤；撤销立即生效。
  * 动作按钮只用图标并配 title 与 aria-label（硬规矩 7）。
  */
 export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo; grants: readonly WorkspaceGrant[] }) {
@@ -108,17 +108,33 @@ export function PluginWorkspaceSection({ plugin, grants }: { plugin: PluginInfo;
                     <small className="text-2xs text-warn">{t("plugins:workspace.settings.sourceChanged")}</small>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                   {grant.files ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
-                      <FileText className="size-2.5 text-primary" aria-hidden />
+                    <span
+                      data-workspace-grant-cap="files"
+                      className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]"
+                    >
+                      <FileText className="size-2.5 text-primary-text" aria-hidden />
                       {t("plugins:workspace.capFiles")}
                     </span>
                   ) : null}
                   {grant.git ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]">
-                      <GitBranch className="size-2.5 text-primary" aria-hidden />
+                    <span
+                      data-workspace-grant-cap="git"
+                      className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-2xs font-medium text-foreground/90 shadow-[inset_0_0_0_1px_var(--border)]"
+                    >
+                      <GitBranch className="size-2.5 text-primary-text" aria-hidden />
                       {t("plugins:workspace.capGit")}
+                    </span>
+                  ) : null}
+                  {grant.gitWrite ? (
+                    <span
+                      data-workspace-grant-cap="gitWrite"
+                      title={t("plugins:workspace.capGitWrite")}
+                      className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-2xs font-medium text-warn shadow-[inset_0_0_0_1px_var(--warn-border)]"
+                    >
+                      <Upload className="size-2.5 shrink-0" aria-hidden />
+                      {t("plugins:workspace.capGitWriteShort")}
                     </span>
                   ) : null}
                 </div>
