@@ -1,5 +1,4 @@
 import { type CSSProperties, useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { ErrorBoundary } from "../components/errors/error-boundary.tsx";
@@ -96,26 +95,9 @@ function TileView({
   const { t } = useT();
   const view = useView(spec, item);
   const act = (action: WidgetAction) => spec.act?.(action);
-  // 演示、占位的标记：宽、高的格子标字；窄的、矮的放不下字，角上一个小点，悬停说明（不挡内容）
-  const mark = spec.demo ? "demo" : spec.stub ? "stub" : undefined;
-  const wide = item.h > 1 && (item.w >= 4 || mark === "demo");
-  const demo = !mark ? null : wide ? (
-    <Badge variant="secondary" className="pointer-events-none">
-      {t(`common:${mark}`)}
-    </Badge>
-  ) : (
-    <i role="img" aria-label={t(`common:${mark}Hint`)} className="block size-1.5 rounded-full bg-warn" />
-  );
   // 开关与单行滑杆：正圆 / 胶囊本身就是这一格，绝不套外层方盒子（docs/rules/06-ui.md §3.1）
   if (view.shape === "toggle") return <ToggleView view={view} size={item} act={act} />;
-  if (view.shape === "slider" && item.h === 1) {
-    return (
-      <div className="relative h-full">
-        <SliderView view={view} size={item} act={act} />
-        {demo ? <span className="pointer-events-none absolute top-1.5 right-3 flex opacity-75">{demo}</span> : null}
-      </div>
-    );
-  }
+  if (view.shape === "slider" && item.h === 1) return <SliderView view={view} size={item} act={act} />;
   // 透明纯歌词，或无播控且无字/未播放的歌词：不画卡片底和描边，自动保持透明（product.md 第 73、84 条）
   if (view.shape === "lyrics" && (view.transparent || shouldHideLyrics(view))) {
     return <LyricsView view={view} size={item} emptyLabel={showEmptyPlaceholder ? t(spec.name) : undefined} />;
@@ -137,28 +119,14 @@ function TileView({
         )}
       >
         <ControlBody view={view} size={item} act={act} />
-        {demo ? (
-          <span
-            className={
-              wide
-                ? "absolute top-2 right-2.5 z-10"
-                : isPill
-                  ? "pointer-events-none absolute top-1.5 right-3 z-10 flex opacity-75"
-                  : "pointer-events-none absolute top-2 right-2.5 z-10 flex opacity-75"
-            }
-          >
-            {demo}
-          </span>
-        ) : null}
       </Card>
     );
   }
   if (view.shape === "heading") {
-    // 问候这种一行大字：不画卡片底，直接坐在格子上，演示标记跟在字后面
+    // 问候这种一行大字：不画卡片底，直接坐在格子上
     return (
-      <div className="flex h-full items-end gap-3.5 px-1 pb-2.5">
+      <div className="flex h-full items-end px-1 pb-2.5">
         <Body view={view} />
-        <span className="mb-1.5">{demo}</span>
       </div>
     );
   }
@@ -172,9 +140,6 @@ function TileView({
       )}
     >
       <Body view={view} />
-      {demo ? (
-        <span className={isPill ? "absolute top-1.5 right-3.5 opacity-75" : "absolute top-2.5 right-2.5"}>{demo}</span>
-      ) : null}
     </Card>
   );
 }

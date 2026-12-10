@@ -120,10 +120,6 @@ export interface WidgetSpec {
   description: string;
   /** 支持占几格，至少一种 */
   sizes: readonly CellSize[];
-  /** 演示用的组件，界面上会标出来 */
-  demo?: boolean;
-  /** 样子做好了、还没接上真东西的组件，界面上标「占位」（docs/rules/06-ui.md §5） */
-  stub?: boolean;
   /**
    * 能放在哪：首页、灵动岛。不写就是两处都行；插件的「页面组件」（沙箱 iframe）只能放首页（adr-009 §5）。
    * 组件库里拖到不收它的地方会被拒绝。

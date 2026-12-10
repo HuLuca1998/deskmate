@@ -1,21 +1,16 @@
 {
   "greeting": {
     "name": "问候",
-    "description": "按时间打个招呼。演示组件。",
+    "description": "按时段打招呼并显示今天的日期。",
     "night": "夜深了",
     "morning": "早上好",
     "noon": "中午好",
     "afternoon": "下午好",
-    "evening": "晚上好",
-    "note": "这是正式骨架的演示首页：组件只按格子摆，整页跟着面板等比放大缩小。"
+    "evening": "晚上好"
   },
   "clock": {
     "name": "时钟",
-    "description": "现在几点、今天几号。演示组件。"
-  },
-  "state": {
-    "on": "开",
-    "off": "关"
+    "description": "显示当前时分秒与今天日期。"
   },
   "media": {
     "name": "正在播放",
@@ -26,38 +21,5 @@
     "next": "下一首",
     "idle": "没有在播放",
     "unavailable": "读不到这台电脑的播放信息"
-  },
-  "focus": {
-    "name": "勿扰模式",
-    "description": "勿扰开关。现在只是样子，不动系统。"
-  },
-  "wifi": {
-    "name": "无线局域网",
-    "description": "无线局域网开关。现在只是样子，不动系统。"
-  },
-  "bluetooth": {
-    "name": "蓝牙",
-    "description": "蓝牙开关。现在只是样子，不动系统。"
-  },
-  "volume": {
-    "name": "音量",
-    "description": "系统音量。现在只是样子，不动系统。"
-  },
-  "brightness": {
-    "name": "亮度",
-    "description": "屏幕亮度。现在只是样子，不动系统。"
-  },
-  "apps": {
-    "name": "打开 App",
-    "description": "常用 app 的入口。现在只是样子，点了不打开。",
-    "files": "文件",
-    "browser": "浏览器",
-    "terminal": "终端",
-    "settings": "系统设置"
-  },
-  "battery": {
-    "name": "电池",
-    "description": "电量和还能用多久。现在是写死的数。",
-    "left": "还能用约 {{hours}} 小时"
   }
 }

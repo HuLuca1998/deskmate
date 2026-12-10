@@ -1,7 +1,7 @@
 import { everySecond } from "../every-minute.ts";
 import type { WidgetSpec } from "../registry.ts";
 
-/** 时钟：现在几点几分几秒、今天几号（product.md 第 85 条）。演示组件，和业务无关。日期按当前语言的习惯写 */
+/** 时钟：现在几点几分几秒、今天几号（product.md 第 85 条）。日期按当前语言的习惯写 */
 export const CLOCK: WidgetSpec = {
   id: "demo.clock",
   name: "widgets:clock.name",
@@ -11,7 +11,6 @@ export const CLOCK: WidgetSpec = {
     { w: 2, h: 1 },
     { w: 3, h: 1 },
   ],
-  demo: true,
   view: (size, { locale }) => {
     const now = new Date();
     const value = new Intl.DateTimeFormat(locale, {

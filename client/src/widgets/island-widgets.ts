@@ -12,13 +12,7 @@ import { registerSystemWidgets } from "./system/index.ts";
  */
 export const ISLAND_LAYOUT: HomeItem[] = [
   { key: "media", widget: "system.media", x: 0, y: 0, w: 4, h: 2 },
-  { key: "focus", widget: "system.focus", x: 4, y: 0, w: 1, h: 1 },
-  { key: "wifi", widget: "system.wifi", x: 5, y: 0, w: 1, h: 1 },
-  { key: "battery", widget: "system.battery", x: 6, y: 0, w: 2, h: 1 },
-  { key: "bluetooth", widget: "system.bluetooth", x: 4, y: 1, w: 1, h: 1 },
   { key: "clock", widget: CLOCK.id, x: 5, y: 1, w: 2, h: 1 },
-  { key: "volume", widget: "system.volume", x: 0, y: 2, w: 4, h: 1 },
-  { key: "apps", widget: "system.apps", x: 4, y: 2, w: 4, h: 1 },
 ];
 
 const NO_PLUGINS: readonly WidgetSpec[] = [];

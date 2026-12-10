@@ -21,14 +21,5 @@ export function registerDemoWidgets(registry: WidgetRegistry): void {
 export const DEMO_LAYOUT: HomeItem[] = [
   { key: "greeting", widget: GREETING.id, x: 2, y: 1, w: 16, h: 2 },
   { key: "clock", widget: CLOCK.id, x: 2, y: 3, w: 4, h: 3 },
-  { key: "clock-small", widget: CLOCK.id, x: 6, y: 3, w: 2, h: 1 },
-  // 系统组件（widgets/system/）：现在只是样子
-  { key: "focus", widget: "system.focus", x: 6, y: 4, w: 1, h: 1 },
-  { key: "wifi", widget: "system.wifi", x: 7, y: 4, w: 1, h: 1 },
   { key: "media", widget: "system.media", x: 8, y: 3, w: 4, h: 2 },
-  { key: "battery", widget: "system.battery", x: 12, y: 3, w: 2, h: 2 },
-  { key: "bluetooth", widget: "system.bluetooth", x: 14, y: 3, w: 2, h: 1 },
-  { key: "volume", widget: "system.volume", x: 2, y: 6, w: 4, h: 1 },
-  { key: "brightness", widget: "system.brightness", x: 6, y: 6, w: 4, h: 1 },
-  { key: "apps", widget: "system.apps", x: 10, y: 6, w: 4, h: 1 },
 ];

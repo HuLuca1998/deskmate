@@ -10,17 +10,26 @@ export function greetingKey(hour: number): string {
   return "widgets:greeting.evening";
 }
 
-/** 问候：按时间打个招呼。演示组件，和业务无关 */
+/** 问候：按时段打招呼并显示今天的完整日期（id 保留 demo.greeting 兼容已有存盘摆法） */
 export const GREETING: WidgetSpec = {
   id: "demo.greeting",
   name: "widgets:greeting.name",
   description: "widgets:greeting.description",
   sizes: [{ w: 16, h: 2 }],
-  demo: true,
-  view: (_size, { t }) => ({
-    shape: "heading",
-    title: t(greetingKey(new Date().getHours())),
-    note: t("widgets:greeting.note"),
-  }),
+  places: ["home"],
+  view: (_size, { locale, t }) => {
+    const now = new Date();
+    const note = new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+    }).format(now);
+    return {
+      shape: "heading",
+      title: t(greetingKey(now.getHours())),
+      note,
+    };
+  },
   subscribe: everyMinute,
 };
