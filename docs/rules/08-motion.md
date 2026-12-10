@@ -18,6 +18,7 @@
 | 哪里 | 动的是什么 | 为什么不能用 transform | 量过 |
 | --- | --- | --- | --- |
 | 菜单换档 | 分栏宽度 | dockview 的版面属性 | 最长一帧 14.3ms |
+| 展开收起（`components/collapse.tsx`） | 面板高度 `height`（配合 `opacity`） | 展开收起必须推动下方文档流平滑让位与合拢，`scaleY` 会压扁文字且下方内容仍会瞬移 | 31 轮长对话工具组 3 开 3 关：中位 13.3–13.4ms、最长 14.3ms、`slowFrames = 0`（2026-12-10） |
 
 灵动岛展开收起早先动的是 `left/width/height`，正式版已经改成纯 transform（两头帽子平移、中间横向拉伸，`island-head.tsx`），不再是例外。
 菜单换档时分栏宽度每一帧都在变：插件的页面（iframe）这期间钉住宽度、外面裁掉，到位后再放开（`lib/layout-motion.ts`），

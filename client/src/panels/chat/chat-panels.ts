@@ -26,13 +26,24 @@ export interface ScrollBox {
   scrollHeight: number;
   clientHeight: number;
 }
+export interface FollowOptions {
+  /** 正在收起折叠面板或内容高度刚缩小（浏览器把 scrollTop 往回夹，不是主人往上翻） */
+  layoutShrinking?: boolean;
+  /** 本帧有主人主动往上滚的输入（滚轮 / 触摸 / 按键 / 拖滚动条），即便正在收起也要立刻松开 */
+  userScrollUp?: boolean;
+}
 /**
- * 滚动后还跟不跟着底：到底了就跟；主人往上翻了才不跟；别的（内容在长、程序拉到底晚到一帧的滚动事件）照旧。
+ * 滚动后还跟不跟着底：到底了就跟；主人往上翻了才不跟；别的（内容在长、程序拉到底晚到一帧的滚动事件、
+ * 或流式输出期间收起折叠卡片导致浏览器把 scrollTop 夹回）照旧。
  * 只看「离底多远」会在卡片展开、流式输出长得快时误判成主人翻走了。
  */
-export function keepFollowing(following: boolean, lastTop: number, box: ScrollBox): boolean {
+export function keepFollowing(following: boolean, lastTop: number, box: ScrollBox, opts?: FollowOptions): boolean {
   if (box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM) return true;
-  return box.scrollTop < lastTop ? false : following;
+  if (box.scrollTop < lastTop) {
+    if (opts?.layoutShrinking && !opts.userScrollUp) return following;
+    return false;
+  }
+  return following;
 }
 
 /**

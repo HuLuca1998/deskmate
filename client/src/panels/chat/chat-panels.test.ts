@@ -246,6 +246,21 @@ test("跟着底：到底就跟；主人往上翻才松开；内容在长、拉�
   assert.equal(keepFollowing(true, 1200, box(1300, 2600)), true, "往下走但还没到底：照旧跟着");
   assert.equal(keepFollowing(false, 1200, box(1300, 2600)), false, "没跟着的往下走一点也不跟");
   assert.equal(keepFollowing(false, 300, box(0, 400)), true, "收起后一屏放得下：回到底上");
+  assert.equal(
+    keepFollowing(true, 1500, box(1470, 2060), { layoutShrinking: true }),
+    true,
+    "流式输出时收起折叠卡把 scrollTop 夹小后新内容又撑长：不误判为主人往上翻",
+  );
+  assert.equal(
+    keepFollowing(false, 1500, box(1470, 2060), { layoutShrinking: true }),
+    false,
+    "原本没跟着底的，收起期间不误吸到底",
+  );
+  assert.equal(
+    keepFollowing(true, 1500, box(1470, 2060), { layoutShrinking: true, userScrollUp: true }),
+    false,
+    "收起期间主人真往上滚了：立刻松开跟底",
+  );
 });
 
 test("权限按钮的字：按种类翻；同一种有两个时用 agent 的原话分开", () => {

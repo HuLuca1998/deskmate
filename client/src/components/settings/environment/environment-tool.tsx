@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { ToolId } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Collapse } from "../../collapse.tsx";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf, updating } from "./env-view.ts";
@@ -232,7 +233,9 @@ export function ToolCard({ id }: { id: ToolId }) {
         </div>
       ) : null}
 
-      {expanded && !missing ? <ToolDetailsDrawer tool={tool} activeCopy={activeCopy} home={home} /> : null}
+      <Collapse open={expanded && !missing}>
+        <ToolDetailsDrawer tool={tool} activeCopy={activeCopy} home={home} />
+      </Collapse>
 
       {!multi && activeCopy?.removable ? (
         <ConfirmDialog

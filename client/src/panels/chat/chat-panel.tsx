@@ -55,18 +55,33 @@ function useFeed(folded: Folded | undefined) {
 
   /** 滚了或长了以后重新判断跟不跟着底（判断规则在 keepFollowing） */
   const lastTop = useRef(0);
+  const lastHeight = useRef(0);
+  /** 主人主动往上滚（滚轮 / 触摸 / 滚动条 / 翻页键）的有效窗口，防止折叠收起期间屏蔽真滚动 */
+  const userScrollUpUntil = useRef(0);
+  const markUserScrollUp = useCallback(() => {
+    userScrollUpUntil.current = performance.now() + 250;
+  }, []);
   const toBottom = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
     // 跟到底的位置马上记下：滚动事件到之前主人往上翻一点，也认得出是往上翻
     lastTop.current = el.scrollTop;
+    lastHeight.current = el.scrollHeight;
   }, []);
   const recheck = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    stick.current = keepFollowing(stick.current, lastTop.current, el);
+    const collapsing = Boolean(content.current?.querySelector('[data-slot="collapse-panel"][data-ending-style]'));
+    const layoutShrinking = collapsing || el.scrollHeight < lastHeight.current;
+    const userScrollUp = performance.now() < userScrollUpUntil.current;
+    const next = keepFollowing(stick.current, lastTop.current, el, { layoutShrinking, userScrollUp });
+    stick.current = next;
+    if (next && layoutShrinking && el.scrollHeight - el.scrollTop - el.clientHeight >= 1) {
+      el.scrollTop = el.scrollHeight;
+    }
     lastTop.current = el.scrollTop;
+    lastHeight.current = el.scrollHeight;
     setAtBottom(stick.current);
   }, []);
   const loaded = folded !== undefined;
@@ -79,8 +94,27 @@ function useFeed(folded: Folded | undefined) {
     const ro = new ResizeObserver(() => (stick.current ? toBottom() : recheck()));
     ro.observe(el);
     ro.observe(inner);
-    return () => ro.disconnect();
-  }, [toBottom, recheck, loaded, mounted]);
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY < 0) markUserScrollUp();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.clientX >= el.getBoundingClientRect().left + el.clientWidth) markUserScrollUp();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home") markUserScrollUp();
+    };
+    el.addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("touchmove", markUserScrollUp, { passive: true });
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
+    el.addEventListener("keydown", onKeyDown);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchmove", markUserScrollUp);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("keydown", onKeyDown);
+    };
+  }, [toBottom, recheck, markUserScrollUp, loaded, mounted]);
 
   const onScroll = () => {
     recheck();
@@ -266,7 +300,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
           ref={feed.attach}
           data-chat-feed
           onScroll={feed.onScroll}
-          className="h-full overflow-y-auto overscroll-contain"
+          className={cn("h-full overflow-y-auto overscroll-contain", feed.atBottom && "[overflow-anchor:none]")}
         >
           <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
             {!folded ? (

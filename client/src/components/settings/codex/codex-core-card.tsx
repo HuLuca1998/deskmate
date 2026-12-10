@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { EFFORTS } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Collapse } from "../../collapse.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -306,8 +307,8 @@ export function CodexCoreCard() {
       </div>
 
       {/* 有未保存改动时平滑浮现的提交栏：一次写入只留一份 .bak */}
-      {dirty ? (
-        <div className="flex animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2">
+      <Collapse open={dirty}>
+        <div className="flex items-center justify-between gap-3 border-t border-primary/25 bg-primary/[0.06] px-4 py-2">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-primary">
             <i aria-hidden className="size-1.5 rounded-full bg-primary" />
             <span>{t("settings:codex.core.unsaved")}</span>
@@ -334,7 +335,7 @@ export function CodexCoreCard() {
             </Button>
           </div>
         </div>
-      ) : null}
+      </Collapse>
     </section>
   );
 }

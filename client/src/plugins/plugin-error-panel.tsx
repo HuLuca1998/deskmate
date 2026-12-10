@@ -2,6 +2,7 @@ import { ChevronDown, LoaderCircle, RotateCw, Settings, TriangleAlert } from "lu
 import { useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Collapse } from "../components/collapse.tsx";
 import { pluginSectionId } from "../components/settings/plugins-section.tsx";
 import { Shell } from "../components/shell/shell-context.ts";
 import { usePluginActions } from "../hooks/use-plugins.ts";
@@ -154,11 +155,13 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 </Button>
               </div>
 
-              {expanded ? (
-                <pre className="mt-2 mb-0 max-h-36 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
-                  {rawDetail}
-                </pre>
-              ) : null}
+              <Collapse open={expanded}>
+                <div className="pt-2">
+                  <pre className="m-0 max-h-36 overflow-y-auto rounded-lg bg-background/80 px-3 py-2 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                    {rawDetail}
+                  </pre>
+                </div>
+              </Collapse>
             </div>
           ) : null}
         </div>

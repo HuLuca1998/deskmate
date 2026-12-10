@@ -6,6 +6,7 @@ import type { AgentCatalog } from "../../../../../server/src/contract/chat/agent
 import type { ConfigOption } from "../../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import type { ConfigWords } from "../../../panels/chat/chat-panels.ts";
+import { Collapse } from "../../collapse.tsx";
 import { defaultModelsExpanded, filterModelChoices, modelEffortSummary } from "./agent-view.ts";
 
 /**
@@ -64,7 +65,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
         />
       </button>
 
-      {expanded ? (
+      <Collapse open={expanded}>
         <div className="border-t border-border/60">
           {showSearch ? (
             <div className="flex items-center gap-2 border-b border-border/60 bg-secondary/20 px-3.5 py-2">
@@ -177,7 +178,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
             </div>
           )}
         </div>
-      ) : null}
+      </Collapse>
     </section>
   );
 }

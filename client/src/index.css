@@ -462,6 +462,36 @@
   transition-property: color, background-color, border-color, opacity, transform, translate, scale;
 }
 
+/*
+ * 公共展开收起过渡（components/collapse.tsx，基于 Base UI Collapsible）：
+ * 高度过渡是布局属性（硬规矩 5 例外，见 docs/rules/08-motion.md §1 例外表）：
+ * 实测（2026-12-10，31 轮长对话工具组 3 开 3 关，75Hz）：中位 13.3–13.4ms、最长 14.3ms、slowFrames=0；
+ * - 进场：height 与 opacity 同步 --dur-2（200ms）--ease-out-soft，从 0 到实测像素高度，到位后切回 auto；
+ * - 退场：--dur-2 × 0.6（120ms）--ease-move，从当前插值高度反向收回，不跳不重播；
+ * - 系统开启「减少动态效果」时下方媒体查询把 transition-duration 置 0s，Base UI 识别为无动效直接切换。
+ */
+.dm-collapse {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  opacity: 1;
+  transition-property: height, opacity;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+.dm-collapse[data-starting-style] {
+  height: 0;
+  opacity: 0;
+}
+
+.dm-collapse[data-ending-style] {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: var(--ease-move);
+}
+
 /* 系统开启「减少动态效果」时全局降级：五档时长归零，按压不缩放，一切过渡与动画瞬间收口、循环只播一次（06-ui §3.1、08-motion §6） */
 @media (prefers-reduced-motion: reduce) {
   :is(:root) {
@@ -494,6 +524,10 @@
   [data-slot="toggle"]:active,
   [data-slot="toggle-group-item"]:active {
     scale: none;
+  }
+
+  .dm-collapse {
+    transition-duration: 0s;
   }
 }
 

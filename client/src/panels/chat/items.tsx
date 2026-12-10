@@ -3,6 +3,7 @@ import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
+import { Collapse } from "../../components/collapse.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
@@ -44,11 +45,13 @@ function Thought({ item }: { item: Of<"thought"> }) {
           />
         ) : null}
       </button>
-      {open ? (
-        <div className="mt-1 ml-3 max-h-72 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-y-auto border-l-2 border-border pl-3 text-body leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
-          {item.text}
+      <Collapse open={open}>
+        <div className="pt-1">
+          <div className="ml-3 max-h-72 overflow-y-auto border-l-2 border-border pl-3 text-body leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
+            {item.text}
+          </div>
         </div>
-      ) : null}
+      </Collapse>
     </div>
   );
 }
@@ -84,11 +87,13 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
           />
         ) : null}
       </button>
-      {open && item.detail ? (
-        <pre className="m-0 mt-1.5 max-h-48 overflow-auto font-mono text-caption whitespace-pre-wrap break-all text-foreground/85 select-text">
-          {item.detail}
-        </pre>
-      ) : null}
+      <Collapse open={Boolean(open && item.detail)}>
+        <div className="pt-1.5">
+          <pre className="m-0 max-h-48 overflow-auto font-mono text-caption whitespace-pre-wrap break-all text-foreground/85 select-text">
+            {item.detail}
+          </pre>
+        </div>
+      </Collapse>
     </div>
   );
 }

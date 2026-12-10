@@ -1,6 +1,7 @@
 import { ChevronRight, Files, FileText, Pencil } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Collapse } from "../../components/collapse.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { fileLabels, type TurnFile } from "./open-file.ts";
 import { useChatFiles } from "./open-file-context.tsx";
@@ -34,8 +35,8 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
           className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
         />
       </button>
-      {open ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5 animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]">
+      <Collapse open={open}>
+        <div className="flex flex-wrap gap-1.5 pt-1.5">
           {files.map((f, i) => {
             const path = paths[i] ?? "";
             const label = labels[i] ?? path;
@@ -70,7 +71,7 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
             );
           })}
         </div>
-      ) : null}
+      </Collapse>
     </section>
   );
 });

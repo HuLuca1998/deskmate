@@ -2,6 +2,7 @@ import { Check, ChevronRight, Circle, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PlanEntry } from "../../../../server/src/contract/chat/events.ts";
+import { Collapse } from "../../components/collapse.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { planProgress } from "./chat-panels.ts";
 
@@ -89,11 +90,11 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
           </span>
           {!open && current ? <span className="min-w-0 truncate text-muted-foreground">{current.content}</span> : null}
         </button>
-        {open ? (
-          <div className="max-h-40 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5">
+        <Collapse open={open}>
+          <div className="max-h-40 overflow-y-auto overscroll-contain px-3 pb-2.5 pl-8.5">
             <Entries entries={entries} />
           </div>
-        ) : null}
+        </Collapse>
       </section>
     </div>
   );

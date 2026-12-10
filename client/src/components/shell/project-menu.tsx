@@ -29,6 +29,7 @@ import { isDesktop } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
+import { Collapse } from "../collapse.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
@@ -285,7 +286,7 @@ function ProjectRow(p: RowProps) {
   // 只认识一家且装着才直接开；有没装的也列出来，点它去设置的「环境」装（product.md 第 91 条）
   const only = p.agents.length === 1 && p.agents[0]?.installed ? p.agents[0] : undefined;
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col">
       <div
         className={cn(
           "group/project relative flex items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55",
@@ -416,8 +417,8 @@ function ProjectRow(p: RowProps) {
           )}
         </div>
       </div>
-      {p.collapsed ? null : (
-        <div className="flex flex-col gap-0.5 pl-4">
+      <Collapse open={!p.collapsed}>
+        <div className="flex flex-col gap-0.5 pt-0.5 pl-4">
           {p.sessions.length === 0 ? (
             <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
           ) : (
@@ -440,7 +441,7 @@ function ProjectRow(p: RowProps) {
             })
           )}
         </div>
-      )}
+      </Collapse>
     </div>
   );
 }
