@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { ToolCopy, ToolView } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 import { envStore } from "./env-store.ts";
 import { installable } from "./env-view.ts";
 
@@ -20,22 +21,23 @@ export function ToolIconBtn(props: {
   variant?: "ghost" | "secondary";
 }) {
   return (
-    <Button
-      size="icon-xs"
-      variant={props.variant ?? "ghost"}
-      title={props.label}
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className={cn(
-        "shrink-0",
-        props.tone === "primary" && "text-primary hover:bg-primary/12 hover:text-primary",
-        props.tone === "warn" && "text-warn hover:bg-warn/15 hover:text-warn",
-        props.tone === "danger" && "text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
-      )}
-    >
-      {props.icon}
-    </Button>
+    <Tip label={props.label}>
+      <Button
+        size="icon-xs"
+        variant={props.variant ?? "ghost"}
+        aria-label={props.label}
+        disabled={props.disabled}
+        onClick={props.onClick}
+        className={cn(
+          "dm-touch-target shrink-0 rounded-sm",
+          props.tone === "primary" && "text-primary hover:bg-primary/12 hover:text-primary",
+          props.tone === "warn" && "text-warn hover:bg-warn/15 hover:text-warn",
+          props.tone === "danger" && "text-muted-foreground hover:bg-destructive-soft hover:text-destructive",
+        )}
+      >
+        {props.icon}
+      </Button>
+    </Tip>
   );
 }
 
@@ -119,28 +121,30 @@ export function MissingActions({ tool, isBusy, picked }: { tool: ToolView; isBus
   if (installable(tool)) {
     const label = t(picked ? "settings:env.unpick" : "settings:env.pick", { name });
     return (
-      <label title={label} className="dm-press-icon grid size-6 shrink-0 cursor-pointer place-items-center">
-        <input
-          type="checkbox"
-          className="peer sr-only"
-          checked={picked}
-          aria-label={label}
-          onChange={() => envStore.toggle(tool.id)}
-        />
-        <span
-          aria-hidden
-          className={cn(
-            "grid size-5 place-items-center rounded-md ring-1 transition-colors duration-(--dur-1) peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
-            picked
-              ? "bg-primary text-primary-foreground ring-primary"
-              : "bg-background/70 ring-border hover:ring-muted-foreground/60",
-          )}
-        >
-          <Check
-            className={cn("size-3.5 transition-opacity duration-(--dur-1)", picked ? "opacity-100" : "opacity-0")}
+      <Tip label={label}>
+        <label className="dm-press-icon dm-touch-target grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm">
+          <input
+            type="checkbox"
+            className="peer sr-only"
+            checked={picked}
+            aria-label={label}
+            onChange={() => envStore.toggle(tool.id)}
           />
-        </span>
-      </label>
+          <span
+            aria-hidden
+            className={cn(
+              "grid size-6 place-items-center rounded-sm ring-1 ring-inset transition-colors duration-(--dur-1) peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
+              picked
+                ? "bg-primary text-primary-foreground ring-primary"
+                : "bg-secondary/60 ring-border hover:bg-secondary hover:ring-border-strong",
+            )}
+          >
+            <Check
+              className={cn("size-3.5 transition-opacity duration-(--dur-1)", picked ? "opacity-100" : "opacity-0")}
+            />
+          </span>
+        </label>
+      </Tip>
     );
   }
   if (tool.terminal) {

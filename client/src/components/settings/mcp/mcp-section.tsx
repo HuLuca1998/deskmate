@@ -9,6 +9,7 @@ import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { pluginTextKey } from "../../../plugins/plugin-text.ts";
+import { Tip } from "../../tooltip.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { Segmented } from "../segmented.tsx";
 import { AddMcpDialog } from "./add-mcp-dialog.tsx";
@@ -161,15 +162,18 @@ function McpManager() {
             </>
           ) : null}
         </div>
-        <Button
-          size="icon-sm"
-          title={addLabel}
-          aria-label={addLabel}
-          onClick={() => setAddOpen(true)}
-          className="shrink-0"
-        >
-          <Plus />
-        </Button>
+        {servers.length > 0 ? (
+          <Tip label={addLabel}>
+            <Button
+              size="icon-sm"
+              aria-label={addLabel}
+              onClick={() => setAddOpen(true)}
+              className="dm-touch-target shrink-0 rounded-md"
+            >
+              <Plus />
+            </Button>
+          </Tip>
+        ) : null}
       </div>
 
       {/* 来源筛选与列表搜索（仅在需要时出现，减少小列表干扰） */}
@@ -200,15 +204,16 @@ function McpManager() {
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
-                <button
-                  type="button"
-                  title={clearSearchLabel}
-                  aria-label={clearSearchLabel}
-                  onClick={() => setQuery("")}
-                  className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <Tip label={clearSearchLabel}>
+                  <button
+                    type="button"
+                    aria-label={clearSearchLabel}
+                    onClick={() => setQuery("")}
+                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </Tip>
               ) : null}
             </div>
           ) : null}
@@ -229,16 +234,10 @@ function McpManager() {
             <b className="text-sm font-semibold text-foreground">{t("mcp:empty.title")}</b>
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("mcp:empty.note")}</p>
           </div>
-          <Button
-            size="icon"
-            title={addLabel}
-            aria-label={addLabel}
-            onClick={() => setAddOpen(true)}
-            className="mt-0.5 rounded-full"
-          >
-            <Plus />
+          <Button size="default" onClick={() => setAddOpen(true)} className="mt-1 gap-1.5 rounded-lg px-3.5 text-body">
+            <Plus className="size-4" />
+            <span>{addLabel}</span>
           </Button>
-          <small className="text-caption text-muted-foreground">{t("mcp:empty.hint")}</small>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

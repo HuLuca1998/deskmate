@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
 
 interface SecretItem {
   name: string;
@@ -77,26 +78,30 @@ function SecretRow({
             className="h-7 pr-7 font-mono text-caption select-text md:text-caption"
             onChange={(event) => setDraft(event.currentTarget.value)}
           />
-          <button
-            type="button"
-            title={revealLabel}
-            aria-label={revealLabel}
-            onClick={() => setRevealed((v) => !v)}
-            className="dm-press-icon absolute top-1/2 right-1 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-          </button>
+          <Tip label={revealLabel}>
+            <button
+              type="button"
+              aria-label={revealLabel}
+              onClick={() => setRevealed((v) => !v)}
+              className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+            </button>
+          </Tip>
         </div>
-        <Button
-          type="submit"
-          variant={draft ? "default" : "secondary"}
-          size="icon-xs"
-          title={saveLabel}
-          aria-label={saveLabel}
-          disabled={!draft || pending || saving}
-        >
-          {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
-        </Button>
+        <Tip label={saveLabel}>
+          <Button
+            type="submit"
+            variant={draft ? "default" : "secondary"}
+            size="icon-xs"
+            aria-label={saveLabel}
+            aria-busy={saving || undefined}
+            disabled={!draft || pending || saving}
+            className="dm-touch-target rounded-sm"
+          >
+            {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
+          </Button>
+        </Tip>
       </div>
     </form>
   );

@@ -36,7 +36,7 @@ export function AgentOptionPicker({ option, value, words, disabled, onSelect }: 
       <DropdownMenuTrigger
         disabled={disabled || empty}
         aria-label={t("settings:agent.pickOption", { name: optionName })}
-        className="inline-flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
+        className="dm-press dm-touch-target inline-flex h-7 w-full shrink-0 items-center justify-between gap-2 rounded-md border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {selectedLabel !== undefined ? (

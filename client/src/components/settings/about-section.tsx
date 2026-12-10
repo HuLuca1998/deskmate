@@ -2,6 +2,7 @@ import { Download, Info, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Msg, UpdateState } from "../../../../server/src/contract/update-state.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
 /**
@@ -56,18 +57,26 @@ function applyNote(s: UpdateState, t: Translate): string {
   return t("update:apply.ready", { version: info.latestVersion });
 }
 
-function IconAction(props: { icon: React.ReactNode; label: string; onClick(): void; disabled?: boolean }) {
+function IconAction(props: {
+  icon: React.ReactNode;
+  label: string;
+  onClick(): void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
   return (
-    <Button
-      variant="secondary"
-      size="icon"
-      title={props.label}
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      {props.icon}
-    </Button>
+    <Tip label={props.label}>
+      <Button
+        variant={props.danger ? "destructive" : "secondary"}
+        size="icon-sm"
+        aria-label={props.label}
+        disabled={props.disabled}
+        onClick={props.onClick}
+        className="dm-touch-target rounded-md"
+      >
+        {props.icon}
+      </Button>
+    </Tip>
   );
 }
 
@@ -105,9 +114,10 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
         {p.phase === "downloading" ? (
           <IconAction icon={<Pause />} label={t("update:apply.pause")} onClick={u.pause} />
         ) : p.phase === "paused" ? (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-1.5">
             <IconAction icon={<Play />} label={t("update:apply.resume")} onClick={u.apply} />
-            <IconAction icon={<Trash2 />} label={t("update:apply.discard")} onClick={u.discard} />
+            <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
+            <IconAction icon={<Trash2 />} label={t("update:apply.discard")} onClick={u.discard} danger />
           </div>
         ) : (
           <IconAction

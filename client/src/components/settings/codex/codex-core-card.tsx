@@ -8,6 +8,7 @@ import { EFFORTS } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -40,23 +41,24 @@ function LockChip({ label }: { label: string }) {
 
 function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      className="dm-press-icon absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <X className="size-3.5" />
-    </button>
+    <Tip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onClick}
+        className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="size-3.5" />
+      </button>
+    </Tip>
   );
 }
 
 function effortPillClass(active: boolean): string {
   return cn(
-    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+    "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     active
-      ? "bg-primary/14 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_35%,transparent)]"
+      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
       : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
   );
 }
@@ -314,25 +316,30 @@ export function CodexCoreCard() {
             <span>{t("settings:codex.core.unsaved")}</span>
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title={t("settings:codex.core.revert")}
-              aria-label={t("settings:codex.core.revert")}
-              disabled={save.pending}
-              onClick={() => setDraft(coreDraftFrom(codex))}
-            >
-              <RotateCcw />
-            </Button>
-            <Button
-              size="icon-sm"
-              title={t("settings:codex.core.save")}
-              aria-label={t("settings:codex.core.save")}
-              disabled={save.pending || hasError}
-              onClick={() => void commit()}
-            >
-              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            </Button>
+            <Tip label={t("settings:codex.core.revert")}>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={t("settings:codex.core.revert")}
+                disabled={save.pending}
+                onClick={() => setDraft(coreDraftFrom(codex))}
+                className="dm-touch-target rounded-md"
+              >
+                <RotateCcw />
+              </Button>
+            </Tip>
+            <Tip label={t("settings:codex.core.save")}>
+              <Button
+                size="icon-sm"
+                aria-label={t("settings:codex.core.save")}
+                aria-busy={save.pending || undefined}
+                disabled={save.pending || hasError}
+                onClick={() => void commit()}
+                className="dm-touch-target rounded-md"
+              >
+                {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+              </Button>
+            </Tip>
           </div>
         </div>
       </Collapse>

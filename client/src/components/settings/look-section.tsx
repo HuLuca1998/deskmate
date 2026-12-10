@@ -18,6 +18,7 @@ import {
   type Theme,
 } from "../../../../server/src/contract/theme/themes.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
 
@@ -50,19 +51,20 @@ function PaletteCard({ theme, selected, onPick }: { theme: Theme; selected: bool
 /** 选颜色：一个圆色块，系统的取色器盖满整个圆、看不见 */
 function ColorField(props: { label: string; value: string; onChange(value: string): void }) {
   return (
-    <label
-      title={props.label}
-      aria-label={props.label}
-      className="relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
-      style={{ background: props.value }}
-    >
-      <input
-        type="color"
-        className="absolute inset-0 size-full opacity-0"
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-      />
-    </label>
+    <Tip label={props.label}>
+      <label
+        aria-label={props.label}
+        className="dm-touch-target relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
+        style={{ background: props.value }}
+      >
+        <input
+          type="color"
+          className="absolute inset-0 size-full opacity-0"
+          value={props.value}
+          onChange={(event) => props.onChange(event.currentTarget.value)}
+        />
+      </label>
+    </Tip>
   );
 }
 
@@ -237,9 +239,17 @@ const ITEMS: SettingItem[] = [
     control: (env) => (
       <Translated k="settings:resetDock.name">
         {(label) => (
-          <Button variant="secondary" size="icon" title={label} aria-label={label} onClick={env.resetDock}>
-            <RotateCcw />
-          </Button>
+          <Tip label={label}>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              aria-label={label}
+              onClick={env.resetDock}
+              className="dm-touch-target rounded-md"
+            >
+              <RotateCcw />
+            </Button>
+          </Tip>
         )}
       </Translated>
     ),

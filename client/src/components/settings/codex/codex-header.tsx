@@ -6,6 +6,7 @@ import type { CodexView } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { AgentIconById } from "../../agent-icon.tsx";
+import { Tip } from "../../tooltip.tsx";
 import { codexNeedsAttention, tildeDir } from "./codex-view.ts";
 
 /**
@@ -89,23 +90,23 @@ export function CodexHeader() {
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <b className="text-body font-semibold text-foreground">{t("settings:codex.header.title")}</b>
-              <code
-                title={codex?.dir}
-                className="max-w-[280px] truncate rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text"
-              >
-                {displayDir}
-              </code>
+              <Tip label={codex?.dir}>
+                <code className="max-w-[280px] truncate rounded-md bg-secondary/80 px-1.5 py-0.5 font-mono text-2xs leading-none text-foreground/85 shadow-[inset_0_0_0_1px_var(--border)] select-text">
+                  {displayDir}
+                </code>
+              </Tip>
               {codex ? (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  title={copyLabel}
-                  aria-label={copyLabel}
-                  onClick={copyDir}
-                  className="size-5 text-muted-foreground hover:text-foreground"
-                >
-                  {copied ? <Check className="size-3 text-ok" /> : <Copy className="size-3" />}
-                </Button>
+                <Tip label={copyLabel}>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={copyLabel}
+                    onClick={copyDir}
+                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                  >
+                    {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+                  </Button>
+                </Tip>
               ) : null}
             </div>
             <small className="flex items-center gap-1.5 text-caption leading-snug text-muted-foreground">
@@ -114,16 +115,19 @@ export function CodexHeader() {
             </small>
           </div>
 
-          <Button
-            size="icon-sm"
-            variant="secondary"
-            title={reloadLabel}
-            aria-label={reloadLabel}
-            disabled={loading || reloading}
-            onClick={handleReload}
-          >
-            <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
-          </Button>
+          <Tip label={reloadLabel}>
+            <Button
+              size="icon-sm"
+              variant="secondary"
+              aria-label={reloadLabel}
+              aria-busy={loading || reloading || undefined}
+              disabled={loading || reloading}
+              onClick={handleReload}
+              className="dm-touch-target rounded-md"
+            >
+              <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
+            </Button>
+          </Tip>
         </div>
 
         {codex ? (
