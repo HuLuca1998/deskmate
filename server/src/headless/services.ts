@@ -114,7 +114,8 @@ export function memoryServices(
       () => {},
     ),
     dock: new DockService(
-      new JsonFile(undefined, "d.json"),
+      // 落在临时目录：版面要读得回来（刷新页面后页签、置顶还在不在，自查要看）
+      new JsonFile(tmp("deskmate-memory-dock-"), "d.json"),
       new JsonFile(undefined, "w.json"),
     ),
     diag: new DiagService((line) => fakes.frame?.(line)),

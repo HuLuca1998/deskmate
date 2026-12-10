@@ -139,3 +139,28 @@ test("⌘W：激活组的 activePanel 失效或指向菜单时，仍挑选该组
     panelId: "mcp",
   });
 });
+
+test("置顶页签不露叉（多页签和单独组都不露），⌘W 命中置顶页签返回 pinned-reject 而不是关闭或收窗", () => {
+  const multi: DockGroupSnapshot = { id: "g-multi", panels: ["home", "chat:1"], activePanel: "home" };
+  const solo: DockGroupSnapshot = { id: "g-solo", panels: ["chat:2"], activePanel: "chat:2" };
+  const groups = [menuGroup, multi, solo];
+  const pinned = new Set(["home", "chat:2"]);
+
+  assert.equal(shouldShowTabCloseButton(multi, "home", groups, pinned), false, "置顶页签上没有叉");
+  assert.equal(shouldShowTabCloseButton(multi, "chat:1", groups, pinned), true, "同组未置顶页签照常露叉");
+  assert.equal(shouldShowGroupCloseButton(solo, groups, pinned), false, "单独组且已置顶时右端也不露叉");
+
+  assert.deepEqual(resolveCloseAction({ groups, activeGroupId: "g-multi", pinned }), {
+    kind: "pinned-reject",
+    panelId: "home",
+  });
+  // 整窗只剩这一个置顶内容面板时，⌘W 仍然拒绝关闭而不是静默收窗
+  assert.deepEqual(resolveCloseAction({ groups: [menuGroup, solo], activeGroupId: "g-solo", pinned }), {
+    kind: "pinned-reject",
+    panelId: "chat:2",
+  });
+  // 设置框开着时依然优先关设置
+  assert.deepEqual(resolveCloseAction({ groups, activeGroupId: "g-multi", pinned, settingsOpen: true }), {
+    kind: "close-settings",
+  });
+});

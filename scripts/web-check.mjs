@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkPushAndGrant } from "./web-check-push.mjs";
+import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -449,6 +450,9 @@ if (hasFlag("themes")) {
     const seeded = await checkPushAndGrant({ chromium, startServer, size, out });
     for (const line of seeded.lines) console.log(line);
     failed += seeded.failed;
+    const tabs = await checkTabMenu({ chromium, startServer, size, out });
+    for (const line of tabs.lines) console.log(line);
+    failed += tabs.failed;
   }
   console.log(`截图在 ${out}`);
 }

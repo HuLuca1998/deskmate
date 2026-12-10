@@ -1,5 +1,11 @@
-import { type DockviewApi, DockviewReact, type DockviewReadyEvent, type IDockviewPanelProps } from "dockview-react";
-import { type FunctionComponent, useCallback, useEffect, useRef } from "react";
+import {
+  type DockviewApi,
+  type DockviewGroupPanel,
+  DockviewReact,
+  type DockviewReadyEvent,
+  type IDockviewPanelProps,
+} from "dockview-react";
+import { type FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSavedDock } from "../../../../server/src/contract/checks.ts";
 import type { OpenRequest } from "../../../../server/src/contract/open.ts";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
@@ -15,12 +21,13 @@ import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
 import { isPluginPanelId, savedPluginPanels } from "../../plugins/plugin-panels.ts";
 import { ErrorBoundary } from "../errors/error-boundary.tsx";
 import { PanelFallback } from "../errors/fallbacks.tsx";
-import { closeContentPanel, GroupRightActions, PanelTab, snapshotDock } from "./headers.tsx";
+import { closeContentPanel, GroupRightActions, PanelTab, shakeTab, snapshotDock } from "./headers.tsx";
 import { markGroups, menuNeighbours, shiftLeads } from "./mark-groups.ts";
 import { applyMenuConstraints, holdMenuWidth, restoreMenuWidth, switchMenu } from "./menu-motion.ts";
 import { MenuPanel, openPanel } from "./menu-panel.tsx";
 import { type OpenResult, routeOpen } from "./open-service.ts";
 import { resolveCloseAction } from "./panel-close.ts";
+import { canPinPanel, computePinOrder, planTabMoves, reconcileGroupOrder } from "./panel-tabs.ts";
 import {
   getChatPanels,
   getPluginPanels,
@@ -31,8 +38,10 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
-import { pruneRetiredPanels } from "./saved-dock.ts";
+import { pruneRetiredPanels, readSavedPinnedTabs, stripSavedDockExtras, withSavedPinnedTabs } from "./saved-dock.ts";
 import { useShell } from "./shell-context.ts";
+import { TabContextMenu } from "./tab-context-menu.tsx";
+import { createTabStore, type TabContextMenuRequest, TabMenuContext } from "./tab-menu-context.ts";
 import "dockview-react/dist/styles/dockview.css";
 import "./dockview.css";
 
@@ -132,10 +141,116 @@ export function DockShell(props: DockShellProps) {
   const { settings, patch, controls } = props;
   const apiRef = useRef<DockviewApi | undefined>(undefined);
   const hostRef = useRef<HTMLDivElement>(null);
+  const tabStore = useMemo(() => createTabStore(), []);
+  const reconcilingRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const menuSeqRef = useRef(0);
+  const [menuReq, setMenuReq] = useState<TabContextMenuRequest | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   /** 最近一次激活过的内容面板：焦点落到菜单组时 ⌘W 用它回退 */
   const lastContentPanelRef = useRef<string | undefined>(undefined);
   /** 菜单换档期间到的「打开」请求：留最后一个，换完档补上 */
   const heldOpen = useRef<{ request: OpenRequest; plugins: readonly PluginInfo[] } | undefined>(undefined);
+
+  const persistLayout = useCallback(
+    (api: DockviewApi) => {
+      const json = api.toJSON() as unknown as Record<string, unknown>;
+      void saveLayout(withSavedPinnedTabs(json, tabStore.getSnapshot().pinned)).catch(() => {});
+    },
+    [tabStore],
+  );
+
+  const scheduleSave = useCallback(
+    (api: DockviewApi) => {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => persistLayout(api), 300);
+    },
+    [persistLayout],
+  );
+
+  /** 按计划同步调整同组页签顺序（不改激活面板、重入保护，浏览器下一帧前完成故零闪烁） */
+  const applyGroupOrder = useCallback((group: DockviewGroupPanel, desired: readonly string[]) => {
+    const current = group.panels.map((panel) => panel.id);
+    const steps = planTabMoves(current, desired);
+    if (steps.length === 0) return;
+    reconcilingRef.current = true;
+    try {
+      for (const step of steps) {
+        const target = group.panels.find((panel) => panel.id === step.panelId);
+        target?.api.moveTo({ group, index: step.index, skipSetActive: true });
+      }
+    } finally {
+      reconcilingRef.current = false;
+    }
+  }, []);
+
+  /** 拖动或新增后把该组纠偏成「置顶在左、未置顶在右」 */
+  const reconcileGroup = useCallback(
+    (group: DockviewGroupPanel) => {
+      const pinned = tabStore.getSnapshot().pinned;
+      if (pinned.size === 0) return;
+      const current = group.panels.map((panel) => panel.id);
+      const desired = reconcileGroupOrder(current, pinned);
+      applyGroupOrder(group, desired);
+    },
+    [applyGroupOrder, tabStore],
+  );
+
+  const openTabMenu = useCallback(
+    (req: Omit<TabContextMenuRequest, "seq">) => {
+      menuSeqRef.current += 1;
+      tabStore.setMenuPanelId(req.panelId);
+      setMenuReq({ ...req, seq: menuSeqRef.current });
+      setMenuOpen(true);
+    },
+    [tabStore],
+  );
+
+  const handleMenuOpenChange = useCallback(
+    (open: boolean) => {
+      setMenuOpen(open);
+      if (!open) tabStore.setMenuPanelId(undefined);
+    },
+    [tabStore],
+  );
+
+  const tabMenuChannel = useMemo(() => ({ store: tabStore, openMenu: openTabMenu }), [tabStore, openTabMenu]);
+
+  const togglePin = useCallback(
+    (panelId: string) => {
+      const api = apiRef.current;
+      if (!api || !canPinPanel(panelId)) return;
+      const panel = api.getPanel(panelId);
+      if (!panel) return;
+      const prevPinned = tabStore.getSnapshot().pinned;
+      const nextPinned = new Set(prevPinned);
+      if (nextPinned.has(panelId)) nextPinned.delete(panelId);
+      else nextPinned.add(panelId);
+      const desired = computePinOrder(
+        panel.group.panels.map((p) => p.id),
+        panelId,
+        prevPinned,
+      );
+      tabStore.setPinned(nextPinned);
+      applyGroupOrder(panel.group, desired);
+      tabStore.bumpLayout();
+      scheduleSave(api);
+    },
+    [applyGroupOrder, scheduleSave, tabStore],
+  );
+
+  const splitRight = useCallback(
+    (panelId: string) => {
+      const api = apiRef.current;
+      const panel = api?.getPanel(panelId);
+      if (!api || !panel || panel.group.panels.length <= 1) return;
+      panel.api.moveTo({ group: panel.group, position: "right" });
+      tabStore.bumpLayout();
+      if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
+    },
+    [tabStore],
+  );
+
   const flushOpen = useCallback(() => {
     const held = heldOpen.current;
     heldOpen.current = undefined;
@@ -177,6 +292,7 @@ export function DockShell(props: DockShellProps) {
       // 老版面里若有已下线的面板（如搬进设置的 mcp），读之前先收掉，不报错、不留空组；
       // 存下来的插件与对话面板先放行（这时清单还没到），到了再收掉已经没有的
       const cleanedDock = pruneRetiredPanels(props.savedDock);
+      const savedPinnedIds = readSavedPinnedTabs(cleanedDock);
       const saved = readSavedDock(cleanedDock, [
         ...PANEL_IDS,
         ...savedPluginPanels(cleanedDock),
@@ -185,7 +301,7 @@ export function DockShell(props: DockShellProps) {
       let restored = false;
       if (saved) {
         try {
-          api.fromJSON(saved as unknown as Parameters<DockviewApi["fromJSON"]>[0]);
+          api.fromJSON(stripSavedDockExtras(saved) as unknown as Parameters<DockviewApi["fromJSON"]>[0]);
           restored = api.getPanel(MENU_PANEL) !== undefined;
         } catch {
           // 存下来的版面 dockview 读不了：退回默认版面
@@ -202,17 +318,43 @@ export function DockShell(props: DockShellProps) {
           position: { referencePanel: MENU_PANEL, direction: "right" },
         });
       }
+      // 恢复置顶集合（只保留版面里真实存在的面板），并对每组同步纠偏一次
+      const liveIds = new Set(api.panels.map((p) => p.id));
+      const livePinned = new Set(restored ? savedPinnedIds.filter((id) => liveIds.has(id)) : []);
+      tabStore.setPinned(livePinned);
+      if (livePinned.size > 0) {
+        for (const group of api.groups) reconcileGroup(group);
+      }
       api.getPanel("home")?.api.setActive();
       lastContentPanelRef.current = "home";
       settle(api);
       pruneGonePlugins(api);
       pruneGoneChats(api);
-      if (cleanedDock !== props.savedDock) void saveLayout(api.toJSON()).catch(() => {});
+      if (cleanedDock !== props.savedDock) persistLayout(api);
       subscribePluginPanels(() => pruneGonePlugins(api));
       subscribeChatPanels(() => pruneGoneChats(api));
 
-      // 面板关了：留着没送进它页面的「打开」目标不要了，免得下次开出来跳到很久以前点的文件
-      api.onDidRemovePanel((panel) => dropOpen(panel.id));
+      // 面板关了：清理待送的「打开」目标与过期置顶记录
+      api.onDidRemovePanel((panel) => {
+        dropOpen(panel.id);
+        const curPinned = tabStore.getSnapshot().pinned;
+        if (curPinned.has(panel.id)) {
+          const next = new Set(curPinned);
+          next.delete(panel.id);
+          tabStore.setPinned(next);
+          scheduleSave(api);
+        }
+        tabStore.bumpLayout();
+      });
+      api.onDidAddPanel((panel) => {
+        if (!reconcilingRef.current) reconcileGroup(panel.group);
+        tabStore.bumpLayout();
+      });
+      api.onDidMovePanel((ev) => {
+        if (!reconcilingRef.current) reconcileGroup(ev.to);
+        tabStore.bumpLayout();
+      });
+      api.onDidLayoutFromJSON(() => tabStore.bumpLayout());
       api.onDidActivePanelChange((changed) => {
         const id = changed?.panel?.id;
         if (id && id !== MENU_PANEL) lastContentPanelRef.current = id;
@@ -226,7 +368,6 @@ export function DockShell(props: DockShellProps) {
         if (hostRef.current) markGroups(hostRef.current);
       });
 
-      let saveTimer: ReturnType<typeof setTimeout> | undefined;
       api.onDidLayoutChange(() => {
         // 菜单换档的每一帧都会改版面：播完再统一打记号（switchMenu 的 done 里），不每帧都量一遍
         if (!menuAt.current.busy) {
@@ -234,8 +375,7 @@ export function DockShell(props: DockShellProps) {
             if (hostRef.current) markGroups(hostRef.current);
           });
         }
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => void saveLayout(api.toJSON()).catch(() => {}), 300);
+        scheduleSave(api);
       });
       // 主人拖着分隔缝改了菜单的宽度：松手时记下来，下次回到这一档还是这么宽。
       // 只认手拖的：窗口变窄时菜单被上限（20%）压窄，那不是主人想要的宽度，不记
@@ -254,7 +394,7 @@ export function DockShell(props: DockShellProps) {
         if (width !== latest.current.menu.width) patch({ menu: { width } });
       });
     },
-    [patch, props.savedDock, settle],
+    [patch, persistLayout, props.savedDock, reconcileGroup, scheduleSave, settle, tabStore],
   );
 
   // 设置里的档位变了（左上角按钮、设置对话框、别的窗口）：播一次换档。
@@ -318,6 +458,7 @@ export function DockShell(props: DockShellProps) {
       reset: () => {
         const api = apiRef.current;
         if (!api || menuAt.current.busy) return;
+        tabStore.setPinned(new Set());
         defaultDock(api);
         settle(api);
         fresh.current();
@@ -340,30 +481,52 @@ export function DockShell(props: DockShellProps) {
       closeActive: () => {
         const api = apiRef.current;
         if (!api) return false;
-        const action = resolveCloseAction(snapshotDock(api, lastContentPanelRef.current));
+        const action = resolveCloseAction(
+          snapshotDock(api, lastContentPanelRef.current, tabStore.getSnapshot().pinned),
+        );
+        if (action.kind === "pinned-reject") {
+          shakeTab(hostRef.current, action.panelId);
+          return true;
+        }
         if (action.kind !== "close-panel") return false;
         return closeContentPanel(api, action.panelId, () => {
           if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
         });
       },
     };
-  }, [controls, settle]);
+  }, [controls, settle, tabStore]);
+
+  const markAfterClose = useCallback(() => {
+    if (!menuAt.current.busy && hostRef.current) markGroups(hostRef.current);
+  }, []);
 
   return (
-    <div data-dock="" className="relative z-[1] h-full" ref={hostRef}>
-      <DockviewReact
-        components={COMPONENTS}
-        defaultTabComponent={PanelTab}
-        rightHeaderActionsComponent={GroupRightActions}
-        onReady={onReady}
-        theme={{
-          name: "deskmate",
-          className: "dockview-theme-deskmate",
-          gap: 1,
-          dndOverlayMounting: "absolute",
-          dndPanelOverlay: "group",
-        }}
-      />
-    </div>
+    <TabMenuContext.Provider value={tabMenuChannel}>
+      <div data-dock="" className="relative z-[1] h-full" ref={hostRef}>
+        <DockviewReact
+          components={COMPONENTS}
+          defaultTabComponent={PanelTab}
+          rightHeaderActionsComponent={GroupRightActions}
+          onReady={onReady}
+          theme={{
+            name: "deskmate",
+            className: "dockview-theme-deskmate",
+            gap: 1,
+            dndOverlayMounting: "absolute",
+            dndPanelOverlay: "group",
+          }}
+        />
+        <TabContextMenu
+          apiRef={apiRef}
+          store={tabStore}
+          request={menuReq}
+          open={menuOpen}
+          onOpenChange={handleMenuOpenChange}
+          onTogglePin={togglePin}
+          onSplitRight={splitRight}
+          onAfterClose={markAfterClose}
+        />
+      </div>
+    </TabMenuContext.Provider>
   );
 }
