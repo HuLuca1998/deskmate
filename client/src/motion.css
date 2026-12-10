@@ -350,13 +350,17 @@
     animation-delay: 0ms;
   }
 
-  /* 循环装饰与加载动画停掉 */
+  /* 装饰性循环动画停掉 */
   .animate-breathe,
   .animate-pulse,
   .animate-bounce,
-  .animate-ping,
-  .animate-spin {
+  .animate-ping {
     animation: none;
+  }
+
+  /* 加载指示（.animate-spin）属于帮助理解状态的动效：去掉旋转与位移，改用柔和透明度呼吸，避免停转像卡死（08-motion §6） */
+  .animate-spin {
+    animation: dm-breathe 1.8s ease-in-out infinite;
   }
 
   /* 弹窗与下拉菜单去掉缩放和滑移，保留 fade-in / fade-out 淡入淡出 */

@@ -39,7 +39,7 @@ test("编辑态角标与空格子走可打断 @starting-style transition，且 d
   assert.ok(pop && Number(pop[1]) >= 0.85, `dm-pop-in 起始缩放应 >= 0.85，实际 ${pop?.[1]}`);
 });
 
-test("减少动态效果：不一刀切压成 0.01ms，去掉位移缩放循环、保留缩短后的透明度与颜色过渡", () => {
+test("减少动态效果：不一刀切压成 0.01ms，去位移缩放与装饰循环，加载图标改无位移透明度呼吸并保留淡入过渡", () => {
   const reduced = motionCss.slice(motionCss.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.ok(reduced.includes("@media (prefers-reduced-motion: reduce)"), "存在减少动态效果媒体查询");
   assert.doesNotMatch(reduced, /0\.01ms/, "不再把全部时长一刀切压成 0.01ms");
@@ -47,6 +47,7 @@ test("减少动态效果：不一刀切压成 0.01ms，去掉位移缩放循环�
   assert.match(reduced, /--dur-2:\s*120ms;/);
   assert.match(reduced, /@keyframes\s+enter-rise\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/);
   assert.match(reduced, /\.animate-breathe[\s\S]*animation:\s*none;/);
+  assert.match(reduced, /\.animate-spin\s*\{\s*animation:\s*dm-breathe\b/);
   assert.match(reduced, /\.dm-tooltip\s*\{\s*transition-property:\s*opacity;\s*\}/);
 });
 
