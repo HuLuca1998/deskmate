@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pruneRetiredPanels, RETIRED_PANELS } from "./saved-dock.ts";
+import {
+  pruneRetiredPanels,
+  RETIRED_PANELS,
+  readSavedPinnedTabs,
+  SAVED_PINNED_TABS_KEY,
+  stripSavedDockExtras,
+  withSavedPinnedTabs,
+} from "./saved-dock.ts";
 
 const makePanel = (id: string, component = id) => ({
   id,
@@ -164,4 +171,46 @@ test("版面里全部都是已下线面板时返回 null，交由外层退回默
     activeGroup: "g-mcp",
   };
   assert.equal(pruneRetiredPanels(onlyMcp), null);
+});
+
+test("readSavedPinnedTabs 按 unknown 逐项查：过滤非法值、重复项、菜单、已下线面板与不存在的面板", () => {
+  assert.deepEqual(readSavedPinnedTabs(null), []);
+  assert.deepEqual(readSavedPinnedTabs("bad"), []);
+  assert.deepEqual(readSavedPinnedTabs({ [SAVED_PINNED_TABS_KEY]: "not-array" }), []);
+
+  const raw = {
+    [SAVED_PINNED_TABS_KEY]: ["home", 42, "", "menu", "mcp", "chat:1", "home", "chat:gone", "x".repeat(201)],
+  };
+  assert.deepEqual(readSavedPinnedTabs(raw), ["home", "chat:1", "chat:gone"]);
+  assert.deepEqual(readSavedPinnedTabs(raw, new Set(["home", "chat:1"])), ["home", "chat:1"]);
+});
+
+test("withSavedPinnedTabs 与 stripSavedDockExtras 往返一致，pruneRetiredPanels 同步清理置顶名单", () => {
+  const base = {
+    grid: {
+      orientation: "HORIZONTAL",
+      width: 1200,
+      height: 800,
+      root: {
+        type: "branch",
+        size: 1200,
+        data: [
+          { type: "leaf", size: 200, data: { id: "g-menu", views: ["menu"], activeView: "menu" } },
+          { type: "leaf", size: 1000, data: { id: "g-main", views: ["home", "mcp"], activeView: "home" } },
+        ],
+      },
+    },
+    panels: { menu: makePanel("menu"), home: makePanel("home"), mcp: makePanel("mcp") },
+    activeGroup: "g-main",
+  };
+
+  const withPins = withSavedPinnedTabs(base, new Set(["menu", "home", "mcp", "missing"]));
+  assert.deepEqual(withPins[SAVED_PINNED_TABS_KEY], ["home"], "菜单、已下线、面板表里没有的都不存");
+  assert.equal(SAVED_PINNED_TABS_KEY in stripSavedDockExtras(withPins), false);
+  assert.equal(withSavedPinnedTabs(base, new Set()), base, "空置顶集不污染原对象");
+
+  // 老存盘里把已下线的 mcp 记在 pinnedTabs 里时，pruneRetiredPanels 同步清掉
+  const legacy = { ...base, [SAVED_PINNED_TABS_KEY]: ["mcp", "home"] };
+  const cleaned = pruneRetiredPanels(legacy) as Record<string, unknown>;
+  assert.deepEqual(cleaned[SAVED_PINNED_TABS_KEY], ["home"]);
 });

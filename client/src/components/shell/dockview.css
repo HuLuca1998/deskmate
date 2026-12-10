@@ -180,6 +180,51 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
   font-weight: 600;
 }
 
+/* 置顶页签：只留图标那么窄（36px）；即使组里只剩它自己也保持置顶窄形态与细边圆角块（product.md 第 122 条） */
+.dm-tab {
+  -webkit-touch-callout: none;
+}
+
+.dockview-theme-deskmate .dv-tab:only-child:has(.dm-tab[data-pinned="true"]).dv-active-tab {
+  background: var(--secondary) !important;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.dv-tab:only-child .dm-tab[data-pinned="true"] {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 置顶区和未置顶区之间的 1px 细分隔线：只挂在最后一个置顶页签右外侧，不增 DOM 节点 */
+.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-pinned-edge="true"]) {
+  position: relative;
+  margin-right: 11px !important;
+}
+
+.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-pinned-edge="true"])::after {
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 1px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--border-strong);
+  content: "";
+  pointer-events: none;
+}
+
+/* 右键菜单展开时用主题强调细框标出命中的页签（右键非激活页签也不切走，但一眼看清作用对象） */
+.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-context-open="true"]) {
+  box-shadow: inset 0 0 0 1px var(--primary-border);
+  color: var(--foreground);
+}
+
+/* 键盘聚焦页签时的焦点环（Shift+F10 / ContextMenu 唤起菜单） */
+.dockview-theme-deskmate .dv-tab:has(.dm-tab:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 /* 菜单那一组的标签栏不显示，dockview 给它留的拖动把手也用不上 */
 .dv-groupview[data-menu] .dv-content-container {
   height: 100%;
