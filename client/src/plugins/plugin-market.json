@@ -36,8 +36,8 @@
       "en-US": "Workspace"
     },
     "summary": {
-      "zh-CN": "只读查看项目：文件树，代码、Markdown、图片、表格预览，改动实时刷新；Git 改动、行内 diff、提交历史、分支、worktree 与 stash。对话里点文件就在右边打开，agent 也能替你打开。按项目经你点头才能读。",
-      "en-US": "Read-only project view: file tree with code, Markdown, image and table preview that refreshes live; Git changes, inline diffs, history, branches, worktrees and stashes. Files you click in a chat open beside it, and agents can open them for you. Reads a project only after you allow it."
+      "zh-CN": "会话插件，只在对话里用：对话顶栏右上角点开「文件」「预览」「Git」三个视图，停靠在对话的左、右、下，能拖能叠。文件树，代码、Markdown、图片、表格预览，改动实时刷新；Git 改动、行内 diff、提交历史，分支按树展示可折叠。对话里点文件就在这个对话的预览里打开，agent 也能替你打开。只读，按项目经你点头才能读。",
+      "en-US": "A session plugin that lives inside chats: open Files, Preview and Git from the top-right of a chat and dock them left, right or below. File tree with code, Markdown, image and table preview that refreshes live; Git changes, inline diffs, history, and a collapsible branch tree. Files you click in a chat open in that chat's preview, and agents can open them for you. Read-only; reads a project only after you allow it."
     },
     "repo": "https://github.com/HuLuca1998/deskmate-plugin-workspace",
     "author": "HuLuca1998",
