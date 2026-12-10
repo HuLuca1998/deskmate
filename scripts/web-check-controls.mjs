@@ -27,6 +27,88 @@ async function readSettingsOverflow(page) {
   });
 }
 
+/** 客户端外壳首页编辑态角标的可打断验证（08-motion §5）：进到一半退出不跳回 1，退到一半重进不重建卸载 */
+export async function checkEditInterruptible({ page, size, step }) {
+  if (size.shell !== "desktop") return;
+  const editBtn = page.locator('button[aria-label="编辑首页"]').first();
+  if ((await editBtn.count()) === 0) return;
+
+  await editBtn.click();
+  await page.locator('[data-edit-badge="remove"]').first().waitFor({ state: "attached", timeout: 4000 });
+  await page.waitForTimeout(45);
+  // 同一宏任务里读进场中段并立刻触发退出，避免 Playwright 移动指针的几十毫秒把进场跑完
+  const midEnter = await page.evaluate(() => {
+    const el = document.querySelector('[data-edit-badge="remove"]');
+    if (!el) return null;
+    window.__dmEditBadgeProbe = el;
+    const s = getComputedStyle(el);
+    const snap = { anim: s.animationName, opacity: Number(s.opacity), transform: s.transform };
+    document.querySelector('button[aria-label="完成"]')?.click();
+    return snap;
+  });
+
+  // 进场中途打断：同一 DOM 节点从当前插值原地反向收回（CSS 自动按已行进比例缩短反向时长，25ms 采样正处于回落中段）
+  await page.waitForTimeout(25);
+  const afterInterrupt = await page.evaluate(() => {
+    const el = document.querySelector('[data-edit-badge="remove"]');
+    if (!el) return null;
+    const s = getComputedStyle(el);
+    const snap = {
+      sameNode: el === window.__dmEditBadgeProbe,
+      leaving: el.hasAttribute("data-leaving"),
+      opacity: Number(s.opacity),
+      anim: s.animationName,
+    };
+    document.querySelector('button[aria-label="编辑首页"]')?.click();
+    return snap;
+  });
+
+  // 退场中途再切回编辑态：同一 DOM 节点就地回弹，不跳回 0、不卸载重建
+  await page.waitForTimeout(40);
+  const midReenter = await page.evaluate(() => {
+    const el = document.querySelector('[data-edit-badge="remove"]');
+    return el
+      ? {
+          sameNode: el === window.__dmEditBadgeProbe,
+          leaving: el.hasAttribute("data-leaving"),
+          opacity: Number(getComputedStyle(el).opacity),
+        }
+      : null;
+  });
+  await page.waitForTimeout(320);
+  const settled = await page.evaluate(() => {
+    const el = document.querySelector('[data-edit-badge="remove"]');
+    const op = el ? Number(getComputedStyle(el).opacity) : -1;
+    delete window.__dmEditBadgeProbe;
+    return op;
+  });
+
+  await page.locator('button[aria-label="完成"]').first().click();
+  await page.waitForTimeout(220);
+  const unmounted = (await page.locator('[data-edit-badge="remove"]').count()) === 0;
+
+  const ok =
+    Boolean(midEnter && afterInterrupt && midReenter) &&
+    midEnter.anim === "none" &&
+    midEnter.opacity > 0.05 &&
+    midEnter.opacity < 0.95 &&
+    afterInterrupt.sameNode &&
+    afterInterrupt.anim === "none" &&
+    afterInterrupt.leaving &&
+    afterInterrupt.opacity > 0.02 &&
+    afterInterrupt.opacity < midEnter.opacity &&
+    midReenter.sameNode &&
+    !midReenter.leaving &&
+    midReenter.opacity > afterInterrupt.opacity &&
+    settled >= 0.99 &&
+    unmounted;
+  step(
+    "首页编辑态角标走 transition 且中途打断不跳帧",
+    ok,
+    JSON.stringify({ midEnter, afterInterrupt, midReenter, settled, unmounted }),
+  );
+}
+
 export async function checkControlsAndSettings({ page, size, step, shot, settle }) {
   if (size.id !== "wide" && size.id !== "mid" && size.id !== "phone") return;
 

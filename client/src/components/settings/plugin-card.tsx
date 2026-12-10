@@ -12,6 +12,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { isErrored } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { Collapse } from "../collapse.tsx";
 import { Tip } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
@@ -30,7 +31,7 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
   const cancel = t("plugins:remove.cancel");
   const confirm = t("plugins:remove.confirm");
   return (
-    <div className="flex animate-[dm-pop-in_var(--dur-3)_var(--ease-pop)_backwards] items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5">
+    <div className="flex items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <b className="text-xs font-semibold">{t("plugins:remove.ask", { name: props.name })}</b>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -263,14 +264,14 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
         />
       ) : null}
       {view.updateError ? <UpdateErrorStrip pluginId={id} error={view.updateError} onDismiss={clearFeedback} /> : null}
-      {removing ? (
+      <Collapse open={removing}>
         <RemoveConfirm
           name={name}
           pending={actions.remove.pending}
           onCancel={() => setRemoving(false)}
           onRemove={(keepData) => void remove(keepData)}
         />
-      ) : null}
+      </Collapse>
       {view.review ? (
         <StagedCard
           staged={view.review}

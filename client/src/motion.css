@@ -9,26 +9,11 @@
  * 分组和组件格按 --enter-i 依次出现（docs/rules/08-motion.md §4）。
  * 用 backwards 不用 both：播完不再压着 transform，悬停的上浮才生效。
  */
-/* 编辑时冒出来的角标（减号）、空格子的虚线框（product.md 第 50 条，数值照测试客户端） */
+/* 一次性入场弹出（插件审批卡、批量更新钮、宠物气泡）：从 0.94 起步与弹窗/提示同家族，不凭空缩放冒出 */
 @keyframes dm-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.45);
-  }
-}
-
-/* 退出编辑时减号、空格子的虚线框淡出缩小（退场 = 进场 × 0.6，ease-in） */
-@keyframes dm-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@keyframes dm-slot-in {
-  from {
-    opacity: 0;
-    transform: scale(0.84);
+    transform: scale(0.94);
   }
 }
 
@@ -197,6 +182,64 @@
 .dm-collapse[data-ending-style] {
   height: 0;
   opacity: 0;
+  pointer-events: none;
+  transition-duration: calc(var(--dur-2) * 0.6);
+  transition-timing-function: var(--ease-move);
+}
+
+/*
+ * 编辑态角标与空格子（panels/home/edit-layer.tsx、widgets/remove-badge.tsx、widgets/resize-handle.tsx）：
+ * 改用 CSS transition + @starting-style，快速进出编辑态时从当前插值状态就地反向收回，不重播、不跳帧（08-motion §5）。
+ * 角标（22–24px 小目标）从 scale(0.88) 起步以保持清晰弹出感且不突兀；空格子（44px 格）从 scale(0.92) 轻柔呼吸入场。
+ * 进出场用 transform，与 .dm-press-icon / hover:scale-* 使用的独立 scale 属性正交叠加、互不覆盖。
+ */
+.dm-edit-badge {
+  opacity: 1;
+  transform: scale(1);
+  transition-property: color, background-color, border-color, opacity, transform, translate, scale;
+  transition-duration:
+    var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-3), var(--dur-3), var(--dur-1),
+    var(--dm-scale-dur, calc(var(--dur-1) * 0.6));
+  transition-timing-function:
+    ease-out, ease-out, ease-out, var(--ease-out-soft), var(--ease-pop), ease-out, var(--ease-out-soft);
+}
+
+@starting-style {
+  .dm-edit-badge {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+.dm-edit-badge[data-leaving] {
+  opacity: 0;
+  transform: scale(0.88);
+  pointer-events: none;
+  transition-duration:
+    var(--dur-1), var(--dur-1), var(--dur-1), calc(var(--dur-2) * 0.6), calc(var(--dur-2) * 0.6), var(--dur-1),
+    calc(var(--dur-1) * 0.6);
+  transition-timing-function:
+    ease-out, ease-out, ease-out, var(--ease-move), var(--ease-move), ease-out, var(--ease-out-soft);
+}
+
+.dm-edit-slot {
+  opacity: 1;
+  transform: scale(1);
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out-soft);
+}
+
+@starting-style {
+  .dm-edit-slot {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.dm-edit-slot[data-leaving] {
+  opacity: 0;
+  transform: scale(0.92);
   pointer-events: none;
   transition-duration: calc(var(--dur-2) * 0.6);
   transition-timing-function: var(--ease-move);

@@ -27,6 +27,18 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
+const motionCss = fs.readFileSync(path.join(import.meta.dirname, "../motion.css"), "utf8");
+
+test("编辑态角标与空格子走可打断 @starting-style transition，且 dm-pop-in 不再从极小比例冒出", () => {
+  assert.match(motionCss, /@starting-style\s*\{[\s\S]*\.dm-edit-badge\s*\{[\s\S]*scale\(0\.88\)/);
+  assert.match(motionCss, /\.dm-edit-badge\[data-leaving\]\s*\{[\s\S]*opacity:\s*0/);
+  assert.match(motionCss, /@starting-style\s*\{[\s\S]*\.dm-edit-slot\s*\{[\s\S]*scale\(0\.92\)/);
+  assert.match(motionCss, /\.dm-edit-slot\[data-leaving\]\s*\{[\s\S]*opacity:\s*0/);
+  assert.doesNotMatch(motionCss, /@keyframes\s+(dm-pop-out|dm-slot-in)\b/);
+  const pop = /@keyframes\s+dm-pop-in\s*\{[\s\S]*?scale\(([\d.]+)\)/.exec(motionCss);
+  assert.ok(pop && Number(pop[1]) >= 0.85, `dm-pop-in 起始缩放应 >= 0.85，实际 ${pop?.[1]}`);
+});
+
 test("过渡清单里有 transform 就也要有 translate、scale：Tailwind 4 的 translate-*、scale-* 写的是这两个属性，漏了就是一下跳过去", () => {
   const src = path.join(import.meta.dirname, "..");
   const lists = tsxFiles(src).flatMap((f) =>
