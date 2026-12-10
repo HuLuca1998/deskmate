@@ -44,7 +44,6 @@ interface GitReaderOptions {
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
 }
-/** 只提供具体的只读操作，不向外部暴露任意 git 参数。 */
 /** 提交号：7 到 40 位十六进制。别的写法（分支名、HEAD~1、带横杠的）一律不收，免得变成选项或别的引用 */
 const COMMIT = /^[0-9a-f]{7,40}$/;
 
@@ -62,6 +61,7 @@ function showCommit(commit: string): string[] {
   ];
 }
 
+/** 只提供具体的只读操作，不向外部暴露任意 git 参数。 */
 export class GitReader {
   private options: GitReaderOptions;
   constructor(o: GitReaderOptions) {
