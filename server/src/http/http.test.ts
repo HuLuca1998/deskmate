@@ -290,10 +290,25 @@ test("摆法和编辑：存了推 placements.changed；外形不对 40001；进�
     call("POST", ROUTES.uiSetEditing.path, {
       body: JSON.stringify({ editing: on }),
     });
-  assert.deepEqual(env(await editing(true))?.data, { editing: true });
-  assert.deepEqual(env(await editing(true))?.data, { editing: true });
+  const on1 = env(await editing(true))?.data as {
+    editing: boolean;
+    seq: number;
+  };
+  const on2 = env(await editing(true))?.data as {
+    editing: boolean;
+    seq: number;
+  };
+  assert.equal(on1?.editing, true);
+  assert.equal(on2?.editing, true);
+  assert.ok(on1.seq > 0);
+  assert.equal(on2.seq, on1.seq, "未变化时序号不动");
   assert.equal(env(await editing("yes"))?.code, 40001);
-  assert.deepEqual(env(await editing(false))?.data, { editing: false });
+  const off1 = env(await editing(false))?.data as {
+    editing: boolean;
+    seq: number;
+  };
+  assert.equal(off1?.editing, false);
+  assert.ok(off1.seq > on1.seq, "再次切换后序号递增");
   off();
   assert.deepEqual(
     seen.map((e) => e.type),
