@@ -31,8 +31,15 @@ import { StorageService } from "../modules/storage/service.ts";
 import { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
+import { WorkspaceGrants } from "../modules/workspace/grants.ts";
+import { WorkspaceHub } from "../modules/workspace/hub.ts";
+import { PushRequests } from "../modules/workspace/pushes.ts";
+import { GrantRequests } from "../modules/workspace/requests.ts";
+import { WorkspaceService } from "../modules/workspace/service.ts";
 import { createDeskmateHome } from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
+import { GitReader } from "../workspace/git.ts";
+import { GitWriter } from "../workspace/git-write.ts";
 
 /**
  * 不带 Electron 的整套服务（docs/adr-024-web版与三种终端.md §4）：service 都是真的，存盘只放内存或临时目录，
@@ -79,7 +86,27 @@ export function memoryServices(
     events,
   );
   const media = new MediaService(events, undefined);
+  const chat = memoryChat(events, fakes.launch);
+  // 工作区：授权、推送确认这些主人接口要它（插件自己调的那一半走 Electron 的协议，这里没有）
+  const grants = new WorkspaceGrants(
+    new JsonFile(undefined, "wg.json"),
+    events,
+  );
+  const git = new GitReader({});
+  const workspace = new WorkspaceService({
+    grants,
+    requests: new GrantRequests(grants, events, (id) => chat.projects.get(id)),
+    hub: new WorkspaceHub({ git, root: (id) => chat.projects.get(id).path }),
+    git,
+    writer: new GitWriter({}),
+    pushes: new PushRequests(events),
+    projects: {
+      list: () => chat.projects.list(),
+      get: (id) => chat.projects.get(id),
+    },
+  });
   return {
+    workspace,
     app: new AppService(() => ({ owner: "tester", version: "9.9.9" })),
     settings: new SettingsService(
       new JsonFile(tmp("deskmate-memory-settings-"), "s.json"),
@@ -204,6 +231,6 @@ export function memoryServices(
     },
     environment: memoryEnvironment(events),
     codex: memoryCodex(events),
-    chat: memoryChat(events, fakes.launch),
+    chat,
   };
 }
