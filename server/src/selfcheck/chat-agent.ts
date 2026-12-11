@@ -173,7 +173,11 @@ export const fakeChatLaunch: Launch = () => {
     .onRequest(m.agent.session.prompt, async (ctx) => {
       const sessionId = ctx.params.sessionId;
       const first = ctx.params.prompt[0];
-      const text = first?.type === "text" ? first.text : "";
+      const said = first?.type === "text" ? first.text : "";
+      // 上级 agent 派来的活外面包着 Deskmate 的信封（adr-026 §3.8）：按里面那句话演
+      const text = (
+        said.split("not typed by the owner:\n\n").at(-1) ?? said
+      ).trim();
       const update = (u: Record<string, unknown>) =>
         ctx.client.notify(m.client.session.update, {
           sessionId,

@@ -42,6 +42,7 @@ import type { ProjectService } from "../modules/projects/service.ts";
 import { rolesApi } from "../modules/roles/api.ts";
 import type { RoleService } from "../modules/roles/service.ts";
 import { sessionsApi } from "../modules/sessions/api.ts";
+import type { DispatchService } from "../modules/sessions/dispatch.ts";
 import type { SessionService } from "../modules/sessions/service.ts";
 import { settingsApi } from "../modules/settings/api.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
@@ -102,6 +103,8 @@ export interface Services {
     roles: RoleService;
     /** 主对话的目标（adr-026 §3.14） */
     goals: GoalService;
+    /** 派遣服务：接口不直接用它，无头自查拿它摆示例数据 */
+    dispatch?: DispatchService;
   };
 }
 
