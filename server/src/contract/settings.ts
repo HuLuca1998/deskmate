@@ -62,7 +62,7 @@ export interface GeneralSettings {
   startHidden: boolean;
   /** 保持在线：开着时阻止电脑因闲置自动休眠（默认开） */
   keepAwake: boolean;
-  /** 隐藏系统顶部菜单栏的团子图标 */
+  /** 隐藏系统顶部菜单栏的 Deskmate 图标 */
   hideMenubarIcon: boolean;
 }
 

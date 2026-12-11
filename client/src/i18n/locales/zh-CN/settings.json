@@ -33,7 +33,7 @@
     },
     "hideMenubarIcon": {
       "name": "隐藏菜单栏图标",
-      "note": "隐藏系统顶部菜单栏的团子图标，随时可通过灵动岛或程序坞打开 Deskmate。"
+      "note": "隐藏系统顶部菜单栏的 Deskmate 图标，随时可通过灵动岛或程序坞打开 Deskmate。"
     },
     "homeDir": {
       "name": "专属数据目录",
