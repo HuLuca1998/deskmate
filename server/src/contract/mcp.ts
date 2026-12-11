@@ -168,16 +168,24 @@ const PLUGIN_DIR = /\$\{plugin\}/g;
  * 插件清单里的 stdio 命令引用插件自己的安装目录：`${plugin}` 换成安装目录（adr-029 §3.1）。
  * 只用在插件声明的条目上；主人加的服务不换，写了也原样传。
  */
-export function fillPluginDir(t: McpTransport, dir: string): McpTransport {
+export function fillPluginDir(
+  t: McpTransport,
+  dir: string,
+  /** 宿主给的环境（插件自己的数据、缓存目录，运行模式）：排在最后，清单写的盖不掉 */
+  extraEnv: Record<string, string> = {},
+): McpTransport {
   if (t.kind !== "stdio") return t;
   const fill = (v: string) => v.replace(PLUGIN_DIR, () => dir);
   return {
     ...t,
     command: fill(t.command),
     args: t.args.map(fill),
-    env: Object.fromEntries(
-      Object.entries(t.env).map(([k, v]) => [k, fill(v)]),
-    ),
+    env: {
+      ...Object.fromEntries(
+        Object.entries(t.env).map(([k, v]) => [k, fill(v)]),
+      ),
+      ...extraEnv,
+    },
   };
 }
 

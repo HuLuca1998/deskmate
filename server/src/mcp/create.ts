@@ -37,6 +37,8 @@ export function createMcpWith(opts: {
   /** stdio 挂法：用哪个命令跑 deskmate 命令行的 mcp-bridge */
   bridge: MountEndpoints["bridge"];
   supervisor?: Supervisor;
+  /** 交给插件 stdio 命令的环境（插件自己的目录、运行模式） */
+  pluginEnv?: (id: string) => Record<string, string>;
 }): McpBundle {
   let port = 0;
   const service = new McpService({
@@ -49,6 +51,7 @@ export function createMcpWith(opts: {
         id,
         name: manifest.name,
         dir,
+        ...(opts.pluginEnv ? { env: opts.pluginEnv(id) } : {}),
         mcp: manifest.mcp,
         ...(manifest.permissions.freeTools
           ? { freeTools: manifest.permissions.freeTools }

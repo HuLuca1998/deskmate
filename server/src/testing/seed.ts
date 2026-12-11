@@ -16,7 +16,7 @@ import { seedTeam } from "./seed-team.ts";
 export async function seedDemo(
   services: Services,
   events: EventHub,
-  opts: { seed: string; real: boolean },
+  opts: { seed: string; real: boolean; plugins?: string[] },
 ): Promise<void> {
   const project = fs.mkdtempSync(
     path.join(os.tmpdir(), "deskmate-headless-project-"),
@@ -33,11 +33,29 @@ export async function seedDemo(
   const added = await services.chat.projects.add(project);
   if (added && !opts.real)
     await services.chat.sessions.create(added.id, "codex");
-  const staged = (await services.plugins.inspect(
-    path.join(import.meta.dirname, "fixture-plugin"),
-    undefined,
-  )) as { token: string };
-  await services.plugins.install(staged.token);
+  // 自查插件：点名装别的插件（make plugin-check）时不装，免得视图重名
+  if (!opts.plugins?.length) {
+    const staged = (await services.plugins.inspect(
+      path.join(import.meta.dirname, "fixture-plugin"),
+      undefined,
+    )) as { token: string };
+    await services.plugins.install(staged.token);
+  }
+  // 本机的插件仓库（make plugin-check）：装不上的记一行，接着起，由检查脚本报出来
+  for (const dir of opts.plugins ?? []) {
+    try {
+      const s = (await services.plugins.inspect(dir, undefined)) as {
+        token: string;
+      };
+      await services.plugins.install(s.token);
+      console.error(`PLUGIN_INSTALLED ${dir}`);
+    } catch (err) {
+      const e = err as { message?: string; params?: unknown };
+      console.error(
+        `PLUGIN_INSTALL_FAILED ${dir} ${e.message ?? String(err)} ${JSON.stringify(e.params ?? {})}`,
+      );
+    }
+  }
   seedCards(services, opts.seed, added);
   const want = opts.seed.split(",");
   if (!opts.real && want.includes("team") && added)

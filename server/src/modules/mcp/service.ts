@@ -446,7 +446,9 @@ export class McpService {
           source: { kind: "plugin", plugin: p.id },
           kind: m.transport.kind,
           prefix: `${p.id}_${m.id}`,
-          transport: p.dir ? fillPluginDir(m.transport, p.dir) : m.transport,
+          transport: p.dir
+            ? fillPluginDir(m.transport, p.dir, p.env)
+            : m.transport,
           ...(m.keepAlive ? { keepAlive: true } : {}),
         });
     }

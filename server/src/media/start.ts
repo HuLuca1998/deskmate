@@ -3,7 +3,11 @@ import { DiscordIpc } from "../modules/discord/ipc.ts";
 import { DiscordService } from "../modules/discord/service.ts";
 import { MediaService } from "../modules/media/service.ts";
 import type { JsonFile } from "../store/json-file.ts";
-import { findMediaControl, mediaControlTool } from "./media-control.ts";
+import {
+  findMediaControl,
+  type MediaTool,
+  mediaControlTool,
+} from "./media-control.ts";
 
 /**
  * 起「正在播放」（adr-011）和 Discord「正在收听」（adr-012）。
@@ -15,6 +19,8 @@ export function startNowPlaying(opts: {
   allowDiscord: boolean;
   events: EventHub;
   discordFile: JsonFile;
+  /** 测试换成假的播放器 */
+  tool?: MediaTool;
 }): { media: MediaService; discord: DiscordService } {
   const bin = opts.selfCheck
     ? undefined
@@ -26,7 +32,7 @@ export function startNowPlaying(opts: {
   }
   const media = new MediaService(
     opts.events,
-    bin ? mediaControlTool(bin) : undefined,
+    opts.tool ?? (bin ? mediaControlTool(bin) : undefined),
   );
   media.start();
   const discord = new DiscordService({

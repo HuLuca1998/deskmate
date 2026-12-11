@@ -29,6 +29,8 @@ export interface NodeHostDeps
   /** 插件自己的文件放哪：data 跟着插件留、cache 可随时清 */
   dirs: (id: string) => { dataDir: string; cacheDir: string };
   mode: "normal" | "test";
+  /** 交给插件进程的环境（插件自己的目录、运行模式）；插件的 MCP 命令拿到同一份 */
+  env?: (id: string) => Record<string, string>;
   log: (line: string) => void;
   /** 测试：换掉 runner 的位置 */
   runner?: string;
@@ -103,6 +105,7 @@ export class NodePluginHosts implements PluginHosts {
         (e): e is [string, string] => typeof e[1] === "string",
       ),
     );
+    Object.assign(env, this.d.env?.(id));
     if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
     const child = this.d.supervisor.spawn({
       key: `plugin:${id}`,

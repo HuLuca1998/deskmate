@@ -23,4 +23,12 @@ export function activate(ctx) {
     );
   });
   ctx.handle("lastMedia", () => lastMedia);
+  // 宿主交的环境：和 ctx 的目录是同一处
+  ctx.handle("env", () => ({
+    dataDir: ctx.dataDir,
+    envData: process.env.DESKMATE_PLUGIN_DATA_DIR,
+    cacheDir: ctx.cacheDir,
+    envCache: process.env.DESKMATE_PLUGIN_CACHE_DIR,
+    mode: process.env.DESKMATE_MODE,
+  }));
 }

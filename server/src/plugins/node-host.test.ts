@@ -124,6 +124,24 @@ test("broadcast：页面发的给后台，后台再发的推给页面（plugins.
   }
 });
 
+test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一处）和运行模式", async () => {
+  const p = await withPlugin();
+  try {
+    await p.ready();
+    const e = (await p.relay("call", { method: "env" })).data as Record<
+      string,
+      string
+    >;
+    assert.ok(e.dataDir, "ctx.dataDir 是空的");
+    assert.equal(e.envData, e.dataDir);
+    assert.equal(e.envCache, e.cacheDir);
+    assert.notEqual(e.dataDir, e.cacheDir);
+    assert.equal(e.mode, "test");
+  } finally {
+    await p.dispose();
+  }
+});
+
 test("正在播放：后台 onChange 登记后宿主推给后台和这个插件的页面；登记前不推", async () => {
   const p = await withPlugin();
   try {

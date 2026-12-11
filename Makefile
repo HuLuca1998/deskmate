@@ -1,7 +1,7 @@
 # Deskmate 唯一的命令入口（adr-007）。make help 列出全部。
 # server/ 和 client/ 各有自己的 package.json 和依赖；这里只是把两边串起来。
 
-.PHONY: help install check lint format typecheck test verify icons build start serve web-check web-serve dev-stop dev-cli dev-clone-home app cli
+.PHONY: help install check lint format typecheck test verify icons build start serve web-check web-serve plugin-check dev-stop dev-cli dev-clone-home app cli
 
 help: ## 列出全部命令
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -50,6 +50,10 @@ start: build ## 编好并打开隔离开发客户端（~/.deskmate-dev、47900+ 
 web-check: ## 界面无头自查（不起 Electron）：三种尺寸走一遍操作、存截图到 tmp/web-shots；ARGS=--size=wide|mid|phone
 	npm --prefix client run build
 	node scripts/web-check.mjs $(ARGS)
+
+plugin-check: ## 插件无头自查：P=<插件仓库目录>，装上后把它的每个页面在无头浏览器里开一遍、量后台闲着的开销，截图到 tmp/plugin-shots
+	npm --prefix client run build
+	node scripts/plugin-check.mjs $(P)
 
 web-serve: ## 起一个测试态的服务（临时目录、假 agent、示例数据），打出 READY <地址>，开在内置浏览器里看；Ctrl-C 停
 	npm --prefix client run build

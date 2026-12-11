@@ -67,6 +67,20 @@ export async function createCore(host: CoreHost): Promise<Core> {
   // 测试态：子进程（插件、装依赖的命令）都看得到，不做动主人系统的事；Codex 设置页改的是临时目录里的样例
   if (test) process.env.DESKMATE_MODE = "test";
   const events = new EventHub();
+  // 每个插件自己的目录：后台的 ctx.dataDir / cacheDir，插件的 MCP 命令从环境里拿到同一处（测试态、开发态各用各的）
+  const pluginsRoot =
+    home?.pluginsStateDir ?? path.join(os.tmpdir(), "deskmate-plugin-state");
+  const pluginsCache =
+    home?.pluginsCacheDir ?? path.join(os.tmpdir(), "deskmate-plugin-cache");
+  const pluginDirs = (id: string) => ({
+    dataDir: path.join(pluginsRoot, id, "files"),
+    cacheDir: path.join(pluginsCache, id, "files"),
+  });
+  const pluginEnv = (id: string): Record<string, string> => ({
+    DESKMATE_PLUGIN_DATA_DIR: pluginDirs(id).dataDir,
+    DESKMATE_PLUGIN_CACHE_DIR: pluginDirs(id).cacheDir,
+    DESKMATE_MODE: test ? "test" : host.dev ? "dev" : "normal",
+  });
   // 子进程看护器（adr-030 §9）：agent、MCP 下游、插件后台各自一个进程组；
   // 上次没收干净的（崩溃、被强杀）按登记的 pid 和启动时间清掉，不按名字杀
   const childrenFile = home
@@ -149,6 +163,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     allowDiscord: !test && Boolean(host.allowDiscord),
     events,
     discordFile: configFile("discord.json"),
+    ...(host.mediaTool ? { tool: host.mediaTool } : {}),
   });
   const systemMonitor = new SystemMonitorService(
     new MacSystemCollector(home?.binDir),
@@ -181,6 +196,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
           log,
           vault: host.vault ?? PLAIN_VAULT,
           supervisor,
+          pluginEnv,
           // stdio 挂法：用跑 core 的同一个可执行文件当 Node 跑命令行的 mcp-bridge
           bridge: () => ({
             command: process.execPath,
@@ -203,10 +219,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
   const { environment, mcp, chat, codex } = stack;
   chatRef = chat;
   // 插件 2.0 的宿主（adr-030 §4）：有后台代码的插件一个 Node 进程，经看护器起
-  const pluginsRoot =
-    home?.pluginsStateDir ?? path.join(os.tmpdir(), "deskmate-plugin-state");
-  const pluginsCache =
-    home?.pluginsCacheDir ?? path.join(os.tmpdir(), "deskmate-plugin-cache");
   const pluginHost = new NodePluginHosts({
     supervisor,
     events,
@@ -220,10 +232,8 @@ export async function createCore(host: CoreHost): Promise<Core> {
       chat.projects
         .list()
         .map((p) => ({ id: p.id, name: p.name, path: p.path })),
-    dirs: (id) => ({
-      dataDir: path.join(pluginsRoot, id, "files"),
-      cacheDir: path.join(pluginsCache, id, "files"),
-    }),
+    dirs: pluginDirs,
+    env: pluginEnv,
     mode: test ? "test" : "normal",
     log: host.log,
   });

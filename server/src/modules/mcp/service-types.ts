@@ -27,6 +27,8 @@ export interface McpServiceDeps {
     name: string;
     /** 插件的安装目录：清单 stdio 命令里的 `${plugin}` 换成它（adr-029 §3.1） */
     dir?: string;
+    /** 宿主交给插件命令的环境：和插件后台的 ctx.dataDir / cacheDir 同一处，测试态、开发态各用各的 */
+    env?: Record<string, string>;
     mcp: McpEntry[];
     /** 清单里装时免问的工具（adr-027 §9.5） */
     freeTools?: string[];

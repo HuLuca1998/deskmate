@@ -14,7 +14,8 @@ import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
  *   node server/src/serve.ts --lan         同上，再让局域网里的设备连（听 0.0.0.0，令牌照样要）
  *   node server/src/serve.ts --test        无头自查：临时目录、随机端口、假 agent、预置示例数据，什么都不碰主人的
  *     DESKMATE_AGENTS=real                 --test 时对话换成主人装的真 codex、agy（用主人的额度）
- *     --seed=push,grant,team               --test 时多放几样示例（testing/seed.ts）
+ *     --seed=push,grant,team,media         --test 时多放几样示例（testing/seed.ts；media 是假的正在播放）
+ *     --plugin=<插件仓库目录>              --test 时把本机的插件仓库装上（可写多个；make plugin-check 用）
  *   --home=<目录> --port=<端口> --web=<界面目录>
  *
  * 起好打一行 READY <地址>（令牌在 # 后面）。SIGINT、SIGTERM 收干净再退：插件、agent、MCP 子进程都关掉，runtime.json 删掉。
@@ -105,7 +106,12 @@ if (scratch) {
   // 「取仓库」就是把本地目录拷过去：插件自查装本机的插件仓库
   git = {
     clone: async (source, _ref, dest) => {
-      fs.cpSync(source, dest, { recursive: true });
+      // 开发用的东西不拷：插件装的时候本来就不跑 npm install（adr-009 §2）
+      const skip = new Set(["node_modules", ".git", "tmp"]);
+      fs.cpSync(source, dest, {
+        recursive: true,
+        filter: (from) => !skip.has(path.basename(from)) || from === source,
+      });
       return "0".repeat(40);
     },
   };
@@ -130,6 +136,14 @@ const core = await createCore({
   ...(fakeLaunch ? { fakeLaunch } : {}),
   ...(git ? { git } : {}),
   ...(environment ? { environment } : {}),
+  ...(scratch &&
+  (argValue(argv, "seed") ?? process.env.DESKMATE_SEED ?? "")
+    .split(",")
+    .includes("media")
+    ? {
+        mediaTool: (await import("./testing/media-double.ts")).fakeMediaTool(),
+      }
+    : {}),
 });
 
 if (scratch) {
@@ -137,6 +151,9 @@ if (scratch) {
   await seedDemo(core.services, core.events, {
     seed: argValue(argv, "seed") ?? process.env.DESKMATE_SEED ?? "",
     real,
+    plugins: argv
+      .filter((a) => a.startsWith("--plugin="))
+      .map((a) => path.resolve(a.slice("--plugin=".length))),
   });
 }
 core.start();

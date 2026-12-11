@@ -1,6 +1,7 @@
 import type { Launch } from "../chat/acp/process.ts";
 import type { Settings } from "../contract/settings.ts";
 import type { EventHub } from "../http/events-hub.ts";
+import type { MediaTool } from "../media/media-control.ts";
 import type { EnvironmentService } from "../modules/environment/service.ts";
 import type { Vault } from "../modules/mcp/secrets.ts";
 import type { PermissionSystem } from "../modules/permissions/service.ts";
@@ -60,6 +61,8 @@ export interface CoreHost {
   git?: GitRunner;
   /** 对话换成假 agent（测试、自查） */
   fakeLaunch?: Launch;
+  /** 正在播放换成假的播放器（自查看歌词插件、正在播放组件；默认测试态读不到） */
+  mediaTool?: MediaTool;
   /** 环境服务换成测试替身（界面自查要看「缺依赖」的样子） */
   environment?: (events: EventHub) => EnvironmentService;
   /** 不马上读主人的环境、不查新版（接口测试用） */

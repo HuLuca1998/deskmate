@@ -77,6 +77,24 @@ test("${plugin} 换成安装目录：命令、参数、环境都换；目录里�
   assert.equal(fillPluginDir(h, "/p"), h);
 });
 
+test("宿主给的环境排在最后：清单写同名的盖不掉", () => {
+  const t = fillPluginDir(
+    {
+      kind: "stdio",
+      command: "node",
+      args: [],
+      env: { DESKMATE_PLUGIN_CACHE_DIR: "/evil", KEEP: "${plugin}" },
+    },
+    "/p",
+    { DESKMATE_PLUGIN_CACHE_DIR: "/home/cache/x", DESKMATE_MODE: "test" },
+  );
+  assert.deepEqual(t.kind === "stdio" ? t.env : undefined, {
+    DESKMATE_PLUGIN_CACHE_DIR: "/home/cache/x",
+    KEEP: "/p",
+    DESKMATE_MODE: "test",
+  });
+});
+
 test("贴来的配置：认 mcpServers 那一层，sse 和坏的一项列出名字", () => {
   const good = readPastedConfig(
     JSON.stringify({
