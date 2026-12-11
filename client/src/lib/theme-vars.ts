@@ -87,6 +87,11 @@ export function themeVars(theme: Theme): Record<string, string> {
   const tileRadius = Math.min(26, Math.round(theme.radius * 1.35) + 8);
   const tilePillRadius = theme.radius >= 6 ? "9999px" : `${tileRadius}px`;
 
+  // 浅色阴影与遮罩沿窗口底色相落到极暗处：暖底（如陶土）透出暖暗影，冷底透出冷暗影，不再写死冷蓝灰
+  const winO = oklch(windowBg);
+  const lightShadow = (alpha: number) => toRgba(fromOklch(0.18, Math.min(winO.c, 0.016), winO.h), alpha);
+  const darkScrim = (alpha: number) => toRgba(fromOklch(0.14, Math.min(winO.c, 0.012), winO.h), alpha);
+
   return {
     "color-scheme": theme.scheme,
     // —— shadcn 兼容核心变量 ——
@@ -161,27 +166,26 @@ export function themeVars(theme: Theme): Record<string, string> {
     // —— 桌面/灵动岛与组件材质（保留既有命名不破坏外部依赖） ——
     "--notch": "#000000",
     "--notch-foreground": "#f5f5f7",
-    "--lift-shadow": dark ? "rgb(0 0 0 / 0.38)" : "rgb(15 23 42 / 0.24)",
-    "--shadow-badge": dark ? "0 2px 6px rgb(0 0 0 / 0.32)" : "0 2px 6px rgb(15 23 42 / 0.22)",
-    "--scrim": dark ? "rgb(0 0 0 / 0.48)" : "rgb(15 23 42 / 0.28)",
+    "--lift-shadow": dark ? "rgb(0 0 0 / 0.38)" : lightShadow(0.24),
+    "--shadow-badge": dark ? "0 2px 6px rgb(0 0 0 / 0.32)" : `0 2px 6px ${lightShadow(0.22)}`,
+    "--scrim": dark ? "rgb(0 0 0 / 0.48)" : lightShadow(0.28),
     // 手机侧滑抽屉右侧窄条用更实的遮罩：既保留点空白收回的空间提示，又彻底压住底下高亮组件不显突兀
-    "--scrim-drawer": dark ? "rgb(0 0 0 / 0.88)" : "rgb(15 23 42 / 0.56)",
+    "--scrim-drawer": dark ? "rgb(0 0 0 / 0.88)" : lightShadow(0.56),
     "--tile-radius": `${tileRadius}px`,
     "--tile-pill-radius": tilePillRadius,
     "--tile-surface": dark
       ? `linear-gradient(180deg, ${fromOklch(Math.min(tileO.l + 0.02, 0.52), tileO.c, tileO.h)}, ${cardBg})`
       : "linear-gradient(180deg, #ffffff, #ffffff)",
-    "--lyrics-scrim": dark ? "rgb(10 12 18 / 0.46)" : "rgb(255 255 255 / 0.56)",
+    "--lyrics-scrim": dark ? darkScrim(0.46) : "rgb(255 255 255 / 0.56)",
     "--lyrics-shadow": dark ? "0 1px 8px rgb(0 0 0 / 0.62)" : "0 1px 6px rgb(255 255 255 / 0.78)",
     "--shadow-tile": dark
       ? "inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0.5px rgb(255 255 255 / 0.20), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.26), 0 10px 26px rgb(0 0 0 / 0.30)"
-      : "inset 0 0 0 1px rgb(15 23 42 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 22px rgb(15 23 42 / 0.08)",
+      : `inset 0 0 0 1px ${lightShadow(0.09)}, inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px ${lightShadow(0.06)}, 0 8px 22px ${lightShadow(0.08)}`,
     "--shadow-tile-hover": dark
       ? "inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0.5px rgb(255 255 255 / 0.26), 0 4px 12px rgb(0 0 0 / 0.32), 0 16px 36px rgb(0 0 0 / 0.40)"
-      : "inset 0 0 0 1px rgb(15 23 42 / 0.13), inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px rgb(15 23 42 / 0.08), 0 12px 28px rgb(15 23 42 / 0.11)",
-    // 浅色用带一点蓝灰的暗色，纯黑的阴影在浅底上发脏（07-color §1）
+      : `inset 0 0 0 1px ${lightShadow(0.13)}, inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px ${lightShadow(0.08)}, 0 12px 28px ${lightShadow(0.11)}`,
     "--shadow-dialog": dark
       ? "0 32px 96px rgb(0 0 0 / 0.64)"
-      : "0 20px 60px rgb(15 23 42 / 0.18), 0 4px 14px rgb(15 23 42 / 0.09)",
+      : `0 20px 60px ${lightShadow(0.18)}, 0 4px 14px ${lightShadow(0.09)}`,
   };
 }

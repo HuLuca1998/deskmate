@@ -52,7 +52,7 @@ test("明暗、方案、语言只认认识的", () => {
   );
   assert.equal(
     set({ appearance: { palette: "midnight" } }).appearance.palette,
-    "graphite",
+    "claude",
   );
   assert.equal(set({ language: "en-US" }).language, "en-US");
   assert.equal(set({ language: "en" }).language, "system");
