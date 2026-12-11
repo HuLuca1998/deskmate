@@ -34,6 +34,7 @@
     "joiner": "、",
     "mcpChangedTag": "有改动",
     "mcpRemovedTag": "已移除",
+    "trustNotice": "装上后它会以你的身份在这台电脑上运行：读写文件、运行程序、联网。",
     "moreAsked": "这次更新比原来多要了权限，标黄的是新要的或改动的。",
     "ask": "装不装？",
     "approve": "同意，装上",

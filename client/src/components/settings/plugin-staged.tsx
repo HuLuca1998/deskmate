@@ -1,4 +1,4 @@
-import { Check, Globe, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
+import { Check, Globe, ShieldAlert, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,13 @@ export function StagedCard({
         <small className="font-mono text-xs text-muted-foreground">v{m.version}</small>
       </div>
       <p className="m-0 text-xs leading-[1.45] text-muted-foreground">{m.description}</p>
+      <p
+        data-staged-trust-notice=""
+        className="m-0 flex items-start gap-2 rounded-md bg-warn-soft px-2.5 py-2 text-xs leading-relaxed text-warn ring-1 ring-inset ring-warn-border"
+      >
+        <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span>{t("plugins:staged.trustNotice")}</span>
+      </p>
       {up && diff.moreAsked ? (
         <p className="m-0 rounded-md bg-warn/12 px-2.5 py-1.5 text-xs text-warn">{t("plugins:staged.moreAsked")}</p>
       ) : null}
