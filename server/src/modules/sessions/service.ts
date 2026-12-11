@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import type { Launch } from "../../chat/acp/process.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
+import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { LiveSession, message } from "../../chat/live.ts";
 import { Recorder } from "../../chat/recorder.ts";
@@ -298,6 +299,17 @@ export class SessionService {
   note(id: string, event: ChatEvent): void {
     this.stored(id);
     this.entry(id).recorder.add(event, true);
+  }
+
+  /** 这个对话现在的权限档（adr-026 §3.5） */
+  access(id: string): Access {
+    const s = this.d.store.get(id);
+    return s ? accessOf(s.config, AGENTS[s.agent].access) : "ask";
+  }
+
+  /** 在这个对话里开一张卡：主对话的给主人，子对话的照旧交给它的上级；进程没连着回 undefined */
+  askIn(id: string, ask: AskContent, signal: AbortSignal) {
+    return this.entries.get(id)?.live.askOwner(ask, signal);
   }
 
   busy(id: string): boolean {

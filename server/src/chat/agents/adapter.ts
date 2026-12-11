@@ -3,6 +3,7 @@ import type { FormHint } from "../../contract/chat/form.ts";
 import { isRec } from "../../contract/chat/shape.ts";
 import type { AgentId } from "../../contract/chat/views.ts";
 import type { Command } from "../acp/process.ts";
+import type { Access } from "../dispatch/access.ts";
 import type { AgentIcon } from "./icon.ts";
 
 export type Rec = Record<string, unknown>;
@@ -69,6 +70,11 @@ export interface AgentAdapter extends Command {
    * agent 握手没报「额外目录」能力时不会挂
    */
   noNativeAgentsDir?(dir: string): string;
+  /**
+   * 这家的权限模式（配置项里类别是 mode 的那一项的取值）是四档里的哪一档（adr-026 §3.5）。
+   * 上级替下级放行时按它核；不写、认不出的模式按最低一档，放行就都要过主人
+   */
+  access?(mode: string): Access | undefined;
   /** 这次工具调用是不是在用这家自带的子 agent：硬开关漏了的，对话那一层凭它认出来 */
   nativeAgentCall?(raw: Rec): boolean;
 }

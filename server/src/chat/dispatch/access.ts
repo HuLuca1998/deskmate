@@ -1,0 +1,43 @@
+import type { ToolKind } from "../../contract/chat/events.ts";
+
+/**
+ * 权限档的高低（adr-026 §3.5）：各家的模式名字不一样，适配把自己的模式换成这四档里的一档，
+ * 内核只比这四档。说的是「不问主人就能做到哪一步」：
+ * ask 什么都要问；edit 改项目里的文件不用问；auto 改文件、跑平常的命令不用问，危险的才问；full 全都不问。
+ */
+export const ACCESS = ["ask", "edit", "auto", "full"] as const;
+export type Access = (typeof ACCESS)[number];
+
+const rank = (a: Access) => ACCESS.indexOf(a);
+
+/** 这一档够不够 need 那一档 */
+export const covers = (have: Access, need: Access): boolean =>
+  rank(have) >= rank(need);
+
+/**
+ * 从配置项里读出现在的权限档：找类别是 mode 的那一项，交给这家的适配换算。
+ * 没有这一项、适配没写、认不出这个模式，都按最低一档（宁可多问主人一次）
+ */
+export function accessOf(
+  config: readonly { id: string; category?: string; value: string }[],
+  read?: (mode: string) => Access | undefined,
+): Access {
+  const mode = config.find((o) => o.category === "mode" || o.id === "mode");
+  return (mode && read?.(mode.value)) || "ask";
+}
+
+/**
+ * 放行这一类动作，放行的人自己至少要在哪一档；不用核的（只读）回 undefined。
+ * - 改、删、挪文件：edit；跑命令、上网、换模式、说不清的：auto。
+ * - 请求的人自己那一档本来就够、它还来问：说明这一件超出了平常的范围（项目外的文件、被判成危险的命令），要 full。
+ */
+export function needed(
+  kind: ToolKind | undefined,
+  asker: Access,
+): Access | undefined {
+  if (kind === "read" || kind === "search" || kind === "think")
+    return undefined;
+  const base: Access =
+    kind === "edit" || kind === "delete" || kind === "move" ? "edit" : "auto";
+  return covers(asker, base) ? "full" : base;
+}

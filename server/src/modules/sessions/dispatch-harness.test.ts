@@ -16,6 +16,9 @@ export async function tree(
     maxDepth?: number;
     maxActive?: number;
     rateMs?: number;
+    confirmMs?: number;
+    /** 主对话的权限模式（codex 的模式名）；默认 agent：平常的命令它自己能放行（adr-026 §3.5） */
+    leadMode?: string;
     idle?: (id: string, stop: string) => void;
   } = {},
 ) {
@@ -49,12 +52,19 @@ export async function tree(
     roles,
     file,
     wakeMs: 15,
-    ...o,
+    maxDepth: o.maxDepth,
+    maxActive: o.maxActive,
+    rateMs: o.rateMs,
+    confirmMs: o.confirmMs,
+    idle: o.idle,
   });
   const project = await ctx.projects.add();
   assert.ok(project);
   const lead = (await ctx.sessions.create(project.id, "codex")).id;
   await ready(ctx.sessions, lead);
+  await ctx.sessions.update(lead, {
+    config: { id: "mode", value: o.leadMode ?? "agent" },
+  });
   const d = dispatch;
   /** 调一个派活工具，回解析好的结果；出错的回 {error} */
   const call = async (

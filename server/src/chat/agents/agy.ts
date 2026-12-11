@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { keepTail, LIMITS } from "../../contract/chat/events.ts";
 import { isRec } from "../../contract/chat/shape.ts";
+import type { Access } from "../dispatch/access.ts";
 import { type AgentAdapter, rawExitCode } from "./adapter.ts";
 
 const OTHER = "_other";
@@ -46,6 +47,13 @@ const HOOKS = {
     ],
   },
 };
+const AGY_ACCESS: Record<string, Access | undefined> = {
+  default: "ask",
+  plan: "ask",
+  "accept-edits": "edit",
+  auto: "auto",
+};
+
 export const agy: AgentAdapter = {
   id: "agy",
   name: "Antigravity",
@@ -58,6 +66,9 @@ export const agy: AgentAdapter = {
   },
 
   whenBusy: "merge",
+
+  // 1.5.27 实测的四个模式；plan 只做计划，按最低一档；agy 没有「全都不问」的模式
+  access: (mode) => AGY_ACCESS[mode],
 
   systemPromptMeta: (text) => ({
     antigravity: { systemPrompt: { append: text } },

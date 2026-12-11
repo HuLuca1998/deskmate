@@ -26,6 +26,10 @@ const MODES = {
   options: [
     { value: "ask", name: "Ask" },
     { value: "auto", name: "Auto" },
+    // codex 的真模式名：护栏的测试靠它们定权限档（adr-026 §3.5）
+    { value: "read-only", name: "Read-only" },
+    { value: "agent", name: "Auto review" },
+    { value: "agent-full-access", name: "Full access" },
   ],
 };
 

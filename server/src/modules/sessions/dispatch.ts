@@ -29,6 +29,7 @@ import type { Settled } from "../owner/service.ts";
 import type { RoleService } from "../roles/service.ts";
 import { archiveTree } from "./dispatch-archive.ts";
 import { Courier } from "./dispatch-courier.ts";
+import { type Vouching, vouched } from "./dispatch-guard.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
 import type { SessionService } from "./service.ts";
 
@@ -56,6 +57,8 @@ export interface DispatchDeps {
   maxActive?: number;
   /** 归档时等上级补评分最多等多久 */
   rateMs?: number;
+  /** 上级的放行超出它自己的权限档时，等主人确认最多等多久 */
+  confirmMs?: number;
   /**
    * 主对话一轮结束、没有要发给它的话、名下没有在干的下级：目标那一层接着看要不要续跑（§3.14）。
    * stop 是这一轮怎么结束的
@@ -68,12 +71,12 @@ const MAX_DEPTH = 3;
 const MAX_ACTIVE = 8;
 const RATE_MS = 120_000;
 
-interface Pending {
-  child: string;
-  ask: AskContent;
+interface Pending extends Vouching {
   resolve(s: Settled): void;
 }
 const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+const GONE =
+  "No such pending request: it was already answered, withdrawn, or the helper stopped.";
 
 export class DispatchService {
   private readonly d: DispatchDeps;
@@ -308,19 +311,24 @@ export class DispatchService {
     };
   }
 
-  private answer(me: string, a: Record<string, unknown>): Reply {
+  private async answer(me: string, a: Record<string, unknown>): Promise<Reply> {
     const id = text(a.request_id) ?? "";
     const p = this.asks.get(id);
     if (!p || this.d.sessions.raw(p.child)?.parent !== me)
-      return {
-        error:
-          "No such pending request: it was already answered, withdrawn, or the helper stopped.",
-      };
+      return { error: GONE };
     const answer = answerOf(p.ask, a.decision);
     if (!answer) return { error: "decision is required." };
+    // 放行超出上级自己那一档的，先过主人（§3.5）
+    const got = await vouched(this.d.sessions, me, p, answer, this.d.confirmMs);
+    if (this.asks.get(id) !== p) return { error: GONE };
+    if ("error" in got) return { error: got.error };
     this.asks.delete(id);
-    p.resolve({ state: "answered", answer });
-    return { ok: { answered: id } };
+    p.resolve({ state: "answered", answer: got.answer });
+    return {
+      ok: got.overruled
+        ? { answered: id, decision: "deny", note: "The owner declined it." }
+        : { answered: id },
+    };
   }
 
   // —— 会话那一层来的 ——
@@ -399,6 +407,7 @@ export class DispatchService {
       () => {
         const p = this.asks.get(request);
         this.asks.delete(request);
+        p?.withdraw?.();
         p?.resolve({ state: "cancelled" });
       },
       { once: true },
@@ -425,6 +434,7 @@ export class DispatchService {
     for (const [request, p] of this.asks)
       if (p.child === id) {
         this.asks.delete(request);
+        p.withdraw?.();
         p.resolve({ state });
       }
   }

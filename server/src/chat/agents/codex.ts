@@ -1,5 +1,6 @@
 import type { FormHint } from "../../contract/chat/form.ts";
 import { isRec } from "../../contract/chat/shape.ts";
+import type { Access } from "../dispatch/access.ts";
 import { type AgentAdapter, type Rec, rawExitCode } from "./adapter.ts";
 
 /**
@@ -15,6 +16,13 @@ import { type AgentAdapter, type Rec, rawExitCode } from "./adapter.ts";
  * - 自带的子 agent 用 `CODEX_CONFIG` 里的 `agents.enabled=false` 关掉（`features.multi_agent` 关不掉：版本由模型目录定）；
  * - 没关掉时派出的那张卡是「Start subagent …」，rawInput 里 `activityKind: "started"` 加线程 id。
  */
+const CODEX_ACCESS: Record<string, Access | undefined> = {
+  "read-only": "ask",
+  "workspace-write": "edit",
+  agent: "auto",
+  "agent-full-access": "full",
+};
+
 export const codex: AgentAdapter = {
   id: "codex",
   name: "Codex",
@@ -46,6 +54,9 @@ export const codex: AgentAdapter = {
       }),
     };
   },
+
+  // 2.13 实测的四个模式；plan 之类是另一项（collaboration_mode），不在这里
+  access: (mode) => CODEX_ACCESS[mode],
 
   nativeAgentCall(raw) {
     const input = isRec(raw.rawInput) ? raw.rawInput : undefined;
