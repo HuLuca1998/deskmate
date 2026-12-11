@@ -75,13 +75,33 @@ echo "==> 打 zip：$(basename "$ZIP")"
 rm -f "$ZIP"
 ditto -ck --keepParent "$OUT/Deskmate.app" "$ZIP"
 
+APP_TGZ="$OUT/Deskmate-$VERSION-app.tar.gz"
+MANIFEST="$OUT/Deskmate-$VERSION-manifest.json"
+tar -czf "$APP_TGZ" -C "$OUT/Deskmate.app/Contents/Resources" app
+
+ELECTRON="$(node -p "require('./server/node_modules/electron/package.json').version")"
+APP_SIZE="$(stat -f '%z' "$APP_TGZ")"
+FULL_SIZE="$(stat -f '%z' "$ZIP")"
+APP_SHA="$(shasum -a 256 "$APP_TGZ")"
+FULL_SHA="$(shasum -a 256 "$ZIP")"
+cat >"$MANIFEST" <<EOF
+{
+  "version": "$VERSION",
+  "electron": "$ELECTRON",
+  "arch": "$ARCH",
+  "app": { "name": "$(basename "$APP_TGZ")", "size": $APP_SIZE, "sha256": "${APP_SHA%% *}" },
+  "full": { "name": "$(basename "$ZIP")", "size": $FULL_SIZE, "sha256": "${FULL_SHA%% *}" }
+}
+EOF
+
 echo "==> 打 tag 并推送"
 git tag -a "$TAG" -m "Deskmate $VERSION"
 git push origin HEAD "$TAG"
 
 echo "==> 建 GitHub Release"
-gh release create "$TAG" "$ZIP" --title "Deskmate $VERSION" --notes-file "$NOTES_FILE"
+gh release create "$TAG" "$ZIP" "$APP_TGZ" "$MANIFEST" --title "Deskmate $VERSION" --notes-file "$NOTES_FILE"
 
 # 产物已经在 Release 上了，本地这份没用；中途失败时 set -e 直接退出，现场留着
 rm -rf "$OUT"
 echo "发布完成：${TAG}（${REPO}）"
+printf '整包：%s 字节\n小包：%s 字节\n' "$FULL_SIZE" "$APP_SIZE"
