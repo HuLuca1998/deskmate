@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { ERRORS } from "../contract/api/errors.ts";
 import { readPluginList } from "../contract/plugins/info.ts";
 import { testCore } from "../testing/core.ts";
 
@@ -118,6 +119,55 @@ test("broadcast：页面发的给后台，后台再发的推给页面（plugins.
     const echoed = got.find((g) => g.topic === "echoed");
     assert.deepEqual(echoed?.data, { n: 1 });
     assert.equal(echoed?.from, undefined, "后台发的不带页面");
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("正在播放：后台 onChange 登记后宿主推给后台和这个插件的页面；登记前不推", async () => {
+  const p = await withPlugin();
+  try {
+    await p.ready();
+    const pushed: Record<string, unknown>[] = [];
+    p.core.events.subscribe((e) => {
+      if (e.type === "plugins.event") {
+        const ev = e.payload as Record<string, unknown>;
+        if (ev.type === "media") pushed.push(ev);
+      }
+    });
+    const song = (title: string) => ({
+      title,
+      artist: "A",
+      bundleIdentifier: "com.apple.Music",
+      playing: true,
+      durationMicros: 200_000_000,
+      elapsedTimeMicros: 1_000_000,
+      timestampEpochMicros: Date.now() * 1000,
+      playbackRate: 1,
+    });
+    p.core.services.media.receive(song("before"));
+    assert.equal(pushed.length, 0, "没人登记不推");
+    const first = await p.relay("call", { method: "watchMedia" });
+    assert.equal(first.code, 0);
+    // 测试里没有 media-control：照 1.x 的约定 now() 抛「读不到」，推送照样来
+    assert.deepEqual(first.data, { error: "media unavailable" });
+    p.core.services.media.receive(song("after"));
+    type Last = { nowPlaying?: { title?: string } } | null;
+    const title = async () =>
+      ((await p.relay("call", { method: "lastMedia" })).data as Last)
+        ?.nowPlaying?.title;
+    let got = await title();
+    for (let i = 0; i < 50 && got !== "after"; i++) {
+      await delay(20);
+      got = await title();
+    }
+    assert.equal(got, "after", "后台没收到");
+    assert.equal(pushed.at(-1)?.id, "bench");
+    // 页面也能直接控制：参数不对回错
+    assert.equal(
+      (await p.relay("media.control", { action: "nope" })).code,
+      ERRORS.invalid.code,
+    );
   } finally {
     await p.dispose();
   }

@@ -60,6 +60,9 @@ export class NodePluginHosts implements PluginHosts {
     Map<string, { visible: boolean; at: number }>
   >();
   private readonly bridge: BridgeDeps;
+  /** 要正在播放推送的插件；没人要了就退订 */
+  private readonly mediaWatchers = new Set<string>();
+  private mediaOff: (() => void) | undefined;
 
   constructor(deps: NodeHostDeps) {
     this.d = deps;
@@ -68,6 +71,7 @@ export class NodePluginHosts implements PluginHosts {
       tools: () => deps.tools?.(),
       broadcast: (id, topic, data, from, frame) =>
         this.broadcast(id, topic, data, from, frame),
+      watchMedia: (id) => this.watchMedia(id),
       callBackend: (id, method, params) => {
         const r = this.running.get(id);
         if (!r || r.stopping) throw new ApiError(ERRORS.pluginNotFound, { id });
@@ -165,6 +169,7 @@ export class NodePluginHosts implements PluginHosts {
   }
 
   async stop(id: string, opts?: { graceful?: boolean }): Promise<void> {
+    this.unwatchMedia(id);
     const r = this.running.get(id);
     if (!r) return;
     r.stopping = true;
@@ -209,6 +214,25 @@ export class NodePluginHosts implements PluginHosts {
     return this.running.has(id);
   }
 
+  private watchMedia(id: string): void {
+    this.mediaWatchers.add(id);
+    const media = this.d.media?.();
+    if (this.mediaOff || !media) return;
+    this.mediaOff = media.subscribe((state) => {
+      for (const w of this.mediaWatchers) {
+        this.running.get(w)?.peer.notify("media", state);
+        this.d.events.publish("plugins.event", { id: w, type: "media", state });
+      }
+    });
+  }
+
+  private unwatchMedia(id: string): void {
+    this.mediaWatchers.delete(id);
+    if (this.mediaWatchers.size > 0) return;
+    this.mediaOff?.();
+    this.mediaOff = undefined;
+  }
+
   private broadcast(
     id: string,
     topic: string,
@@ -233,5 +257,6 @@ export class NodePluginHosts implements PluginHosts {
     for (const off of r.off.splice(0)) off();
     r.peer.close(reason);
     this.d.tools?.()?.clear(id);
+    this.unwatchMedia(id);
   }
 }

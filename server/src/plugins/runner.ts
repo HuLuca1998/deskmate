@@ -41,6 +41,29 @@ const request = <T>(method: string, params?: unknown) =>
   peer.request(method, params ?? null) as Promise<T>;
 
 /** 一组监听：on 回退订 */
+/** 正在播放：在 atMs 那一刻播到 positionMs，按 rate 往后走（形状同 contract/media.ts，这里不能 import） */
+interface NowPlayingLike {
+  positionMs: number;
+  atMs: number;
+  rate: number;
+  durationMs?: number;
+}
+
+/** 现在播到哪：不用每秒问宿主，自己按时间推 */
+function positionAt(np: NowPlayingLike, at = Date.now()): number {
+  const p = np.positionMs + Math.max(0, at - np.atMs) * np.rate;
+  return np.durationMs !== undefined ? Math.min(p, np.durationMs) : p;
+}
+
+interface MediaState {
+  available: boolean;
+  nowPlaying: unknown;
+}
+
+type MediaAction =
+  | { action: "play" | "pause" | "toggle" | "next" | "previous" }
+  | { action: "seek"; positionMs: number };
+
 function listeners<T>() {
   const set = new Set<Fn<T>>();
   return {
@@ -124,6 +147,8 @@ function buildContext(init: Init) {
   const cache = store("cache");
   const cleared = listeners<void>();
   const presence = listeners<{ open: number; visible: number }>();
+  const media = listeners<MediaState>();
+  let watchingMedia = false;
   const messages = new Map<string, ReturnType<typeof listeners<unknown>>>();
   const disposers = new Set<() => void | Promise<void>>();
   const pageMethods = new Map<string, (params: unknown) => unknown>();
@@ -148,6 +173,7 @@ function buildContext(init: Init) {
   peer.handle("presence", (p) =>
     presence.emit(p as { open: number; visible: number }),
   );
+  peer.handle("media", (p) => media.emit(p as MediaState));
   peer.handle("message", (p) => {
     const { topic, data: value } = p as { topic: string; data: unknown };
     messages.get(topic)?.emit(value);
@@ -238,6 +264,33 @@ function buildContext(init: Init) {
     desktop: {
       open: (card: string) => request<void>("desktop.open", { card }),
       close: (card: string) => request<void>("desktop.close", { card }),
+    },
+    /** 正在播放（宿主和自带组件共用一份，形状同 1.x）；onChange 第一次登记时才开始收推送 */
+    media: {
+      /** 现在在放什么，带封面；这台电脑读不到时抛错 */
+      async now() {
+        const s = await request<MediaState>("media.get");
+        if (!s.available) throw new Error("media unavailable");
+        return s.nowPlaying;
+      },
+      control: (action: Exclude<MediaAction["action"], "seek">) =>
+        request<void>("media.control", { action }).then(() => undefined),
+      seek: (positionMs: number) =>
+        request<void>("media.control", { action: "seek", positionMs }).then(
+          () => undefined,
+        ),
+      positionAt,
+      /** 换歌、暂停、拖进度时来一次，不带封面；available 为 false 是这台电脑读不到 */
+      onChange(fn: (np: unknown, available: boolean) => void) {
+        const off = media.on((s) => fn(s.nowPlaying ?? null, s.available));
+        if (!watchingMedia) {
+          watchingMedia = true;
+          request("media.watch").catch(() => {
+            watchingMedia = false;
+          });
+        }
+        return off;
+      },
     },
     projects: {
       list: () =>

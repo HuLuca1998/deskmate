@@ -1,4 +1,4 @@
-// 自查用的插件后台（插件 2.0）：页面 call("ping") 回进程号；页面广播 "echo" 原样再广播 "echoed"
+// 自查用的插件后台（插件 2.0）：页面 call("ping") 回进程号；页面广播 "echo" 原样再广播 "echoed"；正在播放的推送
 export function activate(ctx) {
   ctx.handle("ping", (params) => ({
     pong: params ?? null,
@@ -11,4 +11,16 @@ export function activate(ctx) {
     presence = p;
   });
   ctx.onMessage("echo", (data) => void ctx.broadcast("echoed", data));
+  // 正在播放：页面 call("watchMedia") 后台才开始收推送，收到的最后一份由 call("lastMedia") 拿
+  let lastMedia = null;
+  ctx.handle("watchMedia", () => {
+    ctx.media.onChange((np, available) => {
+      lastMedia = { nowPlaying: np, available };
+    });
+    return ctx.media.now().then(
+      (np) => ({ nowPlaying: np }),
+      (err) => ({ error: String(err.message) }),
+    );
+  });
+  ctx.handle("lastMedia", () => lastMedia);
 }

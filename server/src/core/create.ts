@@ -215,6 +215,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     desktop,
     tools: () => mcp.service.hub,
     workspace: () => workspace.service,
+    media: () => media,
     projects: () =>
       chat.projects
         .list()

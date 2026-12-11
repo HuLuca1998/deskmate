@@ -1,4 +1,5 @@
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { type MediaAction, readMediaAction } from "../contract/media.ts";
 import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
@@ -29,6 +30,10 @@ export interface BridgeDeps {
       }
     | undefined;
   workspace?: () => WorkspaceService | undefined;
+  /** 正在播放（adr-011）：主项目自带组件、Discord、插件共用一份，只起一个 media-control 进程 */
+  media?: () => MediaSource | undefined;
+  /** 这个插件要正在播放的推送：后台收 media 通知，页面收 plugins.event 的 media */
+  watchMedia?(id: string): void;
   /** 主人的项目：后台要读文件、跑 git 时知道在哪 */
   projects?: () => { id: string; name: string; path: string }[];
   /** 页面发的 broadcast 给后台，后台发的给页面；from 是谁发的 */
@@ -41,6 +46,12 @@ export interface BridgeDeps {
   ): void;
   /** 页面调后台：转成对插件进程的 RPC 请求 */
   callBackend(id: string, method: string, params: unknown): Promise<unknown>;
+}
+
+export interface MediaSource {
+  state(): unknown;
+  control(a: MediaAction): Promise<unknown>;
+  subscribe(fn: (s: unknown) => void): () => void;
 }
 
 export interface BridgeCall {
@@ -153,6 +164,20 @@ const METHODS: Record<string, Method> = {
     only: "backend",
     run: (c) => c.deps.projects?.() ?? [],
   },
+  "media.get": { run: (c) => media(c).state() },
+  "media.control": {
+    run: (c) => {
+      const action = readMediaAction(c.p);
+      if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
+      return media(c).control(action);
+    },
+  },
+  "media.watch": {
+    run: (c) => {
+      media(c);
+      c.deps.watchMedia?.(c.id);
+    },
+  },
   open: { run: openTarget },
   broadcast: {
     run: (c) => {
@@ -185,6 +210,12 @@ const METHODS: Record<string, Method> = {
       ),
   },
 };
+
+function media(c: BridgeCall) {
+  const m = c.deps.media?.();
+  if (!m) throw new ApiError(ERRORS.notFound);
+  return m;
+}
 
 /** 请宿主把一个目标开给主人看（adr-022 §3）：agent 常给绝对路径，项目根里面的转成相对的 */
 function openTarget(c: BridgeCall): unknown {

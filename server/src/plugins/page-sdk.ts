@@ -58,6 +58,29 @@ const post = (m: unknown) => {
   if (inFrame) parent?.postMessage(m, "*");
 };
 
+/** 正在播放：在 atMs 那一刻播到 positionMs，按 rate 往后走（形状同 contract/media.ts，这里不能 import） */
+interface NowPlayingLike {
+  positionMs: number;
+  atMs: number;
+  rate: number;
+  durationMs?: number;
+}
+
+/** 现在播到哪：不用每秒问宿主，自己按时间推 */
+function positionAt(np: NowPlayingLike, at = Date.now()): number {
+  const p = np.positionMs + Math.max(0, at - np.atMs) * np.rate;
+  return np.durationMs !== undefined ? Math.min(p, np.durationMs) : p;
+}
+
+interface MediaState {
+  available: boolean;
+  nowPlaying: unknown;
+}
+
+type MediaAction =
+  | { action: "play" | "pause" | "toggle" | "next" | "previous" }
+  | { action: "seek"; positionMs: number };
+
 function listeners<T>() {
   const set = new Set<Fn<T>>();
   return {
@@ -259,6 +282,8 @@ export async function connect() {
   let values = info.settings;
   const settingsFns = listeners<Values>();
   const cleared = listeners<void>();
+  const media = listeners<MediaState>();
+  let watchingMedia = false;
   const messages = new Map<string, ReturnType<typeof listeners<unknown>>>();
   eventFns.on((e) => {
     if (
@@ -269,6 +294,8 @@ export async function connect() {
       values = e.values as Values;
       settingsFns.emit(values);
     } else if (e.type === "cache.cleared") cleared.emit();
+    else if (e.type === "media" && e.state && typeof e.state === "object")
+      media.emit(e.state as MediaState);
     else if (e.type === "message" && typeof e.topic === "string")
       messages.get(e.topic)?.emit(e.data ?? null);
   });
@@ -306,6 +333,33 @@ export async function connect() {
     desktop: {
       open: (card: string) => request<void>("desktop.open", { card }),
       close: (card: string) => request<void>("desktop.close", { card }),
+    },
+    /** 正在播放（宿主和自带组件共用一份，形状同 1.x）；onChange 第一次登记时才开始收推送 */
+    media: {
+      /** 现在在放什么，带封面；这台电脑读不到时抛错 */
+      async now() {
+        const s = await request<MediaState>("media.get");
+        if (!s.available) throw new Error("media unavailable");
+        return s.nowPlaying;
+      },
+      control: (action: Exclude<MediaAction["action"], "seek">) =>
+        request<void>("media.control", { action }).then(() => undefined),
+      seek: (positionMs: number) =>
+        request<void>("media.control", { action: "seek", positionMs }).then(
+          () => undefined,
+        ),
+      positionAt,
+      /** 换歌、暂停、拖进度时来一次，不带封面；available 为 false 是这台电脑读不到 */
+      onChange(fn: (np: unknown, available: boolean) => void) {
+        const off = media.on((s) => fn(s.nowPlaying ?? null, s.available));
+        if (!watchingMedia) {
+          watchingMedia = true;
+          request("media.watch").catch(() => {
+            watchingMedia = false;
+          });
+        }
+        return off;
+      },
     },
     open: (target: Record<string, unknown>, opts?: { session?: string }) =>
       request<{ target: unknown }>("open", { target, ...opts }).then(
