@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { EMPTY_FOLD, type Folded, foldChat } from "../../../server/src/contract/chat/fold.ts";
+import type { FolderListing } from "../../../server/src/contract/chat/folders.ts";
 import type { AgentId, Project, SessionMeta } from "../../../server/src/contract/chat/views.ts";
 import * as api from "../api/chat.ts";
 import { useT } from "../i18n/use-t.ts";
+import { ApiError } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 import { duration } from "../panels/chat/chat-panels.ts";
 import { useAction } from "./use-action.ts";
@@ -18,11 +21,33 @@ const forever = Number.POSITIVE_INFINITY;
 export const useProjects = (): Project[] | undefined =>
   useQuery({ queryKey: qk.projects, queryFn: api.listProjects, staleTime: forever }).data;
 
+/** 网页选文件夹：按路径列子文件夹，失败不重试以便立刻给出错误提示 */
+export function useFolderListing(path: string | undefined, enabled: boolean) {
+  return useQuery<FolderListing>({
+    queryKey: qk.folders(path),
+    queryFn: async () => {
+      const listing = await api.listFolders(path);
+      if (!listing) throw new ApiError(ERRORS.internal.code, ERRORS.internal.key);
+      return listing;
+    },
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
 /** 认识的 agent 和装没装（装好新的过一分钟能看到） */
 export const useAgents = () => useQuery({ queryKey: qk.agents, queryFn: api.listAgents, staleTime: 60_000 }).data;
 
-/** 全部对话，最近动过的在前 */
+/** 别的 agent 派出来的子对话不进清单（adr-026 §7 的默认），它们挂在上级对话下面看 */
+const topLevel = (list: SessionMeta[]) => list.filter((s) => s.parent === undefined);
+
+/** 主人自己开的对话，最近动过的在前 */
 export const useSessions = (): SessionMeta[] | undefined =>
+  useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: topLevel }).data;
+
+/** 全部对话（含子对话）：只给动态面板表用，侧栏清单继续用 useSessions() 藏起子对话（adr-026 §7） */
+export const useAllSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
 
 /** 一个对话：元数据（对话清单里那条，推送实时更新）和叠好的内容 */

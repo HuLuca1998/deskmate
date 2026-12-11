@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { FolderListing } from "../../contract/chat/folders.ts";
 import { type Project, readProjects } from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
@@ -62,6 +64,35 @@ export class ProjectService {
     return project;
   }
 
+  /**
+   * 列一个文件夹下面的文件夹（网页里选项目文件夹用，浏览器里没有系统的选文件夹框）：不给就列个人目录。
+   * 只列文件夹、不列点开头的；读不了的（没权限、不是文件夹）报路径不对
+   */
+  folders(dir?: string): FolderListing {
+    const home = os.homedir();
+    const abs = path.resolve(dir ?? home);
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {
+      throw new ApiError(ERRORS.chatBadPath, { path: abs });
+    }
+    const names = entries
+      .filter((e) => !e.name.startsWith(".") && isDir(abs, e))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const parent = path.dirname(abs);
+    return {
+      path: abs,
+      ...(parent === abs ? {} : { parent }),
+      home,
+      folders: names
+        .slice(0, FOLDERS_MAX)
+        .map((name) => ({ name, path: path.join(abs, name) })),
+      ...(names.length > FOLDERS_MAX ? { truncated: true as const } : {}),
+    };
+  }
+
   delete(id: string): Project[] {
     this.get(id);
     this.projects = this.projects.filter((p) => p.id !== id);
@@ -82,4 +113,17 @@ export class ProjectService {
     this.file.write({ projects: this.projects });
     this.events.publish("projects.changed", this.projects);
   }
+}
+
+const FOLDERS_MAX = 1000;
+
+/** 是不是文件夹：指向文件夹的软链也算（主人常把项目软链到别处） */
+function isDir(parent: string, e: fs.Dirent): boolean {
+  if (e.isDirectory()) return true;
+  if (!e.isSymbolicLink()) return false;
+  return (
+    fs
+      .statSync(path.join(parent, e.name), { throwIfNoEntry: false })
+      ?.isDirectory() ?? false
+  );
 }

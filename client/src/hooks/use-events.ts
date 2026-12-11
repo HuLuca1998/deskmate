@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { readEvent, type ServerEvent } from "../../../server/src/contract/api/events.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { applyPush, type Folded } from "../../../server/src/contract/chat/fold.ts";
+import { readGoal } from "../../../server/src/contract/chat/goal.ts";
+import { readRolesView } from "../../../server/src/contract/chat/roles.ts";
 import {
   readProjects,
   readSessionEventsPush,
@@ -48,6 +50,9 @@ import {
 } from "../plugins/plugin-error.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
 import { useMediaFeed } from "./use-media.ts";
+
+/** 所有任务树的缓存键前缀（lib/query-keys.ts 的 taskTree） */
+const TREES = ["sessions", "tree"] as const;
 
 /** 推送流连没连着：左下角主人菜单的连接状态 */
 export type StreamStatus = "connecting" | "open" | "closed";
@@ -197,13 +202,27 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           queryClient.setQueryData(qk.sessions, readSessions(event.payload));
           // 配置项、用量变了：环境信息跟着重取（只有开着浮层的那个会真去取）
           void queryClient.invalidateQueries({ queryKey: ["sessions", "env"] });
+          void queryClient.invalidateQueries({ queryKey: TREES }, { cancelRefetch: false });
           break;
+        case "roles.changed": {
+          const view = readRolesView(event.payload);
+          if (view) queryClient.setQueryData(qk.roles, view);
+          break;
+        }
+        case "goals.changed": {
+          // { session, goal }：goal 是 null 就是清掉了
+          const session = typeof payload?.session === "string" ? payload.session : undefined;
+          if (session) queryClient.setQueryData(qk.goal(session), readGoal(payload?.goal) ?? null);
+          break;
+        }
         case "sessions.meta": {
           // 一个对话的状态、用量、标题变了：只换清单里那一条（清单还没取到就不管，取的时候自然是新的）
           const meta = readSessionMeta(event.payload);
           if (!meta) break;
           queryClient.setQueryData<SessionMeta[]>(qk.sessions, (list) => (list ? upsertSession(list, meta) : list));
           void queryClient.invalidateQueries({ queryKey: qk.environment(meta.id) });
+          // 任务树里每个节点的状态、这一路活的结果跟着变（只有开着任务面板的会真去取）
+          void queryClient.invalidateQueries({ queryKey: TREES }, { cancelRefetch: false });
           break;
         }
         case "sessions.event": {
@@ -214,6 +233,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
               void queryClient.invalidateQueries({ queryKey: qk.session(payload.sessionId) }, { cancelRefetch: false });
             break;
           }
+          // 有人报了计划：任务树重取
+          if (push.events.some((e) => e.type === "plan"))
+            void queryClient.invalidateQueries({ queryKey: TREES }, { cancelRefetch: false });
           const key = qk.session(push.sessionId);
           const prev = queryClient.getQueryData<Folded>(key);
           if (!prev) break;

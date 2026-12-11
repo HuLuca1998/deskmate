@@ -155,6 +155,11 @@ const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
 const chatEvent = tagged("type", {
   user: text,
+  /**
+   * Deskmate 自动发给 agent 的一轮话（adr-026 §3.8）：下级完成、要决策，或上级派来的任务、改的方向。
+   * 不是主人说的，界面不画成主人的话。from 是来自哪个对话（没有就是 Deskmate 自己）
+   */
+  notice: obj({ t, text: str(LIMITS.text), from: opt(id) }),
   text: said,
   thought: said,
   tool: obj({ t, tool: toolPatch }),

@@ -155,7 +155,8 @@ export const fakeChatLaunch: Launch = () => {
       protocolVersion: acp.PROTOCOL_VERSION,
       // 认 http 的 MCP：会话拿到的就是网关的地址，「tool」那场戏直接调它
       agentCapabilities: {
-        sessionCapabilities: { resume: {} },
+        // 报了「追加系统提示词」：Deskmate 的规矩（adr-026）走那个字段，不拼在第一句话前面，按原话演的那些戏才认得出
+        sessionCapabilities: { resume: {}, systemPrompt: {} },
         mcpCapabilities: { http: true },
       },
       agentInfo: { name: "Codex", version: "2.13.0" },
@@ -176,7 +177,11 @@ export const fakeChatLaunch: Launch = () => {
     .onRequest(m.agent.session.prompt, async (ctx) => {
       const sessionId = ctx.params.sessionId;
       const first = ctx.params.prompt[0];
-      const text = first?.type === "text" ? first.text : "";
+      const said = first?.type === "text" ? first.text : "";
+      // 上级 agent 派来的活外面包着 Deskmate 的信封（adr-026 §3.8）：按里面那句话演
+      const text = (
+        said.split("not typed by the owner:\n\n").at(-1) ?? said
+      ).trim();
       const update = (u: Record<string, unknown>) =>
         ctx.client.notify(m.client.session.update, {
           sessionId,

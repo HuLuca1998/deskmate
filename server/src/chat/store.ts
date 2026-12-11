@@ -11,7 +11,7 @@ import {
   opt,
   str,
 } from "../contract/chat/shape.ts";
-import { AGENT_IDS, configOption } from "../contract/chat/views.ts";
+import { AGENT_IDS, configOption, JOB_STATES } from "../contract/chat/views.ts";
 import { JsonFile } from "../store/json-file.ts";
 
 /**
@@ -27,7 +27,8 @@ const sessionId = (v: unknown) =>
 /**
  * acpId：agent 那边的会话 id，进程重开时 resume 用；chosen：主人选过的配置项，接上会话后重设一遍（resume 后回默认值，adr-002）；
  * config：最后一次知道的配置项，没进程时也能显示；mount：MCP 网关的挂载令牌，进程重开沿用，删对话时撤掉；
- * archivedAt：归档的时间，没有就是没归档
+ * archivedAt：归档的时间，没有就是没归档；
+ * parent / role / job：别的 agent 派出来的子对话（adr-026 §3.1）；mark：Deskmate 发给这个对话的通知信封上的随机标记（§3.8）
  */
 const stored = obj({
   id: sessionId,
@@ -42,6 +43,14 @@ const stored = obj({
   usage: opt(obj({ used: num, size: num })),
   mount: opt(str(500)),
   archivedAt: opt(num),
+  parent: opt(sessionId),
+  role: opt(str(200)),
+  job: opt(lit(JOB_STATES)),
+  step: opt(str(300)),
+  /** 下级自己的工作区（adr-026 §3.3）：在哪、哪个分支；没有就在项目目录里干 */
+  cwd: opt(str(4000)),
+  branch: opt(str(200)),
+  mark: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;
 

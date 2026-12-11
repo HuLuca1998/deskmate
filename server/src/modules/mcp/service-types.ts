@@ -1,0 +1,68 @@
+import type {
+  McpEntry,
+  McpKind,
+  McpServerView,
+  McpTransport,
+  ToolApproval,
+  ToolEffect,
+} from "../../contract/mcp.ts";
+import type { EventHub } from "../../http/events-hub.ts";
+import type { DownstreamTool } from "../../mcp/downstream.ts";
+import type { Conn } from "../../mcp/downstreams.ts";
+import type { JsonFile } from "../../store/json-file.ts";
+import type { Vault } from "./secrets.ts";
+
+/** MCP 登记表（service.ts）用的几样形状和常量：拆出来只是因为那个文件到了 500 行上限 */
+
+/** 下游连接：测试里换成假的 */
+export interface McpServiceDeps {
+  file: JsonFile;
+  secretsFile: JsonFile;
+  vault: Vault;
+  events: EventHub;
+  /** 正在用的插件：id、名字、清单里的 contributes.mcp */
+  activePlugins(): {
+    id: string;
+    name: string;
+    /** 插件的安装目录：清单 stdio 命令里的 `${plugin}` 换成它（adr-029 §3.1） */
+    dir?: string;
+    mcp: McpEntry[];
+    /** 清单里装时免问的工具（adr-027 §9.5） */
+    freeTools?: string[];
+  }[];
+  connect?: (t: McpTransport, onExit: (reason: string) => void) => Conn;
+  log?: (line: string) => void;
+}
+
+export interface Desc {
+  id: string;
+  name: string;
+  description: string;
+  source: McpServerView["source"];
+  kind: McpKind;
+  prefix: string;
+  transport?: McpTransport;
+  free?: string[];
+  /** 插件开着就起，不等会话用到（adr-029 §3.1） */
+  keepAlive?: boolean;
+}
+
+/** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
+
+export interface Exposure {
+  exposed: string;
+  desc: Desc;
+  tool: DownstreamTool & { pluginEffect?: ToolEffect };
+  enabled: boolean;
+  effect: ToolEffect;
+  /** 主人亲手标过「只看」：只有这种进只读会话 */
+  ownerRead: boolean;
+  approval: ToolApproval;
+}
+
+/** 影响等级 → 发给 agent 的 MCP 标注（等级是主人改标过的或工具自报的，adr-016 §5） */
+export const HINTS = {
+  read: { readOnlyHint: true, openWorldHint: false },
+  local: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  outward: { readOnlyHint: false, openWorldHint: true },
+} as const;

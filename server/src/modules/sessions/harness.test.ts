@@ -26,19 +26,48 @@ const MODES = {
   options: [
     { value: "ask", name: "Ask" },
     { value: "auto", name: "Auto" },
+    // codex 的真模式名：护栏的测试靠它们定权限档（adr-026 §3.5）
+    { value: "read-only", name: "Read-only" },
+    { value: "agent", name: "Auto review" },
+    { value: "agent-full-access", name: "Full access" },
   ],
 };
 
 /** 假 agent：按发来的话决定这一轮干什么。agent 那边的会话跨进程留着（resume、load 用）；can 决定会哪种接法 */
-export function fakeAgents(
-  can: { resume?: boolean; load?: boolean } = { resume: true },
-) {
+export interface FakeCan {
+  resume?: boolean;
+  load?: boolean;
+  /** 认标准的追加系统提示词、额外目录（握手时报） */
+  systemPrompt?: boolean;
+  dirs?: boolean;
+}
+
+export function fakeAgents(can: FakeCan = { resume: true }) {
   const known = new Set<string>();
   const log: string[] = [];
+  /** 起进程带的环境、建和接会话多带的字段、收到的每句话：派活那一套的测试看这里（不进 log，老测试按 log 的顺序断言） */
+  const seen = {
+    env: [] as Record<string, string>[],
+    setups: [] as Record<string, unknown>[],
+    prompts: [] as string[],
+    cwds: [] as unknown[],
+  };
+  const setupOf = (method: string, p: Record<string, unknown>) => {
+    seen.cwds.push(p.cwd);
+    seen.setups.push({
+      method,
+      systemPrompt: p.systemPrompt,
+      meta: p._meta,
+      dirs: p.additionalDirectories,
+    });
+  };
+  /** TASK:hold <名字> 的那一轮在等的放行 */
+  const holds = new Map<string, () => void>();
   /** agent 收到的每一轮原话（含内核附在前面的） */
   const prompts: string[] = [];
   let exitAll: (() => void)[] = [];
-  const launch: Launch = () => {
+  const launch: Launch = (spec) => {
+    seen.env.push({ ...spec.env });
     let mode = "ask";
     let cancelled: (() => void) | undefined;
     const exits: ((d: string) => void)[] = [];
@@ -48,7 +77,11 @@ export function fakeAgents(
       .onRequest(m.agent.initialize, () => ({
         protocolVersion: acp.PROTOCOL_VERSION,
         agentCapabilities: {
-          sessionCapabilities: can.resume ? { resume: {} } : {},
+          sessionCapabilities: {
+            ...(can.resume ? { resume: {} } : {}),
+            ...(can.systemPrompt ? { systemPrompt: {} } : {}),
+            ...(can.dirs ? { additionalDirectories: {} } : {}),
+          },
           loadSession: can.load === true,
           mcpCapabilities: { http: true },
         },
@@ -56,12 +89,14 @@ export function fakeAgents(
       }))
       .onRequest(m.agent.session.new, (ctx) => {
         log.push(`new mcp=${JSON.stringify(ctx.params.mcpServers)}`);
+        setupOf("new", ctx.params as Record<string, unknown>);
         const sessionId = `acp-${known.size + 1}`;
         known.add(sessionId);
         return { sessionId, configOptions: config() };
       })
       .onRequest(m.agent.session.resume, (ctx) => {
         log.push(`resume ${ctx.params.sessionId}`);
+        setupOf("resume", ctx.params as Record<string, unknown>);
         if (!known.has(ctx.params.sessionId))
           throw acp.RequestError.resourceNotFound(ctx.params.sessionId);
         mode = "ask"; // 和真 agent 一样：接上后回到默认值
@@ -90,6 +125,7 @@ export function fakeAgents(
         const sid = ctx.params.sessionId;
         const first = ctx.params.prompt[0];
         const text = first?.type === "text" ? first.text : "";
+        seen.prompts.push(text);
         prompts.push(text);
         const say = (t: string) =>
           ctx.client.notify(m.client.session.update, {
@@ -99,6 +135,160 @@ export function fakeAgents(
               content: { type: "text", text: t },
             },
           });
+        // 派活的测试（dispatch.test.ts）：话里带 TASK:<做什么> <参数>，外面可以包着信封
+        const task = /TASK:(\w+) ?([^\n]*)/.exec(text);
+        if (task?.[1] === "echo") {
+          // 先说一句开场白、调一次工具，再给结果：汇报只该取最后那一句
+          await say("opening the file. ");
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: sid,
+            update: {
+              sessionUpdate: "tool_call",
+              toolCallId: `t-${seen.prompts.length}`,
+              title: "read",
+              kind: "read",
+              status: "completed",
+            },
+          });
+          await say(`done ${task[2]}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "perm") {
+          const r = await ctx.client.request(
+            m.client.session.requestPermission,
+            {
+              sessionId: sid,
+              toolCall: {
+                toolCallId: "tp",
+                title: "rm b.txt",
+                kind: "execute",
+                rawInput: { command: "rm b.txt" },
+              },
+              options: [
+                { optionId: "yes", name: "Yes", kind: "allow_once" },
+                { optionId: "no", name: "No", kind: "reject_once" },
+              ],
+            },
+          );
+          await say(`perm ${JSON.stringify(r.outcome)}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "ask") {
+          const r = await ctx.client.request(m.client.elicitation.create, {
+            sessionId: sid,
+            mode: "form",
+            message: "which language?",
+            requestedSchema: {
+              type: "object",
+              properties: {
+                q1: {
+                  type: "string",
+                  oneOf: [
+                    { const: "1", title: "Python" },
+                    { const: "2", title: "Go" },
+                  ],
+                },
+              },
+            },
+          });
+          await say(`got ${JSON.stringify(r)}`);
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "spin") {
+          // TASK:spin <几次> <fail|ok>：同一个调用连着做这么多次，中途被取消就停
+          const [times, how] = (task[2] ?? "").split(" ");
+          let stop = false;
+          cancelled = () => {
+            stop = true;
+          };
+          for (let i = 0; i < Number(times) && !stop; i++) {
+            await ctx.client.notify(m.client.session.update, {
+              sessionId: sid,
+              update: {
+                sessionUpdate: "tool_call",
+                toolCallId: `s-${seen.prompts.length}-${i}`,
+                title: "curl example.test",
+                kind: "execute",
+                rawInput: { command: "curl example.test" },
+                status: how === "fail" ? "failed" : "completed",
+              },
+            });
+            await new Promise((r) => setTimeout(r, 5));
+          }
+          if (stop) return { stopReason: "cancelled" };
+          await say("spun");
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "hold") {
+          // 一直干到外面放行（holds）或被取消
+          const how = await new Promise<string>((res) => {
+            holds.set(task[2] ?? "", () => res("released"));
+            cancelled = () => res("cancelled");
+          });
+          if (how === "cancelled") return { stopReason: "cancelled" };
+          await say(`held ${task[2]}`);
+          return { stopReason: "end_turn" };
+        }
+        if (text.includes("is being archived")) {
+          // 归档前请它补评分的那一轮：挂着，等测试替它调完 agents__rate 再放行
+          await new Promise<void>((res) => {
+            holds.set("archive", res);
+            cancelled = res;
+          });
+          return { stopReason: "end_turn" };
+        }
+        if (task?.[1] === "leak") {
+          // 自带子会话漏出来的：带着别的会话 id 的消息和权限请求，然后等着被停
+          const other = `${sid}:subagent:01a2`;
+          // 第一条漏出来的消息就可能招来取消：先挂好
+          const stopped = new Promise<void>((res) => {
+            cancelled = res;
+          });
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: other,
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text: "leaked words" },
+            },
+          });
+          const r = await ctx.client.request(
+            m.client.session.requestPermission,
+            {
+              sessionId: other,
+              toolCall: {
+                toolCallId: "tl",
+                title: "rm leaked",
+                kind: "execute",
+              },
+              options: [{ optionId: "yes", name: "Yes", kind: "allow_once" }],
+            },
+          );
+          log.push(`leak perm ${JSON.stringify(r.outcome)}`);
+          await stopped;
+          return { stopReason: "cancelled" };
+        }
+        if (task?.[1] === "native") {
+          // codex 自带子 agent 的那张卡（adr-026 §2.1 实测的形状），然后等着被停
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: sid,
+            update: {
+              sessionUpdate: "tool_call",
+              toolCallId: "call_native",
+              title: "Start subagent a",
+              kind: "other",
+              status: "in_progress",
+              rawInput: {
+                agentThreadId: "01a2",
+                agentPath: "/root/a",
+                activityKind: "started",
+              },
+            },
+          });
+          await new Promise<void>((res) => {
+            cancelled = res;
+          });
+          return { stopReason: "cancelled" };
+        }
         if (text === "hello") {
           await say("Hi");
           await say(` (${mode})`);
@@ -203,6 +393,9 @@ export function fakeAgents(
   return {
     launch,
     log,
+    seen,
+    /** 放行一个 TASK:hold <名字> */
+    release: (name: string) => holds.get(name)?.(),
     prompts,
     killAll: () => {
       for (const k of exitAll) k();
@@ -213,9 +406,10 @@ export function fakeAgents(
 
 export function setup(
   dir?: string,
-  can?: { resume?: boolean; load?: boolean },
+  can?: FakeCan,
   idleMs = 60_000,
   agentSettings?: SessionDeps["agentSettings"],
+  bridge?: SessionDeps["bridge"],
 ) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
@@ -246,6 +440,7 @@ export function setup(
     idleMs,
     quietMs: 60,
     ...(agentSettings ? { agentSettings } : {}),
+    ...(bridge ? { bridge } : {}),
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
       remove: (token) => mounts.push(`removed ${token}`),

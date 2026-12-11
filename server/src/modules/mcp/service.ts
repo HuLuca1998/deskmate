@@ -3,11 +3,8 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
   fillPluginDir,
-  type McpEntry,
-  type McpKind,
   type McpServerView,
   type McpStatus,
-  type McpTransport,
   type McpView,
   type OwnerServerInput,
   secretNames,
@@ -16,7 +13,6 @@ import {
   type ToolEffect,
   transportTarget,
 } from "../../contract/mcp.ts";
-import type { EventHub } from "../../http/events-hub.ts";
 import { type AskOwner, approve } from "../../mcp/approve.ts";
 import { type CallSink, recordCall } from "../../mcp/call-record.ts";
 import {
@@ -26,7 +22,7 @@ import {
 } from "../../mcp/downstream.ts";
 import { type Conn, Downstreams } from "../../mcp/downstreams.ts";
 
-export type { Conn };
+export type { Conn, McpServiceDeps };
 
 import {
   capResult,
@@ -42,74 +38,22 @@ import {
   type ServerSetting,
   type ToolSetting,
 } from "../../mcp/store.ts";
-import type { JsonFile } from "../../store/json-file.ts";
+import { forAgent, openTransport, sealTransport } from "./secrets.ts";
 import {
-  forAgent,
-  openTransport,
-  sealTransport,
-  type Vault,
-} from "./secrets.ts";
+  type Desc,
+  type Exposure,
+  HINTS,
+  type McpServiceDeps,
+} from "./service-types.ts";
 
 /**
  * MCP 登记表与网关背后的业务（docs/adr-016-MCP集中管理.md）：插件的工具、插件声明的服务、主人加的服务
  * 汇成一张表；开关、只读会话、免问都在这里判。不认识任何具体的插件或服务（硬规矩 2）。
  */
 
-/** 下游连接：测试里换成假的 */
-export interface McpServiceDeps {
-  file: JsonFile;
-  secretsFile: JsonFile;
-  vault: Vault;
-  events: EventHub;
-  /** 正在用的插件：id、名字、清单里的 contributes.mcp */
-  activePlugins(): {
-    id: string;
-    name: string;
-    /** 插件的安装目录：清单 stdio 命令里的 `${plugin}` 换成它（adr-029 §3.1） */
-    dir?: string;
-    mcp: McpEntry[];
-    /** 清单里装时免问的工具（adr-027 §9.5） */
-    freeTools?: string[];
-  }[];
-  connect?: (t: McpTransport, onExit: (reason: string) => void) => Conn;
-  log?: (line: string) => void;
-}
-
-interface Desc {
-  id: string;
-  name: string;
-  description: string;
-  source: McpServerView["source"];
-  kind: McpKind;
-  prefix: string;
-  transport?: McpTransport;
-  free?: string[];
-  /** 插件开着就起，不等会话用到（adr-029 §3.1） */
-  keepAlive?: boolean;
-}
-
-/** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
-
-interface Exposure {
-  exposed: string;
-  desc: Desc;
-  tool: DownstreamTool & { pluginEffect?: ToolEffect };
-  enabled: boolean;
-  effect: ToolEffect;
-  /** 主人亲手标过「只看」：只有这种进只读会话 */
-  ownerRead: boolean;
-  approval: ToolApproval;
-}
-
 const MAX_MOUNTS = 200;
 const LIST_WAIT_MS = 20_000;
 
-/** 影响等级 → 发给 agent 的 MCP 标注（等级是主人改标过的或工具自报的，adr-016 §5） */
-const HINTS = {
-  read: { readOnlyHint: true, openWorldHint: false },
-  local: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  outward: { readOnlyHint: false, openWorldHint: true },
-} as const;
 const why = (error: string | undefined) => (error ? ` (${error})` : "");
 
 export class McpService {
@@ -123,6 +67,20 @@ export class McpService {
   askOwner: AskOwner | undefined;
   /** 每次调用记进那个对话（adr-028 §5）：对话那一层填 */
   onCall: CallSink | undefined;
+  /**
+   * 内核自己的工具（派子 agent，adr-026 §3.3）：不在登记表里、没有开关，哪个挂载拿得到由对话那一层说了算。
+   * 同样由对话那一层填；call 回 undefined 是「这个名字不是内核的工具」
+   */
+  kernel:
+    | {
+        list(token: string): Record<string, unknown>[];
+        call(
+          token: string,
+          name: string,
+          args: unknown,
+        ): Promise<ToolResult> | undefined;
+      }
+    | undefined;
   private readonly d: McpServiceDeps;
   private state: McpState;
   private secrets: Record<string, Record<string, string>>;
@@ -358,14 +316,18 @@ export class McpService {
       }),
     ]);
     clearTimeout(timer);
-    return this.visible(mount).map((e) => ({
-      name: e.exposed,
-      title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
-      description: e.tool.description,
-      inputSchema: e.tool.inputSchema,
-      // 不带的话协议按「有破坏性、会碰外面」算，agent 自己那层会按最坏情况拦
-      annotations: HINTS[e.effect],
-    }));
+    // 只读会话（局域网来的提问）拿不到内核的工具：派活会改东西
+    const kernel = mount.readonly ? [] : (this.kernel?.list(mount.token) ?? []);
+    return kernel.concat(
+      this.visible(mount).map((e) => ({
+        name: e.exposed,
+        title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
+        description: e.tool.description,
+        inputSchema: e.tool.inputSchema,
+        // 不带的话协议按「有破坏性、会碰外面」算，agent 自己那层会按最坏情况拦
+        annotations: HINTS[e.effect],
+      })),
+    );
   }
 
   /** 一个会话现在看得到几个工具：只数，不为了数去连下游（对话的环境卡片用） */
@@ -379,6 +341,10 @@ export class McpService {
     name: string,
     args: unknown,
   ): Promise<ToolResult> {
+    const own = mount.readonly
+      ? undefined
+      : this.kernel?.call(mount.token, name, args);
+    if (own) return own;
     const e = this.visible(mount).find((x) => x.exposed === name);
     if (!e)
       return errorResult(

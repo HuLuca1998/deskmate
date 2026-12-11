@@ -7,12 +7,17 @@ export const qk = {
   storage: ["storage", "summary"] as const,
   /** MCP 集中管理器的整张表（adr-016） */
   mcp: ["mcp"] as const,
-  /** 对话与项目（adr-017）：项目清单、认识的 agent、对话清单、一个对话叠好的内容、环境信息、没答的主人请求 */
+  /** 对话与项目（adr-017）：项目清单、网页选文件夹、认识的 agent、对话清单、一个对话叠好的内容、环境信息、没答的主人请求 */
   projects: ["projects"] as const,
+  folders: (path?: string) => ["projects", "folders", path ?? ""] as const,
   agents: ["sessions", "agents"] as const,
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,
   environment: (id: string) => ["sessions", "env", id] as const,
+  /** 派子 agent（adr-026）：角色和评分、某个主对话的目标、某个对话所在的任务树（作废整块用 ["sessions", "tree"]） */
+  roles: ["roles"] as const,
+  goal: (session: string) => ["goals", session] as const,
+  taskTree: (id: string) => ["sessions", "tree", id] as const,
   /** 「环境」：本机依赖和安装任务（adr-018） */
   envTools: ["environment"] as const,
   codex: ["codex"] as const,

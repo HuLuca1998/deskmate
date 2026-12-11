@@ -2,7 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { app, type BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
 import { createAgentStack } from "./agent-stack.ts";
-import type { Chat } from "./chat/electron.ts";
+import type { Chat } from "./chat/create.ts";
 import type { Endpoint } from "./contract/checks.ts";
 import type { Channel } from "./contract/ipc.ts";
 import { EventHub } from "./http/events-hub.ts";

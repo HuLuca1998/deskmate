@@ -17,14 +17,14 @@
 | `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
 | `src/workspace/` | 工作区（adr-020）：项目内读文件、监听、只读的 git；授权、监听中枢、接口在 `modules/workspace/`，「打开」中介的约定在 `contract/open.ts`（adr-022） |
-| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘；服务和接口在 `modules/sessions/` |
+| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，上级放行的护栏 `dispatch-guard.ts`，挂着的请求 `dispatch-asks.ts`，盯空转 `dispatch-watch.ts`，验收角色 `dispatch-consult.ts`，独立工作区 `dispatch-space.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
 | `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
 | `src/codex/` | 按行改 TOML，只动指定的几行（product.md 第 92 条）；读写 codex 自己配置的服务和接口在 `modules/codex/` |
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8） |
-| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口，`fixture-plugin/` 是自查用的会话插件 |
+| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口（`DESKMATE_AGENTS=real` 时对话用真 agent，装配和客户端同一份 `chat/create.ts`），`fixture-plugin/` 是自查用的会话插件 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑

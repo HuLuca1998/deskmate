@@ -1,0 +1,279 @@
+import fs from "node:fs";
+import type { Launch } from "../../chat/acp/process.ts";
+import { LiveSession, message } from "../../chat/live.ts";
+import { Recorder } from "../../chat/recorder.ts";
+import type { SessionStore, StoredSession } from "../../chat/store.ts";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type {
+  AskContent,
+  ChatEvent,
+  ToolPatch,
+} from "../../contract/chat/events.ts";
+import type {
+  AgentId,
+  SessionMeta,
+  SessionStatus,
+} from "../../contract/chat/views.ts";
+import type { EventHub } from "../../http/events-hub.ts";
+import type { OwnerService, Settled } from "../owner/service.ts";
+import type { ProjectService } from "../projects/service.ts";
+
+/**
+ * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
+ * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；单个对话的元数据变了推那一条 sessions.meta，清单增删推整张 sessions.changed（同一拍里的多次并成一次）。
+ */
+
+/**
+ * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
+ * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
+ */
+const _TOOL_ASK_MS = 45_000;
+
+/** 每个对话的 MCP 挂载（adr-016）：令牌存在对话里，app 重启后挂载没了就重发一个 */
+export interface Mounts {
+  ensure(label: string, token: string | undefined): string;
+  remove(token: string): void;
+  /** ACP mcpServers 的写法：agent 支持 http 就给 http，否则 stdio 桥 */
+  servers(token: string, http: boolean): unknown[];
+  toolCount(token: string): Promise<number>;
+}
+
+export interface SessionDeps {
+  store: SessionStore;
+  projects: () => ProjectService;
+  owner: OwnerService;
+  events: EventHub;
+  mounts: Mounts;
+  launch: Launch;
+  /** 主人的登录 shell 里找得到这个命令 */
+  installed(command: string): Promise<boolean>;
+  version: string;
+  /** 进程闲多久就关（adr-017 §3） */
+  idleMs: number;
+  /** 轮外的话安静多久算说完（测试调短） */
+  quietMs?: number;
+  /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
+  agentSettings?: {
+    chosenFor(agent: AgentId): Record<string, string>;
+    observe(
+      agent: AgentId,
+      config: SessionMeta["config"],
+      version?: string,
+    ): void;
+    icon(agent: AgentId): string | undefined;
+  };
+  /**
+   * 派活走 Deskmate（adr-026）：每次给一个对话开进程时问一遍要追加的系统提示词和留给这家 agent 的目录。
+   * 不给就是老样子（各家自带的子 agent 照常）
+   */
+  bridge?(
+    session: StoredSession,
+  ): { systemPrompt?: string; agentDir?: string } | undefined;
+}
+
+/** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */
+export interface SessionHooks {
+  turnEnd(id: string, stop: string): void;
+  route(
+    id: string,
+    ask: AskContent,
+    signal: AbortSignal,
+  ): Promise<Settled> | undefined;
+  settle(id: string, state: "expired" | "cancelled"): void;
+  nativeAgent(id: string): void;
+  /** 来了一条工具事件：防空转那一层要看（adr-026 §3.15） */
+  tool?(id: string, patch: ToolPatch): void;
+  /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
+  archiving(id: string): Promise<void>;
+  /** 归档完了，进程已经关了 */
+  archived?(id: string): Promise<void>;
+}
+
+interface Entry {
+  live: LiveSession;
+  recorder: Recorder;
+  status: SessionStatus;
+  error?: string;
+}
+
+/**
+ * 会话服务的底：存盘、每个开着的对话的进程和记录、元数据推送。对外的操作在 service.ts（SessionService 继承它）。
+ * 拆成两个文件只是因为单文件到了 500 行上限，不是两层抽象。
+ */
+export class SessionCore {
+  protected readonly d: SessionDeps;
+  protected readonly entries = new Map<string, Entry>();
+  /** 派活那一层装好后填（和网关的 origin、askOwner 同一个做法） */
+  hooks: SessionHooks | undefined;
+  protected changing = false;
+  /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
+  protected dirty: Set<string> | "all" = new Set();
+
+  constructor(deps: SessionDeps) {
+    this.d = deps;
+    // app 重启前没答的提问：进程早没了，记成失效
+    for (const req of deps.owner.takeOrphans())
+      if (deps.store.get(req.sessionId))
+        this.append(req.sessionId, [
+          { t: Date.now(), type: "answer", id: req.id, state: "expired" },
+        ]);
+  }
+
+  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
+  cwdOf(id: string): string {
+    const s = this.stored(id);
+    return s.cwd && fs.existsSync(s.cwd)
+      ? s.cwd
+      : this.d.projects().get(s.projectId).path;
+  }
+
+  list(): SessionMeta[] {
+    return this.d.store
+      .list()
+      .map((s) => this.view(s))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  shutdown(): void {
+    for (const e of this.entries.values()) {
+      e.recorder.flush();
+      e.live.close();
+    }
+    this.d.store.flush();
+  }
+
+  protected drop(s: StoredSession): void {
+    this.park(s.id);
+    if (s.mount) this.d.mounts.remove(s.mount);
+    this.d.store.remove(s.id);
+  }
+
+  /** 关掉进程、写完手里的记录；对话本身留着（归档、删除都先走这一步） */
+  protected park(id: string): void {
+    const e = this.entries.get(id);
+    e?.recorder.flush();
+    e?.live.close();
+    this.entries.delete(id);
+  }
+
+  protected stored(id: string): StoredSession {
+    const s = this.d.store.get(id);
+    if (!s) throw new ApiError(ERRORS.chatSessionNotFound, { id });
+    return s;
+  }
+
+  protected view(s: StoredSession): SessionMeta {
+    const e = this.entries.get(s.id);
+    const { acpId: _a, chosen: _c, mount: _m, mark: _k, ...rest } = s;
+    const meta: SessionMeta = { ...rest, status: e?.status ?? "idle" };
+    if (e?.error) meta.error = e.error;
+    return meta;
+  }
+
+  protected append(id: string, events: ChatEvent[]): void {
+    const from = this.d.store.append(id, events);
+    this.d.events.publish("sessions.event", { sessionId: id, from, events });
+  }
+
+  protected entry(id: string): Entry {
+    const have = this.entries.get(id);
+    if (have) return have;
+    const recorder = new Recorder((events) => {
+      if (this.d.store.get(id)) this.append(id, events);
+    });
+    const put = (patch: Partial<StoredSession>) =>
+      this.d.store.put({ ...this.stored(id), ...patch });
+    const entry: Entry = {
+      recorder,
+      status: "idle",
+      live: new LiveSession({
+        launch: this.d.launch,
+        version: this.d.version,
+        owner: this.d.owner,
+        stored: () => this.stored(id),
+        record: (e, now) => {
+          recorder.add(e, now);
+          if (e.type === "tool") this.hooks?.tool?.(id, e.tool);
+        },
+        meta: (patch) => {
+          put(patch);
+          if (patch.config)
+            this.d.agentSettings?.observe(
+              this.stored(id).agent,
+              patch.config,
+              entry.live.hello?.version,
+            );
+          this.changed(id);
+        },
+        status: (status) => {
+          if (status === entry.status && !entry.error) return;
+          entry.status = status;
+          delete entry.error;
+          this.changed(id);
+        },
+        mcpServers: (http) => {
+          const token = this.d.mounts.ensure(
+            `session ${id}`,
+            this.stored(id).mount,
+          );
+          put({ mount: token });
+          return this.d.mounts.servers(token, http);
+        },
+        cwd: () => this.cwdOf(id),
+        idleMs: this.d.idleMs,
+        ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
+        ...(this.d.bridge
+          ? { bridge: () => this.d.bridge?.(this.stored(id)) }
+          : {}),
+        turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
+        route: (ask, signal) => this.hooks?.route(id, ask, signal),
+        settle: (state) => this.hooks?.settle(id, state),
+        nativeAgent: () => this.hooks?.nativeAgent(id),
+      }),
+    };
+    this.entries.set(id, entry);
+    return entry;
+  }
+
+  protected failed(id: string, err: unknown): void {
+    const e = this.entries.get(id);
+    if (!e) return;
+    e.status = "error";
+    e.error = "err.chat.agentFailed";
+    e.recorder.add(
+      {
+        t: Date.now(),
+        type: "error",
+        key: "err.chat.agentFailed",
+        detail: message(err),
+      },
+      true,
+    );
+    this.changed(id);
+  }
+
+  /** 推整张清单：同一拍里改了几次（用量、配置、状态一起来）只推一次 */
+  /**
+   * 元数据变了。给了 id 是「这一个对话变了」（状态、用量、标题、配置）：只推它那一条（sessions.meta）；
+   * 不给是清单本身变了（新建、删除）：推整张（sessions.changed）。同一拍里的多次并成一次。
+   * 一轮对话里状态要翻四五次、用量一直在变，每次推整张清单（连每个对话的全部配置选项）既大又挤占补发窗口。
+   */
+  protected changed(id?: string): void {
+    if (id === undefined) this.dirty = "all";
+    else if (this.dirty !== "all") this.dirty.add(id);
+    if (this.changing) return;
+    this.changing = true;
+    queueMicrotask(() => {
+      this.changing = false;
+      const dirty = this.dirty;
+      this.dirty = new Set();
+      if (dirty === "all")
+        return void this.d.events.publish("sessions.changed", this.list());
+      for (const one of dirty) {
+        const stored = this.d.store.get(one);
+        // 这一拍里又被删了：删除那头会推整张
+        if (stored) this.d.events.publish("sessions.meta", this.view(stored));
+      }
+    });
+  }
+}

@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AgentLink } from "./acp/link.ts";
+import { AgentLink, type SessionSetup, type SteerOutcome } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
@@ -38,6 +39,22 @@ export interface LiveDeps {
   cwd(): string;
   idleMs: number;
   quietMs?: number;
+  /**
+   * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
+   * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
+   */
+  bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
+  /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
+  nativeAgent?(): void;
+  /** 一轮结束了（含轮外的话说完）：记录已经记好 */
+  turnEnd?(stop: string): void;
+  /**
+   * 这个请求不找主人、改交给别人答（adr-026 §3.5：子对话的决策交给上级 agent）：回那个答复；
+   * 回 undefined 照旧开卡片等主人。卡片和答复照样记在这个对话里
+   */
+  route?(ask: AskContent, signal: AbortSignal): Promise<Settled> | undefined;
+  /** 名下没答的请求一并作废（这一轮停了、进程没了）：改交出去的那些由接手的一方收掉 */
+  settle?(state: "expired" | "cancelled"): void;
 }
 
 const QUIET_MS = 3000;
@@ -65,6 +82,8 @@ export class LiveSession {
   private exited = false;
   private waiting = 0;
   private idle: NodeJS.Timeout | undefined;
+  /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
+  private preface: string | undefined;
 
   constructor(deps: LiveDeps) {
     this.d = deps;
@@ -95,8 +114,15 @@ export class LiveSession {
     this.closing = false;
     d.status("starting");
     let opened: AgentLink | undefined;
+    const agent = this.agent;
+    const bridge = d.bridge?.();
+    // 不许用自带子 agent 的进程级开关（有的话）：只在走 Deskmate 派活时带
+    const env = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
     const link = await AgentLink.open(
-      d.launch(this.agent, d.cwd()),
+      d.launch(
+        env ? { command: agent.command, args: agent.args, env } : agent,
+        d.cwd(),
+      ),
       {
         update: (p) => this.onUpdate(p),
         permission: (p, signal) => this.onPermission(p, signal),
@@ -114,11 +140,12 @@ export class LiveSession {
     try {
       alive();
       const servers = d.mcpServers(link.hello.http);
+      const setup = this.setupFor(bridge);
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
         this.replaying = true;
         config = await link
-          .reopen(s.acpId, d.cwd(), servers)
+          .reopen(s.acpId, d.cwd(), servers, setup)
           .catch(() => undefined);
         this.replaying = false;
         // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
@@ -132,8 +159,10 @@ export class LiveSession {
       alive();
       if (config) d.meta({ config });
       else {
-        const got = await link.newSession(d.cwd(), servers);
+        const got = await link.newSession(d.cwd(), servers, setup);
         alive();
+        // 新会话里系统提示词没处放：拼进第一句话（接上的旧会话当初已经拼过，在它的上下文里）
+        if (!link.carries(setup)) this.preface = setup?.systemPrompt;
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
@@ -167,6 +196,27 @@ export class LiveSession {
     return link;
   }
 
+  /** 建会话、接会话要多带的：系统提示词按这家的写法放，拦自带子 agent 的目录让适配写好再挂 */
+  private setupFor(
+    bridge: ReturnType<NonNullable<LiveDeps["bridge"]>>,
+  ): SessionSetup | undefined {
+    if (!bridge) return undefined;
+    const agent = this.agent;
+    const setup: SessionSetup = {};
+    if (bridge.systemPrompt !== undefined) {
+      setup.systemPrompt = bridge.systemPrompt;
+      const meta = agent.systemPromptMeta?.(bridge.systemPrompt);
+      if (meta) setup.meta = meta;
+    }
+    if (bridge.agentDir !== undefined && agent.noNativeAgentsDir)
+      try {
+        setup.dirs = [agent.noNativeAgentsDir(bridge.agentDir)];
+      } catch {
+        // 目录写不了：少一道硬拦，系统提示词和事件流里的认定还在
+      }
+    return setup;
+  }
+
   /** 这个对话用的那家 agent 的适配（怎么起、标准之外的写法） */
   private get agent(): AgentAdapter {
     return AGENTS[this.d.stored().agent];
@@ -197,6 +247,7 @@ export class LiveSession {
     this.quiet = undefined;
     this.d.record({ t: Date.now(), type: "turnEnd", stop: "end_turn" }, true);
     this.report();
+    this.d.turnEnd?.("end_turn");
   }
 
   /** 跑一轮：调用方已经记了用户的话和 turnStart */
@@ -212,7 +263,14 @@ export class LiveSession {
       const link = await this.ensure();
       this.report();
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
-      stop = this.stopAsked ? "cancelled" : await link.prompt(this.acpId, text);
+      const preface = this.preface;
+      this.preface = undefined;
+      stop = this.stopAsked
+        ? "cancelled"
+        : await link.prompt(
+            this.acpId,
+            preface === undefined ? text : `${preface}\n\n${text}`,
+          );
     } catch (err) {
       // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
       if (this.closing) stop = "cancelled";
@@ -229,7 +287,15 @@ export class LiveSession {
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
+      d.turnEnd?.(stop);
     }
+  }
+
+  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
+  async steer(text: string): Promise<SteerOutcome> {
+    if (!this.link || !this.running) return "idle";
+    const method = this.agent.steerMethod;
+    return method ? this.link.steer(this.acpId, text, method) : "failed";
   }
 
   /** 停下这一轮：没答的卡片回「取消」，再通知 agent */
@@ -238,6 +304,7 @@ export class LiveSession {
     if (!this.running) return;
     this.stopAsked = true;
     this.d.owner.settleSession(this.id, "cancelled");
+    this.d.settle?.("cancelled");
     await this.link?.cancel(this.acpId).catch(() => undefined);
   }
 
@@ -261,6 +328,7 @@ export class LiveSession {
     this.link?.close();
     this.link = undefined;
     this.d.owner.settleSession(this.id, "expired");
+    this.d.settle?.("expired");
   }
 
   /** 关掉之后（归档、删除）不再起定时器：这个 LiveSession 已经没人管了 */
@@ -283,6 +351,7 @@ export class LiveSession {
     this.exited = true;
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
+    this.d.settle?.("expired");
     if (!this.closing)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
@@ -291,8 +360,28 @@ export class LiveSession {
     this.report();
   }
 
+  /**
+   * 这条消息是不是别的会话的（adr-026 §3.2）：这条连接上只该有我们开的这一个会话，
+   * 带着别的会话 id 来的是这家自带的子会话漏出来的。不记进这个对话、不替它答，当成「用了自带子 agent」上报
+   */
+  private foreign(params: unknown): boolean {
+    const mine = this.acpId;
+    if (!isRec(params) || typeof params.sessionId !== "string" || !mine)
+      return false;
+    if (params.sessionId === mine) return false;
+    this.d.nativeAgent?.();
+    return true;
+  }
+
   private onUpdate(params: unknown): void {
-    if (this.replaying || !isRec(params)) return;
+    if (this.replaying || !isRec(params) || this.foreign(params)) return;
+    if (
+      this.d.nativeAgent &&
+      isRec(params.update) &&
+      params.update.sessionUpdate === "tool_call" &&
+      this.agent.nativeAgentCall?.(params.update)
+    )
+      this.d.nativeAgent();
     const { events, meta } = normalizeUpdate(
       params.update,
       Date.now(),
@@ -315,11 +404,17 @@ export class LiveSession {
   /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
   private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
     const d = this.d;
-    const { id, settled } = d.owner.open(this.id, ask);
+    const routed = d.route?.(ask, signal);
+    const { id, settled } = routed
+      ? { id: randomUUID(), settled: routed }
+      : d.owner.open(this.id, ask);
     d.record({ t: Date.now(), type: "ask", id, ask }, true);
     this.waiting += 1;
     this.report();
-    const onAbort = () => d.owner.close(id, "cancelled");
+    // 改交出去的请求由接手的一方自己看 signal
+    const onAbort = () => {
+      if (!routed) d.owner.close(id, "cancelled");
+    };
     signal.addEventListener("abort", onAbort, { once: true });
     const got = await settled;
     signal.removeEventListener("abort", onAbort);
@@ -343,7 +438,7 @@ export class LiveSession {
   private async onPermission(params: unknown, signal: AbortSignal) {
     const cancelled = { outcome: { outcome: "cancelled" } };
     const ask = permissionAsk(params, this.agent);
-    if (!ask) return cancelled;
+    if (!ask || this.foreign(params)) return cancelled;
     // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
     if (
       isRec(params) &&
@@ -371,7 +466,7 @@ export class LiveSession {
 
   private async onElicit(params: unknown, signal: AbortSignal) {
     const ask = formAsk(params, this.agent);
-    if (!ask) return { action: "decline" };
+    if (!ask || this.foreign(params)) return { action: "decline" };
     const got = await this.ask(ask, signal);
     if (got.state !== "answered" || got.answer.kind !== "form")
       return { action: "cancel" };

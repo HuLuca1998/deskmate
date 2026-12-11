@@ -12,7 +12,7 @@ import { CompactShell } from "./components/shell/compact-shell.tsx";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
 import { nextMenuMode } from "./components/shell/menu.ts";
 import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
-import { OpenTarget, Shell, type ShellContext } from "./components/shell/shell-context.ts";
+import { OpenPanel, OpenTarget, Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
 import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
 import { WorkspacePushDialog } from "./components/workspace/workspace-push-dialog.tsx";
@@ -187,6 +187,11 @@ export function App({ initial, savedDock }: AppProps) {
     closePanel: handleClosePanel,
   });
 
+  const openPanel = useCallback((id: string) => {
+    setSettingsTab(undefined);
+    controls.current?.open(id);
+  }, []);
+
   const shell: ShellContext = {
     settings,
     patch,
@@ -199,6 +204,7 @@ export function App({ initial, savedDock }: AppProps) {
     homeEdit: { editing, setEditing, save: home.save },
     pins,
     openTarget,
+    openPanel,
   };
 
   return (
@@ -209,23 +215,25 @@ export function App({ initial, savedDock }: AppProps) {
     >
       <Shell.Provider value={shell}>
         <ChatPanelSync />
-        <OpenTarget.Provider value={openTarget}>
-          {compact ? (
-            <CompactShell controls={controls} />
-          ) : (
-            <>
-              <TopBarBackground />
-              <DockShell
-                settings={settings}
-                savedDock={savedDock}
-                patch={patch}
-                onFresh={playEnter}
-                controls={controls}
-              />
-              <TopBarButtons />
-            </>
-          )}
-        </OpenTarget.Provider>
+        <OpenPanel.Provider value={openPanel}>
+          <OpenTarget.Provider value={openTarget}>
+            {compact ? (
+              <CompactShell controls={controls} />
+            ) : (
+              <>
+                <TopBarBackground />
+                <DockShell
+                  settings={settings}
+                  savedDock={savedDock}
+                  patch={patch}
+                  onFresh={playEnter}
+                  controls={controls}
+                />
+                <TopBarButtons />
+              </>
+            )}
+          </OpenTarget.Provider>
+        </OpenPanel.Provider>
         <PermissionDialog id={needed} onClose={closeNeeded} />
         <WorkspaceGrantDialog />
         <WorkspacePushDialog />

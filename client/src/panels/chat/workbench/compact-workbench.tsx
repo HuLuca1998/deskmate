@@ -25,6 +25,7 @@ interface CompactWorkbenchProps {
   onOpenChange(open: ReadonlySet<string>): void;
   envOpen: boolean;
   onToggleEnv(): void;
+  extraAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -36,6 +37,7 @@ export function CompactWorkbench({
   onOpenChange,
   envOpen,
   onToggleEnv,
+  extraAction,
   children,
 }: CompactWorkbenchProps) {
   const { t } = useT();
@@ -138,6 +140,7 @@ export function CompactWorkbench({
             );
           })}
         </div>
+        {extraAction}
         <Tip label={t("chat:env.title")} side="bottom" disabled={envOpen}>
           <Button
             data-chat-env=""

@@ -15,6 +15,8 @@ import { dragApi } from "../modules/drag/api.ts";
 import type { DragService } from "../modules/drag/service.ts";
 import { environmentApi } from "../modules/environment/api.ts";
 import type { EnvironmentService } from "../modules/environment/service.ts";
+import { goalsApi } from "../modules/goals/api.ts";
+import type { GoalService } from "../modules/goals/service.ts";
 import { islandApi } from "../modules/island/api.ts";
 import type { IslandService } from "../modules/island/service.ts";
 import { type MountEndpoints, mcpApi } from "../modules/mcp/api.ts";
@@ -37,7 +39,10 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import { projectsApi } from "../modules/projects/api.ts";
 import type { ProjectService } from "../modules/projects/service.ts";
+import { rolesApi } from "../modules/roles/api.ts";
+import type { RoleService } from "../modules/roles/service.ts";
 import { sessionsApi } from "../modules/sessions/api.ts";
+import type { DispatchService } from "../modules/sessions/dispatch.ts";
 import type { SessionService } from "../modules/sessions/service.ts";
 import { settingsApi } from "../modules/settings/api.ts";
 import type { SettingsService } from "../modules/settings/service.ts";
@@ -94,6 +99,12 @@ export interface Services {
     owner: OwnerService;
     /** 每个 agent 的设置（adr-019） */
     agents: AgentSettingsService;
+    /** 子代理的角色和调用记录（adr-026 §3.9） */
+    roles: RoleService;
+    /** 主对话的目标（adr-026 §3.14） */
+    goals: GoalService;
+    /** 派遣服务：接口不直接用它，无头自查拿它摆示例数据 */
+    dispatch?: DispatchService;
   };
 }
 
@@ -126,6 +137,8 @@ export function mountAll(s: Services): Router {
     ...environmentApi(s.environment),
     ...codexApi(s.codex),
     ...projectsApi(s.chat.projects),
+    ...rolesApi(s.chat.roles),
+    ...goalsApi(s.chat.goals),
     ...sessionsApi(s.chat.sessions),
     ...ownerApi(s.chat.owner),
     ...agentsApi(s.chat.agents),

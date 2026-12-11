@@ -1,15 +1,20 @@
 import path from "node:path";
-import { BrowserWindow, dialog, shell } from "electron";
 import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import { AgentSettingsService } from "../modules/agents/service.ts";
+import { fingerprint, runCheck } from "../modules/goals/probe.ts";
+import type { GoalService } from "../modules/goals/service.ts";
+import { createGoals } from "../modules/goals/wire.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
+import { RoleService } from "../modules/roles/service.ts";
+import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import { helperSpaces } from "../workspace/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
 import { AGENTS } from "./agents/index.ts";
@@ -17,9 +22,10 @@ import { catalogDir, probeCatalog } from "./catalog.ts";
 import { SessionStore } from "./store.ts";
 
 /**
- * 把对话接进 app（adr-017）：Electron 的选文件夹框、在访达中显示从这里注入，
+ * 把对话这一摞装起来（adr-017、adr-026）：项目、会话、主人请求、agent 设置、角色、目标、派遣。
+ * 不碰 Electron：选文件夹、在访达中显示由装配的一方给（host）。客户端和无头服务的真 agent 模式
+ * 都经 agent-stack-core.ts 用这同一份，所以网页端和客户端的行为一样（product.md 第 117 条）。
  * 存盘放专属数据目录（项目清单在 config/，对话和主人请求在 data/），MCP 挂载借登记表（adr-016）。
- * 三个 service 本身不碰 Electron，能在 node:test 里跑。
  */
 
 /** 进程闲 10 分钟就关（adr-017 §3） */
@@ -28,13 +34,24 @@ const IDLE_MS = 10 * 60_000;
 export interface Chat {
   projects: ProjectService;
   sessions: SessionService;
+  /** 派子 agent（adr-026） */
+  dispatch: DispatchService;
+  /** 子代理的角色和调用记录（adr-026 §3.9） */
+  roles: RoleService;
+  /** 主对话的目标（adr-026 §3.14） */
+  goals: GoalService;
   owner: OwnerService;
   /** 每个 agent 的设置（adr-019） */
   agents: AgentSettingsService;
   shutdown(): void;
 }
 
-export function createChat(opts: {
+export function createChatWith(opts: {
+  /** 只有桌面上才有的两样：选文件夹（没有就回 undefined）、在访达中显示 */
+  host: {
+    pickFolder(): Promise<string | undefined>;
+    reveal(dir: string): void;
+  };
   home: { configDir: string; dataDir: string; cacheDir: string } | undefined;
   events: EventHub;
   mcp: { service: McpService; endpoints: MountEndpoints };
@@ -53,21 +70,13 @@ export function createChat(opts: {
     opts.events,
   );
   let sessions: SessionService | undefined;
+  let dispatch: DispatchService | undefined;
   const projects = new ProjectService(
     new JsonFile(opts.home?.configDir, "projects-v1.json"),
     opts.events,
     {
-      async pickFolder() {
-        const parent = BrowserWindow.getFocusedWindow();
-        const options: Electron.OpenDialogOptions = {
-          properties: ["openDirectory", "createDirectory"],
-        };
-        const r = parent
-          ? await dialog.showOpenDialog(parent, options)
-          : await dialog.showOpenDialog(options);
-        return r.canceled ? undefined : r.filePaths[0];
-      },
-      reveal: (dir) => shell.showItemInFolder(dir),
+      pickFolder: () => opts.host.pickFolder(),
+      reveal: (dir) => opts.host.reveal(dir),
       onRemoved: (id) => sessions?.removeProject(id),
     },
   );
@@ -112,6 +121,7 @@ export function createChat(opts: {
     version: opts.version,
     idleMs: IDLE_MS,
     installed,
+    bridge: (s) => dispatch?.bridge(s),
     agentSettings: {
       chosenFor: (agent) => agents.chosenFor(agent),
       observe: (agent, config, version) =>
@@ -136,12 +146,56 @@ export function createChat(opts: {
       },
     },
   });
+  const roles = new RoleService(
+    new JsonFile(opts.home?.configDir, "agent-roles-v1.json"),
+    new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "calls-v1.json",
+    ),
+    opts.events,
+  );
+  const all = sessions;
+  const goals = createGoals({
+    file: new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "goals-v1.json",
+    ),
+    events: opts.events,
+    sessions: () => all,
+    projects: () => projects,
+    run: (cwd, command) => runCheck(cwd, command),
+    fingerprint,
+    review: async (session, prompt) => dispatch?.review(session, prompt),
+  });
+  dispatch = new DispatchService({
+    sessions,
+    roles,
+    idle: (id, stop) => void goals.idle(id, stop),
+    file: new JsonFile(
+      opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
+      "outbox-v1.json",
+    ),
+    // 下级的独立工作区放在数据目录下面，不进项目：只放内存时不给
+    ...(opts.home
+      ? {
+          spaces: helperSpaces(path.join(opts.home.dataDir, "worktrees")),
+        }
+      : {}),
+    // 留给各家 agent 写文件的目录（拦自带子 agent 的钩子）：只放内存时不给
+    agentDir: (agent) =>
+      opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,
+  });
   return {
     projects,
     sessions,
+    dispatch,
+    roles,
+    goals,
     owner,
     agents,
     shutdown() {
+      roles.flush();
+      goals.flush();
       sessions?.shutdown();
       projects.flush();
       owner.flush();

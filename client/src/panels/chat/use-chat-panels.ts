@@ -1,21 +1,26 @@
 import { MessageSquare } from "lucide-react";
 import { useEffect } from "react";
 import { type PanelMeta, setChatPanels } from "../../components/shell/panels.ts";
-import { useSessions } from "../../hooks/use-chat.ts";
+import { useAllSessions } from "../../hooks/use-chat.ts";
 import { chatPanelId } from "./chat-panels.ts";
+import { cleanSessionTitle } from "./notice.ts";
 
 /**
  * 对话清单 → 外壳的动态对话面板表（components/shell/panels.ts）。
- * 对话标题变化时标签页自动更新；对话被删掉后 dockview 里对应的面板自动关掉。
+ * 含子对话（从任务面板点开时标签标题、状态和存活校验都能对上；侧栏仍只列主对话）。
  */
 export function useChatPanelSync(): void {
-  const sessions = useSessions();
+  const sessions = useAllSessions();
   useEffect(() => {
     if (sessions === undefined) return;
     const list: PanelMeta[] = sessions.map((s) => ({
       id: chatPanelId(s.id),
       icon: MessageSquare,
-      chat: { sessionId: s.id, title: s.title, status: s.status },
+      chat: {
+        sessionId: s.id,
+        title: s.parent ? cleanSessionTitle(s.title, { step: s.step, role: s.role }) : s.title,
+        status: s.status,
+      },
     }));
     setChatPanels(list);
   }, [sessions]);

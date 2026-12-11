@@ -15,6 +15,7 @@ import { isDesktop } from "../../lib/platform.ts";
 import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
 import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { RolesPanel } from "../../panels/roles/roles-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
 import { dropOpen } from "../../plugins/open-bus.ts";
 import { PluginPanelContent } from "../../plugins/plugin-panel.tsx";
@@ -60,6 +61,10 @@ function HomeContent(_props: IDockviewPanelProps) {
   );
 }
 
+function RolesContent(_props: IDockviewPanelProps) {
+  return <RolesPanel />;
+}
+
 function SessionsContent({ containerApi }: IDockviewPanelProps) {
   return <SessionsPanel onOpenPanel={(id) => openPanel(containerApi, id)} />;
 }
@@ -78,6 +83,7 @@ function guarded(Content: FunctionComponent<IDockviewPanelProps>): FunctionCompo
 const COMPONENTS = {
   menu: guarded(MenuPanel),
   home: guarded(HomeContent),
+  roles: guarded(RolesContent),
   sessions: guarded(SessionsContent),
   plugin: guarded(PluginPanelContent),
   chat: guarded(ChatPanelContent),

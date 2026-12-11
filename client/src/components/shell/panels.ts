@@ -1,4 +1,4 @@
-import { House, type LucideIcon, MessagesSquare } from "lucide-react";
+import { Bot, House, type LucideIcon, MessagesSquare } from "lucide-react";
 import type { SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 
 /**
@@ -18,7 +18,10 @@ export interface PanelMeta {
 export const MENU_PANEL = "menu";
 
 /** 能从菜单里打开的面板 */
-export const CONTENT_PANELS: readonly PanelMeta[] = [{ id: "home", icon: House }];
+export const CONTENT_PANELS: readonly PanelMeta[] = [
+  { id: "home", icon: House },
+  { id: "roles", icon: Bot },
+];
 
 /** 不在菜单里列、从别处打开的面板：「对话」页从侧栏项目区的「查看全部」进 */
 export const SESSIONS_PANEL = "sessions";

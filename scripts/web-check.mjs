@@ -12,6 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
+import { checkDispatch } from "./web-check-dispatch.mjs";
+import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
@@ -508,6 +510,7 @@ async function checkSize(chromium, size) {
     }
 
     await checkControlsAndSettings({ page, size, step, shot, settle });
+    await checkFolderPicker({ page, size, step, shot, settle });
 
     step("对话页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     step("页面没有报错", errors.length === 0, errors.join(" | "));
@@ -540,6 +543,9 @@ if (hasFlag("themes")) {
     const reduced = await checkReducedMotion({ chromium, startServer, size });
     for (const line of reduced.lines) console.log(line);
     failed += reduced.failed;
+    const dispatch = await checkDispatch({ chromium, startServer, size, out });
+    for (const line of dispatch.lines) console.log(line);
+    failed += dispatch.failed;
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;

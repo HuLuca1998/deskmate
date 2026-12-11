@@ -198,3 +198,7 @@ adr-004 第 9 节说过「工具的汇总算在 agent 连接里」，这张登�
 - 同一次还做了：`tools/list` 按影响等级带上 MCP 的标注（`readOnlyHint`、`destructiveHint`、`openWorldHint`），不带时协议按「有破坏性、会碰外面」算。
 
 没改的：默认仍是「每次问」；挂载还是存盘的、不过期（审查建议改成跟着对话生灭，没做）。
+
+## 补记（2026-12-10）：agy 调网关工具的自动放行，按真 agy 的帧改了
+
+上文 2026-12-08 那条「agy 不问两遍」写明没在真 agy 上验过。这回在真 agy 1.5.27 上跑（[adr-026](adr-026-子agent桥接派遣.md) 的端到端）：主人确实被多问了一次。agy 经 `call_mcp_tool` 调网关，权限请求里是 `rawInput: {ServerName, ToolName, Arguments}`、标题「MCP Tool <工具>」，哪儿都没有 `mcp_deskmate_` 字样。适配改成按 `rawInput.ServerName` 认，改后主人 0 次被问。另外网关多了一个入口放内核自己的工具（派子 agent），不在登记表里、没有开关，只读会话拿不到。

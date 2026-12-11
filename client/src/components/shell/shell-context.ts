@@ -33,6 +33,8 @@ export interface ShellContext {
    * 没有插件能处理时由外壳提示主人（follow 不提示）。
    */
   openTarget(request: OpenRequest): OpenResult | undefined;
+  /** 打开或切到某个面板（如任务面板里点开子对话 chat:<id>） */
+  openPanel(id: string): void;
 }
 
 export const Shell = createContext<ShellContext | null>(null);
@@ -43,6 +45,10 @@ export const Shell = createContext<ShellContext | null>(null);
  */
 export const OpenTarget = createContext<ShellContext["openTarget"]>(() => undefined);
 export const useOpenTarget = () => useContext(OpenTarget);
+
+/** 稳定的开面板函数：给任务面板、调用记录等点开子对话用 */
+export const OpenPanel = createContext<ShellContext["openPanel"]>(() => {});
+export const useOpenPanel = () => useContext(OpenPanel);
 
 export function useShell(): ShellContext {
   const shell = useContext(Shell);
