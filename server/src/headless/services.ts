@@ -18,7 +18,6 @@ import { IslandService } from "../modules/island/service.ts";
 import { McpService } from "../modules/mcp/service.ts";
 import { MediaService } from "../modules/media/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
-import { PetService } from "../modules/pet/service.ts";
 import { PinService } from "../modules/pins/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
 import { DesktopCards } from "../modules/plugins/desktop.ts";
@@ -82,8 +81,6 @@ const ISLAND_SETTINGS = {
   opacity: 1,
   background: "clear" as const,
   pinnedRows: 0,
-  pet: true,
-  petSkin: "mochi" as const,
 };
 
 const tmp = (prefix: string) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -217,13 +214,6 @@ export function memoryServices(
       toggleClient: () => {},
       closeClient: () => {},
       ...fakes.island,
-    }),
-    pet: new PetService({
-      file: new JsonFile(undefined, "pet.json"),
-      events,
-      petEnabled: () => true,
-      manifestOf: () => undefined,
-      activeManifestOf: () => undefined,
     }),
     drag: new DragService(events, {
       layer: { show: () => {}, hide: () => {} },

@@ -89,13 +89,6 @@ export interface DesktopEntry {
   expanded?: DesktopExpanded;
 }
 
-export interface PetEventEntry {
-  id: string;
-  label: string;
-  description?: string;
-  default: boolean;
-}
-
 export interface PluginManifest {
   id: string;
   name: string;
@@ -122,7 +115,6 @@ export interface PluginManifest {
   views?: ViewEntry[];
   widgets: WidgetEntry[];
   desktop: DesktopEntry[];
-  petEvents: PetEventEntry[];
   /** 要内核替它启动或连接的 MCP 服务（插件接口 1.5，adr-016 §2）；安装审批卡原样显示 */
   mcp: McpEntry[];
   settings: { fields: SettingsField[]; page?: string };
@@ -259,24 +251,6 @@ function readDesktop(r: Record<string, unknown>): DesktopEntry | undefined {
   };
 }
 
-function readPetEvent(r: Record<string, unknown>): PetEventEntry | undefined {
-  const label = readLabel(r.label, 24);
-  if (!label) return undefined;
-  let description: string | undefined;
-  if (r.description !== undefined) {
-    description = readLabel(r.description, 120);
-    if (!description) return undefined;
-  }
-  if (r.default !== undefined && typeof r.default !== "boolean")
-    return undefined;
-  return {
-    id: r.id as string,
-    label,
-    ...(description ? { description } : {}),
-    default: r.default !== false,
-  };
-}
-
 function readSettings(
   raw: unknown,
   errors: string[],
@@ -363,12 +337,6 @@ export function readManifest(raw: unknown): ManifestResult {
     errors,
     readDesktop,
   );
-  const petEvents = readList(
-    c.petEvents,
-    "contributes.petEvents",
-    errors,
-    readPetEvent,
-  );
   const mcp = readList(c.mcp, "contributes.mcp", errors, readMcpEntry);
   const settings = readSettings(c.settings, errors);
   const launcher = readList(
@@ -445,7 +413,6 @@ export function readManifest(raw: unknown): ManifestResult {
       ...(views.length > 0 ? { views } : {}),
       widgets,
       desktop,
-      petEvents,
       mcp,
       settings,
     },

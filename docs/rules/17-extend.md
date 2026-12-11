@@ -36,7 +36,6 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 「打开」的处理者 | `contributes.opens[].menu` + `ctx.onOpen` | 界面挑处理者、摆面板（`client/src/components/shell/open-service.ts`） | adr-022 |
 | 请宿主打开 | `ctx.open(target)` | `workspace.open` 动作 → `ui.openTarget` 推送 | adr-022 §3 |
 | 读项目文件、git | `permissions.workspace` + `ctx.workspace` / `ctx.git` | 按项目授权，路径一律相对项目根 | adr-020 |
-| 宠物联动 | `permissions.pet` + `contributes.petEvents` | 灵动岛宠物的动作系统 | adr-013 |
 | 数据与缓存 | `ctx.data` / `ctx.cache` / `ctx.settings` | 三层隔离存盘 | [16-plugins](16-plugins.md) §4 |
 
 **给插件接口加一样东西**（宿主这边）：
@@ -81,7 +80,6 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 一个主题 | `server/src/contract/theme/themes.ts` 的 `PALETTES` | [07-color](07-color.md)，对比度由 `themes.test.ts` 守 |
 | 一种语言、一个词条 | `src/i18n/locales/<语言>/` | `scripts/check/i18n.mjs` |
 | 一个接口调用 | `src/api/<模块>.ts` + `lib/query-keys.ts` | [15-api](15-api.md) §8 |
-| 一款宠物皮肤 | 只写皮肤，不碰骨架和动作 | [11-assets](11-assets.md) §1，skill `design-pet` |
 
 ---
 

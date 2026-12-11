@@ -30,11 +30,7 @@ export const COLOR_MODES: readonly ColorMode[] = ["light", "dark", "system"];
 export type Language = "zh-CN" | "en-US" | "system";
 export const LANGUAGES: readonly Language[] = ["zh-CN", "en-US", "system"];
 
-/** 灵动岛宠物形象（product.md 第 54、76 条）：团子、小猫、绒绒 */
-export type PetSkinId = "mochi" | "kitten" | "fluff";
-export const PET_SKINS: readonly PetSkinId[] = ["mochi", "kitten", "fluff"];
-
-/** 灵动岛（product.md 第 24、28、43、72、76、86 条） */
+/** 灵动岛（product.md 第 24、28、43、72、86 条） */
 export interface IslandSettings {
   /** 是否在屏幕顶部显示灵动岛（默认开；关闭仅隐藏灵动岛，不影响主窗口、插件和后台服务） */
   enabled: boolean;
@@ -50,10 +46,6 @@ export interface IslandSettings {
   rows: number;
   /** 收起时顶部常驻显示的行数（0～rows，product.md 第 72 条）；0 为收起不显示组件 */
   pinnedRows: number;
-  /** 灵动岛宠物开关（product.md 第 76 条） */
-  pet: boolean;
-  /** 宠物形象皮肤 */
-  petSkin: PetSkinId;
 }
 
 export const ISLAND_BACKGROUNDS: readonly IslandSettings["background"][] = [
@@ -115,8 +107,6 @@ export const DEFAULT_SETTINGS: Settings = {
     cols: 6,
     rows: 2,
     pinnedRows: 0,
-    pet: true,
-    petSkin: "mochi",
   },
 };
 
@@ -129,7 +119,6 @@ export const isMenuMode = oneOf(MENU_MODES);
 export const isColorMode = oneOf(COLOR_MODES);
 export const isLanguage = oneOf(LANGUAGES);
 export const isIslandSize = oneOf(ISLAND_SIZES);
-export const isPetSkin = oneOf(PET_SKINS);
 const isIslandBackground = oneOf(ISLAND_BACKGROUNDS);
 
 function clampWidth(value: unknown, fallback: number): number {
@@ -244,8 +233,6 @@ export function patchSettings(current: Settings, patch: unknown): Settings {
       n.rows,
       Math.min(n.pinnedRows, n.rows),
     );
-    if (typeof island.pet === "boolean") n.pet = island.pet;
-    if (isPetSkin(island.petSkin)) n.petSkin = island.petSkin;
   }
   return next;
 }

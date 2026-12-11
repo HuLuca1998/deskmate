@@ -22,9 +22,6 @@
     "media": "Now playing",
     "mediaYes": "Reads what is playing and controls playback",
     "mediaNo": "No",
-    "pet": "Island pet",
-    "petYes": "Can drive Dynamic Island pet actions and bubbles",
-    "petNo": "No",
     "systemMonitor": "System monitor",
     "systemMonitorYes": "Read-only access to CPU, GPU, memory, disk, network, battery, and top processes",
     "systemMonitorNo": "No",
@@ -125,7 +122,6 @@
     "settings": "Plugin settings",
     "workspace": "Project access",
     "mcp": "Provided MCP",
-    "pet": "Dynamic Island Pet",
     "desktop": "Desktop cards",
     "page": "More settings"
   },
@@ -213,13 +209,6 @@
     "tools": "{{count}} tools",
     "on": "On",
     "off": "Off"
-  },
-  "pet": {
-    "title": "Dynamic Island Pet Linkage",
-    "note": "Allow “{{name}}” to drive pet perching, reactions, notifications, or decision bubbles on the Dynamic Island.",
-    "toggle": "Toggle Dynamic Island pet linkage for “{{name}}”",
-    "globalOff": "Dynamic Island pet is currently turned off in Settings → Dynamic Island.",
-    "eventToggle": "Toggle pet linkage “{{label}}”"
   },
   "noSettings": {
     "name": "No extra settings",

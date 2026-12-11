@@ -21,7 +21,6 @@ import { readIslandLayout } from "../../../server/src/contract/island.ts";
 import { readMcpView } from "../../../server/src/contract/mcp.ts";
 import { type OpenRequest, readOpenRequest } from "../../../server/src/contract/open.ts";
 import { type PermissionId, readPermissionId, readPermissions } from "../../../server/src/contract/permissions.ts";
-import { readPetLinkage, readPetPresentation } from "../../../server/src/contract/pet.ts";
 import { readPins } from "../../../server/src/contract/pins.ts";
 import { readPlace, readPlacements } from "../../../server/src/contract/placements.ts";
 import { readSettings } from "../../../server/src/contract/settings.ts";
@@ -66,8 +65,6 @@ export interface UiHandlers {
   stage?(type: "stage.open" | "stage.close" | "stage.clear", payload: unknown): void;
   /** 客户端窗口才接：功能要用的系统权限没开，弹申请窗 */
   permissionNeeded?(id: PermissionId): void;
-  /** 客户端窗口才接：点击宠物决策/通知气泡后打开对应插件面板 */
-  openPluginPanel?(plugin: string, menu: string): void;
   /** 主进程转来的「打开」请求：agent 调插件的工具、插件自己请求（adr-022） */
   openTarget?(request: OpenRequest): void;
   /** 客户端窗口才接：插件连着崩停下时弹可点击提示（重连补发时不触发） */
@@ -133,23 +130,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "island.changed": {
           const layout = readIslandLayout(event.payload);
           if (layout) queryClient.setQueryData(qk.island, layout);
-          break;
-        }
-        case "pet.changed": {
-          const state = readPetPresentation(event.payload);
-          if (state) queryClient.setQueryData(qk.pet, state);
-          break;
-        }
-        case "pet.linkagesChanged": {
-          const plugin = typeof payload?.plugin === "string" ? payload.plugin : undefined;
-          const linkage = readPetLinkage(payload?.linkage);
-          if (plugin && linkage) queryClient.setQueryData(qk.petLinkage(plugin), linkage);
-          break;
-        }
-        case "ui.openPluginPanel": {
-          if (typeof payload?.plugin === "string" && typeof payload?.menu === "string") {
-            ui.current.openPluginPanel?.(payload.plugin, payload.menu);
-          }
           break;
         }
         case "ui.openTarget": {

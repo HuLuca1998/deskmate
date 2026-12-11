@@ -25,7 +25,6 @@ test("要不要再点头：什么都没多要就不用；多要任何一样、�
   const cases: Partial<NonNullable<StagedPlugin["upgrade"]>>[] = [
     { addedHosts: ["api.example.com"] },
     { addedMedia: true },
-    { addedPet: true },
     { addedSystemMonitor: true },
     { addedTools: true },
     { addedWorkspace: ["git"] },

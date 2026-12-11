@@ -142,7 +142,6 @@ export function migrateLegacyUserData(
     ["dock-v1.json", home.files.dock],
     ["placements-v1.json", home.files.placements],
     ["discord-v1.json", home.files.discord],
-    ["pet-linkages-v1.json", home.files.petLinkages],
     ["plugins-v1.json", home.files.pluginRegistry],
   ];
   for (const [legacyName, dest] of pairs) {

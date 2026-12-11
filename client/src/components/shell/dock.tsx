@@ -150,7 +150,7 @@ interface DockShellProps {
 export interface DockControls {
   /** 把所有面板摆回刚装好时的样子 */
   reset(): void;
-  /** 打开或切到指定面板（供宠物决策/通知点击跳转） */
+  /** 打开或切到指定面板 */
   open(id: string): void;
   /** 关当前激活组里亮着的内容面板（绝不关菜单组）；只剩最后一个内容面板时返回 false */
   closeActive(): boolean;

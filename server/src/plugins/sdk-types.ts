@@ -144,7 +144,6 @@ export interface PluginContext {
     granted: {
       hosts: string[];
       media: boolean;
-      pet: boolean;
       systemMonitor: boolean;
       tools: boolean;
       workspace: { files: boolean; git: boolean; gitWrite?: boolean };
@@ -232,27 +231,6 @@ export interface PluginContext {
   desktop: {
     open(card: string): Promise<void>;
     close(card: string): Promise<void>;
-  };
-  /** 灵动岛宠物联动（插件接口 1.2，清单需声明 permissions.pet，adr-013） */
-  pet: {
-    setActivity(
-      activity: {
-        event?: string;
-        state: "vibing" | "working" | "waiting" | "sleeping" | "error";
-        posture?: "roam" | "perch";
-        tempo?: "slow" | "normal" | "fast";
-        bubble?: string;
-        action?: { type: "openPanel" | "openDesktop"; target: string };
-      } | null,
-    ): Promise<void>;
-    react(reaction: {
-      event?: string;
-      kind: "notify" | "celebrate" | "hop" | "wave" | "curious" | "error";
-      mood?: "info" | "ok" | "warn" | "danger";
-      bubble?: string;
-      durationMs?: number;
-      action?: { type: "openPanel" | "openDesktop"; target: string };
-    }): Promise<void>;
   };
   /** 宿主只读系统资源监控（插件接口 1.4，清单需声明 permissions.systemMonitor，adr-015） */
   system: {

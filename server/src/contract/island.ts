@@ -50,7 +50,7 @@ export function hasCamera(internal: boolean, menuBar: number): boolean {
 }
 
 /**
- * 收起时多大。有摄像头时正中那块被挡住，两边各留出一翼给宠物活动（第 55 条），
+ * 收起时多大。有摄像头时正中那块被挡住，两边各留出一翼（第 55 条），
  * 一翼约是岛高的 1.6 倍。
  */
 export function restSize(

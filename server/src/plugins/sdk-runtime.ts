@@ -467,10 +467,6 @@ export async function connect(opts?: {
       open: (card) => command("openDesktop", { card }),
       close: (card) => command("closeDesktop", { card }),
     },
-    pet: {
-      setActivity: (activity) => command("petSetActivity", { activity }),
-      react: (reaction) => command("petReact", reaction),
-    },
     system: {
       snapshot: () => call("getSystem"),
       onSnapshot: (fn) => listen(systemFns, fn),

@@ -2,12 +2,10 @@ import { randomBytes } from "node:crypto";
 import { fail, ok } from "../contract/api/envelope.ts";
 import { ApiError, ERRORS, httpStatus } from "../contract/api/errors.ts";
 import { readMediaAction } from "../contract/media.ts";
-import { readPetActivityInput, readPetReactionInput } from "../contract/pet.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import { type PluginToolHub, readPluginTools } from "../mcp/plugin-tools.ts";
 import type { MediaService } from "../modules/media/service.ts";
-import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
@@ -49,8 +47,6 @@ export interface PluginApiDeps {
   state: PluginState;
   /** 正在播放；插件要在清单里声明 media 才拿得到（adr-010 §3） */
   media?: MediaService;
-  /** 灵动岛宠物联动；插件要在清单里声明 pet 才能调（adr-013） */
-  pet?: PetService;
   /** 宿主只读系统资源采集；插件要在清单里声明 systemMonitor 才拿得到（adr-015） */
   systemMonitor?: SystemMonitorService;
   /** 插件给 agent 的工具（ctx.tools）；插件要在清单里声明 tools 才能登记（adr-016） */
@@ -249,7 +245,7 @@ interface Action {
   run(c: Call): unknown;
 }
 
-const need = (c: Call, name: "pet" | "tools" | "systemMonitor") => {
+const need = (c: Call, name: "tools" | "systemMonitor") => {
   if (!c.m.permissions[name])
     throw new ApiError(ERRORS.pluginPermission, { name });
 };
@@ -279,7 +275,6 @@ const ACTIONS: Record<string, Action> = {
         granted: {
           hosts: m.permissions.hosts,
           media: m.permissions.media,
-          pet: m.permissions.pet,
           systemMonitor: m.permissions.systemMonitor,
           tools: m.permissions.tools,
           workspace: {
@@ -368,24 +363,6 @@ const ACTIONS: Record<string, Action> = {
       const action = readMediaAction(c.body);
       if (!action) throw new ApiError(ERRORS.invalid, { field: "action" });
       return mediaOf(c.m, c.deps).control(action);
-    },
-  },
-  petSetActivity: {
-    run: (c) => {
-      need(c, "pet");
-      const input =
-        c.r.activity === null ? null : readPetActivityInput(c.r.activity);
-      if (input === undefined)
-        throw new ApiError(ERRORS.invalid, { field: "activity" });
-      c.deps.pet?.setActivity(c.id, c.m, input);
-    },
-  },
-  petReact: {
-    run: (c) => {
-      need(c, "pet");
-      const input = readPetReactionInput(c.body);
-      if (!input) throw new ApiError(ERRORS.invalid, { field: "reaction" });
-      c.deps.pet?.react(c.id, c.m, input);
     },
   },
   registerTools: {

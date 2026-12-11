@@ -51,7 +51,6 @@ export interface StagedPlugin {
     from: string;
     addedHosts: string[];
     addedMedia: boolean;
-    addedPet?: boolean;
     addedSystemMonitor?: boolean;
     addedTools: boolean;
     addedWorkspace?: ("files" | "git")[];
@@ -106,14 +105,12 @@ export function placeholderManifest(id: string): PluginManifest {
     permissions: {
       hosts: [],
       media: false,
-      pet: false,
       systemMonitor: false,
       tools: false,
     },
     menu: [],
     widgets: [],
     desktop: [],
-    petEvents: [],
     mcp: [],
     settings: { fields: [] },
   };
@@ -210,7 +207,6 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
         u.mcpChanged.every((id) => typeof id === "string")
           ? u.mcpChanged
           : [],
-      ...(typeof u.addedPet === "boolean" ? { addedPet: u.addedPet } : {}),
       ...(typeof u.addedSystemMonitor === "boolean"
         ? { addedSystemMonitor: u.addedSystemMonitor }
         : {}),

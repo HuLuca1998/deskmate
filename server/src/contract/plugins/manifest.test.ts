@@ -106,7 +106,6 @@ test("清单：只有必填项也能装，四个挂载处都可以没有", () =>
   assert.deepEqual(r.manifest.permissions, {
     hosts: [],
     media: false,
-    pet: false,
     systemMonitor: false,
     tools: false,
   });
@@ -436,7 +435,6 @@ test("agentGrowth：新要开场带入、新加免问工具、配额变大才算
   const base = {
     hosts: [],
     media: false,
-    pet: false,
     systemMonitor: false,
     tools: true,
   };

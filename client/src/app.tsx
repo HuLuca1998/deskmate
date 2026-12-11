@@ -30,7 +30,7 @@ import { inClient, isDesktop, useCompact } from "./lib/platform.ts";
 import { qk } from "./lib/query-keys.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
-import { openerPanel, pluginPanelId } from "./plugins/plugin-panels.ts";
+import { openerPanel } from "./plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
@@ -169,10 +169,6 @@ export function App({ initial, savedDock }: AppProps) {
     closeSettings: () => setSettingsTab(undefined),
     resetDock: () => controls.current?.reset(),
     permissionNeeded: setNeeded,
-    openPluginPanel: (plugin, menu) => {
-      setSettingsTab(undefined);
-      controls.current?.open(pluginPanelId(plugin, menu));
-    },
     pluginFailed: (failed) => {
       const plugins = queryClient.getQueryData<PluginInfo[]>(qk.plugins) ?? [];
       showPluginFailedToast(failed, plugins, (target) => {

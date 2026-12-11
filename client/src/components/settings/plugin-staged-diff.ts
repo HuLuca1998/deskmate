@@ -4,7 +4,6 @@ export interface StagedUpgradeDiff {
   moreAsked: boolean;
   addedHosts: ReadonlySet<string>;
   addedMedia: boolean;
-  addedPet: boolean;
   addedSystemMonitor: boolean;
   addedTools: boolean;
   addedWorkspace: ReadonlySet<"files" | "git">;
@@ -20,7 +19,6 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
       moreAsked: false,
       addedHosts: new Set(),
       addedMedia: false,
-      addedPet: false,
       addedSystemMonitor: false,
       addedTools: false,
       addedWorkspace: new Set(),
@@ -34,14 +32,12 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
   const removedMcp = changedList.filter((id) => !mcpIds.has(id));
   const addedHosts = new Set(up.addedHosts);
   const addedMedia = up.addedMedia;
-  const addedPet = Boolean(up.addedPet);
   const addedSystemMonitor = Boolean(up.addedSystemMonitor);
   const addedTools = Boolean(up.addedTools);
   const addedWorkspace = new Set(up.addedWorkspace ?? []);
   const moreAsked =
     addedHosts.size > 0 ||
     addedMedia ||
-    addedPet ||
     addedSystemMonitor ||
     addedTools ||
     addedWorkspace.size > 0 ||
@@ -53,7 +49,6 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
     moreAsked,
     addedHosts,
     addedMedia,
-    addedPet,
     addedSystemMonitor,
     addedTools,
     addedWorkspace,

@@ -19,7 +19,6 @@ import type { EnvironmentService } from "./modules/environment/service.ts";
 import type { MediaService } from "./modules/media/service.ts";
 import { PermissionService } from "./modules/permissions/service.ts";
 import { macPermissions } from "./modules/permissions/system.ts";
-import { PetService } from "./modules/pet/service.ts";
 import { PlacementService } from "./modules/placements/service.ts";
 import { DesktopCards } from "./modules/plugins/desktop.ts";
 import { settleWithin } from "./modules/plugins/restart.ts";
@@ -89,7 +88,6 @@ let updater: Updater | undefined;
 let plugins: PluginService | undefined;
 let media: MediaService | undefined;
 let discord: DiscordService | undefined;
-let pet: PetService | undefined;
 let systemMonitor: SystemMonitorService | undefined;
 let mcp: ReturnType<typeof createMcp> | undefined;
 let chat: Chat | undefined;
@@ -114,7 +112,6 @@ const workbenchFile = new JsonFile(home?.configDir, "workbench.json");
 const placementsFile = new JsonFile(home?.configDir, "placements.json");
 const pluginsFile = new JsonFile(home?.pluginsDir, "registry.json");
 const discordFile = new JsonFile(home?.configDir, "discord.json");
-const petLinkagesFile = new JsonFile(home?.configDir, "pet-linkages.json");
 
 /**
  * 退出。不只用 app.quit()：测试客户端里实测它只是「请每个窗口关闭」，
@@ -129,7 +126,6 @@ async function shutdown(): Promise<void> {
   // 插件收尾时可能又写了东西：再落一遍
   JsonFile.flushAll();
   pluginState?.flush();
-  pet?.stop();
   systemMonitor?.stop();
   workspace?.dispose();
   chat?.shutdown();
@@ -166,7 +162,6 @@ async function start(): Promise<void> {
     syncBackgrounds();
     syncIsland();
     syncGeneral();
-    pet?.syncGlobalEnabled();
   });
   let islandVisible = () => mode.allowIsland && settings.get().island.enabled;
   const startHidden = !shotsDir && settings.get().general.startHidden;
@@ -248,7 +243,6 @@ async function start(): Promise<void> {
     events,
     projects: () => chat?.projects,
     desktop,
-    pet: () => pet,
   });
   plugins = new PluginService({
     root:
@@ -272,25 +266,6 @@ async function start(): Promise<void> {
     events,
     discordFile,
   }));
-  // 灵动岛宠物联动（adr-013）：按插件开关闸门 + 多插件优先级仲裁
-  pet = new PetService({
-    file: petLinkagesFile,
-    events,
-    petEnabled: () => settings.get().island.pet,
-    manifestOf: (id) => plugins?.manifestOf(id),
-    activeManifestOf: (id) => plugins?.active(id)?.manifest,
-    onAction: (pluginId, manifest, action) => {
-      if (action.type === "openDesktop") {
-        desktop.show(pluginId, action.target, manifest, true);
-      } else {
-        showClient();
-        events.publish("ui.openPluginPanel", {
-          plugin: pluginId,
-          menu: action.target,
-        });
-      }
-    },
-  });
   systemMonitor = new SystemMonitorService(
     new MacSystemCollector(home?.binDir),
   );
@@ -314,7 +289,6 @@ async function start(): Promise<void> {
     state: pluginState,
     media,
     desktop,
-    pet,
     systemMonitor,
     tools: mcp.service.hub,
   });
@@ -332,7 +306,6 @@ async function start(): Promise<void> {
     pins,
     placements,
     island,
-    pet,
     motion,
     drag,
     permissions,

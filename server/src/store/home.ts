@@ -40,7 +40,6 @@ export interface DeskmateHome {
     readonly dock: string;
     readonly placements: string;
     readonly discord: string;
-    readonly petLinkages: string;
     readonly pluginRegistry: string;
   };
 }
@@ -89,7 +88,6 @@ export function createDeskmateHome(root: string): DeskmateHome {
       dock: path.join(configDir, "dock.json"),
       placements: path.join(configDir, "placements.json"),
       discord: path.join(configDir, "discord.json"),
-      petLinkages: path.join(configDir, "pet-linkages.json"),
       pluginRegistry: path.join(pluginsDir, "registry.json"),
     },
   };

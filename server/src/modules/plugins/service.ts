@@ -153,11 +153,6 @@ export class PluginService {
     };
   }
 
-  /** 任意已装插件的清单（含停用中的，供设置页读宠物联动开关） */
-  manifestOf(id: string): PluginManifest | undefined {
-    return this.loaded.get(id)?.manifest;
-  }
-
   /** 只读安装来源，授权不信插件自己传的地址。 */
   sourceOf(id: string): string | undefined {
     return this.loaded.get(id)?.record.source;
@@ -265,8 +260,6 @@ export class PluginService {
             .sort(),
           addedMedia:
             manifest.permissions.media && !existing.manifest.permissions.media,
-          addedPet:
-            manifest.permissions.pet && !existing.manifest.permissions.pet,
           addedSystemMonitor:
             manifest.permissions.systemMonitor &&
             !existing.manifest.permissions.systemMonitor,

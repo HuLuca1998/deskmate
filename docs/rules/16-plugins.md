@@ -1,7 +1,7 @@
 # 16 · 插件规范与插件仓库规范
 
 本文是 Deskmate 外来插件的设计、目录组织、配置、数据与缓存隔离、界面与发布的统一规范。
-架构原理见 [adr-009](../adr-009-外来插件与热安装.md)、[adr-013](../adr-013-宠物接口与动作系统.md) 与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)。
+架构原理见 [adr-009](../adr-009-外来插件与热安装.md) 与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)。
 
 ---
 
@@ -44,7 +44,6 @@ deskmate-plugin-<id>/
   "permissions": {
     "hosts": [],          // 最小化声明：仅列出确实需要访问的域名，禁止 *.com 顶级通配
     "media": false,       // 读取/控制本机正在播放
-    "pet": false,         // 联动灵动岛宠物（adr-013）：默认不开启，仅在用户明确要求时声明
     "systemMonitor": true,// 只读本机资源快照（adr-015），SDK 里叫 ctx.system
     "tools": true         // 用 ctx.tools 给 agent 提供工具（adr-016），必须有 main
   },
@@ -76,7 +75,7 @@ deskmate-plugin-<id>/
 - **`engines.deskmate` 版本对照**：
   - `^1.0`：基础沙箱、菜单、组件、桌面卡片、设置、`ctx.http`、`ctx.media`、`ctx.data.get/save`
   - `^1.1`：`ctx.data.read/write` 按键读写
-  - `^1.2`：`ctx.pet` 灵动岛宠物联动与 `contributes.petEvents`
+  - `^1.2`：（宠物联动，2026-12-11 删掉）
   - `^1.3`：`ctx.cache` 独立可清理插件缓存与 `setting.json` 默认配置规范
   - `^1.4`：`permissions.systemMonitor` 与 `ctx.system`（adr-015）
   - `^1.5`：`permissions.tools` 与 `ctx.tools`、`contributes.mcp`（adr-016）
@@ -148,9 +147,8 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
-5. **宠物联动默认不开启（product.md 第 83 条）**：除非用户明确提出需要宠物联动，新插件**一律不声明 `permissions.pet` 与 `contributes.petEvents`**。仅在用户明确要求的插件里接入 `ctx.pet`，且高频日常刷新不得弹气泡，仅重要通知或决策等待使用，并把每一类联动在 `contributes.petEvents` 中独立暴露给主人开关。
-6. **看不见就停**：页面看不见时停动画、停轮询（1.6 起听 `ctx.ui.onVisibility`，之前看 `document.visibilityState`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。`ctx.broadcast` 会先等这一端的订阅在宿主那边生效再发（最多 3 秒），所以先 `onMessage` 再发请求就收得到回音；对方没开着时消息照样丢，要的东西请求方自己重发，或者后台起来时广播一条「我起来了」、页面收到就重取（adr-021 补记 2026-12-11）。
-7. **收尾**：后台要存的东西在 `ctx.onDispose` 里存，限时 3 秒，过时直接关；崩溃、卡死不走收尾，重要数据随写随存。activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
+5. **看不见就停**：页面看不见时停动画、停轮询（1.6 起听 `ctx.ui.onVisibility`，之前看 `document.visibilityState`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。`ctx.broadcast` 会先等这一端的订阅在宿主那边生效再发（最多 3 秒），所以先 `onMessage` 再发请求就收得到回音；对方没开着时消息照样丢，要的东西请求方自己重发，或者后台起来时广播一条「我起来了」、页面收到就重取（adr-021 补记 2026-12-11）。
+6. **收尾**：后台要存的东西在 `ctx.onDispose` 里存，限时 3 秒，过时直接关；崩溃、卡死不走收尾，重要数据随写随存。activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
 
 ---
 

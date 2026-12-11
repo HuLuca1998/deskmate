@@ -19,8 +19,6 @@ export interface PluginPermissions {
   hosts: string[];
   /** 读正在播放、控制播放（adr-010 §3） */
   media: boolean;
-  /** 联动灵动岛宠物（adr-013 §2） */
-  pet: boolean;
   /** 只读采集本机系统资源快照（CPU/GPU/内存/磁盘/网络/电池/Top 进程，adr-015） */
   systemMonitor: boolean;
   /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
@@ -73,7 +71,6 @@ export function readPermissions(
     return {
       hosts: [],
       media: false,
-      pet: false,
       systemMonitor: false,
       tools: false,
     };
@@ -91,8 +88,6 @@ export function readPermissions(
   }
   if (r.media !== undefined && typeof r.media !== "boolean")
     errors.push("permissions.media");
-  if (r.pet !== undefined && typeof r.pet !== "boolean")
-    errors.push("permissions.pet");
   if (r.systemMonitor !== undefined && typeof r.systemMonitor !== "boolean")
     errors.push("permissions.systemMonitor");
   if (r.tools !== undefined && typeof r.tools !== "boolean")
@@ -140,7 +135,6 @@ export function readPermissions(
       : {}),
     hosts: [...new Set(hosts)],
     media: r.media === true,
-    pet: r.pet === true,
     systemMonitor: r.systemMonitor === true,
     tools: r.tools === true,
   };

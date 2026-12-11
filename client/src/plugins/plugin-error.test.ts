@@ -95,7 +95,7 @@ test("重连补发守卫：首次连接实时事件放行；重连后 ping 之�
 });
 
 test("一次性指令的名单：都是认识的事件，都不是状态类（.changed）", () => {
-  assert.ok(ONE_SHOT.size >= 8);
+  assert.ok(ONE_SHOT.size >= 7);
   for (const type of ONE_SHOT) {
     assert.ok((EVENT_TYPES as readonly string[]).includes(type), type);
     assert.ok(!type.endsWith("hanged"), type);

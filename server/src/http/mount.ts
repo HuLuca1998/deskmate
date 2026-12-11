@@ -27,8 +27,6 @@ import { ownerApi } from "../modules/owner/api.ts";
 import type { OwnerService } from "../modules/owner/service.ts";
 import { permissionsApi } from "../modules/permissions/api.ts";
 import type { PermissionService } from "../modules/permissions/service.ts";
-import { petApi } from "../modules/pet/api.ts";
-import type { PetService } from "../modules/pet/service.ts";
 import { pinsApi } from "../modules/pins/api.ts";
 import type { PinService } from "../modules/pins/service.ts";
 import { placementsApi } from "../modules/placements/api.ts";
@@ -74,7 +72,6 @@ export interface Services {
   pins: PinService;
   placements: PlacementService;
   island: IslandService;
-  pet: PetService;
   motion: ClientMotion;
   drag: DragService;
   permissions: PermissionService;
@@ -126,7 +123,6 @@ export function mountAll(s: Services): Router {
     ...pinsApi(s.pins),
     ...placementsApi(s.placements),
     ...islandApi(s.island),
-    ...petApi(s.pet),
     ...stageApi(s.motion),
     ...dragApi(s.drag),
     ...permissionsApi(s.permissions),

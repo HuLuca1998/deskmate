@@ -23,7 +23,6 @@ import { PluginFieldControl } from "./plugin-field.tsx";
 import { PluginInstallControl } from "./plugin-install.tsx";
 import { PluginList } from "./plugin-list.tsx";
 import { PluginMcpSection } from "./plugin-mcp-section.tsx";
-import { PluginPetSection } from "./plugin-pet-section.tsx";
 import { STATUS_DOT } from "./plugin-status.ts";
 import { PluginWorkspaceSection } from "./plugin-workspace-section.tsx";
 import type { SettingItem, SettingsSection } from "./sections.ts";
@@ -179,17 +178,6 @@ function pluginSubSection(
       ),
     });
   }
-  // 凡声明了 pet 权限的插件，在插件子菜单内自动挂载「灵动岛宠物联动」总开关与分项开关（product.md 第 79 条）；浏览器里不显示
-  if (isDesktop && m.permissions.pet) {
-    items.push({
-      id: `plugin.${m.id}.pet`,
-      name: "plugins:pet.title",
-      searchExtra: nameKey,
-      group: "plugins:groups.pet",
-      bare: true,
-      control: (env) => <PluginPetSection plugin={plugin} globalPetOn={env.settings.island.pet} />,
-    });
-  }
   // 凡声明了 media 权限的插件（音乐/歌词类），在插件子菜单内挂载 Discord「正在收听」同步面板（product.md 第 71 条）
   if (m.permissions.media) {
     items.push({
@@ -208,8 +196,7 @@ function pluginSubSection(
     !m.settings.page &&
     !hasWorkspace &&
     mcpServers.length === 0 &&
-    !m.permissions.media &&
-    (!isDesktop || !m.permissions.pet)
+    !m.permissions.media
   ) {
     items.push({
       id: `plugin.${m.id}.none`,

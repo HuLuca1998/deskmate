@@ -33,7 +33,7 @@
     },
     "hideMenubarIcon": {
       "name": "Hide menu bar icon",
-      "note": "Hide the mascot icon from the macOS menu bar; open Deskmate anytime from the Dynamic Island or Dock."
+      "note": "Hide the Deskmate icon from the macOS menu bar; open Deskmate anytime from the Dynamic Island or Dock."
     },
     "homeDir": {
       "name": "Dedicated data folder",
@@ -108,17 +108,6 @@
     "expanded": {
       "name": "Always expanded",
       "note": "Keep the island open without hovering over it."
-    },
-    "pet": {
-      "name": "Island pet",
-      "note": "Show a lively mascot roaming on the island, peeking around the camera notch, and perching on the edge. Turn off to disable completely."
-    },
-    "petSkin": {
-      "name": "Pet appearance",
-      "note": "Choose which companion lives on the island.",
-      "mochi": "Mochi",
-      "kitten": "Kitten",
-      "fluff": "Fluff"
     },
     "pinnedRows": {
       "name": "Always-visible top rows",

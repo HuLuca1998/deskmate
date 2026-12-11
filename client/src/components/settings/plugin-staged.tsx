@@ -1,16 +1,4 @@
-import {
-  Activity,
-  Check,
-  FileText,
-  GitBranch,
-  Globe,
-  Music,
-  Sparkles,
-  Terminal,
-  TriangleAlert,
-  Wrench,
-  X,
-} from "lucide-react";
+import { Activity, Check, FileText, GitBranch, Globe, Music, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -120,17 +108,6 @@ export function StagedCard({
             </span>
           ) : (
             <span className="text-muted-foreground">{t("plugins:staged.mediaNo")}</span>
-          )}
-        </Line>
-        <Line label={t("plugins:staged.pet")}>
-          {m.permissions.pet ? (
-            <span className={cn("flex items-center gap-1.5", diff.addedPet && "text-warn")}>
-              <Sparkles className="size-3 shrink-0 opacity-70" aria-hidden />
-              {t("plugins:staged.petYes")}
-              {diff.addedPet ? <small>{t("plugins:staged.added")}</small> : null}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">{t("plugins:staged.petNo")}</span>
           )}
         </Line>
         <Line label={t("plugins:staged.systemMonitor")}>

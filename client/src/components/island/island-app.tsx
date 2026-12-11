@@ -35,7 +35,6 @@ import { MissingTile } from "../../widgets/missing-tile.tsx";
 import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { Tip } from "../tooltip.tsx";
 import { IslandHead } from "./island-head.tsx";
-import { IslandPet } from "./pet/island-pet.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
 
 /** 叫界面做事的推送（打开设置之类）归客户端窗口管，岛不接 */
@@ -155,7 +154,6 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
         />
       ) : null}
       <IslandHead layout={layout} open={open} />
-      {island.pet ? <IslandPet layout={layout} open={open} skin={island.petSkin} /> : null}
       {/* 客户端收起时如有待答的工作区授权请求，在收起态右翼亮起柔和呼吸灯（不写字，遵守 product.md 第 55 条） */}
       {pendingCount > 0 && !open ? (
         <span
@@ -354,7 +352,7 @@ function Island({ layout, settings }: { layout: IslandLayout; settings: Settings
 /**
  * 灵动岛的页面（product.md 第 20、22、24、27、28、55 条）：收起时是接着刘海的一条黑的，
  * 鼠标移上去（或设了固定展开）横着拉开，下面的组件一块接一块浮出来；右上角的按钮打开客户端，点岛本身不打开。
- * 收起时不显示任何名字，留给以后的宠物（第 55 条）。
+ * 收起时不显示任何名字（第 55 条）。
  */
 export function IslandApp({ initial }: { initial: Settings }) {
   const { settings } = useSettings(initial);

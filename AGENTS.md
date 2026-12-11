@@ -67,7 +67,7 @@ Deskmate 是办公室里每个人电脑上的 agent 副手：替主人接活、�
 - `server/` ✱ — Node 一侧：Electron 主进程、preload、存盘、更新；`src/contract/` 是两边共用的约定
 - `client/` ✱ — 界面：React + Vite，版面是 dockview
 - `tmp/spike/` ✱（不进 git）— 一次性技术验证与测试客户端，不是正式骨架；验证完结论写回 adr-002
-- `tmp/design/` ✱（不进 git）— 吉祥物（骨架、动作、皮肤）和预览页；Dock 图标、菜单栏图标的源文件在 `server/assets/icons/`
+- `tmp/design/` ✱（不进 git）— 设计稿和预览页；Dock 图标、菜单栏图标的源文件在 `server/assets/icons/`
 - `scripts/` — 仓库级脚本：检查（入口 `check.mjs`，各项在 `check/`）、打包与发布（`build-macos-app.sh`、`release-macos.sh`，发布由用户发起）、画图标（`icons.swift`）
 - `.agents/skills/` ✱ — 项目 skill 的实体（清单在它的 `INDEX.md`），`.claude/skills` 软链过来
 - `.claude/hooks/` — 守护钩子，Claude 和 Codex 共用；`.claude/rules/` — 按文件类型自动载入的规范摘录（只对 Claude）
@@ -94,6 +94,6 @@ make start ARGS=--shots=<目录> # 真客户端自查（会在桌面上出窗口
 | 再加一个面板、组件、接口、agent、插件能力改哪里 | [docs/rules/17-extend.md](docs/rules/17-extend.md) |
 | 某件事有没有现成的做法（skill） | [.agents/skills/INDEX.md](.agents/skills/INDEX.md) |
 | 用户定了什么、还有什么没定 | [docs/product.md](docs/product.md) |
-| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 · `adr-007` 仓库重组 · `adr-008` 本机通信 · `adr-009` 外来插件与热安装 · `adr-010` 歌词插件 · `adr-011` 读正在播放 · `adr-012` Discord 正在收听 · `adr-013` 宠物接口与动作系统 · `adr-014` 专属数据目录与缓存隔离 · `adr-015` 资源监控与系统采集 · `adr-016` MCP 集中管理 · `adr-017` 对话与项目 · `adr-018` 环境与依赖 · `adr-019` agent 设置与模型表 · `adr-020` 工作区与工作台 · `adr-021` 插件接口 1.6 与插件性能 · `adr-022` 「打开」中介与对话联动 · `adr-023` 会话工作台 · `adr-024` web 版与三种终端 · `adr-025` Git 写操作第一批 · `adr-026` 子 agent 桥接派遣 · `adr-027` 记忆插件 · `adr-028` 工具卡片按种类显示 · `adr-029` 浏览器管家插件 · `adr-030` web 为主与插件出沙箱 |
+| 为什么这么设计 | `docs/adr-001` 架构 · `adr-002` 技术栈与实测 · `adr-003` 原生毛玻璃 · `adr-004` 插件接口 · `adr-005` 骨架的构建 · `adr-006` 版本与更新 · `adr-007` 仓库重组 · `adr-008` 本机通信 · `adr-009` 外来插件与热安装 · `adr-010` 歌词插件 · `adr-011` 读正在播放 · `adr-012` Discord 正在收听 · `adr-013` 宠物（已作废） · `adr-014` 专属数据目录与缓存隔离 · `adr-015` 资源监控与系统采集 · `adr-016` MCP 集中管理 · `adr-017` 对话与项目 · `adr-018` 环境与依赖 · `adr-019` agent 设置与模型表 · `adr-020` 工作区与工作台 · `adr-021` 插件接口 1.6 与插件性能 · `adr-022` 「打开」中介与对话联动 · `adr-023` 会话工作台 · `adr-024` web 版与三种终端 · `adr-025` Git 写操作第一批 · `adr-026` 子 agent 桥接派遣 · `adr-027` 记忆插件 · `adr-028` 工具卡片按种类显示 · `adr-029` 浏览器管家插件 · `adr-030` web 为主与插件出沙箱 |
 | 怎么跑、现在有什么 | [README.md](README.md) |
 | 前身的经验 | acpp（同级目录，只读）：adapter 协议实测、桌面壳、Discord 实测 |

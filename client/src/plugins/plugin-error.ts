@@ -76,7 +76,6 @@ export const ONE_SHOT: ReadonlySet<EventType> = new Set([
   "ui.closeSettings",
   "ui.closePanel",
   "ui.resetDock",
-  "ui.openPluginPanel",
   "ui.openTarget",
   "permissions.needed",
   "plugins.failed",

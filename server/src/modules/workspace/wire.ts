@@ -11,7 +11,6 @@ import {
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
 import { GitWriter } from "../../workspace/git-write.ts";
-import type { PetService } from "../pet/service.ts";
 import type { DesktopCards } from "../plugins/desktop.ts";
 import type { ProjectService } from "../projects/service.ts";
 import { WorkspaceGrants } from "./grants.ts";
@@ -26,7 +25,6 @@ export function wireWorkspace(o: {
   events: EventHub;
   projects(): ProjectService | undefined;
   desktop: DesktopCards;
-  pet(): PetService | undefined;
 }) {
   const projects = () => {
     const p = o.projects();
@@ -63,7 +61,6 @@ export function wireWorkspace(o: {
     service,
     lifecycle: {
       removed(id: string) {
-        o.pet()?.forgetPlugin(id);
         void clearPluginStorage(id);
       },
       stopped(id: string) {
@@ -72,7 +69,6 @@ export function wireWorkspace(o: {
         hub.dropOwner(id);
         closePluginStreams(id);
         o.desktop.closePlugin(id);
-        o.pet()?.clearPlugin(id);
       },
       uninstalled(id: string) {
         grants.revoke(id);
