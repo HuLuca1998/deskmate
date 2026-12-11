@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
+  fillPluginDir,
   type McpServerView,
   type McpStatus,
   type McpView,
@@ -282,6 +283,8 @@ export class McpService {
       if (live.has(id)) continue;
       this.runtime.stop(id);
     }
+    // 常驻的：插件一开就起（停了的在上面已经断开）
+    for (const desc of this.descs()) if (desc.keepAlive) void this.ensure(desc);
     this.changed();
   }
 
@@ -437,7 +440,8 @@ export class McpService {
           source: { kind: "plugin", plugin: p.id },
           kind: m.transport.kind,
           prefix: `${p.id}_${m.id}`,
-          transport: m.transport,
+          transport: p.dir ? fillPluginDir(m.transport, p.dir) : m.transport,
+          ...(m.keepAlive ? { keepAlive: true } : {}),
         });
     }
     for (const o of this.state.owners)

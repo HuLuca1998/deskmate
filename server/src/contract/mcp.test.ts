@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   exposedName,
+  fillPluginDir,
   fillSecrets,
   MAX_TOOL_NAME,
   readMcpEntry,
@@ -38,6 +39,42 @@ test("清单里的一项：名字必填，坏的连接方式不收", () => {
     readMcpEntry({ id: "a", name: "A", command: "x" })?.transport.kind,
     "stdio",
   );
+});
+
+test("清单里的一项：keepAlive 只收布尔，不写就没有", () => {
+  assert.equal(
+    readMcpEntry({ id: "a", name: "A", command: "x", keepAlive: true })
+      ?.keepAlive,
+    true,
+  );
+  assert.equal(
+    "keepAlive" in (readMcpEntry({ id: "a", name: "A", command: "x" }) ?? {}),
+    false,
+  );
+  assert.equal(
+    readMcpEntry({ id: "a", name: "A", command: "x", keepAlive: "yes" }),
+    undefined,
+  );
+});
+
+test("${plugin} 换成安装目录：命令、参数、环境都换；目录里的 $ 不当替换符；http 不动", () => {
+  const t = fillPluginDir(
+    {
+      kind: "stdio",
+      command: "${plugin}/bin/hub",
+      args: ["${plugin}/dist/hub.js", "--x=${plugin}"],
+      env: { HOME_DIR: "${plugin}" },
+    },
+    "/p/$&dir",
+  );
+  assert.deepEqual(t, {
+    kind: "stdio",
+    command: "/p/$&dir/bin/hub",
+    args: ["/p/$&dir/dist/hub.js", "--x=/p/$&dir"],
+    env: { HOME_DIR: "/p/$&dir" },
+  });
+  const h = { kind: "http" as const, url: "http://a/${plugin}", headers: {} };
+  assert.equal(fillPluginDir(h, "/p"), h);
 });
 
 test("贴来的配置：认 mcpServers 那一层，sse 和坏的一项列出名字", () => {

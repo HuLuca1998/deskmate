@@ -24,6 +24,8 @@ export interface McpServiceDeps {
   activePlugins(): {
     id: string;
     name: string;
+    /** 插件的安装目录：清单 stdio 命令里的 `${plugin}` 换成它（adr-029 §3.1） */
+    dir?: string;
     mcp: McpEntry[];
     /** 清单里装时免问的工具（adr-027 §9.5） */
     freeTools?: string[];
@@ -41,6 +43,8 @@ export interface Desc {
   prefix: string;
   transport?: McpTransport;
   free?: string[];
+  /** 插件开着就起，不等会话用到（adr-029 §3.1） */
+  keepAlive?: boolean;
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */

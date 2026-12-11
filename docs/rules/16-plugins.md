@@ -92,6 +92,7 @@ deskmate-plugin-<id>/
     - **装时免问**：`permissions.freeTools: ["工具名"]`（要先有 `tools: true`），agent 调它们不再问主人；自标 `outward` 的不算，主人在 MCP 管理器里改回「每次问」以主人为准。
     - **数据配额**：`permissions.dataQuota`（MB，1～16），`ctx.data` 上限跟着放开。
     - `run(args, call)` 的 `call.origin` 多一个 `audience`（现在都是 `owner`）。三项权限在更新时变多都要主人再点头。
+  - `^1.12`：`contributes.mcp` 的 stdio 条目补两样（adr-029 §3.1）——参数、命令、环境里写 `${plugin}` 换成插件的安装目录（主人加的服务不换）；`keepAlive: true` 插件开着就起、停了就关，不等第一个用得着的会话，出错照旧停在「出错」等主人重启。
 - **两种插件，严格二选一**（product.md 第 113 条）：声明了 `views` 的是**会话插件**，只在对话界面里用，不能再声明 `menu`、`widgets`、`desktop`、`launcher`，`opens` 每一项都要写 `view`；别的是 **app 插件**。设置字段、给 agent 的工具、MCP 两种都能有。一个会话插件可以给多个视图。
 - **版本写法**：只写 `^1.x`、`^1.x.y` 或精确版本；不写 `>=`、`*`，不声明兼容还没出的主版本（adr-021 §4）。
 - **能力判断**：1.6 起看 `ctx.api.granted`，不靠「属性在不在」。
