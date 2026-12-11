@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { McpTransport } from "../contract/mcp.ts";
 import { readyChildEnv } from "../env/child-env.ts";
+import type { SupervisedChild, Supervisor } from "../supervisor/supervisor.ts";
 
 /**
  * 内核连下游 MCP 服务的客户端（adr-016 §6）：stdio 起子进程，http 走 streamable HTTP。
@@ -84,7 +85,9 @@ export function readToolResult(raw: unknown): ToolResult {
 export class Downstream {
   private readonly transport: McpTransport;
   private readonly onExit: (reason: string) => void;
+  private readonly options: { id: string; supervisor?: Supervisor } | undefined;
   private proc: ChildProcess | undefined;
+  private child: SupervisedChild | undefined;
   private buffer = "";
   private stderr = "";
   private nextId = 1;
@@ -95,9 +98,14 @@ export class Downstream {
   private session: string | undefined;
   private closed = false;
 
-  constructor(transport: McpTransport, onExit: (reason: string) => void) {
+  constructor(
+    transport: McpTransport,
+    onExit: (reason: string) => void,
+    options?: { id: string; supervisor?: Supervisor },
+  ) {
     this.transport = transport;
     this.onExit = onExit;
+    this.options = options;
   }
 
   /** 连上并握手；失败抛错，错误里带 stderr 的最后几行 */
@@ -144,7 +152,9 @@ export class Downstream {
     this.closed = true;
     for (const p of this.pending.values()) p.reject(new Error("closed"));
     this.pending.clear();
-    this.proc?.kill();
+    if (this.child) void this.child.stop();
+    else this.proc?.kill();
+    this.child = undefined;
     this.proc = undefined;
   }
 
@@ -158,10 +168,20 @@ export class Downstream {
     env: Record<string, string>,
   ): void {
     // 直接起，不包 shell：环境是启动时读到的主人的完整环境，PATH 里有 nvm、Homebrew（adr-018）
-    const proc = spawn(t.command, t.args, {
-      env: { ...env, ...t.env },
-      stdio: ["pipe", "pipe", "pipe"],
+    const childEnv = { ...env, ...t.env };
+    this.child = this.options?.supervisor?.spawn({
+      key: `mcp:${this.options.id}`,
+      kind: "mcp",
+      command: t.command,
+      args: t.args,
+      env: childEnv,
     });
+    const proc =
+      this.child?.proc ??
+      spawn(t.command, t.args, {
+        env: childEnv,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
     this.proc = proc;
     proc.stdout?.setEncoding("utf8");
     proc.stdout?.on("data", (chunk: string) => {

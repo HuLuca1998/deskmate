@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
+import type { Supervisor } from "../../supervisor/supervisor.ts";
 
 /**
  * 起一个 ACP agent 进程：命令用「环境」里选中的那份、环境用启动时读到的主人的完整环境（adr-018 §1、§3），
@@ -32,14 +34,32 @@ export type Resolve = (
 
 /** 真起进程：stdout 走 ACP，stderr 留最后一截，出错时给主人看 */
 export const processLauncher =
-  (resolve: Resolve): Launch =>
+  (resolve: Resolve, supervisor?: Supervisor): Launch =>
   (spec, cwd) => {
     const found = resolve(spec.command);
-    const proc = spawn(found?.file ?? spec.command, [...spec.args], {
+    const command = found?.file ?? spec.command;
+    const env = { ...(found?.env ?? process.env), ...spec.env };
+    const child = supervisor?.spawn({
+      key: `agent:${spec.command}:${randomBytes(3).toString("hex")}`,
+      kind: "agent",
+      command,
+      args: spec.args,
+      env: Object.fromEntries(
+        Object.entries(env).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      ),
       cwd,
-      env: { ...(found?.env ?? process.env), ...spec.env },
-      stdio: ["pipe", "pipe", "pipe"],
     });
+    const proc =
+      child?.proc ??
+      spawn(command, spec.args, {
+        cwd,
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    if (!proc.stdin || !proc.stdout || !proc.stderr)
+      throw new Error("ACP process requires piped stdio");
     let stderr = "";
     proc.stderr.setEncoding("utf8");
     proc.stderr.on("data", (c: string) => {
@@ -61,7 +81,8 @@ export const processLauncher =
         Readable.toWeb(proc.stdout) as ReadableStream<Uint8Array>,
       ),
       kill: () => {
-        if (!gone) proc.kill();
+        if (child) void child.stop();
+        else if (!gone) proc.kill();
       },
       onExit: (cb) => exits.push(cb),
     };
