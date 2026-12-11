@@ -68,6 +68,8 @@ export interface EnvironmentDeps {
   readShell?: typeof readShellEnv;
   /** 测试换掉常见目录 */
   known?: string[];
+  /** 起子进程的环境从哪个底子拼：默认本进程的 process.env（测试替身给空的，不带进本机的 PATH） */
+  base?: NodeJS.ProcessEnv;
 }
 
 /** 一份，带上它是不是在 PATH 里 */
@@ -144,7 +146,7 @@ export class EnvironmentService {
       const shell = await (this.d.readShell ?? readShellEnv)(this.d.shell);
       this.shellOk = Boolean(shell);
       this.env = childEnvFrom({
-        base: process.env,
+        base: this.d.base ?? process.env,
         shell,
         fallback: this.d.known ?? knownDirs(this.d.home),
         tail: [

@@ -1,6 +1,6 @@
 /**
  * macOS 的系统权限（product.md 第 62 条）：哪几样、现在开没开、收的一端怎么查。
- * 状态由主进程问系统（modules/permissions/system.ts），界面只看、只请求。
+ * 状态由主进程问系统（shell/permissions.ts），界面只看、只请求。
  */
 
 /** 辅助功能、屏幕录制、麦克风、通知 */

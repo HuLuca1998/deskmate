@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 无头自查（docs/rules/09-testing.md §8，adr-024 §4）：不起 Electron、桌面上什么都不出现。
- * 每种尺寸起一个只放内存的服务（server/src/headless/index.ts），无头 Chromium 打开界面，
+ * 每种尺寸起一个测试态的服务（server/src/serve.ts --test：真装配、临时目录、随机端口、假 agent），无头 Chromium 打开界面，
  * 走一遍会话工作台与三种尺寸适配（分界色差、10px 拉伸区、双击复位、盖层开收、手机抽屉与全屏切换、
  * 44×44 点击区、浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
@@ -51,7 +51,7 @@ async function loadPlaywright() {
 
 /** 起一个无头服务，等它打出 READY <地址>；可选追加环境变量（如 DESKMATE_SEED） */
 function startServer(extraEnv = {}) {
-  const child = spawn(process.execPath, [path.join(root, "server/src/headless/index.ts")], {
+  const child = spawn(process.execPath, [path.join(root, "server/src/serve.ts"), "--test"], {
     stdio: ["ignore", "pipe", "inherit"],
     env: { ...process.env, ...extraEnv },
   });

@@ -67,7 +67,7 @@ export class SessionService extends SessionCore {
     );
   }
 
-  /** 回执交给插件去撤回 / 恢复：装配时填（agent-stack.ts），没填就没有可撤回的 */
+  /** 回执交给插件去撤回 / 恢复：装配时填（agent-stack-core.ts），没填就没有可撤回的 */
   receipts: ReceiptRunner | undefined;
   /** 开场带入（adr-027 §9.1）：开着 permissions.context 的插件、怎么问它们；装配时填 */
   contextPlugins: (() => string[]) | undefined;
@@ -147,6 +147,11 @@ export class SessionService extends SessionCore {
     );
     const notes = this.notes.get(id) ?? [];
     this.notes.set(id, [...notes, receiptNote(action, target.title)]);
+  }
+
+  /** 对话的 MCP 挂载令牌（还没连过进程的没有） */
+  mountOf(id: string): string | undefined {
+    return this.d.store.list().find((x) => x.id === id)?.mount;
   }
 
   /** 网关的一次调用记进挂载所属的对话（adr-028 §5）；不属于哪个对话的（命令行挂的）不记 */

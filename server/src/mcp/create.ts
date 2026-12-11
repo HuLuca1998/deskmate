@@ -9,7 +9,7 @@ import { handleMcpHttp } from "./gateway.ts";
 
 /**
  * 把 MCP 登记表装起来（adr-016）。不碰 Electron：密钥怎么加密（vault）、stdio 挂法用哪个可执行文件当桥（bridge）
- * 由装的一方给。客户端（mcp/electron.ts）和无头服务的真 agent 模式用的是这同一份。
+ * 由装的一方给。core/create.ts 装它，密钥怎么加密由外壳给（shell/vault.ts）。
  */
 
 export interface McpBundle {

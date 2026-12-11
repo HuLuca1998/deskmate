@@ -194,3 +194,16 @@ core 起的子进程有三类：agent（ACP）、外部 MCP 程序、插件后�
 
 - 打包版里用 Electron 自带的二进制当 Node 跑插件（MCP 桥已经这么做，插件的长驻进程还没试）。
 - 不透明来源的 iframe 里，插件页面原来用到的浏览器能力（`EventSource`、Worker、`fetch` 自己的静态文件）都还能用。
+
+---
+
+## 补记 · 第 2 期做完（2026-12-11）
+
+- `server/src/core/create.ts` 的 `createCore(host)` 是唯一的装配，`core/host.ts` 列出外面交进来的东西。Electron 外壳（`index.ts`）、纯 Node 入口（`serve.ts`）、接口测试（`testing/core.ts` 的 `testCore()`）都调它。`headless/services.ts` 和三个内存版服务删掉，`headless/` 改名 `testing/`。
+- 外壳才有的搬进 `shell/`：钥匙串、系统权限、选文件夹框、插件沙箱（第 3 期删）。`make check` 拦 `index.ts`、`windows/`、`shell/`、`preload/`、`selfcheck/` 之外 import electron。
+- 纯 Node 里起一整套约 20 毫秒（`core/create.test.ts`）。
+- **测试态**（`mode: "test"`）：设 `DESKMATE_MODE=test`，子进程也看得到；`env/jobs.ts` 的 `runCommand` 这时不跑 brew、npm、xcode-select，只记一行；Codex 设置页读写临时目录里的样例配置；不读正在播放、不连 Discord。
+- **局域网**：`serve.ts --lan` 听 `0.0.0.0`。Host 检查放宽到 IP 字面量和 `*.local`，令牌照样要；推送的来源检查改成「和 Host 同源」。令牌现在每次启动换一个，固定令牌和多人身份放到对等通信那一期。
+- 同一个数据目录上已经有一个在跑（看 `runtime.json` 的 pid），`serve.ts` 不起第二个。
+- 能力表（`app.capabilities`）还没做，界面仍按 `window.deskmate` 判断；放到第 5 期和界面一起改。
+

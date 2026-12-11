@@ -44,6 +44,8 @@ export interface ApiServerOptions {
    * 正式的客户端不给——谁能从浏览器进来还没定
    */
   web?: { dir: string };
+  /** 局域网部署（product.md 第 135 条）：Host 也认 IP、*.local 这些局域网里的名字；令牌照样要 */
+  lan?: boolean;
   log?(line: string): void;
 }
 
@@ -69,9 +71,27 @@ function sendError(
   send(res, httpStatus(error.code), fail(error, params, traceId));
 }
 
-/** 只认本机：Host 是 127.0.0.1 或 localhost 加我们的端口 */
-export function hostAllowed(host: string | undefined, port: number): boolean {
-  return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * 查 Host（挡 DNS 重绑定）：本机只认 127.0.0.1、localhost 加我们的端口；
+ * 局域网部署再认 IP 字面量和 *.local（这些名字外网的网页借不来）
+ */
+export function hostAllowed(
+  host: string | undefined,
+  port: number,
+  lan = false,
+): boolean {
+  if (host === `127.0.0.1:${port}` || host === `localhost:${port}`) return true;
+  if (!lan || !host) return false;
+  const at = host.lastIndexOf(":");
+  if (at < 0 || host.slice(at + 1) !== String(port)) return false;
+  const name = host.slice(0, at);
+  return (
+    IPV4.test(name) ||
+    (name.startsWith("[") && name.endsWith("]")) ||
+    /^[a-z0-9-]+\.local$/i.test(name)
+  );
 }
 
 function readBody(req: http.IncomingMessage): Promise<string> {
@@ -162,12 +182,14 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     events: opts.events,
     pingMs: opts.pingMs,
     hostAllowed: (host) =>
-      hostAllowed(host, (server.address() as AddressInfo | null)?.port ?? 0),
-    // 同源的页面：服务自己发出去的界面
-    originAllowed: (origin) =>
-      opts.web !== undefined &&
-      origin ===
-        `http://127.0.0.1:${(server.address() as AddressInfo | null)?.port ?? 0}`,
+      hostAllowed(
+        host,
+        (server.address() as AddressInfo | null)?.port ?? 0,
+        opts.lan,
+      ),
+    // 同源的页面：服务自己发出去的界面（Host 已经查过）
+    originAllowed: (origin, host) =>
+      opts.web !== undefined && origin === `http://${host}`,
   });
 
   async function handle(
@@ -176,7 +198,7 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     traceId: string,
   ) {
     const port = (server.address() as AddressInfo | null)?.port ?? 0;
-    if (!hostAllowed(req.headers.host, port))
+    if (!hostAllowed(req.headers.host, port, opts.lan))
       return sendError(res, ERRORS.forbidden, {}, traceId);
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     if (opts.mcp && url.pathname.startsWith("/mcp/"))
@@ -224,12 +246,16 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
   return server;
 }
 
-/** 在 127.0.0.1 的指定或随机端口上开起来，回实际端口号 */
-export function listen(server: http.Server, port = 0): Promise<number> {
+/** 在指定或随机端口上开起来（默认只听 127.0.0.1），回实际端口号 */
+export function listen(
+  server: http.Server,
+  port = 0,
+  host = "127.0.0.1",
+): Promise<number> {
   return new Promise((resolve, reject) => {
     const onError = (err: Error) => reject(err);
     server.once("error", onError);
-    server.listen(port, "127.0.0.1", () => {
+    server.listen(port, host, () => {
       server.off("error", onError);
       resolve((server.address() as AddressInfo).port);
     });
@@ -244,16 +270,17 @@ export function listen(server: http.Server, port = 0): Promise<number> {
 export async function listenPlan(
   server: http.Server,
   plan: PortPlan,
+  host?: string,
 ): Promise<number> {
-  if (plan.kind === "exact") return listen(server, plan.port);
+  if (plan.kind === "exact") return listen(server, plan.port, host);
   for (let port = plan.start; port <= plan.end; port++) {
     try {
-      return await listen(server, port);
+      return await listen(server, port, host);
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException | null)?.code;
       if (code === "EADDRINUSE") continue;
       throw err;
     }
   }
-  return listen(server, 0);
+  return listen(server, 0, host);
 }

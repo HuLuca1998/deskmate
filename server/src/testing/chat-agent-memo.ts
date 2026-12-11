@@ -1,7 +1,7 @@
 /**
  * 假 agent 的「memo」场景（adr-028）：三次 MCP 调用，照 codex 的写法报（kind execute + rawInput.server/tool，
  * 收尾那条只带 rawOutput { result, error }）。查记忆回结构化结果、存记忆、读说明回 Markdown。
- * 存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（headless/index.ts）。演示数据，不进词条。
+ * 存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（testing/seed.ts）。演示数据，不进词条。
  */
 
 /** 存记忆那次调用：无头入口照这个记一条网关记录，参数要一模一样才配得上 */

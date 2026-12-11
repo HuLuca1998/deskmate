@@ -58,7 +58,7 @@ export function createChatWith(opts: {
   version: string;
   /** 命令找哪一份、用什么环境（环境服务，adr-018） */
   resolve: Resolve;
-  /** 自查换成进程内的假 agent（selfcheck/chat-agent.ts）：不起主人的 codex、agy，也就都当装了 */
+  /** 自查换成进程内的假 agent（testing/chat-agent.ts）：不起主人的 codex、agy，也就都当装了 */
   launch?: Launch;
 }): Chat {
   const data = opts.home ? path.join(opts.home.dataDir, "sessions") : undefined;

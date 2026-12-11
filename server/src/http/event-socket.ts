@@ -34,7 +34,7 @@ export function attachEventSocket(
     pingMs?: number;
     hostAllowed(host: string | undefined): boolean;
     /** file:// 之外还认哪个来源；不给就只认 file:// */
-    originAllowed?(origin: string): boolean;
+    originAllowed?(origin: string, host: string | undefined): boolean;
   },
 ): void {
   server.on(
@@ -53,7 +53,7 @@ export function attachEventSocket(
       if (
         origin !== undefined &&
         origin !== "file://" &&
-        !opts.originAllowed?.(origin)
+        !opts.originAllowed?.(origin, req.headers.host)
       )
         return refuse("403 Forbidden");
       const protocols = String(req.headers["sec-websocket-protocol"] ?? "")

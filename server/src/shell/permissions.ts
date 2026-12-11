@@ -2,8 +2,8 @@ import { shell, systemPreferences } from "electron";
 import type {
   PermissionId,
   PermissionStatus,
-} from "../../contract/permissions.ts";
-import type { PermissionSystem } from "./service.ts";
+} from "../contract/permissions.ts";
+import type { PermissionSystem } from "../modules/permissions/service.ts";
 
 /** 系统设置里各个权限那一页（x-apple.systempreferences 链接，macOS 13 起照旧能用） */
 const PANES: Record<PermissionId, string> = {

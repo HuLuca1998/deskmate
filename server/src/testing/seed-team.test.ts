@@ -4,16 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { progressOf } from "../contract/chat/tree.ts";
-import { EventHub } from "../http/events-hub.ts";
 import { taskTree } from "../modules/sessions/tree-view.ts";
-import { fakeChatLaunch } from "../selfcheck/chat-agent.ts";
+import { testCore } from "./core.ts";
 import { seedTeam } from "./seed-team.ts";
-import { memoryServices } from "./services.ts";
 
 /** 无头自查的示例数据（DESKMATE_SEED=team）：界面要看的每一种样子都得真的在里面 */
 
 test("示例任务树：主对话有计划和目标，下级里有做完的、在干的（又派了一层）、等上级答的、出错的；角色有评分和按配置的统计", async () => {
-  const services = memoryServices(new EventHub(), { launch: fakeChatLaunch });
+  const core = await testCore();
+  const { services } = core;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "seed-team-"));
   const project = await services.chat.projects.add(dir);
   assert.ok(project);
@@ -68,5 +67,5 @@ test("示例任务树：主对话有计划和目标，下级里有做完的、�
     ),
   );
   assert.ok(view.calls.some((c) => c.ownerScore === 80));
-  services.chat.sessions.shutdown();
+  await core.dispose();
 });

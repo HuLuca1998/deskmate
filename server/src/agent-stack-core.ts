@@ -7,6 +7,7 @@ import type { EventHub } from "./http/events-hub.ts";
 import type { McpBundle } from "./mcp/create.ts";
 import { CodexService } from "./modules/codex/service.ts";
 import { createEnvironment } from "./modules/environment/create.ts";
+import type { EnvironmentService } from "./modules/environment/service.ts";
 import type { PluginService } from "./modules/plugins/service.ts";
 import type { DeskmateHome } from "./store/home.ts";
 
@@ -34,16 +35,21 @@ export function createAgentStackWith(opts: {
   events: EventHub;
   packaged: boolean;
   version: string;
+  /** 测试：换成不读主人 shell、PATH 指向空目录的环境（界面上每样依赖都是缺的，按钮都看得到） */
+  environment?: EnvironmentService;
   /** 自查：换成进程内的假 agent，不起主人的 codex、agy；正式启动不给（自查的代码也就不加载） */
   fakeLaunch?: Launch | undefined;
 }) {
-  const environment = createEnvironment({
-    ...opts,
-    ...(opts.host.openInTerminal
-      ? { openInTerminal: opts.host.openInTerminal }
-      : {}),
-  });
-  if (!opts.idle) void environment.start();
+  const environment =
+    opts.environment ??
+    createEnvironment({
+      ...opts,
+      ...(opts.host.openInTerminal
+        ? { openInTerminal: opts.host.openInTerminal }
+        : {}),
+    });
+  // 替身不扫本机：界面自查要看的就是「都缺」的样子
+  if (!opts.idle && !opts.environment) void environment.start();
   const mcp = opts.host.mcp((line) => console.error(line));
   const chat: Chat = createChatWith({
     ...opts,

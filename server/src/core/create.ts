@@ -1,0 +1,285 @@
+import os from "node:os";
+import path from "node:path";
+import { createAgentStackWith } from "../agent-stack-core.ts";
+import type { Endpoint } from "../contract/checks.ts";
+import { EventHub } from "../http/events-hub.ts";
+import { mountAll, type Services } from "../http/mount.ts";
+import { removeRuntime, writeRuntime } from "../http/runtime-file.ts";
+import { createApiServer, listenPlan, newToken } from "../http/server.ts";
+import { createMcpWith } from "../mcp/create.ts";
+import { startNowPlaying } from "../media/start.ts";
+import { AppService } from "../modules/app/service.ts";
+import { DiagService } from "../modules/diag/service.ts";
+import { DockService } from "../modules/dock/service.ts";
+import type { Vault } from "../modules/mcp/secrets.ts";
+import { PermissionService } from "../modules/permissions/service.ts";
+import { PlacementService } from "../modules/placements/service.ts";
+import { DesktopCards } from "../modules/plugins/desktop.ts";
+import { settleWithin } from "../modules/plugins/restart.ts";
+import { PluginService } from "../modules/plugins/service.ts";
+import { PluginState } from "../modules/plugins/state.ts";
+import { SettingsService } from "../modules/settings/service.ts";
+import { StorageService } from "../modules/storage/service.ts";
+import { SystemMonitorService } from "../modules/system-monitor/service.ts";
+import { UiService } from "../modules/ui/service.ts";
+import { Updater } from "../modules/update/updater.ts";
+import { wireWorkspace } from "../modules/workspace/wire.ts";
+import { systemGit } from "../plugins/git.ts";
+import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
+import { JsonFile } from "../store/json-file.ts";
+import { MacSystemCollector } from "../system-monitor/collector.ts";
+import { inertDesktop } from "./desktop.ts";
+import type { CoreHost } from "./host.ts";
+
+/**
+ * 唯一的一份装配（adr-030 §3）：起全部服务和本机接口。Electron 外壳（index.ts）、纯 Node 服务（serve.ts）、
+ * 接口测试、无头自查都调它，差别只在 CoreHost 交进来的几样。这里不 import electron。
+ */
+export interface Core {
+  services: Services;
+  events: EventHub;
+  home: DeskmateHome | undefined;
+  endpoint: Endpoint;
+  port: number;
+  /** 起插件、查更新：listen 之后外壳把窗口开好了再调 */
+  start(): void;
+  /** 收掉全部服务和子进程（幂等），最后调 host.exit */
+  shutdown(code?: number): Promise<void>;
+}
+
+/** 没有钥匙串时：明文加前缀存，标明没加密（app 照常能用） */
+const PLAIN_VAULT: Vault = {
+  seal: async (text) => `plain:${text}`,
+  open: async (sealed) =>
+    sealed.startsWith("plain:") ? sealed.slice(6) : undefined,
+};
+
+export async function createCore(host: CoreHost): Promise<Core> {
+  const home = host.homeDir ? createDeskmateHome(host.homeDir) : undefined;
+  const configFile = (name: string) => new JsonFile(home?.configDir, name);
+  const test = host.mode === "test";
+  // 测试态：子进程（插件、装依赖的命令）都看得到，不做动主人系统的事；Codex 设置页改的是临时目录里的样例
+  if (test) process.env.DESKMATE_MODE = "test";
+  const events = new EventHub();
+  let shuttingDown: Promise<void> | undefined;
+  const settings = new SettingsService(
+    configFile("settings.json"),
+    events,
+    (next) => host.onSettings?.(next),
+  );
+  const ui = new UiService(events);
+  const desktopParts = (host.desktop ?? inertDesktop())({
+    settings,
+    events,
+    ui,
+  });
+  const updater = new Updater({
+    currentVersion: host.version,
+    build: host.build,
+    cacheDir: home?.updatesCacheDir,
+    bundle: host.updateBundle ?? null,
+    arch: process.arch,
+    onChange: (state) => events.publish("update.changed", state),
+    quit: () => void shutdown(0),
+  });
+  // 外来插件（adr-009、adr-014）：三层存储各自隔离在 plugins/state 与 cache/plugins
+  const pluginState = new PluginState(
+    { stateDir: home?.pluginsStateDir, cacheDir: home?.pluginsCacheDir },
+    events,
+  );
+  const storage = new StorageService({
+    home,
+    displayHomeDir: host.homeDir ?? path.join(os.homedir(), ".deskmate"),
+    pluginState,
+    events,
+    ...(host.folders?.open ? { openDir: host.folders.open } : {}),
+  });
+  const desktop = new DesktopCards(
+    events,
+    host.cards ?? { open: () => {}, close: () => {}, focus: () => {} },
+  );
+  let chatRef: { projects: Services["chat"]["projects"] } | undefined;
+  const workspace = wireWorkspace({
+    configDir: home?.configDir,
+    events,
+    projects: () => chatRef?.projects,
+    desktop,
+    ...(host.clearPluginStorage
+      ? { clearStorage: host.clearPluginStorage }
+      : {}),
+  });
+  const plugins = new PluginService({
+    root:
+      home?.pluginsInstalledDir ?? path.join(os.tmpdir(), "deskmate-plugins"),
+    records: new JsonFile(home?.pluginsDir, "registry.json"),
+    git: host.git ?? systemGit,
+    hosts: host.pluginHosts ?? { start: () => {}, stop: () => {} },
+    events,
+    state: pluginState,
+    lifecycle: workspace.lifecycle,
+    log: host.log,
+  });
+  const permissions = new PermissionService(
+    events,
+    host.permissions ?? {
+      status: () => "denied",
+      ask: async () => {},
+      openSettings: () => {},
+    },
+  );
+  // 正在播放与 Discord「正在收听」（adr-011、adr-012）：测试不读主人在放的歌、不连 Discord
+  const { media, discord } = startNowPlaying({
+    selfCheck: test,
+    allowDiscord: !test && Boolean(host.allowDiscord),
+    events,
+    discordFile: configFile("discord.json"),
+  });
+  const systemMonitor = new SystemMonitorService(
+    new MacSystemCollector(home?.binDir),
+  );
+  // 环境 → MCP 网关 → 对话（adr-018、016、017）
+  let port = 0;
+  const cli = path.join(
+    import.meta.dirname,
+    "..",
+    "cli",
+    import.meta.filename.endsWith(".ts") ? "index.ts" : "index.js",
+  );
+  const stack = createAgentStackWith({
+    home,
+    events,
+    packaged: host.build.packaged,
+    version: host.version,
+    plugins: () => plugins,
+    fakeLaunch: host.fakeLaunch,
+    ...(host.environment ? { environment: host.environment(events) } : {}),
+    ...(host.idle ? { idle: true } : {}),
+    host: {
+      mcp: (log) =>
+        createMcpWith({
+          home,
+          events,
+          plugins: () => plugins,
+          version: host.version,
+          log,
+          vault: host.vault ?? PLAIN_VAULT,
+          // stdio 挂法：用跑 core 的同一个可执行文件当 Node 跑命令行的 mcp-bridge
+          bridge: () => ({
+            command: process.execPath,
+            args: [cli, "mcp-bridge"],
+            env: {
+              ...(process.versions.electron
+                ? { ELECTRON_RUN_AS_NODE: "1" }
+                : {}),
+              ...(home ? { DESKMATE_RUNTIME: home.runtimeFile } : {}),
+            },
+          }),
+        }),
+      folders: host.folders ?? {
+        pickFolder: async () => undefined,
+        reveal: () => {},
+      },
+      ...(host.openInTerminal ? { openInTerminal: host.openInTerminal } : {}),
+    },
+  });
+  const { environment, mcp, chat, codex } = stack;
+  chatRef = chat;
+  const services: Services = {
+    workspace: workspace.service,
+    app: new AppService(() => ({
+      owner: os.userInfo().username,
+      version: host.version,
+    })),
+    settings,
+    dock: new DockService(
+      configFile("dock.json"),
+      configFile("workbench.json"),
+    ),
+    diag: new DiagService((line) => host.log(line)),
+    ui,
+    pins: desktopParts.pins,
+    placements: new PlacementService(configFile("placements.json"), events),
+    island: desktopParts.island,
+    motion: desktopParts.motion,
+    drag: desktopParts.drag,
+    permissions,
+    update: updater,
+    media,
+    discord,
+    plugins,
+    pluginState,
+    desktop,
+    storage,
+    systemMonitor,
+    mcp: mcp.service,
+    mcpEndpoints: mcp.endpoints,
+    environment,
+    codex,
+    chat,
+  };
+
+  // 本机 HTTP 服务：要令牌、查 Host；/mcp/ 下是 MCP 网关（adr-016），认自己发的挂载令牌
+  const token = newToken();
+  const server = createApiServer({
+    token,
+    router: mountAll(services),
+    events,
+    log: host.log,
+    mcp: mcp.handle,
+    ...(host.webDir ? { web: { dir: host.webDir } } : {}),
+    lan: host.listenHost !== undefined && host.listenHost !== "127.0.0.1",
+  });
+  port = await listenPlan(server, host.port, host.listenHost);
+  mcp.setPort(port);
+  const runtimeFile = home
+    ? writeRuntime(home.root, {
+        port,
+        token,
+        pid: process.pid,
+        version: host.version,
+        mode: host.dev ? "dev" : "packaged",
+        homeDir: home.root,
+      })
+    : undefined;
+
+  /**
+   * 收尾：先把存盘落下去，等插件收尾（最多 3.5 秒），再落一遍，然后关子进程、服务、删 runtime.json。
+   * 被强杀（关机、强制退出）也不丢 200ms 合批里的改动。
+   */
+  async function shutdown(code = 0): Promise<void> {
+    shuttingDown ??= (async () => {
+      JsonFile.flushAll();
+      await settleWithin(async () => plugins.stopAll(), 3500);
+      JsonFile.flushAll();
+      pluginState.flush();
+      systemMonitor.stop();
+      workspace.dispose();
+      chat.shutdown();
+      environment.stop();
+      mcp.service.stopAll();
+      discord.stop();
+      media.stop();
+      updater.stop();
+      server.closeAllConnections();
+      server.close();
+      removeRuntime(runtimeFile);
+      desktopParts.destroy();
+      host.exit(code);
+    })();
+    return shuttingDown;
+  }
+
+  return {
+    services,
+    events,
+    home,
+    endpoint: { base: `http://127.0.0.1:${port}`, token },
+    port,
+    start() {
+      if (home) plugins.startAll();
+      // 打开后先查一次更新（没配置发布地址时什么都不做），之后每天一次
+      if (!test && !host.idle) updater.startDaily();
+    },
+    shutdown,
+  };
+}

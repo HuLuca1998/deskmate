@@ -1,7 +1,13 @@
 import { BrowserWindow, protocol, session } from "electron";
 import { settleWithin } from "../modules/plugins/restart.ts";
 import type { PluginHosts } from "../modules/plugins/service.ts";
-import { VIRTUAL_PREFIX } from "./files.ts";
+import type { WorkspaceService } from "../modules/workspace/service.ts";
+import { servePluginFile, VIRTUAL_PREFIX } from "../plugins/files.ts";
+import {
+  API_PREFIX,
+  handlePluginApi,
+  type PluginApiDeps,
+} from "../plugins/plugin-api.ts";
 
 /**
  * 外来插件在 Electron 这一侧的三件事（docs/adr-009-外来插件与热安装.md §3 和补记）：
@@ -145,4 +151,25 @@ export function pluginHosts(
     all: () =>
       [...wins.values()].map((w) => w.win).filter((w) => !w.isDestroyed()),
   };
+}
+
+/** 插件页面的协议：文件照发，__api 交给 plugin-api（插件 2.0 以后整个删掉，adr-030 §4） */
+export function mountPluginProtocol(
+  deps: Omit<PluginApiDeps, "workspace">,
+  workspace: WorkspaceService,
+): void {
+  protocol.handle(PLUGIN_SCHEME, async (req) => {
+    const url = new URL(req.url);
+    const active = deps.service.active(url.hostname);
+    if (!active) return new Response("not found", { status: 404 });
+    if (url.pathname.startsWith(API_PREFIX))
+      return handlePluginApi(req, url.hostname, { ...deps, workspace });
+    return servePluginFile(
+      url,
+      active.manifest,
+      active.dir,
+      undefined,
+      active.commit,
+    );
+  });
 }

@@ -11,7 +11,7 @@ import { memoScene } from "./chat-agent-memo.ts";
  * - 「perm」：一张权限卡，一直等主人
  * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
  * - 「memo」：三次 MCP 调用（codex 报成 execute + rawInput.server/tool）：查记忆（结构化结果）、存记忆、读说明（Markdown）。
- *   在 chat-agent-memo.ts；存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（headless/index.ts）
+ *   在 chat-agent-memo.ts；存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（testing/seed.ts）
  */
 
 const m = acp.methods;

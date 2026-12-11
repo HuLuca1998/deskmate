@@ -177,12 +177,19 @@ export class JobRunner {
   }
 }
 
-/** 跑一条命令，输出接到日志里；退出码不是 0 就算失败 */
+/**
+ * 跑一条命令，输出接到日志里；退出码不是 0 就算失败。
+ * 测试态（core 以 mode=test 起，adr-030 §5）不跑：brew、npm、xcode-select 会改主人的系统，记一行就算失败
+ */
 export function runCommand(
   file: string,
   args: string[],
   opts: { env: Record<string, string>; ctx: JobContext; cwd?: string },
 ): Promise<void> {
+  if (process.env.DESKMATE_MODE === "test") {
+    opts.ctx.log(`test mode: not running ${file} ${args.join(" ")}\n`);
+    return Promise.reject(new Error("test mode: system installs are off"));
+  }
   return new Promise((resolve, reject) => {
     const proc = spawn(file, args, {
       env: opts.env,

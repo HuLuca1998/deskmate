@@ -24,7 +24,7 @@ import { RestartPolicy } from "./restart.ts";
 import type { PluginState } from "./state.ts";
 import { checkUpdates } from "./updates.ts";
 
-/** 后台代码的沙箱进程怎么起、怎么停：由 plugins/electron.ts 交进来，service 不碰 Electron */
+/** 后台代码的沙箱进程怎么起、怎么停：由外壳交进来（shell/plugin-sandbox.ts），service 不碰 Electron */
 export interface PluginHosts {
   /** 起这个插件的沙箱进程；进程没了（崩溃、没响应被关掉）时调 onGone */
   start(id: string, onGone: (reason: string) => void): void;

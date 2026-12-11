@@ -1,22 +1,23 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import os from "node:os";
 import { after, before, test } from "node:test";
 import { readEnvelope } from "../contract/api/envelope.ts";
 import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
-import { memoryServices } from "../headless/services.ts";
+import { inertDesktop } from "../core/desktop.ts";
+import { testCore } from "../testing/core.ts";
 import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
 import { mountAll } from "./mount.ts";
 import { BODY_LIMIT, createApiServer, listen } from "./server.ts";
 
 /**
  * 起一个真的本机服务，按 docs/rules/15-api.md 把鉴权、信封、错误码、推送都真调一遍。
- * 用的是真的 service（设置、版面……），存盘落在临时目录；装配和无头自查共用（headless/services.ts）。
+ * 用的是真的 service（设置、版面……），存盘落在临时目录；装配和外壳、serve.ts 同一份（core/create.ts），这里另起一个服务好调心跳间隔。
  */
 const TOKEN = "t".repeat(32);
 let port = 0;
 let server: http.Server;
-const events = new EventHub();
 const frames: string[] = [];
 /** 假的小窗口：记下开了哪些，关的时候照真的那样回调 */
 const opened = new Map<string, () => void>();
@@ -33,29 +34,33 @@ const islandSettings = {
   background: "clear" as const,
   pinnedRows: 0,
 };
-const services = memoryServices(events, {
-  frame: (line) => frames.push(line),
-  island: {
-    settings: () => islandSettings,
-    window: {
-      setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
-      setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
-      setVisible: (visible) => islandCalls.push(`visible ${visible}`),
+const core = await testCore({
+  log: (line) => frames.push(line),
+  desktop: inertDesktop({
+    island: {
+      settings: () => islandSettings,
+      visible: () => true,
+      window: {
+        setBounds: (r) => islandCalls.push(`bounds ${r.width}x${r.height}`),
+        setInteractive: (inside) => islandCalls.push(`interactive ${inside}`),
+        setVisible: (visible) => islandCalls.push(`visible ${visible}`),
+      },
+      openClient: () => islandCalls.push("openClient"),
+      toggleClient: () => islandCalls.push("toggleClient"),
+      closeClient: () => islandCalls.push("closeClient"),
     },
-    openClient: () => islandCalls.push("openClient"),
-    toggleClient: () => islandCalls.push("toggleClient"),
-    closeClient: () => islandCalls.push("closeClient"),
-  },
-  pins: {
-    open: (panel, onGone) => opened.set(panel, onGone),
-    close: (panel) => {
-      const gone = opened.get(panel);
-      opened.delete(panel);
-      gone?.();
+    pins: {
+      open: (panel, onGone) => opened.set(panel, onGone),
+      close: (panel) => {
+        const gone = opened.get(panel);
+        opened.delete(panel);
+        gone?.();
+      },
+      focus: (panel) => focused.push(panel),
     },
-    focus: (panel) => focused.push(panel),
-  },
+  }),
 });
+const { services, events } = core;
 const { pins, island } = services;
 const router = mountAll(services);
 
@@ -63,9 +68,10 @@ before(async () => {
   server = createApiServer({ token: TOKEN, router, events, pingMs: 200 });
   port = await listen(server);
 });
-after(() => {
+after(async () => {
   server.closeAllConnections();
   server.close();
+  await core.dispose();
 });
 
 /** 用 node:http 发：fetch 不让改 Host，测 Host 检查得自己发 */
@@ -138,7 +144,10 @@ test("成功：信封 code 0，带 data 和 traceId", async () => {
   const e = env(r);
   assert.equal(e?.code, 0);
   assert.equal(e?.msg, "ok");
-  assert.deepEqual(e?.data, { owner: "tester", version: "9.9.9" });
+  assert.deepEqual(e?.data, {
+    owner: os.userInfo().username,
+    version: "9.9.9",
+  });
   assert.ok((e?.traceId.length ?? 0) >= 6);
 });
 

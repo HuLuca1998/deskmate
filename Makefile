@@ -1,7 +1,7 @@
 # Deskmate 唯一的命令入口（adr-007）。make help 列出全部。
 # server/ 和 client/ 各有自己的 package.json 和依赖；这里只是把两边串起来。
 
-.PHONY: help install check lint format typecheck test verify icons build start web-check web-serve dev-stop dev-cli dev-clone-home app cli
+.PHONY: help install check lint format typecheck test verify icons build start serve web-check web-serve dev-stop dev-cli dev-clone-home app cli
 
 help: ## 列出全部命令
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -51,9 +51,13 @@ web-check: ## 界面无头自查（不起 Electron）：三种尺寸走一遍操
 	npm --prefix client run build
 	node scripts/web-check.mjs $(ARGS)
 
-web-serve: ## 起一个只放内存的无头服务，打出 READY <地址>，开在内置浏览器里给用户看；Ctrl-C 停
+web-serve: ## 起一个测试态的服务（临时目录、假 agent、示例数据），打出 READY <地址>，开在内置浏览器里看；Ctrl-C 停
 	npm --prefix client run build
-	node server/src/headless/index.ts
+	node server/src/serve.ts --test
+
+serve: ## 纯 Node 起 Deskmate（不带 Electron，界面在浏览器里）：开发态 ~/.deskmate-dev、47900 起；ARGS=--lan 让局域网连
+	npm --prefix client run build
+	node server/src/serve.ts $(ARGS)
 
 dev-stop: ## 精准停掉隔离开发实例（只认 ~/.deskmate-dev/runtime.json 的 PID，绝不碰正式版 App）
 	node scripts/dev-stop.mjs

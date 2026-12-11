@@ -5,6 +5,8 @@
  *   2. client 的界面代码不引 electron、不引 node:*（测试文件可以引 node:test 一类）
  *   3. server/src/contract/ 只放纯函数：不引 electron、不引 node:*，不引 contract 以外的文件
  *   4. server 不引 client
+ *   6. server 里只有外壳碰 electron（adr-030 §3）：index.ts、windows/、shell/、preload/、selfcheck/；
+ *      core 和各模块要在纯 Node 里跑（serve.ts、接口测试、无头自查）
  *   5. 发给插件的 sdk（server/src/plugins/sdk-*.ts）跑在插件的沙箱页面里：只许互相引用，
  *      引了别的，编出来的 sdk.js 会去取一个协议不发的文件，所有插件都连不上
  */
@@ -13,6 +15,7 @@ import { read, repoFiles, report } from "./repo.mjs";
 
 const SPEC = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 const SDK = /^server\/src\/plugins\/sdk-[a-z-]+\.ts$/;
+const SHELL = /^server\/src\/(index\.ts|(windows|shell|preload|selfcheck)\/)/;
 const errors = [];
 const files = repoFiles().filter((f) => /^(client|server)\/src\/.*\.(ts|tsx|cts|mts)$/.test(f));
 
@@ -21,6 +24,8 @@ for (const file of files) {
   const inContract = file.startsWith("server/src/contract/");
   for (const [, spec] of read(file).matchAll(SPEC)) {
     const bad = (why) => errors.push(`${file}: 引用了 ${spec}——${why}`);
+    if (spec === "electron" && file.startsWith("server/") && !SHELL.test(file))
+      bad("只有外壳（index.ts、windows/、shell/、preload/、selfcheck/）碰 electron，core 要在纯 Node 里跑");
     if (spec === "electron" || spec.startsWith("node:")) {
       if (inContract && !test) bad("contract 只放纯函数，两边都要能用");
       if (file.startsWith("client/") && !test) bad("界面跑在页面里，碰不到 Electron 和 Node");

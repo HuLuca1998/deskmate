@@ -1,13 +1,5 @@
-import { protocol } from "electron";
 import type { EventHub } from "../../http/events-hub.ts";
-import { clearPluginStorage } from "../../plugins/electron.ts";
-import { servePluginFile } from "../../plugins/files.ts";
-import {
-  API_PREFIX,
-  closePluginStreams,
-  handlePluginApi,
-  type PluginApiDeps,
-} from "../../plugins/plugin-api.ts";
+import { closePluginStreams } from "../../plugins/plugin-api.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
 import { GitWriter } from "../../workspace/git-write.ts";
@@ -25,6 +17,8 @@ export function wireWorkspace(o: {
   events: EventHub;
   projects(): ProjectService | undefined;
   desktop: DesktopCards;
+  /** 插件卸掉后清它来源下浏览器自己存的东西：只有外壳里有，没有就不清 */
+  clearStorage?: (id: string) => Promise<void>;
 }) {
   const projects = () => {
     const p = o.projects();
@@ -61,7 +55,7 @@ export function wireWorkspace(o: {
     service,
     lifecycle: {
       removed(id: string) {
-        void clearPluginStorage(id);
+        void o.clearStorage?.(id);
       },
       stopped(id: string) {
         requests.cancelPlugin(id);
@@ -73,26 +67,6 @@ export function wireWorkspace(o: {
       uninstalled(id: string) {
         grants.revoke(id);
       },
-    },
-    /** 协议装配迁到这里，保留原来的文件分发并注入工作区依赖。 */
-    mount(deps: Omit<PluginApiDeps, "workspace">) {
-      protocol.handle("deskmate-plugin", async (req) => {
-        const url = new URL(req.url);
-        const active = deps.service.active(url.hostname);
-        if (!active) return new Response("not found", { status: 404 });
-        if (url.pathname.startsWith(API_PREFIX))
-          return handlePluginApi(req, url.hostname, {
-            ...deps,
-            workspace: service,
-          });
-        return servePluginFile(
-          url,
-          active.manifest,
-          active.dir,
-          undefined,
-          active.commit,
-        );
-      });
     },
     dispose: () => service.dispose(),
   };

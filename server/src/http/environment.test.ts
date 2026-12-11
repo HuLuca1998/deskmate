@@ -5,7 +5,7 @@ import { readEnvelope } from "../contract/api/envelope.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { readEnvironment } from "../contract/environment.ts";
 import { environmentApi } from "../modules/environment/api.ts";
-import { memoryEnvironment } from "../modules/environment/memory.ts";
+import { memoryEnvironment } from "../testing/environment-double.ts";
 import { EventHub } from "./events-hub.ts";
 import { Router } from "./router.ts";
 import { createApiServer, listen } from "./server.ts";

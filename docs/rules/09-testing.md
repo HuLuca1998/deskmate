@@ -95,11 +95,12 @@ AI 写的测试最常见的毛病是**写得漂亮但测不出错**：断言恒�
 ```bash
 make web-check                      # 无头：三种尺寸各起一个只放内存的服务，走一遍操作，存截图到 tmp/web-shots
 make web-check ARGS=--size=phone    # 只跑一种（wide / mid / phone / client）
-make web-serve                      # 起一个只放内存的服务，打出 READY <地址>；在内置浏览器里打开给用户看
-DESKMATE_AGENTS=real make web-serve # 同上，但对话用主人装的真 codex、agy（和客户端同一份装配，数据在临时目录）：测真 agent 的整条链
+make web-serve                      # 起一个测试态的服务，打出 READY <地址>；在内置浏览器里打开给用户看
+DESKMATE_AGENTS=real make web-serve # 同上，但对话用主人装的真 codex、agy：测真 agent 的整条链
 ```
 
-- 服务是 `server/src/headless/index.ts`：不带 Electron，存盘只放内存、对话是假 agent、窗口全是空实现，不读写主人的任何东西。预先放好一个项目、一个对话、一个自查用的会话插件。
+- 服务是 `server/src/serve.ts --test`：和客户端同一份装配（`createCore`，adr-030），不带 Electron；数据在临时目录、端口随机、对话是假 agent、桌面窗口是空实现，不装依赖、不读正在播放、不碰 `~/.codex`，退出删目录。预先放好一个项目、一个对话、一个自查用的会话插件。
+- 接口测试同样用真装配：`testing/core.ts` 的 `testCore()`。
 - 无头浏览器用本机全局装的 Playwright，不是仓库的依赖；没装时脚本会说怎么装。
 - **要给用户看效果、听意见的，用内置浏览器**（用户原话「在你的内置浏览器测试，这样我也能看到效果随时提供意见」）：`make web-serve` 起服务，把 READY 那一行的地址开在内置浏览器里；测完把服务停掉。
 

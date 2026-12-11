@@ -1,20 +1,24 @@
-# server/ · Node 一侧（Electron 主进程）
+# server/ · Node 一侧（core + Electron 外壳）
 
-**不是中心服务器**（product.md 第 2 条：没有中心服务器）。这里是本机 app 的 Node 那一侧：窗口、本机接口、存盘、更新，以后的内核、插件、系统接入（读播放器之类）也在这里。
+**不是中心服务器**（product.md 第 2 条）。这里是每人那台 Deskmate 的后端：一份不认识 Electron 的 core（全部服务和接口），
+两个入口装它——`serve.ts` 纯 Node（局域网部署、开发、测试），`index.ts` Electron 外壳（再开灵动岛这些系统窗口）。为什么见 [adr-030](../docs/adr-030-web为主与插件出沙箱.md)。
 界面在 `../client/`。为什么这么分见 [adr-007](../docs/adr-007-仓库重组与客户端框架.md)。
 
 ## 目录
 
 | 目录 | 管什么 |
 | --- | --- |
-| `src/index.ts` | 入口：起本机接口服务、窗口、退出 |
+| `src/core/` | **唯一的装配** `createCore(host)`：起全部服务、本机接口、退出收尾；`host.ts` 是外面要交进来的东西，`desktop.ts` 是桌面那几样的接口和没有桌面时的空实现 |
+| `src/serve.ts` | 纯 Node 入口：`--test` 是无头自查（临时目录、随机端口、假 agent、示例数据），`--lan` 让局域网连 |
+| `src/index.ts` | Electron 外壳入口：装 core，再开客户端窗口、灵动岛、菜单栏 |
+| `src/shell/` | 外壳才有的：钥匙串、系统权限、选文件夹框、插件沙箱（插件 2.0 后删）。**只有 `index.ts`、`windows/`、`shell/`、`preload/`、`selfcheck/` 能 import electron**（`make check` 拦） |
 | `src/http/` | 本机 HTTP 服务：鉴权、信封、推送流、路由；装配点只有 `mount.ts`（docs/rules/15-api.md） |
 | `src/modules/<模块>/` | 每个模块 `api.ts`（收发，键是路由名）/ `service.ts`（业务）两层，在 `http/mount.ts` 合起来挂上；`update/` 是版本检查与一键更新（adr-006） |
 | `src/cli/` | 命令行 `deskmate`：从 `runtime.json` 找到 app，调同一套接口 |
 | `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、组件库、固定到桌面的小窗口、插件的桌面卡片（透明无框）、应用菜单、菜单栏图标 |
 | `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
-| `src/plugins/` | 外来插件在主进程这一侧：git 拉取、`deskmate-plugin` 协议（发文件带 CSP、插件自己调的 `__api`）、每个插件一个隐藏的沙箱窗口、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
+| `src/plugins/` | 外来插件：git 拉取、插件自己调的 `__api`、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
 | `src/workspace/` | 工作区（adr-020）：项目内读文件、监听、只读的 git；授权、监听中枢、接口在 `modules/workspace/`，「打开」中介的约定在 `contract/open.ts`（adr-022） |
 | `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，上级放行的护栏 `dispatch-guard.ts`，挂着的请求 `dispatch-asks.ts`，盯空转 `dispatch-watch.ts`，验收角色 `dispatch-consult.ts`，独立工作区 `dispatch-space.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
@@ -23,8 +27,8 @@
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
-| `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8） |
-| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口（`DESKMATE_AGENTS=real` 时对话用真 agent，装配和客户端同一份 `chat/create.ts`），`fixture-plugin/` 是自查用的会话插件 |
+| `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8）；浏览器能测的会迁走（adr-030 第 5 期） |
+| `src/testing/` | 测试用的：`core.ts` 的 `testCore()`（真装配 + 临时目录，接口测试都用它）、进程内的假 agent、`serve.ts --test` 预置的示例数据和自查用的会话插件 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑
@@ -40,4 +44,4 @@
 
 ## 命令（在仓库根跑）
 
-`make build`、`make web-check` / `make web-serve`（无头自查，不起 Electron）、`make start`（隔离开发态；加 `ARGS=--island` 开开发态灵动岛、`ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make dev-stop`（精准停开发进程，绝不关正式版）、`make dev-cli ARGS="status"`、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。
+`make build`、`make serve`（纯 Node 起，界面在浏览器里）、`make web-check` / `make web-serve`（无头自查，不起 Electron）、`make start`（隔离开发态；加 `ARGS=--island` 开开发态灵动岛、`ARGS=--shots=<目录>` 自查、`ARGS=--apply-update` 走一遍更新）、`make dev-stop`（精准停开发进程，绝不关正式版）、`make dev-cli ARGS="status"`、`make test`、`make app` 打包。Electron 在 AI 工具的命令沙箱里起不来，要在终端面板里跑。
