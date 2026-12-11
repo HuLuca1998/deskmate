@@ -1,9 +1,11 @@
 import type { McpStatus, McpTransport } from "../contract/mcp.ts";
+import { RestartPolicy } from "../supervisor/restart-policy.ts";
 import type { Downstream, DownstreamTool } from "./downstream.ts";
 
 /**
  * 下游 MCP 服务的生死（adr-016 §6）：开着的服务第一次用到时连上并拿工具清单，关了、删了就断开。
  * 只管连接这一件事；开没开、谁能用由 McpService 定。
+ * 连不上、中途掉了按插件同一套退避自动重连（1 / 5 / 30 秒，十分钟里第 4 次就停在「出错」等主人）；缺密钥不重连。
  */
 export type Conn = Pick<
   Downstream,
@@ -16,6 +18,8 @@ interface Runtime {
   error?: string;
   tools?: DownstreamTool[];
   starting?: Promise<void>;
+  /** 掉线后等着重连的定时器 */
+  retry?: ReturnType<typeof setTimeout>;
 }
 
 export interface DownstreamsDeps {
@@ -27,11 +31,14 @@ export interface DownstreamsDeps {
   starting(): void;
   /** 连上了（带工具清单）、没连上或中途断了（不带）：agent 拿得到的工具可能变了 */
   settled(id: string, tools?: DownstreamTool[]): void;
+  /** 测试换掉时钟 */
+  now?: () => number;
 }
 
 export class Downstreams {
   private readonly d: DownstreamsDeps;
   private readonly runtime = new Map<string, Runtime>();
+  private readonly policy = new RestartPolicy();
 
   constructor(deps: DownstreamsDeps) {
     this.d = deps;
@@ -58,10 +65,12 @@ export class Downstreams {
     return rt.starting;
   }
 
-  /** 断开并忘掉：关了马上再开是一次全新的连接，不会拿到上一次的结果 */
+  /** 断开并忘掉：关了马上再开是一次全新的连接，不会拿到上一次的结果；退避也从头数 */
   stop(id: string): void {
+    this.policy.reset(id);
     const rt = this.runtime.get(id);
     if (!rt) return;
+    clearTimeout(rt.retry);
     const conn = rt.conn;
     rt.conn = undefined;
     this.runtime.delete(id);
@@ -93,6 +102,7 @@ export class Downstreams {
         rt.error = reason.slice(0, 300) || "exited";
         this.d.log?.(`mcp ${name} exited: ${reason}`);
         this.d.settled(id);
+        this.retryLater(id, name, transport, rt);
       },
       id,
     );
@@ -114,6 +124,29 @@ export class Downstreams {
         conn.lastError() || (err instanceof Error ? err.message : String(err))
       ).slice(0, 300);
       this.d.settled(id);
+      this.retryLater(id, name, transport, rt);
     }
+  }
+
+  /** 出错了：按退避等一会儿再连；期间被停掉、删掉就作罢 */
+  private retryLater(
+    id: string,
+    name: string,
+    transport: McpTransport,
+    rt: Runtime,
+  ): void {
+    const wait = this.policy.record(id, this.d.now?.() ?? Date.now());
+    if (wait === null) {
+      this.d.log?.(`mcp ${name} gave up after repeated failures`);
+      return;
+    }
+    clearTimeout(rt.retry);
+    rt.retry = setTimeout(() => {
+      rt.retry = undefined;
+      if (this.runtime.get(id) !== rt || rt.status !== "error") return;
+      rt.status = "idle";
+      void this.ensure(id, name, transport);
+    }, wait);
+    rt.retry.unref?.();
   }
 }

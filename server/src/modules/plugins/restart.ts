@@ -1,18 +1,4 @@
-/** 十分钟窗口内的重启退避；手动开启或重启时清空。 */
-export class RestartPolicy {
-  private readonly failures = new Map<string, number[]>();
-  record(id: string, now: number): number | null {
-    const recent = (this.failures.get(id) ?? []).filter(
-      (at) => now - at <= 600_000,
-    );
-    recent.push(now);
-    this.failures.set(id, recent);
-    return [1000, 5000, 30000][recent.length - 1] ?? null;
-  }
-  reset(id: string): void {
-    this.failures.delete(id);
-  }
-}
+export { RestartPolicy } from "../../supervisor/restart-policy.ts";
 
 /** 限时收尾：失败和超时均不阻止宿主销毁窗口。 */
 export async function settleWithin(
