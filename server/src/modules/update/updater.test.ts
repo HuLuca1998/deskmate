@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import type { UpdateState } from "../../contract/update-state.ts";
 import { Updater, type UpdaterDeps } from "./updater.ts";
 
@@ -36,11 +37,14 @@ async function serveReleases(
   releases: (base: string) => unknown,
   files: Record<string, Buffer> = {},
   status = 200,
+  downloads: string[] = [],
 ): Promise<{ api: string; base: string; close(): void }> {
   let base = "";
   const server = http.createServer((req, res) => {
-    const file = files[req.url ?? ""];
+    const url = req.url ?? "";
+    const file = files[url];
     if (file) {
+      downloads.push(url);
       res.writeHead(200, { "content-length": file.length }).end(file);
       return;
     }
@@ -272,4 +276,142 @@ test("下载包形状不对：不装，旧的 .app 原封不动", async () => {
     ),
   );
   assert.equal(pkg.version, "0.1.0");
+});
+
+async function runPatchRelease(
+  t: TestContext,
+  { badPatch = false, badFull = false } = {},
+) {
+  const work = tmp();
+  t.after(() => fs.rmSync(work, { recursive: true, force: true }));
+  const cacheDir = path.join(work, "cache");
+  fs.mkdirSync(cacheDir);
+  const bundle = fakeApp(path.join(work, "installed"), "0.1.0");
+  const installed = path.join(bundle, "Contents/Resources/app");
+  const marker = path.join(bundle, "Contents/MacOS/installed-shell");
+  fs.writeFileSync(marker, "");
+  const fullBundle = fakeApp(path.join(work, "build"), "0.2.0");
+  const resources = path.join(fullBundle, "Contents/Resources");
+  fs.mkdirSync(path.join(resources, "app/server"));
+  fs.writeFileSync(path.join(resources, "app/server/index.js"), "// updated");
+  const zip = path.join(work, "full.zip");
+  const tgz = path.join(work, "app.tar.gz");
+  execFileSync("/usr/bin/ditto", ["-ck", "--keepParent", fullBundle, zip]);
+  execFileSync("/usr/bin/tar", ["-czf", tgz, "-C", resources, "app"]);
+  const app = fs.readFileSync(tgz);
+  const full = fs.readFileSync(zip);
+  const sha256 = (file: Buffer, bad: boolean) =>
+    bad ? "0".repeat(64) : createHash("sha256").update(file).digest("hex");
+  const manifest = {
+    version: "0.2.0",
+    electron: "45.5.0",
+    arch: "arm64",
+    app: {
+      name: "Deskmate-0.2.0-app.tar.gz",
+      size: app.length,
+      sha256: sha256(app, badPatch),
+    },
+    full: {
+      name: "Deskmate-0.2.0-darwin-arm64.zip",
+      size: full.length,
+      sha256: sha256(full, badFull),
+    },
+  };
+  const json = Buffer.from(JSON.stringify(manifest));
+  const downloads: string[] = [];
+  const server = await serveReleases(
+    (base) => {
+      const r = release(manifest.version, base);
+      r.assets.push(
+        {
+          name: "Deskmate-0.2.0-manifest.json",
+          size: json.length,
+          browser_download_url: `${base}/manifest`,
+        },
+        {
+          name: manifest.app.name,
+          size: app.length,
+          browser_download_url: `${base}/app`,
+        },
+      );
+      return [r];
+    },
+    { "/manifest": json, "/app": app, "/dl/0.2.0.zip": full },
+    200,
+    downloads,
+  );
+  t.after(() => server.close());
+
+  const states: UpdateState[] = [];
+  const signed: string[] = [];
+  const u = updater(
+    {
+      build: { repo: "o/r", apiBase: server.api, packaged: true },
+      bundle,
+      cacheDir,
+      electronVersion: manifest.electron,
+      signBundle: async (target) => {
+        signed.push(target);
+      },
+    },
+    states,
+  );
+  await u.check();
+  u.apply();
+  for (let i = 0; i < 100; i++) {
+    if (["failed", "restarting"].includes(u.state().progress.phase)) break;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return {
+    state: u.state(),
+    states,
+    downloads,
+    signed,
+    bundle,
+    marker,
+    installed,
+    manifest,
+    cacheDir,
+  };
+}
+
+test("同版本 Electron 只下载小包，替换 app 后进入 restarting", async (t) => {
+  const result = await runPatchRelease(t);
+  assert.equal(result.state.plan, "patch");
+  assert.equal(result.state.progress.phase, "restarting");
+  assert.equal(result.state.progress.total, result.manifest.app.size);
+  assert.deepEqual(result.downloads, ["/manifest", "/app"]);
+  assert.deepEqual(result.signed, [result.bundle]);
+  assert.equal(
+    fs.readFileSync(path.join(result.installed, "server/index.js"), "utf8"),
+    "// updated",
+  );
+  assert.ok(fs.existsSync(result.marker));
+  assert.deepEqual(
+    [...new Set(result.states.map((s) => s.progress.phase))],
+    ["idle", "downloading", "unpacking", "installing", "restarting"],
+  );
+});
+
+test("小包 SHA-256 不符时只退整包一次，并显示整包进度", async (t) => {
+  const result = await runPatchRelease(t, { badPatch: true });
+  assert.deepEqual(result.downloads, ["/manifest", "/app", "/dl/0.2.0.zip"]);
+  assert.equal(result.state.plan, "full");
+  assert.equal(result.state.progress.phase, "restarting");
+  assert.equal(result.state.progress.total, result.manifest.full.size);
+  assert.ok(
+    result.states.some(
+      (s) => s.progress.message?.key === "update.progress.fallbackFull",
+    ),
+  );
+  assert.ok(!fs.existsSync(result.marker));
+});
+
+test("退回的整包 SHA-256 也不符时报 updateChecksum 并删除半成品", async (t) => {
+  const result = await runPatchRelease(t, { badPatch: true, badFull: true });
+  assert.deepEqual(result.downloads, ["/manifest", "/app", "/dl/0.2.0.zip"]);
+  assert.equal(result.state.progress.phase, "failed");
+  assert.equal(result.state.progress.error?.key, "err.update.checksum");
+  assert.deepEqual(fs.readdirSync(result.cacheDir), []);
+  assert.ok(fs.existsSync(result.marker));
 });

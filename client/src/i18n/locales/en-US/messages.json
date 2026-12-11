@@ -33,6 +33,7 @@
       "network": "Cannot reach the release server: {{detail}}",
       "download": "Download failed: {{detail}}",
       "stalled": "No data for {{seconds}} seconds; resuming…",
+      "checksum": "The update package failed SHA-256 verification.",
       "badBundle": "The download is not a complete Deskmate.app; not installed.",
       "replace": "Could not replace the installed app: {{detail}}"
     },
@@ -101,6 +102,7 @@
   "update": {
     "progress": {
       "downloading": "Downloading…",
+      "fallbackFull": "The app-only update failed. Downloading the full package…",
       "reconnecting": "Connection dropped; resuming…",
       "unpacking": "Unpacking…",
       "installing": "Replacing…",
