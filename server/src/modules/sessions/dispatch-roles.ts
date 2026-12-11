@@ -55,6 +55,7 @@ export function roleTool(
     case T.rate: {
       const done = roles.rate(text(a.id) ?? "", me, {
         score: a.score,
+        dims: a.dimensions,
         taskType: a.task_type,
         reason: a.reason,
       });
@@ -62,7 +63,7 @@ export function roleTool(
         ? { ok: { rated: done.id, score: done.score } }
         : {
             error:
-              "Could not rate: id must be a helper you started, and score an integer from 0 to 100.",
+              "Could not rate: id must be a helper you started, and each score an integer from 0 to 100 (give dimensions, or score).",
           };
     }
   }

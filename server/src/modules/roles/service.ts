@@ -1,5 +1,8 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
+  breakdown,
+  type ConfigStats,
+  dimsOf,
   ROLE_CODE,
   type Role,
   type RoleCall,
@@ -35,9 +38,14 @@ export interface RoleInput {
 export interface RolesView {
   roles: Role[];
   stats: Record<string, RoleStats>;
+  /** 按「agent + 配置 + 任务类型」切开的统计 */
+  configs: ConfigStats[];
+  /** 最近的调用，新的在后：主人看每一次、另打分用 */
+  calls: RoleCall[];
 }
 
 const CALLS_KEPT = 20_000;
+const CALLS_SHOWN = 200;
 
 export class RoleService {
   private readonly file: JsonFile;
@@ -57,7 +65,12 @@ export class RoleService {
   }
 
   view(): RolesView {
-    return { roles: this.roles, stats: statsOf(this.calls) };
+    return {
+      roles: this.roles,
+      stats: statsOf(this.calls),
+      configs: breakdown(this.calls),
+      calls: this.calls.slice(-CALLS_SHOWN),
+    };
   }
 
   get(code: string): Role | undefined {
@@ -148,14 +161,27 @@ export class RoleService {
   rate(
     id: string,
     who: string,
-    input: { score: unknown; taskType?: unknown; reason?: unknown },
+    input: {
+      score?: unknown;
+      dims?: unknown;
+      taskType?: unknown;
+      reason?: unknown;
+    },
   ): RoleCall | undefined {
-    const score = scoreOf(input.score);
+    // 按维度打了的：总分没给就取各维度的平均
+    const dims = dimsOf(input.dims);
+    const given = Object.values(dims ?? {});
+    const score =
+      scoreOf(input.score) ??
+      (given.length > 0
+        ? Math.round(given.reduce((a, b) => a + b, 0) / given.length)
+        : undefined);
     const c = this.calls.find((x) => x.id === id);
     if (!c || c.parent !== who || score === undefined) return undefined;
     return this.patch(id, (x) => ({
       ...x,
       score,
+      ...(dims ? { dims } : {}),
       ...(typeof input.taskType === "string" && input.taskType.trim()
         ? { taskType: input.taskType.trim().slice(0, 100) }
         : {}),

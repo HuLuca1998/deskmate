@@ -89,15 +89,32 @@ const RATE: KernelTool = {
   name: T.rate,
   title: "Deskmate · Rate a helper",
   description:
-    "Rate a helper you started once its work is finished: an integer score from 0 to 100 for the quality and usefulness of what it delivered, the kind of task, and a one-sentence reason. Judge the result against the brief, not the effort. The owner uses these scores to decide which agent and model suit which task.",
+    "Rate a helper you started once its work is finished. Score each dimension separately from 0 to 100, judging the result against the brief, not the effort; do not give the same number to every dimension by default, and use the whole range (50 is an acceptable result that needed fixing; 90+ only if you used it as delivered). Add the kind of task and a one-sentence reason. The owner uses these scores to decide which agent and model suit which task.",
   inputSchema: object(
     {
       id: str("Helper id"),
-      score: { type: "integer", minimum: 0, maximum: 100 },
+      dimensions: {
+        type: "object",
+        description:
+          "correct: is the result right. complete: did it deliver everything the brief asked. on_brief: did it stay within the brief (no scope creep, no ignored constraints). efficient: how little rework and how few decisions it needed from you.",
+        properties: {
+          correct: { type: "integer", minimum: 0, maximum: 100 },
+          complete: { type: "integer", minimum: 0, maximum: 100 },
+          on_brief: { type: "integer", minimum: 0, maximum: 100 },
+          efficient: { type: "integer", minimum: 0, maximum: 100 },
+        },
+      },
+      score: {
+        type: "integer",
+        minimum: 0,
+        maximum: 100,
+        description:
+          "Optional overall score; defaults to the mean of the dimensions",
+      },
       task_type: str("Short label, e.g. code review"),
       reason: str("One sentence"),
     },
-    ["id", "score"],
+    ["id"],
   ),
   annotations: LOCAL,
 };

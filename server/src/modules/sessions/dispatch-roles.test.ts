@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { breakdown } from "../../contract/chat/roles.ts";
 import { tree } from "./dispatch-harness.test.ts";
 import { until } from "./harness.test.ts";
 
@@ -141,4 +142,128 @@ test("角色服务：主人改角色不改「谁建的」；删掉后调用记�
     t.roles.save({ code: "Bad Code", name: "x", agent: "codex" }, "owner"),
   );
   t.sessions.shutdown();
+});
+
+test("按维度打分：只留认识的维度里合法的分，总分没给取各维度的平均；什么都没给的不算打分", async () => {
+  const t = await tree();
+  const waiting = t.call(t.lead, "wait", { timeout_s: 5 });
+  const child = await t.start(t.lead, "TASK:echo d");
+  await waiting;
+  assert.match(
+    String((await t.call(t.lead, "rate", { id: child })).error),
+    /Could not rate/,
+  );
+  assert.match(
+    String(
+      (
+        await t.call(t.lead, "rate", {
+          id: child,
+          dimensions: { correct: 101, vibes: 90 },
+        })
+      ).error,
+    ),
+    /Could not rate/,
+  );
+  assert.deepEqual(
+    await t.call(t.lead, "rate", {
+      id: child,
+      dimensions: {
+        correct: 80,
+        complete: 60,
+        on_brief: 100,
+        efficient: 41,
+        vibes: 5,
+      },
+      task_type: "review",
+    }),
+    { rated: child, score: 70 },
+  );
+  assert.deepEqual(t.roles.call(child)?.dims, {
+    correct: 80,
+    complete: 60,
+    on_brief: 100,
+    efficient: 41,
+  });
+  // 总分给了就用给的
+  await t.call(t.lead, "rate", {
+    id: child,
+    score: 55,
+    dimensions: { correct: 90 },
+  });
+  assert.equal(t.roles.call(child)?.score, 55);
+  assert.deepEqual(t.roles.call(child)?.dims, { correct: 90 });
+  // 主人看的那一份里有每一次调用和按配置切开的统计
+  const view = t.roles.view();
+  assert.equal(view.calls.at(-1)?.id, child);
+  assert.equal(view.configs[0]?.taskType, "review");
+  t.sessions.shutdown();
+});
+
+test("按「agent + 配置 + 任务类型」切开的统计：配置项顺序不同算同一种；做完的和没做完的分开数；平均分、各维度、用时、用量只算有的", () => {
+  const at = 1_000_000;
+  const base = { parent: "p", role: "worker", agent: "codex" as const };
+  const high = { model: "a", effort: "high" };
+  const stats = breakdown([
+    { ...base, id: "5", agent: "agy", chosen: high, startedAt: at },
+    {
+      ...base,
+      id: "1",
+      chosen: high,
+      startedAt: at,
+      endedAt: at + 120_000,
+      result: "done",
+      used: 1000,
+      score: 80,
+      dims: { correct: 90 },
+      taskType: "review",
+      ownerScore: 40,
+    },
+    {
+      ...base,
+      id: "2",
+      chosen: { effort: "high", model: "a" },
+      startedAt: at,
+      endedAt: at + 60_000,
+      result: "failed",
+      used: 3000,
+      score: 61,
+      dims: { correct: 70, complete: 50 },
+      taskType: "review",
+    },
+    { ...base, id: "3", chosen: high, startedAt: at, taskType: "review" },
+    {
+      ...base,
+      id: "4",
+      chosen: high,
+      startedAt: at,
+      endedAt: at + 1,
+      result: "stopped",
+    },
+  ]);
+  assert.deepEqual(stats, [
+    {
+      agent: "codex",
+      chosen: high,
+      taskType: "review",
+      calls: 3,
+      done: 1,
+      failed: 1,
+      rated: 2,
+      average: 71,
+      ownerAverage: 40,
+      dims: { correct: 80, complete: 50 },
+      minutes: 1.5,
+      used: 2000,
+    },
+    { agent: "agy", chosen: high, calls: 1, done: 0, failed: 0, rated: 0 },
+    {
+      agent: "codex",
+      chosen: high,
+      calls: 1,
+      done: 0,
+      failed: 1,
+      rated: 0,
+      minutes: 0,
+    },
+  ]);
 });

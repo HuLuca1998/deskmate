@@ -49,6 +49,8 @@ const call = obj({
   score: opt(int),
   taskType: opt(str(100)),
   reason: opt(str(1000)),
+  /** 按固定的几个维度分开打的分（DIMENSIONS），0–100；没按维度打就没有 */
+  dims: opt(dict(int, 10)),
   /** 主人另打的分：不盖掉上级打的 */
   ownerScore: opt(int),
 });
@@ -93,3 +95,104 @@ export const scoreOf = (v: unknown): number | undefined =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100
     ? v
     : undefined;
+
+/**
+ * 打分的固定维度（adr-026 §3.9）：只打一个总分会挤在高位，分开问才看得出差别。
+ * correct 结果对不对；complete 任务书要的做全了没有；on_brief 有没有跑题、越界；efficient 来回返工、要的决策多不多
+ */
+export const DIMENSIONS = [
+  "correct",
+  "complete",
+  "on_brief",
+  "efficient",
+] as const;
+
+/** 读按维度打的分：只留认识的维度里合法的分；一个都没有回 undefined */
+export function dimsOf(raw: unknown): Record<string, number> | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const out: Record<string, number> = {};
+  for (const d of DIMENSIONS) {
+    const v = scoreOf((raw as Record<string, unknown>)[d]);
+    if (v !== undefined) out[d] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** 一种「agent + 配置 + 任务类型」的客观数字和分数：主人据此看什么活适合什么配置 */
+export interface ConfigStats {
+  agent: RoleCall["agent"];
+  chosen: Record<string, string>;
+  /** 上级打分时写的任务类型；没写的归在一起（undefined） */
+  taskType?: string;
+  calls: number;
+  /** 交了活的里面，正常做完的、出错或被停或跑到上限的 */
+  done: number;
+  failed: number;
+  rated: number;
+  average?: number;
+  ownerAverage?: number;
+  /** 各维度的平均 */
+  dims?: Record<string, number>;
+  /** 交了活的平均用时（分钟，一位小数）、平均上下文用量 */
+  minutes?: number;
+  used?: number;
+}
+
+const mean = (xs: number[]) =>
+  xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined;
+const whole = (x: number | undefined) =>
+  x === undefined ? undefined : Math.round(x);
+
+/** 按「agent + 配置 + 任务类型」切开的统计，调用多的在前 */
+export function breakdown(calls: readonly RoleCall[]): ConfigStats[] {
+  const groups = new Map<string, RoleCall[]>();
+  for (const c of calls) {
+    const chosen = Object.entries(c.chosen).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    const key = JSON.stringify([c.agent, chosen, c.taskType ?? null]);
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  const out: ConfigStats[] = [];
+  for (const cs of groups.values()) {
+    const first = cs[0];
+    if (!first) continue;
+    const ended = cs.filter((c) => c.endedAt !== undefined);
+    const scores = cs.flatMap((c) => (c.score === undefined ? [] : [c.score]));
+    const dims: Record<string, number> = {};
+    for (const d of DIMENSIONS) {
+      const v = whole(
+        mean(cs.flatMap((c) => (c.dims?.[d] === undefined ? [] : [c.dims[d]]))),
+      );
+      if (v !== undefined) dims[d] = v;
+    }
+    const minutes = mean(
+      ended.map((c) => ((c.endedAt ?? c.startedAt) - c.startedAt) / 60_000),
+    );
+    const s: ConfigStats = {
+      agent: first.agent,
+      chosen: first.chosen,
+      calls: cs.length,
+      done: ended.filter((c) => c.result === "done").length,
+      failed: ended.filter((c) => c.result !== "done").length,
+      rated: scores.length,
+    };
+    if (first.taskType !== undefined) s.taskType = first.taskType;
+    const average = whole(mean(scores));
+    if (average !== undefined) s.average = average;
+    const owner = whole(
+      mean(
+        cs.flatMap((c) => (c.ownerScore === undefined ? [] : [c.ownerScore])),
+      ),
+    );
+    if (owner !== undefined) s.ownerAverage = owner;
+    if (Object.keys(dims).length > 0) s.dims = dims;
+    if (minutes !== undefined) s.minutes = Math.round(minutes * 10) / 10;
+    const used = whole(
+      mean(ended.flatMap((c) => (c.used === undefined ? [] : [c.used]))),
+    );
+    if (used !== undefined) s.used = used;
+    out.push(s);
+  }
+  return out.sort((a, b) => b.calls - a.calls);
+}
