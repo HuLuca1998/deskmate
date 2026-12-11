@@ -5,12 +5,12 @@ import { canonicalArgs } from "../contract/chat/tool-views.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import type { Services } from "../http/mount.ts";
 import { MEMO_SAVE } from "./chat-agent-memo.ts";
+import { seedGitRepo } from "./seed-git.ts";
 import { seedTeam } from "./seed-team.ts";
 
 /**
  * 无头自查的示例数据（serve.ts --test 时放，adr-030 §5）：一个项目、一个对话、一个声明了视图的会话插件，页面一开就有东西可看。
- * seed 是逗号隔开的几样：push、grant（宿主画的推送确认框、「Git 写」授权卡，浏览器里没法靠插件触发）、
- * team（一棵派了几层下级的任务树加角色、评分和目标，adr-026 的界面要看的）。
+ * seed 可包含 team，用于预置多层任务树、角色、评分和目标（adr-026）。
  * real：对话用的是主人装的真 agent，不建示例对话、不摆任务树。
  */
 export async function seedDemo(
@@ -30,6 +30,7 @@ export async function seedDemo(
     path.join(project, "src", "hello.ts"),
     "export const hello = 1;\n",
   );
+  seedGitRepo(project);
   const added = await services.chat.projects.add(project);
   if (added && !opts.real)
     await services.chat.sessions.create(added.id, "codex");
@@ -56,61 +57,10 @@ export async function seedDemo(
       );
     }
   }
-  seedCards(services, opts.seed, added);
   const want = opts.seed.split(",");
   if (!opts.real && want.includes("team") && added)
     await seedTeam(services.chat, added.id);
   seedMemo(services, events);
-}
-
-/** 预置宿主画的卡：推送确认框（落后远端、几十个文件，够看版式）和「Git 写」授权卡。没人等结果，点了只是关掉 */
-function seedCards(
-  services: Services,
-  seed: string,
-  project: { id: string; name: string } | undefined,
-): void {
-  const workspace = services.workspace;
-  if (!workspace || !project) return;
-  const want = new Set(seed.split(",").filter(Boolean));
-  if (want.has("grant"))
-    void workspace.requests.request("bench", "headless", project.id, {
-      files: false,
-      git: false,
-      gitWrite: true,
-    });
-  if (!want.has("push")) return;
-  const oid = (n: number) => n.toString(16).padStart(40, "0");
-  const dirs = [
-    "server/config",
-    "server/internal/tables",
-    "docs/dev",
-    "web/src/components/chat",
-  ];
-  const files = Array.from({ length: 46 }, (_, i) => ({
-    path: `${dirs[i % dirs.length]}/file-${i}.${i % 3 ? "go" : "md"}`,
-    added: i % 7 === 0 ? null : (i * 13) % 90,
-    deleted: i % 7 === 0 ? null : (i * 5) % 40,
-  }));
-  void workspace.pushes.ask("bench", project, {
-    branch: "feat/session-views",
-    remote: "origin",
-    remoteBranch: "feat/session-views",
-    tracked: true,
-    localOid: oid(1),
-    remoteOid: oid(2),
-    ahead: Array.from({ length: 22 }, (_, i) => ({
-      oid: oid(100 + i),
-      parents: [oid(101 + i)],
-      author: i % 4 ? "luca" : "a-colleague-with-a-long-name",
-      email: "dev@example.invalid",
-      time: 1_796_800_000 - i * 3600,
-      subject: `fix(tables): headless sample commit ${22 - i} with a subject long enough to be cut`,
-    })),
-    aheadTotal: 22,
-    behind: 3,
-    files,
-    filesTotal: files.length,
-  });
 }
 
 /**
