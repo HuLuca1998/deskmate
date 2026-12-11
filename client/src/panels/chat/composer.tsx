@@ -1,5 +1,5 @@
-import { ArrowUp, ChevronDown, Square } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowUp, ChevronDown, LoaderCircle, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
- * 跑着时发送键换成停止。下面一行是模型、模式这些配置项和上下文用量。
+ * 跑着时发送键换成停止。agent 还在起进程时回车（或点发送）先排着，发送键转圈，起好了自动发出去，不吞这一下。下面一行是模型、模式这些配置项和上下文用量。
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
 export function Composer({
@@ -45,13 +45,29 @@ export function Composer({
   const words = configWords(t);
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
-  const can = ready && !running && text.trim().length > 0;
+  const [queued, setQueued] = useState(false);
+  const has = text.trim().length > 0;
+  const can = ready && !running && has;
   const send = async () => {
-    if (!can) return;
+    if (!can) {
+      // 还在起进程：记下，起好了再发；跑着时照旧不发（停止键在那儿）
+      if (!ready && !running && has) setQueued(true);
+      return;
+    }
     const value = text.trim();
     setText("");
     if (!(await onSend(value))) setText((now) => now || value);
   };
+  // 排着的那句：起好了就发；字删光了就不排了
+  // biome-ignore lint/correctness/useExhaustiveDependencies: send 每次渲染都是新的，只按这几样变化触发
+  useEffect(() => {
+    if (!queued) return;
+    if (!has) setQueued(false);
+    else if (ready && !running) {
+      setQueued(false);
+      void send();
+    }
+  }, [queued, ready, running, has]);
   const pct = usage ? percent(usage.used, usage.size) : 0;
   const usageLabel = usage
     ? t("chat:composer.usage", { used: tokens(usage.used), size: tokens(usage.size), percent: pct })
@@ -95,14 +111,15 @@ export function Composer({
               <Button
                 size={compact ? "icon" : "icon-sm"}
                 aria-label={t("chat:composer.send")}
-                disabled={!can}
+                disabled={!can && (ready || !has || queued)}
+                aria-busy={queued || undefined}
                 onClick={() => {
                   void send();
                   area.current?.focus();
                 }}
                 className={cn(compact ? "size-11 rounded-lg" : "dm-touch-target rounded-md")}
               >
-                <ArrowUp />
+                {queued ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
               </Button>
             </Tip>
           )}
