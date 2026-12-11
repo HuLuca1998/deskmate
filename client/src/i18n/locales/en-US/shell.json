@@ -50,7 +50,28 @@
     "archivedToast": "Archived “{{name}}”",
     "viewAll": "View all chats",
     "viewProject": "View all chats in this project",
-    "installInSettings": "Not installed · Install"
+    "installInSettings": "Not installed · Install",
+    "picker": {
+      "title": "Choose Project Folder",
+      "subtitle": "Browse folders on this computer, or paste a path directly",
+      "up": "Up one level",
+      "home": "Home folder",
+      "pathPlaceholder": "Enter or paste a folder path…",
+      "pathLabel": "Folder path",
+      "go": "Go to path",
+      "breadcrumbs": "Current path",
+      "folderList": "Subfolders",
+      "loading": "Loading folders…",
+      "emptyTitle": "No subfolders here",
+      "emptyHint": "Only folders are shown; you can select this folder directly.",
+      "errorTitle": "Couldn’t open this folder",
+      "backToLast": "Back to previous folder",
+      "retry": "Retry",
+      "truncated": "Showing the first {{count}} folders; paste a full path above to jump directly.",
+      "alreadyAdded": "Added",
+      "useCurrent": "Use This Folder",
+      "close": "Close"
+    }
   },
   "closePanel": "Close {{name}}",
   "tabMenu": {

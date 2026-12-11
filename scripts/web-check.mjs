@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
+import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
@@ -508,6 +509,7 @@ async function checkSize(chromium, size) {
     }
 
     await checkControlsAndSettings({ page, size, step, shot, settle });
+    await checkFolderPicker({ page, size, step, shot, settle });
 
     step("对话页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     step("页面没有报错", errors.length === 0, errors.join(" | "));

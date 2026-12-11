@@ -50,7 +50,28 @@
     "archivedToast": "已归档「{{name}}」",
     "viewAll": "查看全部对话",
     "viewProject": "查看这个项目的全部对话",
-    "installInSettings": "没装 · 去装"
+    "installInSettings": "没装 · 去装",
+    "picker": {
+      "title": "选择项目文件夹",
+      "subtitle": "浏览这台电脑上的文件夹，或直接粘贴路径",
+      "up": "上一层",
+      "home": "回到个人目录",
+      "pathPlaceholder": "输入或粘贴文件夹路径…",
+      "pathLabel": "文件夹路径",
+      "go": "前往此路径",
+      "breadcrumbs": "当前路径导航",
+      "folderList": "子文件夹列表",
+      "loading": "正在读取文件夹…",
+      "emptyTitle": "这里没有子文件夹",
+      "emptyHint": "只显示文件夹；可以直接选择当前文件夹作为项目。",
+      "errorTitle": "无法打开这个文件夹",
+      "backToLast": "返回上一个文件夹",
+      "retry": "重试",
+      "truncated": "文件夹较多，仅显示前 {{count}} 个；可在上方直接输入完整路径。",
+      "alreadyAdded": "已是项目",
+      "useCurrent": "选择此文件夹",
+      "close": "关闭"
+    }
   },
   "closePanel": "关闭{{name}}",
   "tabMenu": {

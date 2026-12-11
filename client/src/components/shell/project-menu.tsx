@@ -27,12 +27,13 @@ import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../serve
 import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { isDesktop } from "../../lib/platform.ts";
+import { inClient, isDesktop } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { AgentIcon } from "../agent-icon.tsx";
 import { Collapse } from "../collapse.tsx";
 import { Tip } from "../tooltip.tsx";
+import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
@@ -48,6 +49,7 @@ import { SIDEBAR_ROW } from "./sidebar-parts.tsx";
 const POPOVER_H = 420;
 
 type Dialog =
+  | { kind: "pickFolder" }
   | { kind: "remove"; project: Project }
   | { kind: "rename"; session: SessionMeta }
   | { kind: "delete"; session: SessionMeta };
@@ -117,34 +119,37 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
   const title = t("shell:projects.title");
   const allLabel = t("shell:projects.viewAll");
   const isEmpty = projects?.length === 0;
+  const existingPaths = useMemo(() => new Set(projects?.map((p) => p.path)), [projects]);
+  // 客户端内走系统选文件夹框；浏览器里打开自绘选文件夹对话框（product.md 第 117 条）
+  const onAddProject = () => (inClient ? void actions.addProject.run() : show({ kind: "pickFolder" }));
   const addButton = (primary: boolean) =>
-    isDesktop ? (
-      primary ? (
-        <Tip label={add}>
-          <Button
-            size="icon-sm"
-            aria-label={add}
-            disabled={actions.addProject.pending}
-            onClick={() => void actions.addProject.run()}
-            className={cn("dm-touch-target rounded-md", touch && "size-11 rounded-lg")}
-          >
-            <FolderPlus />
-          </Button>
-        </Tip>
-      ) : (
-        <Tip label={add}>
-          <button
-            type="button"
-            aria-label={add}
-            disabled={actions.addProject.pending}
-            onClick={() => void actions.addProject.run()}
-            className={cn(ICON_BTN, touch && "size-11 rounded-md")}
-          >
-            <FolderPlus className="size-3.5" />
-          </button>
-        </Tip>
-      )
-    ) : null;
+    primary ? (
+      <Tip label={add}>
+        <Button
+          size="icon-sm"
+          data-project-add=""
+          aria-label={add}
+          disabled={actions.addProject.pending}
+          onClick={onAddProject}
+          className={cn("dm-touch-target rounded-md", touch && "size-11 rounded-lg")}
+        >
+          <FolderPlus />
+        </Button>
+      </Tip>
+    ) : (
+      <Tip label={add}>
+        <button
+          type="button"
+          data-project-add=""
+          aria-label={add}
+          disabled={actions.addProject.pending}
+          onClick={onAddProject}
+          className={cn(ICON_BTN, touch && "size-11 rounded-md")}
+        >
+          <FolderPlus className={touch ? "size-4" : "size-3.5"} />
+        </button>
+      </Tip>
+    );
   const list = (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between px-2 pt-1 pb-0.5">
@@ -234,15 +239,35 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
           {list}
         </section>
       )}
-      {dialog ? <MenuDialog key={dialog.n} {...dialog} onClose={hide} /> : null}
+      {dialog ? <MenuDialog key={dialog.n} {...dialog} existingPaths={existingPaths} onClose={hide} /> : null}
     </>
   );
 }
 
-/** 当前那个弹窗：改名成功了才关（失败 useAction 已经提示过，留着改）；确认框做完就关 */
-function MenuDialog({ d, open, onClose }: { d: Dialog; open: boolean; onClose(): void }) {
+/** 当前那个弹窗：改名与选文件夹成功了才关（失败 useAction 已经提示过，留着改）；确认框做完就关 */
+function MenuDialog({
+  d,
+  open,
+  existingPaths,
+  onClose,
+}: {
+  d: Dialog;
+  open: boolean;
+  existingPaths: ReadonlySet<string>;
+  onClose(): void;
+}) {
   const { t } = useT();
   const actions = useChatActions();
+  if (d.kind === "pickFolder")
+    return (
+      <FolderPickerDialog
+        open={open}
+        pending={actions.addProject.pending}
+        existingPaths={existingPaths}
+        onClose={onClose}
+        onConfirm={(path) => void actions.addProject.run(path).then((p) => p && onClose())}
+      />
+    );
   if (d.kind === "rename")
     return (
       <RenameDialog

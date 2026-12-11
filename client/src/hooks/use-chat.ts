@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { EMPTY_FOLD, type Folded, foldChat } from "../../../server/src/contract/chat/fold.ts";
+import type { FolderListing } from "../../../server/src/contract/chat/folders.ts";
 import type { AgentId, Project, SessionMeta } from "../../../server/src/contract/chat/views.ts";
 import * as api from "../api/chat.ts";
 import { useT } from "../i18n/use-t.ts";
+import { ApiError } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
 import { duration } from "../panels/chat/chat-panels.ts";
 import { useAction } from "./use-action.ts";
@@ -17,6 +20,21 @@ const forever = Number.POSITIVE_INFINITY;
 
 export const useProjects = (): Project[] | undefined =>
   useQuery({ queryKey: qk.projects, queryFn: api.listProjects, staleTime: forever }).data;
+
+/** 网页选文件夹：按路径列子文件夹，失败不重试以便立刻给出错误提示 */
+export function useFolderListing(path: string | undefined, enabled: boolean) {
+  return useQuery<FolderListing>({
+    queryKey: qk.folders(path),
+    queryFn: async () => {
+      const listing = await api.listFolders(path);
+      if (!listing) throw new ApiError(ERRORS.internal.code, ERRORS.internal.key);
+      return listing;
+    },
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
 
 /** 认识的 agent 和装没装（装好新的过一分钟能看到） */
 export const useAgents = () => useQuery({ queryKey: qk.agents, queryFn: api.listAgents, staleTime: 60_000 }).data;
