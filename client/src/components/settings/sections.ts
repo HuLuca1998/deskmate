@@ -13,6 +13,9 @@ import type { Translate } from "../../i18n/use-t.ts";
 /** 「插件市场」分类的 id：外壳要跳过去（没有插件能打开某样东西时），又不想为这个 id 把整页设置拉进首屏 */
 export const MARKET_TAB = "market";
 
+/** 「服务」分类的 id：查看本体、agent、MCP 与插件后台的运行状态 */
+export const SERVICES_TAB = "services";
+
 /** 设置里「关于与更新」用的：主进程的更新状态，和能叫它做的几件事 */
 export interface UpdateControls {
   state: UpdateState | undefined;

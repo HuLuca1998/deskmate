@@ -10,6 +10,43 @@ async function tap(locator) {
   await locator.click();
 }
 
+async function checkServicesView({ page, step, shot, settle }) {
+  await page.locator('[data-service-row="core"]').first().waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+  await page.locator('[data-service-row="plugin:bench"]').first().waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
+  const info = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const coreGroup = dialog?.querySelector('[data-service-group="core"]');
+    const coreRow = dialog?.querySelector('[data-service-row="core"]');
+    const coreRestart = dialog?.querySelector('[data-service-restart="core"]');
+    const benchRow = dialog?.querySelector('[data-service-row="plugin:bench"]');
+    const benchRestart = dialog?.querySelector('[data-service-restart="plugin:bench"]');
+    return {
+      hasCoreGroup: Boolean(coreGroup),
+      hasCore: Boolean(coreRow),
+      coreHasRestart: Boolean(coreRestart),
+      hasBench: Boolean(benchRow),
+      benchRestartText: benchRestart?.textContent?.trim() ?? null,
+      benchRestartAria: benchRestart?.getAttribute("aria-label") ?? "",
+    };
+  });
+  step(
+    "设置「服务」页显示本体行（无重启）与插件后台行（纯图标重启钮）",
+    info.hasCoreGroup &&
+      info.hasCore &&
+      !info.coreHasRestart &&
+      info.hasBench &&
+      info.benchRestartText === "" &&
+      info.benchRestartAria.length > 0,
+    JSON.stringify(info),
+  );
+  await shot("settings-services");
+  await page.emulateMedia({ colorScheme: "light" });
+  await settle();
+  await shot("light-settings-services");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await settle();
+}
+
 async function readSettingsOverflow(page) {
   return page.evaluate(() => {
     const docOver = document.documentElement.scrollWidth - document.documentElement.clientWidth;
@@ -294,6 +331,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       ["外观", "settings-look", null],
       ["环境", "settings-env", "[data-env-pick-all]"],
       ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
+      ["服务", "settings-services", null],
       ["插件市场", "settings-market", "[data-market-install]"],
     ];
     const overflowHits = [];
@@ -303,6 +341,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       if ((await btn.count()) === 0) continue;
       await tap(btn);
       await settle();
+      if (name === "服务") await checkServicesView({ page, step, shot, settle });
       const ov = await readSettingsOverflow(page);
       if (ov.docOver > 0 || ov.bodyOver > 1) overflowHits.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
       if (size.id === "wide" && iconOnlySel) {
@@ -315,7 +354,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
           iconOnlyFails.push(`${name}:${JSON.stringify(check)}`);
         }
       }
-      if (size.id === "wide") {
+      if (size.id === "wide" && name !== "服务") {
         await shot(shotName);
         if (name === "通用") {
           await page.emulateMedia({ colorScheme: "light" });
@@ -352,13 +391,14 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
   step("手机设置搜索框字号 >= 16px（防 iOS 聚焦放大）", searchFont >= 16, `${searchFont}px`);
   await shot("settings-list");
 
-  const phoneCategories = ["通用", "外观", "环境", "MCP", "插件市场"];
+  const phoneCategories = ["通用", "外观", "环境", "MCP", "服务", "插件市场"];
   const phoneOverflow = [];
   for (const name of phoneCategories) {
     const btn = page.locator(`[role="dialog"] nav button[aria-label="${name}"]`).first();
     if ((await btn.count()) === 0) continue;
     await tap(btn);
     await settle();
+    if (name === "服务") await checkServicesView({ page, step, shot, settle });
     if (name === "通用") {
       const headerBtns = await page.evaluate(() => {
         const dialog = document.querySelector('[role="dialog"]');
