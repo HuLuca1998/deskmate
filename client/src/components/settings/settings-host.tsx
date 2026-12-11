@@ -11,6 +11,7 @@ import { MCP_SECTION } from "./mcp/mcp-section.tsx";
 import { PERMISSIONS_SECTION } from "./permissions-section.tsx";
 import { PLUGIN_MARKET_SECTION } from "./plugin-market-section.tsx";
 import { usePluginsSection } from "./plugins-section.tsx";
+import { SERVICES_SECTION } from "./services-section.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 
 /**
@@ -26,6 +27,7 @@ const SECTIONS = [
   CODEX_SECTION,
   AGY_SECTION,
   MCP_SECTION,
+  SERVICES_SECTION,
   ...(isDesktop ? [PERMISSIONS_SECTION] : []),
 ];
 

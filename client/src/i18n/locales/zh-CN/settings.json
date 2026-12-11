@@ -12,7 +12,8 @@
     "discord": "Discord",
     "environment": "环境",
     "codex": "Codex",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "services": "服务"
   },
   "general": {
     "group": {
@@ -617,5 +618,58 @@
       "noMatch": "没有匹配的模型。",
       "customDefaultTag": "新对话默认"
     }
+  },
+  "services": {
+    "subtitle": "查看本体、agent、MCP 与插件后台的运行状态和资源占用，挂了可以在这里重启。",
+    "searchKeywords": "服务 进程 内存 CPU 重启 日志 stderr 插件 MCP agent 本体",
+    "coreName": "Deskmate 本体",
+    "dash": "—",
+    "summary": {
+      "active": "{{count}} 个在跑",
+      "exited": "{{count}} 个已退出",
+      "totalMem": "共占 {{mem}}",
+      "refreshHint": "每 3 秒刷新"
+    },
+    "group": {
+      "core": "本体",
+      "agent": "Agent",
+      "mcp": "MCP",
+      "plugin": "插件"
+    },
+    "state": {
+      "running": "在跑",
+      "starting": "正在起",
+      "stopping": "正在停",
+      "exited": "退了"
+    },
+    "metric": {
+      "mem": "内存",
+      "cpu": "CPU",
+      "uptime": "已运行",
+      "pid": "PID {{pid}}"
+    },
+    "uptime": {
+      "s": "{{s}} 秒",
+      "m": "{{m}} 分 {{s}} 秒",
+      "h": "{{h}} 小时 {{m}} 分",
+      "d": "{{d}} 天 {{h}} 小时"
+    },
+    "exit": {
+      "clean": "正常退出（0）",
+      "code": "退出码 {{code}}",
+      "signal": "收到信号 {{signal}}",
+      "raw": "退出：{{text}}"
+    },
+    "action": {
+      "restart": "重启「{{name}}」",
+      "restarted": "已重启「{{name}}」。",
+      "showStderr": "展开「{{name}}」错误输出",
+      "hideStderr": "收起「{{name}}」错误输出",
+      "copyStderr": "复制错误输出",
+      "copiedStderr": "已复制错误输出"
+    },
+    "stderrTitle": "最近错误输出（stderr）",
+    "error": "暂时获取不到服务列表，稍后会自动重试。",
+    "empty": "目前没有运行中的服务。"
   }
 }

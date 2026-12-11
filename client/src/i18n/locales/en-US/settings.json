@@ -12,7 +12,8 @@
     "discord": "Discord",
     "environment": "Environment",
     "codex": "Codex",
-    "agy": "Antigravity"
+    "agy": "Antigravity",
+    "services": "Services"
   },
   "general": {
     "group": {
@@ -617,5 +618,58 @@
       "noMatch": "No matching models.",
       "customDefaultTag": "New-chat default"
     }
+  },
+  "services": {
+    "subtitle": "Inspect the core process, agents, MCP servers, and plugin backends, check resource usage, and restart services.",
+    "searchKeywords": "services processes memory cpu restart logs stderr plugins mcp agent core",
+    "coreName": "Deskmate Core",
+    "dash": "—",
+    "summary": {
+      "active": "{{count}} active",
+      "exited": "{{count}} exited",
+      "totalMem": "{{mem}} total",
+      "refreshHint": "Refreshes every 3s"
+    },
+    "group": {
+      "core": "Core",
+      "agent": "Agent",
+      "mcp": "MCP",
+      "plugin": "Plugins"
+    },
+    "state": {
+      "running": "Running",
+      "starting": "Starting",
+      "stopping": "Stopping",
+      "exited": "Exited"
+    },
+    "metric": {
+      "mem": "Memory",
+      "cpu": "CPU",
+      "uptime": "Uptime",
+      "pid": "PID {{pid}}"
+    },
+    "uptime": {
+      "s": "{{s}}s",
+      "m": "{{m}}m {{s}}s",
+      "h": "{{h}}h {{m}}m",
+      "d": "{{d}}d {{h}}h"
+    },
+    "exit": {
+      "clean": "Exited cleanly (0)",
+      "code": "Exit code {{code}}",
+      "signal": "Killed by {{signal}}",
+      "raw": "Exited: {{text}}"
+    },
+    "action": {
+      "restart": "Restart “{{name}}”",
+      "restarted": "Restarted “{{name}}”.",
+      "showStderr": "Show error output for “{{name}}”",
+      "hideStderr": "Hide error output for “{{name}}”",
+      "copyStderr": "Copy error output",
+      "copiedStderr": "Copied error output"
+    },
+    "stderrTitle": "Recent error output (stderr)",
+    "error": "Couldn't load the service list right now. Retrying automatically.",
+    "empty": "No services running right now."
   }
 }
