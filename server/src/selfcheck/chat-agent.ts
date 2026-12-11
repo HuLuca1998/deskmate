@@ -155,7 +155,8 @@ export const fakeChatLaunch: Launch = () => {
       protocolVersion: acp.PROTOCOL_VERSION,
       // 认 http 的 MCP：会话拿到的就是网关的地址，「tool」那场戏直接调它
       agentCapabilities: {
-        sessionCapabilities: { resume: {} },
+        // 报了「追加系统提示词」：Deskmate 的规矩（adr-026）走那个字段，不拼在第一句话前面，按原话演的那些戏才认得出
+        sessionCapabilities: { resume: {}, systemPrompt: {} },
         mcpCapabilities: { http: true },
       },
       agentInfo: { name: "Codex", version: "2.13.0" },
