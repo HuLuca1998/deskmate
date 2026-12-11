@@ -24,7 +24,7 @@
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8） |
-| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口，`fixture-plugin/` 是自查用的会话插件 |
+| `src/headless/` | 不带 Electron 的整套服务（adr-024 §4）：`services.ts` 是装配（接口测试也用它），`index.ts` 是无头自查的入口（`DESKMATE_AGENTS=real` 时对话用真 agent，装配和客户端同一份 `chat/create.ts`），`fixture-plugin/` 是自查用的会话插件 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑

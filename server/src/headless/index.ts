@@ -4,6 +4,7 @@ import path from "node:path";
 import { EventHub } from "../http/events-hub.ts";
 import { mountAll } from "../http/mount.ts";
 import { createApiServer, listen, newToken } from "../http/server.ts";
+import { handleMcpHttp } from "../mcp/gateway.ts";
 import { fakeChatLaunch } from "../selfcheck/chat-agent.ts";
 import { seedTeam } from "./seed-team.ts";
 import { memoryServices } from "./services.ts";
@@ -13,6 +14,8 @@ import { memoryServices } from "./services.ts";
  * 存盘只放内存、对话是假 agent、窗口全是空实现，不读写主人的任何东西，桌面上什么都不出现。
  * 预先放好一个项目、一个对话、一个声明了视图的会话插件，页面一开就有东西可看。
  * 用法：node server/src/headless/index.ts [界面目录]，启动后打一行 READY <地址>（令牌在 # 后面）；
+ * 环境变量 DESKMATE_AGENTS=real：对话换成主人装的真 codex、agy 和真的 MCP 网关，装配和客户端同一份，数据放临时目录；
+ * 这时 agent 会真的在项目目录里读写、跑命令，用主人的账号额度。
  * 环境变量 DESKMATE_SEED=push,grant,team：预置一张待答的推送确认框 / 一张「Git 写」授权卡（宿主画的这两样在浏览器里没法靠插件触发）/
  * 一棵派了几层下级的任务树加角色、评分和目标（seed-team.ts，adr-026 的界面要看的）；
  * 由 scripts/web-check.mjs 起，测完杀掉。
@@ -29,8 +32,11 @@ if (!fs.existsSync(path.join(webDir, "index.html"))) {
 }
 
 const events = new EventHub();
+// DESKMATE_AGENTS=real：对话用主人装的真 agent 和真网关（和客户端同一份装配），不放假 agent、不摆示例任务树
+const real = process.env.DESKMATE_AGENTS === "real";
+let port = 0;
 const services = memoryServices(events, {
-  launch: fakeChatLaunch,
+  ...(real ? { real: { port: () => port } } : { launch: fakeChatLaunch }),
   // 「取仓库」就是把本地目录拷过去
   git: {
     clone: async (source, _ref, dest) => {
@@ -51,7 +57,7 @@ fs.writeFileSync(
   "export const hello = 1;\n",
 );
 const added = await services.chat.projects.add(project);
-if (added) await services.chat.sessions.create(added.id, "codex");
+if (added && !real) await services.chat.sessions.create(added.id, "codex");
 
 const staged = (await services.plugins.inspect(
   path.join(here, "fixture-plugin"),
@@ -60,7 +66,11 @@ const staged = (await services.plugins.inspect(
 await services.plugins.install(staged.token);
 
 seedCards(process.env.DESKMATE_SEED ?? "", added);
-if ((process.env.DESKMATE_SEED ?? "").split(",").includes("team") && added)
+if (
+  !real &&
+  (process.env.DESKMATE_SEED ?? "").split(",").includes("team") &&
+  added
+)
   await seedTeam(services.chat, added.id);
 
 const token = newToken();
@@ -69,8 +79,11 @@ const server = createApiServer({
   router: mountAll(services),
   events,
   web: { dir: webDir },
+  // /mcp/ 下是 MCP 网关：真 agent 经它拿到 Deskmate 的工具（派子 agent、目标）
+  mcp: (req, res, pathname) =>
+    handleMcpHttp(req, res, pathname, services.mcp, "9.9.9"),
 });
-const port = await listen(server, Number(process.env.DESKMATE_PORT ?? 0));
+port = await listen(server, Number(process.env.DESKMATE_PORT ?? 0));
 console.log(`READY http://127.0.0.1:${port}/#token=${token}`);
 
 const stop = () => {

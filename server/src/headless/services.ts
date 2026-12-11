@@ -2,7 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Launch } from "../chat/acp/process.ts";
+import { createChatWith } from "../chat/create.ts";
 import { memoryChat } from "../chat/memory.ts";
+import { wireMcp } from "../chat/wire-mcp.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import type { Services } from "../http/mount.ts";
 import { AppService } from "../modules/app/service.ts";
@@ -57,6 +59,11 @@ export interface MemoryFakes {
   pins?: PinDeps;
   /** 对话的 agent 怎么起：不给就起不了（没装任何 agent） */
   launch?: Launch;
+  /**
+   * 对话用真的 agent（主人装的 codex、agy）和真的 MCP 网关，装配和客户端同一份（chat/create.ts）；
+   * 数据放这次的临时目录。port 是 HTTP 服务监听的端口（网关的地址要它，监听之后才知道）
+   */
+  real?: { port(): number };
   /** 装插件时怎么取仓库：不给就装不了 */
   git?: PluginServiceDeps["git"];
 }
@@ -86,7 +93,24 @@ export function memoryServices(
     events,
   );
   const media = new MediaService(events, undefined);
-  const chat = memoryChat(events, fakes.launch);
+  const real = fakes.real;
+  const mcp = new McpService({
+    file: new JsonFile(real ? home.configDir : undefined, "mcp.json"),
+    secretsFile: new JsonFile(
+      real ? home.configDir : undefined,
+      "mcp-secrets.json",
+    ),
+    vault: { seal: async (t) => t, open: async (t) => t },
+    events,
+    activePlugins: () => [],
+  });
+  const mcpEndpoints = {
+    base: () => `http://127.0.0.1:${real?.port() ?? 0}/mcp/`,
+    bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
+  };
+  const chat = real
+    ? realChat(events, home, { service: mcp, endpoints: mcpEndpoints })
+    : memoryChat(events, fakes.launch);
   // 工作区：授权、推送确认这些主人接口要它（插件自己调的那一半走 Electron 的协议，这里没有）
   const grants = new WorkspaceGrants(
     new JsonFile(undefined, "wg.json"),
@@ -219,19 +243,49 @@ export function memoryServices(
       events,
     }),
     systemMonitor: new SystemMonitorService(),
-    mcp: new McpService({
-      file: new JsonFile(undefined, "mcp.json"),
-      secretsFile: new JsonFile(undefined, "mcp-secrets.json"),
-      vault: { seal: async (t) => t, open: async (t) => t },
-      events,
-      activePlugins: () => [],
-    }),
-    mcpEndpoints: {
-      base: () => "http://127.0.0.1:0/mcp/",
-      bridge: () => ({ command: "deskmate", args: ["mcp-bridge"], env: {} }),
-    },
+    mcp,
+    mcpEndpoints,
     environment: memoryEnvironment(events),
     codex: memoryCodex(events),
     chat,
   };
+}
+
+/** 在 PATH 里找一个命令：找到回它的完整路径 */
+function which(bin: string): string | undefined {
+  if (bin.includes(path.sep)) return fs.existsSync(bin) ? bin : undefined;
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    const file = path.join(dir, bin);
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      return file;
+    } catch {
+      // 这个目录里没有，看下一个
+    }
+  }
+  return undefined;
+}
+
+/** 真 agent 的对话：和客户端同一份装配，命令从这个进程的 PATH 里找，选文件夹没有（网页里填路径加项目） */
+function realChat(
+  events: EventHub,
+  home: ReturnType<typeof createDeskmateHome>,
+  mcp: Parameters<typeof createChatWith>[0]["mcp"],
+) {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env))
+    if (v !== undefined) env[k] = v;
+  const chat = createChatWith({
+    home,
+    events,
+    mcp,
+    version: "9.9.9",
+    resolve: (bin) => {
+      const file = which(bin);
+      return file ? { file, env } : undefined;
+    },
+    host: { pickFolder: async () => undefined, reveal: () => {} },
+  });
+  wireMcp(mcp.service, chat);
+  return chat;
 }
