@@ -45,6 +45,21 @@ async function checkServicesView({ page, step, shot, settle }) {
   await shot("light-settings-services");
   await page.emulateMedia({ colorScheme: "dark" });
   await settle();
+
+  // 第二次刷新后有 CPU 占用；点插件行的重启，进程号要换
+  const pidOf = async () => /PID\s*(\d+)/.exec((await page.locator('[data-service-row="plugin:bench"]').first().innerText()) ?? "")?.[1];
+  const cpuShown = await page
+    .waitForFunction(() => /\d+(\.\d+)?\s*%/.test(document.querySelector('[data-service-row="core"]')?.textContent ?? ""), null, { timeout: 8000 })
+    .then(() => true, () => false);
+  step("「服务」页第二次刷新后显示 CPU 占用", cpuShown);
+  const before = await pidOf();
+  await page.locator('[data-service-restart="plugin:bench"]').first().click();
+  let after = before;
+  for (let i = 0; i < 40 && (!after || after === before); i++) {
+    await page.waitForTimeout(250);
+    after = await pidOf().catch(() => undefined);
+  }
+  step("「服务」页点重启：插件后台换了一个进程", Boolean(before && after && after !== before), `${before} → ${after}`);
 }
 
 async function readSettingsOverflow(page) {
