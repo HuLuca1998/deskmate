@@ -20,7 +20,6 @@ import { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { StorageService } from "../modules/storage/service.ts";
-import { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
 import { wireWorkspace } from "../modules/workspace/wire.ts";
@@ -31,7 +30,6 @@ import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { reapOrphans } from "../supervisor/reap.ts";
 import { Supervisor } from "../supervisor/supervisor.ts";
-import { MacSystemCollector } from "../system-monitor/collector.ts";
 import { inertDesktop } from "./desktop.ts";
 import type { CoreHost } from "./host.ts";
 
@@ -165,9 +163,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
     discordFile: configFile("discord.json"),
     ...(host.mediaTool ? { tool: host.mediaTool } : {}),
   });
-  const systemMonitor = new SystemMonitorService(
-    new MacSystemCollector(home?.binDir),
-  );
   // 环境 → MCP 网关 → 对话（adr-018、016、017）
   let port = 0;
   const cli = path.join(
@@ -264,7 +259,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
     pluginHost,
     desktop,
     storage,
-    systemMonitor,
     mcp: mcp.service,
     mcpEndpoints: mcp.endpoints,
     environment,
@@ -307,7 +301,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
       await settleWithin(async () => plugins.stopAll(), 3500);
       JsonFile.flushAll();
       pluginState.flush();
-      systemMonitor.stop();
       workspace.dispose();
       chat.shutdown();
       environment.stop();

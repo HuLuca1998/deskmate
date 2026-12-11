@@ -48,8 +48,6 @@ import { stageApi } from "../modules/stage/api.ts";
 import type { ClientMotion } from "../modules/stage/service.ts";
 import { storageApi } from "../modules/storage/api.ts";
 import type { StorageService } from "../modules/storage/service.ts";
-import { systemMonitorApi } from "../modules/system-monitor/api.ts";
-import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import { uiApi } from "../modules/ui/api.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { updateApi } from "../modules/update/api.ts";
@@ -85,7 +83,6 @@ export interface Services {
   pluginHost: NodePluginHosts;
   desktop: DesktopCards;
   storage: StorageService;
-  systemMonitor: SystemMonitorService;
   mcp: McpService;
   /** 环境与依赖（adr-018） */
   environment: EnvironmentService;
@@ -118,7 +115,6 @@ export function mountAll(s: Services): Router {
     ...workspaceApi(s.workspace),
     ...appApi(s.app),
     ...storageApi(s.storage),
-    ...systemMonitorApi(s.systemMonitor),
     ...settingsApi(s.settings),
     ...dockApi(s.dock),
     ...diagApi(s.diag),
