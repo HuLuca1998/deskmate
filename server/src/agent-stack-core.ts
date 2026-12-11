@@ -1,3 +1,4 @@
+import type { Supervisor } from "./supervisor/supervisor.ts";
 import os from "node:os";
 import type { Launch } from "./chat/acp/process.ts";
 import { type Chat, createChatWith } from "./chat/create.ts";
@@ -39,6 +40,8 @@ export function createAgentStackWith(opts: {
   environment?: EnvironmentService;
   /** 自查：换成进程内的假 agent，不起主人的 codex、agy；正式启动不给（自查的代码也就不加载） */
   fakeLaunch?: Launch | undefined;
+  /** 子进程看护器：agent 进程经它起 */
+  supervisor?: Supervisor;
 }) {
   const environment =
     opts.environment ??

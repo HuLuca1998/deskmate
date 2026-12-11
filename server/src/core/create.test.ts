@@ -53,3 +53,36 @@ test("测试态：装依赖的命令不跑（brew、npm 会改主人的系统）
   assert.match(logs.join(""), /not running \/usr\/bin\/true/);
   await core.dispose();
 });
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test("退出时经看护器起的子进程整组收掉（连它的孙进程）", async () => {
+  const core = await testCore();
+  // 子进程再起一个孙进程：只杀子进程的话孙进程会留下来
+  const child = core.supervisor.spawn({
+    key: "test:sleeper",
+    kind: "plugin",
+    command: process.execPath,
+    args: [
+      "-e",
+      `const c=require("node:child_process").spawn(process.execPath,["-e","setInterval(()=>{},1e3)"],{stdio:"ignore"});process.stdout.write(String(c.pid)+"\\n");setInterval(()=>{},1e3)`,
+    ],
+    env: { PATH: process.env.PATH ?? "" },
+  });
+  const grandchild = await new Promise<number>((resolve) =>
+    child.proc.stdout?.once("data", (b: Buffer) => resolve(Number(String(b)))),
+  );
+  const pid = child.proc.pid ?? 0;
+  assert.ok(alive(pid) && alive(grandchild));
+  await core.shutdown(0);
+  assert.ok(!alive(pid), "子进程还在");
+  assert.ok(!alive(grandchild), "孙进程还在");
+  await core.dispose();
+});

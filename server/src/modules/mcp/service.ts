@@ -94,7 +94,13 @@ export class McpService {
     this.hub = new PluginToolHub(() => this.changed());
     this.runtime = new Downstreams({
       open: (id, t) => openTransport(deps.vault, t, this.secrets[id] ?? {}),
-      connect: deps.connect ?? ((t, onExit) => new Downstream(t, onExit)),
+      connect:
+        deps.connect ??
+        ((t, onExit, id) =>
+          new Downstream(t, onExit, {
+            id,
+            ...(deps.supervisor ? { supervisor: deps.supervisor } : {}),
+          })),
       log: deps.log,
       starting: () => this.viewChanged(),
       settled: (id, tools) => {

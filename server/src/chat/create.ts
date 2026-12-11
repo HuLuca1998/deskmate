@@ -1,3 +1,4 @@
+import type { Supervisor } from "../supervisor/supervisor.ts";
 import path from "node:path";
 import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
@@ -60,6 +61,8 @@ export function createChatWith(opts: {
   resolve: Resolve;
   /** 自查换成进程内的假 agent（testing/chat-agent.ts）：不起主人的 codex、agy，也就都当装了 */
   launch?: Launch;
+  /** agent 进程经它起（独立进程组，退出时整组收掉，adr-030 §9） */
+  supervisor?: Supervisor;
 }): Chat {
   const data = opts.home ? path.join(opts.home.dataDir, "sessions") : undefined;
   const ownerDir = opts.home
@@ -81,7 +84,7 @@ export function createChatWith(opts: {
     },
   );
   const mcp = opts.mcp.service;
-  const launch = opts.launch ?? processLauncher(opts.resolve);
+  const launch = opts.launch ?? processLauncher(opts.resolve, opts.supervisor);
   const installed = async (command: string) => {
     if (opts.launch) return true;
     // 启动时环境还在读：等读完再答，不然刚打开就列 agent 会全是「没装」

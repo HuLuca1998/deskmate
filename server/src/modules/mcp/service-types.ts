@@ -1,3 +1,4 @@
+import type { Supervisor } from "../../supervisor/supervisor.ts";
 import type {
   McpEntry,
   McpKind,
@@ -30,7 +31,13 @@ export interface McpServiceDeps {
     /** 清单里装时免问的工具（adr-027 §9.5） */
     freeTools?: string[];
   }[];
-  connect?: (t: McpTransport, onExit: (reason: string) => void) => Conn;
+  connect?: (
+    t: McpTransport,
+    onExit: (reason: string) => void,
+    id: string,
+  ) => Conn;
+  /** stdio 下游经它起（独立进程组，退出时整组收掉，adr-030 §9） */
+  supervisor?: Supervisor;
   log?: (line: string) => void;
 }
 

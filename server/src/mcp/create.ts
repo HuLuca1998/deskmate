@@ -1,3 +1,4 @@
+import type { Supervisor } from "../supervisor/supervisor.ts";
 import type http from "node:http";
 import type { EventHub } from "../http/events-hub.ts";
 import type { MountEndpoints } from "../modules/mcp/api.ts";
@@ -35,6 +36,7 @@ export function createMcpWith(opts: {
   vault: Vault;
   /** stdio 挂法：用哪个命令跑 deskmate 命令行的 mcp-bridge */
   bridge: MountEndpoints["bridge"];
+  supervisor?: Supervisor;
 }): McpBundle {
   let port = 0;
   const service = new McpService({
@@ -53,6 +55,7 @@ export function createMcpWith(opts: {
           : {}),
       })),
     log: opts.log,
+    ...(opts.supervisor ? { supervisor: opts.supervisor } : {}),
   });
   opts.events.subscribe((e) => {
     if (e.type === "plugins.changed") service.syncPlugins();

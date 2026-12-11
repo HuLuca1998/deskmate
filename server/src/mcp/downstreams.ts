@@ -21,7 +21,7 @@ interface Runtime {
 export interface DownstreamsDeps {
   /** 把密钥填进连接方式；缺密钥回 undefined */
   open(id: string, t: McpTransport): Promise<McpTransport | undefined>;
-  connect(t: McpTransport, onExit: (reason: string) => void): Conn;
+  connect(t: McpTransport, onExit: (reason: string) => void, id: string): Conn;
   log?: ((line: string) => void) | undefined;
   /** 开始连了：只是管理器里的状态变了 */
   starting(): void;
@@ -84,14 +84,18 @@ export class Downstreams {
     rt.status = "starting";
     delete rt.error;
     this.d.starting();
-    const conn = this.d.connect(filled, (reason) => {
-      if (rt.conn !== conn) return;
-      rt.conn = undefined;
-      rt.status = "error";
-      rt.error = reason.slice(0, 300) || "exited";
-      this.d.log?.(`mcp ${name} exited: ${reason}`);
-      this.d.settled(id);
-    });
+    const conn = this.d.connect(
+      filled,
+      (reason) => {
+        if (rt.conn !== conn) return;
+        rt.conn = undefined;
+        rt.status = "error";
+        rt.error = reason.slice(0, 300) || "exited";
+        this.d.log?.(`mcp ${name} exited: ${reason}`);
+        this.d.settled(id);
+      },
+      id,
+    );
     rt.conn = conn;
     try {
       await conn.start();

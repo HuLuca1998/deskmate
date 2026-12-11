@@ -7,6 +7,8 @@ import { mountAll, type Services } from "../http/mount.ts";
 import { removeRuntime, writeRuntime } from "../http/runtime-file.ts";
 import { createApiServer, listenPlan, newToken } from "../http/server.ts";
 import { createMcpWith } from "../mcp/create.ts";
+import { reapOrphans } from "../supervisor/reap.ts";
+import { Supervisor } from "../supervisor/supervisor.ts";
 import { startNowPlaying } from "../media/start.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
@@ -41,6 +43,8 @@ export interface Core {
   home: DeskmateHome | undefined;
   endpoint: Endpoint;
   port: number;
+  /** 子进程看护器：agent、MCP 下游、插件后台都经它起 */
+  supervisor: Supervisor;
   /** 起插件、查更新：listen 之后外壳把窗口开好了再调 */
   start(): void;
   /** 收掉全部服务和子进程（幂等），最后调 host.exit */
@@ -61,6 +65,16 @@ export async function createCore(host: CoreHost): Promise<Core> {
   // 测试态：子进程（插件、装依赖的命令）都看得到，不做动主人系统的事；Codex 设置页改的是临时目录里的样例
   if (test) process.env.DESKMATE_MODE = "test";
   const events = new EventHub();
+  // 子进程看护器（adr-030 §9）：agent、MCP 下游、插件后台各自一个进程组；
+  // 上次没收干净的（崩溃、被强杀）按登记的 pid 和启动时间清掉，不按名字杀
+  const childrenFile = home
+    ? path.join(home.root, "run", "children.json")
+    : undefined;
+  if (childrenFile) await reapOrphans(childrenFile, host.log);
+  const supervisor = new Supervisor({
+    ...(childrenFile ? { runFile: childrenFile } : {}),
+    log: host.log,
+  });
   let shuttingDown: Promise<void> | undefined;
   const settings = new SettingsService(
     configFile("settings.json"),
@@ -152,6 +166,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     version: host.version,
     plugins: () => plugins,
     fakeLaunch: host.fakeLaunch,
+    supervisor,
     ...(host.environment ? { environment: host.environment(events) } : {}),
     ...(host.idle ? { idle: true } : {}),
     host: {
@@ -163,6 +178,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
           version: host.version,
           log,
           vault: host.vault ?? PLAIN_VAULT,
+          supervisor,
           // stdio 挂法：用跑 core 的同一个可执行文件当 Node 跑命令行的 mcp-bridge
           bridge: () => ({
             command: process.execPath,
@@ -257,6 +273,8 @@ export async function createCore(host: CoreHost): Promise<Core> {
       chat.shutdown();
       environment.stop();
       mcp.service.stopAll();
+      // 剩下的子进程整组收掉：宽限 2 秒后强杀
+      await settleWithin(() => supervisor.stopAll(2000), 3000);
       discord.stop();
       media.stop();
       updater.stop();
@@ -275,6 +293,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     home,
     endpoint: { base: `http://127.0.0.1:${port}`, token },
     port,
+    supervisor,
     start() {
       if (home) plugins.startAll();
       // 打开后先查一次更新（没配置发布地址时什么都不做），之后每天一次
