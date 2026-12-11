@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
+import { checkDispatch } from "./web-check-dispatch.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
@@ -539,6 +540,9 @@ if (hasFlag("themes")) {
     const reduced = await checkReducedMotion({ chromium, startServer, size });
     for (const line of reduced.lines) console.log(line);
     failed += reduced.failed;
+    const dispatch = await checkDispatch({ chromium, startServer, size, out });
+    for (const line of dispatch.lines) console.log(line);
+    failed += dispatch.failed;
   }
   console.log(`截图在 ${out}`);
 }

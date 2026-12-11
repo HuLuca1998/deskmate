@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronRight, OctagonX, Sparkles } from "lucide-react";
+import { AlertCircle, Bell, ChevronRight, CornerDownRight, OctagonX, Sparkles } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
@@ -8,6 +8,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
 import { MarkdownView } from "./markdown-view.tsx";
+import { parseNotice } from "./notice.ts";
 import { Plan } from "./plan.tsx";
 import { ToolsItem } from "./tools.tsx";
 
@@ -98,6 +99,61 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
   );
 }
 
+function NoticeRow({ item }: { item: Of<"notice"> }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const parsed = parseNotice(item.text, item.from);
+  const summary =
+    parsed.kind === "leadTask"
+      ? t("dispatch:notice.leadTask", { preview: parsed.preview })
+      : parsed.kind === "helperEvents"
+        ? t("dispatch:notice.helperEvents", { count: parsed.count })
+        : parsed.kind === "generic"
+          ? parsed.preview
+          : t(`dispatch:notice.${parsed.kind}`);
+  const originLabel = t(parsed.source === "lead" ? "dispatch:notice.fromLead" : "dispatch:notice.fromSystem");
+  const Icon = parsed.source === "lead" ? CornerDownRight : Bell;
+
+  return (
+    <div
+      data-chat-notice={parsed.kind}
+      className="rounded-lg bg-surface-tool/75 text-xs text-muted-foreground ring-1 ring-inset ring-border"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={t(open ? "dispatch:notice.collapse" : "dispatch:notice.expand")}
+        onClick={() => setOpen((v) => !v)}
+        className="dm-press-row flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left outline-none hover:bg-secondary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <Icon className="size-3.5 shrink-0 opacity-75" aria-hidden />
+        <span
+          className={cn(
+            "shrink-0 rounded px-1.5 py-0.5 text-2xs font-medium ring-1 ring-inset",
+            parsed.source === "lead"
+              ? "bg-info-soft text-info ring-info-border"
+              : "bg-secondary text-muted-foreground ring-border",
+          )}
+        >
+          {originLabel}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-foreground/85">{summary}</span>
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 shrink-0 opacity-55 transition-transform duration-(--dur-1)", open && "rotate-90")}
+        />
+      </button>
+      <Collapse open={open}>
+        <div className="border-t border-border/80 px-3 py-2">
+          <pre className="m-0 max-h-60 overflow-auto font-mono text-caption leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text">
+            {item.text}
+          </pre>
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
 export const ItemView = memo(function ItemView({
   item,
   root,
@@ -118,12 +174,7 @@ export const ItemView = memo(function ItemView({
         </div>
       );
     case "notice":
-      // Deskmate 自动发给 agent 的一轮话（下级的通知、上级派的任务）：不是主人说的，先朴素地显示，样子以后再做
-      return (
-        <div className="max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text">
-          {item.text}
-        </div>
-      );
+      return <NoticeRow item={item} />;
     case "text":
       return <MarkdownView blocks={item.blocks} />;
     case "thought":

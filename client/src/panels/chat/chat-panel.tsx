@@ -1,24 +1,27 @@
 import type { IDockviewPanelProps } from "dockview-react";
-import { Archive, ArchiveRestore, ArrowDown, Info, LoaderCircle } from "lucide-react";
+import { ArrowDown, Info, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
-import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
-import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
-import { useOpenTarget } from "../../components/shell/shell-context.ts";
+import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
 import { Tip } from "../../components/tooltip.tsx";
-import { useAgents, useChat, useChatActions, useDuration, useProjects } from "../../hooks/use-chat.ts";
+import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use-chat.ts";
+import { useGoal, useTaskTree } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
-import { pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
+import { ArchivedBar, ChatTitle, GoalTrigger, StatusLine, SubSessionBar } from "./chat-bars.tsx";
+import { chatPanelId, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
+import { GoalBar } from "./goal-bar.tsx";
+import { GoalDialog } from "./goal-dialog.tsx";
 import { ItemView } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
+import { TaskPanel } from "./task-panel.tsx";
 import { TurnFiles } from "./turn-files.tsx";
 import { useFeed } from "./use-feed.ts";
 import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
@@ -38,74 +41,6 @@ import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
 const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
 
-function Title({ meta, onRename }: { meta: SessionMeta; onRename(title: string): void }) {
-  const { t } = useT();
-  const [editing, setEditing] = useState(false);
-  const title = meta.title || t("chat:untitled");
-  if (!editing)
-    return (
-      <Tip label={t("chat:header.rename")} side="bottom">
-        <button
-          type="button"
-          onDoubleClick={() => setEditing(true)}
-          className="dm-press-row min-w-0 truncate rounded-md px-1 text-body font-semibold outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {title}
-        </button>
-      </Tip>
-    );
-  const done = (value: string | undefined) => {
-    setEditing(false);
-    if (value !== undefined && value.trim() !== meta.title) onRename(value.trim());
-  };
-  return (
-    <input
-      // biome-ignore lint/a11y/noAutofocus: 双击标题后就是要改它
-      autoFocus
-      defaultValue={meta.title}
-      aria-label={t("chat:header.rename")}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={(e) => done(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) done(e.currentTarget.value);
-        if (e.key === "Escape") done(undefined);
-      }}
-      className="h-6 min-w-0 flex-1 rounded-md bg-secondary px-1.5 text-body font-semibold outline-none ring-1 ring-primary/50 select-text"
-    />
-  );
-}
-
-/** 输入框上面的一行：工作中 N 秒 / 等你答复 / 正在启动；没事时留着位置不显示，输入框不跳 */
-function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded: Folded | undefined; agent: string }) {
-  const { t } = useT();
-  const running = turnBusy(meta.status, folded?.running ?? false);
-  const time = useDuration(running ? folded?.turnStart : undefined);
-  const text =
-    meta.status === "waiting"
-      ? t("chat:status.waiting")
-      : meta.status === "starting"
-        ? t("chat:status.starting", { agent })
-        : running
-          ? t("chat:status.working", { duration: time ?? "" })
-          : "";
-  return (
-    <div
-      aria-live="polite"
-      className={cn(
-        "mx-auto flex h-6 w-full max-w-[760px] shrink-0 items-center gap-1.5 px-5.5 text-xs text-muted-foreground transition-opacity duration-(--dur-2)",
-        text ? "opacity-100" : "opacity-0",
-      )}
-    >
-      {meta.status === "waiting" ? (
-        <i aria-hidden className="size-1.5 rounded-full bg-primary" />
-      ) : (
-        <LoaderCircle className="size-3 animate-spin" aria-hidden />
-      )}
-      <span className="tabular-nums">{text}</span>
-    </div>
-  );
-}
-
 export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: () => void }) {
   const { t } = useT();
   const projects = useProjects();
@@ -114,9 +49,15 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const actions = useChatActions();
   const feed = useFeed(folded);
   const [env, setEnv] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalDialog, setGoalDialog] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const compact = useCompact();
   const workbench = useWorkbench(sessionId, panel);
+  const openPanel = useOpenPanel();
+  const isMain = meta !== undefined && meta.parent === undefined;
+  const taskTree = useTaskTree(sessionId);
+  const goalState = useGoal(isMain ? sessionId : undefined);
 
   useEffect(() => {
     if (listed && !meta) onGone?.();
@@ -200,9 +141,29 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
   const agent = agentInfo?.name ?? meta.agent;
   const running = turnBusy(meta.status, folded?.running ?? false);
   const pinned = pinnedPlan(folded, running);
-  // 正文：对话 → 钉住的计划 → 状态行 → 输入框。有会话插件时放进工作台中间那一格，没有时直接画
+  const hasGoal = isMain && goalState.goal !== null;
+  const goalButton = isMain ? (
+    <GoalTrigger
+      hasGoal={hasGoal}
+      open={goalOpen}
+      compact={compact}
+      onClick={() => (hasGoal ? setGoalOpen((v) => !v) : setGoalDialog(true))}
+    />
+  ) : null;
+  // 正文：目标条 → 任务总览 → 对话 → 钉住的计划 → 状态行 → 输入框。有会话插件时放进工作台中间那一格，没有时直接画
   const body = (
     <>
+      {isMain && goalState.goal ? (
+        <GoalBar
+          goal={goalState.goal}
+          expanded={goalOpen}
+          onExpandedChange={setGoalOpen}
+          pending={goalState.act.pending}
+          onEdit={() => setGoalDialog(true)}
+          onAct={async (action, note) => (await goalState.act.run({ action, note })) !== undefined}
+        />
+      ) : null}
+      <TaskPanel tree={taskTree.tree} currentSessionId={sessionId} />
       <div className="relative min-h-0 flex-1">
         <div
           ref={feed.attach}
@@ -263,7 +224,9 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
 
       {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
       <StatusLine meta={meta} folded={folded} agent={agent} />
-      {meta.archivedAt !== undefined ? (
+      {meta.parent !== undefined ? (
+        <SubSessionBar role={meta.role} onBack={() => openPanel(chatPanelId(meta.parent as string))} />
+      ) : meta.archivedAt !== undefined ? (
         <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
       ) : (
         <Composer
@@ -296,7 +259,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
         {!compact ? (
           <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-              <Title meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
+              <ChatTitle meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
               <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
                 {project ? (
                   <Tip label={project.name} side="bottom">
@@ -315,6 +278,11 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
                   </span>
                 </Tip>
               </span>
+              {meta.role ? (
+                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
+                  {meta.role}
+                </span>
+              ) : null}
               {meta.status === "error" ? (
                 <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
                   {t("chat:status.error")}
@@ -329,6 +297,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               onReset={workbench.reset}
             />
             {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
+            {goalButton}
             <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
               <Button
                 data-chat-env=""
@@ -354,24 +323,27 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
               <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
             </span>
-            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
-              <Button
-                data-chat-env=""
-                variant="ghost"
-                size="icon"
-                aria-label={t("chat:env.title")}
-                aria-pressed={env}
-                onClick={() => setEnv((v) => !v)}
-                className={cn(
-                  "size-11 shrink-0 rounded-lg",
-                  env
-                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <Info className="size-4" />
-              </Button>
-            </Tip>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {goalButton}
+              <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+                <Button
+                  data-chat-env=""
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("chat:env.title")}
+                  aria-pressed={env}
+                  onClick={() => setEnv((v) => !v)}
+                  className={cn(
+                    "size-11 shrink-0 rounded-lg",
+                    env
+                      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <Info className="size-4" />
+                </Button>
+              </Tip>
+            </div>
           </header>
         ) : null}
         <div data-chat-env="" className="contents">
@@ -390,6 +362,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
               onOpenChange={workbench.setOpen}
               envOpen={env}
               onToggleEnv={() => setEnv((v) => !v)}
+              extraAction={goalButton}
             >
               {body}
             </CompactWorkbench>
@@ -410,37 +383,21 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
         ) : (
           body
         )}
+        {isMain ? (
+          <GoalDialog
+            open={goalDialog}
+            initial={goalState.goal}
+            pending={goalState.save.pending}
+            onClose={() => setGoalDialog(false)}
+            onSave={async (draft) => {
+              const saved = await goalState.save.run(draft);
+              if (saved !== undefined) setGoalOpen(true);
+              return saved !== undefined;
+            }}
+          />
+        ) : null}
       </div>
     </ChatFilesProvider>
-  );
-}
-
-/** 归档的对话：输入框的位置换成一条说明和「取消归档」（参考 Claude 桌面版），取消后输入框回来 */
-function ArchivedBar({ onRestore }: { onRestore(): void }) {
-  const { t } = useT();
-  const compact = useCompact();
-  const label = t("chat:archived.restore");
-  return (
-    <div
-      className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}
-      data-chat-archived
-    >
-      <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
-        <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
-        <Tip label={label}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={label}
-            onClick={onRestore}
-            className="dm-touch-target rounded-md"
-          >
-            <ArchiveRestore />
-          </Button>
-        </Tip>
-      </div>
-    </div>
   );
 }
 

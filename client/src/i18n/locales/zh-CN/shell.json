@@ -7,6 +7,7 @@
   "panel": {
     "home": "首页",
     "menu": "菜单",
+    "roles": "子代理",
     "sessions": "对话"
   },
   "pluginsMenu": {

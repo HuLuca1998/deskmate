@@ -14,6 +14,7 @@ import { chatPanelId, isChatPanelId, sessionIdFromPanel } from "../../panels/cha
 import { showWhenReady, workbenchOf } from "../../panels/chat/workbench/bus.ts";
 import { viewOpener, viewOpenKey } from "../../panels/chat/workbench/views.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
+import { RolesPanel } from "../../panels/roles/roles-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
 import { sendOpen } from "../../plugins/open-bus.ts";
 import { PluginPanelBody } from "../../plugins/plugin-panel.tsx";
@@ -172,6 +173,9 @@ export function CompactShell({ controls }: CompactShellProps) {
       return (
         <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={isDesktop ? shell.homeEdit : undefined} />
       );
+    }
+    if (activeId === "roles") {
+      return <RolesPanel />;
     }
     if (activeId === SESSIONS_PANEL) {
       return <SessionsPanel onOpenPanel={openPanel} />;

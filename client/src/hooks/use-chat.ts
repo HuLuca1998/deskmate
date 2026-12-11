@@ -28,6 +28,10 @@ const topLevel = (list: SessionMeta[]) => list.filter((s) => s.parent === undefi
 export const useSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: topLevel }).data;
 
+/** 全部对话（含子对话）：只给动态面板表用，侧栏清单继续用 useSessions() 藏起子对话（adr-026 §7） */
+export const useAllSessions = (): SessionMeta[] | undefined =>
+  useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
+
 /** 一个对话：元数据（对话清单里那条，推送实时更新）和叠好的内容 */
 export function useChat(id: string): {
   meta: SessionMeta | undefined;
