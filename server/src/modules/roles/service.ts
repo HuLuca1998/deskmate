@@ -1,12 +1,11 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   breakdown,
-  type ConfigStats,
   dimsOf,
   ROLE_CODE,
   type Role,
   type RoleCall,
-  type RoleStats,
+  type RolesView,
   readCalls,
   readRoles,
   scoreOf,
@@ -35,14 +34,7 @@ export interface RoleInput {
   intro?: unknown;
 }
 
-export interface RolesView {
-  roles: Role[];
-  stats: Record<string, RoleStats>;
-  /** 按「agent + 配置 + 任务类型」切开的统计 */
-  configs: ConfigStats[];
-  /** 最近的调用，新的在后：主人看每一次、另打分用 */
-  calls: RoleCall[];
-}
+export type { RolesView };
 
 const CALLS_KEPT = 20_000;
 const CALLS_SHOWN = 200;

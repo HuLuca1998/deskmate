@@ -13,6 +13,10 @@ export const qk = {
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,
   environment: (id: string) => ["sessions", "env", id] as const,
+  /** 派子 agent（adr-026）：角色和评分、某个主对话的目标、某个对话所在的任务树（作废整块用 ["sessions", "tree"]） */
+  roles: ["roles"] as const,
+  goal: (session: string) => ["goals", session] as const,
+  taskTree: (id: string) => ["sessions", "tree", id] as const,
   /** 「环境」：本机依赖和安装任务（adr-018） */
   envTools: ["environment"] as const,
   codex: ["codex"] as const,

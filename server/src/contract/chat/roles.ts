@@ -1,4 +1,15 @@
-import { arr, dict, int, lit, num, type Out, obj, opt, str } from "./shape.ts";
+import {
+  arr,
+  dict,
+  int,
+  lit,
+  num,
+  type Out,
+  obj,
+  opt,
+  type Shape,
+  str,
+} from "./shape.ts";
 import { AGENT_IDS, JOB_STATES } from "./views.ts";
 
 /**
@@ -196,3 +207,41 @@ export function breakdown(calls: readonly RoleCall[]): ConfigStats[] {
   }
   return out.sort((a, b) => b.calls - a.calls);
 }
+
+/** 角色那一份数据（接口 rolesList、推送 roles.changed）：界面照这个读 */
+export interface RolesView {
+  roles: Role[];
+  stats: Record<string, RoleStats>;
+  configs: ConfigStats[];
+  /** 最近的调用，新的在后 */
+  calls: RoleCall[];
+}
+
+const roleStats = obj({ calls: int, rated: int, average: opt(int) });
+const configStats = obj({
+  agent: lit(AGENT_IDS),
+  chosen: (v: unknown) => dict(str(500), 50)(v) ?? {},
+  taskType: opt(str(100)),
+  calls: int,
+  done: int,
+  failed: int,
+  rated: int,
+  average: opt(int),
+  ownerAverage: opt(int),
+  dims: opt(dict(int, 10)),
+  minutes: opt(num),
+  used: opt(num),
+});
+
+export const readRolesView: Shape<RolesView> = (raw) => {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const roles = arr(role, 500)(r.roles);
+  if (!roles) return undefined;
+  return {
+    roles,
+    stats: dict(roleStats, 500)(r.stats) ?? {},
+    configs: arr(configStats, 5000)(r.configs) ?? [],
+    calls: arr(call, 1000)(r.calls) ?? [],
+  };
+};

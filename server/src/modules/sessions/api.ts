@@ -3,6 +3,7 @@ import { AGENT_IDS } from "../../contract/chat/views.ts";
 import type { Handler } from "../../http/router.ts";
 import { idOf } from "../projects/api.ts";
 import type { SessionService } from "./service.ts";
+import { taskTree } from "./tree-view.ts";
 
 /** 对话（adr-017 §9）：入参逐项查，坏的回 40001 带字段名 */
 const body = (raw: unknown): Record<string, unknown> =>
@@ -23,6 +24,9 @@ export const sessionsApi = (service: SessionService) => ({
   }) satisfies Handler,
   sessionsGet: (({ query }) =>
     service.get(idOf(query.get("id")))) satisfies Handler,
+  /** 任务面板：这个对话所在的整棵树（从主对话起），每个节点带最近报的计划 */
+  sessionsGetTree: (({ query }) =>
+    taskTree(service, idOf(query.get("id")))) satisfies Handler,
   sessionsGetEnvironment: (({ query }) =>
     service.environment(idOf(query.get("id")))) satisfies Handler,
   sessionsUpdate: (({ body: raw }) => {
