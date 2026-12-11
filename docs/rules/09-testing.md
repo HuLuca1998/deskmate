@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 单元测试 | 规则：格子摆放、数据校验、主题推导、几何换算 | `node:test`，`verify` 会跑 |
 | 浏览器自查 | 界面在三种尺寸下的形态、表现、交互：对话、设置、会话工作台 | `make web-check`（无头）；要给用户看的在内置浏览器里开（§8）。**界面的活默认走这一层** |
+| 插件自查 | 一个插件的菜单页、桌面卡片、工作台视图、组件库深浅两套都载得出、没报错，后台闲着的 CPU 和内存 | `make plugin-check P=<插件仓库>`（无头），截图在 `tmp/plugin-shots/<id>/`；插件仓库发版前跑（[16-plugins.md](16-plugins.md) §6） |
 | 模拟操作（真客户端） | 只有客户端才有的：灵动岛、形变舞台、桌面卡片、固定到桌面、跨窗口拖放 | `--shots`，用真的鼠标事件（`sendInputEvent`）。会在桌面上出窗口，**先问过用户再跑**（§8） |
 | 人手试 | 手感、动效顺不顺、看着对不对 | 用户在发布后更新本机正式版来试（[01-workflow.md](01-workflow.md) §4） |
 
@@ -97,9 +98,10 @@ make web-check                      # 无头：三种尺寸各起一个只放内
 make web-check ARGS=--size=phone    # 只跑一种（wide / mid / phone / client）
 make web-serve                      # 起一个测试态的服务，打出 READY <地址>；在内置浏览器里打开给用户看
 DESKMATE_AGENTS=real make web-serve # 同上，但对话用主人装的真 codex、agy：测真 agent 的整条链
+make plugin-check P=../deskmate-plugins/lyrics  # 无头：装上这一个插件（不装自查插件），整套开一遍、量闲着的开销
 ```
 
-- 服务是 `server/src/serve.ts --test`：和客户端同一份装配（`createCore`，adr-030），不带 Electron；数据在临时目录、端口随机、对话是假 agent、桌面窗口是空实现，不装依赖、不读正在播放、不碰 `~/.codex`，退出删目录。预先放好一个项目、一个对话、一个自查用的会话插件。
+- 服务是 `server/src/serve.ts --test`：和客户端同一份装配（`createCore`，adr-030），不带 Electron；数据在临时目录、端口随机、对话是假 agent、桌面窗口是空实现，不装依赖、不读正在播放、不碰 `~/.codex`，退出删目录。预先放好一个项目（是个 Git 仓库：几次提交、本地裸仓库当远端、领先一个、有未提交改动）、一个对话、一个自查用的会话插件；`--seed=media` 再加一个假的正在播放（会切歌、能控制），`--plugin=<目录>` 换成装这个插件。
 - 接口测试同样用真装配：`testing/core.ts` 的 `testCore()`。
 - 无头浏览器用本机全局装的 Playwright，不是仓库的依赖；没装时脚本会说怎么装。
 - **要给用户看效果、听意见的，用内置浏览器**（用户原话「在你的内置浏览器测试，这样我也能看到效果随时提供意见」）：`make web-serve` 起服务，把 READY 那一行的地址开在内置浏览器里；测完把服务停掉。
