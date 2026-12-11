@@ -1,0 +1,151 @@
+# ADR-030 · web 为主、插件出沙箱、主项目只留 ACP：重构计划
+
+- **日期**：2026-12-11
+- **状态**：已定，分期做（§7）；每期做完在本文补记
+- **起因**：[product.md](product.md) 第 135～139 条（2026-12-11）。一句话：现在的 app 很多功能只有起真客户端才测得到，用户不许 AI 操作客户端，这些功能就等于没人测；插件沙箱又让主项目替插件写了一大堆转发
+- **推翻**：[adr-009](adr-009-外来插件与热安装.md) §3、§5 的沙箱与 `deskmate-plugin://` 协议、§6 的「外来插件更严」里靠沙箱的部分；[adr-013](adr-013-宠物接口与动作系统.md) 整篇；[adr-020](adr-020-工作区与工作台.md) §3 的按项目授权；[adr-024](adr-024-web版与三种终端.md) §5 的插件子域（改成 §4.2 的做法）；[adr-021](adr-021-插件接口1.6与插件性能.md) 里只为沙箱存在的几条（代发、按权限推送）
+- **不变**：adr-016 的 MCP 网关与登记表；adr-017 的对话；adr-008 的本机 HTTP 与令牌；adr-024 §3 的三种终端界面、§4 的同源发界面
+- **怎么定的**：Claude 读了服务端装配、插件宿主、SDK、五个插件的清单，对照 acpp（Go 后端独立进程 + 浏览器即全部功能，Electron 壳约 1200 行）后定
+
+---
+
+## 1. 决定
+
+**后端是一份不认识 Electron 的 Node 服务（core），web 是主入口。** Electron 只是装在跑服务那台 Mac 上的外壳，给灵动岛、桌面卡片、固定小窗三样系统窗口。插件是主人身份的 Node 进程。主项目只留四块：
+
+| 块 | 内容 |
+| --- | --- |
+| ACP | 对话、各家 agent、会话、项目、主人、角色与目标、环境与依赖、codex 设置、MCP 网关 |
+| 底座 | 接口与推送、存盘、设置、主题、更新、命令行、界面外壳、首页和组件框架、版面 |
+| 插件宿主 | 装、更新、卸载、审批，起停插件进程，登记菜单、组件、视图、设置、工具 |
+| 外壳 | 三样窗口、菜单栏、系统权限页；只在 Electron 里有 |
+
+```
+浏览器（本机 / 手机 / 同事）──HTTP + WS──►  core（Node）  ◄── Electron 外壳（可选，同进程装载 core）
+                                            ├─ ACP
+                                            ├─ 底座
+                                            └─ 插件宿主 ──stdio JSON-RPC──► 插件进程（Node，主人身份）
+```
+
+---
+
+## 2. 现在为什么难测（2026-12-11 查）
+
+| 测不到的 | 为什么 |
+| --- | --- |
+| 网页里的后端不是真的 | 客户端走 `index.ts` 装配，网页走 `headless/services.ts` 的内存假服务，两份越走越不一样 |
+| 插件页面、插件后台 | 页面是 `deskmate-plugin://`，后台跑在隐藏的 Electron 窗口里，浏览器够不着 |
+| 灵动岛、桌面卡片、固定小窗 | 系统窗口，只能起真客户端；为此写了 5200 行真客户端自查 |
+
+---
+
+## 3. core 与外壳
+
+- **一份装配**：`createCore(host)` 起全部服务和接口。外壳把 Electron 的那几样交进来；纯 Node 入口交空的。`headless/services.ts` 的内存假服务删掉，测试也用 `createCore`，只是数据目录给临时的、agent 可以换成假的。
+- **host 给的东西**（`CoreHost`）：密钥怎么加密（钥匙串 / 文件）、选文件夹和在访达中显示、桌面（窗口一组接口，没有就是 `undefined`）、日志。
+- **两个入口**：`server/src/serve.ts` 纯 Node（局域网部署、开发、测试都用它）；`server/src/index.ts` Electron 外壳，装同一个 core，再开三样窗口。外壳现在不拆成两个进程：灵动岛和客户端互相缩放的动画编排要在同一进程里拿到窗口，测试的收益前面几步已经拿到。
+- **能力表代替 `window.deskmate`**：`app.capabilities` 回 `{ desktop: boolean, … }`，界面按它藏入口。没有桌面时相关接口回 `unavailable`。
+- **机器守边界**：`make check` 拦「`windows/`、`shell/` 和 `index.ts` 之外 import electron」。
+- **开发像 acpp**：`make dev` 在后台起纯 Node 服务（`~/.deskmate-dev`，端口 47900 起）和 Vite 热更新，浏览器就是全部功能。
+
+---
+
+## 4. 插件 2.0
+
+### 4.1 进程
+
+- 清单的 `main` 是 Node 的 ESM 文件。宿主起 `node runner.js <插件目录>`（Electron 里用自带的二进制加 `ELECTRON_RUN_AS_NODE=1`，纯 Node 里用 `process.execPath`），runner 建好 `ctx`、import 插件、调 `activate(ctx)`。
+- 宿主和插件之间是 stdio 上的 JSON-RPC（一行一条），和 MCP 一样的传法。
+- **主人身份、不设限**：`fs`、`child_process`、`fetch` 都能直接用；`cwd` 是插件目录。
+- 停用：发 `dispose`，最多等 3 秒，`SIGTERM`，再 1 秒 `SIGKILL`。崩了按 1 / 5 / 30 秒重启三次，第四次停在出错（沿用 adr-021 B7）。更新：停、换目录、起。
+- 活着没有靠 `ping`，不再往页面里 `executeJavaScript`。
+
+### 4.2 页面
+
+- 由同一个 HTTP 服务发：`/plugins/<id>/<路径>`。本机、局域网一样能开。
+- 主界面用 `sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"`（**不给** `allow-same-origin`）的 iframe 装它：来源是不透明的，读不到主界面的令牌、存储和 DOM。插件页面显示网上来的内容（歌词、网页标题）出了 XSS，也只伤到它自己。
+- 页面和自己的后台说话：页面 SDK（`/plugins/_sdk/page.js`）经 postMessage 交给主界面，主界面用自己的令牌调 `pluginsCall` 转给插件进程；插件 `emit` 的消息走推送 `plugin.message`，主界面再 postMessage 给这个插件开着的页面。**这一条通用转发是主项目唯一为插件页面写的代码**，不随插件的功能增长。
+- 页面用不了 `localStorage`（不透明来源），要存东西经后台。
+
+### 4.3 `ctx` 只剩这些
+
+| 给谁 | 能力 |
+| --- | --- |
+| 都有 | `id`、`dir`、`dataDir`、`cacheDir`、`mode`（`"normal"` / `"test"`）、`log`、`settings`（get / set / onChange） |
+| 后台 | `widgets.update`、`desktop.open/close`（没外壳时不做事）、`tools.register`、`receipts.handle`、`context.provide`、`projects.get/list`（带项目的绝对路径）、`handle(方法, fn)` 接页面的调用、`emit(主题, 数据)`、`onPresence`、`onDispose` |
+| 页面 | `call(方法, 参数)`、`on(主题, fn)`、`theme` / `onTheme`、`ui.visible/frame`、`view`（会话插件的对话和项目）、`open(目标)` |
+
+拿掉的：`http`（直接 `fetch`）、`media`、`system`、`pet`、`workspace`、`git`、`data`、`cache` 两个存储（直接用 `dataDir`、`cacheDir`；设置里「清缓存」就是删 `cacheDir` 再通知插件）。
+
+### 4.4 清单 2.0
+
+- `engines.deskmate` 写 `^2.0`。1.x 的插件不兼容，列表里标「要更新」，不起。
+- `permissions` 只剩和 agent 有关、要主人知道的：`tools`、`context`、`freeTools`。`hosts`、`media`、`pet`、`systemMonitor`、`workspace`、`dataQuota` 删掉。
+- `contributes` 照旧：`menu`、`widgets`、`desktop`、`settings`、`views`、`opens`、`mcp`。`mcp` 只用来声明现成的外部 MCP 程序（product.md 第 89 条）；插件自己的工具走 `ctx.tools`。`keepAlive` 删掉：要常驻的事插件后台自己做。
+- **审批卡如实写**：「这个插件能以你的身份读写这台电脑上的文件、运行程序、联网」，加上来源、提交号、要起的外部 MCP 命令、免问的工具。
+
+### 4.5 搬出主项目的
+
+| 现在在主项目 | 去哪 |
+| --- | --- |
+| 工作区：文件、监听、Git 读写、按项目授权（约 3200 行） | 工作区插件后台直接做；授权整套删掉 |
+| 资源监控的采集（约 900 行） | 资源监控插件 |
+| 正在播放（约 300 行） | 歌词插件 |
+| Discord 正在收听（约 700 行） | 先留在主项目，单独一期再搬 |
+| 宠物（宿主、界面、清单、规范、skill） | 删掉 |
+| 沙箱转发：隐藏窗口、代发、协议、按权限推送（约 2300 行） | 删掉 |
+
+---
+
+## 5. 测试：在主人无感的情况下测完
+
+| 层 | 测什么 | 怎么跑 |
+| --- | --- | --- |
+| 单元 | 规则、校验、推导 | `node:test`，`make verify` |
+| 接口 | 每个模块的真装配 | `createCore` + 临时目录，假 agent 或真 agent |
+| 浏览器自查 | 全部功能、三种尺寸、深浅主题 | `make web-check`：后台起 `serve.ts`（临时目录、随机端口），装上本机的插件仓库，无头 Chromium 走一遍、存截图、量帧 |
+| 插件自查 | 任何一个插件 | `make plugin-check P=<插件目录>`：装进一个临时的 core，按清单把每个菜单页、组件、桌面卡片页、视图开一遍，调一遍每个工具，存截图 |
+| 外壳 | 窗口规则 | 假窗口对象测规则（整屏窗口永远穿透之类）；灵动岛的真实效果以后再说（product.md 第 138 条） |
+
+**无感**：不起 Electron、桌面上什么都不出现；数据放临时目录、端口随机，不碰正式版；测完杀进程、删目录。插件拿到 `ctx.mode === "test"` 时不做动系统的事（控制播放、发通知、改剪贴板），换成假的——这条写进插件规范，插件自查检查它。真 agent 照常用（用户说额度没关系）。
+
+---
+
+## 6. 放弃的方案
+
+| 方案 | 为什么不用 |
+| --- | --- |
+| 插件页面走 `<id>.localhost` 子域（adr-024 §5） | 局域网里别的设备解析不了 |
+| 每个插件一个端口 | 局域网要开一串端口 |
+| 插件页面和主界面同源 | 页面里显示的网上内容出 XSS 就能拿到主令牌、操作整个 Deskmate |
+| 现在就把外壳拆成两个进程 | 测试收益前面几步已经拿到；灵动岛的动画编排要重写 |
+| 插件跑在 `utilityProcess` | 依赖 Electron，纯 Node 服务里没有 |
+| 留着沙箱、继续加转发 | 插件每要一样新能力就改主项目、升接口版本，十天升到 1.12；而且清单能声明 stdio 命令以后，沙箱已经挡不住有心的作者 |
+
+---
+
+## 7. 分期
+
+每期：`make verify` 全绿 + 相关的浏览器自查 + 提交，再下一期。
+
+1. **宠物清干净**：服务、接口、契约、界面、清单的 `pet`、规范、skill、设计稿入口。
+2. **core 一份装配**：`createCore`、`serve.ts`、能力表、`make dev`；`headless/services.ts` 删掉，自查改用真装配。
+3. **插件 2.0 宿主**：runner、进程管理、页面路由、通用转发、页面 SDK、清单 2.0、审批卡；沙箱那一摞删掉。
+4. **插件迁移**：五个插件改成 2.0；工作区、资源监控、正在播放搬出主项目。
+5. **自查补全**：`make web-check` 覆盖全部功能，`make plugin-check`；真客户端自查里浏览器能测的迁过来，其余删掉。
+6. **配色**：参考 Claude 客户端重做主题（交给 Gemini，07-color 的对比度照守）。
+7. **规范整理**：16-plugins、17-extend、04-kernel、05-electron、09-testing、README、AGENTS 跟上。
+
+---
+
+## 8. 接受的代价
+
+- 插件装上即全权，把关只剩审批卡。
+- 1.x 插件全部不兼容，五个插件的后台要改写。
+- 插件页面用不了 `localStorage`。
+- Discord 正在收听晚一期才搬出去，这期间主项目还留着它。
+
+## 9. 还没验证的
+
+- 打包版里用 Electron 自带的二进制当 Node 跑插件（MCP 桥已经这么做，插件的长驻进程还没试）。
+- 不透明来源的 iframe 里，插件页面原来用到的浏览器能力（`EventSource`、Worker、`fetch` 自己的静态文件）都还能用。
