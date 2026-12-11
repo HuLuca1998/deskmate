@@ -184,10 +184,10 @@ export class PluginService {
   }
 
   /** 正在用的全部插件（MCP 登记表按它列插件的工具和服务，adr-016） */
-  activeAll(): { id: string; manifest: PluginManifest }[] {
+  activeAll(): { id: string; manifest: PluginManifest; dir: string }[] {
     return [...this.loaded.keys()].flatMap((id) => {
       const a = this.active(id);
-      return a ? [{ id, manifest: a.manifest }] : [];
+      return a ? [{ id, manifest: a.manifest, dir: a.dir }] : [];
     });
   }
 

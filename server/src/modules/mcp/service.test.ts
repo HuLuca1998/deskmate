@@ -45,6 +45,7 @@ function setup(
   plugins: {
     id: string;
     name: string;
+    dir?: string;
     mcp: McpEntry[];
     freeTools?: string[];
   }[] = [],
@@ -450,4 +451,51 @@ test("中枢：回执、开场带入经同一条推送流发给插件，插件�
       { type: "context.call", request: req },
     ],
   );
+});
+
+test("插件声明的常驻服务：插件一开就起、${plugin} 换成安装目录；不常驻的等用到才起", async () => {
+  const stdio = (args: string[]) => ({
+    kind: "stdio" as const,
+    command: "node",
+    args,
+    env: {},
+  });
+  const plugins = [
+    {
+      id: "browsers",
+      name: "浏览器管家",
+      dir: "/plugins/browsers",
+      mcp: [
+        {
+          id: "hub",
+          name: "hub",
+          description: "",
+          transport: stdio(["${plugin}/dist/hub.js"]),
+          keepAlive: true,
+        },
+        {
+          id: "lazy",
+          name: "lazy",
+          description: "",
+          transport: stdio(["${plugin}/dist/lazy.js"]),
+        },
+      ],
+    },
+  ];
+  const { service, started } = setup(plugins);
+  service.syncPlugins();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(
+    started.map((t) => (t.kind === "stdio" ? t.args : [])),
+    [["/plugins/browsers/dist/hub.js"]],
+  );
+  assert.match(
+    service.view().servers.find((s) => s.id === "plugin.browsers.hub")
+      ?.target ?? "",
+    /\/plugins\/browsers\/dist\/hub\.js/,
+  );
+  // 插件停了：常驻的也断开，再开是新的一次
+  plugins.length = 0;
+  service.syncPlugins();
+  assert.equal(service.view().servers.length, 0);
 });

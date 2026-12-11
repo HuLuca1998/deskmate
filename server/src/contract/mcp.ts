@@ -20,6 +20,8 @@ export interface McpEntry {
   name: string;
   description: string;
   transport: McpTransport;
+  /** 插件开着就起、停了就关，不等第一个用得着的会话（adr-029 §3.1，只有插件清单里的能写） */
+  keepAlive?: boolean;
 }
 
 /** 工具的影响：只看 / 改本机 / 别人会看到（adr-004 §6） */
@@ -149,7 +151,34 @@ export function readMcpEntry(r: Record<string, unknown>): McpEntry | undefined {
     r.description === undefined ? "" : readLabel(r.description, 300);
   const transport = readTransport(r);
   if (!name || description === undefined || !transport) return undefined;
-  return { id: r.id as string, name, description, transport };
+  if (r.keepAlive !== undefined && typeof r.keepAlive !== "boolean")
+    return undefined;
+  return {
+    id: r.id as string,
+    name,
+    description,
+    transport,
+    ...(r.keepAlive === true ? { keepAlive: true } : {}),
+  };
+}
+
+const PLUGIN_DIR = /\$\{plugin\}/g;
+
+/**
+ * 插件清单里的 stdio 命令引用插件自己的安装目录：`${plugin}` 换成安装目录（adr-029 §3.1）。
+ * 只用在插件声明的条目上；主人加的服务不换，写了也原样传。
+ */
+export function fillPluginDir(t: McpTransport, dir: string): McpTransport {
+  if (t.kind !== "stdio") return t;
+  const fill = (v: string) => v.replace(PLUGIN_DIR, () => dir);
+  return {
+    ...t,
+    command: fill(t.command),
+    args: t.args.map(fill),
+    env: Object.fromEntries(
+      Object.entries(t.env).map(([k, v]) => [k, fill(v)]),
+    ),
+  };
 }
 
 /** 一份连接方式里用到的密钥占位 ${secret:名字} */

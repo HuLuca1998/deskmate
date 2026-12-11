@@ -65,9 +65,10 @@ export function createMcp(opts: {
     vault,
     events: opts.events,
     activePlugins: () =>
-      (opts.plugins()?.activeAll() ?? []).map(({ id, manifest }) => ({
+      (opts.plugins()?.activeAll() ?? []).map(({ id, manifest, dir }) => ({
         id,
         name: manifest.name,
+        dir,
         mcp: manifest.mcp,
         ...(manifest.permissions.freeTools
           ? { freeTools: manifest.permissions.freeTools }
@@ -78,6 +79,8 @@ export function createMcp(opts: {
   opts.events.subscribe((e) => {
     if (e.type === "plugins.changed") service.syncPlugins();
   });
+  // 插件可能在这之前就装载完了：起来后补一次，常驻的服务好跟着起（adr-029 §3.1）
+  setImmediate(() => service.syncPlugins());
   return {
     service,
     endpoints: {

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
+  fillPluginDir,
   type McpEntry,
   type McpKind,
   type McpServerView,
@@ -64,6 +65,8 @@ export interface McpServiceDeps {
   activePlugins(): {
     id: string;
     name: string;
+    /** 插件的安装目录：清单 stdio 命令里的 `${plugin}` 换成它（adr-029 §3.1） */
+    dir?: string;
     mcp: McpEntry[];
     /** 清单里装时免问的工具（adr-027 §9.5） */
     freeTools?: string[];
@@ -81,6 +84,8 @@ interface Desc {
   prefix: string;
   transport?: McpTransport;
   free?: string[];
+  /** 插件开着就起，不等会话用到（adr-029 §3.1） */
+  keepAlive?: boolean;
 }
 
 /** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
@@ -320,6 +325,8 @@ export class McpService {
       if (live.has(id)) continue;
       this.runtime.stop(id);
     }
+    // 常驻的：插件一开就起（停了的在上面已经断开）
+    for (const desc of this.descs()) if (desc.keepAlive) void this.ensure(desc);
     this.changed();
   }
 
@@ -467,7 +474,8 @@ export class McpService {
           source: { kind: "plugin", plugin: p.id },
           kind: m.transport.kind,
           prefix: `${p.id}_${m.id}`,
-          transport: m.transport,
+          transport: p.dir ? fillPluginDir(m.transport, p.dir) : m.transport,
+          ...(m.keepAlive ? { keepAlive: true } : {}),
         });
     }
     for (const o of this.state.owners)
