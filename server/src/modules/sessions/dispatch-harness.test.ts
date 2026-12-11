@@ -4,6 +4,7 @@ import { Outbox } from "../../chat/dispatch/outbox.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { RoleService } from "../roles/service.ts";
 import { DispatchService } from "./dispatch.ts";
+import type { Spaces } from "./dispatch-space.ts";
 import { setup, until } from "./harness.test.ts";
 
 /**
@@ -19,6 +20,7 @@ export async function tree(
     confirmMs?: number;
     reviewMs?: number;
     nudges?: number;
+    spaces?: Spaces;
     spin?: { failing: number; polling: number };
     /** 主对话的权限模式（codex 的模式名）；默认 agent：平常的命令它自己能放行（adr-026 §3.5） */
     leadMode?: string;
@@ -61,6 +63,7 @@ export async function tree(
     confirmMs: o.confirmMs,
     reviewMs: o.reviewMs,
     nudges: o.nudges,
+    ...(o.spaces ? { spaces: o.spaces } : {}),
     spin: o.spin,
     idle: o.idle,
   });

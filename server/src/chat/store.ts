@@ -47,6 +47,9 @@ const stored = obj({
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
   step: opt(str(300)),
+  /** 下级自己的工作区（adr-026 §3.3）：在哪、哪个分支；没有就在项目目录里干 */
+  cwd: opt(str(4000)),
+  branch: opt(str(200)),
   mark: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;

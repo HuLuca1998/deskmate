@@ -15,6 +15,7 @@ import { RoleService } from "../modules/roles/service.ts";
 import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import { helperSpaces } from "../workspace/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
 import { AGENTS } from "./agents/index.ts";
@@ -178,6 +179,12 @@ export function createChat(opts: {
       opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
       "outbox-v1.json",
     ),
+    // 下级的独立工作区放在数据目录下面，不进项目：只放内存时不给
+    ...(opts.home
+      ? {
+          spaces: helperSpaces(path.join(opts.home.dataDir, "worktrees")),
+        }
+      : {}),
     // 留给各家 agent 写文件的目录（拦自带子 agent 的钩子）：只放内存时不给
     agentDir: (agent) =>
       opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,

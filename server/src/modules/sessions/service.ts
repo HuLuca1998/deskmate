@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import type { Launch } from "../../chat/acp/process.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
@@ -95,6 +96,8 @@ export interface SessionHooks {
   tool?(id: string, patch: ToolPatch): void;
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
+  /** 归档完了，进程已经关了 */
+  archived?(id: string): void;
 }
 
 interface Entry {
@@ -202,6 +205,8 @@ export class SessionService {
       role?: string;
       step?: string;
       chosen?: Record<string, string>;
+      cwd?: string;
+      branch?: string;
     },
   ): Promise<SessionMeta> {
     this.d.projects().get(projectId);
@@ -229,6 +234,7 @@ export class SessionService {
             parent: child.parent,
             ...(child.role ? { role: child.role } : {}),
             ...(child.step ? { step: child.step } : {}),
+            ...(child.cwd ? { cwd: child.cwd, branch: child.branch } : {}),
             job: "working" as const,
           }
         : {}),
@@ -315,6 +321,14 @@ export class SessionService {
     return this.entries.get(id)?.live.askOwner(ask, signal);
   }
 
+  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
+  cwdOf(id: string): string {
+    const s = this.stored(id);
+    return s.cwd && fs.existsSync(s.cwd)
+      ? s.cwd
+      : this.d.projects().get(s.projectId).path;
+  }
+
   busy(id: string): boolean {
     return this.entries.get(id)?.live.busy ?? false;
   }
@@ -399,7 +413,10 @@ export class SessionService {
       };
     }
     this.d.store.put(s);
-    if (archiving) this.park(id);
+    if (archiving) {
+      this.park(id);
+      this.hooks?.archived?.(id);
+    }
     if (c)
       await this.entries
         .get(id)
@@ -509,7 +526,7 @@ export class SessionService {
           put({ mount: token });
           return this.d.mounts.servers(token, http);
         },
-        cwd: () => this.d.projects().get(this.stored(id).projectId).path,
+        cwd: () => this.cwdOf(id),
         idleMs: this.d.idleMs,
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
         ...(this.d.bridge

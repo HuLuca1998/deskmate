@@ -50,14 +50,17 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     env: [] as Record<string, string>[],
     setups: [] as Record<string, unknown>[],
     prompts: [] as string[],
+    cwds: [] as unknown[],
   };
-  const setupOf = (method: string, p: Record<string, unknown>) =>
+  const setupOf = (method: string, p: Record<string, unknown>) => {
+    seen.cwds.push(p.cwd);
     seen.setups.push({
       method,
       systemPrompt: p.systemPrompt,
       meta: p._meta,
       dirs: p.additionalDirectories,
     });
+  };
   /** TASK:hold <名字> 的那一轮在等的放行 */
   const holds = new Map<string, () => void>();
   let exitAll: (() => void)[] = [];

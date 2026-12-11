@@ -31,6 +31,13 @@ import { Asks } from "./dispatch-asks.ts";
 import { Consults } from "./dispatch-consult.ts";
 import { Courier } from "./dispatch-courier.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
+import {
+  closeSpace,
+  openSpace,
+  type Spaces,
+  spaceBrief,
+  spaceOf,
+} from "./dispatch-space.ts";
 import { Watch } from "./dispatch-watch.ts";
 import type { SessionService } from "./service.ts";
 
@@ -60,6 +67,8 @@ export interface DispatchDeps {
   rateMs?: number;
   /** 目标的验收角色最多看多久 */
   reviewMs?: number;
+  /** 给下级单独开工作区、归档时收（§3.3、§3.10）；不给就都在项目目录里干 */
+  spaces?: Spaces;
   /** 一轮里同一个调用连着失败几次、连着一模一样做几次算空转 */
   spin?: { failing: number; polling: number };
   /** 上级看到下级的请求不答，提醒几次之后升一级 */
@@ -121,6 +130,7 @@ export class DispatchService {
       settle: (id, state) => this.asks.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
+      archived: (id) => void closeSpace(this.d.spaces, this.d.sessions, id),
       archiving: (id) =>
         archiveTree(id, {
           sessions: this.d.sessions,
@@ -261,11 +271,21 @@ export class DispatchService {
           "Too many helpers are working in this task tree. Wait for some to finish before starting more.",
       };
     const step = text(a.step)?.trim().slice(0, 300);
+    const space =
+      a.workspace === "own"
+        ? await openSpace(this.d.spaces, this.d.sessions, me, role.code)
+        : undefined;
+    if (a.workspace === "own" && !space)
+      return {
+        error:
+          "Could not create a separate workspace (is the project a git repository with at least one commit?). Start the helper without workspace, or fix that first.",
+      };
     const meta = await this.d.sessions.create(lead.projectId, role.agent, {
       parent: me,
       role: role.code,
       chosen: role.chosen,
       ...(step ? { step } : {}),
+      ...space,
     });
     const child = this.d.sessions.raw(meta.id);
     if (!child) return { error: "Could not start the helper." };
@@ -276,13 +296,15 @@ export class DispatchService {
       chosen: role.chosen,
       parent: me,
     });
-    this.d.sessions.send(child.id, taskEnvelope(markOf(child), me, task), {
+    const brief = space ? task + spaceBrief(space.branch) : task;
+    this.d.sessions.send(child.id, taskEnvelope(markOf(child), me, brief), {
       from: me,
     });
     return {
       ok: {
         id: child.id,
         state: "working",
+        ...spaceOf(child),
         note: "It works in the background. You will be notified when it finishes or needs a decision; do not poll and do not redo its work.",
       },
     };
@@ -417,6 +439,7 @@ export class DispatchService {
         result: job,
         ...(s.role ? { role: s.role } : {}),
         report,
+        ...spaceOf(s),
         ...(times >= ECHOES
           ? {
               repeated: `Identical to its previous ${times - 1} report(s). Sending the same instruction again will not help: change the approach, use another helper, or stop.`,

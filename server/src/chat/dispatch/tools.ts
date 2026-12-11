@@ -113,6 +113,12 @@ const START: KernelTool = {
       step: str(
         "Optional: which step of your own plan this helper is doing, so the owner sees its progress under that step",
       ),
+      workspace: {
+        type: "string",
+        enum: ["shared", "own"],
+        description:
+          "Where the helper works. shared (default): the same project directory as you. own: a separate git worktree on its own branch, so helpers that edit files in parallel do not collide; you merge its branch yourself when it reports.",
+      },
     },
     ["role", "task"],
   ),
