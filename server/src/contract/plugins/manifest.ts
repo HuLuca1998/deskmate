@@ -6,6 +6,7 @@
 
 import { type McpEntry, readMcpEntry } from "../mcp.ts";
 import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
+import { type PluginPermissions, readPermissions } from "./permissions.ts";
 import {
   MAX_FIELDS,
   readField,
@@ -13,6 +14,11 @@ import {
   type SettingsField,
 } from "./settings-fields.ts";
 import { isVersionRange } from "./version.ts";
+
+export {
+  MAX_DATA_QUOTA_MB,
+  type PluginPermissions,
+} from "./permissions.ts";
 
 export const MANIFEST_FILE = "deskmate-plugin.json";
 
@@ -33,18 +39,8 @@ const ITEM_ID = /^[a-z][a-z0-9-]{0,31}$/;
 /** 仓库里的相对路径：不许 ..、不许绝对路径、不许反斜杠 */
 const REL_PATH =
   /^(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_][A-Za-z0-9_./-]{0,159}$/;
-/** 能连的地址：只许 http、https、ws、wss，只写到主机和端口，主机可以带一个 *. 通配 */
-const HOST =
-  /^(https?|wss?):\/\/(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/;
-/** 通配只许落在至少两段的域名上：*.music.126.net 可以，*.com 这种等于放开整个顶级域，不行 */
-function hostOk(h: string): boolean {
-  if (!HOST.test(h)) return false;
-  const wild = /^[a-z]+:\/\/\*\.([^:/]+)/.exec(h);
-  return !wild || (wild[1] ?? "").includes(".");
-}
 const ICON = /^[a-z][a-z0-9-]{0,31}$/;
 const MAX_ITEMS = 16;
-const MAX_HOSTS = 32;
 /** 组件最多占几格：首页整页是 21 × 13（client/src/panels/home/grid.ts），界面层登记时再按真格子查一遍 */
 const MAX_CELLS = { w: 21, h: 13 };
 /**
@@ -98,21 +94,6 @@ export interface PetEventEntry {
   label: string;
   description?: string;
   default: boolean;
-}
-
-export interface PluginPermissions {
-  /** 能连的地址（CSP connect-src，也是 ctx.http 的地址表） */
-  hosts: string[];
-  /** 读正在播放、控制播放（adr-010 §3） */
-  media: boolean;
-  /** 联动灵动岛宠物（adr-013 §2） */
-  pet: boolean;
-  /** 只读采集本机系统资源快照（CPU/GPU/内存/磁盘/网络/电池/Top 进程，adr-015） */
-  systemMonitor: boolean;
-  /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
-  tools: boolean;
-  /** 按项目另行授权的能力：读文件、读 Git；gitWrite 是更新、推送这类写操作（插件接口 1.10，adr-025） */
-  workspace?: { files?: "read"; git?: "read"; gitWrite?: true };
 }
 
 export interface PluginManifest {
@@ -296,67 +277,6 @@ function readPetEvent(r: Record<string, unknown>): PetEventEntry | undefined {
   };
 }
 
-function readPermissions(raw: unknown, errors: string[]): PluginPermissions {
-  const r = raw === undefined ? {} : record(raw);
-  if (!r) {
-    errors.push("permissions");
-    return {
-      hosts: [],
-      media: false,
-      pet: false,
-      systemMonitor: false,
-      tools: false,
-    };
-  }
-  const hosts: string[] = [];
-  if (r.hosts !== undefined) {
-    if (!Array.isArray(r.hosts) || r.hosts.length > MAX_HOSTS)
-      errors.push("permissions.hosts");
-    else
-      r.hosts.forEach((h, i) => {
-        if (typeof h === "string" && hostOk(h.toLowerCase()))
-          hosts.push(h.toLowerCase());
-        else errors.push(`permissions.hosts.${i}`);
-      });
-  }
-  if (r.media !== undefined && typeof r.media !== "boolean")
-    errors.push("permissions.media");
-  if (r.pet !== undefined && typeof r.pet !== "boolean")
-    errors.push("permissions.pet");
-  if (r.systemMonitor !== undefined && typeof r.systemMonitor !== "boolean")
-    errors.push("permissions.systemMonitor");
-  if (r.tools !== undefined && typeof r.tools !== "boolean")
-    errors.push("permissions.tools");
-  const workspace = r.workspace === undefined ? undefined : record(r.workspace);
-  if (
-    r.workspace !== undefined &&
-    (!workspace ||
-      [workspace.files, workspace.git].some(
-        (v) => v !== undefined && v !== "read",
-      ) ||
-      (workspace.gitWrite !== undefined && workspace.gitWrite !== true) ||
-      // 没有读 Git 的不给写
-      (workspace.gitWrite === true && workspace.git !== "read"))
-  )
-    errors.push("permissions.workspace");
-  return {
-    ...(workspace && (workspace.files || workspace.git)
-      ? {
-          workspace: {
-            ...(workspace.files === "read" ? { files: "read" as const } : {}),
-            ...(workspace.git === "read" ? { git: "read" as const } : {}),
-            ...(workspace.gitWrite === true ? { gitWrite: true as const } : {}),
-          },
-        }
-      : {}),
-    hosts: [...new Set(hosts)],
-    media: r.media === true,
-    pet: r.pet === true,
-    systemMonitor: r.systemMonitor === true,
-    tools: r.tools === true,
-  };
-}
-
 function readSettings(
   raw: unknown,
   errors: string[],
@@ -426,6 +346,7 @@ export function readManifest(raw: unknown): ManifestResult {
   if (ui === undefined) errors.push("ui");
   const permissions = readPermissions(r.permissions, errors);
   if (permissions.tools && !main) errors.push("permissions.tools");
+  if (permissions.context && !main) errors.push("permissions.context");
   const contributes = r.contributes === undefined ? {} : record(r.contributes);
   if (!contributes) errors.push("contributes");
   const c = contributes ?? {};

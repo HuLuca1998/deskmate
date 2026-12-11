@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
-import type { PluginStatus } from "../../contract/plugins/info.ts";
+import { agentGrowth, type PluginStatus } from "../../contract/plugins/info.ts";
 import type { PluginManifest } from "../../contract/plugins/manifest.ts";
 import {
   isStrictRange,
@@ -270,6 +270,7 @@ export class PluginService {
           addedSystemMonitor:
             manifest.permissions.systemMonitor &&
             !existing.manifest.permissions.systemMonitor,
+          ...agentGrowth(manifest.permissions, existing.manifest.permissions),
         }
       : undefined;
     return {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { agentGrowth } from "./info.ts";
 import { pageUrl, readManifest } from "./manifest.ts";
 import {
   patchSettingsValues,
@@ -391,4 +392,67 @@ test("1.8 opens 可以指定由哪个菜单页处理：只能指自己声明过�
     assert.ok(!r.ok, String(bad));
     assert.ok(r.errors.includes("contributes.opens"));
   }
+});
+
+test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dataQuota 1～16 的整数", () => {
+  const ok = readManifest({
+    ...good,
+    permissions: {
+      ...good.permissions,
+      tools: true,
+      context: true,
+      freeTools: ["memory_save", "memory_save"],
+      dataQuota: 16,
+    },
+  });
+  assert.ok(ok.ok);
+  assert.equal(ok.manifest.permissions.context, true);
+  assert.deepEqual(ok.manifest.permissions.freeTools, ["memory_save"]);
+  assert.equal(ok.manifest.permissions.dataQuota, 16);
+  const one = readManifest({ ...good, permissions: { dataQuota: 1 } });
+  assert.ok(one.ok);
+  assert.equal(
+    one.manifest.permissions.dataQuota,
+    undefined,
+    "1 MB 就是默认，不记",
+  );
+  const bad = (permissions: Record<string, unknown>, extra = {}) => {
+    const r = readManifest({ ...good, ...extra, permissions });
+    return r.ok ? [] : r.errors;
+  };
+  assert.deepEqual(bad({ freeTools: ["a"] }), ["permissions.freeTools"]);
+  assert.deepEqual(bad({ tools: true, freeTools: ["Bad-Name"] }), [
+    "permissions.freeTools",
+  ]);
+  assert.deepEqual(bad({ dataQuota: 17 }), ["permissions.dataQuota"]);
+  assert.deepEqual(bad({ dataQuota: 1.5 }), ["permissions.dataQuota"]);
+  assert.deepEqual(bad({ context: "yes" }), ["permissions.context"]);
+  assert.deepEqual(bad({ context: true }, { main: undefined }), [
+    "permissions.context",
+  ]);
+});
+
+test("agentGrowth：新要开场带入、新加免问工具、配额变大才算多要", () => {
+  const base = {
+    hosts: [],
+    media: false,
+    pet: false,
+    systemMonitor: false,
+    tools: true,
+  };
+  assert.deepEqual(agentGrowth(base, base), {});
+  assert.deepEqual(
+    agentGrowth(
+      { ...base, context: true, freeTools: ["a", "b"], dataQuota: 8 },
+      { ...base, freeTools: ["a"], dataQuota: 4 },
+    ),
+    { addedContext: true, addedFreeTools: ["b"], grewDataQuota: 8 },
+  );
+  assert.deepEqual(
+    agentGrowth(
+      { ...base, dataQuota: 2 },
+      { ...base, context: true, dataQuota: 8 },
+    ),
+    {},
+  );
 });

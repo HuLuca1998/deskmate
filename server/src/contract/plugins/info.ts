@@ -56,6 +56,31 @@ export interface StagedPlugin {
     addedTools: boolean;
     addedWorkspace?: ("files" | "git")[];
     mcpChanged: string[];
+    /** 新要了开场带入（adr-027 §9.1） */
+    addedContext?: boolean;
+    /** 新列进免问的工具（adr-027 §9.5） */
+    addedFreeTools?: string[];
+    /** 数据配额变大了，新的 MB 数（adr-027 §9.2） */
+    grewDataQuota?: number;
+  };
+}
+
+/** 更新时开场带入、免问工具、数据配额这三样有没有变多（adr-027 §9） */
+export function agentGrowth(
+  next: PluginManifest["permissions"],
+  prev: PluginManifest["permissions"],
+): Pick<
+  NonNullable<StagedPlugin["upgrade"]>,
+  "addedContext" | "addedFreeTools" | "grewDataQuota"
+> {
+  const free = (next.freeTools ?? []).filter(
+    (n) => !(prev.freeTools ?? []).includes(n),
+  );
+  const quota = next.dataQuota ?? 1;
+  return {
+    ...(next.context && !prev.context ? { addedContext: true } : {}),
+    ...(free.length ? { addedFreeTools: free } : {}),
+    ...(quota > (prev.dataQuota ?? 1) ? { grewDataQuota: quota } : {}),
   };
 }
 
@@ -188,6 +213,18 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
       ...(typeof u.addedPet === "boolean" ? { addedPet: u.addedPet } : {}),
       ...(typeof u.addedSystemMonitor === "boolean"
         ? { addedSystemMonitor: u.addedSystemMonitor }
+        : {}),
+      ...(u.addedContext === true ? { addedContext: true } : {}),
+      ...(Array.isArray(u.addedFreeTools) &&
+      u.addedFreeTools.length > 0 &&
+      u.addedFreeTools.every((n) => typeof n === "string" && n.length <= 48)
+        ? { addedFreeTools: u.addedFreeTools as string[] }
+        : {}),
+      ...(typeof u.grewDataQuota === "number" &&
+      Number.isInteger(u.grewDataQuota) &&
+      u.grewDataQuota > 1 &&
+      u.grewDataQuota <= 16
+        ? { grewDataQuota: u.grewDataQuota }
         : {}),
     };
   }

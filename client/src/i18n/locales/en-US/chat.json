@@ -35,7 +35,40 @@
     "untitled": "Tool call",
     "noDetail": "Nothing more to show",
     "expand": "Expand details",
-    "collapse": "Collapse details"
+    "collapse": "Collapse details",
+    "empty": "No content",
+    "json": {
+      "items": "{{count}} items",
+      "keys": "{{count}} keys",
+      "more": "Show {{count}} more",
+      "copy": "Copy JSON"
+    },
+    "raw": {
+      "show": "Show raw data",
+      "hide": "Hide raw data",
+      "args": "Arguments",
+      "result": "Raw result"
+    },
+    "receipt": {
+      "undo": "Undo this change",
+      "redo": "Redo this change",
+      "undone": "Undone",
+      "viewChanges": "View changes",
+      "changesCount": "{{count}} changes",
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "unchanged": "Unchanged",
+      "before": "Before",
+      "after": "After",
+      "close": "Close"
+    }
+  },
+  "context": {
+    "items": "Included {{count}} from {{name}}",
+    "brought": "Included {{name}}",
+    "late": "{{name}} didn't make it",
+    "lateDetail": "Timed out, not included in this turn"
   },
   "file": {
     "openInSide": "Open {{path}} on the right"

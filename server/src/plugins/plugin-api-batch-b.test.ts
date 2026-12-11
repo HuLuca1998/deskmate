@@ -64,6 +64,9 @@ test("B4 getContext 能力表、写设置校验并回整份值，reportError 保
     granted: {
       ...m.permissions,
       workspace: { files: false, git: false, gitWrite: false },
+      context: false,
+      freeTools: [],
+      dataQuota: 1,
     },
   });
   assert.deepEqual((await call("setSettings", { values: { n: 3 } })).data, {

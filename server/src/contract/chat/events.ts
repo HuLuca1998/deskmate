@@ -1,5 +1,6 @@
 import {
   arr,
+  bool,
   dict,
   int,
   isRec,
@@ -13,6 +14,7 @@ import {
   str,
   tagged,
 } from "./shape.ts";
+import { mcpCall, readMcpResult } from "./tool-views.ts";
 
 /**
  * 对话记录的事件（docs/adr-017-对话与项目.md §4）：server 把 ACP 的原始消息换成这几样，追加写进每个对话的 .jsonl，
@@ -30,8 +32,13 @@ export const TOOL_KINDS = [
   "think",
   "fetch",
   "switch_mode",
+  /** MCP 工具调用（agent 自己的或经 Deskmate 网关的）：codex 报成 execute，normalize 认出来改成这个（adr-028 §6） */
+  "mcp",
   "other",
 ] as const;
+/** 回执的状态：撤回了、又恢复了 */
+export const RECEIPT_STATES = ["undone", "redone"] as const;
+export type ReceiptState = (typeof RECEIPT_STATES)[number];
 export const TOOL_STATUSES = [
   "pending",
   "in_progress",
@@ -96,6 +103,10 @@ const toolPatch = obj({
   exit: opt(int),
   paths: opt(arr(str(), 1000)),
   diffs: opt(arr(toolDiff, 200)),
+  /** 是 MCP 调用：哪个服务的哪个工具，参数的规范写法（和网关那一侧配对用，adr-028 §5） */
+  mcp: opt(obj({ server: str(200), tool: str(200), args: opt(str(4_001)) })),
+  /** agent 报来的 MCP 结果（codex 的 rawOutput） */
+  result: opt(readMcpResult),
 });
 const planEntry = obj({ content: str(4000), status: lit(PLAN_STATUSES) });
 
@@ -132,6 +143,13 @@ const askAnswer = tagged("kind", {
 
 const t = num;
 const text = obj({ t, text: str(LIMITS.text) });
+/** 一个插件这次带了什么：不存原文，只记条目和字数；late 是 800 毫秒没赶上 */
+const contextSource = obj({
+  plugin: str(64),
+  items: arr(obj({ id: str(120), title: str(200) }), 50, true),
+  chars: num,
+  late: opt(bool),
+});
 /** agent 说的话、想的：msg 是 ACP 的 messageId，同一条消息的小块共用一个，换了就是新的一条 */
 const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
@@ -148,12 +166,19 @@ const chatEvent = tagged("type", {
   plan: obj({ t, entries: arr(planEntry, 500, true) }),
   ask: obj({ t, id, ask: askContent }),
   answer: obj({ t, id, state: lit(ASK_STATES), answer: opt(askAnswer) }),
+  /** 网关记的一次 MCP 调用（adr-028 §5） */
+  mcp: obj({ t, call: mcpCall }),
+  /** 主人点了回执的撤回 / 恢复，插件做完的结果（adr-027 §9.4）；call 是网关那次调用的 id */
+  receipt: obj({ t, call: str(120), state: lit(RECEIPT_STATES) }),
+  /** 第一轮发出前插件带给 agent 的开场文字（adr-027 §9.1） */
+  context: obj({ t, sources: arr(contextSource, 16, true) }),
   turnStart: obj({ t }),
   turnEnd: obj({ t, stop: str(100) }),
   error: obj({ t, key: str(200), detail: opt(str(4000)) }),
 });
 
 export type ToolDiff = Out<typeof toolDiff>;
+export type ContextSource = Out<typeof contextSource>;
 export type ToolPatch = Out<typeof toolPatch>;
 export type PlanEntry = Out<typeof planEntry>;
 export type AskContent = Out<typeof askContent>;

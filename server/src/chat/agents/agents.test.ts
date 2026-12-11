@@ -205,3 +205,35 @@ test("agy 的 _other 只认得出有对应题的；codex 的提示不当 agy 的
   assert.equal(fields[0]?.noteFor, undefined);
   assert.equal(fields[2]?.noteFor, undefined);
 });
+
+test("agy：我们网关的工具叫 mcp_deskmate_<工具> → 种类 mcp，按名字配对（参数没实测，不带）", () => {
+  const { events } = normalizeUpdate(
+    {
+      sessionUpdate: "tool_call",
+      toolCallId: "t1",
+      title: "mcp_deskmate_memory__memory_save",
+      kind: "other",
+    },
+    1,
+    agy,
+  );
+  const e = events[0];
+  assert.ok(e?.type === "tool");
+  assert.equal(e.tool.kind, "mcp");
+  assert.deepEqual(e.tool.mcp, {
+    server: "deskmate",
+    tool: "memory__memory_save",
+  });
+  const other = normalizeUpdate(
+    {
+      sessionUpdate: "tool_call",
+      toolCallId: "t2",
+      title: "run_command",
+      kind: "execute",
+    },
+    1,
+    agy,
+  ).events[0];
+  assert.ok(other?.type === "tool");
+  assert.equal(other.tool.mcp, undefined);
+});

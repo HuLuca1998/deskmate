@@ -63,6 +63,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
   };
   /** TASK:hold <名字> 的那一轮在等的放行 */
   const holds = new Map<string, () => void>();
+  /** agent 收到的每一轮原话（含内核附在前面的） */
+  const prompts: string[] = [];
   let exitAll: (() => void)[] = [];
   const launch: Launch = (spec) => {
     seen.env.push({ ...spec.env });
@@ -124,6 +126,7 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
         const first = ctx.params.prompt[0];
         const text = first?.type === "text" ? first.text : "";
         seen.prompts.push(text);
+        prompts.push(text);
         const say = (t: string) =>
           ctx.client.notify(m.client.session.update, {
             sessionId: sid,
@@ -393,6 +396,7 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     seen,
     /** 放行一个 TASK:hold <名字> */
     release: (name: string) => holds.get(name)?.(),
+    prompts,
     killAll: () => {
       for (const k of exitAll) k();
       exitAll = [];

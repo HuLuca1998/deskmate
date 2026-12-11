@@ -2,11 +2,8 @@ import { randomBytes } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
-  type McpEntry,
-  type McpKind,
   type McpServerView,
   type McpStatus,
-  type McpTransport,
   type McpView,
   type OwnerServerInput,
   secretNames,
@@ -15,7 +12,8 @@ import {
   type ToolEffect,
   transportTarget,
 } from "../../contract/mcp.ts";
-import type { EventHub } from "../../http/events-hub.ts";
+import { type AskOwner, approve } from "../../mcp/approve.ts";
+import { type CallSink, recordCall } from "../../mcp/call-record.ts";
 import {
   Downstream,
   type DownstreamTool,
@@ -23,7 +21,7 @@ import {
 } from "../../mcp/downstream.ts";
 import { type Conn, Downstreams } from "../../mcp/downstreams.ts";
 
-export type { Conn };
+export type { Conn, McpServiceDeps };
 
 import {
   capResult,
@@ -39,70 +37,22 @@ import {
   type ServerSetting,
   type ToolSetting,
 } from "../../mcp/store.ts";
-import type { JsonFile } from "../../store/json-file.ts";
+import { forAgent, openTransport, sealTransport } from "./secrets.ts";
 import {
-  forAgent,
-  openTransport,
-  sealTransport,
-  type Vault,
-} from "./secrets.ts";
+  type Desc,
+  type Exposure,
+  HINTS,
+  type McpServiceDeps,
+} from "./service-types.ts";
 
 /**
  * MCP 登记表与网关背后的业务（docs/adr-016-MCP集中管理.md）：插件的工具、插件声明的服务、主人加的服务
  * 汇成一张表；开关、只读会话、免问都在这里判。不认识任何具体的插件或服务（硬规矩 2）。
  */
 
-/** 下游连接：测试里换成假的 */
-export interface McpServiceDeps {
-  file: JsonFile;
-  secretsFile: JsonFile;
-  vault: Vault;
-  events: EventHub;
-  /** 正在用的插件：id、名字、清单里的 contributes.mcp */
-  activePlugins(): { id: string; name: string; mcp: McpEntry[] }[];
-  connect?: (t: McpTransport, onExit: (reason: string) => void) => Conn;
-  log?: (line: string) => void;
-}
-
-interface Desc {
-  id: string;
-  name: string;
-  description: string;
-  source: McpServerView["source"];
-  kind: McpKind;
-  prefix: string;
-  transport?: McpTransport;
-}
-
-/** 一个交出去的工具：网关按 exposed 名找回服务和原名 */
-/** 要主人点头的一次工具调用：卡片上显示的那几样 */
-export interface ToolAsk {
-  title: string;
-  effect: ToolEffect;
-  args: unknown;
-}
-export type ToolAnswer = "once" | "always" | "deny" | "timeout";
-
-interface Exposure {
-  exposed: string;
-  desc: Desc;
-  tool: DownstreamTool & { pluginEffect?: ToolEffect };
-  enabled: boolean;
-  effect: ToolEffect;
-  /** 主人亲手标过「只看」：只有这种进只读会话 */
-  ownerRead: boolean;
-  approval: ToolApproval;
-}
-
 const MAX_MOUNTS = 200;
 const LIST_WAIT_MS = 20_000;
 
-/** 影响等级 → 发给 agent 的 MCP 标注（等级是主人改标过的或工具自报的，adr-016 §5） */
-const HINTS = {
-  read: { readOnlyHint: true, openWorldHint: false },
-  local: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  outward: { readOnlyHint: false, openWorldHint: true },
-} as const;
 const why = (error: string | undefined) => (error ? ` (${error})` : "");
 
 export class McpService {
@@ -113,9 +63,9 @@ export class McpService {
    * 工具没设成「直接用」时，去调用它的那个对话里问主人：这次允许 / 以后都直接用 / 不允许。
    * 同样由对话那一层填；回 undefined 是这个挂载不属于哪个开着的对话，没处问。
    */
-  askOwner:
-    | ((token: string, tool: ToolAsk) => Promise<ToolAnswer | undefined>)
-    | undefined;
+  askOwner: AskOwner | undefined;
+  /** 每次调用记进那个对话（adr-028 §5）：对话那一层填 */
+  onCall: CallSink | undefined;
   /**
    * 内核自己的工具（派子 agent，adr-026 §3.3）：不在登记表里、没有开关，哪个挂载拿得到由对话那一层说了算。
    * 同样由对话那一层填；call 回 undefined 是「这个名字不是内核的工具」
@@ -397,50 +347,69 @@ export class McpService {
       return errorResult(
         `Tool ${name} is not available: the Deskmate owner turned it off or it does not exist.`,
       );
+    const title = `${e.desc.name} · ${e.tool.title ?? e.tool.name}`;
+    const rec = recordCall(this.onCall, mount.token, {
+      tool: name,
+      title,
+      ...(e.desc.source.kind === "plugin"
+        ? { plugin: e.desc.source.plugin }
+        : {}),
+      args,
+    });
+    return this.run(mount, e, name, args, title).then(
+      (r) => (r.denied ? rec.denied(r.result) : rec.done(r.result)),
+      (err: unknown) => rec.done(errorResult(String(err))),
+    );
+  }
+
+  /** 真去调：先过免问，再转给插件或下游；denied 是主人没放行 */
+  private async run(
+    mount: Mount,
+    e: Exposure,
+    name: string,
+    args: unknown,
+    title: string,
+  ): Promise<{ result: ToolResult; denied?: boolean }> {
     if (e.approval !== "auto") {
-      // 在调用它的那个对话里就地问主人（product.md 第 107 条）；不是从对话来的挂载没处问，照旧让主人去设置里放行
-      const answer = await this.askOwner?.(mount.token, {
-        title: `${e.desc.name} · ${e.tool.title ?? e.tool.name}`,
+      const ok = await approve(this.askOwner, mount.token, name, {
+        title,
         effect: e.effect,
         args,
       });
-      if (answer === undefined)
-        return errorResult(
-          `Tool ${name} needs the Deskmate owner's approval. Ask the owner to set it to "use directly" in Deskmate's MCP page, then try again.`,
-        );
-      if (answer === "timeout")
-        return errorResult(
-          `The owner has not answered the approval request for ${name} yet. Do not retry now; tell the owner it is waiting for them in the chat.`,
-        );
-      if (answer === "deny")
-        return errorResult(
-          `The owner declined to let you use ${name}. Do not retry it or work around it with another tool; ask the owner what they want instead.`,
-        );
-      if (answer === "always")
+      if (typeof ok !== "string") return { result: ok, denied: true };
+      if (ok === "always")
         this.updateTool(e.desc.id, e.tool.name, { approval: "auto" });
     }
     if (e.desc.kind === "tools") {
       const plugin =
         e.desc.source.kind === "plugin" ? e.desc.source.plugin : "";
-      return this.hub.call(
-        plugin,
-        e.tool.name,
-        args,
-        this.origin?.(mount.token),
-      );
+      return {
+        result: await this.hub.call(
+          plugin,
+          e.tool.name,
+          args,
+          this.origin?.(mount.token),
+        ),
+      };
     }
     try {
       await this.ensure(e.desc);
       const conn = this.runtime.get(e.desc.id)?.conn;
       if (!conn)
-        return errorResult(
-          `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
-        );
-      return capResult(await conn.callTool(e.tool.name, args));
+        return {
+          result: errorResult(
+            `MCP server ${e.desc.name} is not running${why(this.runtime.get(e.desc.id)?.error)}.`,
+          ),
+        };
+      // 下游服务不许带视图数据（adr-028 §7）
+      const { view: _view, ...r } = await conn.callTool(e.tool.name, args);
+      return { result: capResult(r) };
     } catch (err) {
-      return errorResult(
-        `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
-      );
+      return {
+        result: errorResult(
+          `MCP server ${e.desc.name} failed: ${forAgent(err instanceof Error ? err.message : String(err))}`,
+        ),
+      };
     }
   }
 
@@ -458,6 +427,7 @@ export class McpService {
           source: { kind: "plugin", plugin: p.id },
           kind: "tools",
           prefix: p.id,
+          ...(p.freeTools?.length ? { free: p.freeTools } : {}),
         });
       for (const m of p.mcp)
         out.push({
@@ -513,17 +483,24 @@ export class McpService {
       const s = this.setting(desc.id);
       for (const tool of this.toolsOf(desc)) {
         const ts = s.tools[tool.name] ?? {};
+        const effect =
+          ts.effect ??
+          tool.pluginEffect ??
+          (tool.readOnly ? "read" : "outward");
         out.push({
           exposed: exposedName(desc.prefix, tool.name, taken),
           desc,
           tool,
           enabled: s.enabled && ts.enabled !== false,
-          effect:
-            ts.effect ??
-            tool.pluginEffect ??
-            (tool.readOnly ? "read" : "outward"),
+          effect,
           ownerRead: ts.effect === "read",
-          approval: ts.approval ?? s.approval ?? "ask",
+          approval:
+            ts.approval ??
+            s.approval ??
+            // 装时免问：主人装的时候点过头；自标「别人会看到」的不算（adr-027 §9.5）
+            (desc.free?.includes(tool.name) && effect !== "outward"
+              ? "auto"
+              : "ask"),
         });
       }
     }

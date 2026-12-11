@@ -10,7 +10,7 @@ import type { MediaService } from "../modules/media/service.ts";
 import type { PetService } from "../modules/pet/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
-import type { PluginState } from "../modules/plugins/state.ts";
+import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
 import type { SystemMonitorService } from "../modules/system-monitor/service.ts";
 import type { WorkspaceService } from "../modules/workspace/service.ts";
 import { handleWorkspaceApi } from "./plugin-workspace.ts";
@@ -287,6 +287,9 @@ const ACTIONS: Record<string, Action> = {
             git: m.permissions.workspace?.git === "read",
             gitWrite: m.permissions.workspace?.gitWrite === true,
           },
+          context: m.permissions.context === true,
+          freeTools: m.permissions.freeTools ?? [],
+          dataQuota: m.permissions.dataQuota ?? 1,
         },
       },
       settings: deps.state.settings(id, m.settings.fields),
@@ -314,10 +317,22 @@ const ACTIONS: Record<string, Action> = {
       (c.deps.service.updateSettings(c.id, c.r.values) as { values: unknown })
         .values,
   },
-  saveData: { run: (c) => c.deps.state.saveData(c.id, c.r.data) },
+  saveData: {
+    run: (c) =>
+      c.deps.state.saveData(
+        c.id,
+        c.r.data,
+        dataQuotaBytes(c.m.permissions.dataQuota),
+      ),
+  },
   patchData: {
     run: (c) =>
-      c.deps.state.patchData(c.id, text(c.r.key, "key"), c.r.value ?? null),
+      c.deps.state.patchData(
+        c.id,
+        text(c.r.key, "key"),
+        c.r.value ?? null,
+        dataQuotaBytes(c.m.permissions.dataQuota),
+      ),
   },
   saveCache: { run: (c) => c.deps.state.saveCache(c.id, c.r.cache) },
   patchCache: {

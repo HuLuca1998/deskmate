@@ -272,3 +272,90 @@ test("正文、思考带着 ACP 的 messageId；没有、不是字符串、太�
     [{ t: 1, type: "thought", text: "嗯", msg: "r1" }],
   );
 });
+
+test("MCP 调用：codex 报成 execute、rawInput 是 {server, tool, arguments} → 种类 mcp，参数只留 arguments，结果从 rawOutput 读", () => {
+  const started = toolPatch(
+    {
+      toolCallId: "m1",
+      kind: "execute",
+      title: "deskmate: memory__memory_save",
+      rawInput: {
+        server: "deskmate",
+        tool: "memory__memory_save",
+        arguments: { title: "a", body: "b" },
+      },
+      _meta: { is_mcp_tool_call: true },
+    },
+    plain,
+  );
+  assert.equal(started?.kind, "mcp");
+  assert.deepEqual(started?.mcp, {
+    server: "deskmate",
+    tool: "memory__memory_save",
+    args: '{"body":"b","title":"a"}',
+  });
+  assert.equal(started?.input, '{"title":"a","body":"b"}');
+  const done = toolPatch(
+    {
+      toolCallId: "m1",
+      rawInput: { server: "deskmate", tool: "x", arguments: {} },
+      rawOutput: {
+        result: {
+          content: [{ type: "text", text: "saved" }],
+          structuredContent: { id: "m-1" },
+        },
+        error: null,
+      },
+    },
+    plain,
+  );
+  assert.deepEqual(done?.result, { text: "saved", structured: { id: "m-1" } });
+  const failed = toolPatch(
+    {
+      toolCallId: "m1",
+      rawInput: { server: "s", tool: "t", arguments: {} },
+      rawOutput: { result: null, error: { message: "boom" } },
+    },
+    plain,
+  );
+  assert.deepEqual(failed?.result, { text: "boom", error: true });
+});
+
+test("不是 MCP：普通命令照旧是 execute，没有 mcp 字段", () => {
+  const p = toolPatch(
+    { toolCallId: "c", kind: "execute", rawInput: { command: "ls" } },
+    plain,
+  );
+  assert.equal(p?.kind, "execute");
+  assert.equal(p?.mcp, undefined);
+});
+
+test("MCP 收尾那条只带 rawOutput：认出结果；别的 rawOutput 不当成 MCP", () => {
+  const done = toolPatch(
+    {
+      toolCallId: "t1",
+      status: "completed",
+      rawOutput: {
+        result: {
+          content: [{ type: "text", text: "2 memories" }],
+          structuredContent: { n: 2 },
+        },
+        error: null,
+      },
+    },
+    plain,
+  );
+  assert.equal(done?.kind, "mcp");
+  assert.equal(done?.result?.text, "2 memories");
+  const failed = toolPatch(
+    { toolCallId: "t2", rawOutput: { result: null, error: "boom" } },
+    plain,
+  );
+  assert.deepEqual(failed?.result, { text: "boom", error: true });
+  const exec = toolPatch(
+    { toolCallId: "t3", rawOutput: { exit_code: 0, result: { content: [] } } },
+    plain,
+  );
+  assert.equal(exec?.kind, undefined);
+  assert.equal(exec?.result, undefined);
+});

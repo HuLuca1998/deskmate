@@ -1,5 +1,6 @@
 import * as acp from "@agentclientprotocol/sdk";
 import type { Launch } from "../chat/acp/process.ts";
+import { memoScene } from "./chat-agent-memo.ts";
 
 /**
  * 自查 --only=chat 用的假 agent（进程内，不起 codex、agy）：按发来的话演一段固定的戏，
@@ -9,6 +10,8 @@ import type { Launch } from "../chat/acp/process.ts";
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
  * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
+ * - 「memo」：三次 MCP 调用（codex 报成 execute + rawInput.server/tool）：查记忆（结构化结果）、存记忆、读说明（Markdown）。
+ *   在 chat-agent-memo.ts；存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（headless/index.ts）
  */
 
 const m = acp.methods;
@@ -204,6 +207,10 @@ export const fakeChatLaunch: Launch = () => {
           sessionUpdate: "agent_message_chunk",
           content: { type: "text", text: `TOOL ${name} ${out}` },
         });
+        return { stopReason: "end_turn" };
+      }
+      if (text === "memo") {
+        await memoScene(update);
         return { stopReason: "end_turn" };
       }
       if (text === "demo") {

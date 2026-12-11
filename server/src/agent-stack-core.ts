@@ -7,6 +7,7 @@ import type { EventHub } from "./http/events-hub.ts";
 import type { McpBundle } from "./mcp/create.ts";
 import { CodexService } from "./modules/codex/service.ts";
 import { createEnvironment } from "./modules/environment/create.ts";
+import type { PluginService } from "./modules/plugins/service.ts";
 import type { DeskmateHome } from "./store/home.ts";
 
 /** 只有装的一方才给得出的几样：客户端给 Electron 的，无头服务给空的或纯 Node 的 */
@@ -25,6 +26,8 @@ export interface StackHost {
  */
 export function createAgentStackWith(opts: {
   host: StackHost;
+  /** 开着的插件（开场带入、MCP 条目要看）；还没装好时回 undefined */
+  plugins: () => PluginService | undefined;
   /** 不马上读主人的 shell 环境、不查新版本（测试装配用）；默认马上开始 */
   idle?: boolean;
   home: DeskmateHome | undefined;
@@ -50,7 +53,7 @@ export function createAgentStackWith(opts: {
     launch: opts.fakeLaunch,
   });
   // 挂载归属、就地问主人、派子 agent 和目标的工具（adr-026）
-  wireMcp(mcp.service, chat);
+  wireMcp(mcp.service, chat, opts.plugins);
   // Codex 自己的配置（product.md 第 92 条）：CODEX_HOME 看主人 shell 里的
   const codex = new CodexService({
     home: os.homedir(),

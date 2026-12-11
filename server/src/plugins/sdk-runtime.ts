@@ -6,25 +6,11 @@
  * 插件的宿主页面和自带页面都用它：`const ctx = await connect()`。
  */
 
+import { createAgentSide } from "./sdk-agent.ts";
 import type * as SDK from "./sdk-types.ts";
 import { createWorkspace, readView } from "./sdk-workspace.ts";
 
 export type * from "./sdk-types.ts";
-
-/** 工具的返回值变成 MCP 的结果 */
-function toolResult(out: unknown): Record<string, unknown> {
-  if (typeof out === "string")
-    return { content: [{ type: "text", text: out }] };
-  const r = out as { content?: unknown } | null;
-  if (r && typeof r === "object" && Array.isArray(r.content))
-    return r as Record<string, unknown>;
-  return {
-    content: [{ type: "text", text: JSON.stringify(out ?? null) }],
-    ...(out !== null && typeof out === "object"
-      ? { structuredContent: out }
-      : {}),
-  };
-}
 
 export class PluginApiError extends Error {
   readonly code: number;
@@ -52,6 +38,9 @@ async function call<T = unknown>(action: string, body?: unknown): Promise<T> {
     throw new PluginApiError(env.code, env.msg, env.params ?? {});
   return env.data as T;
 }
+
+/** 广播最多等自己的订阅生效这么久（事件流连不上时也照发，不卡死） */
+const SYNC_WAIT_MS = 3000;
 
 const command = async (action: string, body: unknown): Promise<void> => {
   await call(action, body);
@@ -250,7 +239,7 @@ export async function connect(opts?: {
   const topics = () => [
     ...(mediaFns.size ? ["media"] : []),
     ...(systemFns.size ? ["system"] : []),
-    ...(toolRuns.size && role === "main" ? ["tools"] : []),
+    ...(agent.active() ? ["tools"] : []),
     ...(presenceFns.size ? ["presence"] : []),
     ...(messageFns.size ? ["message"] : []),
     ...(dataFns.size ? ["data"] : []),
@@ -261,19 +250,47 @@ export async function connect(opts?: {
   };
   let pending = false;
   let previous = "";
+  /*
+   * 广播要等自己这一端的订阅在宿主那边生效再发：宿主只把消息推给已订 message 的流，
+   * 页面一打开就 onMessage + broadcast 的话，对方的回音会先于订阅到达、被丢掉。
+   * 所以 broadcast 先等 hello（流有了编号），再等最近一次 subscribe 落地；最多等 SYNC_WAIT_MS。
+   */
+  let helloSeen: () => void = () => {};
+  const hello = new Promise<void>((resolve) => {
+    helloSeen = resolve;
+  });
+  let syncing: Promise<unknown> = Promise.resolve();
+  const subscribe = (next: string[]) => {
+    syncing = call("subscribe", { stream, topics: next }).catch(ignore);
+  };
   function updateTopics() {
     if (pending) return;
     pending = true;
+    let done: () => void = () => {};
+    syncing = new Promise<void>((resolve) => {
+      done = resolve;
+    });
     queueMicrotask(() => {
       pending = false;
       const next = topics();
       const key = next.join(",");
-      if (key === previous) return;
+      if (key === previous) return done();
       previous = key;
-      if (stream)
-        void call("subscribe", { stream, topics: next }).catch(ignore);
+      if (!stream) return done();
+      subscribe(next);
+      void syncing.then(done);
     });
   }
+  const synced = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      hello.then(() => syncing),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, SYNC_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+  };
   function listen<T>(set: Set<T>, fn: T): () => void {
     set.add(fn);
     updateTopics();
@@ -291,8 +308,8 @@ export async function connect(opts?: {
     if (typeof raw.stream !== "string") return;
     stream = raw.stream;
     previous = topics().join(",");
-    if (previous)
-      void call("subscribe", { stream, topics: topics() }).catch(ignore);
+    if (previous) subscribe(topics());
+    helloSeen();
     reportPresence();
   });
   const receivePresence = (p: SDK.Presence) => {
@@ -338,37 +355,10 @@ export async function connect(opts?: {
       visibilityFns.delete(reportPresence);
     });
 
-  // 网关转来的工具调用：只有登记过这个工具的页面回答（一般是后台）
-  const toolRuns = new Map<string, SDK.PluginToolSpec["run"]>();
-  es.addEventListener("tool.call", (e) => {
-    const ev = JSON.parse(e.data) as SDK.SdkToolCall;
-    const run = toolRuns.get(ev.name);
-    if (!run) {
-      // 后台刚重载、还没重新登记：马上说不认识，别让 agent 干等到超时
-      if (role === "main")
-        void call("toolResult", {
-          callId: ev.callId,
-          error: `Unknown tool: ${ev.name}`,
-        }).catch(() => {});
-      return;
-    }
-    const args =
-      typeof ev.args === "object" && ev.args !== null
-        ? (ev.args as Record<string, unknown>)
-        : {};
-    Promise.resolve()
-      .then(() => run(args, ev.origin ? { origin: ev.origin } : {}))
-      .then(
-        (out) =>
-          call("toolResult", { callId: ev.callId, result: toolResult(out) }),
-        (err: unknown) =>
-          call("toolResult", {
-            callId: ev.callId,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-      )
-      .catch(() => {});
-  });
+  // 网关转来的工具调用、回执的撤回、开场带入：只有后台回答
+  const agent = createAgentSide(es, call, role === "main", () =>
+    updateTopics(),
+  );
 
   function store(
     kind: "Data" | "Cache",
@@ -420,7 +410,10 @@ export async function connect(opts?: {
       if (knownPresence) fn(knownPresence);
       return off;
     },
-    broadcast: (topic, data) => command("broadcast", { stream, topic, data }),
+    broadcast: async (topic, data) => {
+      await synced();
+      await command("broadcast", { stream, topic, data });
+    },
     onMessage(topic, fn) {
       let fns = messageFns.get(topic);
       if (!fns) {
@@ -482,16 +475,9 @@ export async function connect(opts?: {
       snapshot: () => call("getSystem"),
       onSnapshot: (fn) => listen(systemFns, fn),
     },
-    tools: {
-      register: async (tools) => {
-        toolRuns.clear();
-        for (const t of tools) toolRuns.set(t.name, t.run);
-        updateTopics();
-        await call("registerTools", {
-          tools: tools.map(({ run: _run, ...spec }) => spec),
-        });
-      },
-    },
+    tools: agent.tools,
+    receipts: agent.receipts,
+    context: agent.context,
     theme: () => theme,
     onTheme: (fn) => listen(themeFns, fn),
   };

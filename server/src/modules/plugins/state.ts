@@ -18,6 +18,12 @@ import { KeyStore } from "./key-store.ts";
 
 /** 一个插件自己的持久数据最多多大（ctx.data，不可丢业务数据） */
 export const PLUGIN_DATA_MAX_BYTES = 1024 * 1024;
+/**
+ * 清单 permissions.dataQuota 申请到的 ctx.data 上限（adr-027 §9.2）。
+ * 2026-12-10 实测：10 MB 的整份序列化约 7 毫秒，写盘是合批的异步写，16 MB 以内不用分片。
+ */
+export const dataQuotaBytes = (mb: number | undefined): number =>
+  (mb ?? 1) * PLUGIN_DATA_MAX_BYTES;
 /** 一个插件独立隔离的缓存最多多大（ctx.cache，如歌词缓存、查询结果缓存，可随时清空） */
 export const PLUGIN_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 
@@ -196,13 +202,13 @@ export class PluginState {
    * 只改一个键（插件接口 1.1）：后台和几个页面同时存各自的东西时，整份存会互相盖掉；
    * 按键改，每次只动自己那一个键
    */
-  patchData(id: string, key: string, value: unknown): void {
-    this.dataStore.patch(id, key, value);
+  patchData(id: string, key: string, value: unknown, maxBytes?: number): void {
+    this.dataStore.patch(id, key, value, maxBytes);
     this.emit(id, { type: "data.changed", key });
   }
 
-  saveData(id: string, value: unknown): void {
-    this.dataStore.save(id, value);
+  saveData(id: string, value: unknown, maxBytes?: number): void {
+    this.dataStore.save(id, value, maxBytes);
     this.emit(id, { type: "data.changed", key: null });
   }
 

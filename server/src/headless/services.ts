@@ -108,6 +108,7 @@ export function memoryServices(
         events,
         packaged: false,
         version: "9.9.9",
+        plugins: () => plugins,
         ...(real.idle ? { idle: true } : {}),
         host: {
           mcp: (log) => {

@@ -71,8 +71,8 @@ export class KeyStore {
     return this.entry(id).values;
   }
 
-  /** 只改一个键；value 为 null 是删掉这个键 */
-  patch(id: string, key: string, value: unknown): void {
+  /** 只改一个键；value 为 null 是删掉这个键；maxBytes 是这个插件按清单申请到的上限 */
+  patch(id: string, key: string, value: unknown, maxBytes?: number): void {
     if (!this.o.key.test(key))
       throw new ApiError(ERRORS.invalid, { field: "key" });
     const e = this.entry(id);
@@ -86,7 +86,7 @@ export class KeyStore {
       e.sizes.size -
       (old === undefined ? 0 : 1) +
       (bytes === undefined ? 0 : 1);
-    if (total + (count ? 1 : 2) > this.o.maxBytes)
+    if (total + (count ? 1 : 2) > (maxBytes ?? this.o.maxBytes))
       throw new ApiError(ERRORS.tooLarge);
     if (bytes === undefined) {
       delete e.values[key];
@@ -106,12 +106,12 @@ export class KeyStore {
   }
 
   /** 整份换掉 */
-  save(id: string, value: unknown): void {
+  save(id: string, value: unknown, maxBytes?: number): void {
     if (typeof value !== "object" || value === null || Array.isArray(value))
       throw new ApiError(ERRORS.invalid, { field: this.o.field });
     const values = value as Record<string, unknown>;
     const next = this.index(values);
-    if (next.total + (next.sizes.size ? 1 : 2) > this.o.maxBytes)
+    if (next.total + (next.sizes.size ? 1 : 2) > (maxBytes ?? this.o.maxBytes))
       throw new ApiError(ERRORS.tooLarge);
     const e = this.entry(id);
     Object.assign(e, { values, ...next });

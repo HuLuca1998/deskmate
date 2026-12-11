@@ -127,6 +127,7 @@ export function hostPage(m: PluginManifest): { html: string; js: string } {
 export const SDK_MODULES: Readonly<Record<string, string>> = {
   "sdk.js": "sdk-runtime.js",
   "sdk-workspace.js": "sdk-workspace.js",
+  "sdk-agent.js": "sdk-agent.js",
 };
 
 export async function readSdk(name = "sdk.js"): Promise<string> {

@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
+import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
@@ -545,6 +546,9 @@ if (hasFlag("themes")) {
     const dispatch = await checkDispatch({ chromium, startServer, size, out });
     for (const line of dispatch.lines) console.log(line);
     failed += dispatch.failed;
+    const memo = await checkMemoViews({ chromium, startServer, size, out });
+    for (const line of memo.lines) console.log(line);
+    failed += memo.failed;
   }
   console.log(`截图在 ${out}`);
 }
