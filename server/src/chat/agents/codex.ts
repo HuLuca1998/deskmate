@@ -57,6 +57,7 @@ export const codex: AgentAdapter = {
 
   // 2.13 实测的四个模式；plan 之类是另一项（collaboration_mode），不在这里
   access: (mode) => CODEX_ACCESS[mode],
+  readOnlyMode: "read-only",
 
   nativeAgentCall(raw) {
     const input = isRec(raw.rawInput) ? raw.rawInput : undefined;

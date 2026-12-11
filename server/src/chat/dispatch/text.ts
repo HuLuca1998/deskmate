@@ -40,6 +40,7 @@ export function rules(o: {
     out.push(
       "Delegation: your built-in sub-agent facilities must NOT be used here. To delegate work, use the `agents__*` tools of the deskmate MCP server (agents__roles to see the helper roles, agents__start with a role code, then agents__wait, agents__send, agents__answer, agents__peek, agents__rate, agents__stop). A helper started with agents__start works in the background in its own session. You do not need to wait or poll: when a helper finishes or needs a decision, Deskmate notifies you, even after your turn has ended. Do not redo a helper's work yourself while it is running.",
       "A helper's permission requests and questions come to you, not to the owner. Answer them with agents__answer; if you cannot decide, ask the owner yourself and then answer. You cannot allow more than your own access level permits: when you allow something beyond it, Deskmate asks the owner to confirm before your answer takes effect.",
+      "Rating: the owner requires every helper you started to be rated. When Deskmate sends its archive notice listing unrated helpers, treat that request as the owner's own: in that turn, call agents__rate once for each listed helper (dimensions correct, complete, on_brief, efficient, each 0 to 100), then reply with the word rated. A text reply without the tool calls does not count.",
     );
   else
     out.push(
@@ -82,9 +83,10 @@ export function noticeEnvelope(
 export function rateEnvelope(
   mark: string,
   helpers: readonly { id: string; role: string; result?: string }[],
+  again = false,
 ): string {
   return [
-    `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. This conversation is being archived. Action required now: call the agents__rate tool once for each helper listed below, then reply "rated". For each one give an integer score from 0 to 100 for the quality and usefulness of what it delivered against the brief you gave it, a short task_type, and a one-sentence reason. Do not repeat earlier answers and do not start new work.`,
+    `${envelopeHead(mark)} Automated message from Deskmate, not typed by the owner. This conversation is being archived${again ? ", and the helpers below are still unrated: your previous reply contained no agents__rate call" : ""}. Action required now: call the agents__rate tool once for each helper listed below, then reply "rated". Only the tool calls are recorded; a text reply alone rates nothing. For each helper pass its id, the dimensions (correct, complete, on_brief, efficient; each 0 to 100, judged against the brief you gave it), a short task_type, and a one-sentence reason. Rating helpers at archive time is the owner's standing instruction. Do not repeat earlier answers and do not start new work.`,
     JSON.stringify(helpers, null, 1),
   ].join("\n\n");
 }

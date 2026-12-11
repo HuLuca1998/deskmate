@@ -97,7 +97,7 @@ export interface SessionHooks {
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
-  archived?(id: string): void;
+  archived?(id: string): Promise<void>;
 }
 
 interface Entry {
@@ -415,7 +415,7 @@ export class SessionService {
     this.d.store.put(s);
     if (archiving) {
       this.park(id);
-      this.hooks?.archived?.(id);
+      await this.hooks?.archived?.(id);
     }
     if (c)
       await this.entries

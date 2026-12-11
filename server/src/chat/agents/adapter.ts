@@ -75,6 +75,11 @@ export interface AgentAdapter extends Command {
    * 上级替下级放行时按它核；不写、认不出的模式按最低一档，放行就都要过主人
    */
   access?(mode: string): Access | undefined;
+  /**
+   * 这家有没有「只能看、看不用问」的权限模式（读文件、跑命令都在只读的沙箱里，不弹权限）：有就写它的取值。
+   * 目标的验收角色优先用有这种模式的一家（adr-026 §3.14）：既改不了东西，又不用为每条 ls、cat 找人放行
+   */
+  readOnlyMode?: string;
   /** 这次工具调用是不是在用这家自带的子 agent：硬开关漏了的，对话那一层凭它认出来 */
   nativeAgentCall?(raw: Rec): boolean;
 }

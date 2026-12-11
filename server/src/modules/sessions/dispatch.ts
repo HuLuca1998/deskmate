@@ -130,7 +130,7 @@ export class DispatchService {
       settle: (id, state) => this.asks.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
-      archived: (id) => void closeSpace(this.d.spaces, this.d.sessions, id),
+      archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
       archiving: (id) =>
         archiveTree(id, {
           sessions: this.d.sessions,
@@ -457,8 +457,8 @@ export class DispatchService {
   ): Promise<Settled> | undefined {
     const s = this.d.sessions.raw(id);
     if (!s?.parent || !this.d.sessions.raw(s.parent)) return undefined;
-    // 请来看事的只看不动：要权限、要回答一律不给
-    if (this.consults.has(id)) return Promise.resolve({ state: "cancelled" });
+    // 验收角色不是上级派的：它要权限直接找主人（卡片开在它自己的对话里）
+    if (this.consults.has(id)) return undefined;
     return this.asks.route(id, ask, signal);
   }
 

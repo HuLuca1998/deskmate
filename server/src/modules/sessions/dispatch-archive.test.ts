@@ -40,7 +40,21 @@ test("归档主对话：先请它给没打分的下级补评分，等这一轮�
     score: 70,
   });
   t.agents.release("archive");
+  // 还有一个没评：再请一次，说明上一次没算数，只列没评的那个；这次还不评就照常归档
+  await until(() => (asked(t) === 2 ? true : undefined));
+  const again = t.told(t.lead).at(-1)?.text ?? "";
+  assert.match(again, /still unrated/);
+  assert.ok(again.includes(b) && !again.includes(a));
+  assert.doesNotMatch(words, /still unrated/);
+  await until(() =>
+    t.agents.seen.prompts.filter((p) => p.includes("is being archived"))
+      .length === 2
+      ? true
+      : undefined,
+  );
+  t.agents.release("archive");
   await archiving;
+  assert.equal(asked(t), 2);
   for (const id of [t.lead, a, b])
     assert.equal(typeof archivedAt(t, id), "number", id);
   assert.equal(t.roles.call(a)?.score, 70);
@@ -121,5 +135,17 @@ test("下级都评过了：归档不再问，直接逐层归档", async () => {
   assert.equal(asked(t), 0);
   for (const id of [t.lead, a, b])
     assert.equal(typeof archivedAt(t, id), "number", id);
+  t.sessions.shutdown();
+});
+
+test("第一次就都评完了：不再请第二次", async () => {
+  const t = await tree({ rateMs: 5000 });
+  const { a, b } = await twoDone(t);
+  const archiving = t.sessions.update(t.lead, { archived: true });
+  await until(() => (asked(t) === 1 ? true : undefined));
+  for (const id of [a, b]) await t.call(t.lead, "rate", { id, score: 60 });
+  t.agents.release("archive");
+  await archiving;
+  assert.equal(asked(t), 1);
   t.sessions.shutdown();
 });
