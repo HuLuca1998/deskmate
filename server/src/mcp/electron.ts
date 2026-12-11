@@ -1,18 +1,11 @@
-import type http from "node:http";
 import path from "node:path";
 import { safeStorage } from "electron";
-import type { EventHub } from "../http/events-hub.ts";
-import type { MountEndpoints } from "../modules/mcp/api.ts";
 import type { Vault } from "../modules/mcp/secrets.ts";
-import { McpService } from "../modules/mcp/service.ts";
-import type { PluginService } from "../modules/plugins/service.ts";
-import { JsonFile } from "../store/json-file.ts";
-import { handleMcpHttp } from "./gateway.ts";
+import { createMcpWith, type McpBundle } from "./create.ts";
 
 /**
- * 把 MCP 登记表接进 app（adr-016）：密钥用系统钥匙串加密（Electron safeStorage），
- * stdio 挂法用 app 自己的可执行文件当 Node 跑 deskmate 命令行的 mcp-bridge。
- * service 本身不碰 Electron，能在 node:test 里跑。
+ * 客户端里的 MCP 登记表：装配在 mcp/create.ts，这里只给 Electron 才有的两样——
+ * 密钥用系统钥匙串加密（safeStorage），stdio 挂法用 app 自己的可执行文件当 Node 跑 deskmate 命令行的 mcp-bridge。
  */
 
 /** 系统钥匙串不可用时（自查、没登录钥匙串）退回明文并加前缀标明，app 照常能用 */
@@ -38,60 +31,24 @@ const vault: Vault = {
   },
 };
 
-export function createMcp(opts: {
-  /** 专属数据目录：存盘放 configDir；桥靠 runtimeFile 找端口，写进挂载免得开发态连到正式版 */
-  home: { configDir: string; runtimeFile: string } | undefined;
-  events: EventHub;
-  plugins: () => PluginService | undefined;
-  /** 编好的主进程所在目录：命令行在它下面的 cli/index.js */
-  here: string;
-  version: string;
-  log: (line: string) => void;
-}): {
-  service: McpService;
-  endpoints: MountEndpoints;
-  setPort(port: number): void;
-  /** 交给本机 HTTP 服务：/mcp/ 下的请求 */
-  handle(
-    req: http.IncomingMessage,
-    res: http.ServerResponse,
-    pathname: string,
-  ): Promise<void>;
-} {
-  let port = 0;
-  const service = new McpService({
-    file: new JsonFile(opts.home?.configDir, "mcp-v1.json"),
-    secretsFile: new JsonFile(opts.home?.configDir, "mcp-secrets-v1.json"),
+export function createMcp(
+  opts: Omit<Parameters<typeof createMcpWith>[0], "vault" | "bridge"> & {
+    /** 专属数据目录：桥靠 runtimeFile 找端口，写进挂载免得开发态连到正式版 */
+    home: { configDir: string; runtimeFile: string } | undefined;
+    /** 编好的主进程所在目录：命令行在它下面的 cli/index.js */
+    here: string;
+  },
+): McpBundle {
+  return createMcpWith({
+    ...opts,
     vault,
-    events: opts.events,
-    activePlugins: () =>
-      (opts.plugins()?.activeAll() ?? []).map(({ id, manifest }) => ({
-        id,
-        name: manifest.name,
-        mcp: manifest.mcp,
-      })),
-    log: opts.log,
+    bridge: () => ({
+      command: process.execPath,
+      args: [path.join(opts.here, "cli/index.js"), "mcp-bridge"],
+      env: {
+        ELECTRON_RUN_AS_NODE: "1",
+        ...(opts.home ? { DESKMATE_RUNTIME: opts.home.runtimeFile } : {}),
+      },
+    }),
   });
-  opts.events.subscribe((e) => {
-    if (e.type === "plugins.changed") service.syncPlugins();
-  });
-  return {
-    service,
-    endpoints: {
-      base: () => `http://127.0.0.1:${port}/mcp/`,
-      bridge: () => ({
-        command: process.execPath,
-        args: [path.join(opts.here, "cli/index.js"), "mcp-bridge"],
-        env: {
-          ELECTRON_RUN_AS_NODE: "1",
-          ...(opts.home ? { DESKMATE_RUNTIME: opts.home.runtimeFile } : {}),
-        },
-      }),
-    },
-    setPort(p) {
-      port = p;
-    },
-    handle: (req, res, pathname) =>
-      handleMcpHttp(req, res, pathname, service, opts.version),
-  };
 }

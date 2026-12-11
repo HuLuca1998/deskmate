@@ -23,8 +23,8 @@ import { SessionStore } from "./store.ts";
 
 /**
  * 把对话这一摞装起来（adr-017、adr-026）：项目、会话、主人请求、agent 设置、角色、目标、派遣。
- * 不碰 Electron：选文件夹、在访达中显示由装配的一方给（host）。客户端（chat/electron.ts）和
- * 无头服务的真 agent 模式（headless/services.ts）用的是这同一份，所以网页端和客户端的行为一样（product.md 第 117 条）。
+ * 不碰 Electron：选文件夹、在访达中显示由装配的一方给（host）。客户端和无头服务的真 agent 模式
+ * 都经 agent-stack-core.ts 用这同一份，所以网页端和客户端的行为一样（product.md 第 117 条）。
  * 存盘放专属数据目录（项目清单在 config/，对话和主人请求在 data/），MCP 挂载借登记表（adr-016）。
  */
 

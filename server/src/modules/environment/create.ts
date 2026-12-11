@@ -10,6 +10,8 @@ export function createEnvironment(opts: {
   home: DeskmateHome | undefined;
   events: EventHub;
   packaged: boolean;
+  /** 「在终端里打开」怎么做；不给就开系统的终端 */
+  openInTerminal?: (command: string) => Promise<void>;
 }): EnvironmentService {
   return new EnvironmentService({
     home: os.homedir(),
@@ -20,6 +22,6 @@ export function createEnvironment(opts: {
     fetch: (url, init) => fetch(url, init),
     arch: process.arch,
     shell: process.env.SHELL || "/bin/zsh",
-    openInTerminal: openWithTerminal,
+    openInTerminal: opts.openInTerminal ?? openWithTerminal,
   });
 }

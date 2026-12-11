@@ -27,6 +27,13 @@ export const projectsApi = (service: ProjectService) => ({
     const project = await service.add(p);
     return { project: project ?? null, projects: service.list() };
   }) satisfies Handler,
+  /** 网页里选文件夹：列 path 下面的文件夹，不带 path 列个人目录 */
+  projectsListFolders: (({ query }) => {
+    const p = query.get("path");
+    if (p !== null && (p.length === 0 || p.length > 4096))
+      throw new ApiError(ERRORS.invalid, { field: "path" });
+    return service.folders(p ?? undefined);
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

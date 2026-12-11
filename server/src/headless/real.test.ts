@@ -8,7 +8,7 @@ import { memoryServices } from "./services.ts";
 test("真 agent 模式：对话是完整的那一套（有派遣），网关认得它的工具，挂载地址用监听的端口", async () => {
   let port = 0;
   const services = memoryServices(new EventHub(), {
-    real: { port: () => port },
+    real: { port: () => port, idle: true },
   });
   port = 43210;
   assert.ok(services.chat.dispatch);
@@ -21,6 +21,10 @@ test("真 agent 模式：对话是完整的那一套（有派遣），网关认�
   const agents = await services.chat.sessions.listAgents();
   assert.deepEqual(agents.map((a) => a.id).sort(), ["agy", "codex"]);
   for (const a of agents) assert.equal(typeof a.installed, "boolean");
+  // 环境、Codex 设置也是真的那一份：不是指向不存在目录的空实现
+  assert.notEqual(services.codex, undefined);
+  assert.equal(typeof services.environment.resolve, "function");
+  services.environment.stop();
   services.chat.sessions.shutdown();
 });
 

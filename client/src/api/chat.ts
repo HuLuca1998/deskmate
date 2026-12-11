@@ -1,6 +1,7 @@
 import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import type { AskAnswer } from "../../../server/src/contract/chat/events.ts";
+import { type FolderListing, readFolderListing } from "../../../server/src/contract/chat/folders.ts";
 import {
   type AgentId,
   type AgentInfo,
@@ -46,6 +47,11 @@ export async function addProject(path?: string): Promise<{ project: Project | nu
     project: raw?.project ? must(readProject(raw.project)) : null,
     projects: readProjects(raw?.projects),
   };
+}
+
+/** 网页里选文件夹：列这台电脑上 path 下面的文件夹（不给就是个人目录）；读不懂回 null */
+export async function listFolders(path?: string): Promise<FolderListing | null> {
+  return readFolderListing(await request(ROUTES.projectsListFolders, path ? { query: { path } } : {})) ?? null;
 }
 
 /** 只从清单拿掉，不碰文件夹；它的对话一起删 */

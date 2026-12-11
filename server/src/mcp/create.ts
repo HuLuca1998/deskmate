@@ -1,0 +1,68 @@
+import type http from "node:http";
+import type { EventHub } from "../http/events-hub.ts";
+import type { MountEndpoints } from "../modules/mcp/api.ts";
+import type { Vault } from "../modules/mcp/secrets.ts";
+import { McpService } from "../modules/mcp/service.ts";
+import type { PluginService } from "../modules/plugins/service.ts";
+import { JsonFile } from "../store/json-file.ts";
+import { handleMcpHttp } from "./gateway.ts";
+
+/**
+ * 把 MCP 登记表装起来（adr-016）。不碰 Electron：密钥怎么加密（vault）、stdio 挂法用哪个可执行文件当桥（bridge）
+ * 由装的一方给。客户端（mcp/electron.ts）和无头服务的真 agent 模式用的是这同一份。
+ */
+
+export interface McpBundle {
+  service: McpService;
+  endpoints: MountEndpoints;
+  setPort(port: number): void;
+  /** 交给本机 HTTP 服务：/mcp/ 下的请求 */
+  handle(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    pathname: string,
+  ): Promise<void>;
+}
+
+export function createMcpWith(opts: {
+  /** 专属数据目录：存盘放 configDir；桥靠 runtimeFile 找端口，写进挂载免得开发态连到正式版 */
+  home: { configDir: string; runtimeFile: string } | undefined;
+  events: EventHub;
+  plugins: () => PluginService | undefined;
+  version: string;
+  log: (line: string) => void;
+  /** 密钥怎么加密存盘 */
+  vault: Vault;
+  /** stdio 挂法：用哪个命令跑 deskmate 命令行的 mcp-bridge */
+  bridge: MountEndpoints["bridge"];
+}): McpBundle {
+  let port = 0;
+  const service = new McpService({
+    file: new JsonFile(opts.home?.configDir, "mcp-v1.json"),
+    secretsFile: new JsonFile(opts.home?.configDir, "mcp-secrets-v1.json"),
+    vault: opts.vault,
+    events: opts.events,
+    activePlugins: () =>
+      (opts.plugins()?.activeAll() ?? []).map(({ id, manifest }) => ({
+        id,
+        name: manifest.name,
+        mcp: manifest.mcp,
+      })),
+    log: opts.log,
+  });
+  opts.events.subscribe((e) => {
+    if (e.type === "plugins.changed") service.syncPlugins();
+  });
+  return {
+    service,
+    endpoints: {
+      base: () => `http://127.0.0.1:${port}/mcp/`,
+      bridge: opts.bridge,
+    },
+    setPort(p) {
+      port = p;
+    },
+    handle: (req, res, pathname) =>
+      handleMcpHttp(req, res, pathname, service, opts.version),
+  };
+}

@@ -14,7 +14,7 @@ import { SessionStore } from "./store.ts";
 /**
  * 只放内存的对话这几样：接口测试挂路由用（选文件夹回取消）。不给 launch 就起不了 agent（没有 agent 装着）；
  * 无头自查给一个假 agent（headless/index.ts），这时每家都算装着。
- * 真用的在 electron.ts 的 createChat。
+ * 真用的在 create.ts 的 createChatWith。
  */
 export function memoryChat(events: EventHub, launch?: Launch) {
   const installed = async () => launch !== undefined;
