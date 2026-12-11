@@ -1,6 +1,7 @@
 {
   "mode": { "light": "Light", "dark": "Dark", "system": "Match system" },
   "palette": {
+    "claude": "Clay",
     "graphite": "Graphite",
     "mist": "Mist",
     "forest": "Forest",

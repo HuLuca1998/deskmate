@@ -1,6 +1,7 @@
 {
   "mode": { "light": "浅色", "dark": "深色", "system": "跟随系统" },
   "palette": {
+    "claude": "陶土",
     "graphite": "石墨",
     "mist": "晨雾",
     "forest": "松林",

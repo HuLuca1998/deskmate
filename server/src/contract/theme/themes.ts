@@ -113,6 +113,34 @@ const STATUS = {
  */
 export const PALETTES: Palette[] = [
   {
+    id: "claude",
+    radius: 18,
+    dark: {
+      bg: "#161514",
+      panel: "#262624",
+      tile: "#30302e",
+      text: "#f5f4ef",
+      muted: "#b7b5a9",
+      accent: "#d97757",
+      ok: "#6fbf8a",
+      warn: "#e5b557",
+      danger: "#e66d6b",
+      info: "#7aa7d9",
+    },
+    light: {
+      bg: "#e0ded5",
+      panel: "#f5f4ed",
+      tile: "#ffffff",
+      text: "#141413",
+      muted: "#616059",
+      accent: "#ba5534",
+      ok: "#266b43",
+      warn: "#8f5400",
+      danger: "#b83232",
+      info: "#2a5d96",
+    },
+  },
+  {
     id: "graphite",
     radius: 16,
     glow: true,

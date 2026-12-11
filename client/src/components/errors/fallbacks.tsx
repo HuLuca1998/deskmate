@@ -2,7 +2,7 @@ import { Check, ChevronDown, Copy, RefreshCw, RotateCcw, ScrollText, TriangleAle
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_CUSTOM } from "../../../../server/src/contract/theme/themes.ts";
+import { DEFAULT_CUSTOM, PALETTES } from "../../../../server/src/contract/theme/themes.ts";
 import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Collapse } from "../collapse.tsx";
@@ -50,14 +50,14 @@ function useCopyReport(summary: string): { copied: boolean; copy: () => void } {
 
 /**
  * 整窗首次渲染就抛错时，App 里的 useLook 还没来得及把主题变量写到 <html> 上；
- * 另外兜底显示期间系统明暗切换时也没有 useLook 接管。这里按系统明暗补齐默认方案（graphite），
+ * 另外兜底显示期间系统明暗切换时也没有 useLook 接管。这里按系统明暗补齐默认方案（PALETTES[0]），
  * 已有主题变量时保持原样，避免整窗掉回未配色的出厂样式（docs/rules/07-color.md）。
  */
 function useFallbackTheme(): void {
   useLayoutEffect(() => {
     const html = document.documentElement;
     const query = window.matchMedia(DARK_QUERY);
-    const apply = () => applyThemeVars("graphite", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
+    const apply = () => applyThemeVars(PALETTES[0]?.id ?? "claude", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
     if (!html.style.getPropertyValue("--window")) apply();
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);

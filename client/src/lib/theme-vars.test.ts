@@ -328,3 +328,10 @@ test("圆角按方案的 radius 推，夹在范围里；菜单用平的窗口底
   assert.ok(px(sharp["--radius"]) >= 6 && px(soft["--radius"]) <= 14);
   assert.ok(parseHex(soft["--sidebar"] ?? ""), "菜单底色是一个纯色，不是渐变");
 });
+
+test("浅色遮罩与阴影跟随主题色相：暖灰主题不透出冷蓝灰", () => {
+  const warmScrim = themeVars(resolveTheme("claude", "light", DEFAULT_CUSTOM))["--scrim"] ?? "";
+  const m = /rgb\((\d+)\s+(\d+)\s+(\d+)/.exec(warmScrim);
+  assert.ok(m, `期望 rgb(...)，实际为 ${warmScrim}`);
+  assert.ok(Number(m[1]) >= Number(m[3]), `暖灰主题浅色遮罩不应偏蓝：${warmScrim}`);
+});
