@@ -14,8 +14,6 @@ import { nextMenuMode } from "./components/shell/menu.ts";
 import { showOpenNoHandlerToast } from "./components/shell/open-no-handler-toast.tsx";
 import { OpenPanel, OpenTarget, Shell, type ShellContext } from "./components/shell/shell-context.ts";
 import { TopBarBackground, TopBarButtons } from "./components/shell/top-bar.tsx";
-import { WorkspaceGrantDialog } from "./components/workspace/workspace-grant-dialog.tsx";
-import { WorkspacePushDialog } from "./components/workspace/workspace-push-dialog.tsx";
 import { useAction } from "./hooks/use-action.ts";
 import { useAppInfo } from "./hooks/use-app-info.ts";
 import { useEditing } from "./hooks/use-editing.ts";
@@ -231,8 +229,6 @@ export function App({ initial, savedDock }: AppProps) {
           </OpenTarget.Provider>
         </OpenPanel.Provider>
         <PermissionDialog id={needed} onClose={closeNeeded} />
-        <WorkspaceGrantDialog />
-        <WorkspacePushDialog />
         {settingsLoaded ? (
           <Suspense fallback={null}>
             <SettingsHost

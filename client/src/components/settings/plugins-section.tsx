@@ -7,10 +7,8 @@ import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts
 import { pageUrl } from "../../../../server/src/contract/plugins/manifest.ts";
 import { useMcp } from "../../hooks/use-mcp.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
-import { useWorkspaceGrants } from "../../hooks/use-workspace-grants.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
-import type { WorkspaceGrant } from "../../lib/workspace-grants.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isErrored, isLive } from "../../plugins/plugin-panels.ts";
@@ -23,7 +21,6 @@ import { PluginInstallControl } from "./plugin-install.tsx";
 import { PluginList } from "./plugin-list.tsx";
 import { PluginMcpSection } from "./plugin-mcp-section.tsx";
 import { STATUS_DOT } from "./plugin-status.ts";
-import { PluginWorkspaceSection } from "./plugin-workspace-section.tsx";
 import type { SettingItem, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
 
@@ -93,16 +90,11 @@ function DesktopCardToggle({ plugin, card }: { plugin: PluginInfo; card: string 
   );
 }
 
-/** 单个插件的子菜单页：状态操作卡 + 工作区授权 + 插件设置 + MCP 列表 + 桌面卡片 + 自带设置页 */
-function pluginSubSection(
-  plugin: PluginInfo,
-  mcpServers: readonly McpServerView[],
-  workspaceGrants: readonly WorkspaceGrant[],
-): SettingsSection {
+/** 单个插件的子菜单页：状态操作卡 + 插件设置 + MCP 列表 + 桌面卡片 + 自带设置页 */
+function pluginSubSection(plugin: PluginInfo, mcpServers: readonly McpServerView[]): SettingsSection {
   const m = plugin.manifest;
   const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
   const nameKey = pluginTextKey.name(m.id);
-  const hasWorkspace = workspaceGrants.length > 0;
   const items: SettingItem[] = [
     {
       id: `plugin.${m.id}`,
@@ -112,18 +104,6 @@ function pluginSubSection(
       control: () => <PluginCard plugin={plugin} />,
     },
   ];
-  if (hasWorkspace) {
-    items.push({
-      id: `plugin.${m.id}.workspace`,
-      name: "plugins:workspace.settings.title",
-      note: "plugins:workspace.settings.note",
-      noteParams: { name: m.name },
-      searchExtra: nameKey,
-      group: "plugins:groups.workspace",
-      bare: true,
-      control: () => <PluginWorkspaceSection plugin={plugin} grants={workspaceGrants} />,
-    });
-  }
   for (const field of m.settings.fields) {
     items.push({
       id: `plugin.${m.id}.field.${field.key}`,
@@ -180,7 +160,6 @@ function pluginSubSection(
     m.settings.fields.length === 0 &&
     (!isDesktop || m.desktop.length === 0) &&
     !m.settings.page &&
-    !hasWorkspace &&
     mcpServers.length === 0
   ) {
     items.push({
@@ -227,7 +206,6 @@ const EMPTY_ITEM: SettingItem = {
 export function usePluginsSection(): SettingsSection {
   const { plugins } = usePlugins();
   const { view: mcpView } = useMcp();
-  const { grants: workspaceGrants } = useWorkspaceGrants();
   return useMemo(() => {
     const servers = mcpView?.servers ?? [];
     const installedItem: SettingItem = {
@@ -252,9 +230,8 @@ export function usePluginsSection(): SettingsSection {
         pluginSubSection(
           plugin,
           servers.filter((s) => s.source.kind === "plugin" && s.source.plugin === plugin.manifest.id),
-          workspaceGrants.filter((g) => g.plugin === plugin.manifest.id),
         ),
       ),
     };
-  }, [plugins, mcpView, workspaceGrants]);
+  }, [plugins, mcpView]);
 }

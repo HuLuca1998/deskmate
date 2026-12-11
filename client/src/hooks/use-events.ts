@@ -26,20 +26,10 @@ import { readPlace, readPlacements } from "../../../server/src/contract/placemen
 import { readSettings } from "../../../server/src/contract/settings.ts";
 import { readStorageSummary } from "../../../server/src/contract/storage.ts";
 import { readUpdateState } from "../../../server/src/contract/update-state.ts";
-import { type PushPreview, readPushPreview } from "../../../server/src/contract/workspace-push.ts";
 import { dragBus } from "../lib/drag-bus.ts";
 import { editingSync } from "../lib/editing-sync.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { qk } from "../lib/query-keys.ts";
-import {
-  applyGrantClosed,
-  applyGrantRequested,
-  applyGrantsChanged,
-  readGrantClosed,
-  readGrantRequest,
-  readWorkspaceGrants,
-  type WorkspaceGrantsState,
-} from "../lib/workspace-grants.ts";
 import { applyPluginEvent } from "../plugins/plugin-cache.ts";
 import {
   createEventReplayGuard,
@@ -256,55 +246,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (summary) queryClient.setQueryData(qk.storage, summary);
           break;
         }
-        case "workspace.grantRequested": {
-          const req = readGrantRequest(event.payload);
-          if (req) {
-            queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
-              applyGrantRequested(prev, req),
-            );
-          }
-          break;
-        }
-        case "workspace.grantClosed": {
-          const requestId = readGrantClosed(event.payload);
-          if (requestId) {
-            queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
-              applyGrantClosed(prev, requestId),
-            );
-          }
-          break;
-        }
-        case "workspace.pushRequested": {
-          // 同一个插件对同一个项目只有一张：新的顶掉旧的
-          const preview = readPushPreview(event.payload);
-          if (preview) {
-            queryClient.setQueryData<PushPreview[]>(qk.workspacePushes, (prev) => [
-              ...(prev ?? []).filter(
-                (p) =>
-                  p.requestId !== preview.requestId &&
-                  !(p.plugin === preview.plugin && p.project.id === preview.project.id),
-              ),
-              preview,
-            ]);
-          }
-          break;
-        }
-        case "workspace.pushClosed": {
-          const requestId = readGrantClosed(event.payload);
-          if (requestId) {
-            queryClient.setQueryData<PushPreview[]>(qk.workspacePushes, (prev) =>
-              (prev ?? []).filter((p) => p.requestId !== requestId),
-            );
-          }
-          break;
-        }
-        case "workspace.grantsChanged": {
-          const grants = readWorkspaceGrants(event.payload);
-          queryClient.setQueryData<WorkspaceGrantsState>(qk.workspaceGrants, (prev) =>
-            applyGrantsChanged(prev, grants),
-          );
-          break;
-        }
         case "stage.open":
         case "stage.close":
         case "stage.clear":
@@ -353,11 +294,6 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           setStatus("open");
           attempt = 0;
           watch();
-          // 断线重连后从宿主重取一次工作区授权与推送确认框，确保漏掉或已关闭的状态一致
-          if (lastSeq > 0) {
-            void queryClient.invalidateQueries({ queryKey: qk.workspaceGrants });
-            void queryClient.invalidateQueries({ queryKey: qk.workspacePushes });
-          }
         };
         ws.onmessage = (message) => {
           watch();

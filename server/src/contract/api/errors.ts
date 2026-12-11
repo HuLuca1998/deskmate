@@ -272,36 +272,6 @@ export const ERRORS = {
     "err.chat.agentFailed",
     "The agent failed to start or answer (params.detail).",
   ),
-  workspaceNotGranted: def(
-    40303,
-    "err.workspace.notGranted",
-    "The plugin has no grant for params.cap in params.project.",
-  ),
-  workspaceBadPath: def(
-    40005,
-    "err.workspace.badPath",
-    "Path is not a relative path inside the project (params.path).",
-  ),
-  workspaceNotFound: def(
-    40408,
-    "err.workspace.notFound",
-    "No file or folder at params.path in this project.",
-  ),
-  workspaceNotFile: def(
-    42204,
-    "err.workspace.notFile",
-    "Params.path is not a regular file (folder, device, FIFO or socket).",
-  ),
-  gitNotRepo: def(
-    42205,
-    "err.git.notRepo",
-    "The project folder is not inside a git work tree.",
-  ),
-  gitUnsafeConfig: def(
-    42206,
-    "err.git.unsafeConfig",
-    "The repository's own config would run a program or redirect the remote; params.key names the setting.",
-  ),
   gitFailed: def(
     50211,
     "err.git.failed",

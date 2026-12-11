@@ -8,24 +8,12 @@ export interface GitRunOptions {
   env?: NodeJS.ProcessEnv;
   timeoutMs?: number;
   maxBytes?: number;
-  signal?: AbortSignal;
-  config?: readonly [string, string][];
 }
 /** 保留主人的普通配置，清除调用方的 git 重定向和执行环境。 */
-export function gitEnv(
-  base: NodeJS.ProcessEnv,
-  config?: readonly [string, string][],
-): NodeJS.ProcessEnv {
+export function gitEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...base };
   for (const key of Object.keys(env))
     if (key.startsWith("GIT_")) delete env[key];
-  if (config) {
-    env.GIT_CONFIG_COUNT = String(config.length);
-    config.forEach(([key, value], i) => {
-      env[`GIT_CONFIG_KEY_${i}`] = key;
-      env[`GIT_CONFIG_VALUE_${i}`] = value;
-    });
-  }
   return {
     ...env,
     GIT_TERMINAL_PROMPT: "0",
@@ -34,24 +22,18 @@ export function gitEnv(
     GIT_OPTIONAL_LOCKS: "0",
   };
 }
-/** 联网的 git（更新、推送，adr-025）等得久一些 */
+/** 创建或清理 worktree 的 Git 命令等得久一些 */
 const WRITE_TIMEOUT_MS = 120_000;
 
 /**
- * 无 shell、限时限量运行 git；diff 调用必须显式禁用外部程序。
- * write 是会改仓库或连远端的那几样（adr-025）：限时放长，并关掉 ext 传输（它等于执行命令）。
+ * 无 shell、限时限量运行独立 worktree 所需的 Git 命令。
+ * write 用于创建或清理 worktree，限时更长，并禁用 ext 传输。
  */
 export async function runGit(
-  kind: "query" | "diff" | "write",
+  kind: "query" | "write",
   args: readonly string[],
   o: GitRunOptions,
 ): Promise<{ stdout: Buffer; truncated: boolean }> {
-  if (
-    kind === "diff" &&
-    (!args.includes("--no-ext-diff") || !args.includes("--no-textconv"))
-  )
-    throw new Error("diff requires --no-ext-diff and --no-textconv");
-  o.signal?.throwIfAborted();
   const prefix = [
     "--no-pager",
     "--literal-pathspecs",
@@ -64,14 +46,12 @@ export async function runGit(
     "color.ui=false",
     "-c",
     "submodule.recurse=false",
-    "-c",
-    "log.showSignature=false",
     ...(kind === "write" ? ["-c", "protocol.ext.allow=never"] : []),
   ];
   return new Promise((resolve, reject) => {
     const child = spawn(o.git ?? "git", [...prefix, ...args], {
       cwd: o.cwd,
-      env: gitEnv(o.env ?? process.env, o.config),
+      env: gitEnv(o.env ?? process.env),
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
@@ -84,13 +64,8 @@ export async function runGit(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      o.signal?.removeEventListener("abort", abort);
       if (error !== undefined) reject(error);
       else resolve({ stdout: Buffer.concat(chunks, size), truncated });
-    };
-    const abort = () => {
-      child.kill("SIGKILL");
-      finish(o.signal?.reason);
     };
     const timer = setTimeout(
       () => {
@@ -99,8 +74,6 @@ export async function runGit(
       },
       o.timeoutMs ?? (kind === "write" ? WRITE_TIMEOUT_MS : 10000),
     );
-    o.signal?.addEventListener("abort", abort, { once: true });
-    if (o.signal?.aborted) abort();
     child.stdout.on("data", (chunk: Buffer) => {
       if (settled || truncated) return;
       const remaining = Math.max(0, maxBytes - size);

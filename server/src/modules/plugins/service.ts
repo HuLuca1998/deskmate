@@ -47,8 +47,7 @@ export interface PluginServiceDeps {
    */
   lifecycle?: {
     stopped(id: string): void;
-    removed(id: string): void;
-    uninstalled?(id: string): void;
+    removed?(id: string): void;
   };
   log?: (line: string) => void;
 }
@@ -298,7 +297,7 @@ export class PluginService {
       this.kept.delete(id);
       if (keptFrom !== s.source) {
         this.d.state.forgetAll(id);
-        this.d.lifecycle?.removed(id);
+        this.d.lifecycle?.removed?.(id);
       }
     }
     this.clearRetry(id);
@@ -373,13 +372,12 @@ export class PluginService {
     this.clearRetry(id);
     await this.stopPlugin(id);
     this.loaded.delete(id);
-    this.d.lifecycle?.uninstalled?.(id);
     fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
     this.d.state.forgetViews(id);
     if (keepData) this.kept.set(id, removed.record.source);
     if (!keepData) {
       this.d.state.forgetAll(id);
-      this.d.lifecycle?.removed(id);
+      this.d.lifecycle?.removed?.(id);
     }
     this.saveRecords();
     this.changed();

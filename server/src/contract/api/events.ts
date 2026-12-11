@@ -3,11 +3,6 @@
  * server 发、界面和命令行收，用的都是这一份。
  */
 export const EVENT_TYPES = [
-  "workspace.grantRequested",
-  "workspace.grantClosed",
-  "workspace.grantsChanged",
-  "workspace.pushRequested",
-  "workspace.pushClosed",
   "settings.changed",
   "update.changed",
   "ui.openSettings",

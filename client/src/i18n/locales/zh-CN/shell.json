@@ -109,8 +109,7 @@
     "toggleClient": "打开或收起客户端",
     "edit": "编辑组件与灵动岛",
     "doneEdit": "完成编辑",
-    "empty": "暂无组件",
-    "pendingGrants": "有 {{count}} 个项目访问请求等你点头，点此打开客户端处理"
+    "empty": "暂无组件"
   },
   "home": {
     "edit": "编辑首页",

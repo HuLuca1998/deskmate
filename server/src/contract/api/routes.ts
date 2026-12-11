@@ -12,11 +12,6 @@ export interface RouteDef {
 const route = (method: Method, path: string): RouteDef => ({ method, path });
 
 export const ROUTES = {
-  workspaceListGrants: route("GET", "/api/v1/workspace/listGrants"),
-  workspaceAnswerGrant: route("POST", "/api/v1/workspace/answerGrant"),
-  workspaceRevokeGrant: route("POST", "/api/v1/workspace/revokeGrant"),
-  workspaceListPushes: route("GET", "/api/v1/workspace/listPushes"),
-  workspaceAnswerPush: route("POST", "/api/v1/workspace/answerPush"),
   appGetInfo: route("GET", "/api/v1/app/getInfo"),
   appListProcesses: route("GET", "/api/v1/app/listProcesses"),
   storageGetSummary: route("GET", "/api/v1/storage/getSummary"),

@@ -14,7 +14,7 @@ import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
  *   node server/src/serve.ts --lan         同上，再让局域网里的设备连（听 0.0.0.0，令牌照样要）
  *   node server/src/serve.ts --test        无头自查：临时目录、随机端口、假 agent、预置示例数据，什么都不碰主人的
  *     DESKMATE_AGENTS=real                 --test 时对话换成主人装的真 codex、agy（用主人的额度）
- *     --seed=push,grant,team,media         --test 时多放几样示例（testing/seed.ts；media 是假的正在播放）
+ *     --seed=team,media         --test 时多放几样示例（testing/seed.ts；media 是假的正在播放）
  *     --plugin=<插件仓库目录>              --test 时把本机的插件仓库装上（可写多个；make plugin-check 用）
  *   --home=<目录> --port=<端口> --web=<界面目录>
  *

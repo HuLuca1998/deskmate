@@ -15,7 +15,6 @@ import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } fro
 import { checkDispatch } from "./web-check-dispatch.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
-import { checkPushAndGrant } from "./web-check-push.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
@@ -547,9 +546,6 @@ if (hasFlag("themes")) {
     const result = await checkSize(chromium, size);
     for (const line of result.lines) console.log(line);
     failed += result.failed;
-    const seeded = await checkPushAndGrant({ chromium, startServer, size, out });
-    for (const line of seeded.lines) console.log(line);
-    failed += seeded.failed;
     const tabs = await checkTabMenu({ chromium, startServer, size, out });
     for (const line of tabs.lines) console.log(line);
     failed += tabs.failed;

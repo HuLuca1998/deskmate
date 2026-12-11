@@ -8,7 +8,7 @@ import {
   addHelperWorktree,
   dropHelperWorktree,
   helperSpaces,
-} from "../../workspace/helper-worktree.ts";
+} from "../../worktree/helper-worktree.ts";
 import { tree } from "./dispatch-harness.test.ts";
 import { until } from "./harness.test.ts";
 

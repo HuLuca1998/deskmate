@@ -4,10 +4,10 @@ import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import { readPluginTools } from "../mcp/plugin-tools.ts";
+import type { OpenService } from "../modules/open/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
-import type { WorkspaceService } from "../modules/workspace/service.ts";
 
 /**
  * 插件 2.0 的转接表（adr-030 补记「插件 2.0 的细节」）：后台经 stdio、页面经父页面转来的 HTTP，
@@ -29,7 +29,7 @@ export interface BridgeDeps {
         ): void;
       }
     | undefined;
-  workspace?: () => WorkspaceService | undefined;
+  open?: OpenService;
   /** 正在播放（adr-011）：主项目自带组件、Discord、插件共用一份，只起一个 media-control 进程 */
   media?: () => MediaSource | undefined;
   /** 这个插件要正在播放的推送：后台收 media 通知，页面收 plugins.event 的 media */
@@ -219,8 +219,8 @@ function media(c: BridgeCall) {
 
 /** 请宿主把一个目标开给主人看（adr-022 §3）：agent 常给绝对路径，项目根里面的转成相对的 */
 function openTarget(c: BridgeCall): unknown {
-  const workspace = c.deps.workspace?.();
-  if (!workspace) throw new ApiError(ERRORS.notFound);
+  const open = c.deps.open;
+  if (!open) throw new ApiError(ERRORS.notFound);
   const raw = record(c.p.target);
   if (!raw) throw new ApiError(ERRORS.invalid, { field: "target" });
   const t: Record<string, unknown> = { ...raw };
@@ -229,12 +229,12 @@ function openTarget(c: BridgeCall): unknown {
     typeof t.path === "string" &&
     t.path.startsWith("/")
   )
-    t.path = projectPath(t.path, workspace.project(t.project).path) ?? t.path;
+    t.path = projectPath(t.path, open.project(t.project).path) ?? t.path;
   const target = readOpenTarget(t);
   if (!target) throw new ApiError(ERRORS.invalid, { field: "target" });
   const session =
     c.p.session === undefined ? undefined : text(c.p.session, "session", 128);
-  workspace.open({
+  open.open({
     target,
     source:
       c.from === "page" ? "user" : c.p.source === "follow" ? "follow" : "agent",

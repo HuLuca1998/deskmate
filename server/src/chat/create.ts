@@ -15,7 +15,7 @@ import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
 import type { Supervisor } from "../supervisor/supervisor.ts";
-import { helperSpaces } from "../workspace/helper-worktree.ts";
+import { helperSpaces } from "../worktree/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
 import { AGENTS } from "./agents/index.ts";

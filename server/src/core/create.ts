@@ -12,6 +12,7 @@ import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
 import type { Vault } from "../modules/mcp/secrets.ts";
+import { OpenService } from "../modules/open/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
 import { DesktopCards } from "../modules/plugins/desktop.ts";
@@ -22,7 +23,6 @@ import { SettingsService } from "../modules/settings/service.ts";
 import { StorageService } from "../modules/storage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
-import { wireWorkspace } from "../modules/workspace/wire.ts";
 import { systemGit } from "../plugins/git.ts";
 import { NodePluginHosts } from "../plugins/node-host.ts";
 import { pluginStatic } from "../plugins/static.ts";
@@ -126,13 +126,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
     events,
     host.cards ?? { open: () => {}, close: () => {}, focus: () => {} },
   );
-  let chatRef: { projects: Services["chat"]["projects"] } | undefined;
-  const workspace = wireWorkspace({
-    configDir: home?.configDir,
-    events,
-    projects: () => chatRef?.projects,
-    desktop,
-  });
   const plugins = new PluginService({
     root:
       home?.pluginsInstalledDir ?? path.join(os.tmpdir(), "deskmate-plugins"),
@@ -144,7 +137,9 @@ export async function createCore(host: CoreHost): Promise<Core> {
     },
     events,
     state: pluginState,
-    lifecycle: workspace.lifecycle,
+    lifecycle: {
+      stopped: (id) => desktop.closePlugin(id),
+    },
     log: host.log,
   });
   const permissions = new PermissionService(
@@ -212,7 +207,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     },
   });
   const { environment, mcp, chat, codex } = stack;
-  chatRef = chat;
+  const open = new OpenService(chat.projects, events);
   // 插件 2.0 的宿主（adr-030 §4）：有后台代码的插件一个 Node 进程，经看护器起
   const pluginHost = new NodePluginHosts({
     supervisor,
@@ -221,7 +216,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     state: pluginState,
     desktop,
     tools: () => mcp.service.hub,
-    workspace: () => workspace.service,
+    open,
     media: () => media,
     projects: () =>
       chat.projects
@@ -233,7 +228,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
     log: host.log,
   });
   const services: Services = {
-    workspace: workspace.service,
     app: new AppService(
       () => ({ owner: os.userInfo().username, version: host.version }),
       () => supervisor.list(),
@@ -301,7 +295,6 @@ export async function createCore(host: CoreHost): Promise<Core> {
       await settleWithin(async () => plugins.stopAll(), 3500);
       JsonFile.flushAll();
       pluginState.flush();
-      workspace.dispose();
       chat.shutdown();
       environment.stop();
       mcp.service.stopAll();

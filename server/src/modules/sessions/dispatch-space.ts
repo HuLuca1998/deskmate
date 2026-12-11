@@ -4,7 +4,7 @@ import type { SessionService } from "./service.ts";
 
 /**
  * 下级的独立工作区（adr-026 §3.3、§3.10）：派活时要了就给它单独开一个，归档时收。
- * 怎么开、怎么收由装配给（现在是 git worktree，workspace/helper-worktree.ts）：派遣这一层不认识 git。
+ * 怎么开、怎么收由装配给（现在是 git worktree，worktree/helper-worktree.ts）：派遣这一层不认识 git。
  */
 
 export interface Spaces {

@@ -52,8 +52,6 @@ import { uiApi } from "../modules/ui/api.ts";
 import type { UiService } from "../modules/ui/service.ts";
 import { updateApi } from "../modules/update/api.ts";
 import type { Updater } from "../modules/update/updater.ts";
-import { workspaceApi } from "../modules/workspace/api.ts";
-import type { WorkspaceService } from "../modules/workspace/service.ts";
 import type { NodePluginHosts } from "../plugins/node-host.ts";
 import { type Handler, Router } from "./router.ts";
 
@@ -62,7 +60,6 @@ import { type Handler, Router } from "./router.ts";
  * 没登记就不生效——不做目录扫描；漏了哪条路由，下面的类型检查当场报出来。
  */
 export interface Services {
-  workspace?: WorkspaceService;
   app: AppService;
   settings: SettingsService;
   dock: DockService;
@@ -112,7 +109,6 @@ export function mountAll(s: Services): Router {
   const router = new Router();
   // 每个模块的 api 对象是一张「路由名 → 处理函数」的表；合起来必须正好盖住路由表，少一条编译不过
   router.addAll({
-    ...workspaceApi(s.workspace),
     ...appApi(s.app),
     ...storageApi(s.storage),
     ...settingsApi(s.settings),
