@@ -69,6 +69,7 @@ test("任务树：给哪一层的 id 都回整棵；节点带角色、结果、�
     ],
   );
   assert.equal(top.children[0]?.latest, "done a");
+  assert.equal(top.children[0]?.title, "TASK:echo a");
   const leaf = top.children[0]?.children[0];
   assert.equal(leaf?.id, b);
   assert.equal(leaf?.job, "working");

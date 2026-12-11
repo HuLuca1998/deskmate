@@ -296,6 +296,10 @@ export class DispatchService {
       chosen: role.chosen,
       parent: me,
     });
+    // 标题用任务书的开头：不然会取到第一句话，那是 Deskmate 的信封
+    await this.d.sessions.update(child.id, {
+      title: task.replace(/\s+/g, " ").slice(0, 80),
+    });
     const brief = space ? task + spaceBrief(space.branch) : task;
     this.d.sessions.send(child.id, taskEnvelope(markOf(child), me, brief), {
       from: me,
