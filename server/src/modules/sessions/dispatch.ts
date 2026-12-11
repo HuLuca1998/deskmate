@@ -28,6 +28,7 @@ import type { JsonFile } from "../../store/json-file.ts";
 import type { Settled } from "../owner/service.ts";
 import type { RoleService } from "../roles/service.ts";
 import { archiveTree } from "./dispatch-archive.ts";
+import { Consults } from "./dispatch-consult.ts";
 import { Courier } from "./dispatch-courier.ts";
 import { type Vouching, vouched } from "./dispatch-guard.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
@@ -57,6 +58,8 @@ export interface DispatchDeps {
   maxActive?: number;
   /** 归档时等上级补评分最多等多久 */
   rateMs?: number;
+  /** 目标的验收角色最多看多久 */
+  reviewMs?: number;
   /** 上级的放行超出它自己的权限档时，等主人确认最多等多久 */
   confirmMs?: number;
   /**
@@ -67,6 +70,7 @@ export interface DispatchDeps {
 }
 
 const WAKE_MS = 1500;
+const REVIEW_MS = 15 * 60_000;
 const MAX_DEPTH = 3;
 const MAX_ACTIVE = 8;
 const RATE_MS = 120_000;
@@ -84,6 +88,8 @@ export class DispatchService {
   private readonly mail: Courier;
   /** 下级挂着等上级答的请求 */
   private readonly asks = new Map<string, Pending>();
+  /** Deskmate 自己请来看事的（目标的验收角色） */
+  private readonly consults: Consults;
   /** 被上级暂停的：这一轮被取消不算交活，等上级再发话 */
   private readonly paused = new Set<string>();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
@@ -98,6 +104,7 @@ export class DispatchService {
       file: deps.file,
       wakeMs: deps.wakeMs ?? WAKE_MS,
     });
+    this.consults = new Consults(deps.sessions);
     deps.sessions.hooks = {
       turnEnd: (id, stop) => this.onTurnEnd(id, stop),
       route: (id, ask, signal) => this.route(id, ask, signal),
@@ -133,9 +140,19 @@ export class DispatchService {
     return { role: role ? `${role.name}. ${role.intro}`.trim() : s.role };
   }
 
+  /** 目标的第三道：在主对话名下请一个验收角色（尽量用另一家），回它最后说的话（§3.14） */
+  review(session: string, prompt: string): Promise<string | undefined> {
+    return this.consults.ask(session, prompt, {
+      waitMs: this.d.reviewMs ?? REVIEW_MS,
+      other: true,
+    });
+  }
+
   /** 给网关的：这个对话拿得到的派活工具 */
   tools(session: string): KernelTool[] {
-    return kernelTools(this.canDelegate(session));
+    return this.consults.has(session)
+      ? []
+      : kernelTools(this.canDelegate(session));
   }
 
   /** 给网关的：调一个派活工具；不是派活的工具回 undefined */
@@ -335,7 +352,7 @@ export class DispatchService {
 
   private onTurnEnd(id: string, stop: string): void {
     const s = this.d.sessions.raw(id);
-    if (!s) return;
+    if (!s || this.consults.ended(id, stop)) return;
     this.guarded.delete(id);
     // 归档前那一轮补评分结束了：交回去接着归档，不做别的
     const asked = this.asked.get(id);
@@ -398,6 +415,8 @@ export class DispatchService {
   ): Promise<Settled> | undefined {
     const s = this.d.sessions.raw(id);
     if (!s?.parent || !this.d.sessions.raw(s.parent)) return undefined;
+    // 请来看事的只看不动：要权限、要回答一律不给
+    if (this.consults.has(id)) return Promise.resolve({ state: "cancelled" });
     const request = randomUUID().slice(0, 8);
     const settled = new Promise<Settled>((resolve) => {
       this.asks.set(request, { child: id, ask, resolve });
@@ -479,7 +498,8 @@ export class DispatchService {
 
   private childOf(me: string, id: unknown): StoredSession | undefined {
     const c = typeof id === "string" ? this.d.sessions.raw(id) : undefined;
-    return c?.parent === me ? c : undefined;
+    // 验收角色不是它派的：看不了、发不了话、停不了
+    return c?.parent === me && !this.consults.has(c.id) ? c : undefined;
   }
 
   private canDelegate(id: string): boolean {

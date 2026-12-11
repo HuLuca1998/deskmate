@@ -1,5 +1,5 @@
 import { defuse, envelopeHead } from "../../chat/dispatch/text.ts";
-import { type Goal, unmet } from "../../contract/chat/goal.ts";
+import { type Goal, rejected, unmet } from "../../contract/chat/goal.ts";
 
 /**
  * 目标那一套发给 agent 的字（adr-026 §3.14）：续跑的那一轮、预算用完的收尾、两个工具的定义。
@@ -60,11 +60,14 @@ function criteriaLines(g: Goal): string {
       const how = c.command
         ? `verified by Deskmate running \`${c.command}\``
         : "needs your evidence via goal__claim";
-      const state = !open.has(c.id)
-        ? "MET"
-        : c.command
-          ? `NOT MET (check failed${check ? `: ${JSON.stringify(tail(check.tail, 600))}` : ""})`
-          : "NOT MET (no evidence yet)";
+      const no = rejected(g).find((v) => v.id === c.id);
+      const state = no
+        ? `REJECTED by the independent reviewer: ${defuse(no.reason)}`
+        : !open.has(c.id)
+          ? "MET"
+          : c.command
+            ? `NOT MET (check failed${check ? `: ${JSON.stringify(tail(check.tail, 600))}` : ""})`
+            : "NOT MET (no evidence yet)";
       return `- [${c.id}] ${defuse(c.text)} (${how}): ${state}`;
     })
     .join("\n");

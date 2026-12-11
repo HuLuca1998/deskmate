@@ -168,6 +168,7 @@ export function createChat(opts: {
     projects: () => projects,
     run: (cwd, command) => runCheck(cwd, command),
     fingerprint,
+    review: async (session, prompt) => dispatch?.review(session, prompt),
   });
   dispatch = new DispatchService({
     sessions,

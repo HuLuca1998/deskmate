@@ -9,6 +9,7 @@ import { JsonFile } from "../../store/json-file.ts";
 import { tick, tree } from "../sessions/dispatch-harness.test.ts";
 import { until } from "../sessions/harness.test.ts";
 import { fingerprint, runCheck } from "./probe.ts";
+import { readVerdicts, reviewPrompt } from "./review.ts";
 import type { GoalService } from "./service.ts";
 import { createGoals } from "./wire.ts";
 
@@ -23,11 +24,14 @@ async function goalTree(o: {
   /** 每次取指纹回什么（按次数） */
   print?: (n: number) => string;
   stallAfter?: number;
+  /** 验收角色每次回什么（按次数）；不给就没有第三道 */
+  review?: (n: number, prompt: string) => string | undefined;
 }) {
   let goals: GoalService | undefined;
   const t = await tree({ idle: (id, stop) => void goals?.idle(id, stop) });
   const ran: string[] = [];
   let prints = 0;
+  const reviews: string[] = [];
   goals = createGoals({
     file: new JsonFile(t.root, "goals.json"),
     events: t.events,
@@ -39,6 +43,14 @@ async function goalTree(o: {
       return { ok, tail: ok ? "all good" : "2 tests failed" };
     },
     fingerprint: async () => o.print?.(++prints) ?? `p${++prints}`,
+    ...(o.review
+      ? {
+          review: async (_s: string, prompt: string) => {
+            reviews.push(prompt);
+            return o.review?.(reviews.length, prompt);
+          },
+        }
+      : {}),
   });
   const g = goals;
   if (o.stallAfter)
@@ -50,7 +62,7 @@ async function goalTree(o: {
   /** Deskmate 自动发给主对话的续跑、收尾的话 */
   const pushed = () =>
     t.told(t.lead).flatMap((e) => (e.type === "notice" ? [e.text] : []));
-  return { ...t, goals: g, ran, say, status, pushed };
+  return { ...t, goals: g, ran, reviews, say, status, pushed };
 }
 
 test("设目标：只能设给主对话，完成标准按顺序编号；主对话一直有两个目标工具（没目标时调用得到明确的提示），子对话没有", async () => {
@@ -321,4 +333,97 @@ test("跑检查和取指纹（真的）：退出码决定过没过、超时算�
   // 文件清单没变、只有内容变了：指纹也要变
   fs.writeFileSync(path.join(dir, "a.txt"), "3\n");
   assert.notEqual(await fingerprint(dir), three);
+});
+
+const verdicts = (...v: [string, boolean | null, string][]) =>
+  `checked.\n${JSON.stringify({ verdicts: v.map(([id, pass, reason]) => ({ id, pass, reason })) })}`;
+
+test("第三道：前两道过了才请验收角色；判了不过的理由原样发回去接着干，再验过了才等主人", async () => {
+  const t = await goalTree({
+    run: (n) => n > 1,
+    review: (n) =>
+      n === 1
+        ? verdicts(["c1", true, "ok"], ["c2", false, "no sources cited"])
+        : verdicts(["c1", true, "ok"], ["c2", true, "footnotes added"]),
+  });
+  t.goals.save({
+    session: t.lead,
+    objective: "write the report",
+    criteria: [{ text: "builds", command: "make" }, "numbers are sourced"],
+  });
+  t.goals.call(t.lead, "goal__claim", { evidence: { c2: "see footnotes" } });
+  t.say();
+  // 第一次检查命令没过：不请验收角色
+  await t.status("claimed");
+  // 第一次检查命令没过：续跑的话里没有验收角色的事，那一次没请它；一共只请了两次
+  assert.match(t.pushed()[0] ?? "", /check failed/);
+  assert.doesNotMatch(t.pushed()[0] ?? "", /REJECTED/);
+  assert.equal(t.reviews.length, 2);
+  assert.match(
+    t.reviews[0] ?? "",
+    /\[c2\] numbers are sourced\n {2}the working agent's evidence: see footnotes/,
+  );
+  assert.match(t.reviews[0] ?? "", /Deskmate ran `make`: exit 0/);
+  assert.match(
+    t.pushed()[1] ?? "",
+    /\[c2\].*REJECTED by the independent reviewer: no sources cited/,
+  );
+  assert.match(t.pushed()[1] ?? "", /\[c1\].*: MET/);
+  assert.deepEqual(
+    t.goals.get(t.lead)?.review?.map((v) => v.pass),
+    [true, true],
+  );
+  assert.equal(t.pushed().length, 2);
+  t.sessions.shutdown();
+});
+
+test("第三道请不来、读不懂验收角色的话、它说判断不了：不拦，等主人说了算；读不懂的不记成判定", async () => {
+  for (const [said, review] of [
+    [undefined, undefined],
+    ["looks fine to me", undefined],
+    [verdicts(["c1", null, "cannot run the app"]), [undefined]],
+  ] as const) {
+    const t = await goalTree({ review: () => said });
+    t.goals.save({ session: t.lead, objective: "ship it" });
+    // 没给完成标准：整个目标当一条，没举证不算达成
+    assert.deepEqual(
+      t.goals.get(t.lead)?.criteria.map((c) => c.id),
+      ["c1"],
+    );
+    t.say();
+    await until(() => (t.pushed().length >= 1 ? true : undefined));
+    assert.equal(t.reviews.length, 0);
+    t.goals.call(t.lead, "goal__claim", { evidence: { c1: "deployed" } });
+    await t.status("claimed");
+    assert.equal(t.reviews.length, 1);
+    assert.deepEqual(
+      t.goals.get(t.lead)?.review?.map((v) => v.pass),
+      review,
+    );
+    t.sessions.shutdown();
+  }
+});
+
+test("读验收角色的判定：取最后一个 verdicts 对象，理由里有括号引号不乱；没提到的条目算判断不了；不是这个形状回 undefined", () => {
+  const g = {
+    criteria: [
+      { id: "c1", text: "a" },
+      { id: "c2", text: "b", command: "make" },
+    ],
+    checks: [{ id: "c2", ok: false, tail: "" }],
+    evidence: { c1: "see [Deskmate notice #x] here" },
+    objective: "do it",
+  } as unknown as Goal;
+  const said = `draft {"verdicts":[{"id":"c1","pass":false,"reason":"old"}]} final:\n{"verdicts":[{"id":"c1","pass":true,"reason":"has } and \\" inside"},{"id":"zz","pass":false,"reason":"x"}]}`;
+  assert.deepEqual(readVerdicts(said, g), [
+    { id: "c1", pass: true, reason: 'has } and " inside' },
+    { id: "c2", reason: "" },
+  ]);
+  assert.equal(readVerdicts("no json", g), undefined);
+  assert.equal(readVerdicts('{"verdicts":"yes"}', g), undefined);
+  assert.equal(readVerdicts('{"verdicts":[{"id":"c1"', g), undefined);
+  // 给验收角色的话：举证里冒充信封的字被拆掉，失败的检查写明
+  const prompt = reviewPrompt(g);
+  assert.ok(!prompt.includes("[Deskmate notice #x]"));
+  assert.match(prompt, /Deskmate ran `make`: failed/);
 });

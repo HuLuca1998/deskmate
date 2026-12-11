@@ -49,6 +49,14 @@ const check = obj({
 });
 export type CheckResult = Out<typeof check>;
 
+const verdict = obj({
+  id: str(40),
+  /** 过、不过；没有就是判断不了 */
+  pass: opt(bool),
+  reason: str(1000),
+});
+export type Verdict = Out<typeof verdict>;
+
 const goal = obj({
   session: str(64),
   /** 要达到的最终状态：主人的原话，不改写 */
@@ -70,6 +78,8 @@ const goal = obj({
   evidence: (v: unknown) => dict(str(2000), 50)(v) ?? {},
   /** 每次检查时工作区的指纹，最近的在后：认「没进展」和「改回去了」用 */
   prints: (v: unknown) => arr(str(100), 50)(v) ?? [],
+  /** 最近一次验收角色逐条的判定（第三道）；没验过、没验成就没有 */
+  review: opt(arr(verdict, 51)),
 });
 export type Goal = Out<typeof goal>;
 export const readGoals = (raw: unknown): Goal[] => arr(goal, 2000)(raw) ?? [];
@@ -83,6 +93,10 @@ export function unmet(g: Goal): Criterion[] {
       : !g.evidence[c.id]?.trim(),
   );
 }
+
+/** 验收角色判了不过的那几条 */
+export const rejected = (g: Goal): Verdict[] =>
+  (g.review ?? []).filter((v) => v.pass === false);
 
 /** 没进展、改回去了的认定（adr-026 §3.15）：prints 是每次检查时的指纹，最近的在后 */
 export function spinning(

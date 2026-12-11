@@ -12,12 +12,14 @@ export function createGoals(o: {
   projects: () => ProjectService;
   run: GoalDeps["run"];
   fingerprint: GoalDeps["fingerprint"];
+  review?: GoalDeps["review"];
 }): GoalService {
   return new GoalService({
     file: o.file,
     events: o.events,
     run: o.run,
     fingerprint: o.fingerprint,
+    ...(o.review ? { review: o.review } : {}),
     session(id) {
       const s = o.sessions().raw(id);
       if (!s) return undefined;

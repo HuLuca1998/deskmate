@@ -4,12 +4,14 @@ import {
   type Criterion,
   type Goal,
   readGoals,
+  rejected,
   spinning,
   unmet,
 } from "../../contract/chat/goal.ts";
 import { isRec } from "../../contract/chat/shape.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
+import { readVerdicts, reviewPrompt } from "./review.ts";
 import {
   continueEnvelope,
   type GoalTool,
@@ -23,7 +25,7 @@ import {
  * 2. 没命令的那几条要 agent 用 goal__claim 逐条举证；
  * 3. 都过了记成 claimed，等主人说了算；没过就发下一轮，写明还差哪几条。
  * 预算用完只发一轮收尾；连续几次检查工作区都没变、或者改回了以前的样子，就停下来报给主人。
- * 第三道（另一个 agent 验收）还没做。
+ * 前两道过了再请一个验收角色逐条判（review.ts）：判了不过的，理由原样发回去，算一次返工。
  */
 
 export interface GoalDeps {
@@ -37,6 +39,10 @@ export interface GoalDeps {
   run(cwd: string, command: string): Promise<{ ok: boolean; tail: string }>;
   /** 工作区现在的指纹：内容一样就一样 */
   fingerprint(cwd: string): Promise<string>;
+  /**
+   * 第三道：请一个验收角色在这个对话的项目里看一遍，回它最后说的话；没有这一项、请不来（回 undefined）就跳过这一道
+   */
+  review?(session: string, prompt: string): Promise<string | undefined>;
   /** 连续几次检查指纹不变算没进展 */
   stallAfter?: number;
 }
@@ -103,6 +109,12 @@ export class GoalService {
       });
       if (criteria.length >= 50) break;
     }
+    // 没给完成标准：整个目标当一条，照样要举证、要验收，不然第一次检查就算达成了
+    if (criteria.length === 0)
+      criteria.push({
+        id: "c1",
+        text: "The objective as a whole is achieved.",
+      });
     const now = Date.now();
     const maxTurns = positive(input.maxTurns);
     const maxMinutes = positive(input.maxMinutes);
@@ -236,10 +248,25 @@ export class GoalService {
       prints: [...now.prints, print].slice(-50),
       updatedAt: Date.now(),
     };
+    delete next.review;
     if (unmet(next).length === 0) {
-      next.status = "claimed";
-      this.put(next);
-      return;
+      // 前两道过了才走第三道：验收角色逐条判。请不来、读不懂它的话就跳过，不拦也不冒充通过
+      const said = await this.d
+        .review?.(g.session, reviewPrompt(next))
+        .catch(() => undefined);
+      const fresh = this.get(g.session);
+      if (fresh?.status !== "active" || fresh.startedAt !== g.startedAt) return;
+      const review = said === undefined ? undefined : readVerdicts(said, next);
+      next = {
+        ...next,
+        evidence: fresh.evidence,
+        ...(review ? { review } : {}),
+      };
+      if (rejected(next).length === 0) {
+        next.status = "claimed";
+        this.put(next);
+        return;
+      }
     }
     const spin = spinning(next.prints, this.d.stallAfter ?? STALL_AFTER);
     if (spin) {
@@ -288,6 +315,11 @@ export class GoalService {
   }
 }
 
+const reviewOf = (g: Goal, id: string) => {
+  const v = g.review?.find((x) => x.id === id);
+  return v?.pass === false ? { reviewer_rejected: v.reason } : {};
+};
+
 /** 给 agent 看的目标：最终状态、每一条过没过、预算 */
 function brief(g: Goal): Record<string, unknown> {
   const open = new Set(unmet(g).map((c) => c.id));
@@ -298,6 +330,7 @@ function brief(g: Goal): Record<string, unknown> {
       text: c.text,
       verified_by: c.command ? `Deskmate runs: ${c.command}` : "your evidence",
       met: !open.has(c.id),
+      ...reviewOf(g, c.id),
     })),
     turns_used: g.turns,
     ...(g.maxTurns === undefined ? {} : { max_turns: g.maxTurns }),
