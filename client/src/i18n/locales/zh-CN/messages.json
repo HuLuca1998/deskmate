@@ -33,6 +33,7 @@
       "network": "连不上发布服务器：{{detail}}",
       "download": "下载失败：{{detail}}",
       "stalled": "连续 {{seconds}} 秒没收到数据，接着下……",
+      "checksum": "更新包的 SHA-256 校验失败。",
       "badBundle": "下载下来的不是完整的 Deskmate.app，没有装。",
       "replace": "替换不了现在装着的 app：{{detail}}"
     },
@@ -101,6 +102,7 @@
   "update": {
     "progress": {
       "downloading": "正在下载……",
+      "fallbackFull": "小包更新失败，改为下载整包……",
       "reconnecting": "连接断了，接着下……",
       "unpacking": "正在解包……",
       "installing": "正在替换……",

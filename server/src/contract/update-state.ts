@@ -68,6 +68,8 @@ export interface UpdateProgress {
 export interface UpdateState {
   info: UpdateInfo;
   progress: UpdateProgress;
+  /** 当前下载方案；旧服务的消息可能没有这个字段。 */
+  readonly plan?: "patch" | "full" | null;
 }
 
 export const MAX_PENDING = 5;
@@ -194,5 +196,9 @@ export function readUpdateState(raw: unknown): UpdateState | undefined {
   if (!isRaw(raw)) return undefined;
   const info = readInfo(raw.info);
   const progress = readProgress(raw.progress);
-  return info && progress ? { info, progress } : undefined;
+  if (!info || !progress) return undefined;
+  const { plan } = raw;
+  if (plan === undefined) return { info, progress };
+  if (plan !== null && plan !== "patch" && plan !== "full") return undefined;
+  return { info, progress, plan };
 }

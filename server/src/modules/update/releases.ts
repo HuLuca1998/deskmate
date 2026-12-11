@@ -118,3 +118,63 @@ export function isRepo(value: unknown): value is string {
     typeof value === "string" && /^[\w.-]{1,100}\/[\w.-]{1,100}$/.test(value)
   );
 }
+
+interface ManifestPackage {
+  name: string;
+  size: number;
+  sha256: string;
+}
+
+/** 一份发布中两种安装包的版本和校验信息。 */
+export interface UpdateManifest {
+  version: string;
+  electron: string;
+  arch: string;
+  app: ManifestPackage;
+  full: ManifestPackage;
+}
+
+const MAC_ARCHES = ["arm64", "x64", "x86_64"];
+
+/** manifest 的文件名和版本绑定，架构在下载后与本机核对。 */
+export function pickManifest(
+  release: Release,
+  arch: string,
+): ReleaseAsset | undefined {
+  if (!MAC_ARCHES.includes(arch)) return undefined;
+  return release.assets.find(
+    (asset) => asset.name === `Deskmate-${release.version}-manifest.json`,
+  );
+}
+
+function readPackage(raw: unknown, name: string): ManifestPackage | undefined {
+  if (!isRaw(raw) || raw.name !== name) return undefined;
+  const { size, sha256 } = raw;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
+    return undefined;
+  if (typeof sha256 !== "string" || !/^[a-f\d]{64}$/i.test(sha256))
+    return undefined;
+  return { name, size, sha256: sha256.toLowerCase() };
+}
+
+/** 逐项校验外部 manifest，包名必须和版本、架构吻合。 */
+export function readManifest(raw: unknown): UpdateManifest | undefined {
+  if (!isRaw(raw)) return undefined;
+  const { version, electron, arch } = raw;
+  if (typeof version !== "string" || !VERSION.test(version)) return undefined;
+  if (typeof electron !== "string" || !VERSION.test(electron)) return undefined;
+  if (typeof arch !== "string" || !MAC_ARCHES.includes(arch)) return undefined;
+  const app = readPackage(raw.app, `Deskmate-${version}-app.tar.gz`);
+  const full = readPackage(raw.full, `Deskmate-${version}-darwin-${arch}.zip`);
+  return app && full ? { version, electron, arch, app, full } : undefined;
+}
+
+/** Electron 版本一致且发布确实有小包时才选小包。 */
+export function pickPatch(
+  release: Release,
+  manifest: UpdateManifest | undefined,
+  electronVersion: string | undefined,
+): ReleaseAsset | undefined {
+  if (!manifest || manifest.electron !== electronVersion) return undefined;
+  return release.assets.find((asset) => asset.name === manifest.app.name);
+}

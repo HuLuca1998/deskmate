@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ApiError, ERRORS, type ErrorDef } from "../../contract/api/errors.ts";
@@ -13,11 +14,17 @@ import { logPath } from "../../store/log-file.ts";
 import type { BuildInfo } from "./build-info.ts";
 import { download } from "./download.ts";
 import { relaunchAfterExit, replace, unpack } from "./install.ts";
+import { replaceApp, type SignBundle, unpackApp } from "./patch.ts";
 import {
   pendingNotes,
   pickAsset,
+  pickManifest,
+  pickPatch,
   type Release,
+  type ReleaseAsset,
+  readManifest,
   readReleases,
+  type UpdateManifest,
 } from "./releases.ts";
 
 /**
@@ -33,12 +40,18 @@ export interface UpdaterDeps {
   /** 当前的 .app；null 是开发态，只提示不安装 */
   bundle: string | null;
   arch: string;
+  /** 缺省取当前进程的 Electron 版本；纯 Node 没有这个版本。 */
+  electronVersion?: string;
+  /** 测试用假的签名函数，避免给临时目录真签名。 */
+  signBundle?: SignBundle;
   onChange(state: UpdateState): void;
   /** 装好了：正常退出 */
   quit(): void;
   /** 退出后拉起新版；不给就用 relaunchAfterExit（测试里换掉，免得真去打开一个假的 .app） */
   relaunch?(bundle: string): void;
 }
+
+type Plan = NonNullable<UpdateState["plan"]>;
 
 const DAY = 24 * 60 * 60 * 1000;
 const STALL_MS = 90_000;
@@ -57,6 +70,7 @@ export class Updater {
   private readonly deps: UpdaterDeps;
   private info: UpdateInfo;
   private progress: UpdateProgress = IDLE_PROGRESS;
+  private plan: Plan | null = null;
   private releases: Release[] = [];
   private job: AbortController | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -81,7 +95,7 @@ export class Updater {
   }
 
   state(): UpdateState {
-    return { info: this.info, progress: this.progress };
+    return { info: this.info, progress: this.progress, plan: this.plan };
   }
 
   /** 打开后先查一次，之后每天一次 */
@@ -150,37 +164,31 @@ export class Updater {
 
   /** 开始（或续上）一次更新。已经在跑就原样返回，不开第二份 */
   apply(): UpdateState {
-    const busy = ["downloading", "unpacking", "installing", "restarting"];
-    if (busy.includes(this.progress.phase)) return this.state();
+    if (this.job || this.progress.phase === "restarting") return this.state();
     const target = this.target();
     const bundle = this.deps.bundle;
     if (!bundle) return this.fail(null, msg(ERRORS.updateDevBuild.key));
     if (!target || !this.deps.cacheDir)
       return this.fail(null, msg(ERRORS.updateNoTarget.key));
-    const asset = pickAsset(target, this.deps.arch);
-    if (!asset)
-      return this.fail(
-        target.version,
-        msg(ERRORS.updateNoAsset.key, {
-          version: target.version,
-          arch: this.deps.arch,
-        }),
-      );
-    const part = this.partPath(target.version);
-    this.cleanOtherParts(part);
+    const manifestAsset = pickManifest(target, this.deps.arch);
+    const full = pickAsset(target, this.deps.arch);
+    if (!manifestAsset && !full)
+      return this.fail(target.version, this.noAsset(target.version));
+
+    const resumeFull =
+      this.progress.phase === "paused" &&
+      this.progress.version === target.version &&
+      this.plan === "full";
     const job = new AbortController();
     this.job = job;
-    this.samples = [];
+    this.plan = null;
     this.setProgress({
+      ...IDLE_PROGRESS,
       phase: "downloading",
       version: target.version,
-      downloaded: sizeOf(part),
-      total: asset.size,
-      speed: 0,
       message: msg("update.progress.downloading"),
-      error: null,
     });
-    void this.run(asset.url, part, bundle, job);
+    void this.run(target, manifestAsset, full, bundle, job, resumeFull);
     return this.state();
   }
 
@@ -190,42 +198,99 @@ export class Updater {
   }
 
   discard(): UpdateState {
+    if (["unpacking", "installing", "restarting"].includes(this.progress.phase))
+      return this.state();
     this.job?.abort(DISCARD);
-    if (this.progress.version)
-      fs.rmSync(this.partPath(this.progress.version), { force: true });
+    if (this.progress.version) this.discardParts(this.progress.version);
     this.setProgress(IDLE_PROGRESS);
     return this.state();
   }
 
+  private noAsset(version: string): Msg {
+    return msg(ERRORS.updateNoAsset.key, { version, arch: this.deps.arch });
+  }
+
+  private async loadManifest(
+    asset: ReleaseAsset,
+    version: string,
+    signal: AbortSignal,
+  ): Promise<UpdateManifest> {
+    const response = await fetch(asset.url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
+    if (!response.ok)
+      throw new ApiError(ERRORS.updateDownload, {
+        detail: `manifest HTTP ${response.status}`,
+      });
+    const manifest = readManifest(await response.json());
+    if (manifest?.version !== version || manifest.arch !== this.deps.arch)
+      throw new ApiError(ERRORS.updateDownload, {
+        detail: "invalid release manifest",
+      });
+    return manifest;
+  }
+
   private async run(
-    url: string,
-    part: string,
+    target: Release,
+    manifestAsset: ReleaseAsset | undefined,
+    legacyFull: ReleaseAsset | undefined,
     bundle: string,
     job: AbortController,
+    resumeFull: boolean,
   ): Promise<void> {
+    const { version } = target;
     try {
-      await download(url, part, {
-        stallMs: STALL_MS,
-        maxRetries: 5,
-        backoffMs: 3_000,
-        signal: job.signal,
-        onProgress: (downloaded, total) => this.onBytes(downloaded, total),
-        onReconnect: () =>
-          this.setProgress({ message: msg("update.progress.reconnecting") }),
-      });
-      this.setProgress({
-        phase: "unpacking",
-        message: msg("update.progress.unpacking"),
-        speed: 0,
-      });
-      const fresh = await unpack(part, `${part}.unpacked`);
-      this.setProgress({
-        phase: "installing",
-        message: msg("update.progress.installing"),
-      });
-      await replace(fresh, bundle);
-      fs.rmSync(`${part}.unpacked`, { recursive: true, force: true });
-      fs.rmSync(part, { force: true });
+      const manifest = manifestAsset
+        ? await this.loadManifest(manifestAsset, version, job.signal)
+        : undefined;
+      job.signal.throwIfAborted();
+      const patch = resumeFull
+        ? undefined
+        : pickPatch(
+            target,
+            manifest,
+            this.deps.electronVersion ?? process.versions.electron,
+          );
+      const full = manifest
+        ? target.assets.find((asset) => asset.name === manifest.full.name)
+        : legacyFull;
+      this.cleanOtherParts(version);
+      let fallback = false;
+      if (patch && manifest) {
+        try {
+          await this.installPackage(
+            version,
+            "patch",
+            patch,
+            manifest,
+            bundle,
+            job.signal,
+          );
+        } catch (err) {
+          job.signal.throwIfAborted();
+          // 没有整包可退时优先报告小包本身的错误。
+          if (!full) throw err;
+          removeCached(this.partPath(version, "patch"));
+          console.warn("update: patch failed, falling back to full", err);
+          fallback = true;
+        }
+      }
+      if (!patch || fallback) {
+        if (!full) {
+          this.fail(version, this.noAsset(version));
+          return;
+        }
+        await this.installPackage(
+          version,
+          "full",
+          full,
+          manifest,
+          bundle,
+          job.signal,
+          fallback,
+        );
+      }
+      this.discardParts(version);
       this.setProgress({
         phase: "restarting",
         message: msg("update.progress.restarting"),
@@ -246,8 +311,73 @@ export class Updater {
         });
         return;
       }
-      this.fail(this.progress.version, toMsg(err, ERRORS.updateDownload));
+      this.fail(version, toMsg(err, ERRORS.updateDownload));
+    } finally {
+      this.job = undefined;
+      if (job.signal.reason === DISCARD) this.discardParts(version);
     }
+  }
+
+  private async installPackage(
+    version: string,
+    plan: Plan,
+    asset: ReleaseAsset,
+    manifest: UpdateManifest | undefined,
+    bundle: string,
+    signal: AbortSignal,
+    fallback = false,
+  ): Promise<void> {
+    const part = this.partPath(version, plan);
+    const dir = `${part}.unpacked`;
+    const metadata = plan === "patch" ? manifest?.app : manifest?.full;
+    const size = metadata?.size ?? asset.size;
+    const downloading = msg(
+      fallback ? "update.progress.fallbackFull" : "update.progress.downloading",
+    );
+    this.plan = plan;
+    this.samples = [];
+    this.setProgress({
+      phase: "downloading",
+      downloaded: sizeOf(part),
+      total: size,
+      speed: 0,
+      message: downloading,
+    });
+    await download(asset.url, part, {
+      stallMs: STALL_MS,
+      maxRetries: 5,
+      backoffMs: 3_000,
+      signal,
+      onProgress: (downloaded, total) =>
+        this.onBytes(downloaded, size || total, downloading),
+      onReconnect: () =>
+        this.setProgress({ message: msg("update.progress.reconnecting") }),
+    });
+    if (metadata) await verifyChecksum(part, metadata.sha256, signal);
+    signal.throwIfAborted();
+    this.setProgress({
+      phase: "unpacking",
+      message: msg("update.progress.unpacking"),
+      speed: 0,
+    });
+    try {
+      const fresh =
+        plan === "patch" ? await unpackApp(part, dir) : await unpack(part, dir);
+      this.setProgress({
+        phase: "installing",
+        message: msg("update.progress.installing"),
+      });
+      if (plan === "patch")
+        await replaceApp(fresh, bundle, this.deps.signBundle);
+      else await replace(fresh, bundle);
+    } finally {
+      removeCached(dir);
+    }
+  }
+
+  private discardParts(version: string): void {
+    removeCached(this.partPath(version, "patch"));
+    removeCached(this.partPath(version, "full"));
   }
 
   /** 要装的那一版：最新的、比当前新的 */
@@ -258,10 +388,12 @@ export class Updater {
       : undefined;
   }
 
-  private partPath(version: string): string {
+  private partPath(version: string, plan: Plan): string {
     return path.join(
       this.deps.cacheDir ?? "",
-      `Deskmate-${version}-${this.deps.arch}.zip`,
+      plan === "patch"
+        ? `Deskmate-${version}-${this.deps.arch}-app.tar.gz.part`
+        : `Deskmate-${version}-${this.deps.arch}.zip`,
     );
   }
 
@@ -270,9 +402,18 @@ export class Updater {
     const target = this.target();
     if (!target || this.progress.phase !== "idle" || !this.deps.cacheDir)
       return;
-    const size = sizeOf(this.partPath(target.version));
-    if (size === 0) return;
-    const total = pickAsset(target, this.deps.arch)?.size ?? 0;
+    const patch = target.assets.find(
+      (asset) => asset.name === `Deskmate-${target.version}-app.tar.gz`,
+    );
+    const patchSize = patch
+      ? sizeOf(this.partPath(target.version, "patch"))
+      : 0;
+    const fullSize = sizeOf(this.partPath(target.version, "full"));
+    if (!patchSize && !fullSize) return;
+    this.plan = fullSize ? "full" : "patch";
+    const size = fullSize || patchSize;
+    const asset = fullSize ? pickAsset(target, this.deps.arch) : patch;
+    const total = asset?.size ?? 0;
     this.setProgress({
       phase: "paused",
       version: target.version,
@@ -283,18 +424,23 @@ export class Updater {
   }
 
   /** 目标版本换了，别的版本留下的半截再也用不上 */
-  private cleanOtherParts(keep: string): void {
+  private cleanOtherParts(version: string): void {
     const dir = this.deps.cacheDir;
     if (!dir) return;
     fs.mkdirSync(dir, { recursive: true });
+    const keep = [
+      this.partPath(version, "patch"),
+      this.partPath(version, "full"),
+    ];
     for (const name of fs.readdirSync(dir)) {
       const file = path.join(dir, name);
-      if (file !== keep) fs.rmSync(file, { recursive: true, force: true });
+      if (!keep.includes(file))
+        fs.rmSync(file, { recursive: true, force: true });
     }
   }
 
   /** 记字节数、算最近 3 秒的平均速度；最多每 250ms 通知一次页面 */
-  private onBytes(downloaded: number, total: number): void {
+  private onBytes(downloaded: number, total: number, message: Msg): void {
     const now = Date.now();
     this.samples.push([now, downloaded]);
     this.samples = this.samples.filter(([t]) => now - t <= 3_000);
@@ -305,7 +451,7 @@ export class Updater {
       downloaded,
       total,
       speed,
-      message: msg("update.progress.downloading"),
+      message,
     };
     if (now - this.lastEmit >= 250 || downloaded === total) this.emit();
   }
@@ -333,6 +479,7 @@ export class Updater {
         `update: ${patch.phase} ${patch.version ?? this.progress.version ?? ""}`,
         patch.error ? JSON.stringify(patch.error) : "",
       );
+    if (patch.phase === "idle") this.plan = null;
     this.progress = { ...this.progress, ...patch };
     this.emit();
   }
@@ -349,5 +496,27 @@ function sizeOf(file: string): number {
   } catch {
     // 没有这个文件
     return 0;
+  }
+}
+
+async function verifyChecksum(
+  part: string,
+  expected: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const hash = createHash("sha256");
+  for await (const chunk of fs.createReadStream(part, { signal }))
+    hash.update(chunk);
+  if (hash.digest("hex") !== expected) {
+    fs.rmSync(part, { force: true });
+    throw new ApiError(ERRORS.updateChecksum);
+  }
+}
+
+function removeCached(file: string): void {
+  try {
+    fs.rmSync(file, { recursive: true, force: true });
+  } catch (err) {
+    console.warn("update: cache cleanup", err);
   }
 }

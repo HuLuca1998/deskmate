@@ -117,6 +117,11 @@ export const ERRORS = {
     "err.update.badBundle",
     "The downloaded package is not a complete Deskmate.app.",
   ),
+  updateChecksum: def(
+    50213,
+    "err.update.checksum",
+    "The update package failed SHA-256 verification.",
+  ),
   updateReplace: def(
     50207,
     "err.update.replace",
