@@ -360,8 +360,21 @@ export class LiveSession {
     this.report();
   }
 
+  /**
+   * 这条消息是不是别的会话的（adr-026 §3.2）：这条连接上只该有我们开的这一个会话，
+   * 带着别的会话 id 来的是这家自带的子会话漏出来的。不记进这个对话、不替它答，当成「用了自带子 agent」上报
+   */
+  private foreign(params: unknown): boolean {
+    const mine = this.acpId;
+    if (!isRec(params) || typeof params.sessionId !== "string" || !mine)
+      return false;
+    if (params.sessionId === mine) return false;
+    this.d.nativeAgent?.();
+    return true;
+  }
+
   private onUpdate(params: unknown): void {
-    if (this.replaying || !isRec(params)) return;
+    if (this.replaying || !isRec(params) || this.foreign(params)) return;
     if (
       this.d.nativeAgent &&
       isRec(params.update) &&
@@ -425,7 +438,7 @@ export class LiveSession {
   private async onPermission(params: unknown, signal: AbortSignal) {
     const cancelled = { outcome: { outcome: "cancelled" } };
     const ask = permissionAsk(params, this.agent);
-    if (!ask) return cancelled;
+    if (!ask || this.foreign(params)) return cancelled;
     // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
     if (
       isRec(params) &&
@@ -453,7 +466,7 @@ export class LiveSession {
 
   private async onElicit(params: unknown, signal: AbortSignal) {
     const ask = formAsk(params, this.agent);
-    if (!ask) return { action: "decline" };
+    if (!ask || this.foreign(params)) return { action: "decline" };
     const got = await this.ask(ask, signal);
     if (got.state !== "answered" || got.answer.kind !== "form")
       return { action: "cancel" };

@@ -234,6 +234,36 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
           });
           return { stopReason: "end_turn" };
         }
+        if (task?.[1] === "leak") {
+          // 自带子会话漏出来的：带着别的会话 id 的消息和权限请求，然后等着被停
+          const other = `${sid}:subagent:01a2`;
+          // 第一条漏出来的消息就可能招来取消：先挂好
+          const stopped = new Promise<void>((res) => {
+            cancelled = res;
+          });
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: other,
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text: "leaked words" },
+            },
+          });
+          const r = await ctx.client.request(
+            m.client.session.requestPermission,
+            {
+              sessionId: other,
+              toolCall: {
+                toolCallId: "tl",
+                title: "rm leaked",
+                kind: "execute",
+              },
+              options: [{ optionId: "yes", name: "Yes", kind: "allow_once" }],
+            },
+          );
+          log.push(`leak perm ${JSON.stringify(r.outcome)}`);
+          await stopped;
+          return { stopReason: "cancelled" };
+        }
         if (task?.[1] === "native") {
           // codex 自带子 agent 的那张卡（adr-026 §2.1 实测的形状），然后等着被停
           await ctx.client.notify(m.client.session.update, {

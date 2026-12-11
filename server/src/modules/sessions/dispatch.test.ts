@@ -279,6 +279,23 @@ test("硬开关漏了：agent 用了自带的子 agent，这一轮被停下，�
   t.sessions.shutdown();
 });
 
+test("带着别的会话 id 来的消息和权限请求（自带子会话漏出来的）：不记进这个对话、不替它答、不找主人，当成用了自带子 agent 停下这一轮", async () => {
+  const t = await tree();
+  t.sessions.send(t.lead, "TASK:leak");
+  const told = await until(() => t.told(t.lead)[1]);
+  assert.equal(told.type, "notice");
+  assert.match(told.text, /built-in sub-agent/);
+  await until(() =>
+    t.agents.log.some((l) => l.startsWith("leak perm")) ? true : undefined,
+  );
+  assert.ok(t.agents.log.includes('leak perm {"outcome":"cancelled"}'));
+  const events = t.sessions.get(t.lead).events;
+  assert.ok(!JSON.stringify(events).includes("leaked"));
+  assert.ok(!events.some((e) => e.type === "ask"));
+  assert.deepEqual(t.owner.list(), []);
+  t.sessions.shutdown();
+});
+
 test("app 重启：还标着在干活的下级记成出错并留一条通知给上级；等上级答的请求丢掉，交活的通知留着", async () => {
   const t = await tree();
   const child = await t.start(t.lead, "TASK:hold f");
