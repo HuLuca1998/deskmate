@@ -137,8 +137,13 @@ class ManagedChild implements SupervisedChild {
       process.kill(-this.proc.pid, signal);
       return true;
     } catch (err) {
-      if (!isMissingProcess(err)) throw err;
-      return false;
+      // macOS：组里只剩还没回收的僵尸时，对整组发信号回 EPERM 而不是 ESRCH——当没有活的了，接着等 exit
+      if (
+        isMissingProcess(err) ||
+        (err as NodeJS.ErrnoException).code === "EPERM"
+      )
+        return false;
+      throw err;
     }
   }
 
