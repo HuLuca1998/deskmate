@@ -39,6 +39,9 @@ async function call<T = unknown>(action: string, body?: unknown): Promise<T> {
   return env.data as T;
 }
 
+/** 广播最多等自己的订阅生效这么久（事件流连不上时也照发，不卡死） */
+const SYNC_WAIT_MS = 3000;
+
 const command = async (action: string, body: unknown): Promise<void> => {
   await call(action, body);
 };
@@ -247,19 +250,47 @@ export async function connect(opts?: {
   };
   let pending = false;
   let previous = "";
+  /*
+   * 广播要等自己这一端的订阅在宿主那边生效再发：宿主只把消息推给已订 message 的流，
+   * 页面一打开就 onMessage + broadcast 的话，对方的回音会先于订阅到达、被丢掉。
+   * 所以 broadcast 先等 hello（流有了编号），再等最近一次 subscribe 落地；最多等 SYNC_WAIT_MS。
+   */
+  let helloSeen: () => void = () => {};
+  const hello = new Promise<void>((resolve) => {
+    helloSeen = resolve;
+  });
+  let syncing: Promise<unknown> = Promise.resolve();
+  const subscribe = (next: string[]) => {
+    syncing = call("subscribe", { stream, topics: next }).catch(ignore);
+  };
   function updateTopics() {
     if (pending) return;
     pending = true;
+    let done: () => void = () => {};
+    syncing = new Promise<void>((resolve) => {
+      done = resolve;
+    });
     queueMicrotask(() => {
       pending = false;
       const next = topics();
       const key = next.join(",");
-      if (key === previous) return;
+      if (key === previous) return done();
       previous = key;
-      if (stream)
-        void call("subscribe", { stream, topics: next }).catch(ignore);
+      if (!stream) return done();
+      subscribe(next);
+      void syncing.then(done);
     });
   }
+  const synced = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      hello.then(() => syncing),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, SYNC_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+  };
   function listen<T>(set: Set<T>, fn: T): () => void {
     set.add(fn);
     updateTopics();
@@ -277,8 +308,8 @@ export async function connect(opts?: {
     if (typeof raw.stream !== "string") return;
     stream = raw.stream;
     previous = topics().join(",");
-    if (previous)
-      void call("subscribe", { stream, topics: topics() }).catch(ignore);
+    if (previous) subscribe(topics());
+    helloSeen();
     reportPresence();
   });
   const receivePresence = (p: SDK.Presence) => {
@@ -379,7 +410,10 @@ export async function connect(opts?: {
       if (knownPresence) fn(knownPresence);
       return off;
     },
-    broadcast: (topic, data) => command("broadcast", { stream, topic, data }),
+    broadcast: async (topic, data) => {
+      await synced();
+      await command("broadcast", { stream, topic, data });
+    },
     onMessage(topic, fn) {
       let fns = messageFns.get(topic);
       if (!fns) {
