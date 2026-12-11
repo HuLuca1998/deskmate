@@ -43,6 +43,8 @@ export interface GoalDeps {
    * 第三道：请一个验收角色在这个对话的项目里看一遍，回它最后说的话；没有这一项、请不来（回 undefined）就跳过这一道
    */
   review?(session: string, prompt: string): Promise<string | undefined>;
+  /** 同一条标准最多被验收角色打回几次 */
+  maxRework?: number;
   /** 连续几次检查指纹不变算没进展 */
   stallAfter?: number;
 }
@@ -65,6 +67,7 @@ export const GOAL_ACTIONS = [
 export type GoalAction = (typeof GOAL_ACTIONS)[number];
 
 const STALL_AFTER = 3;
+const MAX_REWORK = 3;
 const positive = (v: unknown) =>
   typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined;
 
@@ -131,6 +134,7 @@ export class GoalService {
       checks: [],
       evidence: {},
       prints: [],
+      rejections: {},
     };
     this.put(goal);
     return goal;
@@ -153,6 +157,7 @@ export class GoalService {
       // 继续、打回：重新开始算空转；打回的清掉举证，带上主人的话接着干
       next.status = "active";
       next.prints = [];
+      next.rejections = {};
       if (action === "reject") next.evidence = {};
     }
     this.put(next);
@@ -265,6 +270,16 @@ export class GoalService {
       if (rejected(next).length === 0) {
         next.status = "claimed";
         this.put(next);
+        return;
+      }
+      // 返工没完没了：同一条被打回超过上限就停，等主人决定换人、改标准还是放弃
+      const rejections = { ...next.rejections };
+      for (const v of rejected(next))
+        rejections[v.id] = (rejections[v.id] ?? 0) + 1;
+      next = { ...next, rejections };
+      const limit = this.d.maxRework ?? MAX_REWORK;
+      if (Object.values(rejections).some((n) => n > limit)) {
+        this.put({ ...next, status: "blocked", reason: "goal.rework" });
         return;
       }
     }

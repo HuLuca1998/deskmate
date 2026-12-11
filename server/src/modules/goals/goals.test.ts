@@ -24,6 +24,7 @@ async function goalTree(o: {
   /** 每次取指纹回什么（按次数） */
   print?: (n: number) => string;
   stallAfter?: number;
+  maxRework?: number;
   /** 验收角色每次回什么（按次数）；不给就没有第三道 */
   review?: (n: number, prompt: string) => string | undefined;
 }) {
@@ -53,6 +54,8 @@ async function goalTree(o: {
       : {}),
   });
   const g = goals;
+  if (o.maxRework !== undefined)
+    (g as unknown as { d: { maxRework: number } }).d.maxRework = o.maxRework;
   if (o.stallAfter)
     (g as unknown as { d: { stallAfter: number } }).d.stallAfter = o.stallAfter;
   /** 主人说一句话，主对话跑一轮 */
@@ -298,6 +301,7 @@ test("空转的认定：连续几次一样是没进展，回到更早的样子�
     checks: [],
     evidence: {},
     prints: [],
+    rejections: {},
   };
   assert.deepEqual(
     unmet(fresh).map((c) => c.id),
@@ -426,4 +430,23 @@ test("读验收角色的判定：取最后一个 verdicts 对象，理由里有�
   const prompt = reviewPrompt(g);
   assert.ok(!prompt.includes("[Deskmate notice #x]"));
   assert.match(prompt, /Deskmate ran `make`: failed/);
+});
+
+test("返工没完没了：同一条被验收角色打回超过上限就停下等主人，不再续跑；主人让继续就重新数", async () => {
+  const t = await goalTree({
+    maxRework: 2,
+    review: () => verdicts(["c1", false, "still wrong"]),
+  });
+  t.goals.save({ session: t.lead, objective: "ship it" });
+  t.goals.call(t.lead, "goal__claim", { evidence: { c1: "deployed" } });
+  t.say();
+  await t.status("blocked");
+  const g = t.goals.get(t.lead);
+  assert.equal(g?.reason, "goal.rework");
+  assert.deepEqual(g?.rejections, { c1: 3 });
+  // 打回两次各续跑一轮，第三次打回就停
+  assert.equal(t.reviews.length, 3);
+  assert.equal(t.pushed().length, 2);
+  assert.deepEqual(t.goals.act(t.lead, "resume")?.rejections, {});
+  t.sessions.shutdown();
 });

@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { answerOf, jobOf, planOf } from "../../chat/dispatch/answer.ts";
+import { jobOf, planOf } from "../../chat/dispatch/answer.ts";
 import {
   lastReply,
   nativeAgentNotice,
@@ -23,15 +22,16 @@ import {
 import type { StoredSession } from "../../chat/store.ts";
 import type { AskContent } from "../../contract/chat/events.ts";
 import { isRec } from "../../contract/chat/shape.ts";
-import type { AgentId } from "../../contract/chat/views.ts";
+import type { AgentId, JobState } from "../../contract/chat/views.ts";
 import type { JsonFile } from "../../store/json-file.ts";
 import type { Settled } from "../owner/service.ts";
 import type { RoleService } from "../roles/service.ts";
 import { archiveTree } from "./dispatch-archive.ts";
+import { Asks } from "./dispatch-asks.ts";
 import { Consults } from "./dispatch-consult.ts";
 import { Courier } from "./dispatch-courier.ts";
-import { type Vouching, vouched } from "./dispatch-guard.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
+import { Watch } from "./dispatch-watch.ts";
 import type { SessionService } from "./service.ts";
 
 /**
@@ -60,6 +60,10 @@ export interface DispatchDeps {
   rateMs?: number;
   /** 目标的验收角色最多看多久 */
   reviewMs?: number;
+  /** 一轮里同一个调用连着失败几次、连着一模一样做几次算空转 */
+  spin?: { failing: number; polling: number };
+  /** 上级看到下级的请求不答，提醒几次之后升一级 */
+  nudges?: number;
   /** 上级的放行超出它自己的权限档时，等主人确认最多等多久 */
   confirmMs?: number;
   /**
@@ -70,26 +74,25 @@ export interface DispatchDeps {
 }
 
 const WAKE_MS = 1500;
+/** 同一对会话之间一模一样的话连着第几次算来回空转 */
+const ECHOES = 3;
 const REVIEW_MS = 15 * 60_000;
 const MAX_DEPTH = 3;
 const MAX_ACTIVE = 8;
 const RATE_MS = 120_000;
 
-interface Pending extends Vouching {
-  resolve(s: Settled): void;
-}
 const text = (v: unknown) => (typeof v === "string" ? v : undefined);
-const GONE =
-  "No such pending request: it was already answered, withdrawn, or the helper stopped.";
 
 export class DispatchService {
   private readonly d: DispatchDeps;
   /** 通知和排着的话怎么送到（dispatch-courier.ts） */
   private readonly mail: Courier;
-  /** 下级挂着等上级答的请求 */
-  private readonly asks = new Map<string, Pending>();
+  /** 下级挂着等上级答的请求（dispatch-asks.ts） */
+  private readonly asks: Asks;
   /** Deskmate 自己请来看事的（目标的验收角色） */
   private readonly consults: Consults;
+  /** 一轮里的空转、来回传同样的话（dispatch-watch.ts） */
+  private readonly watch: Watch;
   /** 被上级暂停的：这一轮被取消不算交活，等上级再发话 */
   private readonly paused = new Set<string>();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
@@ -105,11 +108,19 @@ export class DispatchService {
       wakeMs: deps.wakeMs ?? WAKE_MS,
     });
     this.consults = new Consults(deps.sessions);
+    this.watch = new Watch(deps.sessions, deps.spin);
+    this.asks = new Asks({
+      sessions: deps.sessions,
+      mail: this.mail,
+      confirmMs: deps.confirmMs,
+      nudges: deps.nudges,
+    });
     deps.sessions.hooks = {
       turnEnd: (id, stop) => this.onTurnEnd(id, stop),
       route: (id, ask, signal) => this.route(id, ask, signal),
-      settle: (id, state) => this.settle(id, state),
+      settle: (id, state) => this.asks.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
+      tool: (id, patch) => this.watch.tool(id, patch),
       archiving: (id) =>
         archiveTree(id, {
           sessions: this.d.sessions,
@@ -204,7 +215,7 @@ export class DispatchService {
       case T.send:
         return this.sendTo(me, a);
       case T.answer:
-        return this.answer(me, a);
+        return this.asks.answer(me, a);
       case T.stop: {
         const c = this.childOf(me, a.id);
         if (!c) return { error: "No such helper of yours." };
@@ -297,6 +308,12 @@ export class DispatchService {
     const message = text(a.message)?.trim();
     if (!c) return { error: "No such helper of yours." };
     if (!message) return { error: "message is required." };
+    // 一模一样的话连着发给同一个下级：不再送（§3.15）
+    if (this.watch.echoes.add(me, c.id, message) >= ECHOES)
+      return {
+        error:
+          "You already sent this exact message to this helper several times in a row. It was not delivered again: change the instruction, use another helper, or stop it.",
+      };
     const mode: SendMode = SEND_MODES.find((m) => m === a.mode) ?? "queue";
     const wrapped = taskEnvelope(markOf(c), me, message);
     if (c.job !== "working") this.d.sessions.mark(c.id, { job: "working" });
@@ -312,7 +329,7 @@ export class DispatchService {
     }
     if (mode === "interrupt") {
       // 打断：挂着的请求撤掉，新方向排在最前面（有话排着，这一轮的收尾就不算交活）
-      this.settle(c.id, "cancelled");
+      this.asks.settle(c.id, "cancelled");
       this.mail.queue(c.id, { text: wrapped, from: me }, true);
       await this.d.sessions.cancel(c.id);
       return { ok: { delivery: "interrupted; continuing with your message" } };
@@ -328,32 +345,18 @@ export class DispatchService {
     };
   }
 
-  private async answer(me: string, a: Record<string, unknown>): Promise<Reply> {
-    const id = text(a.request_id) ?? "";
-    const p = this.asks.get(id);
-    if (!p || this.d.sessions.raw(p.child)?.parent !== me)
-      return { error: GONE };
-    const answer = answerOf(p.ask, a.decision);
-    if (!answer) return { error: "decision is required." };
-    // 放行超出上级自己那一档的，先过主人（§3.5）
-    const got = await vouched(this.d.sessions, me, p, answer, this.d.confirmMs);
-    if (this.asks.get(id) !== p) return { error: GONE };
-    if ("error" in got) return { error: got.error };
-    this.asks.delete(id);
-    p.resolve({ state: "answered", answer: got.answer });
-    return {
-      ok: got.overruled
-        ? { answered: id, decision: "deny", note: "The owner declined it." }
-        : { answered: id },
-    };
-  }
-
   // —— 会话那一层来的 ——
 
   private onTurnEnd(id: string, stop: string): void {
     const s = this.d.sessions.raw(id);
     if (!s || this.consults.ended(id, stop)) return;
     this.guarded.delete(id);
+    // 这一轮是因为空转被停下的（§3.15）：下级的直接报给上级；主对话的那句话已经记在对话里，等主人
+    const spun = this.watch.ended(id);
+    if (spun) {
+      if (s.parent && s.job === "working") this.finish(s, "failed", spun);
+      return;
+    }
     // 归档前那一轮补评分结束了：交回去接着归档，不做别的
     const asked = this.asked.get(id);
     if (asked) {
@@ -385,6 +388,8 @@ export class DispatchService {
       this.mail.wake(id);
       return;
     }
+    // 该它答的请求还挂着：提醒它（§3.15），这一轮的结束不算交活
+    if (this.asks.overdue(id)) return;
     // 名下还有下级没交活：这一轮结束不算交活（主对话也不算空下来），等下级的通知把它叫醒
     if (this.children(id).some((c) => c.job === "working")) return;
     if (!s.parent) {
@@ -392,17 +397,31 @@ export class DispatchService {
       return;
     }
     if (s.job !== "working") return;
-    const job = jobOf(stop);
-    this.d.sessions.mark(id, { job });
-    this.d.roles.ended(id, job, s.usage?.used);
+    this.finish(s, jobOf(stop));
+  }
+
+  /** 一路活交了：记结果、告诉上级。why 是 Deskmate 替它说的话（被停下的原因），放在它自己的话前面 */
+  private finish(s: StoredSession, job: JobState, why?: string): void {
+    if (!s.parent) return;
+    this.d.sessions.mark(s.id, { job });
+    this.d.roles.ended(s.id, job, s.usage?.used);
+    const said = lastReply(this.d.sessions.get(s.id).events);
+    const report = why ? `${why}\n\n${said}`.trim() : said;
+    // 和上次交的一模一样、连着好几次了：告诉上级照原样再派没有用（§3.15）
+    const times = this.watch.echoes.add(s.id, s.parent, report);
     this.mail.post({
       to: s.parent,
-      from: id,
+      from: s.id,
       kind: "finished",
       body: {
         result: job,
         ...(s.role ? { role: s.role } : {}),
-        report: lastReply(this.d.sessions.get(id).events),
+        report,
+        ...(times >= ECHOES
+          ? {
+              repeated: `Identical to its previous ${times - 1} report(s). Sending the same instruction again will not help: change the approach, use another helper, or stop.`,
+            }
+          : {}),
       },
     });
   }
@@ -417,45 +436,7 @@ export class DispatchService {
     if (!s?.parent || !this.d.sessions.raw(s.parent)) return undefined;
     // 请来看事的只看不动：要权限、要回答一律不给
     if (this.consults.has(id)) return Promise.resolve({ state: "cancelled" });
-    const request = randomUUID().slice(0, 8);
-    const settled = new Promise<Settled>((resolve) => {
-      this.asks.set(request, { child: id, ask, resolve });
-    });
-    signal.addEventListener(
-      "abort",
-      () => {
-        const p = this.asks.get(request);
-        this.asks.delete(request);
-        p?.withdraw?.();
-        p?.resolve({ state: "cancelled" });
-      },
-      { once: true },
-    );
-    this.mail.post({
-      to: s.parent,
-      from: id,
-      kind: ask.kind === "permission" ? "needs_decision" : "needs_answer",
-      body:
-        ask.kind === "permission"
-          ? {
-              request_id: request,
-              action: ask.title,
-              ...(ask.input === undefined ? {} : { input: ask.input }),
-              choices: ["allow", "deny"],
-            }
-          : { request_id: request, question: ask.message, form: ask.schema },
-    });
-    return settled;
-  }
-
-  /** 这个对话名下挂着等上级答的请求一并作废 */
-  private settle(id: string, state: "expired" | "cancelled"): void {
-    for (const [request, p] of this.asks)
-      if (p.child === id) {
-        this.asks.delete(request);
-        p.withdraw?.();
-        p.resolve({ state });
-      }
+    return this.asks.route(id, ask, signal);
   }
 
   /** 发一轮话并等它结束（或到点）；正忙、发不出去就不等 */
@@ -511,7 +492,7 @@ export class DispatchService {
     const out = this.children(id).flatMap((c) => this.pauseTree(c.id));
     if (this.d.sessions.raw(id)?.job !== "working") return out;
     this.paused.add(id);
-    this.settle(id, "cancelled");
+    this.asks.settle(id, "cancelled");
     void this.d.sessions.cancel(id);
     return [...out, id];
   }
@@ -526,8 +507,9 @@ export class DispatchService {
       this.d.roles.ended(id, "stopped", s.usage?.used);
     }
     this.paused.delete(id);
-    this.settle(id, "cancelled");
+    this.asks.settle(id, "cancelled");
     this.mail.forget(id);
+    this.watch.forget(id);
     void this.d.sessions.cancel(id);
   }
 

@@ -21,7 +21,7 @@ export const GOAL_STATUSES = [
   "active",
   /** 主人暂停了 */
   "paused",
-  /** 空转了（没进展、改过来又改回去）：停止续跑，等主人 */
+  /** 空转了（没进展、改过来又改回去、同一条被验收打回太多次）：停止续跑，等主人 */
   "blocked",
   /** 预算用完：收尾那一轮发过了，不再续跑 */
   "exhausted",
@@ -78,6 +78,8 @@ const goal = obj({
   evidence: (v: unknown) => dict(str(2000), 50)(v) ?? {},
   /** 每次检查时工作区的指纹，最近的在后：认「没进展」和「改回去了」用 */
   prints: (v: unknown) => arr(str(100), 50)(v) ?? [],
+  /** 每一条被验收角色打回了几次：超过上限就不再返工（§3.15） */
+  rejections: (v: unknown) => dict(int, 51)(v) ?? {},
   /** 最近一次验收角色逐条的判定（第三道）；没验过、没验成就没有 */
   review: opt(arr(verdict, 51)),
 });

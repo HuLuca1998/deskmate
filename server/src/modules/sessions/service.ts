@@ -13,6 +13,7 @@ import {
   type ChatEvent,
   keepTail,
   LIMITS,
+  type ToolPatch,
 } from "../../contract/chat/events.ts";
 import {
   AGENT_IDS,
@@ -90,6 +91,8 @@ export interface SessionHooks {
   ): Promise<Settled> | undefined;
   settle(id: string, state: "expired" | "cancelled"): void;
   nativeAgent(id: string): void;
+  /** 来了一条工具事件：防空转那一层要看（adr-026 §3.15） */
+  tool?(id: string, patch: ToolPatch): void;
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
 }
@@ -478,7 +481,10 @@ export class SessionService {
         version: this.d.version,
         owner: this.d.owner,
         stored: () => this.stored(id),
-        record: (e, now) => recorder.add(e, now),
+        record: (e, now) => {
+          recorder.add(e, now);
+          if (e.type === "tool") this.hooks?.tool?.(id, e.tool);
+        },
         meta: (patch) => {
           put(patch);
           if (patch.config)

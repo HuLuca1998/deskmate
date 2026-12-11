@@ -18,6 +18,8 @@ export async function tree(
     rateMs?: number;
     confirmMs?: number;
     reviewMs?: number;
+    nudges?: number;
+    spin?: { failing: number; polling: number };
     /** 主对话的权限模式（codex 的模式名）；默认 agent：平常的命令它自己能放行（adr-026 §3.5） */
     leadMode?: string;
     idle?: (id: string, stop: string) => void;
@@ -58,6 +60,8 @@ export async function tree(
     rateMs: o.rateMs,
     confirmMs: o.confirmMs,
     reviewMs: o.reviewMs,
+    nudges: o.nudges,
+    spin: o.spin,
     idle: o.idle,
   });
   const project = await ctx.projects.add();

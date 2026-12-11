@@ -188,6 +188,31 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
           await say(`got ${JSON.stringify(r)}`);
           return { stopReason: "end_turn" };
         }
+        if (task?.[1] === "spin") {
+          // TASK:spin <几次> <fail|ok>：同一个调用连着做这么多次，中途被取消就停
+          const [times, how] = (task[2] ?? "").split(" ");
+          let stop = false;
+          cancelled = () => {
+            stop = true;
+          };
+          for (let i = 0; i < Number(times) && !stop; i++) {
+            await ctx.client.notify(m.client.session.update, {
+              sessionId: sid,
+              update: {
+                sessionUpdate: "tool_call",
+                toolCallId: `s-${seen.prompts.length}-${i}`,
+                title: "curl example.test",
+                kind: "execute",
+                rawInput: { command: "curl example.test" },
+                status: how === "fail" ? "failed" : "completed",
+              },
+            });
+            await new Promise((r) => setTimeout(r, 5));
+          }
+          if (stop) return { stopReason: "cancelled" };
+          await say("spun");
+          return { stopReason: "end_turn" };
+        }
         if (task?.[1] === "hold") {
           // 一直干到外面放行（holds）或被取消
           const how = await new Promise<string>((res) => {
