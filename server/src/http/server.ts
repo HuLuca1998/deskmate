@@ -44,9 +44,26 @@ export interface ApiServerOptions {
    * 正式的客户端不给——谁能从浏览器进来还没定
    */
   web?: { dir: string };
+  /**
+   * 插件页面的文件（插件 2.0）：/plugins/<id>/… 和 /__deskmate/sdk.js，不要令牌（adr-030 补记）。
+   * 不归它管的回 undefined
+   */
+  plugins?(pathname: string): Promise<Response | undefined>;
   /** 局域网部署（product.md 第 135 条）：Host 也认 IP、*.local 这些局域网里的名字；令牌照样要 */
   lan?: boolean;
   log?(line: string): void;
+}
+
+async function sendResponse(
+  res: http.ServerResponse,
+  r: Response,
+): Promise<void> {
+  const body = Buffer.from(await r.arrayBuffer());
+  res.writeHead(r.status, {
+    ...Object.fromEntries(r.headers),
+    "content-length": body.byteLength,
+  });
+  res.end(body);
 }
 
 export const newToken = () => randomBytes(24).toString("base64url");
@@ -203,6 +220,14 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     if (opts.mcp && url.pathname.startsWith("/mcp/"))
       return opts.mcp(req, res, url.pathname);
+    if (
+      opts.plugins &&
+      (url.pathname.startsWith("/plugins/") ||
+        url.pathname.startsWith("/__deskmate/"))
+    ) {
+      const r = await opts.plugins(url.pathname);
+      if (r) return sendResponse(res, r);
+    }
     if (
       opts.web &&
       !url.pathname.startsWith("/api/") &&

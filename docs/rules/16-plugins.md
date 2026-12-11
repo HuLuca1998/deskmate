@@ -3,6 +3,8 @@
 本文是 Deskmate 外来插件的设计、目录组织、配置、数据与缓存隔离、界面与发布的统一规范。
 架构原理见 [adr-009](../adr-009-外来插件与热安装.md) 与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)。
 
+> **插件接口 2.0（2026-12-11）**：后台改成看护器起的 Node 进程、页面在 sandbox iframe 里经父页面转，`permissions` 只剩 `tools`、`context`、`freeTools`、`dataQuota`。本篇里讲 1.x 沙箱、`hosts` / `media` / `systemMonitor` / `workspace` 权限、`ctx.media` / `ctx.system` / `ctx.workspace` / `ctx.git` 的段落以 [adr-030](../adr-030-web为主与插件出沙箱.md) 的「补记 · 插件 2.0 的细节」为准；五个插件迁完时整篇重写。
+
 ---
 
 ## 1. 插件仓库标准目录结构

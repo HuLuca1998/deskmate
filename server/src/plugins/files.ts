@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 
@@ -28,7 +29,8 @@ export function forgetPluginFiles(id: string): void {
  * 每个回复都带 CSP：只许连自己和清单里声明过的地址，跨插件的请求在页面那边就被拦下。
  */
 
-export const VIRTUAL_PREFIX = "/__deskmate/";
+/** 页面 sdk 的地址：页面一律 `import { connect } from "/__deskmate/sdk.js"` */
+export const SDK_PATH = "/__deskmate/sdk.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -49,40 +51,17 @@ const TYPES: Record<string, string> = {
 };
 
 /** 一个插件的 CSP。清单里的地址已经查过只有 http/https/ws/wss 的主机（contract/plugins/manifest.ts） */
-export function cspFor(m: PluginManifest): string {
-  const hosts = m.permissions.hosts.join(" ");
-  const httpHosts = m.permissions.hosts
-    .filter((h) => h.startsWith("http"))
-    .join(" ");
-  return [
-    "default-src 'none'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${httpHosts}`.trim(),
-    "media-src 'self' data: blob:",
-    "font-src 'self' data:",
-    `connect-src 'self' ${hosts}`.trim(),
-    "worker-src 'self'",
-    "frame-src 'none'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'none'",
-    // 只许被客户端（file://）和自己嵌
-    "frame-ancestors file: 'self'",
-  ].join("; ");
-}
-
 function respond(
   body: string | Uint8Array<ArrayBuffer>,
   type: string,
-  m: PluginManifest,
   status = 200,
 ): Response {
   return new Response(body, {
     status,
     headers: {
       "content-type": type,
-      "content-security-policy": cspFor(m),
+      // 页面在 sandbox 的 iframe 里（不透明来源）：模块脚本要 CORS 才加载得了（adr-030 补记）
+      "access-control-allow-origin": "*",
       // 更新插件后一定拿到新文件：不让浏览器缓存
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
@@ -90,56 +69,27 @@ function respond(
   });
 }
 
-/** 宿主页面：起 sdk，拿 ctx，加载插件的后台代码，调它的 activate */
-export function hostPage(m: PluginManifest): { html: string; js: string } {
-  const main = `/${m.main ?? ""}`;
-  return {
-    html: `<!doctype html><meta charset="utf-8"><title>${m.id}</title><script type="module" src="${VIRTUAL_PREFIX}host.js"></script>\n`,
-    js: [
-      `import { connect } from "${VIRTUAL_PREFIX}sdk.js";`,
-      "try {",
-      '  const ctx = await connect({ role: "main" });',
-      `  const mod = await import(${JSON.stringify(main)});`,
-      '  if (typeof mod.activate !== "function") throw new Error("plugin main has no activate(ctx)");',
-      "  await mod.activate(ctx);",
-      "  let lastReport = -Infinity;",
-      "  const report = (err) => {",
-      "    if (Date.now() - lastReport < 5000) return;",
-      "    lastReport = Date.now();",
-      "    const message = String(err instanceof Error ? err.message : err).slice(0, 300);",
-      '    void fetch("/__api/v1/reportError", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message, phase: "runtime" }) }).catch(() => {});',
-      "  };",
-      '  addEventListener("error", e => report(e.error ?? e.message));',
-      '  addEventListener("unhandledrejection", e => report(e.reason));',
-      "} catch (err) {",
-      "  const message = String(err instanceof Error ? err.message : err).slice(0, 300);",
-      '  await fetch("/__api/v1/reportError", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });',
-      "}",
-      "",
-    ].join("\n"),
-  };
-}
-
 /**
- * sdk 的几个模块：地址里的名字 → 编好的文件（和本文件编在同一个目录，build/server/plugins/）。
- * sdk.js 用相对路径 import 别的几个，所以都发在 /__deskmate/ 下面。
+ * 页面 sdk（插件 2.0）：page-sdk.ts 编好的文件和本文件在同一个目录（build/server/plugins/）。
+ * 直接跑 .ts（开发、测试、serve.ts --test）时没有编好的文件：当场去掉类型发出去。
  */
-export const SDK_MODULES: Readonly<Record<string, string>> = {
-  "sdk.js": "sdk-runtime.js",
-  "sdk-workspace.js": "sdk-workspace.js",
-  "sdk-agent.js": "sdk-agent.js",
-};
-
-export async function readSdk(name = "sdk.js"): Promise<string> {
-  try {
-    return await fs.promises.readFile(
-      path.join(import.meta.dirname, SDK_MODULES[name] ?? ""),
-      "utf8",
-    );
-  } catch {
-    // 直接跑 .ts 的测试里没有编好的文件：页面拿到一个会报错的模块，测试不会去加载它
-    return 'throw new Error("deskmate sdk is not built");\n';
-  }
+let sdkText: Promise<string> | undefined;
+export function readSdk(): Promise<string> {
+  sdkText ??= (async () => {
+    try {
+      return await fs.promises.readFile(
+        path.join(import.meta.dirname, "page-sdk.js"),
+        "utf8",
+      );
+    } catch {
+      const source = await fs.promises.readFile(
+        path.join(import.meta.dirname, "page-sdk.ts"),
+        "utf8",
+      );
+      return stripTypeScriptTypes(source);
+    }
+  })();
+  return sdkText;
 }
 
 /**
@@ -151,7 +101,6 @@ export async function servePluginFile(
   url: URL,
   m: PluginManifest,
   dir: string,
-  sdk: (name?: string) => string | Promise<string> = readSdk,
   commit = "",
   read: (file: string) => Promise<Uint8Array<ArrayBuffer>> = async (file) =>
     new Uint8Array(await fs.promises.readFile(file)),
@@ -161,38 +110,23 @@ export async function servePluginFile(
     pathname = decodeURIComponent(url.pathname);
   } catch {
     // 坏的 % 编码：当找不到
-    return respond("not found", "text/plain", m, 404);
+    return respond("not found", "text/plain", 404);
   }
-  if (
-    pathname === `${VIRTUAL_PREFIX}host.html` ||
-    pathname === `${VIRTUAL_PREFIX}host.js`
-  ) {
-    if (!m.main) return respond("no background code", "text/plain", m, 404);
-    const page = hostPage(m);
-    return pathname.endsWith(".html")
-      ? respond(page.html, TYPES[".html"] ?? "", m)
-      : respond(page.js, TYPES[".js"] ?? "", m);
-  }
-  const sdkName = pathname.startsWith(VIRTUAL_PREFIX)
-    ? pathname.slice(VIRTUAL_PREFIX.length)
-    : "";
-  if (Object.hasOwn(SDK_MODULES, sdkName))
-    return respond(await sdk(sdkName), TYPES[".js"] ?? "", m);
   const relative = pathname.replace(/^\/+/, "");
   const type = TYPES[path.extname(relative).toLowerCase()];
-  if (!type) return respond("not found", "text/plain", m, 404);
+  if (!type) return respond("not found", "text/plain", 404);
   const key = `${m.id}@${commit}:${relative}`;
   const hit = files.get(key);
   if (hit) {
     files.delete(key);
     files.set(key, hit);
-    return respond(hit.bytes, hit.type, m);
+    return respond(hit.bytes, hit.type);
   }
   const generation = generations.get(m.id) ?? 0;
   try {
     const target = path.resolve(dir, `./${relative}`);
     if (!target.startsWith(dir + path.sep))
-      return respond("not found", "text/plain", m, 404);
+      return respond("not found", "text/plain", 404);
     const [file, root] = await Promise.all([
       fs.promises.realpath(target),
       fs.promises.realpath(dir),
@@ -201,7 +135,7 @@ export async function servePluginFile(
       !file.startsWith(root + path.sep) ||
       !(await fs.promises.stat(file)).isFile()
     )
-      return respond("not found", "text/plain", m, 404);
+      return respond("not found", "text/plain", 404);
     const bytes = await read(file);
     if (
       bytes.byteLength <= FILE_MAX &&
@@ -219,8 +153,13 @@ export async function servePluginFile(
         cachedBytes -= oldest[1].bytes.byteLength;
       }
     }
-    return respond(bytes, type, m);
+    return respond(bytes, type);
   } catch {
-    return respond("not found", "text/plain", m, 404);
+    return respond("not found", "text/plain", 404);
   }
+}
+
+/** 发页面 sdk */
+export async function serveSdk(): Promise<Response> {
+  return respond(await readSdk(), TYPES[".js"] ?? "");
 }

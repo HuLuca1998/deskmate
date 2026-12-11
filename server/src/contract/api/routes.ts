@@ -74,6 +74,10 @@ export const ROUTES = {
   pluginsCloseDesktop: route("POST", "/api/v1/plugins/closeDesktopCard"),
   pluginsResizeDesktop: route("POST", "/api/v1/plugins/resizeDesktopCard"),
   pluginsListWidgetViews: route("GET", "/api/v1/plugins/listWidgetViews"),
+  /** 插件页面的调用，父页面转来（插件 2.0，adr-030 补记）：{ id, method, params, frame } */
+  pluginsRelay: route("POST", "/api/v1/plugins/relayPageCall"),
+  /** 插件页面露没露着：{ id, frame, visible: boolean | null }，null 是页面关了 */
+  pluginsPresence: route("POST", "/api/v1/plugins/reportPresence"),
   mcpList: route("GET", "/api/v1/mcp/listServers"),
   mcpAdd: route("POST", "/api/v1/mcp/addServers"),
   mcpUpdateServer: route("PUT", "/api/v1/mcp/updateServer"),

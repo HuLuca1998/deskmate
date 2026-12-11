@@ -1,0 +1,241 @@
+import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { projectPath, readOpenTarget } from "../contract/open.ts";
+import type { PluginManifest } from "../contract/plugins/manifest.ts";
+import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
+import { readPluginTools } from "../mcp/plugin-tools.ts";
+import type { DesktopCards } from "../modules/plugins/desktop.ts";
+import type { PluginService } from "../modules/plugins/service.ts";
+import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
+import type { WorkspaceService } from "../modules/workspace/service.ts";
+
+/**
+ * 插件 2.0 的转接表（adr-030 补记「插件 2.0 的细节」）：后台经 stdio、页面经父页面转来的 HTTP，
+ * 调的是同一张表。每个方法标明谁能调；参数一律当 unknown 逐项查，出错只抛 ApiError。
+ */
+
+export type Caller = "backend" | "page";
+
+export interface BridgeDeps {
+  service: PluginService;
+  state: PluginState;
+  desktop: DesktopCards;
+  /** 插件给 agent 的工具（adr-016）；没接网关时没有 */
+  tools?: () =>
+    | {
+        set(
+          plugin: string,
+          tools: ReturnType<typeof readPluginTools> & {},
+        ): void;
+      }
+    | undefined;
+  workspace?: () => WorkspaceService | undefined;
+  /** 主人的项目：后台要读文件、跑 git 时知道在哪 */
+  projects?: () => { id: string; name: string; path: string }[];
+  /** 页面发的 broadcast 给后台，后台发的给页面；from 是谁发的 */
+  broadcast(
+    id: string,
+    topic: string,
+    data: unknown,
+    from: Caller,
+    frame?: string,
+  ): void;
+  /** 页面调后台：转成对插件进程的 RPC 请求 */
+  callBackend(id: string, method: string, params: unknown): Promise<unknown>;
+}
+
+export interface BridgeCall {
+  id: string;
+  m: PluginManifest;
+  deps: BridgeDeps;
+  p: Record<string, unknown>;
+  from: Caller;
+  /** 页面调的：是哪个页面（broadcast 不回给它自己） */
+  frame?: string;
+}
+
+interface Method {
+  /** 谁能调；不写是两边都能 */
+  only?: Caller;
+  run(c: BridgeCall): unknown;
+}
+
+const text = (value: unknown, field: string, max = 256): string => {
+  if (typeof value !== "string" || !value || value.length > max)
+    throw new ApiError(ERRORS.invalid, { field });
+  return value;
+};
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** 按键读一份：只认它自己的键（key=constructor 不回原型上的东西） */
+const own = (all: Record<string, unknown>, key: string): unknown =>
+  Object.hasOwn(all, key) ? (all[key] ?? null) : null;
+
+const quota = (c: BridgeCall) => dataQuotaBytes(c.m.permissions.dataQuota);
+
+/** 加一个能力 = 加一行。名字和 1.x 的 ctx 成员对得上（ctx.data.read → data.read） */
+const METHODS: Record<string, Method> = {
+  "context.get": {
+    run: ({ id, m, deps }) => ({
+      id,
+      apiVersion: PLUGIN_API_VERSION,
+      settings: deps.state.settings(id, m.settings.fields),
+    }),
+  },
+  "settings.get": {
+    run: ({ id, m, deps }) => deps.state.settings(id, m.settings.fields),
+  },
+  "settings.set": {
+    run: (c) =>
+      (
+        c.deps.service.updateSettings(c.id, {
+          [text(c.p.key, "key", 64)]: c.p.value,
+        }) as { values: unknown }
+      ).values,
+  },
+  "data.get": { run: (c) => c.deps.state.data(c.id) },
+  "data.read": {
+    run: (c) => own(c.deps.state.data(c.id), text(c.p.key, "key")),
+  },
+  "data.save": {
+    run: (c) => c.deps.state.saveData(c.id, c.p.data, quota(c)),
+  },
+  "data.write": {
+    run: (c) =>
+      c.deps.state.patchData(
+        c.id,
+        text(c.p.key, "key"),
+        c.p.value ?? null,
+        quota(c),
+      ),
+  },
+  "cache.get": { run: (c) => c.deps.state.cache(c.id) },
+  "cache.read": {
+    run: (c) => own(c.deps.state.cache(c.id), text(c.p.key, "key")),
+  },
+  "cache.save": { run: (c) => c.deps.state.saveCache(c.id, c.p.cache) },
+  "cache.write": {
+    run: (c) =>
+      c.deps.state.patchCache(c.id, text(c.p.key, "key"), c.p.value ?? null),
+  },
+  "cache.clear": { run: (c) => c.deps.state.clearCache(c.id) },
+  "widgets.update": {
+    only: "backend",
+    run: (c) =>
+      c.deps.service.setWidgetView(
+        c.id,
+        text(c.p.widget, "widget", 64),
+        record(c.p.view) ?? null,
+      ),
+  },
+  "desktop.open": {
+    run: (c) =>
+      c.deps.desktop.show(c.id, text(c.p.card, "card", 32), c.m, true),
+  },
+  "desktop.close": {
+    run: (c) => c.deps.desktop.hide(c.id, text(c.p.card, "card", 32)),
+  },
+  "tools.register": {
+    only: "backend",
+    run: (c) => {
+      if (!c.m.permissions.tools)
+        throw new ApiError(ERRORS.pluginPermission, { name: "tools" });
+      const tools = readPluginTools(c.p.tools);
+      if (!tools) throw new ApiError(ERRORS.invalid, { field: "tools" });
+      c.deps.tools?.()?.set(c.id, tools);
+    },
+  },
+  "projects.list": {
+    only: "backend",
+    run: (c) => c.deps.projects?.() ?? [],
+  },
+  open: { run: openTarget },
+  broadcast: {
+    run: (c) => {
+      c.deps.broadcast(
+        c.id,
+        text(c.p.topic, "topic", 64),
+        c.p.data ?? null,
+        c.from,
+        c.frame,
+      );
+      return null;
+    },
+  },
+  call: {
+    only: "page",
+    run: (c) =>
+      c.deps.callBackend(
+        c.id,
+        text(c.p.method, "method", 64),
+        c.p.params ?? null,
+      ),
+  },
+  reportError: {
+    only: "backend",
+    run: (c) =>
+      c.deps.service.reportError(
+        c.id,
+        typeof c.p.message === "string" ? c.p.message : "activate failed",
+        c.p.phase,
+      ),
+  },
+};
+
+/** 请宿主把一个目标开给主人看（adr-022 §3）：agent 常给绝对路径，项目根里面的转成相对的 */
+function openTarget(c: BridgeCall): unknown {
+  const workspace = c.deps.workspace?.();
+  if (!workspace) throw new ApiError(ERRORS.notFound);
+  const raw = record(c.p.target);
+  if (!raw) throw new ApiError(ERRORS.invalid, { field: "target" });
+  const t: Record<string, unknown> = { ...raw };
+  if (
+    typeof t.project === "string" &&
+    typeof t.path === "string" &&
+    t.path.startsWith("/")
+  )
+    t.path = projectPath(t.path, workspace.project(t.project).path) ?? t.path;
+  const target = readOpenTarget(t);
+  if (!target) throw new ApiError(ERRORS.invalid, { field: "target" });
+  const session =
+    c.p.session === undefined ? undefined : text(c.p.session, "session", 128);
+  workspace.open({
+    target,
+    source:
+      c.from === "page" ? "user" : c.p.source === "follow" ? "follow" : "agent",
+    ...(session ? { session } : {}),
+  });
+  return { target };
+}
+
+/** 调一个方法；插件得装着、开着。method 不在表里或这一边不许调都回 notFound */
+export async function runBridge(
+  deps: BridgeDeps,
+  id: string,
+  method: string,
+  params: unknown,
+  from: Caller,
+  frame?: string,
+): Promise<unknown> {
+  const active = deps.service.active(id);
+  if (!active) throw new ApiError(ERRORS.pluginNotFound, { id });
+  const found = Object.hasOwn(METHODS, method) ? METHODS[method] : undefined;
+  if (!found || (found.only && found.only !== from))
+    throw new ApiError(ERRORS.notFound);
+  const out = await found.run({
+    id,
+    m: active.manifest,
+    deps,
+    p: record(params) ?? {},
+    from,
+    ...(frame ? { frame } : {}),
+  });
+  return out ?? null;
+}
+
+/** 测试看表里有什么 */
+export const BRIDGE_METHODS: readonly string[] = Object.keys(METHODS);

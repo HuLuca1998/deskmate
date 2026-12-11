@@ -7,9 +7,10 @@ import { setImmediate as tick } from "node:timers/promises";
 import { ApiError } from "../../contract/api/errors.ts";
 import { readPluginList } from "../../contract/plugins/info.ts";
 import { EventHub } from "../../http/events-hub.ts";
+import { runBridge } from "../../plugins/bridge.ts";
 import { systemGit } from "../../plugins/git.ts";
-import { handlePluginApi } from "../../plugins/plugin-api.ts";
 import { JsonFile } from "../../store/json-file.ts";
+import type { DesktopCards } from "./desktop.ts";
 import { RestartPolicy, settleWithin } from "./restart.ts";
 import { PluginService } from "./service.ts";
 import { PluginState } from "./state.ts";
@@ -19,7 +20,7 @@ const raw = {
   name: "sample",
   description: "d",
   version: "1.0.0",
-  engines: { deskmate: "^1.6" },
+  engines: { deskmate: "^2.0" },
   main: "main.js",
 };
 function fixture(
@@ -148,16 +149,20 @@ test("B6 收尾期间 saveData 成功，同 id 只停一次，结束才关流改
     assert.equal(stopCalls, 1);
     assert.equal(stopped, false);
     assert.equal(readPluginList(f.service.list())[0]?.status, "running");
-    const reply = await handlePluginApi(
-      new Request("deskmate-plugin://sample/__api/v1/saveData", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ data: { saved: true } }),
-      }),
+    // 停用还没完成时插件照样能存数据
+    await runBridge(
+      {
+        service: f.service,
+        state: f.state,
+        desktop: {} as DesktopCards,
+        broadcast: () => {},
+        callBackend: async () => null,
+      },
       "sample",
-      f,
+      "data.save",
+      { data: { saved: true } },
+      "backend",
     );
-    assert.equal(((await reply.json()) as { code: number }).code, 0);
     assert.deepEqual(f.state.data("sample"), { saved: true });
   } finally {
     finish();
@@ -236,7 +241,7 @@ test("B7 停用取消自动重启，手动 restart 清历史；runtime 只记日
   assert.equal(f.starts.length, 4);
 });
 
-test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^1.6", async (t) => {
+test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^2.0", async (t) => {
   const f = fixture(t);
   const manifest = path.join(f.root, "sample", "deskmate-plugin.json");
   fs.writeFileSync(
@@ -253,7 +258,7 @@ test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^1.6",
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: source, stdio: "ignore" });
   git("init", "-q");
-  for (const range of [">=1.0", "*", "^1.6"]) {
+  for (const range of [">=1.0", "*", "^2.0"]) {
     fs.writeFileSync(
       path.join(source, "deskmate-plugin.json"),
       JSON.stringify({ ...raw, id: "other", engines: { deskmate: range } }),
@@ -261,7 +266,7 @@ test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^1.6",
     fs.writeFileSync(path.join(source, "main.js"), "");
     git("add", ".");
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", range);
-    if (range === "^1.6") await f.service.inspect(source, undefined);
+    if (range === "^2.0") await f.service.inspect(source, undefined);
     else
       await assert.rejects(
         f.service.inspect(source, undefined),

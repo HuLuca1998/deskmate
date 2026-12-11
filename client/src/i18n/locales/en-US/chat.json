@@ -170,8 +170,6 @@
     "loadFailed": "Failed to load {{name}}",
     "loadTimeout": "{{name}} timed out",
     "retry": "Reload",
-    "webUnavailable": "Plugin views aren't available in the browser yet",
-    "webUnavailableHint": "Open this view in the macOS desktop app",
     "minSize": "Minimum size reached",
     "resetSize": "Double-click to reset size",
     "closeOverlay": "Dismiss view"

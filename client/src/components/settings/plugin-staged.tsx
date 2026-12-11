@@ -1,4 +1,4 @@
-import { Activity, Check, FileText, GitBranch, Globe, Music, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
+import { Check, Globe, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * 检查过、等主人点头的插件（docs/adr-009-外来插件与热安装.md §4，product.md「默认采用」的「外来插件」）：
- * 名字、来源、提交号、要连的地址、要不要「正在播放」。是更新的，多要的权限标出来，要再点一次头。
+ * 名字、来源、提交号和声明的权限。是更新的，多要的权限标出来，要再点一次头。
  * 清单里的字都是外人写的，只当纯文本放进去。同意是强调色的实心按钮，不同意是次要按钮（06-ui §5）。
  */
 export function StagedCard({
@@ -41,12 +41,6 @@ export function StagedCard({
   const m = staged.manifest;
   const up = staged.upgrade;
   const diff = stagedUpgradeDiff(staged);
-  const added = (host: string) => diff.addedHosts.has(host);
-  const ws = m.permissions.workspace;
-  const workspaceCaps: ("files" | "git")[] = [
-    ...(ws?.files === "read" ? (["files"] as const) : []),
-    ...(ws?.git === "read" ? (["git"] as const) : []),
-  ];
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
@@ -84,43 +78,6 @@ export function StagedCard({
             </Tip>
           )}
         </Line>
-        <Line label={t("plugins:staged.hosts")}>
-          {m.permissions.hosts.length === 0 ? (
-            <span className="text-muted-foreground">{t("plugins:staged.noHosts")}</span>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-              {m.permissions.hosts.map((host) => (
-                <li key={host} className={cn("flex items-center gap-1.5 font-mono", added(host) && "text-warn")}>
-                  <Globe className="size-3 shrink-0 opacity-70" aria-hidden />
-                  <span className="truncate">{host}</span>
-                  {added(host) ? <small className="font-sans">{t("plugins:staged.added")}</small> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Line>
-        <Line label={t("plugins:staged.media")}>
-          {m.permissions.media ? (
-            <span className={cn("flex items-center gap-1.5", diff.addedMedia && "text-warn")}>
-              <Music className="size-3 shrink-0 opacity-70" aria-hidden />
-              {t("plugins:staged.mediaYes")}
-              {diff.addedMedia ? <small>{t("plugins:staged.added")}</small> : null}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">{t("plugins:staged.mediaNo")}</span>
-          )}
-        </Line>
-        <Line label={t("plugins:staged.systemMonitor")}>
-          {m.permissions.systemMonitor ? (
-            <span className={cn("flex items-center gap-1.5", diff.addedSystemMonitor && "text-warn")}>
-              <Activity className="size-3 shrink-0 opacity-70" aria-hidden />
-              {t("plugins:staged.systemMonitorYes")}
-              {diff.addedSystemMonitor ? <small>{t("plugins:staged.added")}</small> : null}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">{t("plugins:staged.systemMonitorNo")}</span>
-          )}
-        </Line>
         {m.permissions.tools ? (
           <Line label={t("plugins:staged.tools")}>
             <span
@@ -131,52 +88,6 @@ export function StagedCard({
               {t("plugins:staged.toolsYes")}
               {diff.addedTools ? <small>{t("plugins:staged.added")}</small> : null}
             </span>
-          </Line>
-        ) : null}
-        {workspaceCaps.length > 0 ? (
-          <Line label={t("plugins:staged.workspace")}>
-            <div
-              data-staged-workspace=""
-              data-staged-change={diff.addedWorkspace.size > 0 ? "workspace" : undefined}
-              className={cn(
-                "flex flex-col gap-1.5 rounded-md p-2",
-                diff.addedWorkspace.size > 0
-                  ? "bg-warn/8 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_48%,transparent)]"
-                  : "bg-secondary/45 shadow-[inset_0_0_0_1px_var(--border)]",
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
-                {workspaceCaps.map((cap) => {
-                  const addedCap = diff.addedWorkspace.has(cap);
-                  return (
-                    <span
-                      key={cap}
-                      data-staged-workspace-cap={cap}
-                      data-staged-change={addedCap ? "workspace" : undefined}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium",
-                        addedCap
-                          ? "bg-warn/14 text-warn shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warn)_40%,transparent)]"
-                          : "bg-background/80 text-foreground shadow-[inset_0_0_0_1px_var(--border)]",
-                      )}
-                    >
-                      {cap === "files" ? (
-                        <FileText className="size-3 shrink-0 opacity-80" aria-hidden />
-                      ) : (
-                        <GitBranch className="size-3 shrink-0 opacity-80" aria-hidden />
-                      )}
-                      <span>{t(cap === "files" ? "plugins:workspace.capFiles" : "plugins:workspace.capGit")}</span>
-                      {addedCap ? <small className="font-sans">{t("plugins:staged.added")}</small> : null}
-                    </span>
-                  );
-                })}
-                <span className="text-caption text-muted-foreground">{t("plugins:staged.workspacePerProject")}</span>
-              </div>
-              <div className="flex items-start gap-1.5 rounded bg-warn/12 px-2 py-1.5 text-caption leading-snug text-foreground">
-                <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
-                <span>{t("plugins:workspace.riskNote")}</span>
-              </div>
-            </div>
           </Line>
         ) : null}
         {m.mcp.length > 0 || diff.removedMcp.length > 0 ? (

@@ -49,11 +49,7 @@ export interface StagedPlugin {
   /** 是更新已经装着的插件时，比原来多要了哪些权限（要再问主人一次） */
   upgrade?: {
     from: string;
-    addedHosts: string[];
-    addedMedia: boolean;
-    addedSystemMonitor?: boolean;
     addedTools: boolean;
-    addedWorkspace?: ("files" | "git")[];
     mcpChanged: string[];
     /** 新要了开场带入（adr-027 §9.1） */
     addedContext?: boolean;
@@ -102,12 +98,7 @@ export function placeholderManifest(id: string): PluginManifest {
     version: "0.0.0",
     engine: "*",
     ui: "",
-    permissions: {
-      hosts: [],
-      media: false,
-      systemMonitor: false,
-      tools: false,
-    },
+    permissions: { tools: false },
     menu: [],
     widgets: [],
     desktop: [],
@@ -188,28 +179,15 @@ export function readStagedPlugin(raw: unknown): StagedPlugin | undefined {
   if (u) {
     const from =
       typeof u.from === "string" && COMMIT.test(u.from) ? u.from : undefined;
-    const hosts = Array.isArray(u.addedHosts)
-      ? u.addedHosts.filter((h) => typeof h === "string")
-      : undefined;
-    if (!from || !hosts || typeof u.addedMedia !== "boolean") return undefined;
+    if (!from) return undefined;
     upgrade = {
       from,
-      addedHosts: hosts,
-      addedMedia: u.addedMedia,
       addedTools: u.addedTools === true,
-      addedWorkspace: Array.isArray(u.addedWorkspace)
-        ? u.addedWorkspace.filter(
-            (cap): cap is "files" | "git" => cap === "files" || cap === "git",
-          )
-        : [],
       mcpChanged:
         Array.isArray(u.mcpChanged) &&
         u.mcpChanged.every((id) => typeof id === "string")
           ? u.mcpChanged
           : [],
-      ...(typeof u.addedSystemMonitor === "boolean"
-        ? { addedSystemMonitor: u.addedSystemMonitor }
-        : {}),
       ...(u.addedContext === true ? { addedContext: true } : {}),
       ...(Array.isArray(u.addedFreeTools) &&
       u.addedFreeTools.length > 0 &&

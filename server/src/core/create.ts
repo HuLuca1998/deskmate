@@ -7,8 +7,6 @@ import { mountAll, type Services } from "../http/mount.ts";
 import { removeRuntime, writeRuntime } from "../http/runtime-file.ts";
 import { createApiServer, listenPlan, newToken } from "../http/server.ts";
 import { createMcpWith } from "../mcp/create.ts";
-import { reapOrphans } from "../supervisor/reap.ts";
-import { Supervisor } from "../supervisor/supervisor.ts";
 import { startNowPlaying } from "../media/start.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
@@ -27,8 +25,12 @@ import { UiService } from "../modules/ui/service.ts";
 import { Updater } from "../modules/update/updater.ts";
 import { wireWorkspace } from "../modules/workspace/wire.ts";
 import { systemGit } from "../plugins/git.ts";
+import { NodePluginHosts } from "../plugins/node-host.ts";
+import { pluginStatic } from "../plugins/static.ts";
 import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
+import { reapOrphans } from "../supervisor/reap.ts";
+import { Supervisor } from "../supervisor/supervisor.ts";
 import { MacSystemCollector } from "../system-monitor/collector.ts";
 import { inertDesktop } from "./desktop.ts";
 import type { CoreHost } from "./host.ts";
@@ -118,16 +120,16 @@ export async function createCore(host: CoreHost): Promise<Core> {
     events,
     projects: () => chatRef?.projects,
     desktop,
-    ...(host.clearPluginStorage
-      ? { clearStorage: host.clearPluginStorage }
-      : {}),
   });
   const plugins = new PluginService({
     root:
       home?.pluginsInstalledDir ?? path.join(os.tmpdir(), "deskmate-plugins"),
     records: new JsonFile(home?.pluginsDir, "registry.json"),
     git: host.git ?? systemGit,
-    hosts: host.pluginHosts ?? { start: () => {}, stop: () => {} },
+    hosts: {
+      start: (id, onGone) => pluginHost.start(id, onGone),
+      stop: (id, opts) => pluginHost.stop(id, opts),
+    },
     events,
     state: pluginState,
     lifecycle: workspace.lifecycle,
@@ -200,6 +202,30 @@ export async function createCore(host: CoreHost): Promise<Core> {
   });
   const { environment, mcp, chat, codex } = stack;
   chatRef = chat;
+  // 插件 2.0 的宿主（adr-030 §4）：有后台代码的插件一个 Node 进程，经看护器起
+  const pluginsRoot =
+    home?.pluginsStateDir ?? path.join(os.tmpdir(), "deskmate-plugin-state");
+  const pluginsCache =
+    home?.pluginsCacheDir ?? path.join(os.tmpdir(), "deskmate-plugin-cache");
+  const pluginHost = new NodePluginHosts({
+    supervisor,
+    events,
+    service: plugins,
+    state: pluginState,
+    desktop,
+    tools: () => mcp.service.hub,
+    workspace: () => workspace.service,
+    projects: () =>
+      chat.projects
+        .list()
+        .map((p) => ({ id: p.id, name: p.name, path: p.path })),
+    dirs: (id) => ({
+      dataDir: path.join(pluginsRoot, id, "files"),
+      cacheDir: path.join(pluginsCache, id, "files"),
+    }),
+    mode: test ? "test" : "normal",
+    log: host.log,
+  });
   const services: Services = {
     workspace: workspace.service,
     app: new AppService(() => ({
@@ -224,6 +250,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     discord,
     plugins,
     pluginState,
+    pluginHost,
     desktop,
     storage,
     systemMonitor,
@@ -242,6 +269,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     events,
     log: host.log,
     mcp: mcp.handle,
+    plugins: pluginStatic(() => plugins),
     ...(host.webDir ? { web: { dir: host.webDir } } : {}),
     lan: host.listenHost !== undefined && host.listenHost !== "127.0.0.1",
   });

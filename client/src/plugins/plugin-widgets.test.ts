@@ -116,7 +116,7 @@ test("页面组件：地址带上清单的 ui 目录", () => {
   assert.deepEqual(page?.view({ w: 4, h: 3 }, ctx), {
     shape: "page",
     plugin: "hello",
-    src: "deskmate-plugin://hello/dist/ui/w.html",
+    src: "/plugins/hello/dist/ui/w.html",
   });
 });
 

@@ -2,6 +2,7 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { PLUGIN_ID } from "../../contract/plugins/manifest.ts";
 import { readRef, readSource } from "../../contract/plugins/source.ts";
 import type { Handler } from "../../http/router.ts";
+import type { NodePluginHosts } from "../../plugins/node-host.ts";
 import type { DesktopCards } from "./desktop.ts";
 import type { PluginService } from "./service.ts";
 import type { PluginState } from "./state.ts";
@@ -10,6 +11,12 @@ function field(body: unknown, name: string): unknown {
   return typeof body === "object" && body !== null && !Array.isArray(body)
     ? (body as Record<string, unknown>)[name]
     : undefined;
+}
+
+function text(raw: unknown, name: string): string {
+  if (typeof raw !== "string" || !raw || raw.length > 64)
+    throw new ApiError(ERRORS.invalid, { field: name });
+  return raw;
 }
 
 function idOf(raw: unknown): string {
@@ -30,7 +37,26 @@ export const pluginsApi = (
   service: PluginService,
   state: PluginState,
   desktop: DesktopCards,
+  host: Pick<NodePluginHosts, "page" | "presenceFrom">,
 ) => ({
+  pluginsRelay: (({ body }) =>
+    host.page(
+      idOf(field(body, "id")),
+      text(field(body, "method"), "method"),
+      field(body, "params") ?? null,
+      text(field(body, "frame"), "frame"),
+    )) satisfies Handler,
+  pluginsPresence: (({ body }) => {
+    const visible = field(body, "visible");
+    if (typeof visible !== "boolean" && visible !== null)
+      throw new ApiError(ERRORS.invalid, { field: "visible" });
+    host.presenceFrom(
+      idOf(field(body, "id")),
+      text(field(body, "frame"), "frame"),
+      visible,
+    );
+    return null;
+  }) satisfies Handler,
   pluginsRestart: (({ body }) =>
     service.restart(idOf(field(body, "id")))) satisfies Handler,
   pluginsList: (() => service.list()) satisfies Handler,

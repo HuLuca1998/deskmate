@@ -32,6 +32,8 @@ export const EVENT_TYPES = [
   "plugins.widgetView",
   "plugins.settingsChanged",
   "plugins.desktopChanged",
+  /** 插件 2.0：推给某个插件页面的（设置、数据变了，broadcast），{ id, type, ... } */
+  "plugins.event",
   "storage.changed",
   "mcp.changed",
   "projects.changed",

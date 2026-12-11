@@ -14,7 +14,7 @@
 | 推送（server → 命令行、curl） | 同一个服务上的 SSE：`GET /api/v1/events/stream`，事件格式和 WebSocket 那条一样 |
 | 界面怎么找到它 | preload 交出地址和令牌（`window.deskmate.getEndpoint()`）。这是 Electron 跨进程消息**唯一**剩下的用处 |
 | 命令行怎么找到它 | 专属数据目录（`~/.deskmate/`，adr-014）里的 `runtime.json`（端口、令牌、进程号），只有本人可读（0600），app 退出时删掉 |
-| 外来插件怎么调 | 不走这个 HTTP 服务。插件的页面请求自己来源下的 `deskmate-plugin://<id>/__api/v1/...`，由协议处理函数转给同一套 service；按主机名认插件，不发令牌（[adr-009](../adr-009-外来插件与热安装.md) 补记） |
+| 外来插件怎么调 | 插件后台是看护器起的 Node 进程，经 stdio JSON-RPC 调转接表（`plugins/bridge.ts`）；页面在 sandbox iframe 里，经父页面转成 `pluginsRelay`（带界面的令牌）。页面文件 `/plugins/<id>/…` 和 `/__deskmate/sdk.js` 不要令牌、回 `Access-Control-Allow-Origin: *`（[adr-030](../adr-030-web为主与插件出沙箱.md) 补记） |
 
 - **每个请求都带令牌**：`Authorization: Bearer <令牌>`。令牌每次启动随机生成，不存盘（`runtime.json` 除外）。
 - **只认本机**：`Host` 必须是 `127.0.0.1:<端口>` 或 `localhost:<端口>`，挡住网页借浏览器打本机端口（DNS rebinding）；不回 CORS 头。

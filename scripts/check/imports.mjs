@@ -7,14 +7,15 @@
  *   4. server 不引 client
  *   6. server 里只有外壳碰 electron（adr-030 §3）：index.ts、windows/、shell/、preload/、selfcheck/；
  *      core 和各模块要在纯 Node 里跑（serve.ts、接口测试、无头自查）
- *   5. 发给插件的 sdk（server/src/plugins/sdk-*.ts）跑在插件的沙箱页面里：只许互相引用，
- *      引了别的，编出来的 sdk.js 会去取一个协议不发的文件，所有插件都连不上
+ *   5. 插件 2.0 的两头单独跑（adr-030 §4）：页面 sdk（server/src/plugins/page-sdk.ts）原样发给浏览器，什么都不许引；
+ *      插件进程里的 runner.ts 只许引 rpc.ts 和 node:*，引了宿主的别处，插件进程会把半个宿主加载进来
  */
 import path from "node:path";
 import { read, repoFiles, report } from "./repo.mjs";
 
 const SPEC = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
-const SDK = /^server\/src\/plugins\/sdk-[a-z-]+\.ts$/;
+const PAGE_SDK = "server/src/plugins/page-sdk.ts";
+const RUNNER = "server/src/plugins/runner.ts";
 const SHELL = /^server\/src\/(index\.ts|(windows|shell|preload|selfcheck)\/)/;
 const errors = [];
 const files = repoFiles().filter((f) => /^(client|server)\/src\/.*\.(ts|tsx|cts|mts)$/.test(f));
@@ -26,6 +27,8 @@ for (const file of files) {
     const bad = (why) => errors.push(`${file}: 引用了 ${spec}——${why}`);
     if (spec === "electron" && file.startsWith("server/") && !SHELL.test(file))
       bad("只有外壳（index.ts、windows/、shell/、preload/、selfcheck/）碰 electron，core 要在纯 Node 里跑");
+    if (file === PAGE_SDK) bad("页面 sdk 原样发给浏览器，什么都不许引");
+    if (file === RUNNER && spec === "electron") bad("插件进程是纯 Node");
     if (spec === "electron" || spec.startsWith("node:")) {
       if (inContract && !test) bad("contract 只放纯函数，两边都要能用");
       if (file.startsWith("client/") && !test) bad("界面跑在页面里，碰不到 Electron 和 Node");
@@ -37,7 +40,7 @@ for (const file of files) {
       bad("client 只能引用 server/src/contract/");
     }
     if (file.startsWith("server/") && target.startsWith("client/")) bad("server 不引 client");
-    if (SDK.test(file) && !SDK.test(target)) bad("sdk 只许引用同目录的 sdk-*.ts（名单在 plugins/files.ts 的 SDK_MODULES）");
+    if (file === RUNNER && target !== "server/src/plugins/rpc.ts") bad("runner 只许引 rpc.ts 和 node:*");
     if (inContract && !target.startsWith("server/src/contract/")) bad("contract 只引 contract 自己");
   }
 }

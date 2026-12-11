@@ -35,7 +35,6 @@ test("fresh install has no upgrade diff highlights", () => {
   const diff = stagedUpgradeDiff(makeStaged());
   assert.equal(diff.moreAsked, false);
   assert.equal(diff.addedTools, false);
-  assert.equal(diff.addedWorkspace.size, 0);
   assert.equal(diff.changedMcp.size, 0);
   assert.deepEqual(diff.removedMcp, []);
 });
@@ -45,15 +44,12 @@ test("upgrade marks added tools and only the changed MCP entry", () => {
     makeStaged({
       upgrade: {
         from: "b".repeat(40),
-        addedHosts: ["https://new.example.com"],
-        addedMedia: false,
         addedTools: true,
         mcpChanged: ["docs"],
       },
     }),
   );
   assert.equal(diff.moreAsked, true);
-  assert.equal(diff.addedHosts.has("https://new.example.com"), true);
   assert.equal(diff.addedTools, true);
   assert.equal(diff.changedMcp.has("docs"), true);
   assert.equal(diff.changedMcp.has("status"), false);
@@ -65,8 +61,6 @@ test("upgrade tracks removed MCP ids that are no longer in manifest", () => {
     makeStaged({
       upgrade: {
         from: "b".repeat(40),
-        addedHosts: [],
-        addedMedia: false,
         addedTools: false,
         mcpChanged: ["legacy-mcp"],
       },
@@ -82,32 +76,10 @@ test("upgrade with unchanged permissions and MCP does not trigger moreAsked", ()
     makeStaged({
       upgrade: {
         from: "b".repeat(40),
-        addedHosts: [],
-        addedMedia: false,
         addedTools: false,
-        addedWorkspace: [],
         mcpChanged: [],
       },
     }),
   );
   assert.equal(diff.moreAsked, false);
-  assert.equal(diff.addedWorkspace.size, 0);
-});
-
-test("upgrade marks addedWorkspace capabilities and sets moreAsked", () => {
-  const diff = stagedUpgradeDiff(
-    makeStaged({
-      upgrade: {
-        from: "b".repeat(40),
-        addedHosts: [],
-        addedMedia: false,
-        addedTools: false,
-        addedWorkspace: ["git"],
-        mcpChanged: [],
-      },
-    }),
-  );
-  assert.equal(diff.moreAsked, true);
-  assert.equal(diff.addedWorkspace.has("git"), true);
-  assert.equal(diff.addedWorkspace.has("files"), false);
 });

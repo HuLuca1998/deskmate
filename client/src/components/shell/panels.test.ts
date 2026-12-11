@@ -8,24 +8,20 @@ test("插件面板表：没取到插件列表前是 loaded=false；填进来后�
   assert.equal(panelMeta("pluginHelloMain"), undefined);
   let told = 0;
   const off = subscribePluginPanels(() => told++);
-  setPluginPanels([
-    { id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "deskmate-plugin://hello/index.html" } },
-  ]);
+  setPluginPanels([{ id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "/plugins/hello/index.html" } }]);
   assert.equal(told, 1);
   assert.equal(getPluginPanels().loaded, true);
   assert.equal(panelMeta("pluginHelloMain")?.plugin?.id, "hello");
   assert.equal(panelMeta("home")?.id, "home", "自带的面板照样认");
   assert.equal(panelMeta("sessions")?.id, "sessions", "不在菜单里列的「对话」页也认");
   assert.ok(PANEL_IDS.includes("sessions"), "存下来的版面里有「对话」页时放行");
-  setPluginPanels([
-    { id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "deskmate-plugin://hello/index.html" } },
-  ]);
+  setPluginPanels([{ id: "pluginHelloMain", icon: Puzzle, plugin: { id: "hello", src: "/plugins/hello/index.html" } }]);
   assert.equal(told, 1, "一样的再填一次不通知");
   setPluginPanels([
     {
       id: "pluginHelloMain",
       icon: Puzzle,
-      plugin: { id: "hello", src: "deskmate-plugin://hello/index.html", error: { reason: "crashed", retryAt: 100 } },
+      plugin: { id: "hello", src: "/plugins/hello/index.html", error: { reason: "crashed", retryAt: 100 } },
     },
   ]);
   assert.equal(told, 2, "插件进入出错态要通知");
@@ -34,7 +30,7 @@ test("插件面板表：没取到插件列表前是 loaded=false；填进来后�
     {
       id: "pluginHelloMain",
       icon: Puzzle,
-      plugin: { id: "hello", src: "deskmate-plugin://hello/index.html", error: { reason: "crashed" } },
+      plugin: { id: "hello", src: "/plugins/hello/index.html", error: { reason: "crashed" } },
     },
   ]);
   assert.equal(told, 3, "retryAt 清除（停在出错态）也要通知");

@@ -46,7 +46,7 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
     name: "sample",
     description: "d",
     version: "1.0.0",
-    engines: { deskmate: "^1.0" },
+    engines: { deskmate: "^2.0" },
     main: "main.js",
   };
   const http = {
@@ -75,10 +75,9 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
     const active = service.active("sample");
     assert.ok(active);
     return servePluginFile(
-      new URL("deskmate-plugin://sample/main.js"),
+      new URL("http://127.0.0.1/main.js"),
       active.manifest,
       active.dir,
-      undefined,
       active.commit,
       async (file) => {
         reads++;
@@ -132,7 +131,7 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
   assert.equal(reads, 4);
 });
 
-test("工作区升级按能力列 addedWorkspace，卸载不论 keepData 都通知撤授权", async (t) => {
+test("卸载不论 keepData 都通知撤授权", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "upgrade-workspace-"));
   const events = new EventHub();
   const state = new PluginState({}, events);
@@ -167,7 +166,7 @@ test("工作区升级按能力列 addedWorkspace，卸载不论 keepData 都通�
   });
   const source = path.join(dir, "source");
   fs.mkdirSync(source);
-  const write = (workspace: unknown) =>
+  const write = () =>
     fs.writeFileSync(
       path.join(source, "deskmate-plugin.json"),
       JSON.stringify({
@@ -175,8 +174,7 @@ test("工作区升级按能力列 addedWorkspace，卸载不论 keepData 都通�
         name: "s",
         description: "d",
         version: "1.0.0",
-        engines: { deskmate: "^1.0" },
-        permissions: { workspace },
+        engines: { deskmate: "^2.0" },
       }),
     );
   const install = async () => {
@@ -184,23 +182,11 @@ test("工作区升级按能力列 addedWorkspace，卸载不论 keepData 都通�
     assert.ok(p);
     await service.install(p.token);
   };
-  write({});
+  write();
   await install();
   assert.equal(service.sourceOf("sample"), source);
-  write({ files: "read" });
-  let p = readStagedPlugin(await service.upgrade("sample"));
-  assert.ok(p);
-  assert.deepEqual(p.upgrade?.addedWorkspace, ["files"]);
-  await service.install(p.token);
-  write({ files: "read", git: "read" });
-  p = readStagedPlugin(await service.upgrade("sample"));
-  assert.ok(p);
-  assert.deepEqual(p.upgrade?.addedWorkspace, ["git"]);
-  await service.install(p.token);
-  p = readStagedPlugin(await service.upgrade("sample"));
-  assert.deepEqual(p?.upgrade?.addedWorkspace, []);
   await service.setEnabled("sample", false);
-  assert.equal(stopped.length, 3);
+  assert.equal(stopped.length, 1);
   await service.remove("sample", true);
   assert.deepEqual(uninstalled, ["sample"]);
   await install();

@@ -15,7 +15,9 @@
 // 1.11.0（2026-12-10）：agent 一侧补四样——开场带入 ctx.context 与 permissions.context、回执撤回 ctx.receipts、
 //   装时免问 permissions.freeTools、数据配额 permissions.dataQuota；工具结果可带 view，来处带 audience（adr-027 §9、adr-028）
 // 1.12.0（2026-12-11）：contributes.mcp 的 stdio 条目能写 ${plugin}（安装目录）和 keepAlive（插件开着就起）（adr-029 §3.1）
-export const PLUGIN_API_VERSION = "1.12.0";
+// 2.0.0（2026-12-11）：插件出沙箱（adr-030 §4）——后台是 Node 进程（stdio JSON-RPC），页面在 sandbox iframe 里经父页面转；
+//   ctx 去掉 media、system、workspace、git（插件自己做），http.fetch 直连；页面加 call / handle；permissions 只剩 tools、context、freeTools、dataQuota
+export const PLUGIN_API_VERSION = "2.0.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

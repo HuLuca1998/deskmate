@@ -17,10 +17,7 @@ const good = {
   engines: { deskmate: "^1.0" },
   main: "dist/main.js",
   ui: "dist/ui/",
-  permissions: {
-    hosts: ["https://lrclib.net", "https://*.music.126.net"],
-    media: true,
-  },
+  permissions: {},
   contributes: {
     menu: [{ id: "main", title: "歌词", icon: "music", page: "index.html" }],
     widgets: [
@@ -75,11 +72,11 @@ const errorsOf = (raw: unknown): string[] => {
 test("页面地址：带上 ui 目录；没有 ui 目录时就在仓库根", () => {
   assert.equal(
     pageUrl({ id: "lyrics", ui: "dist/ui" }, "index.html"),
-    "deskmate-plugin://lyrics/dist/ui/index.html",
+    "/plugins/lyrics/dist/ui/index.html",
   );
   assert.equal(
     pageUrl({ id: "lyrics", ui: "" }, "a/b.html"),
-    "deskmate-plugin://lyrics/a/b.html",
+    "/plugins/lyrics/a/b.html",
   );
 });
 
@@ -94,7 +91,6 @@ test("清单：好的收下并规整", () => {
     ["home"],
     "页面组件只能放首页",
   );
-  assert.equal(r.manifest.permissions.media, true);
   assert.equal(r.manifest.settings.fields.length, 1);
 });
 
@@ -104,9 +100,6 @@ test("清单：只有必填项也能装，四个挂载处都可以没有", () =>
   assert.ok(r.ok);
   assert.deepEqual(r.manifest.menu, []);
   assert.deepEqual(r.manifest.permissions, {
-    hosts: [],
-    media: false,
-    systemMonitor: false,
     tools: false,
   });
 });
@@ -129,19 +122,18 @@ test("清单：路径不许跳出仓库", () => {
   ]);
 });
 
-test("清单：地址只许 http/https/ws/wss 的主机，不许本 app 的插件协议", () => {
-  const withHosts = (hosts: unknown) => ({ ...good, permissions: { hosts } });
-  assert.deepEqual(errorsOf(withHosts(["deskmate-plugin://other"])), [
-    "permissions.hosts.0",
-  ]);
-  assert.deepEqual(errorsOf(withHosts(["https://a.com/path"])), [
-    "permissions.hosts.0",
-  ]);
-  assert.deepEqual(errorsOf(withHosts(["*"])), ["permissions.hosts.0"]);
-  assert.deepEqual(errorsOf(withHosts(["file:///etc"])), [
-    "permissions.hosts.0",
-  ]);
-  assert.deepEqual(errorsOf(withHosts(["wss://x.io:8443"])), []);
+test("清单：拒绝插件 2.0 已移除的权限，并报告对应键名", () => {
+  for (const [key, value] of Object.entries({
+    hosts: ["https://lrclib.net"],
+    media: true,
+    systemMonitor: false,
+    workspace: {},
+  })) {
+    assert.deepEqual(readManifest({ ...good, permissions: { [key]: value } }), {
+      ok: false,
+      errors: [`permissions.${key}`],
+    });
+  }
 });
 
 test("清单：组件尺寸、重复 id、版本写法", () => {
@@ -296,12 +288,7 @@ test("设置值：读回来缺的补默认、坏的退默认；改的时候坏�
   assert.deepEqual(patchSettingsValues(fields, cur, [1]), { badKey: "" });
 });
 
-test("清单：通配只许落在至少两段的域名上；桌面卡片不能大到挡住屏幕", () => {
-  const withHosts = (hosts: unknown) => ({ ...good, permissions: { hosts } });
-  assert.deepEqual(errorsOf(withHosts(["https://*.com"])), [
-    "permissions.hosts.0",
-  ]);
-  assert.deepEqual(errorsOf(withHosts(["https://*.music.126.net"])), []);
+test("清单：桌面卡片不能大到挡住屏幕", () => {
   const card = (width: number, height: number) => ({
     ...good,
     contributes: {
@@ -329,28 +316,15 @@ test("tools 权限必须有后台 main", () => {
   assert.equal(readManifest({ ...base, main: "main.js" }).ok, true);
 });
 
-test("1.7 工作区清单：只认 read、空对象没声明、opens 和 launcher 限制", () => {
-  const parse = (workspace: unknown, contributes: unknown = {}) =>
-    readManifest({ ...good, permissions: { workspace }, contributes });
-  for (const cap of ["files", "git"])
-    for (const bad of ["write", true, null, 1]) {
-      const r = parse({ [cap]: bad });
-      assert.ok(!r.ok);
-      assert.ok(r.errors.includes("permissions.workspace"));
-    }
-  const empty = parse({});
-  assert.ok(empty.ok);
-  assert.equal(empty.manifest.permissions.workspace, undefined);
+test("1.7 工作区清单：opens 和 launcher 限制", () => {
+  const parse = (contributes: unknown) =>
+    readManifest({ ...good, contributes });
   const opens = [{ kind: "file", exts: [".ts", ".tsx"] }, { kind: "gitDiff" }];
   const launcher = [
     { id: "workbench", title: "工作台", icon: "folder", page: "index.html" },
   ];
-  const valid = parse({ files: "read", git: "read" }, { opens, launcher });
+  const valid = parse({ opens, launcher });
   assert.ok(valid.ok);
-  assert.deepEqual(valid.manifest.permissions.workspace, {
-    files: "read",
-    git: "read",
-  });
   assert.deepEqual(valid.manifest.opens, opens);
   assert.deepEqual(valid.manifest.launcher, launcher);
   for (const opens of [
@@ -359,7 +333,7 @@ test("1.7 工作区清单：只认 read、空对象没声明、opens 和 launche
     [{ kind: "file", exts: [".TS"] }],
     [{ kind: "file", exts: Array(51).fill(".ts") }],
   ]) {
-    const r = parse({}, { opens });
+    const r = parse({ opens });
     assert.ok(!r.ok);
     assert.ok(r.errors.includes("contributes.opens"));
   }
@@ -370,7 +344,7 @@ test("1.7 工作区清单：只认 read、空对象没声明、opens 和 launche
     })),
     [{ ...launcher[0], page: "../bad.html" }],
   ])
-    assert.equal(parse({}, { launcher: invalidLauncher }).ok, false);
+    assert.equal(parse({ launcher: invalidLauncher }).ok, false);
 });
 
 test("1.8 opens 可以指定由哪个菜单页处理：只能指自己声明过的菜单项", () => {
@@ -433,9 +407,6 @@ test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dat
 
 test("agentGrowth：新要开场带入、新加免问工具、配额变大才算多要", () => {
   const base = {
-    hosts: [],
-    media: false,
-    systemMonitor: false,
     tools: true,
   };
   assert.deepEqual(agentGrowth(base, base), {});

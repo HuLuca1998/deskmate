@@ -1,4 +1,3 @@
-import type { Supervisor } from "../../supervisor/supervisor.ts";
 import type {
   McpEntry,
   McpKind,
@@ -11,6 +10,7 @@ import type { EventHub } from "../../http/events-hub.ts";
 import type { DownstreamTool } from "../../mcp/downstream.ts";
 import type { Conn } from "../../mcp/downstreams.ts";
 import type { JsonFile } from "../../store/json-file.ts";
+import type { Supervisor } from "../../supervisor/supervisor.ts";
 import type { Vault } from "./secrets.ts";
 
 /** MCP 登记表（service.ts）用的几样形状和常量：拆出来只是因为那个文件到了 500 行上限 */

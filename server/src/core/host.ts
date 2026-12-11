@@ -5,7 +5,6 @@ import type { EnvironmentService } from "../modules/environment/service.ts";
 import type { Vault } from "../modules/mcp/secrets.ts";
 import type { PermissionSystem } from "../modules/permissions/service.ts";
 import type { CardWindows } from "../modules/plugins/desktop.ts";
-import type { PluginServiceDeps } from "../modules/plugins/service.ts";
 import type { BuildInfo } from "../modules/update/build-info.ts";
 import type { GitRunner } from "../plugins/git.ts";
 import type { PortPlan } from "../store/runtime-mode.ts";
@@ -53,10 +52,6 @@ export interface CoreHost {
   cards?: CardWindows;
   /** 系统权限（辅助功能之类） */
   permissions?: PermissionSystem;
-  /** 插件后台（插件 2.0 之前是 Electron 的隐藏窗口） */
-  pluginHosts?: PluginServiceDeps["hosts"];
-  /** 插件卸掉后清它在浏览器里存的东西 */
-  clearPluginStorage?: (id: string) => Promise<void>;
   /** 设置变了：外壳同步窗口底色、菜单之类 */
   onSettings?: (next: Settings) => void;
   /** 更新：当前 .app 在哪（开发态 null，只能看不能装） */

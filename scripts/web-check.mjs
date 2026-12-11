@@ -305,6 +305,19 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   const openFrames = await openFramesPromise;
   const tree = find("bench/tree");
   step("文件开在对话左边", Boolean(tree) && tree.left + tree.width <= chat().left + 2, JSON.stringify(tree));
+  // 插件 2.0 整条线：视图页面在 sandbox iframe 里 → 父页面转 → 服务 → 插件进程 → 回来（adr-030 补记）
+  const pong = await page
+    .frameLocator('[data-workbench-view="bench/tree"] iframe')
+    .locator('#out[data-state="ready"]')
+    .textContent({ timeout: 10_000 })
+    .catch((err) => `没回：${String(err).split("\n")[0]}`);
+  step("插件视图调到自己的后台（页面 → 父页面 → 插件进程 → 回来）", pong === "bench · hi", pong ?? "");
+  // iframe 元素和页面的 color-scheme 对不上时 Chromium 铺白底（深色下一整块白）：元素要固定 light
+  const frameScheme = await page
+    .locator('[data-workbench-view="bench/tree"] iframe')
+    .evaluate((n) => getComputedStyle(n).colorScheme)
+    .catch(() => "无");
+  step("插件 iframe 的 color-scheme 固定 light（不铺白底）", frameScheme === "light", frameScheme);
   step("视图打开动效量帧", openFrames.frames > 0, `${openFrames.frames} 帧，中位 ${openFrames.medianMs}ms，最大 ${openFrames.maxMs}ms，慢帧 ${openFrames.slowFrames}`);
 
   // A-1: 深色分界看得见（工具底色 !== 对话底色，分隔缝颜色 !== 对话底色）
@@ -357,9 +370,9 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
     );
   }
 
-  // E-13: 浏览器里显示清晰的占位提示而不是空白
+  // E-13: 浏览器里插件视图照常加载（插件 2.0 页面走本机服务，不再是只有客户端认的协议）
   const webState = await page.locator('[data-workbench-view="bench/tree"]').getAttribute("data-workbench-state");
-  step("浏览器插件视图显示清晰占位态", webState === "web-unavailable", `state=${webState}`);
+  step("浏览器里插件视图加载好了", webState === "ready", `state=${webState}`);
 
   // 预览视图：宽档停靠在右边；中档对话让不出地方时改用盖层滑入（F-14）
   const overlayFramesPromise = size.id === "mid" ? measureFrames(page, 320) : null;

@@ -15,12 +15,7 @@ import { runChatCheck } from "./chat-check.ts";
 import { runDropCheck } from "./drop-check.ts";
 import { runEditCheck } from "./edit-check.ts";
 import { runMcpCheck } from "./mcp-check.ts";
-import { runPluginCheck } from "./plugin-check.ts";
-import { runPluginErrorCheck } from "./plugin-error-check.ts";
-import { runPluginUpdateCheck } from "./plugin-update-check.ts";
 import { runSplitCheck } from "./split-check.ts";
-import { runWorkspaceGrantCheck } from "./workspace-grant-check.ts";
-import { runWorkspacePluginCheck } from "./workspace-plugin-check.ts";
 
 /**
  * 自查（--shots=<目录>）：把客户端摆成几种样子，各存一张窗口自己的画面
@@ -152,85 +147,6 @@ export async function runShots(
       );
     }
     ui.setEditing(false);
-    console.log("SHOTS_DONE");
-    return;
-  }
-
-  // --only=plugin-update：插件市场已装版本号、一键全部更新、多要权限审批卡、查更新静默失败（深浅各一套）
-  if (services.only === "plugin-update" && services.plugins) {
-    await runPluginUpdateCheck(
-      win,
-      {
-        plugins: services.plugins,
-        settings: hub,
-        ui,
-      },
-      shot,
-    );
-    console.log("SHOTS_DONE");
-    return;
-  }
-
-  // --only=plugin-error：插件出错全套界面（菜单项标记、正在重启/已停面板、失败提示、重启恢复）+ 更新审批卡新加两行
-  if (services.only === "plugin-error" && services.plugins) {
-    await runPluginErrorCheck(
-      win,
-      {
-        plugins: services.plugins,
-        placements: services.placements,
-        settings: hub,
-        ui,
-      },
-      shot,
-    );
-    console.log("SHOTS_DONE");
-    return;
-  }
-
-  // --only=workspace-grant：工作区授权卡、审批卡工作区行与标黄、设置里的授权列表与撤销（深浅各一套）
-  if (services.only === "workspace-grant" && services.plugins) {
-    await runWorkspaceGrantCheck(
-      win,
-      {
-        plugins: services.plugins,
-        settings: hub,
-        ui,
-      },
-      shot,
-    );
-    console.log("SHOTS_DONE");
-    return;
-  }
-
-  // --only=workspace-plugin：真开发客户端里实测工作区插件（安装、授权、文件预览、实时刷新、Git、省电、撤销）
-  if (services.only === "workspace-plugin" && services.plugins) {
-    await runWorkspacePluginCheck(
-      win,
-      {
-        plugins: services.plugins,
-        settings: hub,
-        ui,
-      },
-      shot,
-    );
-    console.log("SHOTS_DONE");
-    return;
-  }
-
-  // --only=plugins：装一个真插件，看组件库分组名、停用后的淡格子、影子层（DESKMATE_TEST_PLUGIN 可换插件）
-  if (services.only === "plugins" && services.plugins) {
-    hub.patch(DARK);
-    await wait(800);
-    await runPluginCheck(
-      win,
-      {
-        plugins: services.plugins,
-        placements: services.placements,
-        ui,
-        settings: hub,
-      },
-      dir,
-    );
     console.log("SHOTS_DONE");
     return;
   }

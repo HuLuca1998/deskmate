@@ -1,4 +1,3 @@
-import type { Supervisor } from "./supervisor/supervisor.ts";
 import os from "node:os";
 import type { Launch } from "./chat/acp/process.ts";
 import { type Chat, createChatWith } from "./chat/create.ts";
@@ -11,6 +10,7 @@ import { createEnvironment } from "./modules/environment/create.ts";
 import type { EnvironmentService } from "./modules/environment/service.ts";
 import type { PluginService } from "./modules/plugins/service.ts";
 import type { DeskmateHome } from "./store/home.ts";
+import type { Supervisor } from "./supervisor/supervisor.ts";
 
 /** 只有装的一方才给得出的几样：客户端给 Electron 的，无头服务给空的或纯 Node 的 */
 export interface StackHost {

@@ -4,14 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { placeholderManifest } from "../contract/plugins/info.ts";
-import { forgetPluginFiles, hostPage, servePluginFile } from "./files.ts";
-
-test("后台 host 明确以 main 连接", () => {
-  assert.match(
-    hostPage({ ...placeholderManifest("sample"), main: "main.js" }).js,
-    /connect\(\{ role: "main" \}\)/,
-  );
-});
+import { forgetPluginFiles, servePluginFile } from "./files.ts";
 
 test("文件缓存：同提交不读盘，换提交和 forget 后重读，保持 no-store", async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "file-cache-"));
@@ -28,14 +21,7 @@ test("文件缓存：同提交不读盘，换提交和 forget 后重读，保持
     return new Uint8Array(await fs.promises.readFile(file));
   };
   const get = (commit: string) =>
-    servePluginFile(
-      new URL("deskmate-plugin://sample/a.js"),
-      m,
-      dir,
-      undefined,
-      commit,
-      read,
-    );
+    servePluginFile(new URL("http://plugin/a.js"), m, dir, commit, read);
   const first = await get("one");
   assert.equal(await first.text(), "a");
   const stat = t.mock.method(fs.promises, "stat");
@@ -64,10 +50,9 @@ test("文件缓存：超过 4 MiB 不缓存；32 MiB 按最近使用顺序淘汰
   const reads = new Map<string, number>();
   const get = (n: number) =>
     servePluginFile(
-      new URL(`deskmate-plugin://${m.id}/${n}.js`),
+      new URL(`http://plugin/${n}.js`),
       m,
       dir,
-      undefined,
       "one",
       async (file) => {
         const name = path.basename(file);
@@ -88,74 +73,22 @@ test("文件缓存：超过 4 MiB 不缓存；32 MiB 按最近使用顺序淘汰
   assert.equal(count(1), 2);
 });
 
-test("hostPage：activate 成功后报告 runtime，五秒内最多一次；activate 失败没有 runtime 监听", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const code = hostPage({
-    ...placeholderManifest("sample"),
-    main: "main.js",
-  }).js;
-  for (const activationFails of [false, true]) {
-    const listeners = new Map<
-      string,
-      (event: { error?: unknown; reason?: unknown }) => void
-    >();
-    const reports: { message: string; phase?: string }[] = [];
-    let now = 0;
-    // 模拟加载到的插件模块与 SDK；实际运行生成的宿主脚本及错误监听。
-    const script = code
-      .replace(/^import .*;$/m, "const connect = async () => ({});")
-      .replace(/await import\([^\n]+\)/, "({ activate: activate })");
-    await runInNewContext(`(async () => { ${script} })()`, {
-      activate: async () => {
-        if (activationFails) throw new Error("activate failed");
-      },
-      addEventListener: (
-        name: string,
-        fn: (event: { error?: unknown; reason?: unknown }) => void,
-      ) => listeners.set(name, fn),
-      Date: { now: () => now },
-      Error,
-      fetch: async (_url: string, init: { body: string }) => {
-        reports.push(JSON.parse(init.body));
-      },
-    });
-    if (activationFails) {
-      assert.equal(listeners.size, 0);
-      assert.deepEqual(reports, [{ message: "activate failed" }]);
-    } else {
-      listeners.get("error")?.({ error: new Error("runtime failed") });
-      listeners.get("unhandledrejection")?.({ reason: "ignored burst" });
-      now = 4999;
-      listeners.get("error")?.({ error: "still ignored" });
-      now = 5000;
-      listeners.get("unhandledrejection")?.({ reason: "next" });
-      assert.deepEqual(reports, [
-        { message: "runtime failed", phase: "runtime" },
-        { message: "next", phase: "runtime" },
-      ]);
-    }
+test("页面文件可跨源加载（sandbox 的 iframe 是不透明来源）、不带 CSP；跳出插件目录的 404", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "file-cors-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "page.html"), "<p>hi</p>");
+  fs.writeFileSync(path.join(os.tmpdir(), "outside-secret.js"), "secret");
+  const m = placeholderManifest("cors-test");
+  const ok = await servePluginFile(new URL("http://plugin/page.html"), m, dir);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("access-control-allow-origin"), "*");
+  assert.equal(ok.headers.get("content-security-policy"), null);
+  for (const bad of [
+    "../outside-secret.js",
+    "%2e%2e/outside-secret.js",
+    "%zz.js",
+  ]) {
+    const r = await servePluginFile(new URL(`http://plugin/${bad}`), m, dir);
+    assert.equal(r.status, 404, bad);
   }
-});
-
-test("sdk 的几个模块都发在 /__deskmate/ 下，名单外的同名文件不当 sdk 发", async () => {
-  const m = placeholderManifest("sample");
-  const asked: (string | undefined)[] = [];
-  const get = (name: string) =>
-    servePluginFile(
-      new URL(`deskmate-plugin://sample/__deskmate/${name}`),
-      m,
-      os.tmpdir(),
-      (n) => {
-        asked.push(n);
-        return `// ${n}`;
-      },
-    );
-  assert.equal(await (await get("sdk.js")).text(), "// sdk.js");
-  assert.equal(
-    await (await get("sdk-workspace.js")).text(),
-    "// sdk-workspace.js",
-  );
-  assert.equal((await get("sdk-types.js")).status, 404);
-  assert.equal((await get("constructor")).status, 404);
-  assert.deepEqual(asked, ["sdk.js", "sdk-workspace.js"]);
 });

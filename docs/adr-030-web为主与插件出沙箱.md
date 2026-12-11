@@ -218,7 +218,8 @@ core 起的子进程有三类：agent（ACP）、外部 MCP 程序、插件后�
 | `id`、`dir`、`dataDir`、`cacheDir`、`mode`、`apiVersion` | `mode` 是 `"normal"` / `"test"` |
 | `log(...)` | 进宿主日志；`console.log` 也被 runner 改到 stderr，stdout 只走协议 |
 | `settings.get/set/onChange` | 同 1.x |
-| `data`、`cache` | **runner 自己实现的**小键值存储：`get(key)`、`set(key, value)`、`delete(key)`、`keys()`，每个键一个 JSON 文件放在 `dataDir` / `cacheDir`。`cache.onCleared(fn)`：主人在设置里清缓存时宿主删目录再通知 |
+| `data`、`cache` | 名字和 1.x 一样（`get/save/read/write/onChange`，`cache.clear/onCleared`）；**仍存在宿主的 PluginState**，经 RPC 读写，已有的数据不用迁 |
+| `http.fetch` | runner 用 Node 自己的 `fetch` 实现，回的形状同 1.x；不再经宿主代发、不再查 `hosts` |
 | `widgets.update`、`desktop.open/close` | 同 1.x |
 | `tools.register`、`receipts.handle`、`context.provide` | 同 1.x，形状不变 |
 | `projects.list/get` | 带项目的绝对路径（工作区插件自己读文件、跑 git） |
@@ -231,13 +232,15 @@ core 起的子进程有三类：agent（ACP）、外部 MCP 程序、插件后�
 **页面的 `ctx`**（`/__deskmate/sdk.js`，路径不变，页面的 import 不用改）
 
 `id`、`apiVersion`、`call(method, params)`、`broadcast` / `onMessage`、`settings.get/set/onChange`、`theme()` / `onTheme`、`ui.visible/onVisibility/frame/onFrame`、`view`、`open(target)` / `onOpen(fn)`。
-页面里**没有** `data`、`cache`、`http`、`media`、`system`、`workspace`、`git`：要什么经 `call` 找自己的后台。
+另有 `data`、`cache`（和后台读写同一份）、`desktop.open/close`。页面里**没有** `http`、`media`、`system`、`workspace`、`git`：要什么经 `call` 找自己的后台。
+
+**一张转接表**（`server/src/plugins/bridge.ts`）：后台经 stdio、页面经父页面转来的 HTTP，调的是同一张表，每个方法标明谁能调。宿主推给插件的（设置变了、数据变了、缓存清了、`broadcast`）后台收 RPC 通知，页面收推送流里的 `plugin.event`。
 
 **`broadcast` 怎么走**：页面发的给后台和这个插件开着的其他页面；后台发的给全部页面。发的那个页面自己不收。
 
 **页面怎么装**：`PluginFrame` 的 iframe 指向 `<服务地址>/plugins/<id>/<ui>/<页面>`，`sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"`。页面是不透明来源，所以 `/plugins/*` 和 `/__deskmate/*` 回 `Access-Control-Allow-Origin: *`（模块脚本要 CORS）。这两个路径**不要令牌**：插件代码来自公开的仓库，不是秘密；页面能做的事都经父页面转，父页面用自己的令牌、只转给这个 iframe 对应的插件。
 
-**父页面的转发**（`client/src/plugins/plugin-frame.tsx`，主项目为插件页面写的唯一一段）：只认 `event.source === 这个 iframe` 的消息；`call` → `POST pluginsCall {id, method, params}`；`broadcast` → `POST pluginsBroadcast`；`settings.set` → 现有的设置接口；推送里的 `plugin.message`（带 `id`）只转给这个插件的 iframe。
+**父页面的转发**（`client/src/plugins/plugin-frame.tsx`，主项目为插件页面写的唯一一段）：只认 `event.source === 这个 iframe` 的消息，一律转成 `POST pluginsPage {id, method, params}`（服务端按转接表查页面能不能调）；推送里的 `plugin.event`（带 `id`）只转给这个插件的 iframe。iframe 露没露着经 `pluginsPresence` 报上去，后台的 `onPresence` 据此知道有没有人在看。（定稿取代 §4 里 `pluginsCall` / `plugin.message` / `/plugins/_sdk/page.js` 的写法：页面 sdk 路径仍是 `/__deskmate/sdk.js`。）
 
 **桌面卡片窗口**：Electron 窗口加载客户端自己的一页（`#/plugin-card/<id>/<卡片>`），那一页里放 `PluginFrame`，转发和主界面同一份。
 

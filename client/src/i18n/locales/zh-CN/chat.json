@@ -170,8 +170,6 @@
     "loadFailed": "{{name}} 加载失败",
     "loadTimeout": "{{name}} 响应超时",
     "retry": "重新加载",
-    "webUnavailable": "浏览器暂不支持加载插件视图",
-    "webUnavailableHint": "请在 macOS 客户端中打开此视图",
     "minSize": "已到最小尺寸",
     "resetSize": "双击恢复默认大小",
     "closeOverlay": "收起视图"

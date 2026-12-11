@@ -34,19 +34,19 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 给 agent 的工具 | `permissions.tools` + `ctx.tools.register` | MCP 网关按对话挂载，没免问的就地问主人 | adr-016、adr-022 §4 |
 | 自带的 MCP 服务 | `contributes.mcp` | 网关当下游连 | adr-016 |
 | 「打开」的处理者 | `contributes.opens[].menu` + `ctx.onOpen` | 界面挑处理者、摆面板（`client/src/components/shell/open-service.ts`） | adr-022 |
-| 请宿主打开 | `ctx.open(target)` | `workspace.open` 动作 → `ui.openTarget` 推送 | adr-022 §3 |
-| 读项目文件、git | `permissions.workspace` + `ctx.workspace` / `ctx.git` | 按项目授权，路径一律相对项目根 | adr-020 |
+| 请宿主打开 | `ctx.open(target)` | 转接表的 `open` → `ui.openTarget` 推送 | adr-022 §3 |
+| 读项目文件、git、联网、正在播放 | 后台自己做（Node 进程，`ctx.projects.list()` 给项目路径） | 宿主不经手 | adr-030 §4 |
 | 数据与缓存 | `ctx.data` / `ctx.cache` / `ctx.settings` | 三层隔离存盘 | [16-plugins](16-plugins.md) §4 |
 
 **给插件接口加一样东西**（宿主这边）：
 
-1. `server/src/plugins/plugin-api.ts` 的 `ACTIONS` 表加一个动作（工作区的在 `plugin-workspace.ts`）。
-2. `sdk-types.ts` 加类型，`sdk-runtime.ts` 或它的 `sdk-*.ts` 模块加方法；新模块登记进 `plugins/files.ts` 的 `SDK_MODULES`。
-3. 新权限、新清单字段在 `contract/plugins/manifest.ts` 读和查；`getContext` 的 `granted` 逐项列出。
+1. `server/src/plugins/bridge.ts` 的 `METHODS` 表加一行，写明谁能调（`only: "backend" | "page"`，不写是两边都能）。
+2. 后台的 ctx 在 `plugins/runner.ts` 加方法，页面的 ctx 在 `plugins/page-sdk.ts` 加；两个文件单独跑，不许引宿主的别处（`make check` 拦）。
+3. 新权限、新清单字段在 `contract/plugins/manifest.ts` 读和查。
 4. `contract/plugins/version.ts` 升小版本，[16-plugins](16-plugins.md) §2 的版本对照加一行，决定写进 ADR。
 5. 只加不改：已有的字段不改名、不改形状。非改不可的写进 ADR 的「不兼容」，并同次改掉自家插件。
 
-**加一种「打开」的目标**：`contract/open.ts` 的 `OpenTarget` 加一种 `kind` 和它的 `readOpenTarget` 分支；`plugin-workspace.ts` 里定它要 `files` 还是 `git` 授权。
+**加一种「打开」的目标**：`contract/open.ts` 的 `OpenTarget` 加一种 `kind` 和它的 `readOpenTarget` 分支。
 
 ---
 

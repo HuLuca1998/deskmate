@@ -74,13 +74,17 @@ test("检查过的插件：token、提交号、更新时多要的权限", () => 
   assert.equal(readStagedPlugin({ ...staged, token: "short" }), undefined);
   const up = readStagedPlugin({
     ...staged,
-    upgrade: { from: commit, addedHosts: ["https://a.com"], addedMedia: false },
+    upgrade: { from: commit },
   });
-  assert.deepEqual(up?.upgrade?.addedHosts, ["https://a.com"]);
+  assert.deepEqual(up?.upgrade, {
+    from: commit,
+    addedTools: false,
+    mcpChanged: [],
+  });
   assert.equal(
     readStagedPlugin({
       ...staged,
-      upgrade: { from: "x", addedHosts: [], addedMedia: false },
+      upgrade: { from: "x" },
     }),
     undefined,
   );
@@ -146,7 +150,7 @@ test("升级的 tools 与 MCP 字段逐项检查，坏数组整份回退", () =>
     source: "https://example.com/a",
     commit: "a".repeat(40),
   };
-  const upgrade = { from: "b".repeat(40), addedHosts: [], addedMedia: false };
+  const upgrade = { from: "b".repeat(40) };
   const good = readStagedPlugin({
     ...base,
     upgrade: { ...upgrade, addedTools: true, mcpChanged: ["a", "b"] },
@@ -179,23 +183,4 @@ test("插件重启时间：只接收有限非负数字", () => {
       readPluginList({ plugins: [{ ...base, retryAt }] })[0]?.retryAt,
       undefined,
     );
-});
-
-test("工作区升级能力逐项读取，只保留 files 和 git", () => {
-  const raw = {
-    token: "abcdefgh",
-    manifest,
-    source: "https://example.com/repo",
-    commit: "a".repeat(40),
-    upgrade: {
-      from: "b".repeat(40),
-      addedHosts: [],
-      addedMedia: false,
-      addedWorkspace: ["files", "write", "git", null],
-    },
-  };
-  assert.deepEqual(readStagedPlugin(raw)?.upgrade?.addedWorkspace, [
-    "files",
-    "git",
-  ]);
 });

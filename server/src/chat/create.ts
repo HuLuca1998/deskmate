@@ -1,4 +1,3 @@
-import type { Supervisor } from "../supervisor/supervisor.ts";
 import path from "node:path";
 import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
@@ -15,6 +14,7 @@ import { RoleService } from "../modules/roles/service.ts";
 import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import type { Supervisor } from "../supervisor/supervisor.ts";
 import { helperSpaces } from "../workspace/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";

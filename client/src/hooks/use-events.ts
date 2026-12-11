@@ -47,6 +47,7 @@ import {
   type PluginFailedPayload,
   readPluginFailed,
 } from "../plugins/plugin-error.ts";
+import { emitPluginEvent } from "../plugins/plugin-relay.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
 import { useMediaFeed } from "./use-media.ts";
 
@@ -155,6 +156,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "plugins.settingsChanged":
         case "plugins.desktopChanged":
           applyPluginEvent(queryClient, event.type, event.payload);
+          break;
+        case "plugins.event":
+          emitPluginEvent(event.payload);
           break;
         case "plugins.failed": {
           // 重连补发（?since=）的旧事件不补弹提示，只响应实时新事件

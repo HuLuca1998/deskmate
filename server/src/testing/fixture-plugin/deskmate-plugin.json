@@ -1,9 +1,12 @@
 {
   "id": "bench",
   "name": "自查用的会话插件",
-  "description": "只给无头自查用：声明三个视图，页面是空的，用来看工作台怎么摆。",
+  "description": "只给无头自查用：声明几个视图看工作台怎么摆；后台回 ping、转 broadcast，用来走通插件 2.0 的整条线。",
   "version": "0.0.1",
-  "engines": { "deskmate": "^1.9" },
+  "engines": {
+    "deskmate": "^2.0"
+  },
+  "main": "main.js",
   "ui": "ui",
   "contributes": {
     "views": [
@@ -44,8 +47,14 @@
       }
     ],
     "opens": [
-      { "kind": "file", "view": "preview" },
-      { "kind": "gitDiff", "view": "preview" }
+      {
+        "kind": "file",
+        "view": "preview"
+      },
+      {
+        "kind": "gitDiff",
+        "view": "preview"
+      }
     ]
   }
 }

@@ -15,7 +15,6 @@ import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isErrored, isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
-import { DiscordPanel } from "./discord-section.tsx";
 import { focusMcpServer } from "./mcp/mcp-helpers.ts";
 import { MCP_SECTION_ID } from "./mcp/mcp-section.tsx";
 import { PluginCard } from "./plugin-card.tsx";
@@ -103,8 +102,7 @@ function pluginSubSection(
   const m = plugin.manifest;
   const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
   const nameKey = pluginTextKey.name(m.id);
-  const hasWorkspace =
-    Boolean(m.permissions.workspace?.files || m.permissions.workspace?.git) || workspaceGrants.length > 0;
+  const hasWorkspace = workspaceGrants.length > 0;
   const items: SettingItem[] = [
     {
       id: `plugin.${m.id}`,
@@ -178,25 +176,12 @@ function pluginSubSection(
       ),
     });
   }
-  // 凡声明了 media 权限的插件（音乐/歌词类），在插件子菜单内挂载 Discord「正在收听」同步面板（product.md 第 71 条）
-  if (m.permissions.media) {
-    items.push({
-      id: `plugin.${m.id}.discord`,
-      name: "settings:section.discord",
-      note: "settings:discord.subtitle",
-      searchExtra: nameKey,
-      group: "settings:section.discord",
-      bare: true,
-      control: () => <DiscordPanel />,
-    });
-  }
   if (
     m.settings.fields.length === 0 &&
     (!isDesktop || m.desktop.length === 0) &&
     !m.settings.page &&
     !hasWorkspace &&
-    mcpServers.length === 0 &&
-    !m.permissions.media
+    mcpServers.length === 0
   ) {
     items.push({
       id: `plugin.${m.id}.none`,

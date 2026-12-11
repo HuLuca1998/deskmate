@@ -8,8 +8,6 @@ const NEW = "b".repeat(40);
 
 const noAdds: NonNullable<StagedPlugin["upgrade"]> = {
   from: OLD,
-  addedHosts: [],
-  addedMedia: false,
   addedTools: false,
   mcpChanged: [],
 };
@@ -23,11 +21,7 @@ test("要不要再点头：什么都没多要就不用；多要任何一样、�
   const { upgrade: _drop, ...fresh } = staged("x", NEW);
   assert.equal(upgradeNeedsReview(fresh), true, "没装过的不算更新");
   const cases: Partial<NonNullable<StagedPlugin["upgrade"]>>[] = [
-    { addedHosts: ["api.example.com"] },
-    { addedMedia: true },
-    { addedSystemMonitor: true },
     { addedTools: true },
-    { addedWorkspace: ["git"] },
     { mcpChanged: ["srv"] },
     { addedContext: true },
     { addedFreeTools: ["memory_save"] },
@@ -35,7 +29,6 @@ test("要不要再点头：什么都没多要就不用；多要任何一样、�
   ];
   for (const c of cases)
     assert.equal(upgradeNeedsReview(staged("x", NEW, { ...noAdds, ...c })), true, JSON.stringify(c));
-  assert.equal(upgradeNeedsReview(staged("x", NEW, { ...noAdds, addedWorkspace: [] })), false);
 });
 
 test("一键更新：没多要的直接装，多要的留给主人，同一个提交算最新，出错的不拦后面的", async () => {
@@ -46,7 +39,7 @@ test("一键更新：没多要的直接装，多要的留给主人，同一个�
       order.push(id);
       if (id === "broken") throw new Error("pluginIncompatible");
       if (id === "same") return staged(id, OLD);
-      if (id === "greedy") return staged(id, NEW, { ...noAdds, addedHosts: ["evil.example"] });
+      if (id === "greedy") return staged(id, NEW, { ...noAdds, addedTools: true });
       return staged(id, NEW);
     },
     async install(token) {

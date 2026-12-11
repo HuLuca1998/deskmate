@@ -1,4 +1,3 @@
-import type { Supervisor } from "../supervisor/supervisor.ts";
 import type http from "node:http";
 import type { EventHub } from "../http/events-hub.ts";
 import type { MountEndpoints } from "../modules/mcp/api.ts";
@@ -6,6 +5,7 @@ import type { Vault } from "../modules/mcp/secrets.ts";
 import { McpService } from "../modules/mcp/service.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { JsonFile } from "../store/json-file.ts";
+import type { Supervisor } from "../supervisor/supervisor.ts";
 import { handleMcpHttp } from "./gateway.ts";
 
 /**

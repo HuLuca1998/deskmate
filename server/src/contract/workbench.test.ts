@@ -32,12 +32,12 @@ test("清单里的视图：停靠边只认左右下，页面只认 ui 目录里�
 });
 
 test("视图页面的地址带着对话和项目，页面这头读得回来；缺一项就不算视图页面", () => {
-  const url = viewUrl("deskmate-plugin://ws/ui/tree.html", {
+  const url = viewUrl("/plugins/ws/ui/tree.html", {
     view: "tree",
     session: "s_1",
     project: "p 1",
   });
-  assert.deepEqual(readViewContext(new URL(url).search), {
+  assert.deepEqual(readViewContext(new URL(url, "http://127.0.0.1").search), {
     id: "tree",
     session: "s_1",
     project: "p 1",

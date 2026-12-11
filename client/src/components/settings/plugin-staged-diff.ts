@@ -2,11 +2,7 @@ import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.
 
 export interface StagedUpgradeDiff {
   moreAsked: boolean;
-  addedHosts: ReadonlySet<string>;
-  addedMedia: boolean;
-  addedSystemMonitor: boolean;
   addedTools: boolean;
-  addedWorkspace: ReadonlySet<"files" | "git">;
   changedMcp: ReadonlySet<string>;
   removedMcp: readonly string[];
 }
@@ -17,11 +13,7 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
   if (!up) {
     return {
       moreAsked: false,
-      addedHosts: new Set(),
-      addedMedia: false,
-      addedSystemMonitor: false,
       addedTools: false,
-      addedWorkspace: new Set(),
       changedMcp: new Set(),
       removedMcp: [],
     };
@@ -30,28 +22,16 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
   const changedList = up.mcpChanged ?? [];
   const changedMcp = new Set(changedList);
   const removedMcp = changedList.filter((id) => !mcpIds.has(id));
-  const addedHosts = new Set(up.addedHosts);
-  const addedMedia = up.addedMedia;
-  const addedSystemMonitor = Boolean(up.addedSystemMonitor);
   const addedTools = Boolean(up.addedTools);
-  const addedWorkspace = new Set(up.addedWorkspace ?? []);
   const moreAsked =
-    addedHosts.size > 0 ||
-    addedMedia ||
-    addedSystemMonitor ||
     addedTools ||
-    addedWorkspace.size > 0 ||
     changedMcp.size > 0 ||
     up.addedContext === true ||
     (up.addedFreeTools?.length ?? 0) > 0 ||
     up.grewDataQuota !== undefined;
   return {
     moreAsked,
-    addedHosts,
-    addedMedia,
-    addedSystemMonitor,
     addedTools,
-    addedWorkspace,
     changedMcp,
     removedMcp,
   };

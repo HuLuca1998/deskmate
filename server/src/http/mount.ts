@@ -56,6 +56,7 @@ import { updateApi } from "../modules/update/api.ts";
 import type { Updater } from "../modules/update/updater.ts";
 import { workspaceApi } from "../modules/workspace/api.ts";
 import type { WorkspaceService } from "../modules/workspace/service.ts";
+import type { NodePluginHosts } from "../plugins/node-host.ts";
 import { type Handler, Router } from "./router.ts";
 
 /**
@@ -80,6 +81,8 @@ export interface Services {
   discord: DiscordService;
   plugins: PluginService;
   pluginState: PluginState;
+  /** 插件 2.0 的宿主：页面转来的调用、露没露着 */
+  pluginHost: NodePluginHosts;
   desktop: DesktopCards;
   storage: StorageService;
   systemMonitor: SystemMonitorService;
@@ -138,7 +141,7 @@ export function mountAll(s: Services): Router {
     ...sessionsApi(s.chat.sessions),
     ...ownerApi(s.chat.owner),
     ...agentsApi(s.chat.agents),
-    ...pluginsApi(s.plugins, s.pluginState, s.desktop),
+    ...pluginsApi(s.plugins, s.pluginState, s.desktop, s.pluginHost),
   } satisfies Record<Mounted, Handler>);
   return router;
 }

@@ -11,15 +11,16 @@
 | `src/core/` | **唯一的装配** `createCore(host)`：起全部服务、本机接口、退出收尾；`host.ts` 是外面要交进来的东西，`desktop.ts` 是桌面那几样的接口和没有桌面时的空实现 |
 | `src/serve.ts` | 纯 Node 入口：`--test` 是无头自查（临时目录、随机端口、假 agent、示例数据），`--lan` 让局域网连 |
 | `src/index.ts` | Electron 外壳入口：装 core，再开客户端窗口、灵动岛、菜单栏 |
-| `src/shell/` | 外壳才有的：钥匙串、系统权限、选文件夹框、插件沙箱（插件 2.0 后删）。**只有 `index.ts`、`windows/`、`shell/`、`preload/`、`selfcheck/` 能 import electron**（`make check` 拦） |
+| `src/shell/` | 外壳才有的：钥匙串、系统权限、选文件夹框。**只有 `index.ts`、`windows/`、`shell/`、`preload/`、`selfcheck/` 能 import electron**（`make check` 拦） |
 | `src/http/` | 本机 HTTP 服务：鉴权、信封、推送流、路由；装配点只有 `mount.ts`（docs/rules/15-api.md） |
 | `src/modules/<模块>/` | 每个模块 `api.ts`（收发，键是路由名）/ `service.ts`（业务）两层，在 `http/mount.ts` 合起来挂上；`update/` 是版本检查与一键更新（adr-006） |
 | `src/cli/` | 命令行 `deskmate`：从 `runtime.json` 找到 app，调同一套接口 |
 | `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、组件库、固定到桌面的小窗口、插件的桌面卡片（透明无框）、应用菜单、菜单栏图标 |
 | `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
-| `src/plugins/` | 外来插件：git 拉取、插件自己调的 `__api`、发给插件页面的 sdk（adr-009）。管插件的接口在 `modules/plugins/` |
+| `src/plugins/` | 外来插件（插件 2.0，adr-030 §4）：`node-host.ts` 每个插件一个 Node 进程（经看护器起），`runner.ts` 是进程里跑的那头，`rpc.ts` 两头的 JSON-RPC，`bridge.ts` 后台和页面共用的转接表，`page-sdk.ts` 发给页面的 sdk，`static.ts` 发页面文件；git 拉取、读清单也在这。管插件的接口在 `modules/plugins/` |
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
+| `src/supervisor/` | 子进程看护器（adr-030 §9）：agent、MCP 下游、插件后台各起一个进程组，退出时整组收掉；在跑的登记在 `<数据目录>/run/children.json`，下次启动按 pid 和启动时间清残留 |
 | `src/workspace/` | 工作区（adr-020）：项目内读文件、监听、只读的 git；授权、监听中枢、接口在 `modules/workspace/`，「打开」中介的约定在 `contract/open.ts`（adr-022） |
 | `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，上级放行的护栏 `dispatch-guard.ts`，挂着的请求 `dispatch-asks.ts`，盯空转 `dispatch-watch.ts`，验收角色 `dispatch-consult.ts`，独立工作区 `dispatch-space.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
 | `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
@@ -40,7 +41,7 @@
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
 - 专属数据目录正式版默认 `~/.deskmate/`，开发态自动隔离到 `~/.deskmate-dev/`（端口段 `47900–47949`，独立 `userData` 单实例锁，默认不开灵动岛、不抢 Discord RPC）；Chromium 内部缓存留在各自的 `userData`（adr-014）。
 - 更新的测试起本地 HTTP 服务、用 `ditto`，只在 macOS 上跑得了。
-- **发给插件的 sdk 是几个模块**：`plugins/sdk-runtime.ts`（发成 `sdk.js`）和它 import 的 `sdk-*.ts`，名单在 `plugins/files.ts` 的 `SDK_MODULES`。它们跑在插件的沙箱页面里，只许互相 import（`make check` 拦）；加一个模块要在名单里登记。
+- **插件 2.0 的两头单独跑**：`plugins/page-sdk.ts` 原样（去掉类型）发给浏览器，什么都不许引；`plugins/runner.ts` 在插件进程里跑，只许引 `rpc.ts` 和 `node:*`（`make check` 拦）。
 
 ## 命令（在仓库根跑）
 

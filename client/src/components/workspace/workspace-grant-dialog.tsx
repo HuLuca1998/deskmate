@@ -6,7 +6,6 @@ import {
   Folder,
   FolderLock,
   GitBranch,
-  Globe,
   LoaderCircle,
   TriangleAlert,
   Upload,
@@ -64,7 +63,6 @@ export function WorkspaceGrantDialog() {
   const pluginInfo = plugins.find((p) => p.manifest.id === request.plugin);
   const nameKey = pluginTextKey.name(request.plugin);
   const pluginName = i18n.exists(nameKey) ? t(nameKey) : (pluginInfo?.manifest.name ?? request.plugin);
-  const declaredHosts = pluginInfo?.manifest.permissions.hosts ?? [];
   const total = pending.length;
   const hasRead = request.caps.files || request.caps.git;
   const hasGitWrite = request.caps.gitWrite === true;
@@ -246,16 +244,6 @@ export function WorkspaceGrantDialog() {
                     </p>
                   </div>
                 ) : null}
-                <div className="flex items-start gap-1.5 pl-6 text-caption leading-snug text-muted-foreground">
-                  <Globe className="mt-0.5 size-3 shrink-0 opacity-75" aria-hidden />
-                  {declaredHosts.length > 0 ? (
-                    <span className="font-mono break-all">
-                      {t("plugins:workspace.declaredHosts", { hosts: declaredHosts.join(", ") })}
-                    </span>
-                  ) : (
-                    <span>{t("plugins:workspace.noDeclaredHosts")}</span>
-                  )}
-                </div>
               </div>
             </div>
 

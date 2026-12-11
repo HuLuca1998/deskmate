@@ -79,6 +79,8 @@ export const ONE_SHOT: ReadonlySet<EventType> = new Set([
   "ui.openTarget",
   "permissions.needed",
   "plugins.failed",
+  // 插件 2.0 推给页面的（broadcast、数据变了）：重连补发会让页面收两遍
+  "plugins.event",
 ]);
 
 export function createEventReplayGuard(): EventReplayGuard {

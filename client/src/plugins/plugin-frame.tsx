@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
+import { getEndpoint } from "../lib/http.ts";
 import { pinWidth } from "../lib/layout-motion.ts";
 import { listenOpen, type OpenDelivery, openOutbox } from "./open-bus.ts";
+import { relayFrame } from "./plugin-relay.ts";
 
 /**
- * 插件自带的页面（docs/adr-009-外来插件与热安装.md §5）：带 sandbox 的 iframe，来源是 deskmate-plugin://<插件>/。
- * 页面和客户端之间只有 postMessage 一条线：这里往里发主题（颜色变量、深浅、语言）；
+ * 插件自带的页面（插件 2.0，adr-030 补记）：sandbox 的 iframe，地址在本机服务的 /plugins/<插件>/ 下，来源是不透明的。
+ * 页面和客户端之间只有 postMessage 一条线：页面的调用经 plugin-relay.ts 转给服务；这里往里发主题（颜色变量、深浅、语言）；
  * 面板里的页面还会收到「打开」的目标（{type:"deskmate:open"}，adr-022 §3）。
  * 收的只有一种——这个 iframe 自己、从插件的来源发来的 {type:"deskmate:ready"}（sdk 开始听主题之后发），收到就发一次主题。
  * 外框、插件名由用的地方画（组件格、面板、设置），插件的页面就假装不成 app 自己的界面。
@@ -76,15 +78,32 @@ interface FrameProps {
 export function PluginFrame(props: FrameProps) {
   const { plugins } = usePlugins();
   const commit = plugins.find((p) => p.manifest.id === props.plugin)?.commit ?? "";
+  // 页面在本机服务上：浏览器里和界面同源，客户端里补上接口地址
+  const [base, setBase] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void getEndpoint().then(
+      (e) => live && setBase(e.base),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   // 地址后面带上提交号：同一个地址再次加载时 Chromium 会给出更新前的那份页面（no-store 也挡不住，
   // 2026-12-01 实测：更新后重建 iframe 仍是旧页面，换个查询串就是新的）。主进程按路径发文件，不看查询串
-  const versioned = commit ? `${props.src}${props.src.includes("?") ? "&" : "?"}v=${commit.slice(0, 12)}` : props.src;
+  if (base === undefined) return null;
+  const full = props.src.startsWith("/") ? `${base}${props.src}` : props.src;
+  const versioned = commit ? `${full}${full.includes("?") ? "&" : "?"}v=${commit.slice(0, 12)}` : full;
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
 function Frame({ plugin, src, title, className, enter = "fade", cells, mode, openKey, onLoadChange }: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const readySource = useRef<string | undefined>(undefined);
+  /** 页面露没露着（在视口里、窗口没藏）：报给服务，插件后台的 onPresence 据此知道有没有人在看 */
+  const visibleRef = useRef(false);
+  const relayRef = useRef<ReturnType<typeof relayFrame> | undefined>(undefined);
   // 加载好之前是空底：先藏着，load 以后再出现，不硬切（Fable 5.2 第二轮审查第 11 条）
   const [shown, setShown] = useState(false);
   const onLoadChangeRef = useRef(onLoadChange);
@@ -98,8 +117,8 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       setShown(false);
       onLoadChangeRef.current?.("loading");
     }
-    // 只发给这个插件的来源：页面要是被跳到了别处，主题也不往那里发
-    const origin = `deskmate-plugin://${plugin}`;
+    // 页面是不透明来源（sandbox 不给 allow-same-origin）：只能发给 "*"，收的时候认 event.source
+    const origin = "*";
     let pending = 0;
     /** 页面报过 ready 才发：之前 iframe 里还是空白页（来源是 file://），发了浏览器也会丢掉并报警告 */
     let ready = readySource.current === src;
@@ -110,6 +129,8 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
     const postVisibility = () => {
       if (!ready) return;
       const visible = document.visibilityState === "visible" && intersecting;
+      visibleRef.current = visible;
+      relayRef.current?.visibilityChanged();
       if (visible === lastVisible) return;
       lastVisible = visible;
       frame.contentWindow?.postMessage({ type: "deskmate:visibility", visible }, origin);
@@ -165,7 +186,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
     };
     const offOpen = openKey ? listenOpen(openKey, postOpen) : undefined;
     const onReady = (event: MessageEvent) => {
-      if (event.source !== frame.contentWindow || event.origin !== origin) return;
+      if (event.source !== frame.contentWindow) return;
       const data = event.data as { type?: unknown } | null;
       if (data?.type === "deskmate:opened") return outbox.received();
       if (data?.type !== "deskmate:ready") return;
@@ -193,7 +214,19 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
-  }, [plugin, src, i18n, cells, mode, openKey]);
+  }, [src, i18n, cells, mode, openKey]);
+
+  // 调用和推送的转发：每个 iframe 一份（换地址时 iframe 还是那个窗口，不用重接）
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame) return;
+    const relay = relayFrame(frame, plugin, () => visibleRef.current);
+    relayRef.current = relay;
+    return () => {
+      relayRef.current = undefined;
+      relay.stop();
+    };
+  }, [plugin]);
 
   // 菜单换档时版面每一帧都在变宽变窄：先把插件页面的宽度钉成起止两个宽度里大的那个、外面裁掉，
   // 到位后放开，插件页面只在最后重排一次（不钉时换档掉 4～7 帧到 27ms，审查实测）
@@ -207,11 +240,13 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       ref={ref}
       src={src}
       title={title}
-      // allow-same-origin 让页面在自己的来源 deskmate-plugin://<插件> 下（调 __api、读自己的文件要它）；
-      // 和父页面不同源，碰不到客户端（adr-009 补记实测）。不给 allow-popups、allow-top-navigation
-      sandbox="allow-scripts allow-same-origin"
-      // 和插件页面的深浅不一致时 Chromium 会给 iframe 铺一层不透明的底：一律按 normal，底由插件自己用变量画
-      style={{ colorScheme: "normal" }}
+      // 不给 allow-same-origin：页面是不透明来源，碰不到界面、拿不到令牌，能做的事都经父页面转（adr-030 补记）。
+      // 不给 allow-top-navigation：页面跳不走整个界面
+      sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+      // iframe 元素和里面页面的 color-scheme 不一致时 Chromium 会铺一层不透明的底。写 normal 不行：界面的
+      // <meta name="color-scheme" content="light dark"> 让它在深色下按 dark 算，页面默认按 light 算，就铺白底
+      // （2026-12-11 web-check 截图实测）。固定 light 和页面的默认一致，底透明，颜色由插件用主题变量画
+      style={{ colorScheme: "light" }}
       onLoad={() => {
         setShown(true);
         onLoadChangeRef.current?.("ready");

@@ -13,11 +13,7 @@ export function upgradeNeedsReview(staged: StagedPlugin): boolean {
   // 不是更新（没装过）一律要看审批卡
   if (!u) return true;
   return (
-    u.addedHosts.length > 0 ||
-    u.addedMedia ||
-    u.addedSystemMonitor === true ||
     u.addedTools ||
-    (u.addedWorkspace?.length ?? 0) > 0 ||
     u.mcpChanged.length > 0 ||
     u.addedContext === true ||
     (u.addedFreeTools?.length ?? 0) > 0 ||

@@ -237,14 +237,6 @@ export class PluginService {
     const upgrade = existing?.manifest
       ? {
           from: existing.record.commit,
-          addedHosts: manifest.permissions.hosts.filter(
-            (h) => !existing.manifest?.permissions.hosts.includes(h),
-          ),
-          addedWorkspace: (["files", "git"] as const).filter(
-            (cap) =>
-              manifest.permissions.workspace?.[cap] === "read" &&
-              existing.manifest?.permissions.workspace?.[cap] !== "read",
-          ),
           addedTools:
             manifest.permissions.tools && !existing.manifest.permissions.tools,
           mcpChanged: [
@@ -258,11 +250,6 @@ export class PluginService {
               return mcpJson(before) !== mcpJson(after);
             })
             .sort(),
-          addedMedia:
-            manifest.permissions.media && !existing.manifest.permissions.media,
-          addedSystemMonitor:
-            manifest.permissions.systemMonitor &&
-            !existing.manifest.permissions.systemMonitor,
           ...agentGrowth(manifest.permissions, existing.manifest.permissions),
         }
       : undefined;

@@ -84,9 +84,8 @@ const manifest = {
   name: "歌词",
   description: "逐字歌词",
   version: "0.1.0",
-  engines: { deskmate: "^1.0" },
+  engines: { deskmate: "^2.0" },
   main: "dist/main.js",
-  permissions: { hosts: ["https://lrclib.net"] },
   contributes: {
     widgets: [
       { id: "two", title: "两行", description: "两行歌词", sizes: [[4, 2]] },
@@ -194,7 +193,7 @@ test("清单坏了、接口版本对不上、同名不同源：不装，临时�
   const s = setup();
   const bad = makeRepo({ ...manifest, id: "system" });
   assert.equal(await codeOf(s.service.inspect(bad, undefined)), 42200);
-  const old = makeRepo({ ...manifest, engines: { deskmate: "^2.0" } });
+  const old = makeRepo({ ...manifest, engines: { deskmate: "^1.0" } });
   assert.equal(await codeOf(s.service.inspect(old, undefined)), 42201);
   assert.deepEqual(
     fs.readdirSync(path.join(s.root, ".staging")),
@@ -222,14 +221,12 @@ test("更新：多要的权限列出来；换上新提交后重新起", async ()
   recommit(repo, {
     ...manifest,
     permissions: {
-      hosts: ["https://lrclib.net", "https://music.163.com"],
-      media: true,
+      tools: true,
     },
   });
   const next = readStagedPlugin(await s.service.upgrade("lyrics"));
   assert.ok(next?.upgrade);
-  assert.deepEqual(next.upgrade.addedHosts, ["https://music.163.com"]);
-  assert.equal(next.upgrade.addedMedia, true);
+  assert.equal(next.upgrade.addedTools, true);
   assert.equal(next.upgrade.from, first.commit);
   const list = readPluginList(await s.service.install(next.token));
   assert.equal(list[0]?.commit, next.commit);

@@ -157,11 +157,6 @@ export const ERRORS = {
     "err.plugin.incompatible",
     "The plugin needs plugin API params.need, this app has params.have.",
   ),
-  pluginHostDenied: def(
-    40301,
-    "err.plugin.hostDenied",
-    "The plugin did not declare this host in permissions.hosts (params.host).",
-  ),
   pluginPermission: def(
     40302,
     "err.plugin.permission",

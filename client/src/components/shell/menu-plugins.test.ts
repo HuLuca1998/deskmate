@@ -7,7 +7,7 @@ import type { PanelMeta } from "./panels.ts";
 const make = (id: string): PanelMeta => ({
   id,
   icon: House,
-  plugin: { id, src: `deskmate-plugin://${id}/index.html` },
+  plugin: { id, src: `/plugins/${id}/index.html` },
 });
 
 test("partitionPluginPanels：默认全部聚合，固定项按固定顺序排到外层且忽略已卸载的旧 id", () => {

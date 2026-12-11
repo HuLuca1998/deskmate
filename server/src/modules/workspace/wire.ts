@@ -1,5 +1,4 @@
 import type { EventHub } from "../../http/events-hub.ts";
-import { closePluginStreams } from "../../plugins/plugin-api.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { GitReader } from "../../workspace/git.ts";
 import { GitWriter } from "../../workspace/git-write.ts";
@@ -61,7 +60,6 @@ export function wireWorkspace(o: {
         requests.cancelPlugin(id);
         pushes.cancelPlugin(id);
         hub.dropOwner(id);
-        closePluginStreams(id);
         o.desktop.closePlugin(id);
       },
       uninstalled(id: string) {

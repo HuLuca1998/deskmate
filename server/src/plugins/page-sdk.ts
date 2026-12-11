@@ -1,0 +1,330 @@
+/**
+ * 插件 2.0 的页面 sdk（adr-030 补记「插件 2.0 的细节」）：发在 /__deskmate/sdk.js，页面 `const ctx = await connect()`。
+ * 页面在 sandbox 的 iframe 里（不透明来源、没有令牌），和外面只有 postMessage 一条线：
+ * 调用交给父页面（client/src/plugins/plugin-frame.tsx），父页面用自己的令牌转给宿主；推给页面的也由父页面转进来。
+ * 只用网页标准能力，不 import 任何东西：编好后原样发给浏览器。
+ */
+
+type Values = Record<string, boolean | number | string>;
+type Fn<T> = (value: T) => void;
+
+export interface Theme {
+  scheme: "light" | "dark";
+  locale: string;
+  vars: Record<string, string>;
+}
+export interface Frame {
+  width: number;
+  height: number;
+  cells?: { w: number; h: number };
+  mode?: "card" | "expanded";
+}
+export interface OpenEvent {
+  target: Record<string, unknown>;
+  source: "user" | "agent" | "follow";
+}
+
+export class PluginApiError extends Error {
+  readonly code: number;
+  readonly params: Record<string, unknown>;
+  constructor(code: number, msg: string, params: Record<string, unknown>) {
+    super(msg);
+    this.code = code;
+    this.params = params;
+  }
+}
+
+interface Parent {
+  postMessage(m: unknown, origin: string): void;
+}
+/** 页面里的几样（服务端不带 DOM 的类型，这里只声明用到的） */
+const page = globalThis as unknown as {
+  parent?: Parent;
+  addEventListener(
+    type: "message",
+    fn: (e: { source: unknown; data: unknown }) => void,
+  ): void;
+  location: { search: string };
+  document: {
+    documentElement: {
+      style: { setProperty(k: string, v: string): void };
+      dataset: Record<string, string>;
+    };
+  };
+};
+const parent = page.parent;
+const inFrame = parent !== undefined && parent !== (globalThis as unknown);
+const post = (m: unknown) => {
+  if (inFrame) parent?.postMessage(m, "*");
+};
+
+function listeners<T>() {
+  const set = new Set<Fn<T>>();
+  return {
+    on(fn: Fn<T>) {
+      set.add(fn);
+      return () => {
+        set.delete(fn);
+      };
+    },
+    emit(value: T) {
+      for (const fn of [...set]) fn(value);
+    },
+    get size() {
+      return set.size;
+    },
+  };
+}
+
+let seq = 0;
+const pending = new Map<
+  number,
+  { resolve: (v: unknown) => void; reject: (e: Error) => void }
+>();
+
+/** 调宿主的转接表（bridge.ts 里标了页面能调的那些）；call 是找自己的后台 */
+function request<T = unknown>(method: string, params?: unknown): Promise<T> {
+  if (!inFrame)
+    return Promise.reject(new Error("deskmate page must run in a frame"));
+  const n = ++seq;
+  return new Promise<T>((resolve, reject) => {
+    pending.set(n, { resolve: resolve as (v: unknown) => void, reject });
+    post({ type: "deskmate:call", seq: n, method, params: params ?? null });
+  });
+}
+
+const nonnegative = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0;
+
+function readTheme(r: Record<string, unknown>): Theme | undefined {
+  if (r.scheme !== "light" && r.scheme !== "dark") return;
+  if (typeof r.locale !== "string" || typeof r.vars !== "object" || !r.vars)
+    return;
+  const vars = Object.fromEntries(
+    Object.entries(r.vars).filter(
+      ([k, v]) =>
+        /^--[a-z0-9-]{1,40}$/.test(k) &&
+        typeof v === "string" &&
+        v.length < 200,
+    ),
+  ) as Record<string, string>;
+  return { scheme: r.scheme, locale: r.locale, vars };
+}
+
+function readFrame(r: Record<string, unknown>): Frame | undefined {
+  if (!nonnegative(r.width) || !nonnegative(r.height)) return;
+  const cells = r.cells as Record<string, unknown> | undefined;
+  if (
+    r.cells !== undefined &&
+    (!cells || !nonnegative(cells.w) || !nonnegative(cells.h))
+  )
+    return;
+  if (r.mode !== undefined && r.mode !== "card" && r.mode !== "expanded")
+    return;
+  return {
+    width: r.width,
+    height: r.height,
+    ...(cells ? { cells: { w: cells.w as number, h: cells.h as number } } : {}),
+    ...(r.mode ? { mode: r.mode as "card" | "expanded" } : {}),
+  };
+}
+
+/** 父页面交来的「打开」：种类、来源、项目对不上的不收 */
+function readOpen(r: Record<string, unknown>): OpenEvent | undefined {
+  const t = r.target as Record<string, unknown> | null;
+  if (!t || typeof t !== "object" || typeof t.project !== "string") return;
+  if (r.source !== "user" && r.source !== "agent" && r.source !== "follow")
+    return;
+  const text = (v: unknown) => typeof v === "string" && v.length > 0;
+  const ok =
+    t.kind === "file"
+      ? text(t.path) && (t.line === undefined || Number.isInteger(t.line))
+      : t.kind === "gitDiff"
+        ? text(t.path)
+        : t.kind === "commit"
+          ? text(t.oid)
+          : t.kind === "branch" && text(t.name);
+  return ok ? { target: t, source: r.source } : undefined;
+}
+
+// 模块一加载就开始听：父页面在 iframe 加载完就发主题，等 connect() 再听会落空
+let theme: Theme | undefined;
+let visible = true;
+let frame: Frame | undefined;
+let opening: OpenEvent | undefined;
+const themeFns = listeners<Theme>();
+const visibilityFns = listeners<boolean>();
+const frameFns = listeners<Frame>();
+const openFns = listeners<OpenEvent>();
+/** 宿主推来的：设置、数据、缓存变了，broadcast */
+const eventFns = listeners<Record<string, unknown>>();
+
+page.addEventListener("message", (e) => {
+  if (!inFrame || e.source !== (parent as unknown)) return;
+  const r = e.data as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return;
+  switch (r.type) {
+    case "deskmate:result": {
+      const p = pending.get(r.seq as number);
+      if (!p) return;
+      pending.delete(r.seq as number);
+      if (r.ok === true) p.resolve(r.data ?? null);
+      else {
+        const err = (r.error ?? {}) as Record<string, unknown>;
+        p.reject(
+          new PluginApiError(
+            typeof err.code === "number" ? err.code : -1,
+            typeof err.msg === "string" ? err.msg : "failed",
+            (err.params as Record<string, unknown>) ?? {},
+          ),
+        );
+      }
+      return;
+    }
+    case "deskmate:event":
+      if (r.event && typeof r.event === "object")
+        eventFns.emit(r.event as Record<string, unknown>);
+      return;
+    case "deskmate:theme": {
+      const t = readTheme(r);
+      if (!t) return;
+      theme = t;
+      const root = page.document.documentElement;
+      for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
+      root.dataset.scheme = t.scheme;
+      themeFns.emit(t);
+      return;
+    }
+    case "deskmate:visibility":
+      if (typeof r.visible === "boolean" && r.visible !== visible) {
+        visible = r.visible;
+        visibilityFns.emit(visible);
+      }
+      return;
+    case "deskmate:frame": {
+      const next = readFrame(r);
+      if (next && JSON.stringify(next) !== JSON.stringify(frame)) {
+        frame = next;
+        frameFns.emit(next);
+      }
+      return;
+    }
+    case "deskmate:open": {
+      const open = readOpen(r);
+      if (!open) return;
+      post({ type: "deskmate:opened" });
+      opening = open;
+      if (openFns.size) {
+        openFns.emit(open);
+        opening = undefined;
+      }
+      return;
+    }
+  }
+});
+post({ type: "deskmate:ready" });
+
+function store(kind: "data" | "cache") {
+  const changed = listeners<string | null>();
+  eventFns.on((e) => {
+    if (e.type === `${kind}.changed`)
+      changed.emit(typeof e.key === "string" ? e.key : null);
+  });
+  return {
+    get: () => request<Record<string, unknown>>(`${kind}.get`),
+    save: (value: Record<string, unknown>) =>
+      request<void>(`${kind}.save`, { [kind]: value }),
+    read: (key: string) => request<unknown>(`${kind}.read`, { key }),
+    write: (key: string, value: unknown) =>
+      request<void>(`${kind}.write`, { key, value }),
+    onChange: changed.on,
+  };
+}
+
+/** 视图页面的上下文（会话工作台里的插件视图）：地址上带的 view、session、project */
+function readView() {
+  const q = new URLSearchParams(page.location.search);
+  const id = q.get("view");
+  const session = q.get("session");
+  const project = q.get("project");
+  return id && session && project ? { id, session, project } : undefined;
+}
+
+export async function connect() {
+  const info = await request<{
+    id: string;
+    apiVersion: string;
+    settings: Values;
+  }>("context.get");
+  let values = info.settings;
+  const settingsFns = listeners<Values>();
+  const cleared = listeners<void>();
+  const messages = new Map<string, ReturnType<typeof listeners<unknown>>>();
+  eventFns.on((e) => {
+    if (
+      e.type === "settings.changed" &&
+      e.values &&
+      typeof e.values === "object"
+    ) {
+      values = e.values as Values;
+      settingsFns.emit(values);
+    } else if (e.type === "cache.cleared") cleared.emit();
+    else if (e.type === "message" && typeof e.topic === "string")
+      messages.get(e.topic)?.emit(e.data ?? null);
+  });
+  return {
+    id: info.id,
+    apiVersion: info.apiVersion,
+    view: readView(),
+    /** 调自己后台用 ctx.handle 登记的方法 */
+    call: <T = unknown>(method: string, params?: unknown) =>
+      request<T>("call", { method, params: params ?? null }),
+    broadcast: (topic: string, data: unknown) =>
+      request<void>("broadcast", { topic, data }),
+    onMessage(topic: string, fn: (data: unknown) => void) {
+      let set = messages.get(topic);
+      if (!set) {
+        set = listeners<unknown>();
+        messages.set(topic, set);
+      }
+      return set.on(fn);
+    },
+    settings: {
+      get: () => values,
+      set: async (key: string, value: boolean | number | string) => {
+        values = await request<Values>("settings.set", { key, value });
+        return values;
+      },
+      onChange: settingsFns.on,
+    },
+    data: store("data"),
+    cache: {
+      ...store("cache"),
+      clear: () => request<void>("cache.clear"),
+      onCleared: cleared.on,
+    },
+    desktop: {
+      open: (card: string) => request<void>("desktop.open", { card }),
+      close: (card: string) => request<void>("desktop.close", { card }),
+    },
+    open: (target: Record<string, unknown>, opts?: { session?: string }) =>
+      request<{ target: unknown }>("open", { target, ...opts }).then(
+        (r) => r.target,
+      ),
+    onOpen(fn: (e: OpenEvent) => void) {
+      const off = openFns.on(fn);
+      const first = opening;
+      opening = undefined;
+      if (first) fn(first);
+      return off;
+    },
+    theme: () => theme,
+    onTheme: themeFns.on,
+    ui: {
+      visible: () => visible,
+      frame: () => frame,
+      onVisibility: visibilityFns.on,
+      onFrame: frameFns.on,
+    },
+  };
+}

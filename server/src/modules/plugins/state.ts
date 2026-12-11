@@ -65,6 +65,7 @@ export class PluginState {
   private readonly events: EventHub;
   private readonly views = new Map<string, Record<string, unknown>>();
   private readonly listeners = new Map<string, Set<(e: PluginEvent) => void>>();
+  private readonly everyone = new Set<(id: string, e: PluginEvent) => void>();
   private readonly settingFiles = new Map<string, JsonFile>();
   private readonly settingsMem = new Map<string, Record<string, unknown>>();
   private readonly dataStore: KeyStore;
@@ -322,7 +323,14 @@ export class PluginState {
     this.cacheStore.flush();
   }
 
+  /** 全部插件的事件（插件 2.0 转给页面用）；返回停止的函数 */
+  subscribeAll(fn: (id: string, e: PluginEvent) => void): () => void {
+    this.everyone.add(fn);
+    return () => this.everyone.delete(fn);
+  }
+
   private emit(id: string, e: PluginEvent): void {
     for (const fn of this.listeners.get(id) ?? []) fn(e);
+    for (const fn of this.everyone) fn(id, e);
   }
 }

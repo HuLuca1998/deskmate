@@ -3,6 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <title>自查视图</title>
+    <style>
+      body { margin: 0; padding: 12px; font: 12px/1.5 system-ui; color: var(--muted-foreground, #888); }
+    </style>
   </head>
-  <body></body>
+  <body>
+    <p id="out" data-state="connecting">…</p>
+    <script type="module">
+      import { connect } from "/__deskmate/sdk.js";
+
+      const out = document.getElementById("out");
+      try {
+        const ctx = await connect();
+        const r = await ctx.call("ping", "hi");
+        out.textContent = `${ctx.id} · ${r.pong}`;
+        out.dataset.state = "ready";
+        out.dataset.pid = String(r.pid);
+      } catch (err) {
+        out.textContent = String(err?.message ?? err);
+        out.dataset.state = "error";
+      }
+    </script>
+  </body>
 </html>

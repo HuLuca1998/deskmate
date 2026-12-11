@@ -5,13 +5,6 @@ import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
 import { pickFolder } from "./shell/folders.ts";
 import { macPermissions } from "./shell/permissions.ts";
-import {
-  clearPluginStorage,
-  guardPluginPermissions,
-  mountPluginProtocol,
-  pluginHosts,
-  registerPluginScheme,
-} from "./shell/plugin-sandbox.ts";
 import { keychainVault } from "./shell/vault.ts";
 import { createDeskmateHome } from "./store/home.ts";
 import { installLogFile } from "./store/log-file.ts";
@@ -30,12 +23,11 @@ import { createSystemShell } from "./windows/system-shell.ts";
  *
  * 运行参数：
  *   --shots=<目录>  真客户端自查（会在桌面上出窗口，先问用户）：换主题、菜单三档、设置、窄宽两种尺寸，各存一张窗口画面后退出。
- *                   不读不写主人的存盘。--only=motion|edit|drop|permissions|plugins 只跑其中一段。
+ *                   不读不写主人的存盘。--only=motion|edit|drop|permissions 只跑其中一段。
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
 // 插件的协议要在 app ready 之前登记（adr-009 补记）
-registerPluginScheme();
 
 const build = readBuildInfo(app.getAppPath(), process.env);
 const mode = resolveRuntimeMode({
@@ -84,7 +76,6 @@ function exitShell(code: number): void {
 }
 
 async function start(): Promise<void> {
-  const hosts = pluginHosts((line) => console.error(line));
   const cards = desktopCardWindows();
   let clientOpen = false;
   let startHidden = false;
@@ -98,7 +89,6 @@ async function start(): Promise<void> {
     dev: mode.kind === "dev",
     log: (line) => console.error(line),
     exit: (code) => {
-      for (const win of hosts.all()) win.destroy();
       for (const win of cards.all()) win.destroy();
       sysShell?.stop();
       exitShell(code);
@@ -126,8 +116,6 @@ async function start(): Promise<void> {
     },
     cards,
     permissions: macPermissions,
-    pluginHosts: hosts,
-    clearPluginStorage,
     onSettings: (next) => {
       applyColorMode(next);
       onSettings();
@@ -177,19 +165,6 @@ async function start(): Promise<void> {
   sys.syncMenu();
   // 系统权限：主人从系统设置回到 Deskmate（任一窗口拿到焦点）时再查一次
   app.on("browser-window-focus", () => services.permissions.refresh());
-
-  mountPluginProtocol(
-    {
-      service: services.plugins,
-      state: services.pluginState,
-      media: services.media,
-      desktop: services.desktop,
-      systemMonitor: services.systemMonitor,
-      tools: services.mcp.hub,
-    },
-    services.workspace as NonNullable<typeof services.workspace>,
-  );
-  guardPluginPermissions();
 
   if (mode.kind === "dev") {
     console.log(
