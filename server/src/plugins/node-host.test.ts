@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { ERRORS } from "../contract/api/errors.ts";
 import { readPluginList } from "../contract/plugins/info.ts";
+import { readProcesses } from "../contract/processes.ts";
 import { testCore } from "../testing/core.ts";
 
 /** 插件 2.0 整条线（adr-030 §4）：真 core、真子进程、经 HTTP 转来的页面调用 */
@@ -137,6 +138,28 @@ test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一
     assert.equal(e.envCache, e.cacheDir);
     assert.notEqual(e.dataDir, e.cacheDir);
     assert.equal(e.mode, "test");
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("listProcesses：本体和插件后台都列出来，带进程号和这一刻的内存", async () => {
+  const p = await withPlugin();
+  try {
+    const r = await p.ready();
+    const res = await fetch(
+      `${p.core.endpoint.base}/api/v1/app/listProcesses`,
+      {
+        headers: { Authorization: `Bearer ${p.core.endpoint.token}` },
+      },
+    );
+    const list = readProcesses(((await res.json()) as { data: unknown }).data);
+    const core = list.find((x) => x.kind === "core");
+    assert.equal(core?.pid, process.pid);
+    const plugin = list.find((x) => x.key === "plugin:bench");
+    assert.equal(plugin?.pid, r.pid);
+    assert.equal(plugin?.state, "running");
+    assert.ok((plugin?.rssKb ?? 0) > 1000, `内存没量到：${plugin?.rssKb}`);
   } finally {
     await p.dispose();
   }

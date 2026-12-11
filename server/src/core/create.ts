@@ -234,10 +234,10 @@ export async function createCore(host: CoreHost): Promise<Core> {
   });
   const services: Services = {
     workspace: workspace.service,
-    app: new AppService(() => ({
-      owner: os.userInfo().username,
-      version: host.version,
-    })),
+    app: new AppService(
+      () => ({ owner: os.userInfo().username, version: host.version }),
+      () => supervisor.list(),
+    ),
     settings,
     dock: new DockService(
       configFile("dock.json"),
