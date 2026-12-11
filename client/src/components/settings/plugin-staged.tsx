@@ -1,4 +1,15 @@
-import { Check, Globe, ShieldAlert, Terminal, TriangleAlert, Wrench, X } from "lucide-react";
+import {
+  Check,
+  Database,
+  Globe,
+  MessageSquareText,
+  ShieldAlert,
+  Terminal,
+  TriangleAlert,
+  Wrench,
+  X,
+  Zap,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -41,6 +52,10 @@ export function StagedCard({
   const m = staged.manifest;
   const up = staged.upgrade;
   const diff = stagedUpgradeDiff(staged);
+  const freeTools = m.permissions.freeTools ?? [];
+  const hasAddedFreeTools = freeTools.some((name) => diff.addedFreeTools.has(name));
+  const allFreeToolsAdded = freeTools.length > 0 && freeTools.every((name) => diff.addedFreeTools.has(name));
+  const dataQuota = m.permissions.dataQuota && m.permissions.dataQuota > 1 ? m.permissions.dataQuota : undefined;
   const contributes = [
     m.menu.length > 0 ? t("plugins:staged.menu", { count: m.menu.length }) : "",
     m.widgets.length > 0 ? t("plugins:staged.widgets", { count: m.widgets.length }) : "",
@@ -94,6 +109,68 @@ export function StagedCard({
               <Wrench className="size-3 shrink-0 opacity-70" aria-hidden />
               {t("plugins:staged.toolsYes")}
               {diff.addedTools ? <small>{t("plugins:staged.added")}</small> : null}
+            </span>
+          </Line>
+        ) : null}
+        {m.permissions.context ? (
+          <Line label={t("plugins:staged.context")}>
+            <span
+              className={cn("flex items-start gap-1.5", diff.addedContext && "text-warn")}
+              data-staged-change={diff.addedContext ? "context" : undefined}
+            >
+              <MessageSquareText className="mt-0.5 size-3 shrink-0 opacity-70" aria-hidden />
+              <span>
+                {t("plugins:staged.contextYes")}
+                {diff.addedContext ? <small className="ml-1.5">{t("plugins:staged.added")}</small> : null}
+              </span>
+            </span>
+          </Line>
+        ) : null}
+        {freeTools.length > 0 ? (
+          <Line label={t("plugins:staged.freeTools")}>
+            <div className="flex flex-col gap-1.5" data-staged-change={hasAddedFreeTools ? "freeTools" : undefined}>
+              <span className={cn("flex items-start gap-1.5", allFreeToolsAdded && "text-warn")}>
+                <Zap className="mt-0.5 size-3 shrink-0 opacity-70" aria-hidden />
+                <span>
+                  {t("plugins:staged.freeToolsNote")}
+                  {allFreeToolsAdded ? <small className="ml-1.5">{t("plugins:staged.added")}</small> : null}
+                </span>
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {freeTools.map((name) => {
+                  const isNew = diff.addedFreeTools.has(name);
+                  return (
+                    <code
+                      key={name}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-caption leading-snug break-all select-text",
+                        isNew
+                          ? "bg-warn-soft text-warn ring-1 ring-inset ring-warn-border"
+                          : "bg-secondary/60 text-foreground ring-1 ring-inset ring-border",
+                      )}
+                    >
+                      {name}
+                      {isNew && !allFreeToolsAdded ? (
+                        <small className="font-sans">{t("plugins:staged.added")}</small>
+                      ) : null}
+                    </code>
+                  );
+                })}
+              </div>
+            </div>
+          </Line>
+        ) : null}
+        {dataQuota !== undefined ? (
+          <Line label={t("plugins:staged.dataQuota")}>
+            <span
+              className={cn("flex items-start gap-1.5", diff.grewDataQuota && "text-warn")}
+              data-staged-change={diff.grewDataQuota ? "dataQuota" : undefined}
+            >
+              <Database className="mt-0.5 size-3 shrink-0 opacity-70" aria-hidden />
+              <span>
+                {t("plugins:staged.dataQuotaValue", { mb: dataQuota })}
+                {diff.grewDataQuota ? <small className="ml-1.5">{t("plugins:staged.added")}</small> : null}
+              </span>
             </span>
           </Line>
         ) : null}

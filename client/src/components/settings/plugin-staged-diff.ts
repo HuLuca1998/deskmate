@@ -3,6 +3,9 @@ import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.
 export interface StagedUpgradeDiff {
   moreAsked: boolean;
   addedTools: boolean;
+  addedContext: boolean;
+  addedFreeTools: ReadonlySet<string>;
+  grewDataQuota: boolean;
   changedMcp: ReadonlySet<string>;
   removedMcp: readonly string[];
 }
@@ -14,6 +17,9 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
     return {
       moreAsked: false,
       addedTools: false,
+      addedContext: false,
+      addedFreeTools: new Set(),
+      grewDataQuota: false,
       changedMcp: new Set(),
       removedMcp: [],
     };
@@ -23,15 +29,16 @@ export function stagedUpgradeDiff(staged: StagedPlugin): StagedUpgradeDiff {
   const changedMcp = new Set(changedList);
   const removedMcp = changedList.filter((id) => !mcpIds.has(id));
   const addedTools = Boolean(up.addedTools);
-  const moreAsked =
-    addedTools ||
-    changedMcp.size > 0 ||
-    up.addedContext === true ||
-    (up.addedFreeTools?.length ?? 0) > 0 ||
-    up.grewDataQuota !== undefined;
+  const addedContext = up.addedContext === true;
+  const addedFreeTools = new Set(up.addedFreeTools ?? []);
+  const grewDataQuota = up.grewDataQuota !== undefined;
+  const moreAsked = addedTools || addedContext || addedFreeTools.size > 0 || grewDataQuota || changedMcp.size > 0;
   return {
     moreAsked,
     addedTools,
+    addedContext,
+    addedFreeTools,
+    grewDataQuota,
     changedMcp,
     removedMcp,
   };
