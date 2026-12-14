@@ -25,6 +25,12 @@
     "dev": "Development builds only announce updates; install a packaged build to update in one click.",
     "failed": "Not installed: {{error}}. Try again; downloaded parts will be reused.",
     "ready": "Download {{version}}, replace this version and restart.",
+    "readyPatch": "Update to {{version}} · {{size}}, app only",
+    "readyFull": "Update to {{version}} · {{size}}, includes runtime",
+    "plan": {
+      "patch": "Small update",
+      "full": "Full update"
+    },
     "action": "Update and restart",
     "pause": "Pause download",
     "resume": "Resume download",

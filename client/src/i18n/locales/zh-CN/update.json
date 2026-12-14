@@ -25,6 +25,12 @@
     "dev": "开发版只提示有新版，不安装；装好的正式版才能一键更新。",
     "failed": "没装上：{{error}}。再点一次重试，下载过的部分会接着用。",
     "ready": "下载 {{version}} 并替换现在这一版，装好后自动重启。",
+    "readyPatch": "可以更新到 {{version}} · {{size}}，只换应用本体",
+    "readyFull": "可以更新到 {{version}} · {{size}}，含运行时",
+    "plan": {
+      "patch": "小更新",
+      "full": "完整更新"
+    },
     "action": "更新并重启",
     "pause": "暂停下载",
     "resume": "接着下载",
