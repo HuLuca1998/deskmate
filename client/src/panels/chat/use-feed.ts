@@ -84,11 +84,29 @@ export function useFeed(folded: Folded | undefined) {
     };
   }, [toBottom, recheck, markUserScrollUp, loaded, mounted]);
 
+  /**
+   * 往上补一页时记下离底多远，补完把位置按长出来的高度补回去（找茬 C02）：浏览器的滚动锚定在 scrollTop 为 0 时不起作用，
+   * 200 轮的对话补一页会从 long 177 跳到 long 149；停在 0 上还不会再触发滚动，下一页也补不出来。
+   */
+  const fromBottom = useRef<number | null>(null);
   const onScroll = () => {
     recheck();
-    const top = scroller.current?.scrollTop ?? Number.POSITIVE_INFINITY;
-    if (top < 300) setLimit((l) => (folded && l < folded.items.length ? l + PAGE : l));
+    const el = scroller.current;
+    const top = el?.scrollTop ?? Number.POSITIVE_INFINITY;
+    if (el && top < 300 && folded && limit < folded.items.length && fromBottom.current === null) {
+      fromBottom.current = el.scrollHeight - el.scrollTop;
+      setLimit((l) => l + PAGE);
+    }
   };
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const keep = fromBottom.current;
+    if (!el || keep === null || limit === PAGE) return;
+    fromBottom.current = null;
+    el.scrollTop = el.scrollHeight - keep;
+    lastTop.current = el.scrollTop;
+    lastHeight.current = el.scrollHeight;
+  }, [limit]);
   const follow = () => {
     stick.current = true;
     setAtBottom(true);
