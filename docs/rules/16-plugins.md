@@ -128,6 +128,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 ## 5. 界面、组件与动效规范
 
 1. **主题变量**：所有自带页面通过 `ctx.theme()` / `ctx.onTheme()` 继承宿主注入的 CSS 变量（`--background`、`--foreground`、`--card`、`--primary`、`--ok`、`--warn`、`--destructive` 等），同时适配深色与浅色主题，禁止写死亮暗配色（[07-color.md](07-color.md)）。
+   - **质感也跟宿主走**：宿主连同颜色一起发来卡片和分隔线的变量。卡片用 `--tile-surface` 作底、`--shadow-tile` / `--shadow-tile-hover` 作边和顶光（不另画 1px 硬边框）；栏与栏、头与身的分隔线用 `--group-ring`；圆角从 `--radius` 推。每个都写退路（`var(--shadow-tile, …)`），单独打开没有宿主变量时照样能看。标题用正文色，强调色留给数据和要点。资源监控 0.4.1、记忆 0.2.1 是照这条改的样子。
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
