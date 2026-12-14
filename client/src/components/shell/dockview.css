@@ -155,7 +155,9 @@ html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-contai
 
 /* 分栏时认得出哪一栏是当前栏（找茬 C24）：只在有两块以上内容画布时，当前那块描一圈极淡的强调色，
    别的栏标题字退一档。描边画在伪元素上、只切 opacity，不动布局 */
-.dockview-theme-deskmate .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview) > .dv-content-container::after {
+.dockview-theme-deskmate
+  .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview)
+  > .dv-content-container::after {
   content: "";
   position: absolute;
   inset: 0;
