@@ -39,6 +39,8 @@ test("行号的几种写法", () => {
   assert.deepEqual(splitLine("a.ts#L12"), { path: "a.ts", line: 12 });
   assert.deepEqual(splitLine("a.ts#L12-L20"), { path: "a.ts", line: 12 });
   assert.deepEqual(splitLine("a.ts(12)"), { path: "a.ts", line: 12 });
+  assert.deepEqual(splitLine("a.ts(12,3)"), { path: "a.ts", line: 12 });
+  assert.deepEqual(splitLine("a.ts(12, 3)"), { path: "a.ts", line: 12 });
   assert.deepEqual(splitLine("a.ts"), { path: "a.ts" });
   assert.deepEqual(splitLine("a.ts:0"), { path: "a.ts" });
   assert.deepEqual(splitLine(":12"), { path: ":12" });
@@ -58,6 +60,23 @@ test("对话里的一段文字变成打开目标：带行号、绝对路径都�
   });
   assert.equal(fileTarget("/etc/hosts:3", "p1", ROOT), undefined);
   assert.equal(fileTarget("https://a.com/x", "p1", ROOT), undefined);
+  // 链接里百分号编码的路径解开再认
+  assert.deepEqual(fileTarget("docs/my%20file.ts:4", "p1", ROOT), {
+    kind: "file",
+    project: "p1",
+    path: "docs/my file.ts",
+    line: 4,
+  });
+  assert.deepEqual(fileTarget("%E8%AE%B0%E5%BD%95.md", "p1", ROOT), {
+    kind: "file",
+    project: "p1",
+    path: "记录.md",
+  });
+  assert.deepEqual(fileTarget("bad%E8.md", "p1", ROOT), {
+    kind: "file",
+    project: "p1",
+    path: "bad%E8.md",
+  });
 });
 
 test("收打开目标：逐项检查，多出来的字段丢掉", () => {

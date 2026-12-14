@@ -26,6 +26,23 @@ export type Block =
   | { kind: "hr" };
 
 const EXTERNAL = /^https?:\/\/[^\s<>"']+$/i;
+/** 不带目录的「文件名.扩展名:行号[:列]」 */
+const FILE_LINE = /^[\w.-]+\.\w+:\d{1,8}(?::\d{1,8})?$/;
+
+/** 从 from 开始找配平的那个 )：链接里的 a.ts(30) 不在第一个 ) 就收尾（找茬「打开」#7）；找不到给 -1 */
+function closingParen(input: string, from: number): number {
+  let depth = 0;
+  for (let j = from; j < input.length; j++) {
+    const c = input[j];
+    if (c === "\n") return -1;
+    if (c === "(") depth++;
+    else if (c === ")") {
+      if (depth === 0) return j;
+      depth--;
+    }
+  }
+  return -1;
+}
 const WORD = /[A-Za-z0-9]/;
 /** 从 i 起第一个可能是行内标记开头的字（换行 \ ` [ * _ ~）；按字符码比，不用正则：exec 每次都要分配一个结果 */
 function nextSpecial(input: string, i: number): number {
@@ -89,11 +106,12 @@ export function parseInlines(input: string, depth = 0): Inline[] {
     }
     if (ch === "[") {
       const close = input.indexOf("]", i + 1);
-      const paren = close !== -1 && input[close + 1] === "(" ? input.indexOf(")", close + 2) : -1;
+      const paren = close !== -1 && input[close + 1] === "(" ? closingParen(input, close + 2) : -1;
       const href = paren === -1 ? "" : input.slice(close + 2, paren).trim();
       if (paren !== -1 && close > i + 1 && href && !/\s/.test(href)) {
         const external = EXTERNAL.test(href);
-        if (external || !/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("file:")) {
+        // 「文件名:行号」不是协议：a.ts:20 看着像 mailto:，按文件认（找茬「打开」#6）
+        if (external || !/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("file:") || FILE_LINE.test(href)) {
           buf = put(out, buf, { kind: "link", text: input.slice(i + 1, close), href, external });
           i = paren + 1;
           continue;

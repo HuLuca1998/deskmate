@@ -78,12 +78,12 @@ export function projectPath(raw: string, root?: string): string | undefined {
 }
 
 /**
- * 「路径 + 行号」的几种写法拆开：`a.ts:12`、`a.ts:12:3`、`a.ts#L12`、`a.ts#L12-L20`、`a.ts(12)`。
+ * 「路径 + 行号」的几种写法拆开：`a.ts:12`、`a.ts:12:3`、`a.ts#L12`、`a.ts#L12-L20`、`a.ts(12)`、`a.ts(12,3)`。
  * agent 写文件引用时这几种都常见；拆不出行号的原样当路径。
  */
 export function splitLine(raw: string): { path: string; line?: number } {
   const m =
-    /^(.*?)(?::(\d{1,8})(?::\d{1,8})?|#L(\d{1,8})(?:-L?\d{1,8})?|\((\d{1,8})\))$/.exec(
+    /^(.*?)(?::(\d{1,8})(?::\d{1,8})?|#L(\d{1,8})(?:-L?\d{1,8})?|\((\d{1,8})(?:,\s?\d{1,8})?\))$/.exec(
       raw,
     );
   if (!m?.[1]) return { path: raw };
@@ -97,6 +97,14 @@ export function fileTarget(
   project: string,
   root?: string,
 ): OpenTarget | undefined {
+  // Markdown 链接里的路径常是百分号编码的（my%20file.ts、中文）：先解开，解不开按原样（找茬「打开」#8）
+  if (/%[0-9a-f]{2}/i.test(raw) && !raw.startsWith("file://")) {
+    try {
+      raw = decodeURIComponent(raw);
+    } catch {
+      /* 不是合法的编码，按原样 */
+    }
+  }
   const whole = projectPath(raw, root);
   // 文件名本身就带冒号、括号的：整串是个合法路径时也可能只是巧合，先按「带行号」拆，拆不出再用整串
   const split = splitLine(raw);

@@ -79,6 +79,16 @@ test("链接：http(s) 能点；文件路径只显示文字；javascript: 当原
     { kind: "link", text: "hello.ts", href: "/p/src/hello.ts:3", external: false },
   ]);
   assert.deepEqual(parseInlines("[x](javascript:alert(1))"), [{ kind: "text", text: "[x](javascript:alert(1))" }]);
+  // 不带目录的「文件名:行号」是文件，不是协议；括号配平
+  assert.deepEqual(parseInlines("[x](a.ts:20)"), [{ kind: "link", text: "x", href: "a.ts:20", external: false }]);
+  assert.deepEqual(parseInlines("[x](long.ts:120:5)"), [
+    { kind: "link", text: "x", href: "long.ts:120:5", external: false },
+  ]);
+  assert.deepEqual(parseInlines("[x](a.ts(30)) 后"), [
+    { kind: "link", text: "x", href: "a.ts(30)", external: false },
+    { kind: "text", text: " 后" },
+  ]);
+  assert.deepEqual(parseInlines("[x](mailto:a@b.c)"), [{ kind: "text", text: "[x](mailto:a@b.c)" }]);
   assert.deepEqual(parseInlines("[](https://x.com)"), [{ kind: "text", text: "[](https://x.com)" }]);
 });
 
