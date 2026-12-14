@@ -242,7 +242,7 @@ export function permLabel(o: { kind: string; name: string }, all: readonly { kin
 export function configPills(
   options: readonly ConfigOption[],
   words: ConfigWords,
-): { option: ConfigOption; label: string }[] {
+): { option: ConfigOption; label: string; prefix?: string }[] {
   return options
     .map((option, i) => ({
       option,
@@ -252,6 +252,8 @@ export function configPills(
     .sort((a, b) => a.rank - b.rank || a.i - b.i)
     .map(({ option, rank }) => {
       const value = words.value(option, option.value);
+      // 「高」「低」单看不知道说的是什么，推理强度前面带上名字（照 AI Elements Model Selector 的「Effort Medium」）
+      if (option.category === "thought_level") return { option, label: value, prefix: words.name(option) };
       return { option, label: rank < 9 ? value : `${option.name} · ${value}` };
     });
 }

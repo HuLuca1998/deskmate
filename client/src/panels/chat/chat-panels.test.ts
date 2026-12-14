@@ -137,6 +137,11 @@ test("配置胶囊：模型、模式、思考在前；别的带名字", () => {
     ["y!", "T · z!"],
     "原型上的名字不当成认识的类",
   );
+  const e = opt("e", "thought_level", "high");
+  const effort = configPills([e], words)[0];
+  assert.equal(effort?.label, words.value(e, "high"));
+  assert.equal(effort?.prefix, words.name(e), "推理强度前面带名字");
+  assert.equal(configPills([opt("m", "model", "g")], words)[0]?.prefix, undefined, "模型名不带");
 });
 
 test("配置项的名字和取值：认识的按词条翻，模型名和不认识的照 agent 原文", () => {

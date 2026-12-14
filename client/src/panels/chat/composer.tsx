@@ -116,7 +116,7 @@ export function Composer({
         {/* 一整块：上面打字，下面一排是模型、模式这些配置、上下文用量和发送（AI Elements 的 Prompt Input，product.md 第 142 条） */}
         <InputGroup
           data-composer=""
-          className="dm-lit rounded-[22px] border-border bg-card shadow-composer transition-[box-shadow,border-color] duration-(--dur-2) has-[[data-slot=input-group-control]:focus-visible]:border-primary-border has-[[data-slot=input-group-control]:focus-visible]:ring-0 has-[[data-slot=input-group-control]:focus-visible]:shadow-composer-focus dark:bg-card"
+          className="dm-lit rounded-[22px] border-border bg-card shadow-composer transition-[box-shadow,border-color] duration-(--dur-2) has-[[data-slot=input-group-control]:focus-visible]:border-foreground/22! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-[[data-slot=input-group-control]:focus-visible]:shadow-composer-focus dark:bg-card"
         >
           <InputGroupTextarea
             ref={area}
@@ -143,7 +143,7 @@ export function Composer({
                 compact && "min-h-11",
               )}
             >
-              {pills.map(({ option, label }) => (
+              {pills.map(({ option, label, prefix }) => (
                 <DropdownMenu key={option.id}>
                   <Tip label={words.name(option)}>
                     <DropdownMenuTrigger
@@ -154,7 +154,8 @@ export function Composer({
                         compact ? "min-h-11" : "h-7",
                       )}
                     >
-                      <span className="truncate">{label}</span>
+                      {prefix ? <span className="shrink-0 opacity-70">{prefix}</span> : null}
+                      <span className="truncate text-foreground/85">{label}</span>
                       <ChevronDown className="size-3 shrink-0 opacity-55" aria-hidden />
                     </DropdownMenuTrigger>
                   </Tip>
@@ -176,6 +177,7 @@ export function Composer({
                           <DropdownMenuRadioItem
                             key={c.value}
                             value={c.value}
+                            closeOnClick
                             className="items-start rounded-lg py-1.5"
                           >
                             <span className="flex min-w-0 flex-col gap-0.5">

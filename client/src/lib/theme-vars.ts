@@ -233,9 +233,10 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--shadow-composer": dark
       ? "0 0 0 0.5px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.25)"
       : `0 0 0 0.5px ${lightShadow(0.05)}, 0 2px 8px ${lightShadow(0.04)}, 0 12px 32px ${lightShadow(0.03)}`,
+    // 聚焦不再套强调色的粗环（截图里一圈橙太抢眼，2026-12-14）：描边提亮一点、落影抬高一档，像被拿起来
     "--shadow-composer-focus": dark
-      ? `0 0 0 3px ${toRgba(primary, 0.16)}, 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.30)`
-      : `0 0 0 3px ${toRgba(primary, 0.14)}, 0 2px 8px ${lightShadow(0.05)}, 0 12px 32px ${lightShadow(0.05)}`,
+      ? "0 0 0 0.5px rgb(255 255 255 / 0.10), 0 4px 12px rgb(0 0 0 / 0.34), 0 16px 40px rgb(0 0 0 / 0.32)"
+      : `0 0 0 0.5px ${lightShadow(0.08)}, 0 4px 12px ${lightShadow(0.06)}, 0 16px 40px ${lightShadow(0.07)}`,
     // 内容画布：浮在窗口底上的那一块，一圈极淡的边 + 柔和落影
     "--shadow-canvas": dark
       ? "0 0 0 1px rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.30), 0 10px 30px rgb(0 0 0 / 0.32)"
