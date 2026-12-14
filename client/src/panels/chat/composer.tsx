@@ -101,7 +101,7 @@ export function Composer({
               void send();
             }}
             className={cn(
-              "max-h-56 min-h-0 px-4 pt-3.5 pb-1 text-[15px] leading-[1.6] select-text [field-sizing:content] placeholder:text-placeholder",
+              "max-h-56 min-h-0 px-4 pt-3.5 pb-1 text-read leading-[1.6] select-text [field-sizing:content] placeholder:text-placeholder",
               compact ? "min-h-12" : "min-h-[52px]",
             )}
           />

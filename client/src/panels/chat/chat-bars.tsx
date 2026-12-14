@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Bot, CornerLeftUp, LoaderCircle, Target } from "lucide-react";
+import { Archive, ArchiveRestore, Bot, CornerLeftUp, Target } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -78,12 +78,13 @@ export function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded:
         text ? "opacity-100" : "opacity-0",
       )}
     >
+      {/* 照 Claude 客户端：一粒强调色小方块，跑着时呼吸、字上扫光；等你答复时是一粒静止的圆点 */}
       {meta.status === "waiting" ? (
         <i aria-hidden className="size-1.5 rounded-full bg-primary" />
       ) : (
-        <LoaderCircle className="size-3 animate-spin" aria-hidden />
+        <i aria-hidden className="size-2 rounded-[2px] bg-primary animate-breathe" />
       )}
-      <span className="tabular-nums">{text}</span>
+      <span className={cn("tabular-nums", text && meta.status !== "waiting" && "shimmer")}>{text}</span>
     </div>
   );
 }

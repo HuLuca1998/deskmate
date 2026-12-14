@@ -62,7 +62,8 @@ export function Stat({ added, removed }: { added: number; removed: number }) {
 }
 
 /**
- * 可点开的一行：左边图标和标题，右边一列小字；点开的内容淡入（只动 opacity、transform）。
+ * 可点开的一行，照 AI Elements 的 Trace：图标、标题、小字和箭头挨着排、不铺满整行，悬停只换字色不铺底；
+ * 跑着的那行标题上扫一道光（shimmer）；点开的内容挂在左边一条细线下面。
  * 带 filePath 且落在项目内时，把行头拆成左右两个兄弟按钮（不嵌套）：点文件名在右侧打开，点行尾空白/统计/箭头展开。
  */
 function Row({
@@ -72,6 +73,7 @@ function Row({
   mono,
   meta,
   open,
+  running,
   onToggle,
   children,
   ...data
@@ -82,6 +84,7 @@ function Row({
   mono?: boolean;
   meta: ReactNode;
   open: boolean;
+  running?: boolean;
   onToggle(): void;
   children?: ReactNode;
   "data-tool-group"?: boolean;
@@ -94,7 +97,7 @@ function Row({
       {filePath && target ? (
         <div
           {...data}
-          className="group/row flex h-7 w-full min-w-0 items-center rounded-md text-body text-muted-foreground transition-colors duration-(--dur-1) hover:bg-secondary/60 hover:text-foreground"
+          className="group/row flex h-7 w-fit max-w-full min-w-0 items-center rounded-md text-body text-muted-foreground transition-colors duration-(--dur-1) hover:text-foreground"
         >
           <FileRef raw={filePath} mode="link" variant="row" icon={icon} fallback={null}>
             {title}
@@ -105,7 +108,7 @@ function Row({
               aria-expanded={open}
               aria-label={toggleTip}
               onClick={onToggle}
-              className="dm-press-row flex h-full grow shrink-0 cursor-pointer items-center justify-end gap-2 rounded-md pr-1.5 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press-row flex h-full shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {meta}
               <ChevronRight
@@ -124,10 +127,10 @@ function Row({
           aria-expanded={open}
           onClick={onToggle}
           {...data}
-          className="dm-press-row group/row flex h-7 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-left text-body text-muted-foreground outline-none hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row group/row flex h-7 w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {icon}
-          <span className={cn("min-w-0 flex-1 truncate", mono && "font-mono text-xs")}>{title}</span>
+          <span className={cn("min-w-0 truncate", mono && "font-mono text-xs", running && "shimmer")}>{title}</span>
           {meta}
           <ChevronRight
             aria-hidden
@@ -213,9 +216,10 @@ export const ToolRow = memo(function ToolRow({
         </>
       }
       open={open}
+      running={!toolSettled(tool)}
       onToggle={() => setOpen((v) => !v)}
     >
-      <div className="flex flex-col gap-1.5 py-1.5 pl-6">
+      <div className="mt-1 mb-2 ml-[7px] flex flex-col gap-1.5 border-l border-border pl-4">
         {tool.input ? (
           <div className="flex items-start gap-1 rounded-md bg-secondary/45 py-1 pr-1 pl-2.5">
             <code className="min-w-0 flex-1 py-0.5 font-mono text-caption break-all whitespace-pre-wrap select-text">
@@ -298,9 +302,10 @@ function ToolGroup({ tools, sessionId, root }: { tools: ToolItem[]; sessionId: s
         </>
       }
       open={open}
+      running={s.current !== undefined}
       onToggle={() => setOpen((v) => !v)}
     >
-      <div className="ml-[11px] border-l border-border pl-2.5">
+      <div className="mt-0.5 mb-1 ml-[7px] border-l border-border pl-3">
         {tools.map((tool) => (
           <ToolRow key={tool.id} tool={tool} sessionId={sessionId} root={root} />
         ))}

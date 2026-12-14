@@ -27,6 +27,7 @@ function Entries({ entries }: { entries: readonly PlanEntry[] }) {
               "min-w-0 break-words select-text",
               e.status === "completed" && "text-muted-foreground line-through decoration-muted-foreground/40",
               e.status === "pending" && "text-muted-foreground",
+              e.status === "in_progress" && "shimmer",
             )}
           >
             {e.content}
@@ -41,7 +42,7 @@ export function Plan({ entries }: { entries: readonly PlanEntry[] }) {
   const { t } = useT();
   const { done, total } = planProgress(entries);
   return (
-    <section data-plan aria-label={t("chat:plan.title")} className="rounded-lg px-3 py-2.5 ring-1 ring-border">
+    <section data-plan aria-label={t("chat:plan.title")} className="rounded-xl bg-card px-3.5 py-3 shadow-composer">
       <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
         {t("chat:plan.title")}
         <span className="tabular-nums">

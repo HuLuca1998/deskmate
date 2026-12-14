@@ -1,5 +1,6 @@
 import { AlertCircle, Bell, ChevronRight, CornerDownRight, OctagonX, Sparkles } from "lucide-react";
 import { memo, useState } from "react";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
@@ -36,10 +37,10 @@ function Thought({ item }: { item: Of<"thought"> }) {
         disabled={!text}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="dm-press-row flex h-7 items-center gap-1.5 rounded-md px-1.5 text-body text-muted-foreground outline-none enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-row flex h-7 items-center gap-2 rounded-md pr-1 text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
-        <span className={cn("tabular-nums", active && "animate-breathe")}>{label}</span>
+        <span className={cn("tabular-nums", active && "shimmer")}>{label}</span>
         {text ? (
           <ChevronRight
             aria-hidden
@@ -48,8 +49,8 @@ function Thought({ item }: { item: Of<"thought"> }) {
         ) : null}
       </button>
       <Collapse open={open}>
-        <div className="pt-1">
-          <div className="ml-3 max-h-72 overflow-y-auto border-l-2 border-border pl-3 text-body leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
+        <div className="pt-1 pb-2">
+          <div className="ml-[7px] max-h-72 overflow-y-auto border-l border-border pl-4 text-body leading-relaxed whitespace-pre-wrap text-muted-foreground select-text">
             {item.text}
           </div>
         </div>
@@ -172,9 +173,11 @@ export const ItemView = memo(function ItemView({
   switch (item.kind) {
     case "user":
       return (
-        <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-3.5 py-2 text-body leading-relaxed break-words whitespace-pre-wrap select-text">
-          {item.text}
-        </div>
+        <Bubble variant="secondary" align="end" className="max-w-[85%]">
+          <BubbleContent className="rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text">
+            {item.text}
+          </BubbleContent>
+        </Bubble>
       );
     case "notice":
       return <NoticeRow item={item} />;

@@ -99,7 +99,7 @@ function inline(n: Inline, i: number): ReactNode {
   }
 }
 
-const HEADING = ["", "text-display", "text-title", "text-body", "text-xs"];
+const HEADING = ["", "text-display", "text-title", "text-title", "text-read"];
 const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
 
 function block(b: Block, i: number): ReactNode {
@@ -139,7 +139,7 @@ function block(b: Block, i: number): ReactNode {
       );
     case "table":
       return (
-        <div key={i} className="my-2.5 overflow-x-auto rounded-lg ring-1 ring-border">
+        <div key={i} className="my-3 overflow-x-auto rounded-xl ring-1 ring-border">
           <table className="w-full border-collapse text-body">
             <thead className="bg-secondary/50 text-muted-foreground">
               <tr>
@@ -173,12 +173,14 @@ function block(b: Block, i: number): ReactNode {
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const { t } = useT();
   return (
-    <div className="group/code relative my-2.5 rounded-lg bg-secondary/55 ring-1 ring-border">
-      <div className="flex h-7 items-center justify-between pr-1 pl-3 font-mono text-caption text-muted-foreground">
+    <div className="group/code relative my-3 overflow-hidden rounded-xl bg-secondary/45 ring-1 ring-border">
+      <div className="flex h-8 items-center justify-between border-b border-border/70 pr-1.5 pl-3.5 font-mono text-caption text-muted-foreground">
         {lang || "text"}
-        <CopyButton text={code} label={t("chat:copyCode")} />
+        <span className="opacity-60 transition-opacity duration-(--dur-1) group-hover/code:opacity-100 focus-within:opacity-100">
+          <CopyButton text={code} label={t("chat:copyCode")} />
+        </span>
       </div>
-      <pre className="m-0 overflow-x-auto px-3 pb-2.5 font-mono text-xs leading-[1.6]">
+      <pre className="m-0 overflow-x-auto px-3.5 py-3 font-mono text-xs leading-[1.65]">
         <code>{code}</code>
       </pre>
     </div>
@@ -207,7 +209,7 @@ export const MarkdownView = memo(function MarkdownView({ blocks }: { blocks: Blo
   for (let from = 0; from < blocks.count; from += PAGE)
     pages.push(<Page key={from} done={blocks.done} from={from} to={Math.min(blocks.count, from + PAGE)} />);
   return (
-    <div className="min-w-0 text-body leading-[1.7] select-text [&>*:first-child]:mt-0">
+    <div className="min-w-0 text-read leading-[1.7] select-text [&>*:first-child]:mt-0">
       {pages}
       <Chunk src={blocks.tail} live />
     </div>

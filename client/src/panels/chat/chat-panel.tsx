@@ -175,7 +175,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
             {!folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : folded.items.length === 0 && !running ? (
-              <p className="m-0 py-16 text-center text-body text-muted-foreground">
+              <p className="m-0 animate-[enter-fade_var(--dur-3)_var(--ease-out-soft)_backwards] px-6 pt-[18vh] pb-8 text-center text-display font-medium tracking-[-0.01em] text-balance text-foreground/85">
                 {t("chat:empty", { project: project?.name ?? "", agent })}
               </p>
             ) : (

@@ -52,7 +52,7 @@ export const ContextItem = memo(function ContextItem({ sources }: { sources: rea
         aria-expanded={expandable ? open : undefined}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "dm-press-row flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-left text-xs text-muted-foreground outline-none enabled:cursor-pointer enabled:hover:bg-secondary/60 enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          "dm-press-row flex h-7 max-w-full items-center gap-2 rounded-md pr-1 text-left text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) enabled:cursor-pointer enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
           allLate && "text-warn",
         )}
       >
@@ -68,8 +68,8 @@ export const ContextItem = memo(function ContextItem({ sources }: { sources: rea
 
       {expandable ? (
         <Collapse open={open}>
-          <div className="pt-1 pl-6">
-            <div className="flex flex-col gap-2 rounded-lg bg-secondary/35 px-3 py-2 ring-1 ring-border/70">
+          <div className="pt-1 pb-2">
+            <div className="ml-[7px] flex flex-col gap-2 border-l border-border pl-4">
               {sources.map((s) => {
                 const name = nameOf(s.plugin);
                 return (

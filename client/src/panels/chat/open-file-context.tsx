@@ -41,7 +41,7 @@ const VARIANT: Record<FileRefVariant, string> = {
   // 工具卡附属路径芯片：紧凑等宽，悬停转强调浅底
   chip: "inline-flex items-center gap-1 rounded-sm border border-border/80 bg-secondary/65 px-1.5 py-0.5 font-mono text-caption text-foreground/90 hover:border-primary/40 hover:bg-primary/12 hover:text-foreground",
   // 编辑卡 / Diff 行头文件名：只占文件名自身宽度，与同行右侧的展开钮互斥、不嵌套
-  row: "flex h-full min-w-0 shrink items-center gap-2 rounded-md px-1.5 text-left font-mono text-xs text-foreground/90 hover:bg-primary/10 hover:text-primary",
+  row: "flex h-full min-w-0 shrink items-center gap-2 rounded-md text-left font-mono text-xs text-foreground/90 underline-offset-2 hover:text-primary hover:underline",
 };
 
 function RefLabel({ children }: { children: ReactNode }) {
