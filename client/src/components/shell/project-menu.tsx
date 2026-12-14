@@ -116,12 +116,17 @@ export function ProjectMenuGroup({
     setPopoverOpen(false);
   };
   const archive = (session: SessionMeta) =>
-    void actions.update
-      .run(session.id, { archived: true })
-      .then(
-        (r) =>
-          r && toast.success(t("shell:projects.archivedToast", { name: session.title.trim() || t("chat:untitled") })),
-      );
+    void actions.update.run(session.id, { archived: true }).then(
+      (r) =>
+        r &&
+        // 行马上从侧栏消失：提示条上给一个「撤销」，不用去「全部对话 → 已归档」找（找茬 C17）
+        toast.success(t("shell:projects.archivedToast", { name: session.title.trim() || t("chat:untitled") }), {
+          action: {
+            label: t("shell:projects.undoArchive"),
+            onClick: () => void actions.update.run(session.id, { archived: false }),
+          },
+        }),
+    );
   const create = async (projectId: string, agent: AgentId) => {
     const meta = await actions.create.run(projectId, agent);
     if (!meta) return;

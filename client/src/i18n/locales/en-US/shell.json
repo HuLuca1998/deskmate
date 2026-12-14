@@ -72,7 +72,8 @@
       "alreadyAdded": "Added",
       "useCurrent": "Use This Folder",
       "close": "Close"
-    }
+    },
+    "undoArchive": "Undo"
   },
   "closePanel": "Close {{name}}",
   "closePane": "Close pane",

@@ -143,9 +143,9 @@
   },
   "time": {
     "justNow": "刚刚",
-    "minutes": "{{count}}m",
-    "hours": "{{count}}h",
-    "days": "{{count}}d"
+    "minutes": "{{count}}分钟",
+    "hours": "{{count}}小时",
+    "days": "{{count}}天"
   },
   "config": {
     "model": "模型",

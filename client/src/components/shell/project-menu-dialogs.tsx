@@ -57,8 +57,10 @@ export function ConfirmDialog(props: Base & { title: string; note: string; confi
 export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
   const [value, setValue] = useState(props.initial);
+  // 清空了不保存：悄悄变回「新对话」不是主人想要的（找茬 C20）
+  const empty = value.trim() === "";
   const submit = () => {
-    if (!props.pending) props.onConfirm(value.trim());
+    if (!props.pending && !empty) props.onConfirm(value.trim());
   };
   const label = t("shell:projects.renamePlaceholder");
   const cancel = t("shell:projects.cancel");
@@ -97,7 +99,7 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
             size="icon"
             aria-label={save}
             onClick={submit}
-            disabled={props.pending}
+            disabled={props.pending || empty}
             className="dm-touch-target rounded-lg"
           >
             <Check />

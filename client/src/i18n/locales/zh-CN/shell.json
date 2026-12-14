@@ -72,7 +72,8 @@
       "alreadyAdded": "已是项目",
       "useCurrent": "选择此文件夹",
       "close": "关闭"
-    }
+    },
+    "undoArchive": "撤销"
   },
   "closePanel": "关闭{{name}}",
   "closePane": "关闭这一栏",
