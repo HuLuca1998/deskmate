@@ -1,5 +1,5 @@
-import { ArrowUpCircle, Eraser, FolderOpen, LoaderCircle, RefreshCw, RotateCw, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpCircle, Eraser, FolderOpen, LoaderCircle, RefreshCw, RotateCw, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -30,8 +30,20 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
   const [keepData, setKeepData] = useState(false);
   const cancel = t("plugins:remove.cancel");
   const confirm = t("plugins:remove.confirm");
+  // 出来时焦点放到「取消」上，Esc 只收起这一问、不连设置一起关（找茬：外壳 #3）
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancelRef.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="flex items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5">
+    // biome-ignore lint/a11y/noStaticElementInteractions: 只接住里面冒上来的 Esc
+    <div
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        e.preventDefault();
+        props.onCancel();
+      }}
+      className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/8 px-3 py-2.5"
+    >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <b className="text-xs font-semibold">{t("plugins:remove.ask", { name: props.name })}</b>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -44,29 +56,28 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
           {t("plugins:remove.keepData")}
         </span>
       </div>
-      <Tip label={cancel}>
+      {/* 让主人拍板后果的按钮写字（06-ui §5） */}
+      <div className="ml-auto flex gap-2">
         <Button
+          ref={cancelRef}
           variant="secondary"
-          size="icon"
-          aria-label={cancel}
+          size="sm"
           onClick={props.onCancel}
           className="dm-touch-target rounded-lg"
         >
-          <X />
+          {cancel}
         </Button>
-      </Tip>
-      <Tip label={confirm}>
         <Button
           variant="destructive"
-          size="icon"
-          aria-label={confirm}
+          size="sm"
           disabled={props.pending}
           onClick={() => props.onRemove(keepData)}
           className="dm-touch-target rounded-lg"
         >
           <Trash2 />
+          {confirm}
         </Button>
-      </Tip>
+      </div>
     </div>
   );
 }

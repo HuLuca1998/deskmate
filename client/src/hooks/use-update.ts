@@ -12,8 +12,11 @@ import { useAction } from "./use-action.ts";
 export function useUpdate(): UpdateControls {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: qk.update, queryFn: getUpdateState, staleTime: Number.POSITIVE_INFINITY });
-  const store = (state: UpdateState | undefined) => {
-    if (state) queryClient.setQueryData(qk.update, state);
+  // 不拿接口回来的那份写缓存：下载这类事要好一会儿，回来的是「开始下载」那一刻的旧状态，
+  // 中间推送已经把「下载失败」写进来了，再写回去就盖成一直「正在下载」（找茬：外壳 #2）。
+  // 做完了重新取一次 server 眼下的状态，它说了算。
+  const store = (_state: UpdateState | undefined) => {
+    void queryClient.invalidateQueries({ queryKey: qk.update });
   };
   const check = useAction(checkUpdate);
   const apply = useAction(applyUpdate);

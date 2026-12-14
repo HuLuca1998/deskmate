@@ -168,13 +168,19 @@ export function SettingsDialog(props: DialogProps) {
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
-                autoFocus
+                // 手机上一打开就聚焦会弹键盘挡住列表；桌面照旧直接能搜
+                autoFocus={!compact}
                 type="search"
                 enterKeyHint="search"
                 value={query}
                 placeholder={t("settings:search")}
                 aria-label={t("settings:search")}
-                className={cn(compact ? "h-10 pl-8 select-text" : "h-8 pl-8 select-text", query && "pr-7")}
+                className={cn(
+                  // 原生搜索框自带的清除叉藏掉，只留自己画的那一个
+                  "select-text [&::-webkit-search-cancel-button]:appearance-none",
+                  compact ? "h-10 pl-8" : "h-8 pl-8",
+                  query && "pr-7",
+                )}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               {query ? (
@@ -190,7 +196,7 @@ export function SettingsDialog(props: DialogProps) {
                 </Tip>
               ) : null}
             </div>
-            <div className="flex flex-col gap-0.5">
+            <div className={cn("flex flex-col gap-0.5", compact && query && "hidden")}>
               {sections.map((s) => {
                 const active = s.id === current?.id && !query;
                 const childActive = !query && parent?.id === s.id;
@@ -252,7 +258,8 @@ export function SettingsDialog(props: DialogProps) {
             className={cn(
               "overflow-y-auto overscroll-contain pt-1 pb-8",
               compact ? "px-4" : "pr-7 pl-4",
-              compact && mobileList && "hidden",
+              // 手机上搜着的时候结果要露出来（找茬：手机上搜什么都看不到）
+              compact && mobileList && !query && "hidden",
             )}
           >
             {query ? (

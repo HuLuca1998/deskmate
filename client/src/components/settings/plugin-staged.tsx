@@ -7,7 +7,6 @@ import {
   Terminal,
   TriangleAlert,
   Wrench,
-  X,
   Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -270,31 +269,27 @@ export function StagedCard({
       </dl>
       <div className="flex items-center justify-end gap-2">
         <small className="mr-auto text-xs text-muted-foreground">{t("plugins:staged.ask")}</small>
-        <Tip label={decline}>
-          <Button
-            variant="secondary"
-            size="icon"
-            data-staged-decline=""
-            aria-label={decline}
-            disabled={pending}
-            onClick={onDecline}
-            className="dm-touch-target rounded-lg"
-          >
-            <X />
-          </Button>
-        </Tip>
-        <Tip label={approve}>
-          <Button
-            size="icon"
-            data-staged-approve=""
-            aria-label={approve}
-            disabled={pending}
-            onClick={onApprove}
-            className="dm-touch-target rounded-lg"
-          >
-            <Check />
-          </Button>
-        </Tip>
+        {/* 同意的后果是「以你的身份运行」：按钮写字（06-ui §5，找茬：外壳 #4） */}
+        <Button
+          variant="secondary"
+          size="sm"
+          data-staged-decline=""
+          disabled={pending}
+          onClick={onDecline}
+          className="dm-touch-target rounded-lg"
+        >
+          {decline}
+        </Button>
+        <Button
+          size="sm"
+          data-staged-approve=""
+          disabled={pending}
+          onClick={onApprove}
+          className="dm-touch-target rounded-lg"
+        >
+          <Check />
+          {approve}
+        </Button>
       </div>
     </div>
   );
