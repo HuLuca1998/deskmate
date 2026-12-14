@@ -69,6 +69,8 @@ export function ChatPanel({
   const actions = useChatActions();
   const feed = useFeed(folded);
   const [env, setEnv] = useState(false);
+  /** 打开环境浮层的那个按钮：Esc 关掉后焦点回到它 */
+  const envOpener = useRef<HTMLElement | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const [goalDialog, setGoalDialog] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -85,15 +87,28 @@ export function ChatPanel({
   }, [listed, meta, onGone]);
   useEffect(() => {
     if (!env) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setEnv(false);
+    // 捕获阶段接 Esc：浮层里的悬停提示会先把 Esc 吃掉，第一下只关了提示（找茬 C07）。
+    // 焦点在浮层里时送回「环境信息」按钮，不留在关掉后变成 inert 的浮层里
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const now = document.activeElement;
+      const inside = now instanceof HTMLElement && now.closest("[data-chat-env-panel]") !== null;
+      setEnv(false);
+      if (inside) {
+        e.stopPropagation();
+        panel.current?.ownerDocument
+          .querySelector<HTMLElement>("button[data-chat-env]")
+          ?.focus({ preventScroll: true });
+      }
+    };
     const down = (e: PointerEvent) => {
       const el = e.target as Element | null;
       if (!el?.closest?.("[data-chat-env]")) setEnv(false);
     };
-    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
     window.addEventListener("pointerdown", down);
     return () => {
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("pointerdown", down);
     };
   }, [env]);
@@ -349,7 +364,10 @@ export function ChatPanel({
           size="icon-sm"
           aria-label={t("chat:env.title")}
           aria-pressed={env}
-          onClick={() => setEnv((v) => !v)}
+          onClick={(e) => {
+            envOpener.current = e.currentTarget;
+            setEnv((v) => !v);
+          }}
           className={cn(
             "dm-touch-target shrink-0 rounded-md",
             env
@@ -401,7 +419,10 @@ export function ChatPanel({
                   size="icon"
                   aria-label={t("chat:env.title")}
                   aria-pressed={env}
-                  onClick={() => setEnv((v) => !v)}
+                  onClick={(e) => {
+                    envOpener.current = e.currentTarget;
+                    setEnv((v) => !v);
+                  }}
                   className={cn(
                     "size-11 shrink-0 rounded-lg",
                     env
@@ -415,7 +436,7 @@ export function ChatPanel({
             </div>
           </header>
         ) : null}
-        <div data-chat-env="" className="contents">
+        <div data-chat-env="" data-chat-env-panel="" className="contents">
           <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
         </div>
 
