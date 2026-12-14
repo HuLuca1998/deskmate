@@ -1,5 +1,5 @@
 import { Ban, Check, CheckCheck, Clock, ShieldQuestion, X } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -8,10 +8,28 @@ import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { describeForm, type FormField } from "../../../../server/src/contract/chat/form.ts";
 import { Collapse } from "../../components/collapse.tsx";
-import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { type Draft, draftValue, formAnswer, formSummary, permLabel, showsNote } from "./chat-panels.ts";
+import { CodeView } from "./code-view.tsx";
 import { toolIcon } from "./tools.tsx";
+
+/**
+ * 卡冒出来时把焦点交给它（找茬 C10）：主人没在打字（焦点在页面上、或在空着的输入框里）才接，正打着字不抢。
+ * 这样回车就是「允许一次」/ 提交，不用 Shift+Tab 五下找过去。
+ */
+function useTakeFocus(target: React.RefObject<HTMLElement | null>, when: boolean) {
+  useEffect(() => {
+    if (!when) return;
+    const a = document.activeElement;
+    const idle =
+      !a ||
+      a === document.body ||
+      ((a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) &&
+        a.value === "" &&
+        a.closest("[data-composer]") !== null);
+    if (idle) target.current?.focus({ preventScroll: true });
+  }, [when, target]);
+}
 
 /**
  * agent 要主人答的事（adr-017 §5）：等着的时候是一张醒目的卡（权限、决策、多选、填空可以一起来），
@@ -134,8 +152,26 @@ function Form({
   const content = formAnswer(fields, draft);
   const set = (name: string, v: Draft[string]) => setDraft((d) => ({ ...d, [name]: v }));
   const shown = fields.filter((f) => !f.noteFor);
+  const box = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    first.current = box.current?.querySelector<HTMLElement>("input, textarea, button") ?? null;
+  }, []);
+  useTakeFocus(first, !pending);
+  const submit = () => content && onAnswer(item.id, { kind: "form", action: "accept", content });
   return (
-    <>
+    // biome-ignore lint/a11y/noStaticElementInteractions: 只接住输入框里冒上来的回车（单行框回车 = 提交），本身不是控件
+    <div
+      ref={box}
+      className="contents"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || e.shiftKey) return;
+        if (!(e.target instanceof HTMLInputElement) || e.target.type === "checkbox" || e.target.type === "radio")
+          return;
+        e.preventDefault();
+        submit();
+      }}
+    >
       {/* 只有题目时，agent 的那句开场白往往是套话，弱化 */}
       {ask.message ? (
         <p className={cn("m-0 text-body select-text", shown.length > 0 && "text-muted-foreground")}>{ask.message}</p>
@@ -143,33 +179,29 @@ function Form({
       {shown.map((f) => (
         <Field key={f.name} f={f} draft={draft} set={set} pending={pending} />
       ))}
-      <div className="flex justify-end gap-1.5">
-        <Tip label={t("chat:ask.decline")}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={t("chat:ask.decline")}
-            disabled={pending}
-            onClick={() => onAnswer(item.id, { kind: "form", action: "decline" })}
-            className="dm-touch-target rounded-md"
-          >
-            <X />
-          </Button>
-        </Tip>
-        <Tip label={t("chat:ask.submit")}>
-          <Button
-            size="icon-sm"
-            data-ask-submit
-            aria-label={t("chat:ask.submit")}
-            disabled={pending || !content}
-            onClick={() => content && onAnswer(item.id, { kind: "form", action: "accept", content })}
-            className="dm-touch-target rounded-md"
-          >
-            <Check />
-          </Button>
-        </Tip>
+      {/* 让主人拍板的按钮写字（06-ui §5）：跳过 / 提交 */}
+      <div className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          onClick={() => onAnswer(item.id, { kind: "form", action: "decline" })}
+          className="dm-touch-target rounded-lg"
+        >
+          {t("chat:ask.decline")}
+        </Button>
+        <Button
+          size="sm"
+          data-ask-submit
+          disabled={pending || !content}
+          onClick={submit}
+          className="dm-touch-target rounded-lg"
+        >
+          <Check />
+          {t("chat:ask.submit")}
+        </Button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -211,42 +243,71 @@ export const AskCard = memo(function AskCard({
       </div>
     );
   }
+  return <PendingAsk item={item} pending={pending} onAnswer={onAnswer} />;
+});
+
+/** 拒绝在左、总是允许居中、允许一次在最右（主按钮，回车就是它） */
+const RANK: Record<string, number> = { reject_always: 0, reject_once: 1, allow_always: 2, allow_once: 3 };
+
+/**
+ * 等着答的那张卡（照 AI Elements 的 Confirmation：图标 + 标题 + 要做的事 + 写字的按钮）。
+ * 命令用代码块，主人看得清要跑的是什么；按钮写字，后果明明白白。
+ */
+function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boolean; onAnswer: Answer }) {
+  const { t } = useT();
+  const { ask } = item;
+  const primary = useRef<HTMLButtonElement>(null);
+  useTakeFocus(primary, ask.kind === "permission" && !pending);
   const Icon = ask.kind === "permission" && ask.toolKind ? toolIcon(ask.toolKind) : ShieldQuestion;
+  const label = t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form");
+  const options =
+    ask.kind === "permission" ? [...ask.options].sort((a, b) => (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1)) : [];
   return (
     <section
       data-ask-pending
-      aria-label={t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form")}
-      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-2xl bg-card p-4 shadow-composer ring-1 ring-primary/40"
+      aria-label={label}
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-2xl bg-card p-3.5 shadow-composer ring-1 ring-primary/35"
     >
-      <div className="flex items-center gap-2 text-xs font-medium text-primary">
-        <Icon className="size-3.5" aria-hidden />
-        {t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form")}
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+          <Icon className="size-4" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-px">
+          <span className="text-caption font-medium text-primary">{label}</span>
+          {ask.kind === "permission" ? (
+            <p className="m-0 text-body font-medium break-words select-text">{ask.title}</p>
+          ) : null}
+        </div>
       </div>
       {ask.kind === "permission" ? (
         <>
-          <p className="m-0 text-body font-medium select-text">{ask.title}</p>
           {ask.input && ask.input !== ask.title ? (
-            <pre className="m-0 max-h-40 overflow-auto rounded-md bg-secondary/50 px-2.5 py-2 font-mono text-xs whitespace-pre-wrap break-all select-text">
-              {ask.toolKind === "execute" ? `$ ${ask.input}` : ask.input}
-            </pre>
+            <CodeView
+              code={ask.input}
+              lang={ask.toolKind === "execute" ? "bash" : /^\s*[[{]/.test(ask.input) ? "json" : "text"}
+              wrap
+              contentClassName="max-h-40"
+            />
           ) : null}
-          <div className="flex flex-wrap gap-1.5">
-            {ask.options.map((o) => {
-              const label = permLabel(o, ask.options, t);
+          <div className="flex flex-wrap justify-end gap-2">
+            {options.map((o) => {
+              const text = permLabel(o, ask.options, t);
+              const once = o.kind === "allow_once";
               return (
-                <Tip key={o.id} label={o.name !== label ? o.name : undefined}>
-                  <Button
-                    size="sm"
-                    data-permission-kind={o.kind}
-                    variant={o.kind === "allow_once" ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
-                    disabled={pending}
-                    onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
-                    className="dm-touch-target rounded-md"
-                  >
-                    {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
-                    {label}
-                  </Button>
-                </Tip>
+                // 不套提示气泡：焦点一落上来就弹出 agent 的英文原名，挡字又重复
+                <Button
+                  key={o.id}
+                  ref={once ? primary : undefined}
+                  size="sm"
+                  data-permission-kind={o.kind}
+                  variant={once ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
+                  disabled={pending}
+                  onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
+                  className="dm-touch-target rounded-lg"
+                >
+                  {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
+                  {text}
+                </Button>
               );
             })}
           </div>
@@ -256,4 +317,4 @@ export const AskCard = memo(function AskCard({
       )}
     </section>
   );
-});
+}

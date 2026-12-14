@@ -169,6 +169,13 @@ export function diffLines(
   return { start: from + 1, lines, kinds };
 }
 
+/** 权限卡还没答的那些工具调用的 id：它们在等主人，不在跑 */
+export function waitingToolIds(items: readonly ChatItem[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const it of items) if (it.kind === "ask" && it.state === "pending" && it.ask.toolId) ids.add(it.ask.toolId);
+  return ids;
+}
+
 const READS = new Set(["read", "search", "fetch"]);
 
 /**

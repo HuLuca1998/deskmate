@@ -18,7 +18,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { ArchivedBar, ChatTitle, GoalTrigger, StatusLine, SubSessionBar } from "./chat-bars.tsx";
-import { chatPanelId, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
+import { chatPanelId, pinnedPlan, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { GoalBar } from "./goal-bar.tsx";
@@ -28,6 +28,7 @@ import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-fil
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan } from "./plan.tsx";
 import { TaskPanel } from "./task-panel.tsx";
+import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
 import { useFeed } from "./use-feed.ts";
 import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
@@ -160,6 +161,8 @@ export function ChatPanel({
     [turnSig, projectId, root],
   );
 
+  const waitingTools = useMemo(() => waitingToolIds(folded?.items ?? []), [folded?.items]);
+
   if (!meta)
     return (
       <div className="grid h-full place-items-center bg-background text-body text-muted-foreground">
@@ -210,28 +213,30 @@ export function ChatPanel({
                 {t("chat:empty", { project: project?.name ?? "", agent })}
               </p>
             ) : (
-              feed.items.map((item) =>
-                item === pinned ? null : (
-                  <div
-                    key={item.key}
-                    className={cn(
-                      // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                      // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                      // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                      "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                      feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
-                    )}
-                  >
-                    <ItemView
-                      item={item}
-                      sessionId={sessionId}
-                      root={project?.path}
-                      answering={item.kind === "ask" && actions.answer.pending}
-                      onAnswer={answer}
-                    />
-                  </div>
-                ),
-              )
+              <WaitingTools.Provider value={waitingTools}>
+                {feed.items.map((item) =>
+                  item === pinned ? null : (
+                    <div
+                      key={item.key}
+                      className={cn(
+                        // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                        // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                        // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                        "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                        feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
+                      )}
+                    >
+                      <ItemView
+                        item={item}
+                        sessionId={sessionId}
+                        root={project?.path}
+                        answering={item.kind === "ask" && actions.answer.pending}
+                        onAnswer={answer}
+                      />
+                    </div>
+                  ),
+                )}
+              </WaitingTools.Provider>
             )}
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}
           </div>

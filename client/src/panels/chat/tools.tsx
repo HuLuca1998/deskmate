@@ -14,7 +14,7 @@ import {
   Trash2,
   Wrench,
 } from "lucide-react";
-import { memo, type ReactNode, useState } from "react";
+import { createContext, memo, type ReactNode, useContext, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
@@ -48,6 +48,9 @@ const ICONS: Record<ToolKind, typeof Terminal> = {
   other: Wrench,
 };
 export const toolIcon = (kind: ToolKind) => ICONS[kind];
+
+/** 正等主人点头的工具调用（权限卡还没答）：这些行不转圈、不计时，标「等你点头」——它们没在跑，在等你 */
+export const WaitingTools = createContext<ReadonlySet<string>>(new Set());
 const GROUP_ICONS = { commands: Terminal, reads: FileSearch, tools: Wrench } as const;
 
 /** 改动行数：+3 −1 */
@@ -179,7 +182,8 @@ export const ToolRow = memo(function ToolRow({
 }) {
   const { t } = useT();
   const [userOpen, setUserOpen] = useState<boolean>();
-  const running = !toolSettled(tool);
+  const waiting = useContext(WaitingTools).has(tool.id);
+  const running = !toolSettled(tool) && !waiting;
   const time = useDuration(tool.start, tool.end, running);
   if (isMcpTool(tool)) return <McpToolRow tool={tool} sessionId={sessionId} root={root} />;
   const Icon = ICONS[tool.toolKind];
@@ -211,8 +215,14 @@ export const ToolRow = memo(function ToolRow({
               {t("chat:tool.exit", { code: tool.exit })}
             </span>
           ) : null}
-          {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}
-          <ToolStatusIcon tool={tool} />
+          {waiting ? (
+            <span className="shrink-0 text-caption font-medium text-primary">{t("chat:tool.waiting")}</span>
+          ) : (
+            <>
+              {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}
+              <ToolStatusIcon tool={tool} />
+            </>
+          )}
         </>
       }
       open={open}

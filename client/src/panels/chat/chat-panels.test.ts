@@ -29,6 +29,7 @@ import {
   tokens,
   toolsSummary,
   turnBusy,
+  waitingToolIds,
 } from "./chat-panels.ts";
 
 test("面板 id：chat:<对话 id>，空 id 不算", () => {
@@ -345,4 +346,11 @@ test("diffLines 只露改了的一段，前后带几行原样的", () => {
   assert.deepEqual(diffLines("a\nb", "a\nb\nc", 1), { start: 2, lines: ["b", "c"], kinds: ["ctx", "add"] });
   // 末尾的换行不多出一行空的
   assert.deepEqual(diffLines("a\n", "b\n"), { start: 1, lines: ["a", "b"], kinds: ["del", "add"] });
+});
+
+test("waitingToolIds 只认还没答的权限卡带的工具", () => {
+  const ask = (id: string, state: "pending" | "answered", toolId?: string) =>
+    ({ kind: "ask", key: id, id, state, ask: { kind: "permission", title: "t", options: [], toolId } }) as ChatItem;
+  const ids = waitingToolIds([ask("a", "pending", "t1"), ask("b", "answered", "t2"), ask("c", "pending")]);
+  assert.deepEqual([...ids], ["t1"]);
 });

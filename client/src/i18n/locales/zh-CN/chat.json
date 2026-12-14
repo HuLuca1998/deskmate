@@ -62,7 +62,8 @@
       "before": "改动前",
       "after": "改动后",
       "close": "关闭"
-    }
+    },
+    "waiting": "等你点头"
   },
   "context": {
     "items": "带入{{name}} {{count}} 条",

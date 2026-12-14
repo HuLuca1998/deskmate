@@ -62,7 +62,8 @@
       "before": "Before",
       "after": "After",
       "close": "Close"
-    }
+    },
+    "waiting": "Waiting for you"
   },
   "context": {
     "items": "Included {{count}} from {{name}}",
