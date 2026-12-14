@@ -60,6 +60,58 @@ async function checkServicesView({ page, step, shot, settle }) {
     after = await pidOf().catch(() => undefined);
   }
   step("「服务」页点重启：插件后台换了一个进程", Boolean(before && after && after !== before), `${before} → ${after}`);
+
+  // 重启弹的提示（2026-12-14 主人反馈「提示吐司遮挡且无法关闭」）：在上半屏、让开顶栏，不压底下的输入框和发送键；
+  // 带关闭键，点了就走
+  const toast = page.locator("[data-sonner-toast]").first();
+  await toast.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
+  await settle();
+  const placed = await page.evaluate(() => {
+    const el = document.querySelector("[data-sonner-toast]");
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const close = el.querySelector("[data-close-button]");
+    // 底下压着的、本来看得见的按钮：先把提示藏起来，按钮中心点得到它自己才算看得见
+    const toaster = el.closest("[data-sonner-toaster]");
+    toaster.style.visibility = "hidden";
+    const covered = [...document.querySelectorAll("button, [role=button], textarea, input")]
+      .filter((b) => !toaster.contains(b))
+      .filter((b) => {
+        const q = b.getBoundingClientRect();
+        if (q.width === 0 || q.right < r.left || q.left > r.right || q.bottom < r.top || q.top > r.bottom) return false;
+        const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        return Boolean(hit && (hit === b || b.contains(hit)));
+      })
+      .map((b) => b.getAttribute("aria-label") || b.textContent?.trim().slice(0, 20) || b.tagName);
+    toaster.style.visibility = "";
+    return {
+      top: Math.round(r.top),
+      bottom: Math.round(r.bottom),
+      vh: innerHeight,
+      close: close?.getAttribute("aria-label") ?? null,
+      covered,
+    };
+  });
+  step("提示底下不压任何看得见的按钮、输入框", Boolean(placed && placed.covered.length === 0), JSON.stringify(placed?.covered));
+  step(
+    "提示在上半屏、让开顶栏（不压底下的输入框）",
+    Boolean(placed && placed.top >= 40 && placed.bottom < placed.vh / 2),
+    JSON.stringify(placed),
+  );
+  step("提示带关闭键，无障碍名是「关闭」", placed?.close === "关闭", JSON.stringify(placed));
+  await shot("toast");
+  // 点不中（没有关闭键）就算没过；提示自己 4 秒到时也会走，所以只等 600ms
+  const clicked = await page
+    .locator("[data-sonner-toast] [data-close-button]")
+    .first()
+    .click({ timeout: 1000 })
+    .then(() => true, () => false);
+  const gone =
+    clicked &&
+    (await page
+      .waitForFunction(() => !document.querySelector("[data-sonner-toast]"), null, { timeout: 600 })
+      .then(() => true, () => false));
+  step("点提示的关闭键：提示马上走", gone, clicked ? "" : "点不中关闭键");
 }
 
 async function readSettingsOverflow(page) {
