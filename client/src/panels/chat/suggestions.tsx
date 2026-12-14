@@ -18,7 +18,7 @@ export function Suggestions({ onPick }: { onPick(text: string): void }) {
   return (
     <ul
       aria-label={t("chat:suggest.title")}
-      className="m-0 flex max-w-[560px] list-none flex-wrap justify-center gap-2 p-0"
+      className="m-0 mx-auto flex max-w-[560px] list-none flex-wrap justify-center gap-2 p-0"
     >
       {ITEMS.map(({ key, icon: Icon }, i) => (
         <li

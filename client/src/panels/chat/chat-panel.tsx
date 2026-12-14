@@ -206,6 +206,14 @@ export function ChatPanel({
       onClick={() => (hasGoal ? setGoalOpen((v) => !v) : setGoalDialog(true))}
     />
   ) : null;
+  // 还没说过话：标题、输入框、建议排在正中间（上面的对话区和下面的建议条各占一半剩下的高度），
+  // 输入框还是同一个、不换位置重挂；说出第一句后下面那条撤掉，输入框落回底部
+  const empty =
+    folded !== undefined &&
+    folded.items.length === 0 &&
+    !running &&
+    meta.parent === undefined &&
+    meta.archivedAt === undefined;
   // 正文：目标条 → 任务总览 → 对话 → 钉住的计划 → 状态行 → 输入框。有会话插件时放进工作台中间那一格，没有时直接画
   const body = (
     <>
@@ -229,16 +237,22 @@ export function ChatPanel({
           onScroll={feed.onScroll}
           className={cn("h-full overflow-y-auto overscroll-contain", feed.atBottom && "[overflow-anchor:none]")}
         >
-          <div ref={feed.content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2">
+          <div
+            ref={feed.content}
+            className={cn(
+              "mx-auto flex w-full max-w-[760px] flex-col gap-3 px-5 pt-5 pb-2",
+              empty && "min-h-full justify-end",
+            )}
+          >
             {!folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : folded.items.length === 0 && !running ? (
-              <div className="flex flex-col items-center gap-6 px-6 pt-[18vh] pb-8">
-                <p className="m-0 animate-[enter-fade_var(--dur-3)_var(--ease-out-soft)_backwards] text-center text-display font-medium tracking-[-0.01em] text-balance text-foreground/85">
-                  {t("chat:empty", { project: project?.name ?? "", agent })}
-                </p>
-                <Suggestions onPick={(text) => composer.current?.fill(text)} />
-              </div>
+              <p
+                data-chat-empty
+                className="m-0 px-6 pb-4 animate-[enter-fade_var(--dur-3)_var(--ease-out-soft)_backwards] text-center text-display font-medium tracking-[-0.01em] text-balance text-foreground/85"
+              >
+                {t("chat:empty", { project: project?.name ?? "", agent })}
+              </p>
             ) : (
               <WaitingTools.Provider value={waitingTools}>
                 <PlanLive.Provider value={running}>
@@ -312,6 +326,11 @@ export function ChatPanel({
           onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
         />
       )}
+      {empty ? (
+        <div data-chat-empty-below className="min-h-0 flex-1 basis-0 overflow-hidden px-6 pt-3">
+          <Suggestions onPick={(text) => composer.current?.fill(text)} />
+        </div>
+      ) : null}
     </>
   );
   /** 桌面的顶栏内容：在 dockview 里挂到分组标题那一行右边（标题已由分组标题写了），不在时自己画一行 */
