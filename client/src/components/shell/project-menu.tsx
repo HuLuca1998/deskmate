@@ -495,6 +495,8 @@ function ProjectRow(p: RowProps) {
           ) : (
             p.sessions.map((session) => {
               const pid = chatPanelId(session.id);
+              // 一个项目只占一个 Tab 停靠点（当前开着的那行，没有就第一行），组内用上下键走（找茬 C21）
+              const stop = p.sessions.find((s) => p.activePanel === chatPanelId(s.id))?.id ?? p.sessions[0]?.id;
               return (
                 <SessionRow
                   key={session.id}
@@ -502,6 +504,7 @@ function ProjectRow(p: RowProps) {
                   now={p.now}
                   open={p.openPanels.has(pid)}
                   active={p.activePanel === pid}
+                  tabStop={session.id === stop}
                   draggable={p.draggable}
                   touch={p.touch}
                   onOpen={() => p.onOpen(session.id)}

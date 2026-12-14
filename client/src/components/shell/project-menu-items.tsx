@@ -53,6 +53,8 @@ export function SessionRow(p: {
   now: number;
   open: boolean;
   active: boolean;
+  /** 是不是这个项目里唯一的 Tab 停靠点；别的行 tabIndex -1，用上下键过去 */
+  tabStop?: boolean;
   draggable?: boolean;
   touch?: boolean;
   onOpen(): void;
@@ -82,7 +84,28 @@ export function SessionRow(p: {
           data-chat-session={p.session.id}
           data-sidebar-panel={chatPanelId(p.session.id)}
           aria-current={p.active ? "page" : undefined}
+          tabIndex={p.tabStop === false ? -1 : 0}
           onClick={p.onOpen}
+          onKeyDown={(e) => {
+            // ⇧F10 / 菜单键开「⋯」菜单（它本身不占 Tab 停靠点）；上下键、Home、End 在对话行之间走
+            if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+              e.preventDefault();
+              setMenu(true);
+              return;
+            }
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+            const scope = e.currentTarget.closest("section") ?? document;
+            const rows = [...scope.querySelectorAll<HTMLElement>("[data-chat-session]")].filter(
+              (n) => n.offsetParent !== null,
+            );
+            const at = rows.indexOf(e.currentTarget);
+            const next =
+              e.key === "Home" ? rows[0] : e.key === "End" ? rows.at(-1) : rows[at + (e.key === "ArrowDown" ? 1 : -1)];
+            if (next) {
+              e.preventDefault();
+              next.focus();
+            }
+          }}
           onDragStart={p.draggable ? (e) => startSidebarDrag(e, chatPanelId(p.session.id)) : undefined}
           onDragEnd={p.draggable ? endSidebarDrag : undefined}
           onContextMenu={(e) => {
@@ -128,6 +151,7 @@ export function SessionRow(p: {
         icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
         open={menu}
         onOpenChange={setMenu}
+        tabIndex={p.touch ? undefined : -1}
         width="w-44"
         className={cn(
           "absolute right-0.5",
@@ -135,7 +159,7 @@ export function SessionRow(p: {
             ? "size-11 rounded-md opacity-100"
             : menu
               ? "opacity-100"
-              : "dm-hover-reveal opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
+              : "dm-hover-reveal opacity-0 group-focus-within/session:opacity-100 group-hover/session:opacity-100 focus-visible:opacity-100",
         )}
       >
         {p.onSplitRight ? (
@@ -172,6 +196,8 @@ export function Menu(p: {
   open?: boolean;
   onOpenChange(open: boolean): void;
   disabled?: boolean;
+  /** -1：不占 Tab 停靠点（对话行的「⋯」用 ⇧F10 打开） */
+  tabIndex?: number;
   width?: string;
   className?: string;
 }) {
@@ -187,6 +213,7 @@ export function Menu(p: {
         <DropdownMenuTrigger
           aria-label={p.label}
           disabled={p.disabled}
+          tabIndex={p.tabIndex}
           onClick={(e) => e.stopPropagation()}
           className={cn(ICON_BTN, p.className)}
         >
