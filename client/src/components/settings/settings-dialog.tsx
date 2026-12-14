@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -104,6 +104,12 @@ export function SettingsDialog(props: DialogProps) {
     });
   };
 
+  // 打开那一刻焦点在谁身上：关掉时还给它
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (props.open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [props.open]);
+
   const fullEnv: SettingsEnv = { ...env, openTab: pickTab };
   const results = query ? searchSections(sections, query, fullEnv, t) : [];
   const clearSearch = t("settings:clearSearch");
@@ -112,6 +118,12 @@ export function SettingsDialog(props: DialogProps) {
     <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <DialogContent
         showCloseButton={false}
+        // 关掉后焦点回到打开它的那个东西；那是主人菜单里的一项、已经没了，就回主人菜单按钮，别丢到 body（找茬外壳 #16）
+        finalFocus={() => {
+          const from = opener.current;
+          if (from?.isConnected) return from;
+          return document.querySelector<HTMLElement>("[data-owner-menu-trigger]") ?? true;
+        }}
         className={cn(
           "flex max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none",
           compact

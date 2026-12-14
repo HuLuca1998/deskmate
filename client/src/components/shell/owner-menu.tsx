@@ -54,6 +54,7 @@ export function OwnerMenu({ compact, touch }: { compact: boolean; touch?: boolea
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tip label={compact ? owner : undefined} side="right" disabled={open}>
         <DropdownMenuTrigger
+          data-owner-menu-trigger=""
           aria-label={t("shell:owner.menu")}
           className={cn(
             "dm-press-row flex w-full items-center gap-2 rounded-lg px-1.5 text-left outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-sidebar-accent",
