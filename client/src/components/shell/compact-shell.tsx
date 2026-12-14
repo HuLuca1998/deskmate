@@ -147,7 +147,11 @@ export function CompactShell({ controls }: CompactShellProps) {
 
   useEffect(() => {
     controls.current = {
-      reset: () => openPanel("home"),
+      reset: () => {
+        // 手机上只有一栏：回首页就是默认，没有可撤销的分栏
+        openPanel("home");
+        return undefined;
+      },
       open: openPanel,
       openTarget,
       closeActive: () => {

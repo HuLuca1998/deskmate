@@ -28,7 +28,8 @@ export interface UpdateControls {
 export interface SettingsEnv {
   settings: Settings;
   patch(patch: unknown): void;
-  resetDock(): void;
+  /** 回一个撤销，没动成时 undefined */
+  resetDock(): (() => void) | undefined;
   /** 现在实际是深还是浅（跟随系统时由系统定）：自定义方案改的是这一套的底色 */
   scheme: Scheme;
   /** 关于与更新；还没取到时是 undefined */

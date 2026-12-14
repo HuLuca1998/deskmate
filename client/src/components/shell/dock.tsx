@@ -151,8 +151,8 @@ interface DockShellProps {
 }
 
 export interface DockControls {
-  /** 把所有面板摆回刚装好时的样子 */
-  reset(): void;
+  /** 把所有面板摆回刚装好时的样子；回一个「撤销」（摆回恢复前那一刻的版面），没动成时 undefined */
+  reset(): (() => void) | undefined;
   /** 打开或切到指定面板 */
   open(id: string): void;
   /** 有多组时关当前激活的那一栏（绝不关菜单组）；只剩最后一组时返回 false */
@@ -405,11 +405,23 @@ export function DockShell(props: DockShellProps) {
     controls.current = {
       reset: () => {
         const api = apiRef.current;
-        if (!api || menuAt.current.busy) return;
+        if (!api || menuAt.current.busy) return undefined;
+        const before = api.toJSON();
         defaultDock(api);
         seedPanelViews(api);
         settle(api);
         fresh.current();
+        return () => {
+          const now = apiRef.current;
+          if (!now || menuAt.current.busy) return;
+          try {
+            now.fromJSON(before);
+            settle(now);
+            fresh.current();
+          } catch {
+            // 撤销失败就留在默认版面，不弄坏现在的
+          }
+        };
       },
       open: (id) => {
         const api = apiRef.current;

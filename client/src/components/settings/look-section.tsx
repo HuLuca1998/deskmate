@@ -1,4 +1,5 @@
 import { Monitor, Moon, Palette, PanelLeft, PanelLeftClose, PanelLeftOpen, RotateCcw, Sun } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ import {
   resolveTheme,
   type Theme,
 } from "../../../../server/src/contract/theme/themes.ts";
+import { i18n } from "../../i18n/index.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Tip } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
@@ -244,7 +246,7 @@ const ITEMS: SettingItem[] = [
               variant="secondary"
               size="icon-sm"
               aria-label={label}
-              onClick={env.resetDock}
+              onClick={() => resetWithUndo(env)}
               className="dm-touch-target rounded-md"
             >
               <RotateCcw />
@@ -262,3 +264,12 @@ export const LOOK_SECTION: SettingsSection = {
   icon: <Palette />,
   items: ITEMS,
 };
+
+/** 「恢复默认版面」一点就生效，开着的分栏会被关掉：提示条说一声，带「撤销」摆回去（找茬外壳 #5） */
+function resetWithUndo(env: SettingsEnv) {
+  const undo = env.resetDock();
+  if (!undo) return;
+  toast.success(String(i18n.t("settings:resetDock.done")), {
+    action: { label: String(i18n.t("settings:resetDock.undo")), onClick: undo },
+  });
+}

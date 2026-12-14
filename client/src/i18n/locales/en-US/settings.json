@@ -99,7 +99,9 @@
   },
   "resetDock": {
     "name": "Reset layout",
-    "note": "Put every panel back where it was on first install."
+    "note": "Put every panel back where it was on first install.",
+    "done": "Layout restored to default",
+    "undo": "Undo"
   },
   "island": {
     "enabled": {
