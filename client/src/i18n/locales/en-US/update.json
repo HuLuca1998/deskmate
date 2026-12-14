@@ -38,7 +38,6 @@
     "pause": "Pause download",
     "resume": "Resume download",
     "discard": "Discard this update",
-    "runningWarn_one": "{{count}} conversation is running; restarting will stop it (history is kept).",
-    "runningWarn_other": "{{count}} conversations are running; restarting will stop them (history is kept)."
+    "runningWarn": "Running conversations: {{count}}. Restarting stops them; history is kept."
   }
 }
