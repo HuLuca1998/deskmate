@@ -115,7 +115,14 @@
     "stop": "停止这一轮",
     "toBottom": "回到最新",
     "context": "上下文 {{percent}}%",
-    "usage": "上下文用量 {{used}} / {{size}}（{{percent}}%）"
+    "usage": "上下文用量 {{used}} / {{size}}（{{percent}}%）",
+    "queueTitle": "这一轮跑完依次发出",
+    "queueEdit": "拿回输入框改",
+    "queueRemove": "不发这条",
+    "queued": "已排上：这一轮跑完就发",
+    "contextTitle": "上下文",
+    "contextLeft": "还剩 {{left}}",
+    "contextFull": "快满了：开个新对话，或让 agent 先总结一下"
   },
   "env": {
     "title": "环境信息",

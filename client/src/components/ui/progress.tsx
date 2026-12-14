@@ -44,7 +44,8 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={cn("h-full bg-primary transition-all", className)}
+      // Deskmate：去掉原版的 transition-all（宽度不做动画，08-motion §1）
+      className={cn("h-full bg-primary", className)}
       {...props}
     />
   )

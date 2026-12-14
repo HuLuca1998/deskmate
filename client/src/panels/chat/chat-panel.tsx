@@ -270,7 +270,6 @@ export function ChatPanel({
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
-          starting={meta.status === "starting"}
           config={meta.config}
           usage={meta.usage}
           onSend={onSend}

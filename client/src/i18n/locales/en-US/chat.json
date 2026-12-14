@@ -115,7 +115,14 @@
     "stop": "Stop this turn",
     "toBottom": "Jump to latest",
     "context": "Context {{percent}}%",
-    "usage": "Context {{used}} / {{size}} ({{percent}}%)"
+    "usage": "Context {{used}} / {{size}} ({{percent}}%)",
+    "queueTitle": "Sends in order when this turn ends",
+    "queueEdit": "Edit in the box",
+    "queueRemove": "Don't send this",
+    "queued": "Queued: sends when this turn ends",
+    "contextTitle": "Context",
+    "contextLeft": "{{left}} left",
+    "contextFull": "Almost full: start a new chat, or ask the agent to summarize first"
   },
   "env": {
     "title": "Environment",
