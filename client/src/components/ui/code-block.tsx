@@ -184,8 +184,10 @@ const codeBlockLineVariants = cva(
     variants: {
       variant: {
         default: "",
-        added: "bg-muted after:content-['+']",
-        removed: "bg-destructive/10 after:text-destructive after:content-['−']",
+        // Deskmate：加的行用 --ok 淡底（原版是 bg-muted），删的行不占新文件的行号
+        added: "bg-ok/10 after:text-ok after:content-['+']",
+        removed:
+          "bg-destructive/10 after:text-destructive after:content-['−'] in-data-numbered:[counter-increment:none]! in-data-numbered:before:content-['']!",
         highlighted: "bg-muted",
       },
     },

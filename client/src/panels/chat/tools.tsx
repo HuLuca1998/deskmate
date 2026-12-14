@@ -24,7 +24,7 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
-import { CopyButton } from "./markdown-view.tsx";
+import { CodeView, DiffView, langOfOutput } from "./code-view.tsx";
 import { McpToolRow, ToolStatusIcon } from "./mcp-views.tsx";
 import { FileRef, useFileTarget } from "./open-file-context.tsx";
 import { isMcpTool, splitToolSegments, toolDisplayTitle } from "./tool-views.ts";
@@ -73,7 +73,7 @@ function Row({
   mono,
   meta,
   open,
-  running,
+  status,
   onToggle,
   children,
   ...data
@@ -84,7 +84,8 @@ function Row({
   mono?: boolean;
   meta: ReactNode;
   open: boolean;
-  running?: boolean;
+  /** 照 AI Elements 的 TraceLine：跑着的标题扫光，出错的整行红 */
+  status?: "running" | "error";
   onToggle(): void;
   children?: ReactNode;
   "data-tool-group"?: boolean;
@@ -93,11 +94,11 @@ function Row({
   const target = useFileTarget(filePath, "link");
   const toggleTip = open ? t("chat:tool.collapse") : t("chat:tool.expand");
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-status={status}>
       {filePath && target ? (
         <div
           {...data}
-          className="group/row flex h-7 w-fit max-w-full min-w-0 items-center rounded-md text-body text-muted-foreground transition-colors duration-(--dur-1) hover:text-foreground"
+          className="group/row flex h-7 in-data-[status=error]:text-destructive w-fit max-w-full min-w-0 items-center rounded-md text-body text-muted-foreground transition-colors duration-(--dur-1) hover:text-foreground"
         >
           <FileRef raw={filePath} mode="link" variant="row" icon={icon} fallback={null}>
             {title}
@@ -127,10 +128,12 @@ function Row({
           aria-expanded={open}
           onClick={onToggle}
           {...data}
-          className="dm-press-row group/row flex h-7 w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="dm-press-row group/row flex h-7 w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring in-data-[status=error]:text-destructive"
         >
           {icon}
-          <span className={cn("min-w-0 truncate", mono && "font-mono text-xs", running && "shimmer")}>{title}</span>
+          <span className={cn("min-w-0 truncate", mono && "font-mono text-xs", status === "running" && "shimmer")}>
+            {title}
+          </span>
           {meta}
           <ChevronRight
             aria-hidden
@@ -142,9 +145,6 @@ function Row({
     </div>
   );
 }
-
-const PRE =
-  "m-0 max-h-64 overflow-auto rounded-md bg-secondary/45 px-2.5 py-2 font-mono text-caption leading-[1.55] whitespace-pre-wrap break-all select-text";
 
 function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
   const { t } = useT();
@@ -162,11 +162,7 @@ function Diff({ diff, root }: { diff: ToolDiff; root: string | undefined }) {
       open={open}
       onToggle={() => setOpen((v) => !v)}
     >
-      <div className="pt-1">
-        <pre className={PRE}>
-          <code>{diff.new}</code>
-        </pre>
-      </div>
+      <div className="pt-1">{open ? <DiffView old={diff.old} neu={diff.new} path={diff.path} /> : null}</div>
     </Row>
   );
 }
@@ -182,8 +178,9 @@ export const ToolRow = memo(function ToolRow({
   root: string | undefined;
 }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
-  const time = useDuration(tool.start, tool.end, !toolSettled(tool));
+  const [userOpen, setUserOpen] = useState<boolean>();
+  const running = !toolSettled(tool);
+  const time = useDuration(tool.start, tool.end, running);
   if (isMcpTool(tool)) return <McpToolRow tool={tool} sessionId={sessionId} root={root} />;
   const Icon = ICONS[tool.toolKind];
   const command = tool.toolKind === "execute";
@@ -197,6 +194,9 @@ export const ToolRow = memo(function ToolRow({
   const title = stripRoot((command && tool.input) || tool.title, root) || t("chat:tool.untitled");
   const extra = tool.paths.filter((p) => !tool.diffs.some((d) => d.path === p));
   const singleDiff = tool.diffs.length === 1 && !command ? tool.diffs[0]?.path : undefined;
+  const failed = tool.status === "failed" || (tool.exit !== undefined && tool.exit !== 0);
+  // 照 AI Elements 的 Terminal：命令跑着、已经有输出时自己展开，看得到输出在走；跑完收回去，主人点过就听主人的
+  const open = userOpen ?? (command && running && tool.output.length > 0);
   return (
     <Row
       icon={<Icon className="size-3.5 shrink-0 opacity-70" aria-hidden />}
@@ -216,27 +216,45 @@ export const ToolRow = memo(function ToolRow({
         </>
       }
       open={open}
-      running={!toolSettled(tool)}
-      onToggle={() => setOpen((v) => !v)}
+      status={running ? "running" : failed ? "error" : undefined}
+      onToggle={() => setUserOpen(!open)}
     >
       <div className="mt-1 mb-2 ml-[7px] flex flex-col gap-1.5 border-l border-border pl-4">
-        {tool.input ? (
-          <div className="flex items-start gap-1 rounded-md bg-secondary/45 py-1 pr-1 pl-2.5">
-            <code className="min-w-0 flex-1 py-0.5 font-mono text-caption break-all whitespace-pre-wrap select-text">
-              {command ? `$ ${tool.input}` : tool.input}
-            </code>
-            <CopyButton text={tool.input} label={t("chat:tool.copy")} />
-          </div>
+        {command && tool.input ? (
+          // 命令：头上是命令（复制钮复制命令），下面是输出，带颜色控制符的按终端上色
+          <CodeView
+            title={`$ ${tool.input}`}
+            code={tool.output}
+            lang={langOfOutput(tool.output)}
+            copyText={tool.input}
+            copyLabel={t("chat:tool.copy")}
+            wrap
+            variant={failed ? "destructive" : "default"}
+            contentClassName={cn("max-h-64", !tool.output && "hidden")}
+          />
         ) : null}
-        {tool.output ? (
-          <pre className={PRE}>
-            <code>{tool.output}</code>
-          </pre>
+        {!command && tool.input ? (
+          <CodeView
+            code={tool.input}
+            lang={/^\s*[[{]/.test(tool.input) ? "json" : "text"}
+            wrap
+            copyLabel={t("chat:tool.copy")}
+          />
         ) : null}
-        {tool.diffs.map((d, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 同一个文件可能改两次，位置就是身份
-          <Diff key={i} diff={d} root={root} />
-        ))}
+        {!command && !singleDiff && tool.output ? (
+          <CodeView code={tool.output} lang={langOfOutput(tool.output)} wrap contentClassName="max-h-64" />
+        ) : null}
+        {singleDiff && tool.diffs[0] ? (
+          // 只改了一个文件：行头已经是这个文件，点开直接看改动，不再套一层
+          open ? (
+            <DiffView old={tool.diffs[0].old} neu={tool.diffs[0].new} path={tool.diffs[0].path} />
+          ) : null
+        ) : (
+          tool.diffs.map((d, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 同一个文件可能改两次，位置就是身份
+            <Diff key={i} diff={d} root={root} />
+          ))
+        )}
         {extra.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {extra.map((p) => {
@@ -270,11 +288,13 @@ export const ToolRow = memo(function ToolRow({
 /** 一组不含回执的连续工具调用：1 条单行，≥2 条收成一组 */
 function ToolGroup({ tools, sessionId, root }: { tools: ToolItem[]; sessionId: string; root: string | undefined }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState<boolean>();
   const only = tools.length === 1 ? tools[0] : undefined;
   if (only) return <ToolRow tool={only} sessionId={sessionId} root={root} />;
   const s = toolsSummary(tools);
   const Icon = GROUP_ICONS[s.label];
+  // 照 AI Elements 的 Chain of Thought：这一组还在跑时摊开，一步步冒出来看得见；跑完收成一行摘要，主人点过就听主人的
+  const open = userOpen ?? s.current !== undefined;
   return (
     <Row
       data-tool-group
@@ -302,8 +322,8 @@ function ToolGroup({ tools, sessionId, root }: { tools: ToolItem[]; sessionId: s
         </>
       }
       open={open}
-      running={s.current !== undefined}
-      onToggle={() => setOpen((v) => !v)}
+      status={s.current !== undefined ? "running" : s.failed > 0 ? "error" : undefined}
+      onToggle={() => setUserOpen(!open)}
     >
       <div className="mt-0.5 mb-1 ml-[7px] border-l border-border pl-3">
         {tools.map((tool) => (

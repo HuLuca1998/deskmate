@@ -4,11 +4,13 @@ import {
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockHeader,
+  CodeBlockLine,
   CodeBlockTitle,
 } from "@/components/ui/code-block";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
+import { diffLines } from "./chat-panels.ts";
 import { CopyButton } from "./markdown-view.tsx";
 
 /**
@@ -59,6 +61,7 @@ export function CodeView({
   className,
   contentClassName,
   copyLabel,
+  copyText,
   actions,
 }: {
   code: string;
@@ -72,6 +75,8 @@ export function CodeView({
   className?: string;
   contentClassName?: string;
   copyLabel?: string;
+  /** 复制钮复制的东西，默认就是 code（命令卡复制的是命令，不是输出） */
+  copyText?: string;
   actions?: ReactNode;
 }) {
   const { t } = useT();
@@ -79,7 +84,7 @@ export function CodeView({
   const copy = (
     <CodeBlockActions>
       {actions}
-      <CopyButton text={code} label={copyLabel ?? t("chat:copyCode")} />
+      <CopyButton text={copyText ?? code} label={copyLabel ?? t("chat:copyCode")} />
     </CodeBlockActions>
   );
   return (
@@ -98,6 +103,40 @@ export function CodeView({
           <span key={i} data-slot="code-block-line" className="block min-h-lh">
             {line === "" ? "\n" : line}
           </span>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
+  );
+}
+
+const LINE_VARIANT = { ctx: "default", add: "added", del: "removed" } as const;
+
+/** 一处改动：只露改了的那一段，删的行红底「−」、加的行「+」，带行号和高亮（AI Elements CodeBlock 的 added / removed 行） */
+export function DiffView({
+  old,
+  neu,
+  path,
+  className,
+}: {
+  old: string | null;
+  neu: string;
+  path: string;
+  className?: string;
+}) {
+  const { t } = useT();
+  const d = diffLines(old, neu);
+  const lines = useHighlightedCode(d.lines.join("\n"), langOfPath(path));
+  return (
+    <CodeBlock size="sm" className={cn("border-border bg-secondary/40", className)}>
+      <CodeBlockActions>
+        <CopyButton text={neu} label={t("chat:copyCode")} />
+      </CodeBlockActions>
+      <CodeBlockContent lineNumbers startLine={d.start} className="max-h-72 select-text">
+        {d.kinds.map((kind, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 行的位置就是身份
+          <CodeBlockLine key={i} variant={LINE_VARIANT[kind]}>
+            {lines[i] === "" ? undefined : lines[i]}
+          </CodeBlockLine>
         ))}
       </CodeBlockContent>
     </CodeBlock>

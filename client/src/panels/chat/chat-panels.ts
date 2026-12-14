@@ -135,6 +135,40 @@ export function statOf(diff: { old: string | null; new: string }): { added: numb
   return stat;
 }
 
+export type DiffLineKind = "ctx" | "add" | "del";
+/**
+ * 一处改动画成几行（工具卡里看改动用）：只露改了的那一段，前后各带 context 行原样的；
+ * 和 diffStat 一样按「前后相同的不算」切，不做逐行对齐。start 是第一行在新文件里的行号（从 1 起）。
+ */
+export function diffLines(
+  old: string | null,
+  neu: string,
+  context = 3,
+): { start: number; lines: string[]; kinds: DiffLineKind[] } {
+  // 文件末尾的换行不算一行（不然每处改动底下都多一行空的）
+  const trim = (x: string) => (x.endsWith("\n") ? x.slice(0, -1) : x);
+  const a = old ? trim(old).split("\n") : [];
+  const b = trim(neu).split("\n");
+  if (a.length === 0) return { start: 1, lines: b, kinds: b.map(() => "add") };
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  const from = Math.max(0, head - context);
+  const lines: string[] = [];
+  const kinds: DiffLineKind[] = [];
+  const push = (line: string, kind: DiffLineKind) => {
+    lines.push(line);
+    kinds.push(kind);
+  };
+  for (let i = from; i < head; i++) push(b[i] ?? "", "ctx");
+  for (let i = head; i < a.length - tail; i++) push(a[i] ?? "", "del");
+  for (let i = head; i < b.length - tail; i++) push(b[i] ?? "", "add");
+  const until = Math.min(b.length, b.length - tail + context);
+  for (let i = b.length - tail; i < until; i++) push(b[i] ?? "", "ctx");
+  return { start: from + 1, lines, kinds };
+}
+
 const READS = new Set(["read", "search", "fetch"]);
 
 /**

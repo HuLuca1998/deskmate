@@ -6,6 +6,7 @@ import {
   chatPanelId,
   configPills,
   configWords,
+  diffLines,
   diffStat,
   draftValue,
   duration,
@@ -328,4 +329,20 @@ test("改动行数记住算过的：同一处改动只切一次字符串，不�
   assert.deepEqual(statOf(diff), { added: 3, removed: 2 });
   assert.equal(reads, 1);
   assert.deepEqual(statOf({ old: null, new: "x\ny" }), { added: 2, removed: 0 });
+});
+
+test("diffLines 只露改了的一段，前后带几行原样的", () => {
+  const old = ["1", "2", "3", "4", "5", "6", "7", "8"].join("\n");
+  const neu = ["1", "2", "3", "4", "X", "6", "7", "8"].join("\n");
+  assert.deepEqual(diffLines(old, neu, 2), {
+    start: 3,
+    lines: ["3", "4", "5", "X", "6", "7"],
+    kinds: ["ctx", "ctx", "del", "add", "ctx", "ctx"],
+  });
+  // 新文件：整份都是新加的
+  assert.deepEqual(diffLines(null, "a\nb"), { start: 1, lines: ["a", "b"], kinds: ["add", "add"] });
+  // 只在末尾加行：前面带 context 行，后面没有
+  assert.deepEqual(diffLines("a\nb", "a\nb\nc", 1), { start: 2, lines: ["b", "c"], kinds: ["ctx", "add"] });
+  // 末尾的换行不多出一行空的
+  assert.deepEqual(diffLines("a\n", "b\n"), { start: 1, lines: ["a", "b"], kinds: ["del", "add"] });
 });
