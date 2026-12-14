@@ -90,7 +90,12 @@ class ManagedChild implements SupervisedChild {
         for (const cb of this.exitCallbacks.splice(0)) cb(this.detail);
       };
       proc.on("error", (err) => finish(err.message));
-      proc.once("exit", (code, signal) => finish(`exit ${code ?? signal}`));
+      proc.once("exit", (code, signal) => {
+        finish(`exit ${code ?? signal}`);
+        // 自己退的（崩了）：组里它起的进程（插件起的浏览器、MCP 派生的进程）不会跟着走，
+        // run 文件又随即删掉这一条、下次启动也清不到——这里整组收掉。组还在时 pid 不会被复用
+        if (!this.stopping && !this.forced) this.reapGroup();
+      });
     });
   }
 
@@ -145,6 +150,12 @@ class ManagedChild implements SupervisedChild {
         return false;
       throw err;
     }
+  }
+
+  /** 领头的已经没了：给剩下的发 SIGTERM，1 秒后还在就 SIGKILL */
+  private reapGroup(): void {
+    if (!this.signal("SIGTERM")) return;
+    setTimeout(() => this.signal("SIGKILL"), 1000).unref();
   }
 
   private async stopGroup(graceMs: number): Promise<void> {

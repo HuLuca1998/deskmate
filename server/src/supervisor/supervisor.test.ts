@@ -93,6 +93,44 @@ test("stop 给整个进程组发信号，子进程和孙进程都退出", {
   );
 });
 
+test("领头进程自己崩了：组里它起的孙进程也被收掉", {
+  timeout: 5000,
+}, async (t) => {
+  const supervisor = setup(t);
+  const parent = launch(
+    supervisor,
+    "crashy",
+    `
+    const { spawn } = require("node:child_process");
+    const child = spawn(process.execPath, ["-e", ${JSON.stringify(IDLE)}]);
+    console.log(child.pid);
+    setTimeout(() => process.exit(3), 200);
+  `,
+  );
+  const grandchild = Number(await stdout(parent));
+  assert.ok(Number.isSafeInteger(grandchild) && grandchild > 1);
+  t.after(() => {
+    try {
+      process.kill(grandchild, "SIGKILL");
+    } catch {
+      // 已经没了
+    }
+  });
+  process.kill(grandchild, 0);
+  assert.match(await detail(parent), /exit 3/);
+  const deadline = performance.now() + 2500;
+  let alive = true;
+  while (alive && performance.now() < deadline) {
+    try {
+      process.kill(grandchild, 0);
+      await delay(50);
+    } catch {
+      alive = false;
+    }
+  }
+  assert.equal(alive, false, "孙进程还活着");
+});
+
 test("stop 等 300ms 宽限期后用 SIGKILL 停掉忽略 SIGTERM 的进程", {
   timeout: 5000,
 }, async (t) => {
