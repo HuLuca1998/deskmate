@@ -47,3 +47,21 @@ export function jobNotices(prev: readonly JobView[] | undefined, next: readonly 
   }
   return out;
 }
+
+/**
+ * 每种提示怎么弹（2026-12-14 主人反馈「提示吐司遮挡且无法关闭」）：进行中不用 sonner 的 loading——
+ * 那种没有关闭键、也永不自己走，任务卡住就一直挂着。改成普通提示 + 转圈图标、不自己走、能点叉；
+ * 结束时同一个 id 换成结果，要把时长和图标显式还原（sonner 更新是在旧的上面合并，不写就沿用「不走」和转圈）。
+ */
+export interface NoticeStyle {
+  type: "default" | "success" | "error";
+  spinner: boolean;
+  duration: number;
+}
+
+export function noticeStyle(kind: JobNotice["kind"]): NoticeStyle {
+  if (kind === "running") return { type: "default", spinner: true, duration: Number.POSITIVE_INFINITY };
+  if (kind === "done") return { type: "success", spinner: false, duration: 4000 };
+  if (kind === "failed") return { type: "error", spinner: false, duration: 10_000 };
+  return { type: "default", spinner: false, duration: 4000 };
+}

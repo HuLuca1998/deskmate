@@ -8,7 +8,8 @@ import { useT } from "../../i18n/use-t.ts";
  * 首页右下的编辑钮上；鼠标停在上面计时就暂停，又没有关闭键，只能干等。现在：
  * - 放顶上正中、让开窗口标签栏（42px）和面板顶栏（≤44px）：对话里只盖内容上沿；设置对话框开着时落在它标题栏
  *   中间的空白（右上角会压住对话框的关闭键，web-check 截图看到过）；标签栏本身是拖动区，放那儿真客户端里点不到
- * - 每条都带关闭键（加载中的除外，sonner 不给），图标钮、无障碍名走多语言
+ * - 每条都带关闭键，图标钮、无障碍名走多语言。sonner 的 loading 类型不给关闭键、也永不自己走，所以不用它：
+ *   进行中的提示用普通提示加转圈图标（hooks/env-notices.ts 的 noticeStyle）
  */
 const TOP = "calc(var(--safe-top) + 96px)";
 const TOP_MOBILE = "calc(var(--safe-top) + 56px)";

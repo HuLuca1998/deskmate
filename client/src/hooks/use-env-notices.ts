@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { LoaderCircle } from "lucide-react";
+import { createElement, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import type { EnvironmentView } from "../../../server/src/contract/environment.ts";
 import { useT } from "../i18n/use-t.ts";
 import { qk } from "../lib/query-keys.ts";
-import { jobNotices } from "./env-notices.ts";
+import { jobNotices, noticeStyle } from "./env-notices.ts";
 
 /**
  * 「环境」的任务一开始、一结束就弹提示（同一个任务只占一条提示，跟着状态变）。
@@ -29,15 +30,20 @@ export function useEnvNotices(): void {
         const name = t(`settings:env.tool.${n.job.tool}.name`);
         const key = `settings:env.notice.${n.kind}.${n.job.action}`;
         const id = `env-job-${n.job.id}`;
-        if (n.kind === "running") toast.loading(t(key, { name }), { id });
-        else if (n.kind === "done") toast.success(t(key, { name }), { id });
-        else if (n.kind === "cancelled") toast(t(key, { name }), { id });
-        else
-          toast.error(t(key, { name }), {
-            id,
-            duration: 10_000,
-            description: n.detail === "dependency" ? t("settings:env.notice.dependency") : n.detail,
-          });
+        const style = noticeStyle(n.kind);
+        const show = style.type === "default" ? toast : toast[style.type];
+        show(t(key, { name }), {
+          id,
+          duration: style.duration,
+          // undefined 也要写上：把进行中那条的转圈换回这种提示自带的图标
+          icon: style.spinner ? createElement(LoaderCircle, { className: "size-4 animate-spin" }) : undefined,
+          description:
+            n.kind === "failed"
+              ? n.detail === "dependency"
+                ? t("settings:env.notice.dependency")
+                : n.detail
+              : undefined,
+        });
       }
     });
   }, [queryClient]);

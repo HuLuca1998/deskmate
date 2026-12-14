@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JobView } from "../../../server/src/contract/environment.ts";
-import { jobNotices, lastLine } from "./env-notices.ts";
+import { jobNotices, lastLine, noticeStyle } from "./env-notices.ts";
 
 const job = (id: string, state: JobView["state"], more: Partial<JobView> = {}): JobView => ({
   id,
@@ -38,4 +38,18 @@ test("任务提示：失败带原因（没有 error 用输出最后一行）；�
   assert.deepEqual(c?.kind === "failed" && c.detail, "dependency");
   assert.deepEqual(kinds([job("d", "running")], [job("d", "cancelled")]), ["cancelled:d"]);
   assert.equal(lastLine("a\r\nb\r\n  \n"), "b");
+});
+
+test("提示的样子：进行中不用 loading（能点叉）、不自己走、转圈；结束换回会走的、不转圈", () => {
+  const running = noticeStyle("running");
+  assert.equal(running.type, "default");
+  assert.equal(running.spinner, true);
+  assert.equal(running.duration, Number.POSITIVE_INFINITY);
+  for (const kind of ["done", "failed", "cancelled"] as const) {
+    const s = noticeStyle(kind);
+    assert.equal(s.spinner, false, kind);
+    assert.ok(Number.isFinite(s.duration) && s.duration > 0, kind);
+  }
+  assert.equal(noticeStyle("done").type, "success");
+  assert.equal(noticeStyle("failed").type, "error");
 });
