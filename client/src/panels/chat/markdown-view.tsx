@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
+import { CodeView } from "./code-view.tsx";
 import { type Block, type Inline, parseBlock, parseTail } from "./markdown.ts";
 import { FileRef } from "./open-file-context.tsx";
 
@@ -171,20 +172,7 @@ function block(b: Block, i: number): ReactNode {
 }
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
-  const { t } = useT();
-  return (
-    <div className="group/code relative my-3 overflow-hidden rounded-xl bg-secondary/45 ring-1 ring-border">
-      <div className="flex h-8 items-center justify-between border-b border-border/70 pr-1.5 pl-3.5 font-mono text-caption text-muted-foreground">
-        {lang || "text"}
-        <span className="opacity-60 transition-opacity duration-(--dur-1) group-hover/code:opacity-100 focus-within:opacity-100">
-          <CopyButton text={code} label={t("chat:copyCode")} />
-        </span>
-      </div>
-      <pre className="m-0 overflow-x-auto px-3.5 py-3 font-mono text-xs leading-[1.65]">
-        <code>{code}</code>
-      </pre>
-    </div>
-  );
+  return <CodeView code={code} lang={lang || "text"} title={lang || "text"} className="my-3" />;
 }
 
 /** 一块：源文字没变就不重解析、不重画（流式输出时只有最后一块在变，live 的那块） */
