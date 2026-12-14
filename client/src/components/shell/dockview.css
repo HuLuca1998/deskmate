@@ -47,6 +47,9 @@
   border: 0 !important;
   border-radius: 0;
   background: transparent;
+  /* 分组本身是一个尺寸容器：对话工具条挂进分组标题行（group-tools.ts）后，按分组有多宽决定露不露「项目 · agent」
+     （找茬 C05：原来往上找不到容器，那几个 @[…px] 永远不成立） */
+  container-type: inline-size;
 }
 
 .dockview-theme-deskmate .dv-tabs-and-actions-container {

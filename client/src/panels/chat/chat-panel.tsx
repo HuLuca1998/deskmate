@@ -287,18 +287,18 @@ export function ChatPanel({
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
           {project ? (
             <Tip label={project.name} side="bottom">
-              <span className="hidden min-w-0 max-w-44 truncate @[460px]:inline">{project.name}</span>
+              <span className="hidden min-w-0 max-w-44 truncate @[820px]:inline">{project.name}</span>
             </Tip>
           ) : null}
           {project ? (
-            <span aria-hidden className="hidden shrink-0 @[460px]:inline">
+            <span aria-hidden className="hidden shrink-0 @[820px]:inline">
               ·
             </span>
           ) : null}
           <Tip label={agent} side="bottom">
             <span className="inline-flex shrink-0 items-center gap-1">
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
-              <span className="hidden @[380px]:inline">{agent}</span>
+              <span className="hidden @[640px]:inline">{agent}</span>
             </span>
           </Tip>
         </span>
