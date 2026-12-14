@@ -64,6 +64,23 @@ test("新建、一轮正文、标题和用量、配置项；没装的 agent 不�
   assert.equal(textOf(got[1]), "Hi (ask)");
   const after = sessions.get(meta.id).meta;
   assert.equal(after.title, "打招呼");
+  // 主人改过名，agent 再报标题也不盖掉；清空名字后 agent 又能起（找茬 C01）
+  await sessions.update(meta.id, { title: "我的名字" });
+  sessions.send(meta.id, "hello");
+  await until(
+    () =>
+      sessions.get(meta.id).events.filter((e) => e.type === "turnEnd").length >=
+      2,
+  );
+  assert.equal(sessions.get(meta.id).meta.title, "我的名字");
+  await sessions.update(meta.id, { title: "" });
+  sessions.send(meta.id, "hello");
+  await until(
+    () =>
+      sessions.get(meta.id).events.filter((e) => e.type === "turnEnd").length >=
+      3,
+  );
+  assert.equal(sessions.get(meta.id).meta.title, "打招呼");
   assert.deepEqual(after.usage, { used: 10, size: 1000 });
   const env = await sessions.environment(meta.id);
   assert.equal(env.agent.version, "1.2.3");

@@ -3,6 +3,7 @@ import path from "node:path";
 import { type ChatEvent, readChatEvent } from "../contract/chat/events.ts";
 import {
   arr,
+  bool,
   dict,
   lit,
   num,
@@ -35,6 +36,8 @@ const stored = obj({
   projectId: str(100),
   agent: lit(AGENT_IDS),
   title: str(1000),
+  /** 主人自己起过名：之后 agent 报来的标题不再盖掉它（找茬 C01） */
+  named: opt(bool),
   createdAt: num,
   updatedAt: num,
   acpId: opt(str(500)),

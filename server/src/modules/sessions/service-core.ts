@@ -195,7 +195,11 @@ export class SessionCore {
           recorder.add(e, now);
           if (e.type === "tool") this.hooks?.tool?.(id, e.tool);
         },
-        meta: (patch) => {
+        meta: (raw) => {
+          // 主人起过名，agent 报来的标题不再盖掉它（找茬 C01）
+          const { title, ...rest } = raw;
+          const patch =
+            title !== undefined && this.stored(id).named ? rest : raw;
           put(patch);
           if (patch.config)
             this.d.agentSettings?.observe(

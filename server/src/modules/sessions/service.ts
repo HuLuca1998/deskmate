@@ -413,7 +413,13 @@ export class SessionService extends SessionCore {
     if (patch.archived === true && this.stored(id).archivedAt === undefined)
       await this.hooks?.archiving(id);
     let s = this.stored(id);
-    if (patch.title !== undefined) s = { ...s, title: patch.title };
+    if (patch.title !== undefined) {
+      // 起了名就记下来以主人的为准；清空了名字，agent 又可以起
+      const { named: _drop, ...rest } = s;
+      s = patch.title
+        ? { ...rest, title: patch.title, named: true }
+        : { ...rest, title: patch.title };
+    }
     // 先查完参数再动进程：参数不对时什么都不变
     const archiving = patch.archived === true && s.archivedAt === undefined;
     if (archiving) s = { ...s, archivedAt: Date.now() };
