@@ -256,11 +256,17 @@ export function Workbench(props: WorkbenchProps) {
       } else if (plan.dock === "bottom") {
         api.addPanel({ ...base, position: { direction: "below" }, initialHeight: plan.size });
       } else {
+        // 另一边已经停着的视图（比如右边的预览）保住原来的宽度，新开的这一栏从对话里让出来，
+        // 不然 dockview 会把邻居挤到最小宽（找茬「打开」#4）；对话本身有 CHAT_MIN 兜底
+        const keep = api.panels
+          .filter((p) => p.id !== WORKBENCH_CHAT)
+          .map((p) => ({ panel: p, width: boxOf(p.api).width }));
         api.addPanel({
           ...base,
           position: { referencePanel: WORKBENCH_CHAT, direction: plan.dock },
           initialWidth: plan.size,
         });
+        for (const k of keep) k.panel.group.api.setSize({ width: k.width });
       }
       return true;
     },
