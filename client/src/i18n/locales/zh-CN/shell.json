@@ -36,6 +36,7 @@
     "removeConfirm": "移除",
     "cancel": "取消",
     "sessionMore": "对话操作",
+    "splitRight": "在右边分栏打开",
     "renameSession": "重命名",
     "renameSessionTitle": "重命名对话",
     "renamePlaceholder": "输入新标题",
@@ -74,18 +75,7 @@
     }
   },
   "closePanel": "关闭{{name}}",
-  "tabMenu": {
-    "pin": "置顶页签",
-    "unpin": "取消置顶",
-    "pinnedLabel": "{{name}}（已置顶）",
-    "rename": "重命名",
-    "splitRight": "在右边分栏打开",
-    "close": "关闭",
-    "closeLeft": "关闭左侧页签",
-    "closeRight": "关闭右侧页签",
-    "closeOthers": "关闭其他页签",
-    "closeAll": "关闭全部页签"
-  },
+  "closePane": "关闭这一栏",
   "owner": {
     "menu": "主人菜单",
     "settings": "设置",

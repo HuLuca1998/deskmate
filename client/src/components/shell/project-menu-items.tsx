@@ -1,18 +1,20 @@
-import { AlertCircle, Archive, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, Archive, Columns2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { relativeTime } from "../../panels/chat/chat-panels.ts";
+import { chatPanelId, relativeTime } from "../../panels/chat/chat-panels.ts";
 import { AgentIconById } from "../agent-icon.tsx";
 import { Tip } from "../tooltip.tsx";
 import { badgeOf } from "./project-menu.ts";
+import { endSidebarDrag, startSidebarDrag } from "./sidebar-drag.ts";
 
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
@@ -31,8 +33,10 @@ export function SessionRow(p: {
   now: number;
   open: boolean;
   active: boolean;
+  draggable?: boolean;
   touch?: boolean;
   onOpen(): void;
+  onSplitRight?(): void;
   onRename(): void;
   onArchive(): void;
   onDelete(): void;
@@ -55,9 +59,13 @@ export function SessionRow(p: {
       <Tip label={title} side="right" disabled={menu}>
         <button
           type="button"
+          draggable={p.draggable}
           data-chat-session={p.session.id}
+          data-sidebar-panel={chatPanelId(p.session.id)}
           aria-current={p.active ? "page" : undefined}
           onClick={p.onOpen}
+          onDragStart={p.draggable ? (e) => startSidebarDrag(e, chatPanelId(p.session.id)) : undefined}
+          onDragEnd={p.draggable ? endSidebarDrag : undefined}
           onContextMenu={(e) => {
             e.preventDefault();
             setMenu(true);
@@ -99,7 +107,7 @@ export function SessionRow(p: {
         icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
         open={menu}
         onOpenChange={setMenu}
-        width="w-36"
+        width="w-44"
         className={cn(
           "absolute right-0.5",
           p.touch
@@ -109,7 +117,16 @@ export function SessionRow(p: {
               : "dm-hover-reveal opacity-0 group-hover/session:opacity-100 focus-visible:opacity-100",
         )}
       >
-        <DropdownMenuItem onClick={p.onRename}>
+        {p.onSplitRight ? (
+          <>
+            <DropdownMenuItem data-session-menu-action="split-right" onClick={p.onSplitRight}>
+              <Columns2 />
+              {t("shell:projects.splitRight")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        <DropdownMenuItem data-session-menu-action="rename" onClick={p.onRename}>
           <Pencil />
           {t("shell:projects.renameSession")}
         </DropdownMenuItem>

@@ -3,45 +3,19 @@ import { PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
-import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
 import { Tip } from "../tooltip.tsx";
+import { openPanel, splitPanelRight } from "./dock-actions.ts";
 import { markGroups } from "./mark-groups.ts";
 import { partitionPluginPanels, togglePinnedPlugin } from "./menu-plugins.ts";
 import { OwnerMenu } from "./owner-menu.tsx";
-import {
-  CONTENT_PANELS,
-  getPluginPanels,
-  MENU_PANEL,
-  panelMeta,
-  panelTitleKey,
-  subscribePluginPanels,
-} from "./panels.ts";
+import { CONTENT_PANELS, getPluginPanels, MENU_PANEL, panelTitleKey, subscribePluginPanels } from "./panels.ts";
 import { PluginMenuGroup } from "./plugin-menu-group.tsx";
 import { ProjectMenuGroup } from "./project-menu.tsx";
 import { useShell } from "./shell-context.ts";
+import { endSidebarDrag, startSidebarDrag } from "./sidebar-drag.ts";
 import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
 
-/** 打开一个面板；已经开着就切过去。放进现有的内容分组里，一个都不剩时放在菜单右边 */
-export function openPanel(api: DockviewApi, id: string): void {
-  const existing = api.getPanel(id);
-  if (existing) {
-    existing.api.setActive();
-    return;
-  }
-  const isChat = isChatPanelId(id);
-  const meta = panelMeta(id);
-  if (!meta && !isChat) return;
-  const anchor = api.panels.find((panel) => panel.id !== MENU_PANEL);
-  api.addPanel({
-    id,
-    // 插件的菜单项都是同一种面板（plugins/plugin-panel.tsx），对话面板共用 panels/chat/chat-panel.tsx
-    component: isChat ? "chat" : meta?.plugin ? "plugin" : id,
-    title: id,
-    position: anchor
-      ? { referencePanel: anchor.id, direction: "within" }
-      : { referencePanel: MENU_PANEL, direction: "right" },
-  });
-}
+export { openPanel };
 
 interface MenuState {
   open: ReadonlySet<string>;
@@ -98,8 +72,9 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
   }, [containerApi]);
 
   return (
-    <div ref={ref} data-menu-pane="" className="flex h-full flex-col pt-11">
-      {/* 用外层 pt-11 留出顶部栏（44px），避免 margin-top 折叠导致宽屏首帧把「首页」顶到切换菜单钮下面 */}
+    <div ref={ref} data-menu-pane="" className="flex h-full flex-col">
+      {/* 侧栏上方 44px 与顶栏齐平：客户端里标成 drag 才能在左上角空白处拖窗口（product.md 第 141 条） */}
+      <div data-menu-drag="" className="dm-menu-drag h-11 shrink-0" />
       <div
         className={cn(
           "flex min-h-0 flex-1 flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
@@ -129,10 +104,14 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
                 <Tip label={compact || hasError ? buttonLabel : undefined} side="right">
                   <button
                     type="button"
+                    draggable
+                    data-sidebar-panel={p.id}
                     aria-label={buttonLabel}
                     aria-current={active ? "page" : undefined}
                     data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
                     onClick={() => openPanel(containerApi, p.id)}
+                    onDragStart={(event) => startSidebarDrag(event, p.id)}
+                    onDragEnd={endSidebarDrag}
                     className={cn(
                       SIDEBAR_ROW,
                       "w-full",
@@ -171,6 +150,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
           <PluginMenuGroup
             onOpenPanel={(id) => openPanel(containerApi, id)}
             compact={compact}
+            draggable
             allPlugins={plugins.list}
             groupedPlugins={grouped}
             pinnedSet={pinnedSet}
@@ -181,7 +161,9 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
           {/* 插件在项目上面（用户 2026-12-04 定） */}
           <ProjectMenuGroup
             onOpenPanel={(id) => openPanel(containerApi, id)}
+            onSplitRight={(id) => splitPanelRight(containerApi, id)}
             compact={compact}
+            draggable
             openPanels={state.open}
             activePanel={state.active}
           />

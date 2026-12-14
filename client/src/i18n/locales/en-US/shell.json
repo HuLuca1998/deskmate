@@ -36,6 +36,7 @@
     "removeConfirm": "Remove",
     "cancel": "Cancel",
     "sessionMore": "Chat actions",
+    "splitRight": "Split right",
     "renameSession": "Rename",
     "renameSessionTitle": "Rename chat",
     "renamePlaceholder": "Enter a new title",
@@ -74,18 +75,7 @@
     }
   },
   "closePanel": "Close {{name}}",
-  "tabMenu": {
-    "pin": "Pin tab",
-    "unpin": "Unpin tab",
-    "pinnedLabel": "{{name}} (Pinned)",
-    "rename": "Rename",
-    "splitRight": "Split right",
-    "close": "Close",
-    "closeLeft": "Close tabs to the left",
-    "closeRight": "Close tabs to the right",
-    "closeOthers": "Close other tabs",
-    "closeAll": "Close all tabs"
-  },
+  "closePane": "Close pane",
   "owner": {
     "menu": "Owner menu",
     "settings": "Settings",

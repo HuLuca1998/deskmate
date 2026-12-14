@@ -1,8 +1,8 @@
 /*
  * dockview 的皮肤：把它自带的 --dv-* 变量接到主题变量（shadcn 那一套）上，并照用户给的参考图改版式
- * （docs/rules/06-ui.md §4）。dockview 自带样式特异性高、加载晚，覆盖要加 !important，改完用计算样式确认一次。
+ * （docs/rules/06-ui.md §4，product.md 第 141 条）。dockview 自带样式特异性高、加载晚，覆盖要加 !important。
  * 这是 index.css 之外唯一一份全局样式（adr-007）：dockview 的元素不是我们画的，只能用 CSS 覆盖。
- * 我们自己的元素（标签、按钮、菜单）样式写在组件的 className 上，这里只放结构性的切换。
+ * 我们自己的元素（标题、按钮、菜单）样式写在组件的 className 上，这里只放结构性的切换。
  */
 
 .dockview-theme-deskmate {
@@ -28,6 +28,7 @@
   --dv-active-sash-color: var(--primary);
   --dv-drag-over-background-color: var(--drag-overlay);
   --dv-drag-over-border-color: var(--primary);
+  --dv-drag-over-border: 1.5px solid var(--primary-border);
   --dv-icon-hover-background-color: var(--secondary);
   --dv-floating-box-shadow: var(--shadow-dialog);
 }
@@ -45,50 +46,83 @@
   overflow: hidden;
   border: 0 !important;
   border-radius: 0;
+  background: transparent;
 }
 
 .dockview-theme-deskmate .dv-tabs-and-actions-container {
+  align-items: center;
   padding: 0 8px;
   border: 0 !important;
-  /* 标签栏和内容之间一条很淡的线 */
+  /* 非贴顶分组的标题栏和内容之间一条很淡的线 */
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
-/* 贴着窗口上沿的那一排标签栏兼做标题栏：仅在 macOS 客户端（data-shell="desktop"）空白处能拖窗口；
-   浏览器里不设拖动区（adr-024 §3）。开着设置时整排都不拖，否则盖在上面的按钮点不到。 */
-html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-container {
-  -webkit-app-region: drag;
-}
-
-.dv-tab,
-.dv-tabs-and-actions-container button,
-[data-modal] .dv-tabs-and-actions-container,
-[data-modal] .dm-topbar {
-  -webkit-app-region: no-drag !important;
-}
-
-/* 顶部栏一整条横贯窗口（product.md 第 56 条）：贴顶那一排分组的标签栏不铺底，
-   透出后面这一条，分组之间的 1 像素缝在顶部栏里也就看不出来；不贴顶的分组照常铺面板底 */
-.dockview-theme-deskmate .dv-groupview {
-  background: transparent;
-}
-
-.dockview-theme-deskmate .dv-content-container,
-.dockview-theme-deskmate .dv-groupview:not([data-top]) .dv-tabs-and-actions-container {
-  background: var(--background);
-}
-
-.dockview-theme-deskmate .dv-groupview[data-top] .dv-tabs-and-actions-container {
-  box-shadow: none;
-}
-
-/* 菜单那一组不要标签栏，内容从顶部栏下面开始（不包含顶部栏，第 56 条） */
-.dv-groupview[data-menu] .dv-tabs-and-actions-container {
+/* 外层 dockview 取消页签那一排（product.md 第 141 条），只留当前分组标题与右端关闭叉；
+   对话里层工作台（[data-workbench]）的视图页签在下方恢复。 */
+.dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-scrollable,
+.dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-tabs-container {
   display: none !important;
 }
 
-.dockview-theme-deskmate .dv-groupview[data-menu] .dv-content-container {
+.dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-left-actions-container {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: calc(100% - 40px);
+}
+
+/* 外层标题栏空白处是窗口拖动区（客户端）或纯留白（浏览器），不显示抓手光标 */
+.dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-void-container {
+  height: 100%;
+  cursor: default !important;
+}
+
+/*
+ * 窗口拖动区（product.md 第 141 条，仅 macOS 客户端 html[data-shell="desktop"] 生效）：
+ * Electron 按「谁画在上面」算，画在上面的每一块空白都必须显式写 drag，
+ * 包括贴顶分组标题栏、它的空白占位 .dv-void-container、侧栏上方 44px .dm-menu-drag 与底下的 .dm-topbar；
+ * 所有可点与可拖组的元素（标题、按钮、下拉、模态遮罩期间整条顶栏）一律 no-drag。
+ */
+html[data-shell="desktop"] .dm-topbar,
+html[data-shell="desktop"] .dm-menu-drag,
+html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-container,
+html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-container > .dv-void-container {
+  -webkit-app-region: drag;
+}
+
+.dm-group-title,
+.dm-topbar-fixed,
+.dm-topbar-fixed button,
+.dv-tabs-and-actions-container button,
+.dv-tabs-and-actions-container [role="button"],
+.dv-tabs-and-actions-container [data-slot="dropdown-menu-trigger"],
+.dv-tabs-and-actions-container [aria-haspopup],
+[data-modal] .dm-topbar,
+[data-modal] .dm-menu-drag,
+[data-modal] .dv-tabs-and-actions-container,
+[data-modal] .dv-tabs-and-actions-container > .dv-void-container {
+  -webkit-app-region: no-drag !important;
+}
+
+/* 顶部栏一整条横贯窗口（product.md 第 56 条）：贴顶那一排分组的标题栏不铺底，
+   透出后面这一条，分组之间的 1 像素缝在顶部栏里也就看不出来；不贴顶的分组照常铺面板底 */
+.dockview-theme-deskmate .dv-content-container,
+.dockview-theme-deskmate .dv-groupview:not([data-top]) > .dv-tabs-and-actions-container {
+  background: var(--background);
+}
+
+.dockview-theme-deskmate .dv-groupview[data-top] > .dv-tabs-and-actions-container {
+  box-shadow: none;
+}
+
+/* 菜单那一组不要标题栏，内容从顶部栏下面开始（不包含顶部栏，第 56 条） */
+.dv-groupview[data-menu] > .dv-tabs-and-actions-container {
+  display: none !important;
+}
+
+.dockview-theme-deskmate .dv-groupview[data-menu] > .dv-content-container {
   background: transparent;
+  height: 100%;
 }
 
 /* 菜单和右边内容之间一条结构分界线（用户 2026-12-09「菜单这边也没有边界感」）：
@@ -109,29 +143,9 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
   pointer-events: none;
 }
 
-/* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标签往右让开，按钮本身不挪 */
-.dv-groupview[data-lead] .dv-tabs-and-actions-container {
+/* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标题往右让开，按钮本身不挪 */
+.dv-groupview[data-lead] > .dv-tabs-and-actions-container {
   padding-left: var(--lead-pad, 0);
-}
-
-/* 页签：亮着的那个是一个带细边的圆角小块，别的只是文字（照用户给的参考图） */
-.dockview-theme-deskmate .dv-tab {
-  margin: 7px 2px !important;
-  padding: 0 !important;
-  border-radius: calc(var(--radius) * 0.6) !important;
-  background: transparent !important;
-  transition:
-    color var(--dur-1) ease-out,
-    background-color var(--dur-1) ease-out;
-}
-
-.dockview-theme-deskmate .dv-tab:hover {
-  color: var(--foreground);
-}
-
-.dockview-theme-deskmate .dv-tab.dv-active-tab {
-  background: var(--secondary) !important;
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* 面板之间的缝：鼠标停上去亮一条线，提示这里可以拖着改大小 */
@@ -143,100 +157,27 @@ html[data-shell="desktop"] .dv-groupview[data-top] .dv-tabs-and-actions-containe
   background-color: var(--sash-hover);
 }
 
-/* 组里只有一个面板时，页签上的叉收起来：关闭按钮改放在这一组标签栏最右端（product.md 第 59 条 2026-12-07） */
-.dv-tab:only-child .dm-tab-close {
-  display: none;
-}
-
-.dv-tab:only-child .dm-tab {
-  padding-right: 11px;
-}
-
-.dv-active-tab .dm-tab-close {
-  opacity: 0.65;
-}
-
 .dv-tabs-and-actions-container:hover .dm-group-close {
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 .dv-tabs-and-actions-container .dm-group-close:hover,
-.dv-tabs-and-actions-container .dm-group-close:focus-visible,
-.dv-tab .dm-tab-close:hover,
-.dv-tab .dm-tab-close:focus-visible {
+.dv-tabs-and-actions-container .dm-group-close:focus-visible {
   opacity: 1;
 }
 
-/* 组里只有一个面板时，那一格是标题、不是页签：不画页签的圆角小块，字用正文色 */
-.dockview-theme-deskmate .dv-tab:only-child,
-.dockview-theme-deskmate .dv-tab:only-child.dv-active-tab {
-  background: transparent !important;
-  box-shadow: none;
-  color: var(--foreground);
+/* 拖放落点预览覆盖层：仅过渡 opacity 与 transform（08-motion §1），去掉 dockview 默认的 top/left/width/height 过渡 */
+.dockview-theme-deskmate .dv-drop-target-container .dv-drop-target-anchor,
+.dockview-theme-deskmate .dv-drop-target > .dv-drop-target-dropzone > .dv-drop-target-selection {
+  border-radius: var(--radius-md);
+  transition:
+    opacity var(--dur-1) var(--ease-out-soft),
+    transform var(--dur-1) var(--ease-out-soft) !important;
 }
 
-.dv-tab:only-child .dm-tab {
-  padding-left: 4px;
-  font-weight: 600;
-}
-
-/* 置顶页签：只留图标那么窄（36px）；即使组里只剩它自己也保持置顶窄形态与细边圆角块（product.md 第 122 条） */
-.dm-tab {
-  -webkit-touch-callout: none;
-}
-
-.dockview-theme-deskmate .dv-tab:only-child:has(.dm-tab[data-pinned="true"]).dv-active-tab {
-  background: var(--secondary) !important;
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-.dv-tab:only-child .dm-tab[data-pinned="true"] {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-/* 置顶区和未置顶区之间的 1px 细分隔线：只挂在最后一个置顶页签右外侧，不增 DOM 节点 */
-.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-pinned-edge="true"]) {
-  position: relative;
-  margin-right: 11px !important;
-}
-
-.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-pinned-edge="true"])::after {
-  position: absolute;
-  top: 50%;
-  right: -6px;
-  width: 1px;
-  height: 14px;
-  transform: translateY(-50%);
-  background: var(--border-strong);
-  content: "";
+/* 侧栏或分组拖动期间让插件 iframe 穿透指针，避免拖过 iframe 时吞掉 dragover/drop */
+[data-dock][data-dragging-panel] iframe {
   pointer-events: none;
-}
-
-/* 右键菜单展开时用主题强调细框标出命中的页签（右键非激活页签也不切走，但一眼看清作用对象） */
-.dockview-theme-deskmate .dv-tab:has(.dm-tab[data-context-open="true"]) {
-  box-shadow: inset 0 0 0 1px var(--primary-border);
-  color: var(--foreground);
-}
-
-/* 键盘聚焦页签时的焦点环（Shift+F10 / ContextMenu 唤起菜单） */
-.dockview-theme-deskmate .dv-tab:has(.dm-tab:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-/* 菜单那一组的标签栏不显示，dockview 给它留的拖动把手也用不上 */
-.dv-groupview[data-menu] .dv-content-container {
-  height: 100%;
-}
-
-/* 顶部栏：仅客户端空白处能拖着挪窗口；最左边的固定按钮不拖（top-bar.tsx） */
-html[data-shell="desktop"] .dm-topbar {
-  -webkit-app-region: drag;
-}
-
-.dm-topbar-fixed {
-  -webkit-app-region: no-drag;
 }
 
 /*
@@ -258,6 +199,14 @@ html[data-shell="desktop"] .dm-topbar {
   --dv-drag-over-border: 2px solid var(--primary);
 }
 
+[data-workbench] .dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-scrollable {
+  display: block !important;
+}
+
+[data-workbench] .dockview-theme-deskmate .dv-tabs-and-actions-container > .dv-tabs-container {
+  display: flex !important;
+}
+
 [data-workbench] .dv-content-container,
 [data-workbench] .dv-tabs-and-actions-container {
   background: var(--surface-tool) !important;
@@ -268,15 +217,26 @@ html[data-shell="desktop"] .dm-topbar {
 }
 
 [data-workbench] .dv-tabs-and-actions-container {
+  align-items: stretch;
   padding: 0 4px;
   box-shadow: inset 0 -1px 0 var(--border);
-  -webkit-app-region: no-drag;
+  -webkit-app-region: no-drag !important;
 }
 
 [data-workbench] .dockview-theme-deskmate .dv-tab {
   margin: 4px 2px !important;
+  padding: 0 !important;
+  border-radius: calc(var(--radius) * 0.6) !important;
+  background: transparent !important;
   cursor: grab;
   color: var(--muted-foreground);
+  transition:
+    color var(--dur-1) ease-out,
+    background-color var(--dur-1) ease-out;
+}
+
+[data-workbench] .dockview-theme-deskmate .dv-tab:hover {
+  color: var(--foreground);
 }
 
 [data-workbench] .dockview-theme-deskmate .dv-tab:active {

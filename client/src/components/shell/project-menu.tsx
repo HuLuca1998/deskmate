@@ -56,14 +56,26 @@ type Dialog =
 
 interface Props {
   onOpenPanel(id: string): void;
+  /** 桌面版右键「在右边分栏打开」；手机壳不传 */
+  onSplitRight?(id: string): void;
   compact: boolean;
+  /** 允许把对话行拖到右边 dockview 分栏（手机壳不开启） */
+  draggable?: boolean;
   /** 手机抽屉模式：放大点按区至 >= 44px，悬停按钮改为常驻可见 */
   touch?: boolean;
   openPanels: ReadonlySet<string>;
   activePanel: string | undefined;
 }
 
-export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, activePanel }: Props) {
+export function ProjectMenuGroup({
+  onOpenPanel,
+  onSplitRight,
+  compact,
+  draggable,
+  touch,
+  openPanels,
+  activePanel,
+}: Props) {
   const { t } = useT();
   const projects = useProjects();
   const sessions = useSessions();
@@ -91,6 +103,12 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
     onOpenPanel(chatPanelId(sessionId));
     setPopoverOpen(false);
   };
+  const splitRight = onSplitRight
+    ? (sessionId: string) => {
+        onSplitRight(chatPanelId(sessionId));
+        setPopoverOpen(false);
+      }
+    : undefined;
   /** 打开「对话」页：给了项目就只看它（侧栏项目的「查看这个项目的全部对话」），不给是全部 */
   const viewAll = (projectId?: string) => {
     requestSessionsScope(projectId);
@@ -182,6 +200,7 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
             sessions={grouped.get(project.id) ?? []}
             agents={agents}
             collapsed={collapsed.has(project.id)}
+            draggable={draggable}
             touch={touch}
             now={now}
             creating={actions.create.pending}
@@ -193,6 +212,7 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
             onRemove={() => show({ kind: "remove", project })}
             onViewAll={() => viewAll(project.id)}
             onOpen={open}
+            onSplitRight={splitRight}
             onRename={(session) => show({ kind: "rename", session })}
             onArchive={archive}
             onDelete={(session) => show({ kind: "delete", session })}
@@ -300,6 +320,7 @@ interface RowProps {
   sessions: readonly SessionMeta[];
   agents: readonly AgentInfo[];
   collapsed: boolean;
+  draggable?: boolean;
   touch?: boolean;
   now: number;
   creating: boolean;
@@ -311,6 +332,7 @@ interface RowProps {
   onRemove(): void;
   onViewAll(): void;
   onOpen(sessionId: string): void;
+  onSplitRight?(sessionId: string): void;
   onRename(session: SessionMeta): void;
   onArchive(session: SessionMeta): void;
   onDelete(session: SessionMeta): void;
@@ -475,8 +497,10 @@ function ProjectRow(p: RowProps) {
                   now={p.now}
                   open={p.openPanels.has(pid)}
                   active={p.activePanel === pid}
+                  draggable={p.draggable}
                   touch={p.touch}
                   onOpen={() => p.onOpen(session.id)}
+                  onSplitRight={p.onSplitRight ? () => p.onSplitRight?.(session.id) : undefined}
                   onRename={() => p.onRename(session)}
                   onArchive={() => p.onArchive(session)}
                   onDelete={() => p.onDelete(session)}
