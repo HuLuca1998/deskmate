@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 目录摆放（adr-007，docs/rules/03-code.md §1）：
- *   1. 仓库根进 git 的只有这几样：server client docs scripts、三份说明、Makefile、.gitignore、AI 工具目录
+ *   1. 仓库根进 git 的只有这几样：server client docs scripts、三份说明、Makefile、.gitignore、AI 工具目录和外来 skill 的锁文件
  *   2. 编译产物只进 build/（不进 git）：仓库里不该有 dist/ out/ 这类目录
  *   3. client 的样式文件只允许三份：src/index.css（主题变量与基础层）、src/motion.css（全局动效与公共控件原语）
  *      和 dockview 的皮肤；业务组件的样式写在 className 上（Tailwind），不另写 CSS 文件——全局类名会串门
@@ -22,6 +22,8 @@ const ROOT_ALLOWED = new Set([
   ".agents",
   ".claude",
   ".codex",
+  // npx skills 记外来 skill 的来源和哈希，`npx skills update -p` 从仓库根读它（.agents/skills/INDEX.md）
+  "skills-lock.json",
 ]);
 
 const CLIENT_CSS = new Set([

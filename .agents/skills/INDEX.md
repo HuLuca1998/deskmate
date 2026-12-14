@@ -42,3 +42,19 @@
 | [animate-expo](animate-expo/SKILL.md) | React Native / Expo 动效（本仓库非 RN，留作完整镜像，可按需删） | 自动 / 点名 |
 
 新增 skill：读 `create-skill` → 在这张表加一行 → 单独提交。根 `AGENTS.md` 只链到本文件，加 skill 不用动它。
+
+## 外来 skill（shadcn-ui/ui）
+
+来源：GitHub `shadcn-ui/ui`（commit `c666d3c`），用户 2026-12-14 要求装上（「https://ui.shadcn.com/docs/skills 可以安装到本项目使用规范等等」），`npx skills add shadcn/ui` 装进本目录，来源与哈希记在仓库根 `skills-lock.json`；更新用 `npx skills update -p`。
+用户同日定：「所有组件尽可能使用shadcn 作为底座，自己可以再加包装」（product.md 第 142 条）。
+
+**以本仓库规范为准**（[12-ai-tools](../../docs/rules/12-ai-tools.md) §1）：
+- 颜色不在组件里写，只改主题推导（`client/src/lib/theme-vars.ts` 和 `server/src/contract/theme/themes.ts`），硬规矩 6；不新建 `DESIGN.md`、不另建 `.css`。
+- `npx shadcn add` 只加源码文件；它要装 npm 包时先按硬规矩 8 在 adr-002 登记理由，不登记就不要那个组件。
+- 我们用的是 Base UI 版（`components.json` 的 `base-nova`），API 按 `rules/base-vs-radix.md` 的 base 那一半写。
+
+| skill | 定位 | 触发方式 |
+| --- | --- | --- |
+| [shadcn](shadcn/SKILL.md) | 找、装、组合、改 shadcn 组件；表单、对话（chat）、样式、图标的写法 | 自动 / 点名 |
+| [migrate-radix-to-base](migrate-radix-to-base/SKILL.md) | 把 Radix 写法的 shadcn 代码改成 Base UI 写法（抄 AI Elements 的 radix 示例时用） | 自动 / 点名 |
+
