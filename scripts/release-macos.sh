@@ -80,6 +80,7 @@ MANIFEST="$OUT/Deskmate-$VERSION-manifest.json"
 tar -czf "$APP_TGZ" -C "$OUT/Deskmate.app/Contents/Resources" app
 
 ELECTRON="$(node -p "require('./server/node_modules/electron/package.json').version")"
+SHELL_HASH="$(node -p 'require(process.argv[1]).shell' "$OUT/Deskmate.app/Contents/Resources/app/build-info.json")"
 APP_SIZE="$(stat -f '%z' "$APP_TGZ")"
 FULL_SIZE="$(stat -f '%z' "$ZIP")"
 APP_SHA="$(shasum -a 256 "$APP_TGZ")"
@@ -87,6 +88,7 @@ FULL_SHA="$(shasum -a 256 "$ZIP")"
 cat >"$MANIFEST" <<EOF
 {
   "version": "$VERSION",
+  "shell": "$SHELL_HASH",
   "electron": "$ELECTRON",
   "arch": "$ARCH",
   "app": { "name": "$(basename "$APP_TGZ")", "size": $APP_SIZE, "sha256": "${APP_SHA%% *}" },
