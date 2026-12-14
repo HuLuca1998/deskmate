@@ -69,20 +69,6 @@ else
   echo "==> 没找到 media-control，不带：装好的 app 里正在播放不可用（brew install media-control 后重新打包）" >&2
 fi
 
-VERSION="$VERSION" REPO="$REPO" OUTDIR="$RES/app" node -e '
-const fs = require("node:fs");
-const src = require("./server/package.json");
-const out = process.env.OUTDIR;
-fs.writeFileSync(`${out}/package.json`, JSON.stringify({
-  name: src.name, productName: src.productName, version: process.env.VERSION,
-  type: src.type, main: "server/index.js",
-}, null, 2));
-const commit = require("node:child_process").execSync("git rev-parse --short HEAD").toString().trim();
-fs.writeFileSync(`${out}/build-info.json`, JSON.stringify({
-  repo: process.env.REPO || null, commit, builtAt: new Date().toISOString(),
-}, null, 2));
-'
-
 PLIST="$BUNDLE/Contents/Info.plist"
 plutil -replace CFBundleName -string Deskmate "$PLIST"
 plutil -replace CFBundleDisplayName -string Deskmate "$PLIST"
@@ -94,6 +80,22 @@ plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
 plutil -replace NSMicrophoneUsageDescription -string "Deskmate 用麦克风来做语音对话和语音输入。" "$PLIST"
 plutil -replace NSAudioCaptureUsageDescription -string "Deskmate 用它来录下语音对话。" "$PLIST"
 plutil -replace NSCameraUsageDescription -string "Deskmate 现在不用摄像头。" "$PLIST"
+
+# 重签会改写 Mach-O，先记录原始外壳。
+SHELL_HASH=$(node scripts/shell-fingerprint.mjs "$BUNDLE")
+SHELL_HASH="$SHELL_HASH" VERSION="$VERSION" REPO="$REPO" OUTDIR="$RES/app" node -e '
+const fs = require("node:fs");
+const src = require("./server/package.json");
+const out = process.env.OUTDIR;
+fs.writeFileSync(`${out}/package.json`, JSON.stringify({
+  name: src.name, productName: src.productName, version: process.env.VERSION,
+  type: src.type, main: "server/index.js",
+}, null, 2));
+const commit = require("node:child_process").execSync("git rev-parse --short HEAD").toString().trim();
+fs.writeFileSync(`${out}/build-info.json`, JSON.stringify({
+  shell: process.env.SHELL_HASH, repo: process.env.REPO || null, commit, builtAt: new Date().toISOString(),
+}, null, 2));
+'
 
 echo "==> ad-hoc 签名"
 codesign --force --deep --sign - "$BUNDLE" >/dev/null 2>&1

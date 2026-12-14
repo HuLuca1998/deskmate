@@ -35,10 +35,13 @@ const signBundle: SignBundle = async (bundle) => {
 export async function replaceApp(
   freshAppDir: string,
   bundle: string,
+  version: string,
   sign: SignBundle = signBundle,
 ): Promise<void> {
   const app = path.join(bundle, "Contents/Resources/app");
   const old = `${app}.old-${process.pid}`;
+  const plist = path.join(bundle, "Contents/Info.plist");
+  let original: Buffer | undefined;
   let backupDir: string | undefined;
   let movedOld = false;
   try {
@@ -54,6 +57,17 @@ export async function replaceApp(
       if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
       await run("/usr/bin/ditto", [freshAppDir, app]);
     }
+    // 第二个键写失败时也要还原第一个键，保留原文件的编码和格式。
+    original = await fs.readFile(plist);
+    for (const key of ["CFBundleShortVersionString", "CFBundleVersion"]) {
+      await run("/usr/bin/plutil", [
+        "-replace",
+        key,
+        "-string",
+        version,
+        plist,
+      ]);
+    }
     await fs.rename(old, path.join(backupDir, path.basename(old)));
   } catch (err) {
     let detail = String(err);
@@ -63,6 +77,13 @@ export async function replaceApp(
         await fs.rename(old, app);
       } catch (rollbackErr) {
         detail += `; rollback: ${String(rollbackErr)}`;
+      }
+    }
+    if (original) {
+      try {
+        await fs.writeFile(plist, original);
+      } catch (restoreErr) {
+        detail += `; Info.plist: ${String(restoreErr)}`;
       }
     }
     if (backupDir) await fs.rmdir(backupDir).catch(console.warn);

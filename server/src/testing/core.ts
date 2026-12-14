@@ -22,7 +22,12 @@ export async function testCore(
   const { real, ...host } = over;
   const core = await createCore({
     version: "9.9.9",
-    build: { packaged: false, repo: null, apiBase: "http://127.0.0.1:1" },
+    build: {
+      shell: null,
+      packaged: false,
+      repo: null,
+      apiBase: "http://127.0.0.1:1",
+    },
     homeDir: path.join(root, "home"),
     port: { kind: "exact", port: 0 },
     mode: "test",

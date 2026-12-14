@@ -19,14 +19,34 @@ test("小包解包并替换 Resources/app，签名时备份已移出 bundle", as
   const bundle = path.join(dir, "Deskmate.app");
   const app = path.join(bundle, "Contents/Resources/app");
   mkApp(app, "0.1.0");
+  const plist = path.join(bundle, "Contents/Info.plist");
+  fs.writeFileSync(
+    plist,
+    JSON.stringify({
+      CFBundleShortVersionString: "0.1.0",
+      CFBundleVersion: "1",
+      keep: true,
+    }),
+  );
   mkApp(path.join(dir, "app"), "0.2.0");
   const archive = path.join(dir, "app.tar.gz");
   execFileSync("/usr/bin/tar", ["-czf", archive, "-C", dir, "app"]);
 
   const fresh = await unpackApp(archive, path.join(dir, "staged"));
+  let atSign: unknown;
   const signed: string[] = [];
-  await replaceApp(fresh, bundle, async (target) => {
+  await replaceApp(fresh, bundle, "0.2.0", async (target) => {
+    atSign = JSON.parse(
+      execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", plist], {
+        encoding: "utf8",
+      }),
+    );
     if (fs.readdirSync(path.dirname(app)).join() === "app") signed.push(target);
+  });
+  assert.deepEqual(atSign, {
+    CFBundleShortVersionString: "0.2.0",
+    CFBundleVersion: "0.2.0",
+    keep: true,
   });
   assert.deepEqual(signed, [bundle]);
   assert.equal(
@@ -59,7 +79,7 @@ test("旧 app 挪开后新目录安装失败，旧 app 被挪回", async (t) => 
   mkApp(app, "0.1.0");
   let signed = false;
   await assert.rejects(
-    replaceApp(path.join(dir, "missing"), bundle, async () => {
+    replaceApp(path.join(dir, "missing"), bundle, "0.2.0", async () => {
       signed = true;
     }),
     (err) => err instanceof ApiError && err.def === ERRORS.updateReplace,
@@ -70,4 +90,29 @@ test("旧 app 挪开后新目录安装失败，旧 app 被挪回", async (t) => 
   );
   assert.equal(signed, false);
   assert.deepEqual(fs.readdirSync(path.dirname(app)), ["app"]);
+});
+
+test("plutil 写入失败时回滚旧 app，跳过签名", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "upd-plist-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bundle = path.join(dir, "Deskmate.app");
+  const app = path.join(bundle, "Contents/Resources/app");
+  const fresh = path.join(dir, "fresh");
+  mkApp(app, "0.1.0");
+  mkApp(fresh, "0.2.0");
+  const plist = path.join(bundle, "Contents/Info.plist");
+  fs.writeFileSync(plist, "broken");
+  let signed = false;
+  await assert.rejects(
+    replaceApp(fresh, bundle, "0.2.0", async () => {
+      signed = true;
+    }),
+    (err) => err instanceof ApiError && err.def === ERRORS.updateReplace,
+  );
+  assert.equal(signed, false);
+  assert.equal(fs.readFileSync(plist, "utf8"), "broken");
+  assert.equal(
+    fs.readFileSync(path.join(app, "package.json"), "utf8"),
+    '{"version":"0.1.0"}',
+  );
 });

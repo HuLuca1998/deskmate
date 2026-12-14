@@ -129,6 +129,7 @@ interface ManifestPackage {
 export interface UpdateManifest {
   version: string;
   electron: string;
+  shell?: string;
   arch: string;
   app: ManifestPackage;
   full: ManifestPackage;
@@ -147,14 +148,20 @@ export function pickManifest(
   );
 }
 
+/** 构建信息和发布清单里的 SHA-256 统一成小写。 */
+export function readSha256(value: unknown): string | undefined {
+  return typeof value === "string" && /^[a-f\d]{64}$/i.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
 function readPackage(raw: unknown, name: string): ManifestPackage | undefined {
   if (!isRaw(raw) || raw.name !== name) return undefined;
-  const { size, sha256 } = raw;
+  const { size } = raw;
+  const sha256 = readSha256(raw.sha256);
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
     return undefined;
-  if (typeof sha256 !== "string" || !/^[a-f\d]{64}$/i.test(sha256))
-    return undefined;
-  return { name, size, sha256: sha256.toLowerCase() };
+  return sha256 ? { name, size, sha256 } : undefined;
 }
 
 /** 逐项校验外部 manifest，包名必须和版本、架构吻合。 */
@@ -166,15 +173,24 @@ export function readManifest(raw: unknown): UpdateManifest | undefined {
   if (typeof arch !== "string" || !MAC_ARCHES.includes(arch)) return undefined;
   const app = readPackage(raw.app, `Deskmate-${version}-app.tar.gz`);
   const full = readPackage(raw.full, `Deskmate-${version}-darwin-${arch}.zip`);
-  return app && full ? { version, electron, arch, app, full } : undefined;
+  if (!app || !full) return undefined;
+  const manifest = { version, electron, arch, app, full };
+  if (!("shell" in raw)) return manifest;
+  const shell = readSha256(raw.shell);
+  return shell ? { ...manifest, shell } : undefined;
 }
 
-/** Electron 版本一致且发布确实有小包时才选小包。 */
+/** 优先比外壳指纹，旧安装或旧发布缺指纹时才比 Electron。 */
 export function pickPatch(
   release: Release,
   manifest: UpdateManifest | undefined,
-  electronVersion: string | undefined,
+  local: { electron: string | undefined; shell: string | null },
 ): ReleaseAsset | undefined {
-  if (!manifest || manifest.electron !== electronVersion) return undefined;
+  if (!manifest) return undefined;
+  const compatible =
+    manifest.shell && local.shell
+      ? manifest.shell === local.shell
+      : manifest.electron === local.electron;
+  if (!compatible) return undefined;
   return release.assets.find((asset) => asset.name === manifest.app.name);
 }

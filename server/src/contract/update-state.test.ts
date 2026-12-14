@@ -12,6 +12,7 @@ const good: UpdateState = {
     repo: null,
     latestVersion: null,
     hasUpdate: false,
+    next: null,
     pending: [{ version: "0.1.1", notes: "修了", publishedAt: "", url: "" }],
     pendingMore: 0,
     checkedAt: null,
@@ -53,4 +54,22 @@ test("更新状态：有一项不对就整份不收", () => {
     },
   ];
   for (const raw of bad) assert.equal(readUpdateState(raw), undefined);
+});
+
+test("更新预告兼容旧消息，只收已知方案和正整数字节数", () => {
+  const read = (next: unknown) =>
+    readUpdateState({ ...good, info: { ...good.info, next } });
+  const { next: _, ...legacy } = good.info;
+  assert.deepEqual(readUpdateState({ ...good, info: legacy }), good);
+  for (const plan of ["patch", "full"])
+    assert.deepEqual(read({ plan, size: 10 })?.info.next, { plan, size: 10 });
+  for (const next of [
+    "full",
+    { plan: "other", size: 1 },
+    ...[0, -1, 1.1, Infinity, "1", undefined].map((size) => ({
+      plan: "full",
+      size,
+    })),
+  ])
+    assert.equal(read(next), undefined);
 });

@@ -148,12 +148,13 @@
 
 | 包 | 内容 | 什么时候用 |
 | --- | --- | --- |
-| `Deskmate-<版本>-darwin-<arch>.zip` | 整个 `.app`（照旧） | 新装；Electron 版本变了；小包装失败时退回 |
-| `Deskmate-<版本>-app.tar.gz` | 只有 `Contents/Resources/app`（编好的 server、client、运行依赖、图标、build-info） | Electron 版本没变时（几 MB） |
+| `Deskmate-<版本>-darwin-<arch>.zip` | 整个 `.app`（照旧） | 新装；外壳变了；小包装失败时退回 |
+| `Deskmate-<版本>-app.tar.gz` | 只有 `Contents/Resources/app`（编好的 server、client、运行依赖、图标、build-info） | 外壳相同时（几 MB） |
 
-- 发布再传一个 `Deskmate-<版本>-manifest.json`：`{ version, electron, app: { name, size, sha256 }, full: { name, size, sha256 } }`。
-- 更新器先读 manifest：本机 `process.versions.electron` 等于 manifest 的 `electron` 就下小包，否则下整包。两种包都校验 sha256。
-- 小包怎么装：解到缓存目录，查形状（有 `package.json` 和 `server/index.js`），把 `.app/Contents/Resources/app` 原子换掉（旧的挪开、新的挪进、失败挪回），再 `codesign --force --deep --sign -` 重签 ad-hoc（换了资源，原来的签名封条对不上），然后照旧退出拉起。
+- 发布再传一个 `Deskmate-<版本>-manifest.json`：`{ version, electron, arch, shell, app: { name, size, sha256 }, full: { name, size, sha256 } }`。
+- 查到可安装的新版时读一次 manifest，预告包类型和字节数，安装时复用。两边都有外壳指纹 `shell` 时，指纹相同才下小包。老发布或老安装缺指纹时，退回比较本机 `process.versions.electron` 和 manifest 的 `electron`。没有 manifest 就下整包。两种包都校验 sha256。
+- Info.plist、Dock 图标和 media-control 都在 app 目录外，Electron 版本相同也可能要换。签名前对外壳算 SHA-256，排除 app 目录、签名目录和主 Info.plist 的两个版本号。
+- 小包怎么装：解到缓存目录，查形状（有 `package.json` 和 `server/index.js`），把 `.app/Contents/Resources/app` 原子换掉（旧的挪开、新的挪进、失败挪回），同步 Info.plist 的两个版本号，再 `codesign --force --deep --sign -` 重签 ad-hoc（换了资源，原来的签名封条对不上），然后照旧退出拉起。
 - 局域网部署的纯 Node 服务（`serve.ts`）用同一个小包更新。
 - 下载照旧断点续传。
 
