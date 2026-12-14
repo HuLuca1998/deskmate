@@ -378,6 +378,7 @@ async function runPatchRelease(
     states,
   );
   await u.check();
+  assert.deepEqual(downloads.splice(0), ["/manifest"]);
   u.apply();
   for (let i = 0; i < 100; i++) {
     if (["failed", "restarting"].includes(u.state().progress.phase)) break;
@@ -401,7 +402,7 @@ test("同版本 Electron 只下载小包，替换 app 后进入 restarting", asy
   assert.equal(result.state.plan, "patch");
   assert.equal(result.state.progress.phase, "restarting");
   assert.equal(result.state.progress.total, result.manifest.app.size);
-  assert.deepEqual(result.downloads, ["/manifest", "/app"]);
+  assert.deepEqual(result.downloads, ["/app"]);
   assert.deepEqual(result.signed, [result.bundle]);
   assert.equal(
     fs.readFileSync(path.join(result.installed, "server/index.js"), "utf8"),
@@ -416,7 +417,7 @@ test("同版本 Electron 只下载小包，替换 app 后进入 restarting", asy
 
 test("小包 SHA-256 不符时只退整包一次，并显示整包进度", async (t) => {
   const result = await runPatchRelease(t, { badPatch: true });
-  assert.deepEqual(result.downloads, ["/manifest", "/app", "/dl/0.2.0.zip"]);
+  assert.deepEqual(result.downloads, ["/app", "/dl/0.2.0.zip"]);
   assert.equal(result.state.plan, "full");
   assert.equal(result.state.progress.phase, "restarting");
   assert.equal(result.state.progress.total, result.manifest.full.size);
@@ -430,7 +431,7 @@ test("小包 SHA-256 不符时只退整包一次，并显示整包进度", async
 
 test("退回的整包 SHA-256 也不符时报 updateChecksum 并删除半成品", async (t) => {
   const result = await runPatchRelease(t, { badPatch: true, badFull: true });
-  assert.deepEqual(result.downloads, ["/manifest", "/app", "/dl/0.2.0.zip"]);
+  assert.deepEqual(result.downloads, ["/app", "/dl/0.2.0.zip"]);
   assert.equal(result.state.progress.phase, "failed");
   assert.equal(result.state.progress.error?.key, "err.update.checksum");
   assert.deepEqual(fs.readdirSync(result.cacheDir), []);

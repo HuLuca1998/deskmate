@@ -71,6 +71,7 @@ export class Updater {
   private info: UpdateInfo;
   private progress: UpdateProgress = IDLE_PROGRESS;
   private plan: Plan | null = null;
+  private manifest: UpdateManifest | undefined;
   private releases: Release[] = [];
   private job: AbortController | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -89,7 +90,8 @@ export class Updater {
       pendingMore: 0,
       checkedAt: null,
       checkError: null,
-      canApply: deps.bundle !== null,
+      next: null,
+      canApply: deps.bundle !== null && !!deps.cacheDir,
       checking: false,
     };
   }
@@ -137,13 +139,26 @@ export class Updater {
         throw new ApiError(ERRORS.updateNoReleases, { repo });
       if (!response.ok)
         throw new ApiError(ERRORS.updateGithub, { status: response.status });
-      this.releases = readReleases(await response.json());
-      const latest = this.releases[0];
+      const releases = readReleases(await response.json());
+      const latest = releases[0];
       const { pending, more } = pendingNotes(
-        this.releases,
+        releases,
         this.info.currentVersion,
       );
+      const target =
+        latest && pending.length && this.info.canApply ? latest : undefined;
+      const asset = target && pickManifest(target, this.deps.arch);
+      // 预告失败不影响查版本。安装时仍须拿到发布声明的清单，不能跳过校验。
+      const manifest =
+        target && asset
+          ? await this.loadManifest(asset, target.version).catch(
+              () => undefined,
+            )
+          : undefined;
+      this.releases = releases;
+      this.manifest = manifest;
       this.setInfo({
+        next: target ? this.preview(target, manifest) : null,
         latestVersion: latest?.version ?? null,
         hasUpdate: pending.length > 0,
         pending,
@@ -210,13 +225,34 @@ export class Updater {
     return msg(ERRORS.updateNoAsset.key, { version, arch: this.deps.arch });
   }
 
+  private patch(target: Release, manifest: UpdateManifest | undefined) {
+    return pickPatch(target, manifest, {
+      electron: this.deps.electronVersion ?? process.versions.electron,
+      shell: this.deps.build.shell,
+    });
+  }
+
+  private preview(
+    target: Release,
+    manifest: UpdateManifest | undefined,
+  ): UpdateInfo["next"] {
+    if (manifest && this.patch(target, manifest))
+      return { plan: "patch", size: manifest.app.size };
+    const size = manifest?.full.size ?? pickAsset(target, this.deps.arch)?.size;
+    return size && size > 0 && Number.isSafeInteger(size)
+      ? { plan: "full", size }
+      : null;
+  }
+
   private async loadManifest(
     asset: ReleaseAsset,
     version: string,
-    signal: AbortSignal,
+    signal?: AbortSignal,
   ): Promise<UpdateManifest> {
+    if (this.manifest?.version === version) return this.manifest;
+    const timeout = AbortSignal.timeout(15_000);
     const response = await fetch(asset.url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.ok)
       throw new ApiError(ERRORS.updateDownload, {
@@ -244,12 +280,7 @@ export class Updater {
         ? await this.loadManifest(manifestAsset, version, job.signal)
         : undefined;
       job.signal.throwIfAborted();
-      const patch = resumeFull
-        ? undefined
-        : pickPatch(target, manifest, {
-            electron: this.deps.electronVersion ?? process.versions.electron,
-            shell: this.deps.build.shell,
-          });
+      const patch = resumeFull ? undefined : this.patch(target, manifest);
       const full = manifest
         ? target.assets.find((asset) => asset.name === manifest.full.name)
         : legacyFull;

@@ -27,6 +27,8 @@ export interface UpdateInfo {
   repo: string | null;
   latestVersion: string | null;
   hasUpdate: boolean;
+  /** 点更新前预计下载的包和字节数，无法预估时为 null。 */
+  next: { plan: "patch" | "full"; size: number } | null;
   /** 当前版本到最新版本之间的每一版，从新到旧，最多 MAX_PENDING 条 */
   pending: ReleaseNote[];
   /** 更早的还有几版没列出来 */
@@ -128,6 +130,15 @@ function readNote(raw: unknown): ReleaseNote | undefined {
 
 function readInfo(raw: unknown): UpdateInfo | undefined {
   if (!isRaw(raw) || !Array.isArray(raw.pending)) return undefined;
+  let next: UpdateInfo["next"] = null;
+  if (raw.next !== undefined && raw.next !== null) {
+    if (!isRaw(raw.next)) return undefined;
+    const { plan, size } = raw.next;
+    if (plan !== "patch" && plan !== "full") return undefined;
+    if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
+      return undefined;
+    next = { plan, size };
+  }
   const pending = raw.pending.slice(0, MAX_PENDING).map(readNote);
   const info = {
     currentVersion: str(raw.currentVersion, 64),
@@ -159,6 +170,7 @@ function readInfo(raw: unknown): UpdateInfo | undefined {
     repo: info.repo,
     latestVersion: info.latestVersion,
     hasUpdate: info.hasUpdate,
+    next,
     pendingMore: info.pendingMore,
     checkedAt: info.checkedAt,
     checkError: info.checkError,
