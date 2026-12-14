@@ -6,7 +6,8 @@ import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
 
 /** 没派过下级也没报过计划的对话，任务面板不占地方 */
 export function hasTaskOverview(tree: TaskNode | null | undefined): tree is TaskNode {
-  return Boolean(tree && (tree.plan.length > 0 || tree.children.length > 0));
+  // 只有自己的计划时，对话里的计划卡（跑着时钉在输入框上）已经讲了，不再出第三处（找茬 C14）
+  return Boolean(tree && tree.children.length > 0);
 }
 
 export type NodeBadge = "waiting" | "working" | "done" | "failed" | "exhausted" | "stopped";

@@ -26,7 +26,7 @@ import { GoalDialog } from "./goal-dialog.tsx";
 import { ItemView } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
-import { PinnedPlan } from "./plan.tsx";
+import { PinnedPlan, PlanLive } from "./plan.tsx";
 import { TaskPanel } from "./task-panel.tsx";
 import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
@@ -52,8 +52,11 @@ export function ChatPanel({
   sessionId,
   onGone,
   toolsSlot,
+  active = true,
 }: {
   sessionId: string;
+  /** 在 dockview 里：这一栏是不是眼下的那一栏；不在 dockview 里一直是 */
+  active?: boolean;
   onGone?: () => void;
   /** 在 dockview 里：分组标题栏右边的挂点（没显示时是 null）；不在 dockview 里不传 */
   toolsSlot?: HTMLElement | null;
@@ -197,7 +200,9 @@ export function ChatPanel({
           onAct={async (action, note) => (await goalState.act.run({ action, note })) !== undefined}
         />
       ) : null}
-      <TaskPanel tree={taskTree.tree} currentSessionId={sessionId} />
+      <PlanLive.Provider value={running}>
+        <TaskPanel tree={taskTree.tree} currentSessionId={sessionId} />
+      </PlanLive.Provider>
       <div className="relative min-h-0 flex-1">
         <div
           ref={feed.attach}
@@ -214,28 +219,30 @@ export function ChatPanel({
               </p>
             ) : (
               <WaitingTools.Provider value={waitingTools}>
-                {feed.items.map((item) =>
-                  item === pinned ? null : (
-                    <div
-                      key={item.key}
-                      className={cn(
-                        // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                        // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                        // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                        "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                        feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
-                      )}
-                    >
-                      <ItemView
-                        item={item}
-                        sessionId={sessionId}
-                        root={project?.path}
-                        answering={item.kind === "ask" && actions.answer.pending}
-                        onAnswer={answer}
-                      />
-                    </div>
-                  ),
-                )}
+                <PlanLive.Provider value={running}>
+                  {feed.items.map((item) =>
+                    item === pinned ? null : (
+                      <div
+                        key={item.key}
+                        className={cn(
+                          // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                          // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                          // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                          "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                          feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
+                        )}
+                      >
+                        <ItemView
+                          item={item}
+                          sessionId={sessionId}
+                          root={project?.path}
+                          answering={item.kind === "ask" && actions.answer.pending}
+                          onAnswer={answer}
+                        />
+                      </div>
+                    ),
+                  )}
+                </PlanLive.Provider>
               </WaitingTools.Provider>
             )}
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}
@@ -267,6 +274,10 @@ export function ChatPanel({
         <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
       ) : (
         <Composer
+          key={sessionId}
+          sessionId={sessionId}
+          active={active}
+          fresh={folded?.items.length === 0}
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
@@ -455,5 +466,11 @@ export function ChatPanelContent({ api }: IDockviewPanelProps) {
   const id = sessionIdFromPanel(api.id);
   const close = useCallback(() => api.close(), [api]);
   const toolsSlot = useGroupToolsSlot(api);
-  return id ? <ChatPanel sessionId={id} onGone={close} toolsSlot={toolsSlot} /> : null;
+  const [active, setActive] = useState(api.isActive);
+  useEffect(() => {
+    setActive(api.isActive);
+    const off = api.onDidActiveChange((e) => setActive(e.isActive));
+    return () => off.dispose();
+  }, [api]);
+  return id ? <ChatPanel sessionId={id} onGone={close} toolsSlot={toolsSlot} active={active} /> : null;
 }

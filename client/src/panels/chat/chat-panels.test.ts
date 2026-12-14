@@ -14,6 +14,7 @@ import {
   formSummary,
   isChatPanelId,
   keepFollowing,
+  longMessage,
   NEAR_BOTTOM,
   percent,
   permLabel,
@@ -358,4 +359,11 @@ test("waitingToolIds 只认还没答的权限卡带的工具", () => {
     ({ kind: "ask", key: id, id, state, ask: { kind: "permission", title: "t", options: [], toolId } }) as ChatItem;
   const ids = waitingToolIds([ask("a", "pending", "t1"), ask("b", "answered", "t2"), ask("c", "pending")]);
   assert.deepEqual([...ids], ["t1"]);
+});
+
+test("longMessage：超过 12 行或 900 字算长", () => {
+  assert.deepEqual(longMessage("一行"), { lines: 1, long: false });
+  assert.equal(longMessage(Array.from({ length: 12 }, () => "x").join("\n")).long, false);
+  assert.deepEqual(longMessage(Array.from({ length: 13 }, () => "x").join("\n")), { lines: 13, long: true });
+  assert.equal(longMessage("字".repeat(901)).long, true);
 });

@@ -1,13 +1,15 @@
-import { AlertCircle, Bell, ChevronRight, CornerDownRight, OctagonX, Sparkles } from "lucide-react";
+import { AlertCircle, Bell, ChevronDown, ChevronRight, CornerDownRight, OctagonX, Sparkles } from "lucide-react";
 import { memo, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { Collapse } from "../../components/collapse.tsx";
+import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
+import { longMessage } from "./chat-panels.ts";
 import { ContextItem } from "./context-item.tsx";
 import { MarkdownView } from "./markdown-view.tsx";
 import { parseNotice } from "./notice.ts";
@@ -172,13 +174,7 @@ export const ItemView = memo(function ItemView({
   const { t } = useT();
   switch (item.kind) {
     case "user":
-      return (
-        <Bubble variant="secondary" align="end" className="max-w-[85%]">
-          <BubbleContent className="rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text">
-            {item.text}
-          </BubbleContent>
-        </Bubble>
-      );
+      return <UserBubble text={item.text} />;
     case "notice":
       return <NoticeRow item={item} />;
     case "text":
@@ -204,3 +200,38 @@ export const ItemView = memo(function ItemView({
       return <ErrorRow item={item} />;
   }
 });
+
+/** 主人发的话：长的先收起，底下渐隐，点「展开」看全（找茬 C09） */
+function UserBubble({ text }: { text: string }) {
+  const { t } = useT();
+  const { lines, long } = longMessage(text);
+  const [open, setOpen] = useState(false);
+  const folded = long && !open;
+  const label = open ? t("chat:user.collapse") : t("chat:user.expand", { lines });
+  return (
+    <Bubble variant="secondary" align="end" className="max-w-[85%]">
+      <BubbleContent
+        className={cn(
+          "rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text",
+          folded && "max-h-[18.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]",
+        )}
+      >
+        {text}
+      </BubbleContent>
+      {long ? (
+        <Tip label={label}>
+          <button
+            type="button"
+            aria-label={label}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="dm-press dm-touch-target mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+            {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
+          </button>
+        </Tip>
+      ) : null}
+    </Bubble>
+  );
+}

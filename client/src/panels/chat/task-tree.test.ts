@@ -12,10 +12,10 @@ const make = (over: Partial<TaskNode> & { id: string }): TaskNode => ({
   ...over,
 });
 
-test("hasTaskOverview 仅在有计划或有下级时为真", () => {
+test("hasTaskOverview 仅在有下级时为真（只有计划时对话里的计划卡已经讲了）", () => {
   assert.equal(hasTaskOverview(null), false);
   assert.equal(hasTaskOverview(make({ id: "root" })), false);
-  assert.equal(hasTaskOverview(make({ id: "root", plan: [{ content: "step 1", status: "pending" }] })), true);
+  assert.equal(hasTaskOverview(make({ id: "root", plan: [{ content: "step 1", status: "pending" }] })), false);
   assert.equal(hasTaskOverview(make({ id: "root", children: [make({ id: "c1" })] })), true);
 });
 

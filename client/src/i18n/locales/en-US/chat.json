@@ -86,7 +86,8 @@
   "plan": {
     "title": "Plan",
     "collapse": "Collapse plan",
-    "expand": "Expand plan"
+    "expand": "Expand plan",
+    "stopped": "Stopped here, not finished"
   },
   "stop": {
     "cancelled": "Stopped",
@@ -182,5 +183,10 @@
     "minSize": "Minimum size reached",
     "resetSize": "Double-click to reset size",
     "closeOverlay": "Dismiss view"
+  },
+  "user": {
+    "expand": "Show all · {{lines}} lines",
+    "collapse": "Collapse",
+    "lines": "{{lines}} lines"
   }
 }

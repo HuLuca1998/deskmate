@@ -336,3 +336,10 @@ export function formSummary(
   }
   return parts.filter(Boolean).join(" · ");
 }
+
+/** 主人发的消息算不算长：超过 12 行或 900 字就先收起（找茬 C09：粘 120 行日志，气泡高 5800px） */
+export const LONG_MESSAGE_LINES = 12;
+export function longMessage(text: string): { lines: number; long: boolean } {
+  const lines = text.split("\n").length;
+  return { lines, long: lines > LONG_MESSAGE_LINES || text.length > 900 };
+}

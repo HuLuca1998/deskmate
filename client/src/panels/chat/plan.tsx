@@ -1,5 +1,5 @@
-import { Check, ChevronRight, Circle, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronRight, Circle, CirclePause, LoaderCircle } from "lucide-react";
+import { createContext, useContext, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PlanEntry } from "../../../../server/src/contract/chat/events.ts";
 import { Collapse } from "../../components/collapse.tsx";
@@ -9,25 +9,38 @@ import { planProgress } from "./chat-panels.ts";
 
 /** agent 的计划（ACP plan）：对话里的卡片，和这一轮还在跑时钉在输入框上方的那张 */
 
+/** 这一轮还在不在跑：停了以后「进行中」那步不再转圈，标成停在这儿（找茬 C04） */
+export const PlanLive = createContext(true);
+
+export function PlanStepIcon({ status }: { status: PlanEntry["status"] }) {
+  const live = useContext(PlanLive);
+  const { t } = useT();
+  if (status === "completed") return <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />;
+  if (status === "in_progress" && live)
+    return <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />;
+  if (status === "in_progress")
+    return (
+      <Tip label={t("chat:plan.stopped")}>
+        <CirclePause className="mt-0.5 size-3.5 shrink-0 text-warn" aria-label={t("chat:plan.stopped")} />
+      </Tip>
+    );
+  return <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
+}
+
 function Entries({ entries }: { entries: readonly PlanEntry[] }) {
+  const live = useContext(PlanLive);
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0 text-body">
       {entries.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整张换，位置就是身份
         <li key={i} className="flex items-start gap-2">
-          {e.status === "completed" ? (
-            <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />
-          ) : e.status === "in_progress" ? (
-            <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
-          ) : (
-            <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          )}
+          <PlanStepIcon status={e.status} />
           <span
             className={cn(
               "min-w-0 break-words select-text",
               e.status === "completed" && "text-muted-foreground line-through decoration-muted-foreground/40",
               e.status === "pending" && "text-muted-foreground",
-              e.status === "in_progress" && "shimmer",
+              e.status === "in_progress" && live && "shimmer",
             )}
           >
             {e.content}

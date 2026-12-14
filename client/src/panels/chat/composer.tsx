@@ -18,6 +18,7 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
+import { loadDraft, saveDraft } from "./drafts.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
@@ -26,6 +27,9 @@ import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
 export function Composer({
+  sessionId,
+  active,
+  fresh,
   agent,
   running,
   ready,
@@ -35,6 +39,11 @@ export function Composer({
   onCancel,
   onConfig,
 }: {
+  sessionId: string;
+  /** 这个对话是眼下主人看着的那一栏 */
+  active: boolean;
+  /** 还没说过话的新对话 */
+  fresh: boolean;
   agent: string;
   running: boolean;
   /** 能发（不在启动、不在发送中） */
@@ -48,8 +57,35 @@ export function Composer({
   const { t } = useT();
   const compact = useCompact();
   const words = configWords(t);
-  const [text, setText] = useState("");
+  // 草稿按对话存盘：面板被挤出缓存、刷新后都还在（找茬 C08）
+  const [text, setText] = useState(() => loadDraft(sessionId));
   const area = useRef<HTMLTextAreaElement>(null);
+  const latest = useRef(text);
+  latest.current = text;
+  useEffect(() => {
+    const id = setTimeout(() => saveDraft(sessionId, text), 300);
+    return () => clearTimeout(id);
+  }, [sessionId, text]);
+  useEffect(() => () => saveDraft(sessionId, latest.current), [sessionId]);
+  // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。
+  // 别的输入框、对话框、菜单里正有焦点时不抢；手机上只在新对话里弹键盘，切换时不弹。
+  const freshRef = useRef(fresh);
+  freshRef.current = fresh;
+  useEffect(() => {
+    if (!active || (compact && !freshRef.current)) return;
+    const raf = requestAnimationFrame(() => {
+      const el = area.current;
+      const now = document.activeElement;
+      if (!el || now === el) return;
+      const busy =
+        now instanceof HTMLElement &&
+        now !== document.body &&
+        (now.matches("input, textarea, select, [contenteditable='true']") ||
+          now.closest("[role='dialog'], [role='menu'], [role='alertdialog'], [data-ask-pending]") !== null);
+      if (!busy) el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [active, compact]);
   const [queue, setQueue] = useState<{ id: number; text: string }[]>([]);
   const seq = useRef(0);
   // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，不然排着的会被当成回合中途发出去

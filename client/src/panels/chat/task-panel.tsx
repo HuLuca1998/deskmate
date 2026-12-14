@@ -2,9 +2,7 @@ import {
   AlertTriangle,
   Archive,
   ArrowUpRight,
-  Check,
   ChevronRight,
-  Circle,
   GitBranch,
   ListTree,
   LoaderCircle,
@@ -20,6 +18,7 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, percent } from "./chat-panels.ts";
 import { cleanSessionTitle } from "./notice.ts";
+import { PlanStepIcon } from "./plan.tsx";
 import { attentionNodes, hasTaskOverview, type NodeBadge, nodeBadge, nodePlanProgress } from "./task-tree.ts";
 
 /**
@@ -37,13 +36,6 @@ const BADGE_STYLE: Record<NodeBadge, string> = {
   exhausted: "bg-warn-soft text-warn ring-warn-border",
   stopped: "bg-secondary text-muted-foreground ring-border",
 };
-
-function StepIcon({ status }: { status: TaskNode["plan"][number]["status"] }) {
-  if (status === "completed") return <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />;
-  if (status === "in_progress")
-    return <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />;
-  return <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-}
 
 function SubAgentNode({
   node,
@@ -234,7 +226,7 @@ function PlanStepsList({
           // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整份重报，下标即步骤次序
           <li key={i} className="flex flex-col gap-1.5">
             <div className="flex items-start gap-2 text-xs">
-              <StepIcon status={step.status} />
+              <PlanStepIcon status={step.status} />
               <span
                 className={cn(
                   "min-w-0 flex-1 break-words select-text",
