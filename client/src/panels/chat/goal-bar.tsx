@@ -26,6 +26,7 @@ import { Collapse } from "../../components/collapse.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
+import { useCompact } from "../../lib/platform.ts";
 import { type CriterionRowState, criteriaStates, goalProgress, goalReasonKey } from "./goal-view.ts";
 
 /**
@@ -177,6 +178,7 @@ export function GoalBar({
   onAct(action: GoalAction, note?: string): Promise<boolean>;
 }) {
   const { t } = useT();
+  const compact = useCompact();
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
   const [clearing, setClearing] = useState(false);
@@ -210,7 +212,8 @@ export function GoalBar({
       aria-label={t("dispatch:goal.title")}
       className={cn("shrink-0 border-b border-border", isClaimed ? "bg-info-soft/35" : "bg-surface-tool/85")}
     >
-      <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5">
+      {/* 手机上收起时只留一行：状态、目标一句话；暂停、修改这些操作展开后才露（找茬 C11） */}
+      <div className={cn("flex items-center gap-1.5 px-3 py-1.5", compact ? "flex-nowrap" : "flex-wrap")}>
         <button
           type="button"
           data-goal-toggle=""
@@ -247,7 +250,7 @@ export function GoalBar({
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className={cn("flex shrink-0 items-center gap-0.5", compact && !expanded && "hidden")}>
           {canPause ? (
             <Tip label={t("dispatch:goal.actions.pause")}>
               <Button
@@ -343,34 +346,31 @@ export function GoalBar({
                   {t("dispatch:goal.claimedPrompt")}
                 </p>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Tip label={t("dispatch:goal.actions.reject")}>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon-sm"
-                      data-goal-action="reject"
-                      aria-label={t("dispatch:goal.actions.reject")}
-                      disabled={pending}
-                      onClick={() => setRejecting((v) => !v)}
-                      className="dm-touch-target rounded-md"
-                    >
-                      <Undo2 />
-                    </Button>
-                  </Tip>
-                  <Tip label={t("dispatch:goal.actions.accept")}>
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="icon-sm"
-                      data-goal-action="accept"
-                      aria-label={t("dispatch:goal.actions.accept")}
-                      disabled={pending}
-                      onClick={() => void onAct("accept")}
-                      className="dm-touch-target rounded-md"
-                    >
-                      <CheckCheck />
-                    </Button>
-                  </Tip>
+                  {/* 认不认这个目标达成了，是主人拍板的事：按钮写字（06-ui §5.3） */}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    data-goal-action="reject"
+                    disabled={pending}
+                    onClick={() => setRejecting((v) => !v)}
+                    className="dm-touch-target rounded-md"
+                  >
+                    <Undo2 />
+                    {t("dispatch:goal.actions.reject")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    data-goal-action="accept"
+                    disabled={pending}
+                    onClick={() => void onAct("accept")}
+                    className="dm-touch-target rounded-md"
+                  >
+                    <CheckCheck />
+                    {t("dispatch:goal.actions.accept")}
+                  </Button>
                 </div>
               </div>
             ) : null}

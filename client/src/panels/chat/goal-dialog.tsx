@@ -86,6 +86,13 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
       <DialogContent
         showCloseButton={false}
         data-goal-dialog=""
+        // ⌘回车（Windows 上 Ctrl+回车）在哪一格都能保存（找茬 C26）
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void submit();
+          }
+        }}
         className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
       >
         <DialogHeader className="shrink-0 border-b border-border px-4 py-3.5">
