@@ -2,6 +2,7 @@ import { Download, Info, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { UpdateState } from "../../../../server/src/contract/update-state.ts";
+import { useSessions } from "../../hooks/use-chat.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import { Tip } from "../tooltip.tsx";
 import { formatApplySummary, type UpdatePlan } from "./about-update.ts";
@@ -84,6 +85,7 @@ function CheckControl({ env }: { env: SettingsEnv }) {
 
 function ApplyControl({ env }: { env: SettingsEnv }) {
   const { t } = useT();
+  const sessions = useSessions();
   const u = env.update;
   const s = u?.state;
   if (!u || !s) return null;
@@ -92,6 +94,8 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
   const downloading = p.phase === "downloading" || p.phase === "paused";
   const ratio = downloading ? (p.total > 0 ? Math.min(1, p.downloaded / p.total) : 0) : 1;
   const busy = p.phase !== "idle" && p.phase !== "failed";
+  // 正在跑、在等主人的对话：重启会让它们停下，先说一声
+  const running = (sessions ?? []).filter((x) => x.status === "running" || x.status === "waiting").length;
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-3.5">
@@ -122,14 +126,25 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
             <IconAction icon={<Trash2 />} label={t("update:apply.discard")} onClick={u.discard} danger />
           </div>
         ) : (
-          <IconAction
-            icon={<Download />}
-            label={t("update:apply.action")}
+          // 会重启整个应用，是让主人拍板后果的按钮：写字（06-ui §5.3，找茬外壳 #6）
+          <Button
+            variant="default"
+            size="sm"
+            data-update-apply=""
             disabled={busy || !s.info.canApply}
             onClick={u.apply}
-          />
+            className="dm-touch-target shrink-0 rounded-md"
+          >
+            <Download />
+            {t("update:apply.action")}
+          </Button>
         )}
       </div>
+      {running > 0 && s.info.canApply && (p.phase === "idle" || p.phase === "failed") ? (
+        <p data-update-running-warn="" className="m-0 text-caption leading-snug text-warn">
+          {t("update:apply.runningWarn", { count: running })}
+        </p>
+      ) : null}
       {p.phase === "idle" || p.phase === "failed" ? null : (
         <div
           className="h-1 overflow-hidden rounded-sm bg-secondary"

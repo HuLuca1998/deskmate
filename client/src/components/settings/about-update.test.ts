@@ -79,7 +79,7 @@ test("就绪态（idle）：按 next 预告小更新 / 完整更新与大小，n
   assert.equal(fullZh.badge, "完整更新");
   assert.match(fullZh.text, /99\.0\.0/);
   assert.match(fullZh.text, /119\.2 MB/);
-  assert.match(fullZh.text, /运行时/);
+  assert.match(fullZh.text, /整个应用/, "完整更新说人话，不说「运行时」");
 
   const patchEn = formatApplySummary(makeState({ info: { next: { plan: "patch", size: 3_663_523 } } }), en);
   assert.equal(patchEn.plan, "patch");
@@ -94,7 +94,7 @@ test("就绪态（idle）：按 next 预告小更新 / 完整更新与大小，n
   const noneZh = formatApplySummary(makeState({ info: { next: null } }), zh);
   assert.equal(noneZh.plan, null);
   assert.equal(noneZh.badge, null);
-  assert.equal(noneZh.text, "下载 99.0.0 并替换现在这一版，装好后自动重启。");
+  assert.equal(noneZh.text, "下载 99.0.0 并替换现在这一版，装好后应用会自动重启。");
 });
 
 test("下载中与暂停：用 state.plan 区分当前所下方案，小包退回整包时跟着切", () => {

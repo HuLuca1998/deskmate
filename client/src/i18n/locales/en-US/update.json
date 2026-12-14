@@ -1,5 +1,8 @@
 {
-  "version": { "name": "Version", "note": "The version you are running." },
+  "version": {
+    "name": "Version",
+    "note": "The version you are running."
+  },
   "check": {
     "name": "Check for updates",
     "note": "Look for a newer release; this also runs once a day.",
@@ -34,6 +37,8 @@
     "action": "Update and restart",
     "pause": "Pause download",
     "resume": "Resume download",
-    "discard": "Discard this update"
+    "discard": "Discard this update",
+    "runningWarn_one": "{{count}} conversation is running; restarting will stop it (history is kept).",
+    "runningWarn_other": "{{count}} conversations are running; restarting will stop them (history is kept)."
   }
 }
