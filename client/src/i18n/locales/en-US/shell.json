@@ -73,7 +73,9 @@
       "useCurrent": "Use This Folder",
       "close": "Close"
     },
-    "undoArchive": "Undo"
+    "undoArchive": "Undo",
+    "added": "Added “{{name}}”",
+    "startChat": "New {{agent}} chat"
   },
   "closePanel": "Close {{name}}",
   "closePane": "Close pane",

@@ -515,3 +515,38 @@
     display: none;
   }
 }
+
+/* 刚加上的项目行亮一下：底下一层强调色，只动 opacity（找茬外壳 #10） */
+.dm-just-added {
+  position: relative;
+}
+.dm-just-added::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
+  animation: dm-just-added 1.6s var(--ease-out-soft) forwards;
+}
+@keyframes dm-just-added {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-just-added::after {
+    animation: none;
+    opacity: 1;
+  }
+}

@@ -35,6 +35,7 @@ import { Collapse } from "../collapse.tsx";
 import { Tip } from "../tooltip.tsx";
 import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
+import { revealAddedProject } from "./project-added.ts";
 import { byProject, loadCollapsed, reusableEmpty, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
@@ -144,7 +145,8 @@ export function ProjectMenuGroup({
   const isEmpty = projects?.length === 0;
   const existingPaths = useMemo(() => new Set(projects?.map((p) => p.path)), [projects]);
   // 客户端内走系统选文件夹框；浏览器里打开自绘选文件夹对话框（product.md 第 117 条）
-  const onAddProject = () => (inClient ? void actions.addProject.run() : show({ kind: "pickFolder" }));
+  const onAddProject = () =>
+    inClient ? void actions.addProject.run().then(revealAddedProject) : show({ kind: "pickFolder" });
   const addButton = (primary: boolean) =>
     primary ? (
       <Tip label={add}>
@@ -290,7 +292,13 @@ function MenuDialog({
         pending={actions.addProject.pending}
         existingPaths={existingPaths}
         onClose={onClose}
-        onConfirm={(path) => void actions.addProject.run(path).then((p) => p && onClose())}
+        onConfirm={(path) =>
+          void actions.addProject.run(path).then((p) => {
+            if (!p) return;
+            onClose();
+            revealAddedProject(p);
+          })
+        }
       />
     );
   if (d.kind === "rename")
@@ -354,9 +362,11 @@ function ProjectRow(p: RowProps) {
   const FolderIcon = p.collapsed ? Folder : FolderOpen;
   // 只认识一家且装着才直接开；有没装的也列出来，点它去设置的「环境」装（product.md 第 91 条）
   const only = p.agents.length === 1 && p.agents[0]?.installed ? p.agents[0] : undefined;
+  const firstReady = p.agents.find((a) => a.installed);
   return (
     <div className="flex flex-col">
       <div
+        data-project-id={p.project.id}
         className={cn(
           "group/project relative flex items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55",
           p.touch ? "min-h-11" : "h-[30px]",
@@ -491,7 +501,21 @@ function ProjectRow(p: RowProps) {
       <Collapse open={!p.collapsed}>
         <div className="flex flex-col gap-0.5 pt-0.5 pl-4">
           {p.sessions.length === 0 ? (
-            <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
+            // 空项目：直接给一个看得见的「新建对话」，不用先悬停找「+」（找茬外壳 #10）
+            firstReady ? (
+              <button
+                type="button"
+                data-project-empty-new=""
+                disabled={p.creating}
+                onClick={() => p.onCreate(firstReady.id)}
+                className="dm-press-row flex h-[30px] items-center gap-1.5 rounded-lg px-2.5 text-left text-xs text-muted-foreground outline-none hover:bg-sidebar-accent/55 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+              >
+                <Plus className="size-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 truncate">{t("shell:projects.startChat", { agent: firstReady.name })}</span>
+              </button>
+            ) : (
+              <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
+            )
           ) : (
             p.sessions.map((session) => {
               const pid = chatPanelId(session.id);

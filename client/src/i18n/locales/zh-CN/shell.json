@@ -73,7 +73,9 @@
       "useCurrent": "选择此文件夹",
       "close": "关闭"
     },
-    "undoArchive": "撤销"
+    "undoArchive": "撤销",
+    "added": "已加入「{{name}}」",
+    "startChat": "新建 {{agent}} 对话"
   },
   "closePanel": "关闭{{name}}",
   "closePane": "关闭这一栏",
