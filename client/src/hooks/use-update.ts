@@ -30,3 +30,9 @@ export function useUpdate(): UpdateControls {
     discard: () => void discard.run().then(store),
   };
 }
+
+/** 有新版可装吗：主人菜单、设置左栏的小圆点用（找茬外壳 #7）；开发版查到也不算，装不了 */
+export function useHasUpdate(): boolean {
+  const { data } = useQuery({ queryKey: qk.update, queryFn: getUpdateState, staleTime: Number.POSITIVE_INFINITY });
+  return data?.info.hasUpdate === true && data.info.canApply === true;
+}

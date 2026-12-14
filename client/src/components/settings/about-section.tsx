@@ -7,6 +7,7 @@ import { type Translate, useT } from "../../i18n/use-t.ts";
 import { Tip } from "../tooltip.tsx";
 import { formatApplySummary, type UpdatePlan } from "./about-update.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
+import { UpdateDot } from "./update-dot.tsx";
 
 /**
  * 「关于与更新」（照 acpp 的设置页，见 docs/adr-006-版本与更新.md）：
@@ -222,5 +223,6 @@ export const ABOUT_SECTION: SettingsSection = {
   id: "about",
   title: "settings:section.about",
   icon: <Info />,
+  badge: <UpdateDot className="ml-auto" />,
   items: ITEMS,
 };

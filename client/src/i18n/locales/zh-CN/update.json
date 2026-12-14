@@ -14,7 +14,8 @@
     "failed": "检查失败：{{error}}。",
     "idle": "发布地址 {{repo}}，每天自动检查一次。",
     "available": "有新版本 {{version}}。",
-    "latest": "已经是最新版本。"
+    "latest": "已经是最新版本。",
+    "dot": "有新版本"
   },
   "notes": {
     "name": "更新说明",

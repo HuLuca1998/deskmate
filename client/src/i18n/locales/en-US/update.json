@@ -14,7 +14,8 @@
     "failed": "Check failed: {{error}}.",
     "idle": "Releases from {{repo}}, checked daily.",
     "available": "Version {{version}} is available.",
-    "latest": "You are up to date."
+    "latest": "You are up to date.",
+    "dot": "Update available"
   },
   "notes": {
     "name": "Release notes",

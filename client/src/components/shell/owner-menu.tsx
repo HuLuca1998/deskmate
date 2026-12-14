@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { COLOR_MODES, LANGUAGES } from "../../../../server/src/contract/settings.ts";
 import { CUSTOM_ID, PALETTES, resolveTheme } from "../../../../server/src/contract/theme/themes.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { UpdateDot } from "../settings/update-dot.tsx";
 import { Tip } from "../tooltip.tsx";
 import { useShell } from "./shell-context.ts";
 
@@ -60,9 +61,12 @@ export function OwnerMenu({ compact, touch }: { compact: boolean; touch?: boolea
             compact && "justify-center px-0",
           )}
         >
-          <Avatar size="sm">
-            <AvatarFallback>{owner.slice(0, 1).toUpperCase()}</AvatarFallback>
-          </Avatar>
+          <span className="relative shrink-0">
+            <Avatar size="sm">
+              <AvatarFallback>{owner.slice(0, 1).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <UpdateDot className="absolute -top-0.5 -right-0.5 size-2 ring-2 ring-sidebar" />
+          </span>
           {compact ? null : (
             <>
               <span className="min-w-0 flex-1 truncate text-body font-medium">{owner}</span>
@@ -140,6 +144,7 @@ export function OwnerMenu({ compact, touch }: { compact: boolean; touch?: boolea
         <DropdownMenuItem onClick={() => openSettings("about")}>
           <History />
           {t("shell:owner.about")}
+          <UpdateDot className="ml-auto" />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <div className="flex items-center gap-1.5 px-1.5 py-1 text-xs text-muted-foreground">
