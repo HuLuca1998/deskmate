@@ -21,7 +21,7 @@ export function SettingRow({ item, env, last = false }: { item: SettingItem; env
   return (
     <div
       className={cn(
-        "flex min-h-[54px] items-center gap-5 py-3",
+        "flex min-h-[52px] items-center gap-5 py-3",
         !last && "shadow-[inset_0_-1px_0_var(--border)]",
         item.block && "flex-col items-stretch gap-2.5",
       )}

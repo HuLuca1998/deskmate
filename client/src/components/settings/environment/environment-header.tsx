@@ -65,7 +65,7 @@ export function EnvironmentHeader() {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         <div className="flex items-center gap-3 px-4 py-3">
           <span
             className={cn(

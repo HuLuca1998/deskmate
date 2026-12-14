@@ -7,6 +7,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* 跑着的那一行上扫一道光用 shadcn 的 shimmer（动 background-position，不是 transform/opacity）：
+   实测（2026-12-14，6 行同时扫光，1280×800 无头 Chromium、75Hz，3 轮各 2 秒）中位 13.3ms、最长 14.5ms、慢帧 0，和不扫光时一样；
+   减少动态时由 motion-reduce:shimmer-none 停掉 */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -15,17 +18,21 @@
   /* macOS 原生的系统字体：西文 SF，中文苹方 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  /* 字号阶梯（06-ui §1「字号定一次」）：6 档整像素，避免半像素在非 Retina 屏发虚，最低不低于 10px */
+  /* 字号阶梯（06-ui §1「字号定一次」）：7 档整像素，避免半像素在非 Retina 屏发虚，最低不低于 10px；
+     read 只给成段阅读的字（对话正文、用户的话、输入框），照 Claude 客户端对话区的 14px（product.md 第 142 条：13px 读久了累） */
   --text-2xs: 10px;
   --text-caption: 11px;
   --text-xs: 12px;
   --text-body: 13px;
+  --text-read: 14px;
   --text-title: 15px;
   --text-display: 18px;
   /* Deskmate 自己加的几样（lib/theme-vars.ts 推出来，写在 <html> 上） */
   --color-window: var(--window);
   --color-surface-tool: var(--surface-tool);
   --color-border-strong: var(--border-strong);
+  --color-group: var(--group);
+  --color-group-ring: var(--group-ring);
   --color-placeholder: var(--text-placeholder);
   --color-disabled: var(--text-disabled);
   --color-primary-text: var(--primary-text);

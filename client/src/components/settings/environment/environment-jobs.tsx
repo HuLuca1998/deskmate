@@ -254,7 +254,7 @@ export function JobsPanel() {
   const activeCount = jobs.filter((j) => j.state === "queued" || j.state === "running").length;
 
   return (
-    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+    <section className="animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
       <div className="flex items-center justify-between gap-2 border-b border-border/65 bg-secondary/30 px-3.5 py-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
           {activeCount > 0 ? (

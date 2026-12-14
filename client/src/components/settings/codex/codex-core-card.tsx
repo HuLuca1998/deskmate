@@ -122,7 +122,7 @@ export function CodexCoreCard() {
   };
 
   return (
-    <section className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+    <section className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
       <div className="divide-y divide-border/60">
         {/* 模型：既可从模型表挑，也能手填 */}
         <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">

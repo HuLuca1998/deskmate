@@ -149,7 +149,7 @@ export function McpServerRow(props: McpServerRowProps) {
     <article
       data-mcp-server={server.id}
       className={cn(
-        "overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-2)",
+        "overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)] transition-colors duration-(--dur-2)",
         highlighted && "ring-2 ring-primary/55",
       )}
     >
@@ -427,7 +427,7 @@ export function McpServerRow(props: McpServerRowProps) {
               visibleTools.length > 0 ? (
                 <div
                   className={cn(
-                    "divide-y divide-border/65 rounded-lg bg-card/85 shadow-[inset_0_0_0_1px_var(--border)]",
+                    "divide-y divide-border/65 rounded-lg bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]",
                     server.tools.length > SCROLL_TOOLS_THRESHOLD ? "max-h-[300px] overflow-y-auto" : "overflow-hidden",
                   )}
                 >

@@ -81,7 +81,7 @@ export function CodexAuthCard() {
 
   return (
     <div className="flex flex-col gap-2">
-      <section className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+      <section className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         {activeProvider?.authCommand ? (
           <div
             role="status"

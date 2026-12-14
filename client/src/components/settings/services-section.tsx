@@ -373,7 +373,7 @@ function ServicesManager() {
                   {group.rows.length}
                 </span>
               </header>
-              <div className="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+              <div className="divide-y divide-border overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
                 {group.rows.map((row) => {
                   const id = processRowId(row);
                   const name = resolveProcessName(row, nameLookup);

@@ -42,13 +42,22 @@ function SectionItems({ items, env }: { items: readonly SettingItem[]; env: Sett
   return (
     <>
       {blocks.map((block, index) => (
-        <div key={block.group ?? `block-${index}`} className={cn(block.group && "mt-5 first:mt-1")}>
+        <div key={block.group ?? `block-${index}`} className={cn("mt-6 first:mt-0")}>
           {block.group ? (
-            <h3 className="mb-1 text-caption font-semibold tracking-wider text-muted-foreground">{t(block.group)}</h3>
+            <h3 className="mb-2 px-1 text-xs font-medium text-muted-foreground">{t(block.group)}</h3>
           ) : null}
-          {block.items.map((item, i) => (
-            <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
-          ))}
+          {/* 一组普通设置收进一张圆角卡片（macOS 设置的分组列表）；自己画整块界面的（bare）不再套卡，免得卡套卡 */}
+          {block.items.some((item) => item.bare) ? (
+            block.items.map((item, i) => (
+              <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
+            ))
+          ) : (
+            <div className="rounded-xl bg-group px-4 shadow-[inset_0_0_0_1px_var(--group-ring)]">
+              {block.items.map((item, i) => (
+                <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </>
@@ -118,7 +127,7 @@ export function SettingsDialog(props: DialogProps) {
           }
         }}
       >
-        <header className="flex h-[46px] shrink-0 items-center justify-between pr-2.5 pl-[18px] shadow-[inset_0_-1px_0_var(--border-strong)]">
+        <header className="flex h-[52px] shrink-0 items-center justify-between pr-3 pl-5">
           <div className="flex items-center gap-1">
             {compact && !mobileList ? (
               <Tip label={t("shell:back")} side="bottom">
@@ -152,7 +161,7 @@ export function SettingsDialog(props: DialogProps) {
         <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
           <nav
             className={cn(
-              "flex flex-col gap-3 overflow-y-auto overscroll-contain bg-surface-tool px-3 py-3.5 shadow-[inset_-1px_0_0_var(--border-strong)]",
+              "flex flex-col gap-3 overflow-y-auto overscroll-contain px-3 pt-1 pb-3.5",
               compact && !mobileList && "hidden",
             )}
           >
@@ -241,8 +250,8 @@ export function SettingsDialog(props: DialogProps) {
           <div
             ref={bodyRef}
             className={cn(
-              "overflow-y-auto overscroll-contain pt-5 pb-7",
-              compact ? "px-4" : "px-6",
+              "overflow-y-auto overscroll-contain pt-1 pb-8",
+              compact ? "px-4" : "pr-7 pl-4",
               compact && mobileList && "hidden",
             )}
           >
@@ -278,7 +287,7 @@ export function SettingsDialog(props: DialogProps) {
                     <p className="mt-0 mb-3 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
                   ) : null
                 ) : (
-                  <div className="mb-2 pb-3 shadow-[inset_0_-1px_0_var(--border)]">
+                  <div className="mb-5 pt-3">
                     {parent ? (
                       <button
                         type="button"
@@ -289,12 +298,16 @@ export function SettingsDialog(props: DialogProps) {
                         <span>{t(parent.title)}</span>
                       </button>
                     ) : null}
-                    <div className="flex items-center gap-2.5 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-[18px] [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
+                    <div className="flex items-center gap-2.5 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-5 [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
                       {current.icon}
-                      <h2 className="text-base font-semibold tracking-tight">{t(current.title)}</h2>
+                      <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.015em]">
+                        {t(current.title)}
+                      </h2>
                     </div>
                     {current.subtitle ? (
-                      <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
+                      <p className="mt-1.5 mb-0 max-w-[60ch] text-body leading-relaxed text-muted-foreground">
+                        {t(current.subtitle)}
+                      </p>
                     ) : null}
                   </div>
                 )}

@@ -104,6 +104,9 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--primary": primary,
     "--primary-foreground": primaryInk,
     "--secondary": alphaInk(dark ? 0.08 : 0.055),
+    // 分组卡（设置里一组设置、一张服务清单）：底色比所在的面浮起一点，边线很淡，不用 --border 那种硬线
+    "--group": alphaInk(dark ? 0.045 : 0.035),
+    "--group-ring": alphaInk(dark ? 0.07 : 0.06),
     "--secondary-foreground": foreground,
     "--muted": alphaInk(dark ? 0.08 : 0.055),
     "--muted-foreground": mutedForeground,

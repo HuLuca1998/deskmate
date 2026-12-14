@@ -37,7 +37,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
   const activeDefaultLabel = activeDefault ? words.value(modelOption, activeDefault) : undefined;
 
   return (
-    <section className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+    <section className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
       <button
         type="button"
         aria-expanded={expanded}

@@ -104,7 +104,7 @@ export function ToolCard({ id }: { id: ToolId }) {
   return (
     <article
       className={cn(
-        "-my-1.5 overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)] transition-colors duration-(--dur-1)",
+        "-my-1.5 overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)] transition-colors duration-(--dur-1)",
         missing &&
           picked &&
           "bg-primary/[0.04] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_45%,transparent)]",

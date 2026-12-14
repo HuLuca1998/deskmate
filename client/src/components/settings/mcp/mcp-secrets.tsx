@@ -124,7 +124,7 @@ export function McpSecretsSection({ secrets, pending, onSave }: McpSecretsSectio
           </span>
         ) : null}
       </div>
-      <div className="divide-y divide-border/70 overflow-hidden rounded-lg bg-card/85 shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className="divide-y divide-border/70 overflow-hidden rounded-lg bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         {secrets.map((secret) => (
           <SecretRow key={secret.name} secret={secret} pending={pending} onSave={onSave} />
         ))}

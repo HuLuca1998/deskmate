@@ -132,7 +132,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
         </div>
       </div>
 
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-lg bg-secondary/35 shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         {props.plugins.map((plugin) => {
           const m = plugin.manifest;
           const id = m.id;

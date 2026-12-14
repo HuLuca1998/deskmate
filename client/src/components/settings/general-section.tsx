@@ -101,7 +101,7 @@ function CacheControl() {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between gap-3 rounded-lg bg-secondary/45 px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-group px-4 py-3 shadow-[inset_0_0_0_1px_var(--group-ring)]">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-xs text-muted-foreground">{t("settings:general.cache.total")}</span>
           <b className="font-mono text-base font-semibold tabular-nums">{formatBytes(total)}</b>
@@ -152,7 +152,7 @@ function CacheControl() {
       </div>
 
       {updatesBytes > 0 || plugins.length > 0 ? (
-        <div className="flex flex-col divide-y divide-border rounded-lg bg-secondary/30 px-3 shadow-[inset_0_0_0_1px_var(--border)]">
+        <div className="flex flex-col divide-y divide-border rounded-xl bg-group px-4 shadow-[inset_0_0_0_1px_var(--group-ring)]">
           {updatesBytes > 0 ? (
             <div className="flex items-center justify-between gap-3 py-2 text-xs">
               <span className="truncate font-medium">{t("settings:general.cache.updates")}</span>

@@ -61,7 +61,7 @@ export function CodexProvidersCard() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-secondary/25 px-4 py-2">
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
             {t("settings:codex.providers.count", { count: codex.providers.length })}

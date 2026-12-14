@@ -224,7 +224,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
 
   return (
     <div className="flex flex-col gap-2.5">
-      <section className="overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+      <section className="overflow-hidden rounded-xl bg-group shadow-[inset_0_0_0_1px_var(--group-ring)]">
         <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-secondary/20 px-4 py-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
             {version ? (
