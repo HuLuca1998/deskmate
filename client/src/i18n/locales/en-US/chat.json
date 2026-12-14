@@ -188,5 +188,15 @@
     "expand": "Show all · {{lines}} lines",
     "collapse": "Collapse",
     "lines": "{{lines}} lines"
+  },
+  "suggest": {
+    "title": "Ways to start",
+    "explain": "Explain what this project does and how to run it",
+    "review": "Review the recent changes for problems",
+    "test": "Run the tests and fix what fails",
+    "simplify": "Find places that could be simpler"
+  },
+  "reply": {
+    "copy": "Copy this reply"
   }
 }

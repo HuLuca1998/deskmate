@@ -188,5 +188,15 @@
     "expand": "展开全部 · {{lines}} 行",
     "collapse": "收起",
     "lines": "{{lines}} 行"
+  },
+  "suggest": {
+    "title": "可以这样开头",
+    "explain": "说说这个项目是做什么的、怎么跑起来",
+    "review": "看看最近的改动有没有问题",
+    "test": "跑一遍测试，失败的修掉",
+    "simplify": "找找能简化的地方"
+  },
+  "reply": {
+    "copy": "复制这段回答"
   }
 }

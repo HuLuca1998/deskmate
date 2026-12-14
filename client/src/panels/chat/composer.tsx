@@ -1,5 +1,5 @@
 import { ArrowUp, ChevronDown, CornerDownLeft, ListOrdered, Square, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +26,13 @@ import { loadDraft, saveDraft } from "./drafts.ts";
  * 这一轮跑完依次发出；排着的能拿回框里改、能删（找茬 C03）。框里底下一排是模型、模式这些配置项、上下文用量和发送。
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
+/** 外面往输入框里放一段话（空对话的建议）：放进去、聚焦、光标放末尾，不直接发 */
+export interface ComposerHandle {
+  fill(text: string): void;
+}
+
 export function Composer({
+  handle,
   sessionId,
   active,
   fresh,
@@ -39,6 +45,7 @@ export function Composer({
   onCancel,
   onConfig,
 }: {
+  handle?: Ref<ComposerHandle>;
   sessionId: string;
   /** 这个对话是眼下主人看着的那一栏 */
   active: boolean;
@@ -60,6 +67,21 @@ export function Composer({
   // 草稿按对话存盘：面板被挤出缓存、刷新后都还在（找茬 C08）
   const [text, setText] = useState(() => loadDraft(sessionId));
   const area = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(
+    handle,
+    () => ({
+      fill(value: string) {
+        setText(value);
+        requestAnimationFrame(() => {
+          const el = area.current;
+          if (!el) return;
+          el.focus({ preventScroll: true });
+          el.setSelectionRange(value.length, value.length);
+        });
+      },
+    }),
+    [],
+  );
   const latest = useRef(text);
   latest.current = text;
   useEffect(() => {

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { ChatItem, ToolItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import {
+  blocksSource,
   chatPanelId,
   configPills,
   configWords,
@@ -22,6 +23,7 @@ import {
   planProgress,
   relativeTime,
   relPath,
+  replyEnds,
   savedChatPanels,
   sessionIdFromPanel,
   showsNote,
@@ -366,4 +368,33 @@ test("longMessage：超过 12 行或 900 字算长", () => {
   assert.equal(longMessage(Array.from({ length: 12 }, () => "x").join("\n")).long, false);
   assert.deepEqual(longMessage(Array.from({ length: 13 }, () => "x").join("\n")), { lines: 13, long: true });
   assert.equal(longMessage("字".repeat(901)).long, true);
+});
+
+test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () => {
+  const items = [
+    { kind: "user", key: "u1" },
+    { kind: "text", key: "a" },
+    { kind: "tools", key: "t" },
+    { kind: "text", key: "b" },
+    { kind: "user", key: "u2" },
+    { kind: "text", key: "c" },
+  ];
+  assert.deepEqual([...replyEnds(items, false)], ["b", "c"]);
+  assert.deepEqual([...replyEnds(items, true)], ["b"]);
+  assert.deepEqual(
+    [
+      ...replyEnds(
+        [
+          { kind: "user", key: "u" },
+          { kind: "tools", key: "t" },
+        ],
+        false,
+      ),
+    ],
+    [],
+  );
+});
+
+test("blocksSource：块之间空一行，去掉块尾空白", () => {
+  assert.equal(blocksSource(["# 标题\n", "正文\n\n", "", "```ts\nx\n```\n"]), "# 标题\n\n正文\n\n```ts\nx\n```");
 });

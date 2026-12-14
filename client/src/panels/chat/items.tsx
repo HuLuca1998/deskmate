@@ -2,6 +2,7 @@ import { AlertCircle, Bell, ChevronDown, ChevronRight, CornerDownRight, OctagonX
 import { memo, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
+import { allBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { Collapse } from "../../components/collapse.tsx";
@@ -9,9 +10,9 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
-import { longMessage } from "./chat-panels.ts";
+import { blocksSource, longMessage } from "./chat-panels.ts";
 import { ContextItem } from "./context-item.tsx";
-import { MarkdownView } from "./markdown-view.tsx";
+import { CopyButton, MarkdownView } from "./markdown-view.tsx";
 import { parseNotice } from "./notice.ts";
 import { Plan } from "./plan.tsx";
 import { ToolsItem } from "./tools.tsx";
@@ -164,12 +165,15 @@ export const ItemView = memo(function ItemView({
   root,
   answering,
   onAnswer,
+  replyEnd,
 }: {
   item: ChatItem;
   sessionId: string;
   root: string | undefined;
   answering: boolean;
   onAnswer(id: string, answer: AskAnswer): void;
+  /** 一轮回答的最后一段：底下挂「复制」 */
+  replyEnd?: boolean;
 }) {
   const { t } = useT();
   switch (item.kind) {
@@ -178,7 +182,17 @@ export const ItemView = memo(function ItemView({
     case "notice":
       return <NoticeRow item={item} />;
     case "text":
-      return <MarkdownView blocks={item.blocks} />;
+      return replyEnd ? (
+        <div className="group/reply">
+          <MarkdownView blocks={item.blocks} />
+          {/* Message Actions：悬停时露出，键盘聚焦、没有悬停的触屏上一直在 */}
+          <div className="mt-1 -mb-1 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--dur-1) group-hover/reply:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+            <CopyButton text={blocksSource(allBlocks(item.blocks))} label={t("chat:reply.copy")} />
+          </div>
+        </div>
+      ) : (
+        <MarkdownView blocks={item.blocks} />
+      );
     case "thought":
       return <Thought item={item} />;
     case "tools":

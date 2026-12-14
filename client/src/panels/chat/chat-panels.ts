@@ -343,3 +343,28 @@ export function longMessage(text: string): { lines: number; long: boolean } {
   const lines = text.split("\n").length;
   return { lines, long: lines > LONG_MESSAGE_LINES || text.length > 900 };
 }
+
+/**
+ * 哪几段正文是「一轮回答的最后一段」：底下挂「复制」（AI Elements 的 Message Actions）。
+ * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。
+ */
+export function replyEnds(items: readonly { kind: string; key: string }[], running: boolean): Set<string> {
+  const out = new Set<string>();
+  let lastText: string | undefined;
+  for (const it of items) {
+    if (it.kind === "user") {
+      if (lastText) out.add(lastText);
+      lastText = undefined;
+    } else if (it.kind === "text") lastText = it.key;
+  }
+  if (lastText && !running) out.add(lastText);
+  return out;
+}
+
+/** 正文整段拿回 Markdown 原文（复制用） */
+export function blocksSource(chunks: readonly string[]): string {
+  return chunks
+    .map((c) => c.replace(/\s+$/, ""))
+    .filter(Boolean)
+    .join("\n\n");
+}

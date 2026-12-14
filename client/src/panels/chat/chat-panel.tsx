@@ -18,8 +18,8 @@ import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { ArchivedBar, ChatTitle, GoalTrigger, StatusLine, SubSessionBar } from "./chat-bars.tsx";
-import { chatPanelId, pinnedPlan, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
-import { Composer } from "./composer.tsx";
+import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
+import { Composer, type ComposerHandle } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { GoalBar } from "./goal-bar.tsx";
 import { GoalDialog } from "./goal-dialog.tsx";
@@ -27,6 +27,7 @@ import { ItemView } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan, PlanLive } from "./plan.tsx";
+import { Suggestions } from "./suggestions.tsx";
 import { TaskPanel } from "./task-panel.tsx";
 import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
@@ -71,6 +72,7 @@ export function ChatPanel({
   const [goalOpen, setGoalOpen] = useState(false);
   const [goalDialog, setGoalDialog] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const composer = useRef<ComposerHandle>(null);
   const compact = useCompact();
   const workbench = useWorkbench(sessionId, panel);
   const openPanel = useOpenPanel();
@@ -178,6 +180,8 @@ export function ChatPanel({
   const agent = agentInfo?.name ?? meta.agent;
   const running = turnBusy(meta.status, folded?.running ?? false);
   const pinned = pinnedPlan(folded, running);
+  // 一遍扫过去；传给每条的是布尔，不影响条目的 memo
+  const ends = replyEnds(feed.items, running);
   const hasGoal = isMain && goalState.goal !== null;
   const goalButton = isMain ? (
     <GoalTrigger
@@ -214,9 +218,12 @@ export function ChatPanel({
             {!folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : folded.items.length === 0 && !running ? (
-              <p className="m-0 animate-[enter-fade_var(--dur-3)_var(--ease-out-soft)_backwards] px-6 pt-[18vh] pb-8 text-center text-display font-medium tracking-[-0.01em] text-balance text-foreground/85">
-                {t("chat:empty", { project: project?.name ?? "", agent })}
-              </p>
+              <div className="flex flex-col items-center gap-6 px-6 pt-[18vh] pb-8">
+                <p className="m-0 animate-[enter-fade_var(--dur-3)_var(--ease-out-soft)_backwards] text-center text-display font-medium tracking-[-0.01em] text-balance text-foreground/85">
+                  {t("chat:empty", { project: project?.name ?? "", agent })}
+                </p>
+                <Suggestions onPick={(text) => composer.current?.fill(text)} />
+              </div>
             ) : (
               <WaitingTools.Provider value={waitingTools}>
                 <PlanLive.Provider value={running}>
@@ -238,6 +245,7 @@ export function ChatPanel({
                           root={project?.path}
                           answering={item.kind === "ask" && actions.answer.pending}
                           onAnswer={answer}
+                          replyEnd={ends.has(item.key)}
                         />
                       </div>
                     ),
@@ -274,6 +282,7 @@ export function ChatPanel({
         <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
       ) : (
         <Composer
+          handle={composer}
           key={sessionId}
           sessionId={sessionId}
           active={active}
