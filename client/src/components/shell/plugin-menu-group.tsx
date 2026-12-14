@@ -12,11 +12,14 @@ import { useT } from "../../i18n/use-t.ts";
 import { Tip } from "../tooltip.tsx";
 import type { PanelMeta } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
+import { endSidebarDrag, startSidebarDrag } from "./sidebar-drag.ts";
 import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.tsx";
 
 interface PluginMenuGroupProps {
   onOpenPanel(id: string): void;
   compact: boolean;
+  /** 允许从插件菜单项拖到右边 dockview 分栏（手机壳不开启） */
+  draggable?: boolean;
   /** 触摸/手机抽屉模式：放大点击区至 >= 44px，不依赖悬停 */
   touch?: boolean;
   /** 所有已启用插件的菜单项（浮层里全部展示，方便一键固定/取消固定） */
@@ -108,9 +111,20 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                 >
                   <Tip label={hasError ? itemLabel : undefined} side="right">
                     <DropdownMenuItem
+                      draggable={props.draggable}
+                      data-sidebar-panel={p.id}
                       aria-label={itemLabel}
                       data-plugin-error={hasError ? (retrying ? "retrying" : "stopped") : undefined}
                       onClick={() => props.onOpenPanel(p.id)}
+                      onDragStart={props.draggable ? (e) => startSidebarDrag(e, p.id) : undefined}
+                      onDragEnd={
+                        props.draggable
+                          ? () => {
+                              endSidebarDrag();
+                              setOpen(false);
+                            }
+                          : undefined
+                      }
                       className={cn(
                         "min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium",
                         props.touch ? "min-h-11" : "h-8",
