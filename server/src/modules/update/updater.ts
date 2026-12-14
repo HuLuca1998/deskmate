@@ -367,7 +367,7 @@ export class Updater {
         message: msg("update.progress.installing"),
       });
       if (plan === "patch")
-        await replaceApp(fresh, bundle, this.deps.signBundle);
+        await replaceApp(fresh, bundle, version, this.deps.signBundle);
       else await replace(fresh, bundle);
     } finally {
       removeCached(dir);

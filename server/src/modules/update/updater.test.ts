@@ -29,6 +29,13 @@ function fakeApp(dir: string, version: string): string {
     path.join(bundle, "Contents/Resources/app/package.json"),
     JSON.stringify({ version }),
   );
+  fs.writeFileSync(
+    path.join(bundle, "Contents/Info.plist"),
+    JSON.stringify({
+      CFBundleShortVersionString: version,
+      CFBundleVersion: version,
+    }),
+  );
   return bundle;
 }
 
