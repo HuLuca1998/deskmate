@@ -6,6 +6,8 @@
 
 export type OpenTarget =
   | { kind: "file"; project: string; path: string; line?: number }
+  /** 一个文件夹：在文件树里展开并选中它（插件接口 2.1；对话里点的链接是目录时宿主换成这个） */
+  | { kind: "folder"; project: string; path: string }
   /** 一个文件的改动：工作区对 HEAD 的；带了 commit 就是那次提交里的（插件接口 1.10） */
   | { kind: "gitDiff"; project: string; path: string; commit?: string }
   | { kind: "commit"; project: string; oid: string }
@@ -14,6 +16,7 @@ export type OpenTarget =
 export type OpenKind = OpenTarget["kind"];
 export const OPEN_KINDS: readonly OpenKind[] = [
   "file",
+  "folder",
   "gitDiff",
   "commit",
   "branch",
@@ -124,6 +127,10 @@ export function readOpenTarget(raw: unknown): OpenTarget | undefined {
         r.line <= MAX_LINE
         ? { kind: "file", project, path, line: r.line }
         : undefined;
+    }
+    case "folder": {
+      const path = typeof r.path === "string" ? projectPath(r.path) : undefined;
+      return path ? { kind: "folder", project, path } : undefined;
     }
     case "gitDiff": {
       const path = typeof r.path === "string" ? projectPath(r.path) : undefined;

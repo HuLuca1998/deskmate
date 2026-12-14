@@ -103,7 +103,7 @@ export interface PluginManifest {
   permissions: PluginPermissions;
   menu: MenuEntry[];
   opens?: {
-    kind: "file" | "diff" | "gitDiff" | "commit" | "branch";
+    kind: "file" | "folder" | "diff" | "gitDiff" | "commit" | "branch";
     exts?: string[];
     /** 由哪个菜单页处理（插件接口 1.8）；不写是第一个菜单项 */
     menu?: string;
@@ -362,7 +362,9 @@ export function readManifest(raw: unknown): ManifestResult {
         if (
           !o ||
           typeof o.kind !== "string" ||
-          !["file", "diff", "gitDiff", "commit", "branch"].includes(o.kind) ||
+          !["file", "folder", "diff", "gitDiff", "commit", "branch"].includes(
+            o.kind,
+          ) ||
           (o.exts !== undefined &&
             (!Array.isArray(o.exts) ||
               o.exts.length > 50 ||

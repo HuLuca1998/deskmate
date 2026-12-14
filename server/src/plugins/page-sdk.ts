@@ -162,7 +162,7 @@ function readOpen(r: Record<string, unknown>): OpenEvent | undefined {
   const ok =
     t.kind === "file"
       ? text(t.path) && (t.line === undefined || Number.isInteger(t.line))
-      : t.kind === "gitDiff"
+      : t.kind === "folder" || t.kind === "gitDiff"
         ? text(t.path)
         : t.kind === "commit"
           ? text(t.oid)

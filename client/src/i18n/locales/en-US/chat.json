@@ -71,7 +71,8 @@
     "lateDetail": "Timed out, not included in this turn"
   },
   "file": {
-    "openInSide": "Open {{path}} on the right"
+    "openInSide": "Open {{path}} on the right",
+    "revealFolder": "Show {{path}} in the file tree"
   },
   "turnFiles": {
     "title": "Files in this turn ({{count}})",

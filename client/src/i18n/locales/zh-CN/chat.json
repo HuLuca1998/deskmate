@@ -71,7 +71,8 @@
     "lateDetail": "超过时限，本轮未带入"
   },
   "file": {
-    "openInSide": "在右侧打开 {{path}}"
+    "openInSide": "在右侧打开 {{path}}",
+    "revealFolder": "在文件树里展开 {{path}}"
   },
   "turnFiles": {
     "title": "本轮涉及 {{count}} 个文件",

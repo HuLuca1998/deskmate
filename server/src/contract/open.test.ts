@@ -193,3 +193,18 @@ test("看改动的目标可以带提交号：只收十六进制，别的写法�
       String(commit),
     );
 });
+
+test("收文件夹目标：项目内相对路径才收，不带行号", () => {
+  assert.deepEqual(
+    readOpenTarget({ kind: "folder", project: "p", path: "a/b", line: 3 }),
+    { kind: "folder", project: "p", path: "a/b" },
+  );
+  assert.equal(
+    readOpenTarget({ kind: "folder", project: "p", path: "/abs" }),
+    undefined,
+  );
+  assert.equal(
+    readOpenTarget({ kind: "folder", project: "p", path: "../x" }),
+    undefined,
+  );
+});

@@ -34,6 +34,13 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "path" });
     return service.folders(p ?? undefined);
   }) satisfies Handler,
+  /** 项目里的一个相对路径是文件、文件夹还是不存在（对话里点链接时分辨交给预览还是文件树） */
+  projectsGetPathKind: (({ query }) => {
+    const p = query.get("path");
+    if (p === null || p.length === 0 || p.length > 4096)
+      throw new ApiError(ERRORS.invalid, { field: "path" });
+    return { kind: service.pathKind(idOf(query.get("id")), p) };
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

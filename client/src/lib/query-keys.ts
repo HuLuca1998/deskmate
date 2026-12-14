@@ -11,6 +11,8 @@ export const qk = {
   /** 对话与项目（adr-017）：项目清单、网页选文件夹、认识的 agent、对话清单、一个对话叠好的内容、环境信息、没答的主人请求 */
   projects: ["projects"] as const,
   folders: (path?: string) => ["projects", "folders", path ?? ""] as const,
+  /** 项目里一个路径是文件还是文件夹（对话里的链接画什么图标、点了交给谁） */
+  pathKind: (project: string, path: string) => ["projects", "pathKind", project, path] as const,
   agents: ["sessions", "agents"] as const,
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,

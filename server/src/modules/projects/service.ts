@@ -101,6 +101,16 @@ export class ProjectService {
     return this.projects;
   }
 
+  /** 项目里的路径是什么；跑出项目根的一律当不存在（不替别处探路） */
+  pathKind(id: string, rel: string): "file" | "dir" | "missing" {
+    const root = this.get(id).path;
+    const abs = path.resolve(root, rel);
+    const inside = path.relative(root, abs);
+    if (inside.startsWith("..") || path.isAbsolute(inside)) return "missing";
+    const st = fs.statSync(abs, { throwIfNoEntry: false });
+    return st?.isDirectory() ? "dir" : st?.isFile() ? "file" : "missing";
+  }
+
   open(id: string): void {
     this.deps.reveal(this.get(id).path);
   }

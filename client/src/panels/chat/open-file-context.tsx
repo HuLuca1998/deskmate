@@ -1,9 +1,12 @@
-import { FileText, PanelRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileText, Folder, PanelRight } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { cn } from "@/lib/utils";
 import { fileTarget, type OpenTarget } from "../../../../server/src/contract/open.ts";
+import { pathKind } from "../../api/chat.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
+import { qk } from "../../lib/query-keys.ts";
 import { codeTarget, splitRefLabel } from "./open-file.ts";
 
 /**
@@ -82,9 +85,19 @@ export function FileRef({
   const { t } = useT();
   const files = useChatFiles();
   const target = useFileTarget(raw, mode);
+  // 不带行号的路径可能是文件夹：问一下（本机、很快、按路径缓存），是文件夹就画文件夹图标、提示说在文件树里展开
+  const maybeFolder = !!files && target?.kind === "file" && target.line === undefined;
+  const kind = useQuery({
+    queryKey: qk.pathKind(files?.project ?? "", target && "path" in target ? target.path : ""),
+    queryFn: () => pathKind(files?.project ?? "", target && "path" in target ? target.path : ""),
+    enabled: maybeFolder,
+    staleTime: 30_000,
+  }).data;
   if (!files || !target) return fallback;
+  const folder = maybeFolder && kind === "dir";
   const display = target.kind === "file" ? (target.line ? `${target.path}:${target.line}` : target.path) : raw;
-  const tip = t("chat:file.openInSide", { path: display });
+  const tip = t(folder ? "chat:file.revealFolder" : "chat:file.openInSide", { path: display });
+  const Glyph = folder ? Folder : FileText;
   return (
     <Tip label={tip}>
       <button
@@ -95,7 +108,7 @@ export function FileRef({
         className={cn(BASE, VARIANT[variant], className)}
       >
         {icon ?? (
-          <FileText
+          <Glyph
             aria-hidden
             className={cn(
               "size-3 shrink-0 transition-colors duration-(--dur-1)",

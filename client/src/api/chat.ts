@@ -54,6 +54,13 @@ export async function listFolders(path?: string): Promise<FolderListing | null> 
   return readFolderListing(await request(ROUTES.projectsListFolders, path ? { query: { path } } : {})) ?? null;
 }
 
+/** 项目里的一个相对路径是文件、文件夹还是不存在；读不懂当文件（交给预览，由它报错） */
+export async function pathKind(project: string, path: string): Promise<"file" | "dir" | "missing"> {
+  const res = await request(ROUTES.projectsGetPathKind, { query: { id: project, path } });
+  const kind = typeof res === "object" && res !== null ? (res as { kind?: unknown }).kind : undefined;
+  return kind === "dir" || kind === "missing" ? kind : "file";
+}
+
 /** 只从清单拿掉，不碰文件夹；它的对话一起删 */
 export async function deleteProject(id: string): Promise<Project[]> {
   return readProjects(await request(ROUTES.projectsDelete, { body: { id } }));

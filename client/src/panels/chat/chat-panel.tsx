@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
 import { ArrowDown, Info, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5,6 +6,8 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
+import type { OpenTarget } from "../../../../server/src/contract/open.ts";
+import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
@@ -13,6 +16,7 @@ import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use
 import { useGoal, useTaskTree } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
+import { qk } from "../../lib/query-keys.ts";
 import { ArchivedBar, ChatTitle, GoalTrigger, StatusLine, SubSessionBar } from "./chat-bars.tsx";
 import { chatPanelId, pinnedPlan, sessionIdFromPanel, turnBusy } from "./chat-panels.ts";
 import { Composer } from "./composer.tsx";
@@ -103,6 +107,7 @@ export function ChatPanel({
   const open = useOpenTarget();
   const openTarget = useRef(open);
   openTarget.current = open;
+  const queryClient = useQueryClient();
   const projectId = meta?.projectId;
   const root = projects?.find((p) => p.id === projectId)?.path;
   const files = useMemo<ChatFiles | null>(
@@ -111,10 +116,25 @@ export function ChatPanel({
         ? {
             project: projectId,
             root,
-            open: (target) => void openTarget.current({ target, source: "user", session: sessionId }),
+            open: (target) => {
+              const send = (t: OpenTarget) => openTarget.current({ target: t, source: "user", session: sessionId });
+              // 点的是文件夹就交给文件树展开它，别塞给预览当文件读（2026-12-14 用户截图：「明明是一个文件夹，打开的不是文件树，而是文件预览」）
+              if (target.kind !== "file" || target.line !== undefined) return void send(target);
+              // 和链接画图标用的同一份缓存：链接已经问过就不再问
+              void queryClient
+                .fetchQuery({
+                  queryKey: qk.pathKind(target.project, target.path),
+                  queryFn: () => pathKind(target.project, target.path),
+                  staleTime: 30_000,
+                })
+                .catch(() => "file" as const)
+                .then((kind) =>
+                  send(kind === "dir" ? { kind: "folder", project: target.project, path: target.path } : target),
+                );
+            },
           }
         : null,
-    [projectId, root, sessionId],
+    [projectId, root, sessionId, queryClient],
   );
   const busy = meta ? turnBusy(meta.status, folded?.running ?? false) : false;
   const follow = busy && projectId && folded ? followTarget(folded.items, projectId, root) : undefined;

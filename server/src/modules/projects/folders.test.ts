@@ -65,3 +65,22 @@ test("列文件夹：太多只给前一千个并标明没列全", () => {
   assert.equal(got.folders[0]?.name, "d0");
   assert.equal(got.folders[999]?.name, "d999");
 });
+
+test("项目里的路径是什么：文件、文件夹（含指向文件夹的软链）、不存在；跑出项目根的一律当不存在", async () => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "pathkind-")),
+  );
+  fs.mkdirSync(path.join(root, "practice", "backup"), { recursive: true });
+  fs.writeFileSync(path.join(root, "practice", "todo.md"), "x");
+  fs.symlinkSync(path.join(root, "practice"), path.join(root, "link"));
+  const s = service();
+  const project = await s.add(root);
+  assert.ok(project);
+  assert.equal(s.pathKind(project.id, "practice"), "dir");
+  assert.equal(s.pathKind(project.id, "practice/backup"), "dir");
+  assert.equal(s.pathKind(project.id, "link"), "dir");
+  assert.equal(s.pathKind(project.id, "practice/todo.md"), "file");
+  assert.equal(s.pathKind(project.id, "nope"), "missing");
+  assert.equal(s.pathKind(project.id, "../"), "missing");
+  assert.equal(s.pathKind(project.id, os.tmpdir()), "missing");
+});
