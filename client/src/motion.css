@@ -269,8 +269,9 @@
   transition-duration: 0ms;
 }
 
-/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5） */
-@media (pointer: coarse) {
+/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5）。
+   窄屏（< 720，和 useCompact 同一条线）也算：手机上目标条、权限卡的小按钮原来只有 24（找茬 C12） */
+@media (pointer: coarse), (max-width: 719px) {
   .dm-touch-target {
     position: relative;
   }
