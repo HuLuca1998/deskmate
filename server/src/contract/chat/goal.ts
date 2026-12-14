@@ -16,6 +16,9 @@ import {
  * 没达成就接着发下一轮；达没达成不由干活的 agent 说了算；空转、预算用完就停下来报给主人。
  */
 
+/** 没给完成标准时那一条：发给 agent 用这句英文，界面上认出它换成主人的话（找茬 C13） */
+export const OVERALL_CRITERION = "The objective as a whole is achieved.";
+
 export const GOAL_STATUSES = [
   /** 在做：一轮结束没达成就接着发下一轮 */
   "active",

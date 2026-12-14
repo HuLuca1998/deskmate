@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { Goal } from "../../../../server/src/contract/chat/goal.ts";
+import { type Goal, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
 import type { GoalDraft } from "../../api/dispatch.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
@@ -46,7 +46,7 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
     setObjective(initial?.objective ?? "");
     setRows(
       initial && initial.criteria.length > 0
-        ? initial.criteria.map((c) => makeRow(c.text, c.command ?? ""))
+        ? initial.criteria.map((c) => makeRow(c.text === OVERALL_CRITERION ? "" : c.text, c.command ?? ""))
         : [makeRow()],
     );
     setMaxTurns(initial?.maxTurns !== undefined ? String(initial.maxTurns) : "");
@@ -133,7 +133,9 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
                   className="flex flex-col gap-1.5 rounded-lg bg-secondary/25 p-2.5 ring-1 ring-inset ring-border"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">c{idx + 1}</span>
+                    <span className="w-4 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
+                      {idx + 1}
+                    </span>
                     <Input
                       value={row.text}
                       maxLength={1000}

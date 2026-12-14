@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { Goal, GoalStatus } from "../../../../server/src/contract/chat/goal.ts";
+import { type Goal, type GoalStatus, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
 import type { GoalAction } from "../../api/dispatch.ts";
 import { Collapse } from "../../components/collapse.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
@@ -65,9 +65,10 @@ function CriterionItem({ row }: { row: CriterionRowState }) {
         <Icon className={cn("mt-0.5 size-3.5 shrink-0", iconTone)} aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-2xs text-muted-foreground">{row.criterion.id}</span>
             <span className="min-w-0 flex-1 text-xs font-medium text-foreground select-text">
-              {row.criterion.text || t("dispatch:goal.criteria.overall")}
+              {row.criterion.text && row.criterion.text !== OVERALL_CRITERION
+                ? row.criterion.text
+                : t("dispatch:goal.criteria.overall")}
             </span>
             {row.rejections > 0 ? (
               <span className="shrink-0 rounded bg-destructive-soft px-1.5 py-0.5 text-2xs font-medium text-destructive ring-1 ring-inset ring-destructive-border tabular-nums">

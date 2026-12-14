@@ -3,6 +3,7 @@ import {
   type CheckResult,
   type Criterion,
   type Goal,
+  OVERALL_CRITERION,
   readGoals,
   rejected,
   spinning,
@@ -116,7 +117,7 @@ export class GoalService {
     if (criteria.length === 0)
       criteria.push({
         id: "c1",
-        text: "The objective as a whole is achieved.",
+        text: OVERALL_CRITERION,
       });
     const now = Date.now();
     const maxTurns = positive(input.maxTurns);
