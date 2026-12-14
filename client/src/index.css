@@ -58,6 +58,8 @@
   --shadow-tile: var(--shadow-tile);
   --shadow-tile-hover: var(--shadow-tile-hover);
   --shadow-dialog: var(--shadow-dialog);
+  --shadow-composer: var(--shadow-composer);
+  --shadow-composer-focus: var(--shadow-composer-focus);
   --radius-tile: var(--tile-radius);
   /* 动效曲线与循环呼吸（真实曲线值统一在下方 :root 定义，这里只登记给 Tailwind 工具类用，08-motion §3） */
   --ease-out-soft: var(--ease-out-soft);
