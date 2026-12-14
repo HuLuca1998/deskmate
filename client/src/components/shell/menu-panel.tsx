@@ -77,7 +77,7 @@ export function MenuPanel({ containerApi }: IDockviewPanelProps) {
       <div data-menu-drag="" className="dm-menu-drag h-11 shrink-0" />
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col bg-sidebar px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
+          "flex min-h-0 flex-1 flex-col px-2 pt-2 pb-2.5 text-sidebar-foreground transition-opacity duration-(--dur-2)",
           shell.settings.menu.mode === "hidden" && "opacity-0",
           compact && "items-center",
         )}

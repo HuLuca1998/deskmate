@@ -6,7 +6,7 @@ import {
   PanelTransfer,
 } from "dockview-react";
 import { MessageSquare, X } from "lucide-react";
-import { type DragEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { type DragEvent, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
@@ -14,6 +14,7 @@ import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
 import { Tip } from "../tooltip.tsx";
+import { setGroupToolsSlot } from "./group-tools.ts";
 import { markGroups } from "./mark-groups.ts";
 import {
   canCloseContentGroup,
@@ -263,25 +264,29 @@ export function GroupRightActions({ containerApi, group }: IDockviewHeaderAction
   }, [containerApi]);
 
   const showClose = shouldShowGroupCloseButton(snapshotGroup(group), snapshotGroups(containerApi));
-  if (!showClose) return null;
+  const slotRef = useCallback((el: HTMLDivElement | null) => setGroupToolsSlot(group.id, el), [group.id]);
 
   return (
-    <div className="dm-group-actions flex h-full items-center">
-      <Tip label={t("shell:closePane")} side="bottom">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="dm-group-close dm-touch-target rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
-          aria-label={t("shell:closePane")}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            closeContentGroup(containerApi, group.id);
-          }}
-        >
-          <X />
-        </Button>
-      </Tip>
+    <div className="dm-group-actions flex h-full items-center gap-1">
+      {/* 当前面板的工具挂在这里（group-tools.ts） */}
+      <div ref={slotRef} data-group-tools={group.id} className="dm-group-tools flex h-full items-center" />
+      {showClose ? (
+        <Tip label={t("shell:closePane")} side="bottom">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="dm-group-close dm-touch-target rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
+            aria-label={t("shell:closePane")}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              closeContentGroup(containerApi, group.id);
+            }}
+          >
+            <X />
+          </Button>
+        </Tip>
+      ) : null}
     </div>
   );
 }

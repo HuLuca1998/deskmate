@@ -1,10 +1,12 @@
 import type { IDockviewPanelProps } from "dockview-react";
 import { ArrowDown, Info, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
+import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use-chat.ts";
@@ -41,7 +43,16 @@ import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
 const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
 
-export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: () => void }) {
+export function ChatPanel({
+  sessionId,
+  onGone,
+  toolsSlot,
+}: {
+  sessionId: string;
+  onGone?: () => void;
+  /** 在 dockview 里：分组标题栏右边的挂点（没显示时是 null）；不在 dockview 里不传 */
+  toolsSlot?: HTMLElement | null;
+}) {
   const { t } = useT();
   const projects = useProjects();
   const agents = useAgents();
@@ -244,6 +255,69 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
       )}
     </>
   );
+  /** 桌面的顶栏内容：在 dockview 里挂到分组标题那一行右边（标题已由分组标题写了），不在时自己画一行 */
+  const deskBar = (inDock: boolean) => (
+    <>
+      <div className={cn("flex min-w-0 items-center gap-2 overflow-hidden", !inDock && "flex-1")}>
+        {inDock ? null : <ChatTitle meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />}
+        <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
+          {project ? (
+            <Tip label={project.name} side="bottom">
+              <span className="hidden min-w-0 max-w-44 truncate @[460px]:inline">{project.name}</span>
+            </Tip>
+          ) : null}
+          {project ? (
+            <span aria-hidden className="hidden shrink-0 @[460px]:inline">
+              ·
+            </span>
+          ) : null}
+          <Tip label={agent} side="bottom">
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
+              <span className="hidden @[380px]:inline">{agent}</span>
+            </span>
+          </Tip>
+        </span>
+        {meta.role ? (
+          <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
+            {meta.role}
+          </span>
+        ) : null}
+        {meta.status === "error" ? (
+          <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
+            {t("chat:status.error")}
+          </span>
+        ) : null}
+      </div>
+      <WorkbenchBar
+        views={workbench.views}
+        open={workbench.open}
+        inline={workbench.inline}
+        onToggle={workbench.toggle}
+        onReset={workbench.reset}
+      />
+      {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
+      {goalButton}
+      <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
+        <Button
+          data-chat-env=""
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("chat:env.title")}
+          aria-pressed={env}
+          onClick={() => setEnv((v) => !v)}
+          className={cn(
+            "dm-touch-target shrink-0 rounded-md",
+            env
+              ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
+              : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+          )}
+        >
+          <Info />
+        </Button>
+      </Tip>
+    </>
+  );
   return (
     <ChatFilesProvider value={files}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: 快捷键开关工作台的视图，焦点在这个对话里才管 */}
@@ -259,66 +333,15 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
         )}
       >
         {!compact ? (
-          <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-              <ChatTitle meta={meta} onRename={(title) => void actions.update.run(sessionId, { title })} />
-              <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-caption text-muted-foreground">
-                {project ? (
-                  <Tip label={project.name} side="bottom">
-                    <span className="hidden min-w-0 max-w-44 truncate @[460px]:inline">{project.name}</span>
-                  </Tip>
-                ) : null}
-                {project ? (
-                  <span aria-hidden className="hidden shrink-0 @[460px]:inline">
-                    ·
-                  </span>
-                ) : null}
-                <Tip label={agent} side="bottom">
-                  <span className="inline-flex shrink-0 items-center gap-1">
-                    <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
-                    <span className="hidden @[380px]:inline">{agent}</span>
-                  </span>
-                </Tip>
-              </span>
-              {meta.role ? (
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
-                  {meta.role}
-                </span>
-              ) : null}
-              {meta.status === "error" ? (
-                <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
-                  {t("chat:status.error")}
-                </span>
-              ) : null}
-            </div>
-            <WorkbenchBar
-              views={workbench.views}
-              open={workbench.open}
-              inline={workbench.inline}
-              onToggle={workbench.toggle}
-              onReset={workbench.reset}
-            />
-            {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
-            {goalButton}
-            <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
-              <Button
-                data-chat-env=""
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("chat:env.title")}
-                aria-pressed={env}
-                onClick={() => setEnv((v) => !v)}
-                className={cn(
-                  "dm-touch-target shrink-0 rounded-md",
-                  env
-                    ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <Info />
-              </Button>
-            </Tip>
-          </header>
+          toolsSlot !== undefined ? (
+            toolsSlot ? (
+              createPortal(<div className="flex min-w-0 items-center gap-1.5 pr-1">{deskBar(true)}</div>, toolsSlot)
+            ) : null
+          ) : (
+            <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
+              {deskBar(false)}
+            </header>
+          )
         ) : workbench.views.length === 0 ? (
           <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border-strong px-3">
             <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
@@ -407,5 +430,6 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
 export function ChatPanelContent({ api }: IDockviewPanelProps) {
   const id = sessionIdFromPanel(api.id);
   const close = useCallback(() => api.close(), [api]);
-  return id ? <ChatPanel sessionId={id} onGone={close} /> : null;
+  const toolsSlot = useGroupToolsSlot(api);
+  return id ? <ChatPanel sessionId={id} onGone={close} toolsSlot={toolsSlot} /> : null;
 }

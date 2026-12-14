@@ -75,9 +75,12 @@ export function themeVars(theme: Theme): Record<string, string> {
   const diffStrongAlpha = dark ? 0.28 : 0.24;
 
   // —— 6. 氛围光晕（居中顶部衰减，到左右垂直分界缝之前已归零，与平底工具视图衔接干净） ——
-  const appGlow = theme.glow
-    ? `radial-gradient(900px 520px at 50% -18%, ${toRgba(primary, dark ? 0.12 : 0.08)}, transparent 64%), `
-    : "";
+  // 窗口底左上角一团很淡的强调色暖光：菜单直接铺在窗口底上，光从左上落下来，菜单不再是一块死平的灰（product.md 第 142 条）
+  const appGlow =
+    `radial-gradient(560px 460px at -4% -6%, ${toRgba(primary, dark ? 0.085 : 0.07)}, transparent 72%), ` +
+    (theme.glow
+      ? `radial-gradient(900px 520px at 50% -18%, ${toRgba(primary, dark ? 0.12 : 0.08)}, transparent 64%), `
+      : "");
   const panelGlow = theme.glow
     ? `radial-gradient(760px 380px at 50% -18%, ${toRgba(primary, dark ? 0.065 : 0.045)}, transparent 64%)`
     : "none";
@@ -122,7 +125,8 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--sidebar-foreground": foreground,
     "--sidebar-primary": primary,
     "--sidebar-primary-foreground": primaryInk,
-    "--sidebar-accent": alphaInk(dark ? 0.13 : 0.095),
+    // 菜单里选中的一行：深色是浮起一点的亮，浅色是半透明的白，像一片纸垫在下面（不用压暗的灰块）
+    "--sidebar-accent": dark ? alphaInk(0.1) : "rgb(255 255 255 / 0.66)",
     "--sidebar-accent-foreground": foreground,
     "--sidebar-border": borderStrong,
     "--sidebar-ring": primary,
@@ -194,6 +198,10 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--shadow-composer-focus": dark
       ? `0 0 0 3px ${toRgba(primary, 0.16)}, 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.30)`
       : `0 0 0 3px ${toRgba(primary, 0.14)}, 0 2px 8px ${lightShadow(0.05)}, 0 12px 32px ${lightShadow(0.05)}`,
+    // 内容画布：浮在窗口底上的那一块，一圈极淡的边 + 柔和落影
+    "--shadow-canvas": dark
+      ? "0 0 0 1px rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.30), 0 10px 30px rgb(0 0 0 / 0.32)"
+      : `0 0 0 1px ${lightShadow(0.07)}, 0 1px 2px ${lightShadow(0.05)}, 0 10px 30px ${lightShadow(0.06)}`,
     "--shadow-dialog": dark
       ? "0 32px 96px rgb(0 0 0 / 0.64)"
       : `0 20px 60px ${lightShadow(0.18)}, 0 4px 14px ${lightShadow(0.09)}`,

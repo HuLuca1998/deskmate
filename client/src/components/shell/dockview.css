@@ -125,22 +125,28 @@ html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-contai
   height: 100%;
 }
 
-/* 菜单和右边内容之间一条结构分界线（用户 2026-12-09「菜单这边也没有边界感」）：
-   菜单本身是 L0（--sidebar），右边紧贴的是 L2 对话或 L1 工具视图；分界线从顶部栏下方开始，
-   画在菜单这一组的右沿不占宽度（菜单的宽度是量过、会记下来的），用 --border-strong 保证清晰不抢 */
-.dockview-theme-deskmate .dv-groupview[data-menu] {
-  position: relative;
+/*
+ * 内容画布（product.md 第 142 条）：外层每个内容分组右、下各留 8px，内容区是浮在窗口底上的圆角画布，
+ * 标题那一行留在窗口底上；分出几栏就是几块画布、之间隔 8px 透出窗口底。菜单和画布之间不画线，靠明暗和画布的边、影分开。
+ * 对话里层的工作台（[data-workbench]）不套画布。
+ */
+.dockview-theme-deskmate .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview) {
+  box-sizing: border-box;
+  padding: 0 8px 8px 0;
 }
 
-.dockview-theme-deskmate .dv-groupview[data-menu]::after {
-  position: absolute;
-  top: var(--dv-tabs-and-actions-container-height, 44px);
-  right: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--border-strong);
-  content: "";
-  pointer-events: none;
+.dockview-theme-deskmate
+  .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview)
+  > .dv-tabs-and-actions-container {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.dockview-theme-deskmate .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview) > .dv-content-container {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--background);
+  box-shadow: var(--shadow-canvas);
 }
 
 /* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标题往右让开，按钮本身不挪 */

@@ -12,9 +12,7 @@ import { useShell } from "./shell-context.ts";
  * 贴顶那一排分组的标签栏不铺底，透出这一条，分组之间的缝在顶部栏里看不出来（dockview.css）。
  */
 export function TopBarBackground() {
-  return (
-    <div className="dm-topbar absolute inset-x-0 top-0 h-11 bg-background shadow-[inset_0_-1px_0_var(--border-strong)]" />
-  );
+  return <div className="dm-topbar absolute inset-x-0 top-0 h-11" />;
 }
 
 /**
