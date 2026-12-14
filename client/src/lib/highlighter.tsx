@@ -1,4 +1,3 @@
-import * as React from "react";
 import { createCssVariablesTheme, createHighlighterCore, type GrammarState, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
@@ -100,10 +99,10 @@ export async function loadHighlighter(language: string) {
 
       return {
         lines: tokens.map((line) =>
-          line.map((token, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 一行里记号的位置就是身份，不会重排
+          line.map((token) => (
+            // 记号在整段里的起点：一行里不重复，也不会重排
             <span
-              key={index}
+              key={token.offset}
               style={{
                 color: token.color,
                 fontStyle: token.fontStyle && token.fontStyle & 1 ? "italic" : undefined,

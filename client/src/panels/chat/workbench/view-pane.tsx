@@ -7,7 +7,6 @@ import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { PluginErrorPanel } from "../../../plugins/plugin-error-panel.tsx";
 import { PluginFrame } from "../../../plugins/plugin-frame.tsx";
-import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import { isErrored } from "../../../plugins/plugin-panels.ts";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
@@ -31,7 +30,6 @@ export function ViewPaneBody({ session, project, view, className }: ViewPaneBody
   const { plugins } = usePlugins();
   const pluginInfo = plugins.find((p) => p.manifest.id === view.plugin);
   const name = t(view.titleKey);
-  const Icon = pluginIcon(view.icon);
   const src = viewSrc(view, session, project);
 
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "timeout">("loading");
