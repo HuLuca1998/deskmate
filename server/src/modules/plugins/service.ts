@@ -6,6 +6,7 @@ import { agentGrowth, type PluginStatus } from "../../contract/plugins/info.ts";
 import type { PluginManifest } from "../../contract/plugins/manifest.ts";
 import {
   isStrictRange,
+  isVersionRange,
   PLUGIN_API_VERSION,
   satisfiesRange,
 } from "../../contract/plugins/version.ts";
@@ -50,6 +51,27 @@ export interface PluginServiceDeps {
     removed?(id: string): void;
   };
   log?: (line: string) => void;
+}
+
+/**
+ * 清单写的插件接口范围这一版用不了：先报「对不上」，不报「清单有问题」。
+ * 1.x 的清单里有 2.0 去掉的字段（permissions.hosts、media……），按 2.0 校验会判成坏清单，
+ * 主人看到「出错」不知道点更新就好（0.4.0 升级时已装的旧插件都是这样）。
+ */
+function engineMismatch(raw: unknown): string | undefined {
+  const engines =
+    typeof raw === "object" && raw !== null
+      ? (raw as Record<string, unknown>).engines
+      : undefined;
+  const range =
+    typeof engines === "object" && engines !== null
+      ? (engines as Record<string, unknown>).deskmate
+      : undefined;
+  return typeof range === "string" &&
+    isVersionRange(range) &&
+    !satisfiesRange(range, PLUGIN_API_VERSION)
+    ? range
+    : undefined;
 }
 
 interface Loaded {
@@ -201,6 +223,14 @@ export class PluginService {
       });
     }
     const { raw, result } = loadManifest(dir);
+    const need = engineMismatch(raw);
+    if (need) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new ApiError(ERRORS.pluginIncompatible, {
+        need,
+        have: PLUGIN_API_VERSION,
+      });
+    }
     if (!result.ok) {
       fs.rmSync(dir, { recursive: true, force: true });
       throw new ApiError(ERRORS.pluginBadManifest, {
@@ -446,6 +476,7 @@ export class PluginService {
 
   private load(record: InstalledRecord): Loaded {
     const { raw, result } = loadManifest(path.join(this.d.root, record.id));
+    if (engineMismatch(raw)) return { record, raw, status: "incompatible" };
     if (!result.ok || result.manifest.id !== record.id) {
       return { record, raw, status: "error", error: "err.plugin.badManifest" };
     }

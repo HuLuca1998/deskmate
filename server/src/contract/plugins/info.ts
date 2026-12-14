@@ -90,13 +90,18 @@ const text = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined;
 
 /** 清单坏了的插件在列表里的样子：名字就用 id，什么都不提供 */
-export function placeholderManifest(id: string): PluginManifest {
+export function placeholderManifest(id: string, raw?: unknown): PluginManifest {
+  // 只借几样纯文字给人看（名字、版本、要的接口版本）；别的一概不认
+  const r = record(raw);
+  const str = (v: unknown, max: number) =>
+    typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined;
+  const engines = record(r?.engines);
   return {
     id,
-    name: id,
-    description: "",
-    version: "0.0.0",
-    engine: "*",
+    name: str(r?.name, 64) ?? id,
+    description: str(r?.description, 500) ?? "",
+    version: str(r?.version, 32) ?? "0.0.0",
+    engine: str(engines?.deskmate, 32) ?? "*",
     ui: "",
     permissions: { tools: false },
     menu: [],
@@ -112,14 +117,15 @@ export function readPluginInfo(raw: unknown): PluginInfo | undefined {
   const r = record(raw);
   if (!r) return undefined;
   let m = readManifest(r.manifest);
-  // 清单坏了（status 是 error）：用一份只有 id 的空清单顶上，界面照样能列出来、卸载
+  // 清单坏了（出错），或是旧接口的清单（不兼容：1.x 清单按 2.0 读不过）：用一份空清单顶上，
+  // 界面照样能列出来、点更新、卸载
   if (
     !m.ok &&
-    r.status === "error" &&
+    (r.status === "error" || r.status === "incompatible") &&
     typeof r.id === "string" &&
     PLUGIN_ID.test(r.id)
   ) {
-    m = { ok: true, manifest: placeholderManifest(r.id) };
+    m = { ok: true, manifest: placeholderManifest(r.id, r.manifest) };
   }
   const source = text(r.source, 500);
   const commit =

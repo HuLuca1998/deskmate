@@ -212,6 +212,49 @@ test("清单坏了、接口版本对不上、同名不同源：不装，临时�
   );
 });
 
+test("1.x 的旧插件（清单里有 2.0 去掉的字段）：报接口对不上而不是清单坏了；装着的显示不兼容，更新到 2.0 能起来", async () => {
+  const s = setup();
+  const v1 = {
+    ...manifest,
+    engines: { deskmate: "^1.3" },
+    permissions: { hosts: ["https://lrclib.net"], media: true },
+  };
+  const oldRepo = makeRepo(v1, { "dist/main.js": "" });
+  assert.equal(
+    await codeOf(s.service.inspect(oldRepo, undefined)),
+    42201,
+    "要报接口版本对不上",
+  );
+  // 已经装着的（0.3.x 时装的）：存盘和目录照旧，新版读到的是 1.x 清单
+  const repo = makeRepo(manifest, { "dist/main.js": "" });
+  const staged = readStagedPlugin(await s.service.inspect(repo, undefined));
+  assert.ok(staged);
+  await s.service.install(staged.token);
+  fs.writeFileSync(
+    path.join(s.root, "lyrics", "deskmate-plugin.json"),
+    JSON.stringify(v1),
+  );
+  s.records.flush();
+  const again = new PluginService({
+    root: s.root,
+    records: s.records,
+    git: systemGit,
+    hosts: { start: (id) => s.calls.push(`boot ${id}`), stop: async () => {} },
+    events: new EventHub(),
+    state: s.state,
+  });
+  again.startAll();
+  assert.equal(readPluginList(again.list())[0]?.status, "incompatible");
+  assert.ok(!s.calls.includes("boot lyrics"), "不兼容的不起");
+  // 点更新：拉到 2.0 的那份，装上就起
+  const up = readStagedPlugin(await again.upgrade("lyrics"));
+  assert.ok(up);
+  await again.install(up.token);
+  assert.equal(readPluginList(again.list())[0]?.status, "running");
+  assert.ok(s.calls.includes("boot lyrics"));
+  await again.stopAll();
+});
+
 test("更新：多要的权限列出来；换上新提交后重新起", async () => {
   const s = setup();
   const repo = makeRepo(manifest, { "dist/main.js": "" });
