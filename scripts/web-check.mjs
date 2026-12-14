@@ -19,6 +19,7 @@ import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
+import { checkUpdatePlan } from "./web-check-update.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
@@ -564,6 +565,9 @@ if (hasFlag("themes")) {
     const island = await checkIsland({ chromium, startServer, out });
     for (const line of island.lines) console.log(line);
     failed += island.failed;
+    const update = await checkUpdatePlan({ chromium, startServer, out });
+    for (const line of update.lines) console.log(line);
+    failed += update.failed;
   }
   console.log(`截图在 ${out}`);
 }

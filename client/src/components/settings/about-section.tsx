@@ -1,8 +1,10 @@
 import { Download, Info, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Msg, UpdateState } from "../../../../server/src/contract/update-state.ts";
+import { cn } from "@/lib/utils";
+import type { UpdateState } from "../../../../server/src/contract/update-state.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import { Tip } from "../tooltip.tsx";
+import { formatApplySummary, type UpdatePlan } from "./about-update.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 
 /**
@@ -10,8 +12,10 @@ import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
  * 版本号、检查更新、当前版本到最新版本之间每一版的说明、更新并重启和进度。
  */
 
-const MB = 1024 * 1024;
-const mb = (bytes: number) => `${(bytes / MB).toFixed(1)} MB`;
+const PLAN_BADGE: Record<UpdatePlan, string> = {
+  patch: "bg-info-soft text-info ring-1 ring-inset ring-info-border",
+  full: "bg-warn-soft text-warn ring-1 ring-inset ring-warn-border",
+};
 
 function when(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
@@ -21,11 +25,6 @@ function when(iso: string, locale: string): string {
     minute: "2-digit",
     hourCycle: "h23",
   }).format(new Date(iso));
-}
-
-/** server 交来的一句话（键 + 参数），按 messages 模块翻 */
-function message(m: Msg | null, t: Translate): string {
-  return m ? t(`messages:${m.key}`, m.params) : "";
 }
 
 /** 检查那一行的说明：现在是什么情况 */
@@ -40,21 +39,6 @@ function checkNote(s: UpdateState | undefined, t: Translate, locale: string): st
   if (!info.checkedAt) return t("update:check.idle", { repo: info.repo });
   if (info.hasUpdate) return t("update:check.available", { version: info.latestVersion }) + last;
   return t("update:check.latest") + last;
-}
-
-/** 更新那一行的说明：开发态、下载进度、出错 */
-function applyNote(s: UpdateState, t: Translate): string {
-  const { info, progress: p } = s;
-  if (!info.canApply) return t("update:apply.dev");
-  if (p.phase === "failed")
-    return t("update:apply.failed", { error: p.error ? t(`messages:${p.error.key}`, p.error.params) : "" });
-  if (p.phase === "downloading" || p.phase === "paused") {
-    const size = p.total > 0 ? `${mb(p.downloaded)} / ${mb(p.total)}` : mb(p.downloaded);
-    const speed = p.phase === "downloading" && p.speed > 0 ? ` · ${mb(p.speed)}/s` : "";
-    return `${message(p.message, t)} ${size}${speed}`;
-  }
-  if (p.phase !== "idle") return message(p.message, t);
-  return t("update:apply.ready", { version: info.latestVersion });
 }
 
 function IconAction(props: {
@@ -104,13 +88,31 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
   const s = u?.state;
   if (!u || !s) return null;
   const p = s.progress;
+  const summary = formatApplySummary(s, t);
   const downloading = p.phase === "downloading" || p.phase === "paused";
   const ratio = downloading ? (p.total > 0 ? Math.min(1, p.downloaded / p.total) : 0) : 1;
   const busy = p.phase !== "idle" && p.phase !== "failed";
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-3.5">
-        <small className="flex-1 text-xs leading-[1.45] text-muted-foreground">{applyNote(s, t)}</small>
+        <div
+          data-update-apply-note
+          data-update-plan={summary.plan ?? undefined}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          {summary.plan && summary.badge ? (
+            <span
+              data-update-plan-badge={summary.plan}
+              className={cn(
+                "shrink-0 rounded-full px-2 py-0.5 text-caption leading-none font-medium",
+                PLAN_BADGE[summary.plan],
+              )}
+            >
+              {summary.badge}
+            </span>
+          ) : null}
+          <small className="min-w-0 text-xs leading-[1.45] text-muted-foreground tabular-nums">{summary.text}</small>
+        </div>
         {p.phase === "downloading" ? (
           <IconAction icon={<Pause />} label={t("update:apply.pause")} onClick={u.pause} />
         ) : p.phase === "paused" ? (
