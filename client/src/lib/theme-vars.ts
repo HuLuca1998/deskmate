@@ -74,16 +74,25 @@ export function themeVars(theme: Theme): Record<string, string> {
   const diffBgAlpha = dark ? 0.14 : 0.12;
   const diffStrongAlpha = dark ? 0.28 : 0.24;
 
-  // —— 6. 氛围光晕（居中顶部衰减，到左右垂直分界缝之前已归零，与平底工具视图衔接干净） ——
-  // 窗口底左上角一团很淡的强调色暖光：菜单直接铺在窗口底上，光从左上落下来，菜单不再是一块死平的灰（product.md 第 142 条）
+  // —— 6. 光（product.md 第 142 条：用户嫌颜色单调、看久了累，要「略微增加一些渐变色……光线追踪」）——
+  // 窗口底：左上一团暖光（强调色）落在菜单上，右下一团很淡的冷光（info 色）——一暖一冷，眼睛有冷暖可以歇，不再是一整块死灰。
+  // 画布：顶上一层从上往下的柔光（像屋顶的灯），再叠一点强调色；越往下越干净，正文区不受影响。
+  // 都是静态背景，不动画；数值都压在 4–9% 之间，文字对底色的对比度按没有光时的底色算仍成立。
+  const warm = toRgba(primary, dark ? 0.1 : 0.08);
+  const cool = toRgba(theme.info, dark ? 0.06 : 0.05);
   const appGlow =
-    `radial-gradient(560px 460px at -4% -6%, ${toRgba(primary, dark ? 0.085 : 0.07)}, transparent 72%), ` +
+    `radial-gradient(560px 460px at -4% -6%, ${warm}, transparent 72%), ` +
+    `radial-gradient(720px 520px at 104% 108%, ${cool}, transparent 70%), ` +
     (theme.glow
       ? `radial-gradient(900px 520px at 50% -18%, ${toRgba(primary, dark ? 0.12 : 0.08)}, transparent 64%), `
       : "");
-  const panelGlow = theme.glow
-    ? `radial-gradient(760px 380px at 50% -18%, ${toRgba(primary, dark ? 0.065 : 0.045)}, transparent 64%)`
-    : "none";
+  const sky = dark ? "rgb(255 255 255 / 0.035)" : "rgb(255 255 255 / 0.55)";
+  const panelGlow =
+    `radial-gradient(1100px 420px at 50% -12%, ${sky}, transparent 70%), ` +
+    `radial-gradient(640px 420px at 100% 100%, ${toRgba(theme.info, dark ? 0.05 : 0.04)}, transparent 70%), ` +
+    `radial-gradient(760px 380px at 50% -18%, ${toRgba(primary, theme.glow ? (dark ? 0.065 : 0.045) : dark ? 0.035 : 0.03)}, transparent 64%)`;
+  // 跟着鼠标走的高光（.dm-lit，motion.css）：卡片上一小片柔光，像手电扫过去
+  const pointerLight = dark ? "rgb(255 255 255 / 0.07)" : "rgb(255 255 255 / 0.7)";
 
   // —— 7. 圆角阶梯 ——
   const radius = Math.max(6, Math.min(14, Math.round(theme.radius * 0.75)));
@@ -144,6 +153,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--sash-hover": sashHover,
     "--drag-overlay": dragOverlay,
     "--panel-glow": panelGlow,
+    "--pointer-light": pointerLight,
     // —— 语义状态色（宿主 + 插件统一） ——
     "--ok": ok,
     "--ok-soft": toRgba(ok, softAlpha),

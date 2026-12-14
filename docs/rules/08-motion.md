@@ -18,6 +18,8 @@
 | 哪里 | 动的是什么 | 为什么不能用 transform | 量过 |
 | --- | --- | --- | --- |
 | 菜单换档 | 分栏宽度 | dockview 的版面属性 | 最长一帧 14.3ms |
+| 扫光字（shadcn 的 `shimmer`：正在跑的工具、思考、状态行） | 文字背景渐变的 `background-position` | 光要在字形里面走，只能动背景 | 6 行同时扫光：中位 13.3ms、最长 14.5ms、慢帧 0（2026-12-14） |
+| 跟着鼠标的高光（`.dm-lit`，`lib/pointer-light.ts`） | `::before` 径向渐变的中心（`--lx` `--ly`） | 光要在圆角块里面移动并被裁在块里，用 transform 挪一层就得给块加 `overflow: hidden`，会裁掉里面的焦点环 | 首页组件上来回扫 60 下：中位 13.3ms、最长 14.4ms、慢帧 0（2026-12-14）；一帧最多写一次、只在精确指针时装 |
 | 展开收起（`components/collapse.tsx`） | 面板高度 `height`（配合 `opacity`） | 展开收起必须推动下方文档流平滑让位与合拢，`scaleY` 会压扁文字且下方内容仍会瞬移 | 31 轮长对话工具组 3 开 3 关：中位 13.3–13.4ms、最长 14.3ms、`slowFrames = 0`（2026-12-10） |
 
 灵动岛展开收起早先动的是 `left/width/height`，正式版已经改成纯 transform（两头帽子平移、中间横向拉伸，`island-head.tsx`），不再是例外。

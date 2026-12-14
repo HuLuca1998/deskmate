@@ -1,5 +1,5 @@
-import { AlertCircle, Archive, Columns2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { AlertCircle, Archive, Columns2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,9 +23,29 @@ export const ICON_BTN =
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
-  running: <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin text-muted-foreground" />,
+  // 跑着的对话：一颗慢慢呼吸的小点，比转圈安静，一列里好几个在跑也不晃眼
+  running: <i aria-hidden className="size-[6px] shrink-0 animate-breathe rounded-full bg-foreground/70" />,
   error: <AlertCircle aria-hidden className="size-3 shrink-0 text-destructive" />,
 };
+
+/** 刚跑完的那一下：从「在跑」变成没有标记时，亮一颗强调色的点、几秒后淡掉——眼睛扫到侧栏就知道哪个刚做完 */
+const DONE_MS = 2600;
+function useJustFinished(badge: keyof typeof BADGES | undefined): boolean {
+  const prev = useRef(badge);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = badge;
+    if (was !== "running" || badge !== undefined) {
+      setDone(false);
+      return;
+    }
+    setDone(true);
+    const timer = setTimeout(() => setDone(false), DONE_MS);
+    return () => clearTimeout(timer);
+  }, [badge]);
+  return done;
+}
 
 /** 一个对话：agent 图标、状态标记、标题、相对时间；悬停或右键露出操作菜单 */
 export function SessionRow(p: {
@@ -46,14 +66,13 @@ export function SessionRow(p: {
   const title = p.session.title.trim() || t("chat:untitled");
   const rel = relativeTime(p.session.updatedAt, p.now);
   const badge = badgeOf(p.session.status);
+  const done = useJustFinished(badge);
   return (
     <div
       className={cn(
         "group/session relative flex items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
         p.touch ? "min-h-11" : "h-[30px]",
-        p.active
-          ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--border)]"
-          : "hover:bg-sidebar-accent/65",
+        p.active ? "bg-sidebar-accent text-sidebar-foreground" : "hover:bg-sidebar-accent/65",
       )}
     >
       <Tip label={title} side="right" disabled={menu}>
@@ -86,6 +105,8 @@ export function SessionRow(p: {
               {BADGES[badge]}
               <span className="sr-only">{t(`chat:status.${badge}`)}</span>
             </>
+          ) : done ? (
+            <i aria-hidden data-just-finished="" className="dm-done-dot size-[6px] shrink-0 rounded-full bg-primary" />
           ) : null}
           <span className="min-w-0 flex-1 truncate">{title}</span>
         </button>

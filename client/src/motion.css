@@ -433,3 +433,84 @@
     transform: none;
   }
 }
+
+/* 对话刚跑完：强调色小点弹出、停一会儿、淡掉（只动 opacity / transform；时长和 project-menu-items.tsx 的 DONE_MS 对齐） */
+@keyframes dm-done-dot {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  18%,
+  75% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.dm-done-dot {
+  animation: dm-done-dot 2600ms var(--ease-out-soft) both;
+}
+
+/* 画布里换内容（侧栏点了另一个对话、页面）：新内容淡入并上浮 6px，眼睛跟得上「换了」 */
+.dockview-theme-deskmate
+  .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview)
+  > .dv-content-container
+  > * {
+  animation: enter-fade var(--dur-2) var(--ease-out-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-done-dot {
+    animation-name: enter-fade;
+    animation-duration: var(--dur-2);
+  }
+  .dockview-theme-deskmate
+    .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview)
+    > .dv-content-container
+    > * {
+    animation: none;
+  }
+}
+
+/*
+ * 跟着鼠标走的高光（lib/pointer-light.ts 写 --lx/--ly）：块上叠一层 ::before，鼠标所在处一团 240px 的柔光，
+ * 进来淡入、离开淡出。动的是这层的背景位置（重画一小块），量过：首页 8 格扫来扫去，慢帧 0（见 08-motion）。
+ */
+:where(.dm-lit) {
+  position: relative;
+}
+
+/* 自成一层叠放：光铺在块自己的底色之上、里面的字和控件之下，不盖字 */
+.dm-lit {
+  isolation: isolate;
+}
+
+.dm-lit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--lx, 50%) var(--ly, 0%), var(--pointer-light), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease-out-soft);
+}
+
+.dm-lit[data-lit]::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-lit::before {
+    display: none;
+  }
+}
