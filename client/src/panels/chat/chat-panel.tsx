@@ -234,6 +234,7 @@ export function ChatPanel({ sessionId, onGone }: { sessionId: string; onGone?: (
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
+          starting={meta.status === "starting"}
           config={meta.config}
           usage={meta.usage}
           onSend={onSend}

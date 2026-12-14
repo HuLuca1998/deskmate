@@ -24,6 +24,7 @@ export function Composer({
   agent,
   running,
   ready,
+  starting,
   config,
   usage,
   onSend,
@@ -34,6 +35,8 @@ export function Composer({
   running: boolean;
   /** 能发（不在启动、不在发送中） */
   ready: boolean;
+  /** agent 还在起进程：这时按回车先排着，起好了自动发 */
+  starting: boolean;
   config: readonly ConfigOption[];
   usage: Usage | undefined;
   onSend(text: string): Promise<boolean>;
@@ -50,8 +53,9 @@ export function Composer({
   const can = ready && !running && has;
   const send = async () => {
     if (!can) {
-      // 还在起进程：记下，起好了再发；跑着时照旧不发（停止键在那儿）
-      if (!ready && !running && has) setQueued(true);
+      // 还在起进程：记下，起好了再发。上一条还在发、或者跑着时照旧不理——
+      // 只认「起进程」：发送刚结束、running 还没推过来的那一下，排着的会被当成回合中途发出去
+      if (starting && !running && has) setQueued(true);
       return;
     }
     const value = text.trim();
