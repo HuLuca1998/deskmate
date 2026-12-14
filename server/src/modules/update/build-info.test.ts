@@ -17,6 +17,7 @@ test("没有 build-info.json：开发态，未配置发布地址", () => {
   assert.deepEqual(info, {
     repo: null,
     apiBase: "https://api.github.com",
+    shell: null,
     packaged: false,
   });
 });
@@ -40,4 +41,11 @@ test("环境变量可以临时指一个仓库和 API；API 只认 https 和本�
       .apiBase,
     "https://api.github.com",
   );
+});
+
+test("本机指纹只接受 64 位十六进制，缺失或无效为 null", () => {
+  const shell = "A".repeat(64);
+  assert.equal(readBuildInfo(dir({ shell }), {}).shell, shell.toLowerCase());
+  for (const value of [undefined, null, 123, shell.slice(1), "g".repeat(64)])
+    assert.equal(readBuildInfo(dir({ shell: value }), {}).shell, null);
 });

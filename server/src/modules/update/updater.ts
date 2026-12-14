@@ -246,11 +246,10 @@ export class Updater {
       job.signal.throwIfAborted();
       const patch = resumeFull
         ? undefined
-        : pickPatch(
-            target,
-            manifest,
-            this.deps.electronVersion ?? process.versions.electron,
-          );
+        : pickPatch(target, manifest, {
+            electron: this.deps.electronVersion ?? process.versions.electron,
+            shell: this.deps.build.shell,
+          });
       const full = manifest
         ? target.assets.find((asset) => asset.name === manifest.full.name)
         : legacyFull;

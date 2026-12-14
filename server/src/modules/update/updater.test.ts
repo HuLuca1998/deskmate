@@ -76,7 +76,12 @@ function updater(
 ): Updater {
   return new Updater({
     currentVersion: "0.1.0",
-    build: { repo: "o/r", apiBase: "http://127.0.0.1:1", packaged: true },
+    build: {
+      repo: "o/r",
+      apiBase: "http://127.0.0.1:1",
+      shell: null,
+      packaged: true,
+    },
     cacheDir: tmp(),
     bundle: null,
     arch: "arm64",
@@ -103,7 +108,12 @@ const release = (version: string, base: string) => ({
 
 test("没配置发布地址：不去查，界面显示未配置", async () => {
   const u = updater({
-    build: { repo: null, apiBase: "http://127.0.0.1:1", packaged: false },
+    build: {
+      repo: null,
+      apiBase: "http://127.0.0.1:1",
+      shell: null,
+      packaged: false,
+    },
   });
   const state = await u.check();
   assert.equal(state.info.repo, null);
@@ -118,7 +128,7 @@ test("查到新版：列出中间每一版的说明", async () => {
     release("0.1.0", b),
   ]);
   const state = await updater({
-    build: { repo: "o/r", apiBase: s.api, packaged: true },
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
   }).check();
   s.close();
   assert.equal(state.info.latestVersion, "0.1.2");
@@ -133,7 +143,9 @@ test("查到新版：列出中间每一版的说明", async () => {
 test("上次更新失败的提示，再查成功后收掉（发布后接口还是旧列表时点了更新）", async () => {
   let list = ["0.1.0"];
   const s = await serveReleases((b) => list.map((v) => release(v, b)));
-  const u = updater({ build: { repo: "o/r", apiBase: s.api, packaged: true } });
+  const u = updater({
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
+  });
   await u.check();
   assert.equal(u.apply().progress.phase, "failed");
   list = ["0.1.1", "0.1.0"];
@@ -150,7 +162,9 @@ test("正在查的时候再叫查：等同一次的结果，不另开一次", as
     hits++;
     return [release("0.2.0", b)];
   });
-  const u = updater({ build: { repo: "o/r", apiBase: s.api, packaged: true } });
+  const u = updater({
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
+  });
   const [a, b] = await Promise.all([u.check(), u.check()]);
   s.close();
   assert.equal(hits, 1);
@@ -161,7 +175,7 @@ test("正在查的时候再叫查：等同一次的结果，不另开一次", as
 test("仓库还没发过版：说清楚，不崩", async () => {
   const s = await serveReleases(() => ({ message: "Not Found" }), {}, 404);
   const state = await updater({
-    build: { repo: "o/r", apiBase: s.api, packaged: true },
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
   }).check();
   s.close();
   assert.equal(state.info.checkError?.key, "err.update.noReleases");
@@ -172,7 +186,7 @@ test("仓库还没发过版：说清楚，不崩", async () => {
 test("开发态只提示不安装", async () => {
   const s = await serveReleases((b) => [release("0.2.0", b)]);
   const u = updater({
-    build: { repo: "o/r", apiBase: s.api, packaged: true },
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
     bundle: null,
   });
   await u.check();
@@ -205,7 +219,7 @@ test("一键更新：下载、解包、替换 .app，然后退出并拉起新版
   const states: UpdateState[] = [];
   const u = updater(
     {
-      build: { repo: "o/r", apiBase: s3.api, packaged: true },
+      build: { repo: "o/r", apiBase: s3.api, shell: null, packaged: true },
       bundle,
       relaunch: (b) => {
         relaunched = b;
@@ -258,7 +272,7 @@ test("下载包形状不对：不装，旧的 .app 原封不动", async () => {
   };
   const s = await serveReleases((b) => [release("0.2.0", b)], files);
   const u = updater({
-    build: { repo: "o/r", apiBase: s.api, packaged: true },
+    build: { repo: "o/r", apiBase: s.api, shell: null, packaged: true },
     bundle,
   });
   await u.check();
@@ -346,7 +360,7 @@ async function runPatchRelease(
   const signed: string[] = [];
   const u = updater(
     {
-      build: { repo: "o/r", apiBase: server.api, packaged: true },
+      build: { repo: "o/r", apiBase: server.api, shell: null, packaged: true },
       bundle,
       cacheDir,
       electronVersion: manifest.electron,

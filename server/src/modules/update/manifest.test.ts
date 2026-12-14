@@ -60,22 +60,61 @@ for (const [reason, value] of invalid) {
     assert.equal(readManifest(value), undefined));
 }
 
+const local = { electron: raw.electron, shell: null };
+const shell = "a".repeat(64);
+test("清单指纹转小写，有字段但无效时拒绝整份", () => {
+  assert.deepEqual(readManifest({ ...raw, shell: shell.toUpperCase() }), {
+    ...raw,
+    shell,
+  });
+  for (const value of [null, 123, "", shell.slice(1), "g".repeat(64)])
+    assert.equal(readManifest({ ...raw, shell: value }), undefined);
+});
+
+test("两边都有指纹，只按指纹判断外壳", () => {
+  const manifest = { ...raw, shell };
+  assert.equal(
+    pickPatch(release, manifest, { electron: undefined, shell })?.name,
+    raw.app.name,
+  );
+  assert.equal(
+    pickPatch(release, manifest, { ...local, shell: "b".repeat(64) }),
+    undefined,
+  );
+});
+
+test("旧安装或旧发布缺一边指纹，按 Electron 判断", () => {
+  for (const [manifest, installed] of [
+    [raw, { ...local, shell }],
+    [{ ...raw, shell }, local],
+  ] as const) {
+    assert.equal(pickPatch(release, manifest, installed)?.name, raw.app.name);
+    assert.equal(
+      pickPatch(release, manifest, { ...installed, electron: "1.0.0" }),
+      undefined,
+    );
+  }
+});
+
 test("Electron 版本相同且有小包时选小包", () => {
-  assert.equal(pickPatch(release, raw, raw.electron)?.name, raw.app.name);
+  assert.equal(pickPatch(release, raw, local)?.name, raw.app.name);
 });
 
 test("Electron 版本不同或没有 Electron 时退回整包", () => {
-  assert.equal(pickPatch(release, raw, "45.4.0"), undefined);
-  assert.equal(pickPatch(release, raw, undefined), undefined);
+  assert.equal(
+    pickPatch(release, raw, { ...local, electron: "45.4.0" }),
+    undefined,
+  );
+  assert.equal(
+    pickPatch(release, raw, { ...local, electron: undefined }),
+    undefined,
+  );
 });
 
 test("无 manifest 时退回整包", () => {
-  assert.equal(pickPatch(release, undefined, raw.electron), undefined);
+  assert.equal(pickPatch(release, undefined, local), undefined);
 });
 
 test("manifest 所列小包缺失时退回整包", () => {
-  assert.equal(
-    pickPatch({ ...release, assets: [] }, raw, raw.electron),
-    undefined,
-  );
+  assert.equal(pickPatch({ ...release, assets: [] }, raw, local), undefined);
 });
