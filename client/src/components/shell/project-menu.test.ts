@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { badgeOf, byProject, parseCollapsed, toggled } from "./project-menu.ts";
+import { badgeOf, byProject, parseCollapsed, reusableEmpty, toggled } from "./project-menu.ts";
 
 const s = (id: string, projectId: string) => ({ id, projectId }) as SessionMeta;
 
@@ -58,4 +58,33 @@ test("parseCollapsed：本地存储读回来的逐项检查，坏的丢掉", () 
   assert.deepEqual([...parseCollapsed('{"a":1}')], []);
   assert.deepEqual([...parseCollapsed('"ab"')], [], "字符串不是清单，不能拆成一个个字");
   assert.deepEqual([...parseCollapsed(null)], []);
+});
+
+test("reusableEmpty：只认同项目、同 agent、没说过话的那个", () => {
+  const empty = { id: "e", projectId: "p1", agent: "codex", title: "", status: "ready" } as SessionMeta;
+  assert.equal(reusableEmpty([empty], "p1", "codex")?.id, "e");
+  assert.equal(reusableEmpty([empty], "p2", "codex"), undefined);
+  assert.equal(reusableEmpty([empty], "p1", "agy"), undefined);
+  assert.equal(reusableEmpty(undefined, "p1", "codex"), undefined);
+  for (const status of ["idle", "starting"] as const)
+    assert.equal(reusableEmpty([{ ...empty, status } as SessionMeta], "p1", "codex")?.id, "e", status);
+  assert.equal(
+    reusableEmpty([{ ...empty, status: "starting", usage: { used: 1, size: 9 } } as SessionMeta], "p1", "codex")?.id,
+    "e",
+  );
+  for (const patch of [
+    { title: "修登录" },
+    { status: "running" },
+    { status: "waiting" },
+    { status: "error" },
+    { archivedAt: 1 },
+    { parent: "x" },
+    { role: "reviewer" },
+  ]) {
+    assert.equal(
+      reusableEmpty([{ ...empty, ...patch } as SessionMeta], "p1", "codex"),
+      undefined,
+      JSON.stringify(patch),
+    );
+  }
 });

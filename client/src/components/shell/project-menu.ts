@@ -14,6 +14,30 @@ export function byProject(sessions: readonly SessionMeta[] | undefined): Map<str
   return map;
 }
 
+/**
+ * 新建对话前，先找同一项目、同一家 agent 里还没说过话的那个（标题空、没在跑也没在等、不是子代理、没归档）：
+ * 有就直接打开它，不再叠一行「新对话」（找茬 C19）。标题在发第一句时才有，所以空标题就是没说过话；
+ * 用量不算数：agent 一起来就会报一次上下文用量
+ */
+export function reusableEmpty(
+  sessions: readonly SessionMeta[] | undefined,
+  projectId: string,
+  agent: SessionMeta["agent"],
+): SessionMeta | undefined {
+  return sessions?.find(
+    (s) =>
+      s.projectId === projectId &&
+      s.agent === agent &&
+      s.title.trim() === "" &&
+      s.status !== "running" &&
+      s.status !== "waiting" &&
+      s.status !== "error" &&
+      s.archivedAt === undefined &&
+      s.parent === undefined &&
+      s.role === undefined,
+  );
+}
+
 /** 对话行前面的小标记：有卡片在等 > 在跑（含正在起进程）> 出错；别的不标 */
 export type Badge = "waiting" | "running" | "error";
 export const badgeOf = (status: SessionStatus): Badge | undefined =>

@@ -35,7 +35,7 @@ import { Collapse } from "../collapse.tsx";
 import { Tip } from "../tooltip.tsx";
 import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
-import { byProject, loadCollapsed, saveCollapsed, toggled } from "./project-menu.ts";
+import { byProject, loadCollapsed, reusableEmpty, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
@@ -128,7 +128,7 @@ export function ProjectMenuGroup({
         }),
     );
   const create = async (projectId: string, agent: AgentId) => {
-    const meta = await actions.create.run(projectId, agent);
+    const meta = reusableEmpty(sessions, projectId, agent) ?? (await actions.create.run(projectId, agent));
     if (!meta) return;
     setCollapsed(projectId, false);
     open(meta.id);
