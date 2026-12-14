@@ -235,7 +235,7 @@ export function ProjectMenuGroup({ onOpenPanel, compact, touch, openPanels, acti
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <section aria-label={title} className="my-2 flex flex-col border-y border-sidebar-border/70 py-2">
+        <section aria-label={title} className="mt-2 flex flex-col border-t border-sidebar-border/70 pt-2">
           {list}
         </section>
       )}
