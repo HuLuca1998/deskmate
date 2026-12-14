@@ -146,10 +146,37 @@ html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-contai
 }
 
 .dockview-theme-deskmate .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview) > .dv-content-container {
+  position: relative;
   overflow: hidden;
   border-radius: 12px;
   background: var(--background);
   box-shadow: var(--shadow-canvas);
+}
+
+/* 分栏时认得出哪一栏是当前栏（找茬 C24）：只在有两块以上内容画布时，当前那块描一圈极淡的强调色，
+   别的栏标题字退一档。描边画在伪元素上、只切 opacity，不动布局 */
+.dockview-theme-deskmate .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview) > .dv-content-container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 42%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out-soft);
+}
+.dockview-theme-deskmate:has(.dv-groupview.dv-inactive-group:not([data-menu]):not([data-workbench] .dv-groupview))
+  .dv-groupview.dv-active-group:not([data-menu]):not([data-workbench] .dv-groupview)
+  > .dv-content-container::after {
+  opacity: 1;
+}
+.dockview-theme-deskmate .dm-group-title {
+  transition: opacity var(--dur-2) var(--ease-out-soft);
+}
+.dockview-theme-deskmate:has(.dv-groupview.dv-inactive-group:not([data-menu]):not([data-workbench] .dv-groupview))
+  .dv-groupview.dv-inactive-group:not([data-menu]):not([data-workbench] .dv-groupview)
+  .dm-group-title {
+  opacity: 0.55;
 }
 
 /* 左边缘落在顶部栏固定按钮（红绿灯 + 切换菜单）底下的那一组：标题往右让开，按钮本身不挪 */
