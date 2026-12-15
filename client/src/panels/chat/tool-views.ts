@@ -37,17 +37,18 @@ export function toolDisplayTitle(tool: ToolItem, view: ToolView, root: string | 
   return stripRoot((tool.toolKind === "execute" && tool.input) || tool.title, root) || fallback;
 }
 
-export type ToolSegment = { kind: "receipt"; tool: ToolItem } | { kind: "group"; tools: ToolItem[] };
+export type ToolSegment = { kind: "solo"; tool: ToolItem } | { kind: "group"; tools: ToolItem[] };
 
 /**
- * 把连续工具调用切成渲染段：回执单独成段直接露在消息流里（行上按钮不用点开折叠组就能点），
- * 其余连续工具照旧收在一起（1 条单行，≥2 条折成一组）。
+ * 把连续工具调用切成渲染段：回执和派遣卡片单独成段直接露在消息流里（行上按钮不用点开折叠组就能点，
+ * 派遣卡片也不该被「已调用 N 个工具」折进去藏起来）；其余连续工具照旧收在一起（1 条单行，≥2 条折成一组）。
  */
 export function splitToolSegments(tools: readonly ToolItem[]): ToolSegment[] {
   const out: ToolSegment[] = [];
   for (const tool of tools) {
-    if (pickView(tool).kind === "receipt") {
-      out.push({ kind: "receipt", tool });
+    const kind = pickView(tool).kind;
+    if (kind === "receipt" || kind === "dispatch") {
+      out.push({ kind: "solo", tool });
       continue;
     }
     const prev = out[out.length - 1];

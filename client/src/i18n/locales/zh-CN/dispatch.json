@@ -1,4 +1,23 @@
 {
+  "card": {
+    "action": {
+      "start": "派遣",
+      "report": "报告计划",
+      "rate": "评分",
+      "stop": "停止",
+      "pause": "暂停",
+      "message": "发消息",
+      "answer": "答复",
+      "peek": "查看",
+      "list": "列出 agent",
+      "roles": "角色清单",
+      "role_new": "新建角色",
+      "wait": "等待下级",
+      "goal": "目标"
+    },
+    "openChat": "打开子对话",
+    "scoreLabel": "评分 {{score}}"
+  },
   "roles": {
     "title": "子代理",
     "subtitle": "配置可供主 agent 派遣的角色、模型与思考深度，按配置与任务类型对照评分和表现。",

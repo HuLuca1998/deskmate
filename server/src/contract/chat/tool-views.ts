@@ -69,12 +69,54 @@ const receipt = obj({
   undo: bool,
 });
 
+/**
+ * 派遣动作（adr-026 2026-12-15 补记）：内核派遣工具（agents__*、goal__*）的调用画成人话活卡片，
+ * 不再是裸 JSON。action 决定措辞，session 给「打开子对话」入口，其余字段按动作填。
+ */
+export const DISPATCH_ACTIONS = [
+  "start",
+  "report",
+  "rate",
+  "stop",
+  "pause",
+  "message",
+  "answer",
+  "peek",
+  "list",
+  "roles",
+  "role_new",
+  "wait",
+  "goal",
+] as const;
+export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
+
+/** 0–100 的分，越界夹住、小数取整；不是数字不收 */
+const score: Shape<number> = (v) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.max(0, Math.min(100, Math.round(v)))
+    : undefined;
+
+const dispatchData = obj({
+  action: lit(DISPATCH_ACTIONS),
+  /** 关联的子会话 id（start/peek/stop/pause/message 有）：点开进那个子对话 */
+  session: opt(str(120)),
+  role: opt(str(80)),
+  agent: opt(str(40)),
+  /** 这一路活的结果/状态（working、done、failed…），前端映射成徽标 */
+  status: opt(str(40)),
+  /** 一句话摘要：任务书开头、交活结论、或结果概述 */
+  text: opt(str(1_000)),
+  score: opt(score),
+});
+export type Dispatch = Out<typeof dispatchData>;
+
 export const VIEW_KINDS = [
   "command",
   "diff",
   "receipt",
   "json",
   "markdown",
+  "dispatch",
 ] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
 
@@ -83,6 +125,7 @@ const toolViewData: Shape<
   | { kind: "receipt"; summary?: string; receipt: Out<typeof receipt> }
   | { kind: "json"; summary?: string; value: unknown }
   | { kind: "markdown"; summary?: string; text: string }
+  | { kind: "dispatch"; summary?: string; dispatch: Dispatch }
 > = (v) => {
   if (!isRec(v)) return undefined;
   // 摘要太长截掉，不为它整份不收
@@ -110,6 +153,12 @@ const toolViewData: Shape<
       return text === undefined
         ? undefined
         : withSummary({ kind: "markdown" as const, text });
+    }
+    case "dispatch": {
+      const d = dispatchData(v.dispatch);
+      return d
+        ? withSummary({ kind: "dispatch" as const, dispatch: d })
+        : undefined;
     }
   }
   return undefined;

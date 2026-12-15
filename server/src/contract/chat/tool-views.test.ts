@@ -43,6 +43,31 @@ test("视图数据：回执、json、markdown 收；种类不认识、字段坏�
       ?.summary,
     "x".repeat(80),
   );
+  const disp = readToolViewData({
+    kind: "dispatch",
+    dispatch: {
+      action: "start",
+      session: "s1",
+      role: "tester",
+      text: "写用例",
+    },
+  });
+  assert.ok(disp && disp.kind === "dispatch");
+  assert.equal(disp.dispatch.action, "start");
+  assert.equal(disp.dispatch.session, "s1");
+  assert.equal(disp.dispatch.role, "tester");
+  // 分越界夹到 0–100
+  const rated = readToolViewData({
+    kind: "dispatch",
+    dispatch: { action: "rate", score: 150 },
+  });
+  assert.ok(rated && rated.kind === "dispatch");
+  assert.equal(rated.dispatch.score, 100);
+  // action 不认识不收
+  assert.equal(
+    readToolViewData({ kind: "dispatch", dispatch: { action: "nope" } }),
+    undefined,
+  );
 });
 
 test("MCP 结果：文字拼起来，结构化留着，图片只记类型，出错标出来；什么都没有回 undefined", () => {

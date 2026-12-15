@@ -27,6 +27,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
+import { DispatchCard } from "./dispatch-card.tsx";
 import { JsonTree } from "./json-tree.tsx";
 import { CopyButton, MarkdownView } from "./markdown-view.tsx";
 import { ReceiptDiffDialog } from "./receipt-diff-dialog.tsx";
@@ -295,6 +296,9 @@ export const McpToolRow = memo(function McpToolRow({
 
   if (view.kind === "receipt") {
     return <ReceiptRow tool={tool} receipt={view.receipt} sessionId={sessionId} root={root} />;
+  }
+  if (view.kind === "dispatch") {
+    return <DispatchCard dispatch={view.dispatch} />;
   }
 
   const title = toolDisplayTitle(tool, view, root, t("chat:tool.untitled"));

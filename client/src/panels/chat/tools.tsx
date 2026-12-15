@@ -357,7 +357,7 @@ export const ToolsItem = memo(function ToolsItem({
   if (segments.length === 1) {
     const only = segments[0];
     if (!only) return null;
-    return only.kind === "receipt" ? (
+    return only.kind === "solo" ? (
       <McpToolRow tool={only.tool} sessionId={sessionId} root={root} />
     ) : (
       <ToolGroup tools={only.tools} sessionId={sessionId} root={root} />
@@ -366,7 +366,7 @@ export const ToolsItem = memo(function ToolsItem({
   return (
     <div className="flex flex-col gap-1">
       {segments.map((seg) =>
-        seg.kind === "receipt" ? (
+        seg.kind === "solo" ? (
           <McpToolRow key={seg.tool.id} tool={seg.tool} sessionId={sessionId} root={root} />
         ) : (
           <ToolGroup key={seg.tools[0]?.id ?? "group"} tools={seg.tools} sessionId={sessionId} root={root} />

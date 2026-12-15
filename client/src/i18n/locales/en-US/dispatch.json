@@ -1,4 +1,23 @@
 {
+  "card": {
+    "action": {
+      "start": "Delegated",
+      "report": "Plan reported",
+      "rate": "Rated",
+      "stop": "Stopped",
+      "pause": "Paused",
+      "message": "Messaged",
+      "answer": "Answered",
+      "peek": "Checked",
+      "list": "Listed agents",
+      "roles": "Listed roles",
+      "role_new": "New role",
+      "wait": "Waiting",
+      "goal": "Goal"
+    },
+    "openChat": "Open sub-chat",
+    "scoreLabel": "Score {{score}}"
+  },
   "roles": {
     "title": "Sub-agents",
     "subtitle": "Configure roles, models, and reasoning levels for delegated agents, and compare performance by setup and task type.",

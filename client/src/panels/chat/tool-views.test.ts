@@ -97,10 +97,28 @@ test("splitToolSegments：回执单独成段，前后普通工具各自保持成
   assert.equal(segs.length, 3);
   assert.equal(segs[0]?.kind, "group");
   assert.deepEqual(segs[0]?.kind === "group" ? segs[0].tools.map((x) => x.id) : [], ["a", "b"]);
-  assert.equal(segs[1]?.kind, "receipt");
-  assert.equal(segs[1]?.kind === "receipt" ? segs[1].tool.id : "", "r");
+  assert.equal(segs[1]?.kind, "solo");
+  assert.equal(segs[1]?.kind === "solo" ? segs[1].tool.id : "", "r");
   assert.equal(segs[2]?.kind, "group");
   assert.deepEqual(segs[2]?.kind === "group" ? segs[2].tools.map((x) => x.id) : [], ["c"]);
+});
+
+test("splitToolSegments：派遣卡片也单独成段，不被折进工具组", () => {
+  const a = makeTool({ id: "a", mcp: { server: "deskmate", tool: "memo__search" } });
+  const d = makeTool({
+    id: "d",
+    call: {
+      id: "g2",
+      tool: "agents__start",
+      state: "done",
+      view: { kind: "dispatch", dispatch: { action: "start", session: "s1", role: "tester" } },
+    },
+  });
+  const segs = splitToolSegments([a, d]);
+  assert.equal(segs.length, 2);
+  assert.equal(segs[0]?.kind, "group");
+  assert.equal(segs[1]?.kind, "solo");
+  assert.equal(segs[1]?.kind === "solo" ? segs[1].tool.id : "", "d");
 });
 
 test("diffLines：逐行标出增删与保留，支持空串、单行、多行和 CRLF", () => {

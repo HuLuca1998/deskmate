@@ -1,6 +1,17 @@
+import { isRec } from "../contract/chat/shape.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { Chat } from "./create.ts";
+import { dispatchView } from "./dispatch/view.ts";
+
+/** 派遣工具的结果是 JSON 字符串，还原成对象给 dispatchView 取子会话 id 等字段 */
+const safeJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * 把对话接到 MCP 网关上（adr-016、adr-026）：挂载属于哪个对话、网关要主人点头时在哪个对话里问、
@@ -41,12 +52,18 @@ export function wireMcp(
       const done =
         chat.dispatch.call(session, name, args) ??
         chat.goals.call(session, name, args);
-      return done
-        ? Promise.resolve(done).then((r) => ({
-            content: [{ type: "text", text: r.text }],
-            isError: r.isError,
-          }))
-        : undefined;
+      if (!done) return undefined;
+      return Promise.resolve(done).then((r) => {
+        // 成功的派遣动作画成人话活卡片（adr-026 2026-12-15 补记）；失败走默认视图显示错误文本
+        const view = r.isError
+          ? undefined
+          : dispatchView(name, isRec(args) ? args : {}, safeJson(r.text));
+        return {
+          content: [{ type: "text", text: r.text }],
+          isError: r.isError,
+          ...(view ? { view } : {}),
+        };
+      });
     },
   };
 }
