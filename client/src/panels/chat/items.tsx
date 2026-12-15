@@ -6,6 +6,7 @@ import {
   CornerDownRight,
   OctagonX,
   Pencil,
+  RotateCcw,
   Sparkles,
 } from "lucide-react";
 import { createContext, memo, useContext, useState } from "react";
@@ -176,6 +177,7 @@ export const ItemView = memo(function ItemView({
   answering,
   onAnswer,
   replyEnd,
+  question,
 }: {
   item: ChatItem;
   sessionId: string;
@@ -184,7 +186,10 @@ export const ItemView = memo(function ItemView({
   onAnswer(id: string, answer: AskAnswer): void;
   /** 一轮回答的最后一段：底下挂「复制」 */
   replyEnd?: boolean;
+  /** 这一轮主人问的原话：回答底下的「重试」再发一遍它 */
+  question?: string;
 }) {
+  const resend = useContext(Resend);
   const { t } = useT();
   switch (item.kind) {
     case "user":
@@ -198,6 +203,19 @@ export const ItemView = memo(function ItemView({
           {/* Message Actions：照 AI Elements 官网，回答底下一排一直在 */}
           <div className="mt-2 -mb-1 flex h-7 items-center gap-0.5">
             <CopyButton text={blocksSource(allBlocks(item.blocks))} label={t("chat:reply.copy")} />
+            {resend && question ? (
+              <Tip label={t("chat:reply.retry")}>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("chat:reply.retry")}
+                  onClick={() => resend(question)}
+                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw />
+                </Button>
+              </Tip>
+            ) : null}
           </div>
         </div>
       ) : (
@@ -227,6 +245,9 @@ export const ItemView = memo(function ItemView({
 
 /** 对话面板给的「把这段话放回输入框」：用户消息底下的「编辑」用 */
 export const RefillComposer = createContext<((text: string) => void) | null>(null);
+
+/** 对话面板给的「把这句再发一遍」：回答底下的「重试」用；这一轮还在跑时为 null，按钮不出 */
+export const Resend = createContext<((text: string) => void) | null>(null);
 
 /** 主人发的话：靠右的气泡（AI Elements 官网的样子），底下一排复制、编辑；长的先收起，点「展开」看全（找茬 C09） */
 function UserBubble({ text }: { text: string }) {

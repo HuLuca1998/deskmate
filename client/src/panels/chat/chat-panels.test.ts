@@ -378,15 +378,17 @@ test("longMessage：超过 12 行或 900 字算长", () => {
 
 test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () => {
   const items = [
-    { kind: "user", key: "u1" },
+    { kind: "user", key: "u1", text: "第一问" },
     { kind: "text", key: "a" },
     { kind: "tools", key: "t" },
     { kind: "text", key: "b" },
-    { kind: "user", key: "u2" },
+    { kind: "user", key: "u2", text: "第二问" },
     { kind: "text", key: "c" },
   ];
-  assert.deepEqual([...replyEnds(items, false)], ["b", "c"]);
-  assert.deepEqual([...replyEnds(items, true)], ["b"]);
+  assert.deepEqual([...replyEnds(items, false).keys()], ["b", "c"]);
+  assert.deepEqual([...replyEnds(items, true).keys()], ["b"]);
+  // 「重试」发的是这一轮主人问的原话，不是别一轮的
+  assert.deepEqual([...replyEnds(items, false).values()], ["第一问", "第二问"]);
   assert.deepEqual(
     [
       ...replyEnds(

@@ -349,19 +349,25 @@ export function longMessage(text: string): { lines: number; long: boolean } {
 }
 
 /**
- * 哪几段正文是「一轮回答的最后一段」：底下挂「复制」（AI Elements 的 Message Actions）。
- * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。
+ * 哪几段正文是「一轮回答的最后一段」：底下挂「复制」「重试」（AI Elements 的 Message Actions）。
+ * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。值是这一轮主人问的原话（「重试」再发一遍它；
+ * 对话开头没有主人的话时为 undefined）
  */
-export function replyEnds(items: readonly { kind: string; key: string }[], running: boolean): Set<string> {
-  const out = new Set<string>();
+export function replyEnds(
+  items: readonly { kind: string; key: string; text?: string }[],
+  running: boolean,
+): Map<string, string | undefined> {
+  const out = new Map<string, string | undefined>();
   let lastText: string | undefined;
+  let question: string | undefined;
   for (const it of items) {
     if (it.kind === "user") {
-      if (lastText) out.add(lastText);
+      if (lastText) out.set(lastText, question);
       lastText = undefined;
+      question = it.text;
     } else if (it.kind === "text") lastText = it.key;
   }
-  if (lastText && !running) out.add(lastText);
+  if (lastText && !running) out.set(lastText, question);
   return out;
 }
 

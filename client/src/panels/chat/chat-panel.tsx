@@ -23,7 +23,7 @@ import { Composer, type ComposerHandle } from "./composer.tsx";
 import { Environment } from "./environment.tsx";
 import { GoalBar } from "./goal-bar.tsx";
 import { GoalDialog } from "./goal-dialog.tsx";
-import { ItemView, RefillComposer } from "./items.tsx";
+import { ItemView, RefillComposer, Resend } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan, PlanLive } from "./plan.tsx";
@@ -123,6 +123,7 @@ export function ChatPanel({
     },
     [send, sessionId, feed.stick],
   );
+  const resend = useCallback((text: string) => void onSend(text), [onSend]);
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
   // 只拿「打开」这一个动作（它是稳定的）：不订整个外壳上下文，App 重画时对话面板不陪着重画
@@ -256,33 +257,37 @@ export function ChatPanel({
               </p>
             ) : (
               <RefillComposer.Provider value={refill}>
-                <WaitingTools.Provider value={waitingTools}>
-                  <PlanLive.Provider value={running}>
-                    {feed.items.map((item) =>
-                      item === pinned ? null : (
-                        <div
-                          key={item.key}
-                          className={cn(
-                            // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
-                            // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
-                            // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
-                            "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
-                            feed.fresh(item.key) && "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
-                          )}
-                        >
-                          <ItemView
-                            item={item}
-                            sessionId={sessionId}
-                            root={project?.path}
-                            answering={item.kind === "ask" && actions.answer.pending}
-                            onAnswer={answer}
-                            replyEnd={ends.has(item.key)}
-                          />
-                        </div>
-                      ),
-                    )}
-                  </PlanLive.Provider>
-                </WaitingTools.Provider>
+                <Resend.Provider value={running ? null : resend}>
+                  <WaitingTools.Provider value={waitingTools}>
+                    <PlanLive.Provider value={running}>
+                      {feed.items.map((item) =>
+                        item === pinned ? null : (
+                          <div
+                            key={item.key}
+                            className={cn(
+                              // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
+                              // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。
+                              // 记住的高度给滚动条用；留 16px 不裁，卡片的阴影画得出来
+                              "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_96px] [overflow-clip-margin:16px]",
+                              feed.fresh(item.key) &&
+                                "animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards]",
+                            )}
+                          >
+                            <ItemView
+                              item={item}
+                              sessionId={sessionId}
+                              root={project?.path}
+                              answering={item.kind === "ask" && actions.answer.pending}
+                              onAnswer={answer}
+                              replyEnd={ends.has(item.key)}
+                              question={ends.get(item.key)}
+                            />
+                          </div>
+                        ),
+                      )}
+                    </PlanLive.Provider>
+                  </WaitingTools.Provider>
+                </Resend.Provider>
               </RefillComposer.Provider>
             )}
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}

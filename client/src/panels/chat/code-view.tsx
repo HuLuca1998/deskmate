@@ -88,7 +88,7 @@ export function CodeView({
     </CodeBlockActions>
   );
   return (
-    <CodeBlock size={size} variant={variant} className={cn("border-border bg-secondary/40", className)}>
+    <CodeBlock size={size} variant={variant} className={className}>
       {title !== undefined ? (
         <CodeBlockHeader>
           <CodeBlockTitle className="font-mono font-normal text-muted-foreground">{title}</CodeBlockTitle>
@@ -100,9 +100,7 @@ export function CodeView({
       <CodeBlockContent wrap={wrap} lineNumbers={lineNumbers} className={cn("select-text", contentClassName)}>
         {lines.map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 行号就是身份，流式时只往后加
-          <span key={i} data-slot="code-block-line" className="block min-h-lh">
-            {line === "" ? "\n" : line}
-          </span>
+          <CodeBlockLine key={i}>{line === "" ? "" : line}</CodeBlockLine>
         ))}
       </CodeBlockContent>
     </CodeBlock>
@@ -127,7 +125,7 @@ export function DiffView({
   const d = diffLines(old, neu);
   const lines = useHighlightedCode(d.lines.join("\n"), langOfPath(path));
   return (
-    <CodeBlock size="sm" className={cn("border-border bg-secondary/40", className)}>
+    <CodeBlock size="sm" className={className}>
       <CodeBlockActions>
         <CopyButton text={neu} label={t("chat:copyCode")} />
       </CodeBlockActions>

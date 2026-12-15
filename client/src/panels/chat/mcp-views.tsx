@@ -36,7 +36,8 @@ import { rawToolData, toolDisplayTitle } from "./tool-views.ts";
 export function ToolStatusIcon({ tool }: { tool: ToolItem }) {
   const failed = tool.status === "failed" || (tool.exit !== undefined && tool.exit !== 0);
   if (failed) return <X className="size-3.5 shrink-0 text-destructive" aria-hidden />;
-  if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-ok" aria-hidden />;
+  // 做完的勾和计划一样用次要色：一屏不同时出现一排绿勾（product.md 第 144 条）；失败才上色
+  if (tool.status === "completed") return <Check className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
   if (toolSettled(tool)) return <Minus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
   return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />;
 }

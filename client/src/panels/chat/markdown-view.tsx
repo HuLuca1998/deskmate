@@ -172,7 +172,8 @@ function block(b: Block, i: number): ReactNode {
 }
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
-  return <CodeView code={code} lang={lang || "text"} title={lang || "text"} className="my-3" />;
+  // 正文里的代码块照 AI Elements 官网：头上语言名 + 复制，左边行号
+  return <CodeView code={code} lang={lang || "text"} title={lang || "text"} lineNumbers className="my-3" />;
 }
 
 /** 一块：源文字没变就不重解析、不重画（流式输出时只有最后一块在变，live 的那块） */

@@ -201,6 +201,7 @@
     "simplify": "Find places that could be simpler"
   },
   "reply": {
+    "retry": "Retry: send this question again",
     "copy": "Copy this reply"
   }
 }

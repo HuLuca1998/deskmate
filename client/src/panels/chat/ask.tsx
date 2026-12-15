@@ -1,4 +1,4 @@
-import { Ban, Check, CheckCheck, Clock, ShieldQuestion, X } from "lucide-react";
+import { Ban, Check, Clock, ShieldQuestion, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -250,8 +250,8 @@ export const AskCard = memo(function AskCard({
 const RANK: Record<string, number> = { reject_always: 0, reject_once: 1, allow_always: 2, allow_once: 3 };
 
 /**
- * 等着答的那张卡（照 AI Elements 的 Confirmation：图标 + 标题 + 要做的事 + 写字的按钮）。
- * 命令用代码块，主人看得清要跑的是什么；按钮写字，后果明明白白。
+ * 等着答的那张卡（照 AI Elements 的 Confirmation：细边框，一行「要你点头」+ 要做的事，按钮靠右写字）。
+ * 命令用代码块，主人看得清要跑的是什么；按钮写字，后果明明白白（硬规矩 7）。
  */
 function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boolean; onAnswer: Answer }) {
   const { t } = useT();
@@ -266,16 +266,14 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
     <section
       data-ask-pending
       aria-label={label}
-      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-2xl bg-card p-3.5 shadow-composer ring-1 ring-border"
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-lg border border-border p-4"
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-foreground/80">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-px">
-          <span className="text-caption font-medium text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 items-start gap-2.5">
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm font-medium">{label}</span>
           {ask.kind === "permission" ? (
-            <p className="m-0 text-body font-medium break-words select-text">{ask.title}</p>
+            <p className="m-0 text-sm break-words text-muted-foreground select-text">{ask.title}</p>
           ) : null}
         </div>
       </div>
@@ -303,9 +301,8 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
                   variant={once ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
                   disabled={pending}
                   onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
-                  className="dm-touch-target rounded-lg"
+                  className="dm-touch-target"
                 >
-                  {o.kind === "allow_always" ? <CheckCheck /> : ALLOW.has(o.kind) ? <Check /> : <X />}
                   {text}
                 </Button>
               );
