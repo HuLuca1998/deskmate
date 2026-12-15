@@ -47,7 +47,7 @@ export function ToggleView({ view, size, act }: { view: Of<"toggle">; size: Cell
         className={cn(
           "dm-press flex size-full items-center gap-2 rounded-(--tile-pill-radius) p-1.5 pr-3 text-left shadow-tile outline-none focus-visible:ring-2 focus-visible:ring-ring",
           view.on
-            ? "[background:linear-gradient(180deg,color-mix(in_srgb,var(--primary)_18%,var(--card)),color-mix(in_srgb,var(--primary)_11%,var(--card)))]"
+            ? "bg-accent" // 开着：平的选中底，强调色只在左边那颗圆上（第 144 条，不再叠渐变）
             : "[background:var(--tile-surface)] hover:bg-accent/40",
         )}
         aria-label={view.label}

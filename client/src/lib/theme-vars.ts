@@ -82,7 +82,7 @@ export function themeVars(theme: Theme): Record<string, string> {
 
   // —— 7. 圆角阶梯 ——
   const radius = Math.max(6, Math.min(14, Math.round(theme.radius * 0.75)));
-  const tileRadius = Math.min(26, Math.round(theme.radius * 1.35) + 8);
+  const tileRadius = Math.min(24, Math.round(theme.radius * 1.35) + 8); // 上限 24：和 rhea Card 的 min(radius-4xl, 24px) 一致
   const tilePillRadius = theme.radius >= 6 ? "9999px" : `${tileRadius}px`;
 
   // 浅色阴影与遮罩沿窗口底色相落到极暗处：暖底（如陶土）透出暖暗影，冷底透出冷暗影，不再写死冷蓝灰
@@ -203,17 +203,12 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--scrim-drawer": dark ? "rgb(0 0 0 / 0.88)" : lightShadow(0.56),
     "--tile-radius": `${tileRadius}px`,
     "--tile-pill-radius": tilePillRadius,
-    "--tile-surface": dark
-      ? `linear-gradient(180deg, ${fromOklch(Math.min(tileO.l + 0.02, 0.52), tileO.c, tileO.h)}, ${cardBg})`
-      : "linear-gradient(180deg, #ffffff, #ffffff)",
+    // 首页组件照 shadcn rhea 的 Card：平底、1px 细边（前景色 深 10% / 浅 5%）、一层 shadow-sm，不加顶部高光和渐变（第 144 条）
+    "--tile-surface": cardBg,
     "--lyrics-scrim": dark ? darkScrim(0.46) : "rgb(255 255 255 / 0.56)",
     "--lyrics-shadow": dark ? "0 1px 8px rgb(0 0 0 / 0.62)" : "0 1px 6px rgb(255 255 255 / 0.78)",
-    "--shadow-tile": dark
-      ? "inset 0 0 0 1px rgb(255 255 255 / 0.12), inset 0 1px 0.5px rgb(255 255 255 / 0.20), inset 0 -1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.26), 0 10px 26px rgb(0 0 0 / 0.30)"
-      : `inset 0 0 0 1px ${lightShadow(0.09)}, inset 0 1px 0 rgb(255 255 255 / 0.96), 0 1px 2px ${lightShadow(0.06)}, 0 8px 22px ${lightShadow(0.08)}`,
-    "--shadow-tile-hover": dark
-      ? "inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0.5px rgb(255 255 255 / 0.26), 0 4px 12px rgb(0 0 0 / 0.32), 0 16px 36px rgb(0 0 0 / 0.40)"
-      : `inset 0 0 0 1px ${lightShadow(0.13)}, inset 0 1px 0 rgb(255 255 255 / 1), 0 2px 6px ${lightShadow(0.08)}, 0 12px 28px ${lightShadow(0.11)}`,
+    "--shadow-tile": `inset 0 0 0 1px ${alphaInk(dark ? 0.1 : 0.05)}, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`,
+    "--shadow-tile-hover": `inset 0 0 0 1px ${alphaInk(dark ? 0.18 : 0.12)}, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`,
     // 输入框：照 Claude 客户端的 float / lifted 两档阴影（细描边 + 两层落影），聚焦时描边换成强调色的淡环
     "--shadow-composer": dark
       ? "0 0 0 0.5px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.25)"

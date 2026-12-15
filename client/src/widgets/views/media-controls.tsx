@@ -8,7 +8,8 @@ import { progressAt } from "../system/media.ts";
 /** 封面、进度条与播放控制共用件（media-view.tsx 与 lyrics-view.tsx 共用） */
 
 const ART_BASE =
-  "relative grid shrink-0 place-items-center overflow-hidden text-primary-foreground shadow-[inset_0_0_0_1px_var(--border)] [background:linear-gradient(140deg,var(--primary),color-mix(in_srgb,var(--primary)_35%,var(--card)))]";
+  // 没有封面时的占位：平的次要底 + 灰图标（第 144 条，不再画强调色渐变）
+  "relative grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]";
 
 const CTRL_BTN =
   "dm-press-icon grid shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none";
