@@ -179,7 +179,7 @@ const WAIT: KernelTool = {
   name: T.wait,
   title: "Deskmate · Wait for helpers",
   description:
-    "Block until any helper you started finishes or needs a decision, or the timeout passes. Optional: if you end your turn instead, Deskmate wakes you with the same events.",
+    "You usually do NOT need this. After you delegate, just end your turn — Deskmate notifies you automatically when a helper finishes or needs a decision, even several turns later, and wakes you with a fresh turn. Prefer ending your turn over blocking here. Call this only when you have nothing else to do and want to block inline: it blocks until any helper you started finishes or needs a decision, or the timeout passes.",
   inputSchema: object({
     timeout_s: { type: "number", description: "Seconds to wait, at most 90" },
   }),
