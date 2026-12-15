@@ -13,7 +13,6 @@ import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { shell } from "./lib/platform.ts";
-import { installPointerLight } from "./lib/pointer-light.ts";
 import "./index.css";
 import "./motion.css";
 
@@ -86,7 +85,6 @@ async function boot(): Promise<void> {
   const content = await page(settings, dock);
   const root = document.getElementById("root");
   if (!root) return;
-  installPointerLight();
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>

@@ -66,7 +66,7 @@ export function Stat({ added, removed }: { added: number; removed: number }) {
 
 /**
  * 可点开的一行，照 AI Elements 的 Trace：图标、标题、小字和箭头挨着排、不铺满整行，悬停只换字色不铺底；
- * 跑着的那行标题上扫一道光（shimmer）；点开的内容挂在左边一条细线下面。
+ * 点开的内容挂在左边一条细线下面。
  * 带 filePath 且落在项目内时，把行头拆成左右两个兄弟按钮（不嵌套）：点文件名在右侧打开，点行尾空白/统计/箭头展开。
  */
 function Row({
@@ -134,9 +134,7 @@ function Row({
           className="dm-press-row group/row flex h-7 w-fit max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 text-left text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring in-data-[status=error]:text-destructive"
         >
           {icon}
-          <span className={cn("min-w-0 truncate", mono && "font-mono text-xs", status === "running" && "shimmer")}>
-            {title}
-          </span>
+          <span className={cn("min-w-0 truncate", mono && "font-mono text-xs")}>{title}</span>
           {meta}
           <ChevronRight
             aria-hidden
@@ -216,7 +214,7 @@ export const ToolRow = memo(function ToolRow({
             </span>
           ) : null}
           {waiting ? (
-            <span className="shrink-0 text-caption font-medium text-primary">{t("chat:tool.waiting")}</span>
+            <span className="shrink-0 text-caption font-medium text-muted-foreground">{t("chat:tool.waiting")}</span>
           ) : (
             <>
               {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}

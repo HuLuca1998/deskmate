@@ -131,6 +131,12 @@ test("配置胶囊：模型、模式、思考在前；别的带名字", () => {
     pills.map((p) => p.label),
     ["g!", "FAST · off!", "X · v!"],
   );
+  assert.deepEqual(
+    pills.map((p) => p.extra),
+    [false, true, true],
+    "不认识的配置收进「更多设置」",
+  );
+  assert.equal(configPills([opt("e", "thought_level", "high")], words)[0]?.extra, false, "推理强度留在外面");
   assert.equal(
     configPills([{ id: "a", name: "A", value: "gone", choices: [], category: "mode" }], words)[0]?.label,
     "gone",

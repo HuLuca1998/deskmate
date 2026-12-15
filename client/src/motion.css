@@ -481,41 +481,6 @@
   }
 }
 
-/*
- * 跟着鼠标走的高光（lib/pointer-light.ts 写 --lx/--ly）：块上叠一层 ::before，鼠标所在处一团 240px 的柔光，
- * 进来淡入、离开淡出。动的是这层的背景位置（重画一小块），量过：首页 8 格扫来扫去，慢帧 0（见 08-motion）。
- */
-:where(.dm-lit) {
-  position: relative;
-}
-
-/* 自成一层叠放：光铺在块自己的底色之上、里面的字和控件之下，不盖字 */
-.dm-lit {
-  isolation: isolate;
-}
-
-.dm-lit::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(240px circle at var(--lx, 50%) var(--ly, 0%), var(--pointer-light), transparent 70%);
-  opacity: 0;
-  transition: opacity var(--dur-3) var(--ease-out-soft);
-}
-
-.dm-lit[data-lit]::before {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dm-lit::before {
-    display: none;
-  }
-}
-
 /* 刚加上的项目行亮一下：底下一层强调色，只动 opacity（找茬外壳 #10） */
 .dm-just-added {
   position: relative;

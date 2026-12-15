@@ -43,7 +43,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
         className="dm-press-row flex h-7 items-center gap-2 rounded-md pr-1 text-body text-muted-foreground outline-none transition-colors duration-(--dur-1) enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
-        <span className={cn("tabular-nums", active && "shimmer")}>{label}</span>
+        <span className="tabular-nums">{label}</span>
         {text ? (
           <ChevronRight
             aria-hidden

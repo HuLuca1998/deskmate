@@ -242,7 +242,7 @@ export function permLabel(o: { kind: string; name: string }, all: readonly { kin
 export function configPills(
   options: readonly ConfigOption[],
   words: ConfigWords,
-): { option: ConfigOption; label: string; prefix?: string }[] {
+): { option: ConfigOption; label: string; prefix?: string; extra: boolean }[] {
   return options
     .map((option, i) => ({
       option,
@@ -253,8 +253,12 @@ export function configPills(
     .map(({ option, rank }) => {
       const value = words.value(option, option.value);
       // 「高」「低」单看不知道说的是什么，推理强度前面带上名字（照 AI Elements Model Selector 的「Effort Medium」）
-      if (option.category === "thought_level") return { option, label: value, prefix: words.name(option) };
-      return { option, label: rank < 9 ? value : `${option.name} · ${value}` };
+      if (option.category === "thought_level")
+        return { option, label: value, prefix: words.name(option), extra: false };
+      // 不认识的（codex 的 Fast mode、Collaboration mode……）收进「更多设置」一颗钮里，底下一排只留模型、模式、推理强度
+      return rank < 9
+        ? { option, label: value, extra: false }
+        : { option, label: `${option.name} · ${value}`, extra: true };
     });
 }
 

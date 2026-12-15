@@ -1,4 +1,4 @@
-import { ArrowUp, ChevronDown, CornerDownLeft, ListOrdered, Square, X } from "lucide-react";
+import { ArrowUp, ChevronDown, CornerDownLeft, ListOrdered, SlidersHorizontal, Square, X } from "lucide-react";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
   DropdownMenu,
@@ -7,6 +7,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -161,6 +164,7 @@ export function Composer({
     ? t("chat:composer.usage", { used: tokens(usage.used), size: tokens(usage.size), percent: pct })
     : "";
   const pills = configPills(config, words);
+  const extras = pills.filter((p) => p.extra);
   return (
     <div className={cn("shrink-0 px-4 pb-4", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}>
       <div className="mx-auto w-full max-w-[760px]">
@@ -174,7 +178,7 @@ export function Composer({
         {/* 一整块：上面打字，下面一排是模型、模式这些配置、上下文用量和发送（AI Elements 的 Prompt Input，product.md 第 142 条） */}
         <InputGroup
           data-composer=""
-          className="dm-lit rounded-[22px] border-border bg-card shadow-composer transition-[box-shadow,border-color] duration-(--dur-2) has-[[data-slot=input-group-control]:focus-visible]:border-foreground/22! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-[[data-slot=input-group-control]:focus-visible]:shadow-composer-focus dark:bg-card"
+          className="rounded-[22px] border-border bg-card shadow-composer transition-[box-shadow,border-color] duration-(--dur-2) has-[[data-slot=input-group-control]:focus-visible]:border-foreground/22! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-[[data-slot=input-group-control]:focus-visible]:shadow-composer-focus dark:bg-card"
         >
           <InputGroupTextarea
             ref={area}
@@ -201,58 +205,72 @@ export function Composer({
                 compact && "min-h-11",
               )}
             >
-              {pills.map(({ option, label, prefix }) => (
-                <DropdownMenu key={option.id}>
-                  <Tip label={words.name(option)}>
+              {pills
+                .filter((p) => !p.extra)
+                .map(({ option, label, prefix }) => (
+                  <DropdownMenu key={option.id}>
+                    <Tip label={words.name(option)}>
+                      <DropdownMenuTrigger
+                        disabled={option.choices.length === 0}
+                        aria-label={words.name(option)}
+                        className={cn(
+                          "dm-press flex max-w-52 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground",
+                          compact ? "min-h-11" : "h-7",
+                        )}
+                      >
+                        {prefix ? <span className="shrink-0 opacity-70">{prefix}</span> : null}
+                        <span className="truncate text-foreground/85">{label}</span>
+                        <ChevronDown className="size-3 shrink-0 opacity-55" aria-hidden />
+                      </DropdownMenuTrigger>
+                    </Tip>
+                    <DropdownMenuContent
+                      side="top"
+                      align="start"
+                      sideOffset={8}
+                      className="max-w-80 min-w-56 rounded-xl p-1.5"
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-caption font-medium text-muted-foreground">
+                          {words.name(option)}
+                        </DropdownMenuLabel>
+                        <Choices option={option} words={words} onConfig={onConfig} />
+                      </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ))}
+              {extras.length > 0 ? (
+                <DropdownMenu>
+                  <Tip label={t("chat:config.more")}>
                     <DropdownMenuTrigger
-                      disabled={option.choices.length === 0}
-                      aria-label={words.name(option)}
+                      aria-label={t("chat:config.more")}
                       className={cn(
-                        "dm-press flex max-w-52 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground",
-                        compact ? "min-h-11" : "h-7",
+                        "dm-press flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground",
+                        compact ? "size-11" : "size-7",
                       )}
                     >
-                      {prefix ? <span className="shrink-0 opacity-70">{prefix}</span> : null}
-                      <span className="truncate text-foreground/85">{label}</span>
-                      <ChevronDown className="size-3 shrink-0 opacity-55" aria-hidden />
+                      <SlidersHorizontal className="size-3.5" aria-hidden />
                     </DropdownMenuTrigger>
                   </Tip>
-                  <DropdownMenuContent
-                    side="top"
-                    align="start"
-                    sideOffset={8}
-                    className="max-w-80 min-w-56 rounded-xl p-1.5"
-                  >
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-caption font-medium text-muted-foreground">
-                        {words.name(option)}
-                      </DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        value={option.value}
-                        onValueChange={(v) => typeof v === "string" && v !== option.value && onConfig(option.id, v)}
-                      >
-                        {option.choices.map((c) => (
-                          <DropdownMenuRadioItem
-                            key={c.value}
-                            value={c.value}
-                            closeOnClick
-                            className="items-start rounded-lg py-1.5"
-                          >
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                              <span className="truncate text-body">{words.value(option, c.value)}</span>
-                              {c.description ? (
-                                <span className="line-clamp-2 text-caption leading-snug text-muted-foreground">
-                                  {c.description}
-                                </span>
-                              ) : null}
-                            </span>
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuGroup>
+                  <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-60 rounded-xl p-1.5">
+                    {extras.map(({ option }) => (
+                      <DropdownMenuSub key={option.id}>
+                        <DropdownMenuSubTrigger
+                          disabled={option.choices.length === 0}
+                          className="gap-3 rounded-lg py-1.5"
+                        >
+                          <span className="min-w-0 flex-1 truncate text-body">{words.name(option)}</span>
+                          <span className="max-w-32 shrink-0 truncate text-caption text-muted-foreground">
+                            {words.value(option, option.value)}
+                          </span>
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="max-w-80 min-w-56 rounded-xl p-1.5">
+                          <Choices option={option} words={words} onConfig={onConfig} />
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              ))}
+              ) : null}
             </div>
             {usage ? <ContextMeter used={usage.used} size={usage.size} compact={compact} label={usageLabel} /> : null}
             {running ? (
@@ -401,5 +419,34 @@ function ContextMeter({ used, size, compact, label }: { used: number; size: numb
         {pct >= 75 ? <p className="m-0 text-caption leading-snug text-warn">{t("chat:composer.contextFull")}</p> : null}
       </HoverCardContent>
     </HoverCard>
+  );
+}
+
+/** 一个配置项的几个取值（单选）：底下一排的下拉和「更多设置」的子菜单共用 */
+function Choices({
+  option,
+  words,
+  onConfig,
+}: {
+  option: ConfigOption;
+  words: ReturnType<typeof configWords>;
+  onConfig(id: string, value: string): void;
+}) {
+  return (
+    <DropdownMenuRadioGroup
+      value={option.value}
+      onValueChange={(v) => typeof v === "string" && v !== option.value && onConfig(option.id, v)}
+    >
+      {option.choices.map((c) => (
+        <DropdownMenuRadioItem key={c.value} value={c.value} closeOnClick className="items-start rounded-lg py-1.5">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-body">{words.value(option, c.value)}</span>
+            {c.description ? (
+              <span className="line-clamp-2 text-caption leading-snug text-muted-foreground">{c.description}</span>
+            ) : null}
+          </span>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }

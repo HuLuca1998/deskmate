@@ -266,14 +266,14 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
     <section
       data-ask-pending
       aria-label={label}
-      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-2xl bg-card p-3.5 shadow-composer ring-1 ring-primary/35"
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-2xl bg-card p-3.5 shadow-composer ring-1 ring-border"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-foreground/80">
           <Icon className="size-4" aria-hidden />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-px">
-          <span className="text-caption font-medium text-primary">{label}</span>
+          <span className="text-caption font-medium text-muted-foreground">{label}</span>
           {ask.kind === "permission" ? (
             <p className="m-0 text-body font-medium break-words select-text">{ask.title}</p>
           ) : null}

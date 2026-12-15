@@ -84,7 +84,7 @@ export function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded:
       ) : (
         <i aria-hidden className="size-2 rounded-[2px] bg-primary animate-breathe" />
       )}
-      <span className={cn("tabular-nums", text && meta.status !== "waiting" && "shimmer")}>{text}</span>
+      <span className="tabular-nums">{text}</span>
     </div>
   );
 }

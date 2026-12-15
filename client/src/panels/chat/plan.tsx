@@ -15,9 +15,10 @@ export const PlanLive = createContext(true);
 export function PlanStepIcon({ status }: { status: PlanEntry["status"] }) {
   const live = useContext(PlanLive);
   const { t } = useT();
-  if (status === "completed") return <Check className="mt-0.5 size-3.5 shrink-0 text-ok" aria-hidden />;
+  // 只有「正在做」的那步是前景色，其余退到次要色：一张卡上不同时出现绿勾、强调色转圈两种颜色
+  if (status === "completed") return <Check className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
   if (status === "in_progress" && live)
-    return <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" aria-hidden />;
+    return <LoaderCircle className="mt-0.5 size-3.5 shrink-0 animate-spin text-foreground/70" aria-hidden />;
   if (status === "in_progress")
     return (
       <Tip label={t("chat:plan.stopped")}>
@@ -28,7 +29,6 @@ export function PlanStepIcon({ status }: { status: PlanEntry["status"] }) {
 }
 
 function Entries({ entries }: { entries: readonly PlanEntry[] }) {
-  const live = useContext(PlanLive);
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0 text-body">
       {entries.map((e, i) => (
@@ -40,7 +40,7 @@ function Entries({ entries }: { entries: readonly PlanEntry[] }) {
               "min-w-0 break-words select-text",
               e.status === "completed" && "text-muted-foreground line-through decoration-muted-foreground/40",
               e.status === "pending" && "text-muted-foreground",
-              e.status === "in_progress" && live && "shimmer",
+              e.status === "in_progress" && "text-foreground",
             )}
           >
             {e.content}
@@ -68,7 +68,7 @@ export function Plan({ entries }: { entries: readonly PlanEntry[] }) {
 }
 
 /**
- * 钉在输入框上方：任务长了往下滚也看得见进度。顶上一条细进度条（只动 scaleX），
+ * 钉在输入框上方：任务长了往下滚也看得见进度（标题行的「1/5」），
  * 点标题行收起成一行，只留眼下在做的那项
  */
 export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
@@ -80,13 +80,8 @@ export function PinnedPlan({ entries }: { entries: readonly PlanEntry[] }) {
     <div data-pinned-plan className="shrink-0 px-4 pt-2">
       <section
         aria-label={t("chat:plan.title")}
-        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card/80 shadow-tile ring-1 ring-border"
+        className="relative mx-auto w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] overflow-hidden rounded-xl bg-card shadow-[inset_0_0_0_1px_var(--group-ring)]"
       >
-        <i
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-0.5 origin-left bg-primary transition-transform duration-(--dur-3) ease-(--ease-out-soft)"
-          style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
-        />
         <Tip label={label}>
           <button
             type="button"

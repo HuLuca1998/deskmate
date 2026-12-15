@@ -71,6 +71,27 @@ function fakeConfig(model: string) {
           },
         ]
       : []),
+    // 真 codex 还带这两个不归类的（2026-12-15 主人截图里见到）：界面上收进「更多设置」
+    {
+      id: "fast_mode",
+      name: "Fast mode",
+      type: "select" as const,
+      currentValue: "off",
+      options: [
+        { value: "off", name: "Off" },
+        { value: "on", name: "On" },
+      ],
+    },
+    {
+      id: "collaboration_mode",
+      name: "Collaboration mode",
+      type: "select" as const,
+      currentValue: "default",
+      options: [
+        { value: "default", name: "Default" },
+        { value: "pair", name: "Pair" },
+      ],
+    },
   ];
 }
 

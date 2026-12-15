@@ -7,9 +7,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* 跑着的那一行上扫一道光用 shadcn 的 shimmer（动 background-position，不是 transform/opacity）：
-   实测（2026-12-14，6 行同时扫光，1280×800 无头 Chromium、75Hz，3 轮各 2 秒）中位 13.3ms、最长 14.5ms、慢帧 0，和不扫光时一样；
-   减少动态时由 motion-reduce:shimmer-none 停掉 */
 
 @custom-variant dark (&:is(.dark *));
 

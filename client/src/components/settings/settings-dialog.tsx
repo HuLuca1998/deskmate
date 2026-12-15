@@ -52,7 +52,7 @@ function SectionItems({ items, env }: { items: readonly SettingItem[]; env: Sett
               <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
             ))
           ) : (
-            <div className="dm-lit rounded-xl bg-group px-4 shadow-[inset_0_0_0_1px_var(--group-ring)]">
+            <div className="rounded-xl bg-group px-4 shadow-[inset_0_0_0_1px_var(--group-ring)]">
               {block.items.map((item, i) => (
                 <SettingRow key={item.id} item={item} env={env} last={i === block.items.length - 1} />
               ))}

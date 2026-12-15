@@ -151,6 +151,7 @@
     "model": "模型",
     "mode": "模式",
     "thought_level": "推理强度",
+    "more": "更多设置",
     "value": {
       "read-only": "只读",
       "agent": "可改文件",

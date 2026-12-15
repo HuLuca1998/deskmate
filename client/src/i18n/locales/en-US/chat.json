@@ -151,6 +151,7 @@
     "model": "Model",
     "mode": "Mode",
     "thought_level": "Reasoning",
+    "more": "More options",
     "value": {
       "read-only": "Read only",
       "agent": "Can edit",
