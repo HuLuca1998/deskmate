@@ -15,6 +15,7 @@ import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } fro
 import { checkDismiss } from "./web-check-dismiss.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
+import { watchHealth } from "./web-check-health.mjs";
 import { checkIsland } from "./web-check-island.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
@@ -496,6 +497,7 @@ async function checkSize(chromium, size) {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
+    const health = watchHealth(page);
     const shot = (name) => page.screenshot({ path: path.join(out, `${size.id}-${name}.png`) });
     const settle = () => page.waitForTimeout(450);
 
@@ -529,6 +531,7 @@ async function checkSize(chromium, size) {
 
     step("对话页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     step("页面没有报错", errors.length === 0, errors.join(" | "));
+    await health(step);
     await shot("4-end");
   } catch (err) {
     step("走完全程", false, String(err?.message ?? err).split("\n")[0].slice(0, 200));
