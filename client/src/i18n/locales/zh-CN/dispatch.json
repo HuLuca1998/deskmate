@@ -18,6 +18,16 @@
     "openChat": "打开子对话",
     "scoreLabel": "评分 {{score}}"
   },
+  "monitor": {
+    "title": "任务总览",
+    "empty": "这个对话还没派过下级。",
+    "name": "名称",
+    "runtime": "运行时间",
+    "context": "上下文",
+    "done": "已完成（{{count}}）",
+    "working": "{{count}} 在干",
+    "finished": "{{count}} 完成"
+  },
   "roles": {
     "title": "子代理",
     "subtitle": "配置可供主 agent 派遣的角色、模型与思考深度，按配置与任务类型对照评分和表现。",

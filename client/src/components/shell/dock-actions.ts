@@ -1,5 +1,5 @@
 import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
-import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
+import { isChatPanelId, isMonitorPanelId } from "../../panels/chat/chat-panels.ts";
 import { type DockGroupSnapshot, isContentPanel } from "./panel-close.ts";
 import {
   type DropPosition,
@@ -90,6 +90,7 @@ export function getLastContentPanelId(api: DockviewApi): string | undefined {
 
 function componentForPanel(id: string): string | undefined {
   if (!isContentPanel(id)) return undefined;
+  if (isMonitorPanelId(id)) return "monitor";
   const isChat = isChatPanelId(id);
   const meta = panelMeta(id);
   if (!meta && !isChat) return undefined;

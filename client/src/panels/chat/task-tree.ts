@@ -60,3 +60,30 @@ export function nodePlanProgress(node: TaskNode): { done: number; total: number 
   for (const e of node.plan) if (e.status === "completed") done += 1;
   return { done, total: node.plan.length };
 }
+
+// ---- 任务监视面板（adr-026 2026-12-15 补记）----
+
+export type TaskRow = { node: TaskNode; depth: number };
+
+/** 把整棵树平铺成进程行（主对话在最前，按层序），验收角色不列入 */
+export function flattenTasks(node: TaskNode, depth: number, out: TaskRow[]): void {
+  if (!node.reviewer) out.push({ node, depth });
+  for (const c of node.children) flattenTasks(c, depth + 1, out);
+}
+
+/** 还在跑或等答复的算「进行中」；做完、出错、被停、达上限、归档的算「已完成」 */
+export function isActiveTask(n: TaskNode): boolean {
+  if (n.archived) return false;
+  const b = nodeBadge(n);
+  return b === "waiting" || b === "working";
+}
+
+/** 运行时长：现在减去开始时间，秒内给秒、小时内给分、再长给时分；没开始时间回 undefined */
+export function formatRuntime(startedAt: number | undefined, now: number): string | undefined {
+  if (!startedAt) return undefined;
+  const s = Math.max(0, Math.floor((now - startedAt) / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}

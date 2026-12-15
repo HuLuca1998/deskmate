@@ -18,6 +18,16 @@
     "openChat": "Open sub-chat",
     "scoreLabel": "Score {{score}}"
   },
+  "monitor": {
+    "title": "Tasks",
+    "empty": "This conversation has not delegated anything yet.",
+    "name": "Name",
+    "runtime": "Runtime",
+    "context": "Context",
+    "done": "Done ({{count}})",
+    "working": "{{count}} running",
+    "finished": "{{count}} done"
+  },
   "roles": {
     "title": "Sub-agents",
     "subtitle": "Configure roles, models, and reasoning levels for delegated agents, and compare performance by setup and task type.",

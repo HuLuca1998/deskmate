@@ -11,6 +11,12 @@ export const chatPanelId = (sessionId: string) => `${PREFIX}${sessionId}`;
 export const isChatPanelId = (id: string) => id.startsWith(PREFIX) && id.length > PREFIX.length;
 export const sessionIdFromPanel = (id: string) => (isChatPanelId(id) ? id.slice(PREFIX.length) : undefined);
 
+/** 任务监视面板（adr-026 2026-12-15 补记）：一个独立 dockview 面板，id 带它看的那个对话 */
+const MONITOR_PREFIX = "monitor:";
+export const monitorPanelId = (sessionId: string) => `${MONITOR_PREFIX}${sessionId}`;
+export const isMonitorPanelId = (id: string) => id.startsWith(MONITOR_PREFIX) && id.length > MONITOR_PREFIX.length;
+export const monitorSessionId = (id: string) => (isMonitorPanelId(id) ? id.slice(MONITOR_PREFIX.length) : undefined);
+
 /** 存下来的 dockview 版面里的对话面板：重启后先放行，对话清单到了再收掉已删的 */
 export function savedChatPanels(raw: unknown): string[] {
   const panels = (raw as { panels?: unknown } | null)?.panels;

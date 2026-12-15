@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
-import { attentionNodes, hasTaskOverview, nodeBadge, nodePlanProgress } from "./task-tree.ts";
+import {
+  attentionNodes,
+  flattenTasks,
+  formatRuntime,
+  hasTaskOverview,
+  isActiveTask,
+  nodeBadge,
+  nodePlanProgress,
+  type TaskRow,
+} from "./task-tree.ts";
 
 const make = (over: Partial<TaskNode> & { id: string }): TaskNode => ({
   agent: "codex",
@@ -65,4 +74,36 @@ test("nodePlanProgress 统计已完成步数", () => {
     ],
   });
   assert.deepEqual(nodePlanProgress(n), { done: 2, total: 3 });
+});
+
+test("flattenTasks 平铺整棵树、排除验收角色、按层序", () => {
+  const root = make({
+    id: "root",
+    children: [make({ id: "c1", children: [make({ id: "gc1" })] }), make({ id: "rev", reviewer: true })],
+  });
+  const out: TaskRow[] = [];
+  flattenTasks(root, 0, out);
+  assert.deepEqual(
+    out.map((r) => [r.node.id, r.depth]),
+    [
+      ["root", 0],
+      ["c1", 1],
+      ["gc1", 2],
+    ],
+  );
+});
+
+test("isActiveTask：在干/等答复算进行中，做完/出错/归档算已完成", () => {
+  assert.equal(isActiveTask(make({ id: "a", status: "running", job: "working" })), true);
+  assert.equal(isActiveTask(make({ id: "b", status: "waiting", job: "working" })), true);
+  assert.equal(isActiveTask(make({ id: "c", job: "done" })), false);
+  assert.equal(isActiveTask(make({ id: "d", job: "failed" })), false);
+  assert.equal(isActiveTask(make({ id: "e", job: "working", archived: true })), false);
+});
+
+test("formatRuntime：秒内给秒、时内给分、再长给时分，无开始时间回 undefined", () => {
+  assert.equal(formatRuntime(undefined, 1000), undefined);
+  assert.equal(formatRuntime(1_000_000, 1_045_000), "45s");
+  assert.equal(formatRuntime(1_000_000, 1_125_000), "2m");
+  assert.equal(formatRuntime(1_000_000, 4_725_000), "1h 2m");
 });

@@ -13,7 +13,7 @@ import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use-chat.ts";
-import { useGoal, useTaskTree } from "../../hooks/use-dispatch.ts";
+import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { qk } from "../../lib/query-keys.ts";
@@ -28,7 +28,7 @@ import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-fil
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan, PlanLive } from "./plan.tsx";
 import { Suggestions } from "./suggestions.tsx";
-import { TaskPanel } from "./task-panel.tsx";
+import { MonitorStrip } from "./task-monitor.tsx";
 import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
 import { useFeed } from "./use-feed.ts";
@@ -80,7 +80,6 @@ export function ChatPanel({
   const workbench = useWorkbench(sessionId, panel);
   const openPanel = useOpenPanel();
   const isMain = meta !== undefined && meta.parent === undefined;
-  const taskTree = useTaskTree(sessionId);
   const goalState = useGoal(isMain ? sessionId : undefined);
 
   useEffect(() => {
@@ -229,9 +228,7 @@ export function ChatPanel({
           onAct={async (action, note) => (await goalState.act.run({ action, note })) !== undefined}
         />
       ) : null}
-      <PlanLive.Provider value={running}>
-        <TaskPanel tree={taskTree.tree} currentSessionId={sessionId} />
-      </PlanLive.Provider>
+      <MonitorStrip sessionId={sessionId} />
       <div className="relative min-h-0 flex-1">
         <div
           ref={feed.attach}

@@ -10,7 +10,14 @@ import { DUR, exit } from "../../lib/motion.ts";
 import { isDesktop, useVisualViewportLayout } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { ChatPanel } from "../../panels/chat/chat-panel.tsx";
-import { chatPanelId, isChatPanelId, sessionIdFromPanel } from "../../panels/chat/chat-panels.ts";
+import {
+  chatPanelId,
+  isChatPanelId,
+  isMonitorPanelId,
+  monitorSessionId,
+  sessionIdFromPanel,
+} from "../../panels/chat/chat-panels.ts";
+import { TaskMonitorPanel } from "../../panels/chat/task-monitor.tsx";
 import { showWhenReady, workbenchOf } from "../../panels/chat/workbench/bus.ts";
 import { viewOpener, viewOpenKey } from "../../panels/chat/workbench/views.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
@@ -183,6 +190,10 @@ export function CompactShell({ controls }: CompactShellProps) {
     }
     if (activeId === SESSIONS_PANEL) {
       return <SessionsPanel onOpenPanel={openPanel} />;
+    }
+    if (isMonitorPanelId(activeId)) {
+      const sessionId = monitorSessionId(activeId);
+      return sessionId ? <TaskMonitorPanel sessionId={sessionId} /> : null;
     }
     if (isChatPanelId(activeId)) {
       const sessionId = sessionIdFromPanel(activeId);
