@@ -162,43 +162,42 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await act(page.locator("[data-goal-toggle]"));
     await settle();
 
-    // ---- 3. 任务面板与子对话 ----
-    await page.locator("[data-task-strip]").waitFor({ timeout: 8000 });
-    await act(page.locator("[data-task-strip]"));
-    await page.locator("[data-task-panel]").waitFor({ timeout: 5000 });
+    // ---- 3. 监视面板与子对话 ----
+    await page.locator("[data-monitor-strip]").waitFor({ timeout: 8000 });
+    await act(page.locator("[data-monitor-strip]"));
+    await page.locator("[data-monitor-row]").first().waitFor({ timeout: 5000 });
     await settle();
 
-    const taskNodeCount = await page.locator("[data-task-node]").count();
-    const hasAttention = (await page.locator("[data-task-attention]").count()) === 1;
-    step(
-      "任务面板展开展示多层下级与异常置顶提醒",
-      taskNodeCount >= 5 && hasAttention,
-      `${taskNodeCount} 个下级节点，attention=${hasAttention}`,
-    );
-    step("任务面板不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
-    await shot("dispatch-tasks-dark");
+    // 先把已完成组展开，好数上全部进程
+    const doneToggle0 = page.locator("[data-monitor-done-toggle]");
+    if ((await doneToggle0.count()) === 1 && (await doneToggle0.getAttribute("aria-expanded")) === "false") {
+      await act(doneToggle0);
+      await settle();
+    }
+    const taskNodeCount = await page.locator("[data-monitor-row]").count();
+    step("监视面板平铺展示主对话与下级进程", taskNodeCount >= 2, `${taskNodeCount} 个进程行`);
+    step("监视面板不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
+    await shot("dispatch-monitor-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await settle();
-    await shot("dispatch-tasks-light");
+    await shot("dispatch-monitor-light");
     await page.emulateMedia({ colorScheme: "dark" });
     await settle();
 
-    // 折叠再展开带子计划的下级节点
-    const nestedToggle = page.locator("[data-task-toggle]").first();
-    const wasExpanded = await nestedToggle.getAttribute("aria-expanded");
-    await act(nestedToggle);
-    await settle();
-    const toggledExpanded = await nestedToggle.getAttribute("aria-expanded");
-    await act(nestedToggle);
-    await settle();
-    step(
-      "下级节点可折叠与展开",
-      wasExpanded !== toggledExpanded,
-      `${wasExpanded} → ${toggledExpanded}`,
-    );
+    // 已完成分组折叠再展开（示例数据里有已完成的下级）
+    const doneToggle = page.locator("[data-monitor-done-toggle]").first();
+    if ((await doneToggle.count()) === 1) {
+      const wasExpanded = await doneToggle.getAttribute("aria-expanded");
+      await act(doneToggle);
+      await settle();
+      const toggledExpanded = await doneToggle.getAttribute("aria-expanded");
+      await act(doneToggle);
+      await settle();
+      step("已完成分组可折叠与展开", wasExpanded !== toggledExpanded, `${wasExpanded} → ${toggledExpanded}`);
+    }
 
-    // 点开一个下级对话看全过程（只读底栏 + 收起的 notice）
-    await act(page.locator("[data-task-open]").first());
+    // 点一个下级进程打开它的子对话看全过程（只读底栏 + 收起的 notice）
+    await act(page.locator("[data-monitor-row]").nth(1));
     await page.locator("[data-chat-subsession]").waitFor({ timeout: 8000 });
     await settle();
     const hasSubBar = (await page.locator("[data-chat-subsession]").count()) === 1;
@@ -230,12 +229,12 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await openFromNav("新对话");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
-    const emptyTaskCount = await page.locator("[data-task-overview]").count();
+    const emptyTaskCount = await page.locator("[data-monitor-strip]").count();
     const hasGoalTrigger = (await page.locator("[data-chat-goal]").count()) === 1;
     step(
-      "无计划无下级的对话不展示任务面板且保留目标入口",
+      "无计划无下级的对话不展示监视入口且保留目标入口",
       emptyTaskCount === 0 && hasGoalTrigger,
-      `taskOverview=${emptyTaskCount} goalTrigger=${hasGoalTrigger}`,
+      `monitorStrip=${emptyTaskCount} goalTrigger=${hasGoalTrigger}`,
     );
 
     step("派遣界面巡检零报错", errors.length === 0, errors.join(" | "));
