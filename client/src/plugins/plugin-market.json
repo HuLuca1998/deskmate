@@ -58,5 +58,20 @@
     "author": "HuLuca1998",
     "icon": "brain",
     "tags": ["agent", "memory", "mcp"]
+  },
+  {
+    "id": "browsers",
+    "name": {
+      "zh-CN": "浏览器管家",
+      "en-US": "Browsers"
+    },
+    "summary": {
+      "zh-CN": "看本机所有用 agent-browser 起的浏览器，不管是对话里、终端里还是抓包脚本起的：开着几个、谁起的、有头无头、在哪些页、占多少内存、走什么代理和出口 IP、抓包存在哪；无头的点一下截一张看，不用的手动关掉。给 agent 一组工具：列浏览器、截图、起浏览器、透传 agent-browser 命令（自动带上原启动参数，不会把浏览器意外重启）、关浏览器、查抓包。",
+      "en-US": "See every browser started by agent-browser on this machine, whether from a chat, a terminal or a capture script: how many, who started them, headed or headless, which pages, memory, proxy and exit IP, where captures are saved; take a one-off screenshot of a headless one, or close what you no longer need. Gives agents tools to list, screenshot, launch, pass through any agent-browser command (keeping the original launch flags so the browser is never restarted by accident), close browsers and query captures."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-browsers",
+    "author": "HuLuca1998",
+    "icon": "globe",
+    "tags": ["browser", "agent", "mcp"]
   }
 ]
