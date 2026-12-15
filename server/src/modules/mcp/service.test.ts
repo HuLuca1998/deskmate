@@ -369,6 +369,32 @@ test("每次调用记进对话：开始、结束各一条；插件的视图数�
   assert.deepEqual(done?.view, view);
 });
 
+test("内核派遣工具也记进对话流（治 null）", async () => {
+  const { service } = setup();
+  const mount = service.createMount("chat", false);
+  service.kernel = {
+    list: () => [],
+    call: (_token, name) =>
+      name === "agents__roles"
+        ? Promise.resolve({
+            content: [{ type: "text" as const, text: '{"roles":[]}' }],
+          })
+        : undefined,
+  };
+  const calls: { state: string; title?: string; result?: { text?: string } }[] =
+    [];
+  service.onCall = (_t, c) => calls.push(c);
+  const r = await service.callFor(mount, "agents__roles", {});
+  assert.deepEqual(r, { content: [{ type: "text", text: '{"roles":[]}' }] });
+  assert.deepEqual(
+    calls.map((c) => c.state),
+    ["running", "done"],
+  );
+  // 关键：结果记下来了、不是空的——不记就 pickView 落到 json:null，界面显示「没有内容」
+  assert.equal(calls[1]?.title, "agents__roles");
+  assert.equal(calls[1]?.result?.text, '{"roles":[]}');
+});
+
 test("下游服务带了 view 也不收、不交给 agent", async () => {
   const { service } = setup();
   await service.addOwners([owner]);

@@ -350,7 +350,19 @@ export class McpService {
     const own = mount.readonly
       ? undefined
       : this.kernel?.call(mount.token, name, args);
-    if (own) return own;
+    if (own) {
+      // 内核派遣工具也记进对话流（adr-026 2026-12-15 补记）：不记的话界面只有 agent 报的裸调用、
+      // 没有结果，pickView 落到 json:null，每个 agents__* 都显示「没有内容」
+      const rec = recordCall(this.onCall, mount.token, {
+        tool: name,
+        title: name,
+        args,
+      });
+      return own.then(
+        (r) => rec.done(r),
+        (err: unknown) => rec.done(errorResult(String(err))),
+      );
+    }
     const e = this.visible(mount).find((x) => x.exposed === name);
     if (!e)
       return errorResult(
