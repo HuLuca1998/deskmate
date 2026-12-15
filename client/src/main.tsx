@@ -12,6 +12,7 @@ import { RootFallback } from "./components/errors/fallbacks.tsx";
 import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
+import { pressOnFrameFocus } from "./lib/iframe-press.ts";
 import { shell } from "./lib/platform.ts";
 import "@fontsource-variable/inter";
 import "./index.css";
@@ -40,6 +41,14 @@ const desktopOk = desktop && PLUGIN_ID.test(desktop.plugin) && /^[a-z][a-z0-9-]{
 const pinned = readPanelId(query.get("pin") ?? undefined);
 document.documentElement.dataset.shell = shell;
 if (island || stage || drag || desktop) document.documentElement.dataset.view = view ?? "";
+
+// 点进插件页面（iframe）也算点了外面：开着的菜单、弹出框照常关（lib/iframe-press.ts）
+pressOnFrameFocus(window, document, (type) => {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
+  return type.startsWith("pointer")
+    ? new PointerEvent(type, { ...init, pointerType: "mouse", isPrimary: true })
+    : new MouseEvent(type, init);
+});
 /** 盖在桌面上的透明窗口（岛、舞台、拖影、桌面卡片）出错时什么都不画，别在桌面上糊一块错误页 */
 const overlay = island || stage || drag || Boolean(desktop);
 

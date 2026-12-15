@@ -85,6 +85,8 @@
  * Electron 按「谁画在上面」算，画在上面的每一块空白都必须显式写 drag，
  * 包括贴顶分组标题栏、它的空白占位 .dv-void-container、侧栏上方 44px .dm-menu-drag 与底下的 .dm-topbar；
  * 所有可点与可拖组的元素（标题、按钮、下拉、模态遮罩期间整条顶栏）一律 no-drag。
+ * 菜单、下拉、弹出框、对话框开着时整条顶栏也 no-drag：拖动区上的点击被系统拿去拖窗口，网页收不到，
+ * 开着的菜单就不知道「点了外面」、关不掉（主人 2026-12-15「点击其他区域不会自动关闭」）。
  */
 html[data-shell="desktop"] .dm-topbar,
 html[data-shell="desktop"] .dm-menu-drag,
@@ -103,7 +105,11 @@ html[data-shell="desktop"] .dv-groupview[data-top] > .dv-tabs-and-actions-contai
 [data-modal] .dm-topbar,
 [data-modal] .dm-menu-drag,
 [data-modal] .dv-tabs-and-actions-container,
-[data-modal] .dv-tabs-and-actions-container > .dv-void-container {
+[data-modal] .dv-tabs-and-actions-container > .dv-void-container,
+html:has(:is([role="menu"], [role="listbox"], [role="dialog"])) .dm-topbar,
+html:has(:is([role="menu"], [role="listbox"], [role="dialog"])) .dm-menu-drag,
+html:has(:is([role="menu"], [role="listbox"], [role="dialog"])) .dv-tabs-and-actions-container,
+html:has(:is([role="menu"], [role="listbox"], [role="dialog"])) .dv-tabs-and-actions-container > .dv-void-container {
   -webkit-app-region: no-drag !important;
 }
 

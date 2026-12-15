@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
+import { checkDismiss } from "./web-check-dismiss.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { checkIsland } from "./web-check-island.mjs";
@@ -554,6 +555,9 @@ if (hasFlag("themes")) {
     const reduced = await checkReducedMotion({ chromium, startServer, size });
     for (const line of reduced.lines) console.log(line);
     failed += reduced.failed;
+    const dismiss = await checkDismiss({ chromium, startServer, size });
+    for (const line of dismiss.lines) console.log(line);
+    failed += dismiss.failed;
     const dispatch = await checkDispatch({ chromium, startServer, size, out });
     for (const line of dispatch.lines) console.log(line);
     failed += dispatch.failed;
