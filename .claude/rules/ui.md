@@ -20,5 +20,5 @@ paths:
 **其余都是「现在的样子」，不是上限**
 
 - 尺寸档、圆角、层次、时长曲线、组件长相都可以做得更好：先想主人什么时候、怎么用这一块，放开做成实物，截图看（一深一浅、三种尺寸），定了再回去改规范。
-- 底座用 shadcn（base-nova）和 AI Elements，自己包一层；新数值进 `index.css` / `theme-vars.ts` 当变量，不散写在组件里。
+- 底座用 shadcn（base-rhea）和 AI Elements，自己包一层；新数值进 `index.css` / `theme-vars.ts` 当变量，不散写在组件里。
 - 交给用户前跑 `make web-check`；真客户端不在用户桌面上起，用户靠发布后更新正式版来试。

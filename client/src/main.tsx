@@ -13,6 +13,7 @@ import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { shell } from "./lib/platform.ts";
+import "@fontsource-variable/inter";
 import "./index.css";
 import "./motion.css";
 

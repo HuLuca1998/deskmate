@@ -54,6 +54,8 @@ export function themeVars(theme: Theme): Record<string, string> {
   // —— 4. 强调色四态与可读字色 ——
   // 极端自定义主题若强调色与面板底过近，自动微调到 ≥ 3.0（WCAG 非文本控件底线）
   const primary = ensureContrast(theme.accent, [panelBg], THEME_RULES.primaryContrastMin, dir);
+  // 焦点环照 shadcn 原版用中灰（深色 #737373、浅色 #a1a1a1 那一档），不用强调色：一圈亮白边太扎眼（第 144 条）
+  const ring = mixOklch(foreground, panelBg, dark ? 0.52 : 0.62);
   const primaryInk = pickInk(primary);
   const primaryText = ensureContrast(primary, [surfaceTool, panelBg, cardBg], THEME_RULES.textContrastMin, dir);
   const primarySoft = toRgba(primary, dark ? 0.15 : 0.11);
@@ -111,7 +113,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--destructive": danger,
     "--border": borderSoft,
     "--input": inputBorder,
-    "--ring": primary,
+    "--ring": ring,
     "--radius": `${radius}px`,
     // 菜单：L0 纯色窗口底，不透出光晕（用户 2026-12-01 截图指出过渐变）
     "--sidebar": windowBg,
@@ -122,7 +124,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--sidebar-accent": dark ? alphaInk(0.1) : "rgb(255 255 255 / 0.66)",
     "--sidebar-accent-foreground": foreground,
     "--sidebar-border": borderStrong,
-    "--sidebar-ring": primary,
+    "--sidebar-ring": ring,
     // —— 层次、线条、四档文字、强调色四态 ——
     "--app-bg": `${appGlow}${windowBg}`,
     "--window": windowBg,

@@ -13,7 +13,8 @@
 @theme inline {
   --font-heading: var(--font-sans);
   /* macOS 原生的系统字体：西文 SF，中文苹方 */
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  /* 字体照主人给的 shadcn 预设（b27GcrRo）用 Inter（product.md 第 144 条）；中文 Inter 没有，落到苹方 */
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   /* 字号阶梯（06-ui §1「字号定一次」）：7 档整像素，避免半像素在非 Retina 屏发虚，最低不低于 10px；
      read 只给成段阅读的字（对话正文、用户的话、输入框），照 Claude 客户端对话区的 14px（product.md 第 142 条：13px 读久了累） */
