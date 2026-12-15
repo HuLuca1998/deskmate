@@ -27,7 +27,7 @@ export async function runChatArchiveCheck(
       `(() => { const b = document.querySelector(${JSON.stringify(sel)}); b?.click(); return Boolean(b); })()`,
     );
   const row = `[data-chat-session="${sessionId}"]`;
-  settings.patch({ appearance: { palette: "graphite", mode: "dark" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "dark" } });
   await open(sessionId);
   await wait(700);
   await js(
@@ -46,7 +46,7 @@ export async function runChatArchiveCheck(
   result.viewAll = await click("[data-sessions-view-all]");
   await wait(900);
   await shot("chat-sessions-active-dark");
-  settings.patch({ appearance: { palette: "graphite", mode: "light" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "light" } });
   result.tab = await click('[data-sessions-tab="archived"]');
   await wait(900);
   result.listed = await has(`[data-sessions-row="${sessionId}"]`);

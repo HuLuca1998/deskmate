@@ -65,18 +65,18 @@ test("每个方案深浅两套都填全了，颜色都是合法的十六进制�
 });
 
 test("认得内置方案和自定义，不认别的", () => {
-  assert.ok(isPaletteId("vscode"));
+  assert.ok(isPaletteId("zinc"));
   assert.ok(isPaletteId(CUSTOM_ID));
   assert.ok(!isPaletteId("nope"));
   assert.ok(!isPaletteId(3));
 });
 
 test("方案 + 明暗 → 整套颜色；认不出的方案退回第一个", () => {
-  const forestLight = resolveTheme("forest", "light", DEFAULT_CUSTOM);
+  const forestLight = resolveTheme("stone", "light", DEFAULT_CUSTOM);
   assert.equal(forestLight.scheme, "light");
   assert.equal(
     forestLight.panel,
-    PALETTES.find((p) => p.id === "forest")?.light.panel,
+    PALETTES.find((p) => p.id === "stone")?.light.panel,
   );
   assert.equal(
     resolveTheme("nope", "dark", DEFAULT_CUSTOM).id,

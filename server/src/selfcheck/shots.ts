@@ -28,12 +28,12 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** 方案 × 明暗：一深一浅，加上圆角最小、最大的两个，看圆角阶梯 */
 const LOOKS = [
-  ["graphite", "dark"],
-  ["graphite", "light"],
-  ["vscode", "dark"],
-  ["forest", "light"],
+  ["neutral", "dark"],
+  ["neutral", "light"],
+  ["zinc", "dark"],
+  ["stone", "light"],
 ] as const;
-const DARK = { appearance: { palette: "graphite", mode: "dark" } };
+const DARK = { appearance: { palette: "neutral", mode: "dark" } };
 const MENU_MODES: MenuMode[] = ["icons", "hidden", "full"];
 
 export async function runShots(
@@ -175,7 +175,7 @@ export async function runShots(
   // --only=permissions：设置里的「权限」一深一浅，再叫一次缺麦克风，存申请弹窗
   if (services.only === "permissions" && services.permissions) {
     for (const mode of ["dark", "light"] as const) {
-      hub.patch({ appearance: { palette: "graphite", mode } });
+      hub.patch({ appearance: { palette: "neutral", mode } });
       ui.openSettings("permissions");
       await wait(900);
       await shot(`permissions-${mode}`);
@@ -207,7 +207,7 @@ export async function runShots(
         path.join(dir, "codex-sample"),
       );
     for (const mode of ["dark", "light"] as const) {
-      hub.patch({ appearance: { palette: "graphite", mode } });
+      hub.patch({ appearance: { palette: "neutral", mode } });
       ui.openSettings(section);
       // agent 的页第一次打开要现拉模型表（agy 要三秒左右），等它拉完再截
       await wait(section === "environment" ? 1500 : 6000);
@@ -262,8 +262,8 @@ export async function runShots(
   }
 
   for (const mode of ["dark", "light"] as const) {
-    const theme = `graphite-${mode}`;
-    hub.patch({ appearance: { palette: "graphite", mode } });
+    const theme = `neutral-${mode}`;
+    hub.patch({ appearance: { palette: "neutral", mode } });
     ui.openSettings("general");
     await wait(800);
     await shot(`settings-general-${theme}`);
@@ -292,7 +292,7 @@ export async function runShots(
 
   // 固定到桌面：首页拿出去成小窗口，客户端里留着「固定在桌面上」；一深一浅各一张，再放回来
   for (const mode of ["dark", "light"] as const) {
-    hub.patch({ appearance: { palette: "graphite", mode } });
+    hub.patch({ appearance: { palette: "neutral", mode } });
     services.pins.pin("home");
     await wait(1500);
     const pinWin = services.pinned.get("home");
@@ -317,7 +317,7 @@ export async function runShots(
     });
     for (const mode of ["dark", "light"] as const) {
       hub.patch({
-        appearance: { palette: "graphite", mode },
+        appearance: { palette: "neutral", mode },
         island: { expanded: false },
       });
       await wait(700);

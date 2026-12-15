@@ -59,9 +59,9 @@ export async function runSplitCheck(
   await wait(1500);
   await split("mouse");
   for (const mode of ["dark", "light"] as const) {
-    services.settings.patch({ appearance: { palette: "graphite", mode } });
+    services.settings.patch({ appearance: { palette: "neutral", mode } });
     await wait(900);
-    await shot(`split-graphite-${mode}`);
+    await shot(`split-neutral-${mode}`);
   }
 
   // 点右边那组的叉，量那一段的帧

@@ -33,7 +33,7 @@ export async function runChatMenuCheck(
   shot: Shot,
   wait: (ms: number) => Promise<unknown>,
 ): Promise<void> {
-  settings.patch({ appearance: { palette: "graphite", mode: "dark" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "dark" } });
   await wait(900);
   const row = `document.querySelector('[data-chat-session="${sessionId}"]')`;
   const menu = await js(
@@ -58,7 +58,7 @@ export async function runChatMenuCheck(
   // 菜单：重命名、归档、删除
   console.log(`CHAT menu delete: ${await item(win, 2)}`);
   await wait(600);
-  settings.patch({ appearance: { palette: "graphite", mode: "light" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "light" } });
   await wait(900);
   await shot("chat-menu-delete-light");
   await esc(win);

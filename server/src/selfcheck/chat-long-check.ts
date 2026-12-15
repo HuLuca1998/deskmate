@@ -74,7 +74,7 @@ export async function runChatLongCheck(
   await wait(500);
   const filled = await win.webContents.executeJavaScript(FILL(s.id));
   console.log(`CHAT long fill ${JSON.stringify(filled)}`);
-  settings.patch({ appearance: { palette: "graphite", mode: "dark" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "dark" } });
   console.log(`CHAT opened long: ${await open(s.id)}`);
   await wait(1500);
   await win.webContents.executeJavaScript(START_PROBE);
@@ -103,7 +103,7 @@ export async function runChatLongCheck(
     win.webContents.sendInputEvent({ type: "mouseMove", x: 400, y: 300 });
   }
   // 换主题和收菜单分开做：菜单的帧（menu-full-icons）只量菜单自己，不混进整页换色
-  settings.patch({ appearance: { palette: "graphite", mode: "light" } });
+  settings.patch({ appearance: { palette: "neutral", mode: "light" } });
   await wait(900);
   settings.patch({ menu: { mode: "icons" } });
   await wait(1200);

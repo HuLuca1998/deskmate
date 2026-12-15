@@ -66,7 +66,7 @@ export async function runMcpCheck(
     console.log(`MCP added: ${added}`);
 
     services.settings.patch({
-      appearance: { palette: "graphite", mode: "dark" },
+      appearance: { palette: "neutral", mode: "dark" },
     });
     services.ui.openSettings("mcp");
     await wait(2000);
@@ -99,9 +99,9 @@ export async function runMcpCheck(
     await wait(300);
 
     for (const mode of ["dark", "light"] as const) {
-      services.settings.patch({ appearance: { palette: "graphite", mode } });
+      services.settings.patch({ appearance: { palette: "neutral", mode } });
       await wait(900);
-      await shot(`mcp-graphite-${mode}`);
+      await shot(`mcp-neutral-${mode}`);
     }
 
     // 连不上的那条：点开看出错横幅
@@ -111,7 +111,7 @@ export async function runMcpCheck(
       setTimeout(() => row?.scrollIntoView({ block: "end" }), 50);
     })()`);
     await wait(900);
-    await shot("mcp-graphite-light-error");
+    await shot("mcp-neutral-light-error");
     services.ui.closeSettings();
     await wait(300);
   } finally {

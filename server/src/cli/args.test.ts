@@ -60,9 +60,9 @@ test("settings set：a.b=值 拼成嵌套的改动，值按类型转", () => {
     },
   );
   assert.deepEqual(
-    patchFrom(["appearance.mode=dark", "appearance.palette=forest"]),
+    patchFrom(["appearance.mode=dark", "appearance.palette=stone"]),
     {
-      appearance: { mode: "dark", palette: "forest" },
+      appearance: { mode: "dark", palette: "stone" },
     },
   );
 });

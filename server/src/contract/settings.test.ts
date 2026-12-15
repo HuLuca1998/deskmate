@@ -43,8 +43,8 @@ test("明暗、方案、语言只认认识的", () => {
   assert.equal(set({ appearance: { mode: "light" } }).appearance.mode, "light");
   assert.equal(set({ appearance: { mode: "dim" } }).appearance.mode, "system");
   assert.equal(
-    set({ appearance: { palette: "forest" } }).appearance.palette,
-    "forest",
+    set({ appearance: { palette: "stone" } }).appearance.palette,
+    "stone",
   );
   assert.equal(
     set({ appearance: { palette: "custom" } }).appearance.palette,
@@ -52,7 +52,7 @@ test("明暗、方案、语言只认认识的", () => {
   );
   assert.equal(
     set({ appearance: { palette: "midnight" } }).appearance.palette,
-    "claude",
+    "neutral",
   );
   assert.equal(set({ language: "en-US" }).language, "en-US");
   assert.equal(set({ language: "en" }).language, "system");

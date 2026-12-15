@@ -170,7 +170,7 @@ export async function runChatCheck(
   console.log(`CHAT follow-grow ${JSON.stringify(grow)}`);
 
   for (const mode of ["dark", "light"] as const) {
-    services.settings.patch({ appearance: { palette: "graphite", mode } });
+    services.settings.patch({ appearance: { palette: "neutral", mode } });
     await wait(900);
     await shot(`chat-demo-${mode}`);
   }
@@ -202,7 +202,7 @@ export async function runChatCheck(
     ["ask", "light"],
     ["perm", "dark"],
   ] as const) {
-    services.settings.patch({ appearance: { palette: "graphite", mode } });
+    services.settings.patch({ appearance: { palette: "neutral", mode } });
     console.log(`CHAT opened ${name}: ${await open(win, ids[name] ?? "")}`);
     await wait(1200);
     await shot(`chat-${name}-${mode}`);
@@ -242,7 +242,7 @@ export async function runChatCheck(
     wait,
   );
   services.settings.patch({
-    appearance: { palette: "graphite", mode: "dark" },
+    appearance: { palette: "neutral", mode: "dark" },
   });
   await runChatLiveCheck(
     win,
@@ -252,7 +252,7 @@ export async function runChatCheck(
     shot,
     wait,
     (mode) =>
-      services.settings.patch({ appearance: { palette: "graphite", mode } }),
+      services.settings.patch({ appearance: { palette: "neutral", mode } }),
   );
   await runChatLongCheck(
     win,

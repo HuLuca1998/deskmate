@@ -320,8 +320,9 @@ test("强调色亮的时候压在上面的字用深色，暗的时候用白色�
 });
 
 test("圆角按方案的 radius 推，夹在范围里；菜单用平的窗口底色", () => {
-  const sharp = themeVars(resolveTheme("vscode", "dark", DEFAULT_CUSTOM));
-  const soft = themeVars(resolveTheme("forest", "dark", DEFAULT_CUSTOM));
+  // 内置方案现在都是 shadcn 的同一档圆角：用自定义的两头比
+  const sharp = themeVars(resolveTheme(CUSTOM_ID, "dark", { ...DEFAULT_CUSTOM, radius: 4 }));
+  const soft = themeVars(resolveTheme(CUSTOM_ID, "dark", { ...DEFAULT_CUSTOM, radius: 22 }));
   const px = (v: string | undefined) => Number.parseInt(v ?? "0", 10);
   assert.ok(px(sharp["--radius"]) < px(soft["--radius"]));
   assert.ok(px(sharp["--tile-radius"]) < px(soft["--tile-radius"]));
@@ -330,7 +331,7 @@ test("圆角按方案的 radius 推，夹在范围里；菜单用平的窗口底
 });
 
 test("浅色遮罩与阴影跟随主题色相：暖灰主题不透出冷蓝灰", () => {
-  const warmScrim = themeVars(resolveTheme("claude", "light", DEFAULT_CUSTOM))["--scrim"] ?? "";
+  const warmScrim = themeVars(resolveTheme("stone", "light", DEFAULT_CUSTOM))["--scrim"] ?? "";
   const m = /rgb\((\d+)\s+(\d+)\s+(\d+)/.exec(warmScrim);
   assert.ok(m, `期望 rgb(...)，实际为 ${warmScrim}`);
   assert.ok(Number(m[1]) >= Number(m[3]), `暖灰主题浅色遮罩不应偏蓝：${warmScrim}`);

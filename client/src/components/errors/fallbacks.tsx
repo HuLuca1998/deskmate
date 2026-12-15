@@ -57,7 +57,7 @@ function useFallbackTheme(): void {
   useLayoutEffect(() => {
     const html = document.documentElement;
     const query = window.matchMedia(DARK_QUERY);
-    const apply = () => applyThemeVars(PALETTES[0]?.id ?? "claude", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
+    const apply = () => applyThemeVars(PALETTES[0]?.id ?? "neutral", query.matches ? "dark" : "light", DEFAULT_CUSTOM);
     if (!html.style.getPropertyValue("--window")) apply();
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);

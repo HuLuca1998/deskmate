@@ -1,14 +1,20 @@
 {
-  "mode": { "light": "Light", "dark": "Dark", "system": "Match system" },
+  "mode": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Match system"
+  },
   "palette": {
-    "claude": "Clay",
-    "graphite": "Graphite",
-    "mist": "Mist",
-    "forest": "Forest",
-    "aurora": "Aurora",
-    "vscode": "VS Code style",
-    "goland": "GoLand style",
-    "discord": "Discord style",
+    "neutral": "Neutral",
+    "zinc": "Zinc",
+    "stone": "Stone",
+    "slate": "Slate",
+    "gray": "Gray",
+    "blue": "Blue",
+    "green": "Green",
+    "orange": "Orange",
+    "rose": "Rose",
+    "violet": "Violet",
     "custom": "Custom"
   },
   "language": {
