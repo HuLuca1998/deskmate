@@ -84,6 +84,7 @@
   "copied": "已复制",
   "copyCode": "复制代码",
   "plan": {
+    "done": "{{done}}/{{total}} 已完成",
     "title": "计划",
     "collapse": "收起计划",
     "expand": "展开计划",
@@ -186,6 +187,8 @@
     "closeOverlay": "收起视图"
   },
   "user": {
+    "copy": "复制",
+    "edit": "放回输入框改一改",
     "expand": "展开全部 · {{lines}} 行",
     "collapse": "收起",
     "lines": "{{lines}} 行"

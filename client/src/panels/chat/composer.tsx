@@ -176,10 +176,7 @@ export function Composer({
           />
         ) : null}
         {/* 一整块：上面打字，下面一排是模型、模式这些配置、上下文用量和发送（AI Elements 的 Prompt Input，product.md 第 142 条） */}
-        <InputGroup
-          data-composer=""
-          className="rounded-[22px] border-border bg-card shadow-composer transition-[box-shadow,border-color] duration-(--dur-2) has-[[data-slot=input-group-control]:focus-visible]:border-foreground/22! has-[[data-slot=input-group-control]:focus-visible]:ring-0! has-[[data-slot=input-group-control]:focus-visible]:shadow-composer-focus dark:bg-card"
-        >
+        <InputGroup data-composer="" className="overflow-hidden">
           <InputGroupTextarea
             ref={area}
             rows={1}

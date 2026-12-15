@@ -1,4 +1,13 @@
-import { Check, ChevronRight, Circle, CirclePause, LoaderCircle } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  CircleCheck,
+  CirclePause,
+  ListTodo,
+  LoaderCircle,
+} from "lucide-react";
 import { createContext, useContext, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PlanEntry } from "../../../../server/src/contract/chat/events.ts";
@@ -51,18 +60,49 @@ function Entries({ entries }: { entries: readonly PlanEntry[] }) {
   );
 }
 
+/**
+ * 对话里的计划：照 AI Elements 官网——一行「计划 · 3/3 已完成 ⌄」，点开是挂在左边一条细竖线下的各步，
+ * 不套卡片；做完的用圆圈勾，不划删除线
+ */
 export function Plan({ entries }: { entries: readonly PlanEntry[] }) {
   const { t } = useT();
+  const [open, setOpen] = useState(true);
   const { done, total } = planProgress(entries);
+  const label = t(open ? "chat:plan.collapse" : "chat:plan.expand");
   return (
-    <section data-plan aria-label={t("chat:plan.title")} className="rounded-xl bg-card px-3.5 py-3 shadow-composer">
-      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
-        {t("chat:plan.title")}
-        <span className="tabular-nums">
-          {done}/{total}
-        </span>
-      </div>
-      <Entries entries={entries} />
+    <section data-plan aria-label={t("chat:plan.title")} className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-fit items-center gap-2 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ListTodo className="size-4" aria-hidden />
+        <span className="text-foreground">{t("chat:plan.title")}</span>
+        <span className="tabular-nums">{t("chat:plan.done", { done, total })}</span>
+        <ChevronDown
+          className={cn("size-4 transition-transform duration-(--dur-1)", !open && "-rotate-90")}
+          aria-hidden
+        />
+      </button>
+      <Collapse open={open}>
+        <ul className="m-0 ml-2 flex list-none flex-col gap-1.5 border-l border-border py-0.5 pl-4 text-sm">
+          {entries.map((e, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 计划每次整张换，位置就是身份
+            <li key={i} className="flex items-start gap-2 text-muted-foreground">
+              {e.status === "completed" ? (
+                <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+              ) : (
+                <PlanStepIcon status={e.status} />
+              )}
+              <span className={cn("min-w-0 break-words select-text", e.status === "in_progress" && "text-foreground")}>
+                {e.content}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Collapse>
     </section>
   );
 }

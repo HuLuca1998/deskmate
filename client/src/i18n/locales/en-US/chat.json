@@ -84,6 +84,7 @@
   "copied": "Copied",
   "copyCode": "Copy code",
   "plan": {
+    "done": "{{done}} of {{total}} done",
     "title": "Plan",
     "collapse": "Collapse plan",
     "expand": "Expand plan",
@@ -186,6 +187,8 @@
     "closeOverlay": "Dismiss view"
   },
   "user": {
+    "copy": "Copy",
+    "edit": "Edit in the composer",
     "expand": "Show all · {{lines}} lines",
     "collapse": "Collapse",
     "lines": "{{lines}} lines"

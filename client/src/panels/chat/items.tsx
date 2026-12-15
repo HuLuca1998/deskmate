@@ -1,6 +1,16 @@
-import { AlertCircle, Bell, ChevronDown, ChevronRight, CornerDownRight, OctagonX, Sparkles } from "lucide-react";
-import { memo, useState } from "react";
+import {
+  AlertCircle,
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  CornerDownRight,
+  OctagonX,
+  Pencil,
+  Sparkles,
+} from "lucide-react";
+import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { allBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
@@ -185,8 +195,8 @@ export const ItemView = memo(function ItemView({
       return replyEnd ? (
         <div className="group/reply">
           <MarkdownView blocks={item.blocks} />
-          {/* Message Actions：悬停时露出，键盘聚焦、没有悬停的触屏上一直在 */}
-          <div className="mt-1 -mb-1 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--dur-1) group-hover/reply:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+          {/* Message Actions：照 AI Elements 官网，回答底下一排一直在 */}
+          <div className="mt-2 -mb-1 flex h-7 items-center gap-0.5">
             <CopyButton text={blocksSource(allBlocks(item.blocks))} label={t("chat:reply.copy")} />
           </div>
         </div>
@@ -215,37 +225,59 @@ export const ItemView = memo(function ItemView({
   }
 });
 
-/** 主人发的话：长的先收起，底下渐隐，点「展开」看全（找茬 C09） */
+/** 对话面板给的「把这段话放回输入框」：用户消息底下的「编辑」用 */
+export const RefillComposer = createContext<((text: string) => void) | null>(null);
+
+/** 主人发的话：靠右的气泡（AI Elements 官网的样子），底下一排复制、编辑；长的先收起，点「展开」看全（找茬 C09） */
 function UserBubble({ text }: { text: string }) {
+  const refill = useContext(RefillComposer);
   const { t } = useT();
   const { lines, long } = longMessage(text);
   const [open, setOpen] = useState(false);
   const folded = long && !open;
   const label = open ? t("chat:user.collapse") : t("chat:user.expand", { lines });
   return (
-    <Bubble variant="secondary" align="end" className="max-w-[85%]">
-      <BubbleContent
-        className={cn(
-          "rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text",
-          folded && "max-h-[18.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]",
-        )}
-      >
-        {text}
-      </BubbleContent>
-      {long ? (
-        <Tip label={label}>
-          <button
-            type="button"
-            aria-label={label}
-            aria-expanded={open}
-            onClick={() => setOpen((v) => !v)}
-            className="dm-press dm-touch-target mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-            {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
-          </button>
-        </Tip>
-      ) : null}
-    </Bubble>
+    <div className="flex flex-col items-end gap-1">
+      <Bubble variant="secondary" align="end" className="max-w-[85%]">
+        <BubbleContent
+          className={cn(
+            "rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text",
+            folded && "max-h-[18.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]",
+          )}
+        >
+          {text}
+        </BubbleContent>
+        {long ? (
+          <Tip label={label}>
+            <button
+              type="button"
+              aria-label={label}
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+              className="dm-press dm-touch-target mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+              {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
+            </button>
+          </Tip>
+        ) : null}
+      </Bubble>
+      <div className="flex h-7 items-center gap-0.5">
+        <CopyButton text={text} label={t("chat:user.copy")} />
+        {refill ? (
+          <Tip label={t("chat:user.edit")}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("chat:user.edit")}
+              onClick={() => refill(text)}
+              className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <Pencil />
+            </Button>
+          </Tip>
+        ) : null}
+      </div>
+    </div>
   );
 }
