@@ -453,14 +453,15 @@ export class DispatchService {
     });
   }
 
-  /** 下级的权限请求、提问：有上级就交给上级，回那个答复；没有上级照旧找主人 */
+  /** 下级的权限请求、提问：正在替上级干活时交给上级，回那个答复；干完活后主人直接插话或没有上级照旧找主人 */
   private route(
     id: string,
     ask: AskContent,
     signal: AbortSignal,
   ): Promise<Settled> | undefined {
     const s = this.d.sessions.raw(id);
-    if (!s?.parent || !this.d.sessions.raw(s.parent)) return undefined;
+    if (!s?.parent || s.job !== "working" || !this.d.sessions.raw(s.parent))
+      return undefined;
     // 验收角色不是上级派的：它要权限直接找主人（卡片开在它自己的对话里）
     if (this.consults.has(id)) return undefined;
     return this.asks.route(id, ask, signal);

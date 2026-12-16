@@ -142,7 +142,6 @@
     "reviewer": "Reviewer",
     "archived": "Archived",
     "waiting": "Waiting",
-    "subSessionNote": "Read-only sub-agent chat delegated by its lead.",
     "backToParent": "Back to lead chat",
     "roleTag": "Role {{role}}",
     "branch": "Branch {{branch}}",

@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Bot, CornerLeftUp } from "lucide-react";
+import { Archive, ArchiveRestore } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { turnBusy } from "./chat-panels.ts";
 import { cleanSessionTitle } from "./notice.ts";
 
 /**
- * 对话面板的周边条块：可双击改名的标题、状态行、归档条与子对话只读底栏。
+ * 对话面板的周边条块：可双击改名的标题、状态行与归档条。
  * 从 chat-panel.tsx 拆出以保持单文件精炼（03-code §2）。
  */
 
@@ -100,35 +100,6 @@ export function ArchivedBar({ onRestore }: { onRestore(): void }) {
         <Tip label={label}>
           <Button variant="secondary" size="icon-sm" aria-label={label} onClick={onRestore} className="rounded-md">
             <ArchiveRestore />
-          </Button>
-        </Tip>
-      </div>
-    </div>
-  );
-}
-
-/** 子对话底部只读提示栏：不提供输入框（adr-026 §7），给出回到上级对话的快捷入口 */
-export function SubSessionBar({ role, onBack }: { role?: string; onBack(): void }) {
-  const { t } = useT();
-  const label = t("dispatch:tasks.backToParent");
-  return (
-    <div className="shrink-0 px-4 pb-3" data-chat-subsession="">
-      <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
-        <Bot className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">
-          {t("dispatch:tasks.subSessionNote")}
-          {role ? <span className="ml-1.5 font-mono text-caption">({role})</span> : null}
-        </p>
-        <Tip label={label}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            data-subsession-back=""
-            aria-label={label}
-            onClick={onBack}
-            className="rounded-md"
-          >
-            <CornerLeftUp />
           </Button>
         </Tip>
       </div>

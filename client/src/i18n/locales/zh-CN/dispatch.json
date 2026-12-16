@@ -142,7 +142,6 @@
     "reviewer": "验收角色",
     "archived": "已归档",
     "waiting": "等答复",
-    "subSessionNote": "这是由上级派出的子代理对话（只读）。",
     "backToParent": "回到上级对话",
     "roleTag": "角色 {{role}}",
     "branch": "分支 {{branch}}",

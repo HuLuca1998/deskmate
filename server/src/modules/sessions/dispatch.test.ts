@@ -371,3 +371,42 @@ test("汇报取最后一条消息：有消息 id 的按最后一个 id；没有�
   );
   assert.equal(lastReply([{ t, type: "turnStart" }]), "");
 });
+
+test("子代理交活后主人可以直接发消息：记作主人的话、不重复通知上级，要权限时直接找主人", async () => {
+  const t = await tree();
+  const child = await t.start(t.lead, "TASK:echo first", "reviewer");
+  await until(() => t.told(t.lead)[0]);
+  assert.equal(t.sessions.raw(child)?.job, "done");
+
+  // 主人直接给子代理发消息
+  t.sessions.send(child, "TASK:echo direct");
+  await until(() =>
+    t.sessions
+      .get(child)
+      .events.some((e) => e.type === "text" && e.text.includes("done direct")),
+  );
+  await tick();
+  assert.ok(
+    t.sessions
+      .get(child)
+      .events.some((e) => e.type === "user" && e.text === "TASK:echo direct"),
+  );
+  // 不重复向上级发 finished 通知
+  assert.equal(t.told(t.lead).length, 1);
+
+  // 主人直接对话期间子代理要权限：卡片直接弹在子代理对话里，不再转给上级
+  t.sessions.send(child, "TASK:perm");
+  const card = await until(() => t.owner.list()[0]);
+  assert.equal(card.sessionId, child);
+  assert.equal(t.told(t.lead).length, 1);
+  t.owner.answer(card.id, { kind: "permission", optionId: "yes" });
+  await until(() =>
+    t.sessions
+      .get(child)
+      .events.some(
+        (e) => e.type === "text" && e.text.includes('"optionId":"yes"'),
+      ),
+  );
+  assert.equal(t.told(t.lead).length, 1);
+  t.sessions.shutdown();
+});

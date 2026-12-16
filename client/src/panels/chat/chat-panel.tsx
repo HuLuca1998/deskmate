@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { ArrowDown, LoaderCircle } from "lucide-react";
+import { ArrowDown, CornerLeftUp, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use
 import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
-import { ArchivedBar, ChatTitle, StatusLine, SubSessionBar } from "./chat-bars.tsx";
+import { ArchivedBar, ChatTitle, StatusLine } from "./chat-bars.tsx";
 import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
 import { ItemView, RefillComposer, Resend } from "./items.tsx";
@@ -255,9 +255,7 @@ export function ChatPanel({
 
       {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
       <StatusLine meta={meta} folded={folded} agent={agent} />
-      {meta.parent !== undefined ? (
-        <SubSessionBar role={meta.role} onBack={() => openPanel(chatPanelId(meta.parent as string))} />
-      ) : meta.archivedAt !== undefined ? (
+      {meta.archivedAt !== undefined ? (
         <ArchivedBar onRestore={() => void actions.update.run(sessionId, { archived: false })} />
       ) : (
         <Composer
@@ -310,6 +308,20 @@ export function ChatPanel({
             {meta.role}
           </span>
         ) : null}
+        {meta.parent !== undefined ? (
+          <Tip label={t("dispatch:tasks.backToParent")} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              data-subsession-back=""
+              aria-label={t("dispatch:tasks.backToParent")}
+              onClick={() => openPanel(chatPanelId(meta.parent as string))}
+              className="shrink-0 rounded-md text-muted-foreground hover:text-foreground"
+            >
+              <CornerLeftUp />
+            </Button>
+          </Tip>
+        ) : null}
         {meta.status === "error" ? (
           <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">
             {t("chat:status.error")}
@@ -325,6 +337,7 @@ export function ChatPanel({
       <div
         ref={panel}
         data-chat-panel={sessionId}
+        data-chat-subsession={meta.parent !== undefined ? "" : undefined}
         onKeyDown={workbench.onKeyDown}
         className={cn(
           "@container relative flex h-full flex-col bg-background text-foreground",

@@ -239,11 +239,11 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       step("已完成分组可折叠与展开", wasExpanded !== toggledExpanded, `${wasExpanded} → ${toggledExpanded}`);
     }
 
-    // 点一个下级进程打开它的子对话看全过程（只读底栏 + 收起的 notice）
+    // 点一个下级进程打开它的子对话看全过程（带与主对话一致的输入框 + 顶栏返回上级 + 收起的 notice）
     await act(page.locator("[data-monitor-row]").nth(1));
     await page.locator("[data-chat-subsession]").waitFor({ timeout: 8000 });
     await settle();
-    const hasSubBar = (await page.locator("[data-chat-subsession]").count()) === 1;
+    const hasSubComposer = (await page.locator("[data-chat-subsession] textarea").count()) === 1;
     const hasNotice = (await page.locator("[data-chat-notice]").count()) >= 1;
     const noticeCollapsed =
       hasNotice && (await page.locator("[data-chat-notice] button").first().getAttribute("aria-expanded")) === "false";
@@ -254,9 +254,9 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     const noticeExpanded =
       hasNotice && (await page.locator("[data-chat-notice] button").first().getAttribute("aria-expanded")) === "true";
     step(
-      "点下级打开只读子对话且 notice 默认收起可展开",
-      hasSubBar && hasNotice && noticeCollapsed && noticeExpanded,
-      `subBar=${hasSubBar} notice=${hasNotice} ${noticeCollapsed}→${noticeExpanded}`,
+      "点下级打开可发消息的子对话且 notice 默认收起可展开",
+      hasSubComposer && hasNotice && noticeCollapsed && noticeExpanded,
+      `subComposer=${hasSubComposer} notice=${hasNotice} ${noticeCollapsed}→${noticeExpanded}`,
     );
     if (size.id === "wide") {
       await shot("dispatch-subchat-dark");
