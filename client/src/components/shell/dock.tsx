@@ -7,8 +7,7 @@ import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { saveLayout } from "../../api/dock.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { ChatPanelContent } from "../../panels/chat/chat-panel.tsx";
-import { isChatPanelId, monitorSessionId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
-import { TaskMonitorPanel } from "../../panels/chat/task-monitor.tsx";
+import { isChatPanelId, savedChatPanels } from "../../panels/chat/chat-panels.ts";
 import { HomePanel } from "../../panels/home/home-panel.tsx";
 import { RolesPanel } from "../../panels/roles/roles-panel.tsx";
 import { SessionsPanel } from "../../panels/sessions/sessions-panel.tsx";
@@ -73,11 +72,6 @@ function SessionsContent({ containerApi }: IDockviewPanelProps) {
   return <SessionsPanel onOpenPanel={(id) => openPanel(containerApi, id)} />;
 }
 
-function MonitorContent({ api }: IDockviewPanelProps) {
-  const sessionId = monitorSessionId(api.id);
-  return sessionId ? <TaskMonitorPanel sessionId={sessionId} /> : null;
-}
-
 /** 每个面板各包一层错误边界：一个面板出错只坏它自己，侧栏和别的面板照常（2026-12-04 黑屏） */
 function guarded(Content: FunctionComponent<IDockviewPanelProps>): FunctionComponent<IDockviewPanelProps> {
   return function Guarded(props: IDockviewPanelProps) {
@@ -96,7 +90,6 @@ const COMPONENTS = {
   sessions: guarded(SessionsContent),
   plugin: guarded(PluginPanelContent),
   chat: guarded(ChatPanelContent),
-  monitor: guarded(MonitorContent),
 };
 
 /** 插件关了、卸了：它的菜单项面板从版面里收掉（插件列表还没到时不收，免得刚启动就把存着的面板关了） */

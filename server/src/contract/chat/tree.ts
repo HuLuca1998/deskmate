@@ -28,6 +28,8 @@ export interface TaskNode {
   branch?: string;
   /** 会话开始的时间戳（毫秒）；前端据此算运行时间 */
   startedAt?: number;
+  /** 最后一次动静的时间戳：已经停下的进程，运行时间算到这里为止，不跟着现在一直涨 */
+  updatedAt?: number;
   /** 上下文用量 */
   usage?: { used: number; size: number };
   /** 它最近报的计划；没报过是空的 */
@@ -49,6 +51,7 @@ const flat = obj({
   archived: opt(bool),
   branch: opt(str(200)),
   startedAt: opt(num),
+  updatedAt: opt(num),
   usage: opt(obj({ used: num, size: num })),
   plan: (v: unknown) => arr(planEntry, 500)(v) ?? [],
   latest: opt(str(600)),

@@ -162,21 +162,28 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await act(page.locator("[data-goal-toggle]"));
     await settle();
 
-    // ---- 3. 监视面板与子对话 ----
+    // ---- 3. 任务总览（对话工作台里的视图）与子对话 ----
+    // 和文件树、预览一样开在对话的工作台里（product.md 第 145 条 2026-12-16），不是单独一页
+    const tasksView = page.locator('[data-workbench-view="deskmate/tasks"]');
     await page.locator("[data-monitor-strip]").waitFor({ timeout: 8000 });
     await act(page.locator("[data-monitor-strip]"));
-    await page.locator("[data-monitor-row]").first().waitFor({ timeout: 5000 });
+    await tasksView.locator("[data-monitor-row]").first().waitFor({ timeout: 5000 });
     await settle();
 
     // 先把已完成组展开，好数上全部进程
-    const doneToggle0 = page.locator("[data-monitor-done-toggle]");
+    const doneToggle0 = tasksView.locator("[data-monitor-done-toggle]");
     if ((await doneToggle0.count()) === 1 && (await doneToggle0.getAttribute("aria-expanded")) === "false") {
       await act(doneToggle0);
       await settle();
     }
-    const taskNodeCount = await page.locator("[data-monitor-row]").count();
-    step("监视面板平铺展示主对话与下级进程", taskNodeCount >= 2, `${taskNodeCount} 个进程行`);
-    step("监视面板不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
+    const taskNodeCount = await tasksView.locator("[data-monitor-row]").count();
+    const current = await tasksView.locator("[data-monitor-current]").count();
+    step(
+      "任务总览开在对话工作台里，平铺主对话与下级进程并标出当前对话",
+      taskNodeCount >= 2 && current === 1,
+      `${taskNodeCount} 个进程行，当前 ${current}`,
+    );
+    step("任务总览不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     await shot("dispatch-monitor-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await settle();

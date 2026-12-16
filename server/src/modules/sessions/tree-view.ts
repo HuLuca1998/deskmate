@@ -28,6 +28,7 @@ function nodeOf(sessions: SessionService, id: string, depth: number): TaskNode {
     ...(meta.archivedAt === undefined ? {} : { archived: true }),
     ...(s?.branch ? { branch: s.branch } : {}),
     ...(s?.createdAt ? { startedAt: s.createdAt } : {}),
+    updatedAt: meta.updatedAt,
     ...(meta.usage ? { usage: meta.usage } : {}),
     plan: events.findLast((e) => e.type === "plan")?.entries ?? [],
     ...(latest ? { latest } : {}),

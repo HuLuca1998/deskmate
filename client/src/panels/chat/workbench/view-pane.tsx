@@ -8,6 +8,7 @@ import { useT } from "../../../i18n/use-t.ts";
 import { PluginErrorPanel } from "../../../plugins/plugin-error-panel.tsx";
 import { PluginFrame } from "../../../plugins/plugin-frame.tsx";
 import { isErrored } from "../../../plugins/plugin-panels.ts";
+import { TaskMonitorPanel } from "../task-monitor.tsx";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
@@ -25,7 +26,26 @@ interface ViewPaneBodyProps {
   className?: string;
 }
 
-export function ViewPaneBody({ session, project, view, className }: ViewPaneBodyProps) {
+/** 宿主自己的视图画 React 组件，插件的视图画 iframe */
+export function ViewPaneBody(props: ViewPaneBodyProps) {
+  if (props.view.builtin === "tasks") {
+    return (
+      <div
+        data-workbench-view={props.view.key}
+        data-workbench-state="ready"
+        className={cn(
+          "h-full animate-[wb-view-in_var(--dur-2)_var(--ease-out-soft)_backwards] bg-surface-tool",
+          props.className,
+        )}
+      >
+        <TaskMonitorPanel sessionId={props.session} />
+      </div>
+    );
+  }
+  return <PluginViewBody {...props} />;
+}
+
+function PluginViewBody({ session, project, view, className }: ViewPaneBodyProps) {
   const { t } = useT();
   const { plugins } = usePlugins();
   const pluginInfo = plugins.find((p) => p.manifest.id === view.plugin);

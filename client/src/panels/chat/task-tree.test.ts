@@ -9,6 +9,7 @@ import {
   isActiveTask,
   nodeBadge,
   nodePlanProgress,
+  nodeRuntime,
   type TaskRow,
 } from "./task-tree.ts";
 
@@ -106,4 +107,14 @@ test("formatRuntime：秒内给秒、时内给分、再长给时分，无开始�
   assert.equal(formatRuntime(1_000_000, 1_045_000), "45s");
   assert.equal(formatRuntime(1_000_000, 1_125_000), "2m");
   assert.equal(formatRuntime(1_000_000, 4_725_000), "1h 2m");
+});
+
+test("nodeRuntime：跑着的算到现在，停下的算到最后一次动静，不跟着现在一直涨", () => {
+  const now = 10_000_000;
+  const started = now - 600_000;
+  assert.equal(nodeRuntime(make({ id: "a", status: "running", job: "working", startedAt: started }), now), "10m");
+  const done = make({ id: "b", job: "done", startedAt: started, updatedAt: started + 120_000 });
+  assert.equal(nodeRuntime(done, now), "2m");
+  assert.equal(nodeRuntime(done, now + 3_600_000), "2m", "一小时后再看还是 2m");
+  assert.equal(nodeRuntime(make({ id: "c", job: "done", startedAt: started }), now), "10m", "没有动静时间时退回现在");
 });

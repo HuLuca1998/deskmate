@@ -78,12 +78,16 @@ export function isActiveTask(n: TaskNode): boolean {
   return b === "waiting" || b === "working";
 }
 
-/** 运行时长：现在减去开始时间，秒内给秒、小时内给分、再长给时分；没开始时间回 undefined */
-export function formatRuntime(startedAt: number | undefined, now: number): string | undefined {
+/** 运行时长：结束减开始，秒内给秒、小时内给分、再长给时分；没开始时间回 undefined */
+export function formatRuntime(startedAt: number | undefined, end: number): string | undefined {
   if (!startedAt) return undefined;
-  const s = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const s = Math.max(0, Math.floor((end - startedAt) / 1000));
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
+
+/** 一个进程跑了多久：还在跑的算到现在，停下的算到它最后一次动静为止 */
+export const nodeRuntime = (n: TaskNode, now: number): string | undefined =>
+  formatRuntime(n.startedAt, isActiveTask(n) ? now : (n.updatedAt ?? now));
