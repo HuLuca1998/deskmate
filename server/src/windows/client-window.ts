@@ -2,6 +2,7 @@ import path from "node:path";
 import { BrowserWindow, nativeTheme, screen, shell } from "electron";
 import type { Settings } from "../contract/settings.ts";
 import { resolveTheme } from "../contract/theme/themes.ts";
+import { isExternalHttpUrl } from "./external-url.ts";
 import { logRenderer } from "./renderer-log.ts";
 
 /**
@@ -47,10 +48,9 @@ export function createClientWindow(
       nodeIntegration: false,
     },
   });
-  // 页面里的 https 外链（如插件市场跳 GitHub）交给系统浏览器，不在 app 里开新窗口
+  // 页面里的 http(s) 外链（如本地服务地址、插件市场跳 GitHub）交给系统浏览器，不在 app 里开新窗口
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://"))
-      void shell.openExternal(url).catch(() => {});
+    if (isExternalHttpUrl(url)) void shell.openExternal(url).catch(() => {});
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());

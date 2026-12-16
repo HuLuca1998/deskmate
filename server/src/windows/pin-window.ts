@@ -1,6 +1,7 @@
 import path from "node:path";
-import { BrowserWindow, screen } from "electron";
+import { BrowserWindow, screen, shell } from "electron";
 import type { PinWindows } from "../modules/pins/service.ts";
+import { isExternalHttpUrl } from "./external-url.ts";
 
 /**
  * 固定到桌面的小窗口（product.md 第 42、59 条）：没有系统标题栏，置顶，所有桌面空间都看得见。
@@ -51,7 +52,11 @@ export function pinWindows(background: () => string): PinWindows & {
       // floating 一档：盖在普通窗口上，不盖系统的菜单栏和通知
       win.setAlwaysOnTop(true, "floating");
       win.setVisibleOnAllWorkspaces(true);
-      win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      win.webContents.setWindowOpenHandler(({ url }) => {
+        if (isExternalHttpUrl(url))
+          void shell.openExternal(url).catch(() => {});
+        return { action: "deny" };
+      });
       win.webContents.on("will-navigate", (event) => event.preventDefault());
       wins.set(panel, win);
       win.once("ready-to-show", () => win.show());
