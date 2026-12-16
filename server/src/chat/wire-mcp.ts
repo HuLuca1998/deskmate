@@ -1,10 +1,10 @@
+import { dispatchOf } from "../contract/chat/dispatch-view.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import type { Chat } from "./create.ts";
-import { dispatchView } from "./dispatch/view.ts";
 
-/** 派遣工具的结果是 JSON 字符串，还原成对象给 dispatchView 取子会话 id 等字段 */
+/** 派遣工具的结果是 JSON 字符串，还原成对象给 dispatchOf 取下级 id、交回的汇报等字段 */
 const safeJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
@@ -54,10 +54,12 @@ export function wireMcp(
         chat.goals.call(session, name, args);
       if (!done) return undefined;
       return Promise.resolve(done).then((r) => {
-        // 成功的派遣动作画成人话活卡片（adr-026 2026-12-15 补记）；失败走默认视图显示错误文本
-        const view = r.isError
+        // 成功的派遣动作附上卡片数据（adr-026 2026-12-15 补记）：这里拿的是完整结果，比界面从截过的结果里现推准；
+        // 失败的不附，界面走默认视图把错误文字露出来
+        const d = r.isError
           ? undefined
-          : dispatchView(name, isRec(args) ? args : {}, safeJson(r.text));
+          : dispatchOf(name, isRec(args) ? args : {}, safeJson(r.text));
+        const view = d ? { kind: "dispatch" as const, dispatch: d } : undefined;
         return {
           content: [{ type: "text", text: r.text }],
           isError: r.isError,

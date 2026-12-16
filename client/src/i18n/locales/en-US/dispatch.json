@@ -16,7 +16,8 @@
       "goal": "Goal"
     },
     "openChat": "Open sub-chat",
-    "scoreLabel": "Score {{score}}"
+    "scoreLabel": "Score {{score}}",
+    "waitEmpty": "No helper has reported back yet; you'll be notified when one does."
   },
   "monitor": {
     "title": "Tasks",

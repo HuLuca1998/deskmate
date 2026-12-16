@@ -1,3 +1,4 @@
+import { isProminent } from "../../../../server/src/contract/chat/dispatch-view.ts";
 import type { ContextSource } from "../../../../server/src/contract/chat/events.ts";
 import type { ToolItem } from "../../../../server/src/contract/chat/fold.ts";
 import { pickView, type ReceiptChange, type ToolView } from "../../../../server/src/contract/chat/tool-views.ts";
@@ -46,8 +47,9 @@ export type ToolSegment = { kind: "solo"; tool: ToolItem } | { kind: "group"; to
 export function splitToolSegments(tools: readonly ToolItem[]): ToolSegment[] {
   const out: ToolSegment[] = [];
   for (const tool of tools) {
-    const kind = pickView(tool).kind;
-    if (kind === "receipt" || kind === "dispatch") {
+    const view = pickView(tool);
+    // 回执、涉及某个下级的派遣卡片单独露出；列角色、报计划这类派遣动作照旧收进工具组
+    if (view.kind === "receipt" || (view.kind === "dispatch" && isProminent(view.dispatch.action))) {
       out.push({ kind: "solo", tool });
       continue;
     }

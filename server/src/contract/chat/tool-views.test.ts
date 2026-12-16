@@ -141,6 +141,66 @@ test("选视图：网关的插件视图 > 网关结果 > agent 的 MCP 结果 > 
   assert.equal(pickView({ toolKind: "edit", diffs: [{}] }).kind, "diff");
 });
 
+test("选视图：内核派遣工具没有现成卡片时现推——跑着的、老对话里的都画成卡片，出错的照旧露错误", () => {
+  const base = { toolKind: "mcp", diffs: [] };
+  // 还在跑：只有 agent 报的工具名和参数
+  const running = pickView({
+    ...base,
+    mcp: {
+      server: "deskmate",
+      tool: "agents__start",
+      args: '{"role":"tester","task":"写用例"}',
+    },
+  });
+  assert.equal(running.kind, "dispatch");
+  assert.deepEqual(running.kind === "dispatch" ? running.dispatch : undefined, {
+    action: "start",
+    role: "tester",
+    text: "写用例",
+  });
+  // 老对话：网关没记，agent 报了结果
+  const old = pickView({
+    ...base,
+    mcp: {
+      server: "deskmate",
+      tool: "agents__start",
+      args: '{"role":"r","task":"t"}',
+    },
+    result: { text: '{"id":"c9"}' },
+  });
+  assert.equal(
+    old.kind === "dispatch" ? old.dispatch.session : undefined,
+    "c9",
+  );
+  // 网关记了结果但没带卡片数据（截过的长结果）：用网关的工具名和参数现推
+  const gw = pickView({
+    ...base,
+    call: {
+      tool: "agents__peek",
+      args: '{"id":"c1"}',
+      result: { text: '{"latest":"在跑"}' },
+    },
+  });
+  assert.equal(gw.kind === "dispatch" ? gw.dispatch.text : undefined, "在跑");
+  // 出错：露错误文字
+  assert.equal(
+    pickView({
+      ...base,
+      mcp: { server: "deskmate", tool: "agents__stop" },
+      result: { text: "No such helper", error: true },
+    }).kind,
+    "markdown",
+  );
+  // 别的服务上同名的工具不算
+  assert.deepEqual(
+    pickView({ ...base, mcp: { server: "other", tool: "agents__start" } }),
+    {
+      kind: "json",
+      value: null,
+    },
+  );
+});
+
 test("参数的规范写法：键的顺序不同算一样；太长的不给", () => {
   assert.equal(
     canonicalArgs({ b: 1, a: { d: 2, c: 3 } }),

@@ -1,3 +1,4 @@
+import { type Dispatch, dispatchData, dispatchOf } from "./dispatch-view.ts";
 import {
   arr,
   bool,
@@ -9,6 +10,9 @@ import {
   type Shape,
   str,
 } from "./shape.ts";
+
+/** 挂给 agent 的网关在 mcpServers 里的名字（adr-016 §4） */
+export const GATEWAY_SERVER = "deskmate";
 
 /**
  * 工具卡片点开后画成什么（docs/adr-028-工具卡片按种类显示.md §3）。纯数据，server 和界面共用：
@@ -68,47 +72,6 @@ const receipt = obj({
   changes: arr(receiptChange, VIEW_LIMITS.changes, true),
   undo: bool,
 });
-
-/**
- * 派遣动作（adr-026 2026-12-15 补记）：内核派遣工具（agents__*、goal__*）的调用画成人话活卡片，
- * 不再是裸 JSON。action 决定措辞，session 给「打开子对话」入口，其余字段按动作填。
- */
-export const DISPATCH_ACTIONS = [
-  "start",
-  "report",
-  "rate",
-  "stop",
-  "pause",
-  "message",
-  "answer",
-  "peek",
-  "list",
-  "roles",
-  "role_new",
-  "wait",
-  "goal",
-] as const;
-export type DispatchAction = (typeof DISPATCH_ACTIONS)[number];
-
-/** 0–100 的分，越界夹住、小数取整；不是数字不收 */
-const score: Shape<number> = (v) =>
-  typeof v === "number" && Number.isFinite(v)
-    ? Math.max(0, Math.min(100, Math.round(v)))
-    : undefined;
-
-const dispatchData = obj({
-  action: lit(DISPATCH_ACTIONS),
-  /** 关联的子会话 id（start/peek/stop/pause/message 有）：点开进那个子对话 */
-  session: opt(str(120)),
-  role: opt(str(80)),
-  agent: opt(str(40)),
-  /** 这一路活的结果/状态（working、done、failed…），前端映射成徽标 */
-  status: opt(str(40)),
-  /** 一句话摘要：任务书开头、交活结论、或结果概述 */
-  text: opt(str(1_000)),
-  score: opt(score),
-});
-export type Dispatch = Out<typeof dispatchData>;
 
 export const VIEW_KINDS = [
   "command",
@@ -242,22 +205,54 @@ export function inferView(result: McpResult): ToolViewData {
 export interface ViewSource {
   toolKind: string;
   diffs: readonly unknown[];
-  /** agent 报的是 MCP 调用 */
-  mcp?: { server: string; tool: string };
+  /** agent 报的是 MCP 调用；args 是规范写法的参数 */
+  mcp?: { server: string; tool: string; args?: string };
   /** agent 的 rawOutput 里读出的 MCP 结果 */
   result?: McpResult;
   /** 网关记下的这次调用（配上了才有） */
-  call?: { view?: ToolViewData; result?: McpResult };
+  call?: {
+    view?: ToolViewData;
+    result?: McpResult;
+    tool?: string;
+    args?: string;
+  };
 }
 
 export type ToolView = { kind: "command" } | { kind: "diff" } | ToolViewData;
 
+const parseObject = (s: string | undefined): Record<string, unknown> => {
+  const v = s === undefined ? undefined : asJson(s);
+  return isRec(v) ? v : {};
+};
+
 /**
- * 按可信程度依次找（adr-028 §4）：网关记的插件视图 → 网关记的结果推断 → agent 报的 MCP 结果推断 → agent 报的种类。
- * 都没有的 MCP 调用画成空的 json（界面显示「没有内容」），不再画成命令。
+ * 内核派遣工具的调用：网关没给现成的卡片数据时（调用还在跑、老对话里网关当时没记）现推一份，
+ * 免得跑着的、老的派遣调用画成空 json。出错的照旧走推断，让错误文字露出来
+ */
+function kernelDispatch(item: ViewSource): ToolView | undefined {
+  const tool =
+    item.call?.tool ??
+    (item.mcp?.server === GATEWAY_SERVER ? item.mcp.tool : undefined);
+  if (tool === undefined) return undefined;
+  const result = item.call?.result ?? item.result;
+  if (result?.error) return undefined;
+  const ok = result?.structured ?? parseObject(result?.text);
+  const d = dispatchOf(
+    tool,
+    parseObject(item.call?.args ?? item.mcp?.args),
+    ok,
+  );
+  return d ? { kind: "dispatch", dispatch: d } : undefined;
+}
+
+/**
+ * 按可信程度依次找（adr-028 §4）：网关记的视图 → 内核派遣工具现推的卡片 → 网关记的结果推断 →
+ * agent 报的 MCP 结果推断 → agent 报的种类。都没有的 MCP 调用画成空的 json（界面显示「没有内容」），不再画成命令。
  */
 export function pickView(item: ViewSource): ToolView {
   if (item.call?.view) return item.call.view;
+  const kernel = kernelDispatch(item);
+  if (kernel) return kernel;
   if (item.call?.result) return inferView(item.call.result);
   if (item.result) return inferView(item.result);
   if (item.mcp || item.call) return { kind: "json", value: null };

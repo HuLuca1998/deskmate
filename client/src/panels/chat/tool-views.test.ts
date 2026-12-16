@@ -114,11 +114,14 @@ test("splitToolSegments：派遣卡片也单独成段，不被折进工具组", 
       view: { kind: "dispatch", dispatch: { action: "start", session: "s1", role: "tester" } },
     },
   });
-  const segs = splitToolSegments([a, d]);
-  assert.equal(segs.length, 2);
-  assert.equal(segs[0]?.kind, "group");
-  assert.equal(segs[1]?.kind, "solo");
-  assert.equal(segs[1]?.kind === "solo" ? segs[1].tool.id : "", "d");
+  // 列角色这种不涉及某个下级的派遣动作照旧收进工具组；还在跑的派出（只有工具名和参数）也单独露出
+  const r = makeTool({ id: "r", mcp: { server: "deskmate", tool: "agents__roles" } });
+  const s = makeTool({ id: "s", mcp: { server: "deskmate", tool: "agents__start", args: '{"role":"x"}' } });
+  const segs = splitToolSegments([a, r, d, s]);
+  assert.deepEqual(
+    segs.map((x) => (x.kind === "solo" ? `solo:${x.tool.id}` : `group:${x.tools.map((t) => t.id).join(",")}`)),
+    ["group:a,r", "solo:d", "solo:s"],
+  );
 });
 
 test("diffLines：逐行标出增删与保留，支持空串、单行、多行和 CRLF", () => {

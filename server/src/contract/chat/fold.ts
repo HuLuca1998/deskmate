@@ -14,7 +14,9 @@ import {
   type ToolPatch,
   type ToolStatus,
 } from "./events.ts";
-import type { McpCall, McpResult } from "./tool-views.ts";
+import { GATEWAY_SERVER, type McpCall, type McpResult } from "./tool-views.ts";
+
+export { GATEWAY_SERVER };
 
 /**
  * 把对话事件叠成界面上的一条条（adr-017 §4）。纯函数，server 和界面共用：
@@ -143,9 +145,6 @@ const sameCall = (
   mcp.server === GATEWAY_SERVER &&
   mcp.tool === call.tool &&
   (mcp.args === undefined || call.args === undefined || mcp.args === call.args);
-
-/** 挂给 agent 的网关在 mcpServers 里的名字（adr-016 §4） */
-export const GATEWAY_SERVER = "deskmate";
 
 /** 这一轮（往回到主人说的那句为止）里第一个满足 pick 的工具：回条目下标和工具 */
 function findInTurn(

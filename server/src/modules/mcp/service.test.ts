@@ -373,7 +373,9 @@ test("内核派遣工具也记进对话流（治 null）", async () => {
   const { service } = setup();
   const mount = service.createMount("chat", false);
   service.kernel = {
-    list: () => [],
+    list: () => [
+      { name: "agents__roles", title: "Deskmate · List helper roles" },
+    ],
     call: (_token, name) =>
       name === "agents__roles"
         ? Promise.resolve({
@@ -391,7 +393,7 @@ test("内核派遣工具也记进对话流（治 null）", async () => {
     ["running", "done"],
   );
   // 关键：结果记下来了、不是空的——不记就 pickView 落到 json:null，界面显示「没有内容」
-  assert.equal(calls[1]?.title, "agents__roles");
+  assert.equal(calls[1]?.title, "Deskmate · List helper roles");
   assert.equal(calls[1]?.result?.text, '{"roles":[]}');
 });
 

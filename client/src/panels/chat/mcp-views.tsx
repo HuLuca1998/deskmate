@@ -17,6 +17,7 @@ import { memo, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { appendBlocks, newBlocks } from "../../../../server/src/contract/chat/blocks.ts";
+import { isProminent } from "../../../../server/src/contract/chat/dispatch-view.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { pickView, type Receipt, type ToolView, viewSummary } from "../../../../server/src/contract/chat/tool-views.ts";
 import * as chatApi from "../../api/chat.ts";
@@ -298,7 +299,16 @@ export const McpToolRow = memo(function McpToolRow({
     return <ReceiptRow tool={tool} receipt={view.receipt} sessionId={sessionId} root={root} />;
   }
   if (view.kind === "dispatch") {
-    return <DispatchCard dispatch={view.dispatch} />;
+    return (
+      <DispatchCard
+        dispatch={view.dispatch}
+        running={!toolSettled(tool)}
+        compact={!isProminent(view.dispatch.action)}
+        showRaw={showRaw}
+        rawToggle={<RawToggleButton active={showRaw} onToggle={() => setShowRaw((v) => !v)} />}
+        raw={<RawSection tool={tool} />}
+      />
+    );
   }
 
   const title = toolDisplayTitle(tool, view, root, t("chat:tool.untitled"));

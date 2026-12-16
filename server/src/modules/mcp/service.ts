@@ -353,9 +353,14 @@ export class McpService {
     if (own) {
       // 内核派遣工具也记进对话流（adr-026 2026-12-15 补记）：不记的话界面只有 agent 报的裸调用、
       // 没有结果，pickView 落到 json:null，每个 agents__* 都显示「没有内容」
+      // 标题用工具自己的人话名（出错时界面没有卡片数据，行上显示的就是它）
+      const listed = this.kernel
+        ?.list(mount.token)
+        .find((t) => t.name === name)?.title;
+      const title = typeof listed === "string" ? listed : name;
       const rec = recordCall(this.onCall, mount.token, {
         tool: name,
-        title: name,
+        title,
         args,
       });
       return own.then(

@@ -16,7 +16,8 @@
       "goal": "目标"
     },
     "openChat": "打开子对话",
-    "scoreLabel": "评分 {{score}}"
+    "scoreLabel": "评分 {{score}}",
+    "waitEmpty": "还没有下级交回结果；会在它们交活时自动通知。"
   },
   "monitor": {
     "title": "任务总览",
