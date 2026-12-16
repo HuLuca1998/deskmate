@@ -328,7 +328,7 @@ export function ChatPanel({
           </span>
         ) : null}
       </div>
-      <WorkbenchToggle open={workbench.open.size > 0} attention={attention} onToggle={workbench.toggleAll} />
+      <WorkbenchToggle views={workbench.views} open={workbench.open} attention={attention} onPick={workbench.toggle} />
     </>
   );
   return (

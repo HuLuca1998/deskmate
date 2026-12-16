@@ -421,14 +421,7 @@ export function Workbench(props: WorkbenchProps) {
             dndPanelOverlay: "group",
           }}
         />
-        <WorkbenchOverlay
-          session={session}
-          project={project}
-          overlay={overlay}
-          views={list}
-          onPick={pick}
-          onClose={dismissOverlay}
-        />
+        <WorkbenchOverlay session={session} project={project} overlay={overlay} onClose={dismissOverlay} />
         {clampHint ? (
           <div
             role="status"

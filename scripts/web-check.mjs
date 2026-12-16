@@ -321,8 +321,8 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   }
   step("刷新后版面还在", groups.map((g) => g.id).sort().join("、") === before, `${before} → ${groups.map((g) => g.id).sort().join("、")}`);
 
-  // D-10: 「+」下拉里快捷键用 ⌥ 而不是 ⌘（浏览器不抢标签页切换）
-  await tap(page.locator("[data-view-picker]:visible").first());
+  // D-10: 顶栏工作台按钮直接弹出全部视图下拉，快捷键在浏览器用 ⌥ 不抢 ⌘
+  await tap(wbToggle.first());
   await settle();
   const menuText = await page.locator('[data-slot="dropdown-menu-content"]').innerText();
   if (size.shell === "desktop")
@@ -330,17 +330,6 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   else step("浏览器下拉快捷键用 ⌥ 不抢 ⌘", menuText.includes("⌥") && !menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
   await shot("3-menu");
   await page.keyboard.press("Escape");
-
-  // D-11: 工作台开关收起全部，再点开回刚才那些
-  const opened = groups.map((g) => g.id).sort().join("、");
-  await tap(wbToggle.first());
-  await settle();
-  groups = await readGroups(page);
-  step("工作台开关收起全部视图", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
-  await tap(wbToggle.first());
-  await page.waitForTimeout(800);
-  groups = await readGroups(page);
-  step("再点开回刚才开着的视图", groups.map((g) => g.id).sort().join("、") === opened, `${opened} → ${groups.map((g) => g.id).sort().join("、")}`);
 }
 
 async function checkSize(chromium, size) {

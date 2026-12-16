@@ -116,23 +116,12 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     const toggleView = (key) => toggleViewShared(page, { key }, { tap: act, settle });
     /** 再勾掉一次关掉视图 */
     const closeView = (key) => toggleView(key);
-    /** 这个对话的视图清单里有没有这一项（「+」下拉或启动清单） */
+    /** 这个对话的视图下拉里有没有这一项 */
     const viewListed = async (key) => {
-      const picker = page.locator("[data-view-picker]:visible");
-      if ((await picker.count()) > 0) {
-        await act(picker.first());
-        await settle();
-        const listed = (await page.locator(`[data-view-menu="${key}"]`).count()) > 0;
-        await page.keyboard.press("Escape");
-        await settle();
-        return listed;
-      }
       await act(page.locator("[data-workbench-toggle]:visible").first());
       await settle();
-      const listed =
-        (await page.locator(`[data-launcher-item="${key}"]`).count()) > 0 ||
-        (await page.locator(`[data-workbench-view="${key}"]`).count()) > 0;
-      await act(page.locator("[data-workbench-toggle]:visible").first());
+      const listed = (await page.locator(`[data-view-menu="${key}"]`).count()) > 0;
+      await page.keyboard.press("Escape");
       await settle();
       return listed;
     };
@@ -278,14 +267,15 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await openFromNav("新对话");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
-    // 没记住开过什么：工作台开关摆出启动清单（参照 Claude 客户端空侧栏）
+    // 点顶栏工作台按钮直接展开视图下拉清单
     await act(page.locator("[data-workbench-toggle]:visible").first());
     await settle();
-    const items = await page.locator("[data-workbench-launcher] [data-launcher-item]").count();
-    step("没开过视图时工作台开关摆出启动清单", items >= 3, `${items} 项`);
+    const items = await page.locator('[role="menuitemcheckbox"][data-view-menu]').count();
+    step("顶栏工作台按钮直接展开视图下拉清单", items >= 3, `${items} 项`);
     if (size.id === "wide") await shot("dispatch-launcher");
-    await act(page.locator('[data-launcher-item="deskmate/goal"]').first());
+    await act(page.locator('[data-view-menu="deskmate/goal"]').first());
     await settle();
+    if ((await page.locator('[data-slot="dropdown-menu-content"]').count()) > 0) await page.keyboard.press("Escape");
     const emptyGoal = page.locator('[data-workbench-view="deskmate/goal"] [data-goal-pane][data-goal-status="none"]');
     await emptyGoal.first().waitFor({ timeout: 5000 });
     const hasSet = (await emptyGoal.locator("[data-goal-set]").count()) === 1;

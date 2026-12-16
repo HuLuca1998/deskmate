@@ -7,7 +7,6 @@ import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import type { SessionView } from "./views.ts";
-import { ViewPicker } from "./workbench-bar.tsx";
 
 /**
  * 工作台工具视图的标题栏与页签头（任务 A 第 2–3 条、C 第 7–8 条）：
@@ -58,7 +57,7 @@ export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope
 }
 
 /**
- * 工具视图组标题栏最右端的动作区：「+」开关别的视图（开回它自己的停靠边）；只有一个视图时再露出关闭按钮（和外层 dockview 同一套规矩），
+ * 工具视图组标题栏最右端的动作区：只有一个视图时露出关闭按钮（和外层 dockview 同一套规矩），
  * 叠了多个视图时改由每个页签自己的叉关闭。
  */
 export function WorkbenchGroupActions({
@@ -84,19 +83,13 @@ export function WorkbenchGroupActions({
 
   const panels = group.panels;
   const first = panels[0];
-  if (!first || first.id === WORKBENCH_CHAT) return null;
-  const single = panels.length === 1 ? first : undefined;
-  const picker = scope ? (
-    <ViewPicker views={scope.list} isOpen={(key) => containerApi.getPanel(key) !== undefined} onPick={scope.pick} />
-  ) : null;
-  if (!single) return <div className="dm-wb-group-actions flex h-full items-center pr-1">{picker}</div>;
+  if (!first || first.id === WORKBENCH_CHAT || panels.length !== 1) return null;
 
-  const view = scope?.views.get(single.id);
-  const title = view ? t(view.titleKey) : single.id;
+  const view = scope?.views.get(first.id);
+  const title = view ? t(view.titleKey) : first.id;
 
   return (
-    <div className="dm-wb-group-actions flex h-full items-center gap-0.5 pr-1">
-      {picker}
+    <div className="dm-wb-group-actions flex h-full items-center pr-1">
       <Tip label={t("common:close")} side="bottom">
         <Button
           variant="ghost"
@@ -106,7 +99,7 @@ export function WorkbenchGroupActions({
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            scope?.close(single.id);
+            scope?.close(first.id);
           }}
         >
           <X className="size-3.5" />

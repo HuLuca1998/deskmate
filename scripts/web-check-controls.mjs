@@ -337,10 +337,10 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       JSON.stringify(viewAllBtn),
     );
 
-    // 顶栏的工作台开关和视图标题栏的「+」（product.md 第 145 条 2026-12-16）：先开一个视图让「+」露出来
+    // 顶栏的工作台按钮和视图标题栏的关闭钮（product.md 第 145 条 2026-12-16）：先开一个视图让关闭钮露出来
     await toggleView(page, { label: "文件" });
     const fileBtn = page.locator("[data-workbench-toggle]:visible").first();
-    const gitBtn = page.locator("[data-view-picker]:visible").first();
+    const gitBtn = page.locator(".dm-wb-group-close:visible").first();
     if ((await fileBtn.count()) > 0 && (await gitBtn.count()) > 0) {
       await fileBtn.hover();
       await page.waitForTimeout(540);
@@ -356,7 +356,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       });
       step(
         "统一 Tip 延迟弹出、不挡触发按钮、不超窗口",
-        Boolean(firstTip) && firstTip.text.includes("侧边视图") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
+        Boolean(firstTip) && firstTip.text.includes("打开视图") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
         JSON.stringify(firstTip),
       );
       await shot("tip");
@@ -366,7 +366,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
       const switchedText = await page.evaluate(
         () => document.querySelector('[data-slot="tooltip-popup"]')?.textContent?.trim() ?? "",
       );
-      step("相邻按钮立刻切换提示（delay group）", switchedText.includes("打开视图"), switchedText);
+      step("相邻按钮立刻切换提示（delay group）", switchedText.includes("关闭"), switchedText);
       // 移走鼠标收起提示
       await page.mouse.move(10, 10);
       await page.waitForTimeout(160);
