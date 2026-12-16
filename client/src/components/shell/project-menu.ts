@@ -14,6 +14,58 @@ export function byProject(sessions: readonly SessionMeta[] | undefined): Map<str
   return map;
 }
 
+/** 缩进最多几层：派遣最多 3 层（adr-026 §3.1），再深的按最深一层画，侧栏不至于挤没 */
+const MAX_DEPTH = 3;
+
+export interface NestedSession {
+  session: SessionMeta;
+  depth: number;
+}
+
+/**
+ * 一个项目里的对话排成树（product.md 第 145 条）：子代理的对话紧跟在派它的那个对话下面、缩进一层，
+ * 同一个上级下的按派出先后排。最外层按整棵树里最近一次动静排——下级在忙，主对话也往上浮。
+ * 上级不在这一组里（归档了、在别的项目）的当最外层；数据坏了互为上级的也不丢，补在最后。
+ */
+export function nested(list: readonly SessionMeta[]): NestedSession[] {
+  const ids = new Set(list.map((s) => s.id));
+  const kids = new Map<string, SessionMeta[]>();
+  const roots: SessionMeta[] = [];
+  for (const s of list) {
+    if (s.parent !== undefined && s.parent !== s.id && ids.has(s.parent)) {
+      const k = kids.get(s.parent);
+      if (k) k.push(s);
+      else kids.set(s.parent, [s]);
+    } else roots.push(s);
+  }
+  for (const k of kids.values()) k.sort((a, b) => a.createdAt - b.createdAt);
+  const latest = new Map<string, number>();
+  const latestOf = (s: SessionMeta, path: ReadonlySet<string>): number => {
+    const hit = latest.get(s.id);
+    if (hit !== undefined) return hit;
+    let max = s.updatedAt;
+    for (const c of kids.get(s.id) ?? [])
+      if (!path.has(c.id)) max = Math.max(max, latestOf(c, new Set(path).add(c.id)));
+    latest.set(s.id, max);
+    return max;
+  };
+  const ordered = roots
+    .map((s, i) => ({ s, i, at: latestOf(s, new Set([s.id])) }))
+    .sort((a, b) => b.at - a.at || a.i - b.i)
+    .map((x) => x.s);
+  const out: NestedSession[] = [];
+  const seen = new Set<string>();
+  const walk = (s: SessionMeta, depth: number) => {
+    if (seen.has(s.id)) return;
+    seen.add(s.id);
+    out.push({ session: s, depth: Math.min(depth, MAX_DEPTH) });
+    for (const c of kids.get(s.id) ?? []) walk(c, depth + 1);
+  };
+  for (const s of ordered) walk(s, 0);
+  for (const s of list) walk(s, 0);
+  return out;
+}
+
 /**
  * 新建对话前，先找同一项目、同一家 agent 里还没说过话的那个（标题空、没在跑也没在等、不是子代理、没归档）：
  * 有就直接打开它，不再叠一行「新对话」（找茬 C19）。标题在发第一句时才有，所以空标题就是没说过话；

@@ -162,6 +162,25 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await act(page.locator("[data-goal-toggle]"));
     await settle();
 
+    // ---- 侧栏：子代理的对话挂在主对话下面缩进，像别的对话一样能拖进分栏（product.md 第 145 条）----
+    if (size.id !== "phone") {
+      const nestedRows = page.locator('[data-chat-depth]:not([data-chat-depth="0"])');
+      const nestedCount = await nestedRows.count();
+      const draggable = await nestedRows.locator('[data-chat-session][draggable="true"]').count();
+      // 第一行子代理对话的前一行是主对话（深度 0）：真的挂在上级下面，不是排在别处
+      const firstNested = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll("[data-chat-depth]")];
+        const i = rows.findIndex((r) => r.getAttribute("data-chat-depth") !== "0");
+        return i > 0 ? rows[i - 1]?.getAttribute("data-chat-depth") : null;
+      });
+      step(
+        "侧栏里子代理的对话挂在主对话下面缩进、能拖进分栏",
+        nestedCount >= 1 && draggable === nestedCount && firstNested === "0",
+        `${nestedCount} 行缩进，${draggable} 行可拖，第一行的上一行深度 ${firstNested}`,
+      );
+      if (size.id === "wide") await shot("dispatch-sidebar-tree");
+    }
+
     // ---- 3. 任务总览（对话工作台里的视图）与子对话 ----
     // 和文件树、预览一样开在对话的工作台里（product.md 第 145 条 2026-12-16），不是单独一页
     const tasksView = page.locator('[data-workbench-view="deskmate/tasks"]');

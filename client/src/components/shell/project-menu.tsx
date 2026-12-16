@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { useAgents, useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useAgents, useAllSessions, useChatActions, useProjects } from "../../hooks/use-chat.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { inClient } from "../../lib/platform.ts";
@@ -58,7 +58,8 @@ export function ProjectMenuGroup({
 }: Props) {
   const { t } = useT();
   const projects = useProjects();
-  const sessions = useSessions();
+  // 含子代理的对话：在侧栏里挂在上级下面（product.md 第 145 条，改掉 adr-026 §7 的「不进侧栏」）
+  const sessions = useAllSessions();
   const agents = useAgents() ?? [];
   const actions = useChatActions();
   const grouped = useMemo(() => byProject(sessions), [sessions]);

@@ -47,9 +47,14 @@ function useJustFinished(badge: keyof typeof BADGES | undefined): boolean {
   return done;
 }
 
+/** 子代理对话每深一层往里缩一格（整行缩，选中的底色跟着缩）；Tailwind 要见到完整类名，所以列出来 */
+const INDENT = ["", "ml-4", "ml-8", "ml-12"] as const;
+
 /** 一个对话：agent 图标、状态标记、标题、相对时间；悬停或右键露出操作菜单 */
 export function SessionRow(p: {
   session: SessionMeta;
+  /** 子代理对话的层数：0 是主对话，往里每层缩进一格 */
+  depth?: number;
   now: number;
   open: boolean;
   active: boolean;
@@ -69,10 +74,13 @@ export function SessionRow(p: {
   const rel = relativeTime(p.session.updatedAt, p.now);
   const badge = badgeOf(p.session.status);
   const done = useJustFinished(badge);
+  const depth = p.depth ?? 0;
   return (
     <div
+      data-chat-depth={depth}
       className={cn(
         "group/session relative flex items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
+        INDENT[Math.min(depth, INDENT.length - 1)],
         p.touch ? "min-h-11" : "h-[30px]",
         p.active ? "bg-sidebar-accent text-sidebar-foreground" : "hover:bg-sidebar-accent/65",
       )}

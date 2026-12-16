@@ -39,14 +39,14 @@ export function useFolderListing(path: string | undefined, enabled: boolean) {
 /** 认识的 agent 和装没装（装好新的过一分钟能看到） */
 export const useAgents = () => useQuery({ queryKey: qk.agents, queryFn: api.listAgents, staleTime: 60_000 }).data;
 
-/** 别的 agent 派出来的子对话不进清单（adr-026 §7 的默认），它们挂在上级对话下面看 */
+/** 别的 agent 派出来的子对话不算主人自己开的 */
 const topLevel = (list: SessionMeta[]) => list.filter((s) => s.parent === undefined);
 
-/** 主人自己开的对话，最近动过的在前 */
+/** 主人自己开的对话，最近动过的在前（「对话」页、关于页的计数用） */
 export const useSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: topLevel }).data;
 
-/** 全部对话（含子对话）：只给动态面板表用，侧栏清单继续用 useSessions() 藏起子对话（adr-026 §7） */
+/** 全部对话（含子对话）：侧栏把子对话挂在上级下面（product.md 第 145 条）、对话面板表、调用记录用 */
 export const useAllSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
 

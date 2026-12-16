@@ -1,9 +1,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { badgeOf, byProject, parseCollapsed, reusableEmpty, toggled } from "./project-menu.ts";
+import { badgeOf, byProject, nested, parseCollapsed, reusableEmpty, toggled } from "./project-menu.ts";
 
 const s = (id: string, projectId: string) => ({ id, projectId }) as SessionMeta;
+
+const at = (id: string, updatedAt: number, createdAt: number, parent?: string) =>
+  ({ id, projectId: "p", updatedAt, createdAt, ...(parent ? { parent } : {}) }) as SessionMeta;
+const shape = (list: SessionMeta[]) => nested(list).map((r) => `${r.session.id}:${r.depth}`);
+
+test("nested：子代理对话紧跟在上级下面缩进，同一上级下按派出先后", () => {
+  // 清单是按最近动过排的：子代理的对话夹在中间
+  const list = [at("m1", 90, 1), at("c2", 80, 3, "m1"), at("m2", 70, 2), at("c1", 60, 2, "m1"), at("g1", 50, 4, "c1")];
+  assert.deepEqual(shape(list), ["m1:0", "c1:1", "g1:2", "c2:1", "m2:0"]);
+});
+
+test("nested：主对话按整棵树里最近一次动静排，下级在忙主对话也浮上来", () => {
+  const list = [at("m2", 70, 2), at("m1", 10, 1), at("c1", 99, 3, "m1")];
+  assert.deepEqual(shape(list), ["m1:0", "c1:1", "m2:0"]);
+});
+
+test("nested：上级不在这一组的当最外层；数据坏了互为上级、自己是自己上级的也不丢；太深的按最深一层画", () => {
+  assert.deepEqual(shape([at("c1", 5, 1, "gone")]), ["c1:0"]);
+  const loop = shape([at("a", 5, 1, "b"), at("b", 4, 2, "a"), at("self", 3, 3, "self")]);
+  assert.equal(loop.length, 3);
+  assert.ok(loop.includes("self:0"));
+  const deep = shape([
+    at("l0", 9, 0),
+    at("l1", 8, 1, "l0"),
+    at("l2", 7, 2, "l1"),
+    at("l3", 6, 3, "l2"),
+    at("l4", 5, 4, "l3"),
+  ]);
+  assert.deepEqual(deep, ["l0:0", "l1:1", "l2:2", "l3:3", "l4:3"]);
+});
 
 test("byProject：按项目分，组内保持原来的先后；归档的不列", () => {
   const got = byProject([s("a", "p1"), s("b", "p2"), s("c", "p1")]);

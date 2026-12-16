@@ -1,5 +1,5 @@
 import { Copy, Folder, FolderOpen, MessagesSquare, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   DropdownMenuGroup,
@@ -15,6 +15,7 @@ import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { AgentIcon } from "../agent-icon.tsx";
 import { Collapse } from "../collapse.tsx";
 import { Tip } from "../tooltip.tsx";
+import { nested } from "./project-menu.ts";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
 
@@ -44,6 +45,8 @@ export interface RowProps {
 /** 一个项目：文件夹 + 名字，悬停露出「⋯」和「+」；展开时下面缩进列出它的对话 */
 export function ProjectRow(p: RowProps) {
   const { t } = useT();
+  // 子代理的对话挂在派它的那个对话下面（product.md 第 145 条）
+  const rows = useMemo(() => nested(p.sessions), [p.sessions]);
   const [menus, setMenus] = useState(0);
   const track = (open: boolean) => setMenus((n) => Math.max(0, n + (open ? 1 : -1)));
   const { openSettings } = useShell();
@@ -207,14 +210,15 @@ export function ProjectRow(p: RowProps) {
               <p className="m-0 px-2.5 py-1 text-xs text-muted-foreground">{t("shell:projects.noSessions")}</p>
             )
           ) : (
-            p.sessions.map((session) => {
+            rows.map(({ session, depth }) => {
               const pid = chatPanelId(session.id);
               // 一个项目只占一个 Tab 停靠点（当前开着的那行，没有就第一行），组内用上下键走（找茬 C21）
-              const stop = p.sessions.find((s) => p.activePanel === chatPanelId(s.id))?.id ?? p.sessions[0]?.id;
+              const stop = p.sessions.find((s) => p.activePanel === chatPanelId(s.id))?.id ?? rows[0]?.session.id;
               return (
                 <SessionRow
                   key={session.id}
                   session={session}
+                  depth={depth}
                   now={p.now}
                   open={p.openPanels.has(pid)}
                   active={p.activePanel === pid}
