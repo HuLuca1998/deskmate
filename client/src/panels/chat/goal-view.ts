@@ -11,7 +11,7 @@ import {
  * 主对话目标的纯逻辑（adr-026 §3.14）：每条完成标准的状态汇总、预算输入解析、空转原因映射。
  */
 
-export type CriterionStatus = "passed" | "failed" | "rejected" | "pending";
+type CriterionStatus = "passed" | "failed" | "rejected" | "pending";
 
 export interface CriterionRowState {
   criterion: Criterion;

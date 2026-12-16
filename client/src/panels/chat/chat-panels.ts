@@ -21,12 +21,12 @@ export function savedChatPanels(raw: unknown): string[] {
 
 /** 离底不到这么多就算在底上 */
 export const NEAR_BOTTOM = 48;
-export interface ScrollBox {
+interface ScrollBox {
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
 }
-export interface FollowOptions {
+interface FollowOptions {
   /** 正在收起折叠面板或内容高度刚缩小（浏览器把 scrollTop 往回夹，不是主人往上翻） */
   layoutShrinking?: boolean;
   /** 本帧有主人主动往上滚的输入（滚轮 / 触摸 / 按键 / 拖滚动条），即便正在收起也要立刻松开 */
@@ -135,7 +135,7 @@ export function statOf(diff: { old: string | null; new: string }): { added: numb
   return stat;
 }
 
-export type DiffLineKind = "ctx" | "add" | "del";
+type DiffLineKind = "ctx" | "add" | "del";
 /**
  * 一处改动画成几行（工具卡里看改动用）：只露改了的那一段，前后各带 context 行原样的；
  * 和 diffStat 一样按「前后相同的不算」切，不做逐行对齐。start 是第一行在新文件里的行号（从 1 起）。
@@ -342,7 +342,7 @@ export function formSummary(
 }
 
 /** 主人发的消息算不算长：超过 12 行或 900 字就先收起（找茬 C09：粘 120 行日志，气泡高 5800px） */
-export const LONG_MESSAGE_LINES = 12;
+const LONG_MESSAGE_LINES = 12;
 export function longMessage(text: string): { lines: number; long: boolean } {
   const lines = text.split("\n").length;
   return { lines, long: lines > LONG_MESSAGE_LINES || text.length > 900 };

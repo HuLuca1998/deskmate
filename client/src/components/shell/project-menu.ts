@@ -17,7 +17,7 @@ export function byProject(sessions: readonly SessionMeta[] | undefined): Map<str
 /** 缩进最多几层：派遣最多 3 层（adr-026 §3.1），再深的按最深一层画，侧栏不至于挤没 */
 const MAX_DEPTH = 3;
 
-export interface NestedSession {
+interface NestedSession {
   session: SessionMeta;
   depth: number;
 }
