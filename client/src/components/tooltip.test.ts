@@ -22,11 +22,9 @@ test("Tooltip 常量符合规范：有首个延迟、有组内切换窗口、不
   assert.ok(TIP_COLLISION_PADDING >= 6, `TIP_COLLISION_PADDING=${TIP_COLLISION_PADDING}`);
 });
 
-test("motion.css 含统一提示动效、触屏 44px 点击保底与触屏悬停显现契约", () => {
+test("motion.css 含统一提示动效契约", () => {
   assert.match(css, /\.dm-tooltip\s*\{[\s\S]*transform-origin:\s*var\(--transform-origin\)/);
   assert.match(css, /\.dm-tooltip\s*\{[\s\S]*transition-duration:\s*var\(--dur-2\)/);
   assert.match(css, /\.dm-tooltip\[data-ending-style\]\s*\{[\s\S]*calc\(var\(--dur-2\) \* 0\.6\)/);
   assert.match(css, /\.dm-tooltip\[data-instant\]\s*\{[\s\S]*transition-duration:\s*0ms/);
-  assert.match(css, /\.dm-touch-target::after\s*\{[\s\S]*44px/);
-  assert.match(css, /@media \(hover: none\), \(pointer: coarse\)[\s\S]*\.dm-hover-reveal/);
 });

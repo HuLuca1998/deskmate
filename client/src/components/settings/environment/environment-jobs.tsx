@@ -191,7 +191,7 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
                 aria-label={toggleLabel}
                 aria-expanded={expanded}
                 onClick={() => setExpanded((v) => !v)}
-                className="dm-touch-target rounded-sm text-muted-foreground"
+                className="rounded-sm text-muted-foreground"
               >
                 <ChevronRight
                   className={cn(
@@ -209,7 +209,7 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
                 variant="ghost"
                 aria-label={t("settings:env.cancelJob", { name })}
                 onClick={() => onCancel(job.id)}
-                className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
               >
                 <X />
               </Button>

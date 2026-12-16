@@ -43,7 +43,7 @@ function formatExactTime(at: number, locale: string): string {
 
 function pillClass(active: boolean): string {
   return cn(
-    "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     active
       ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
       : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -86,7 +86,7 @@ function ErrorBanner({ error }: { error: string }) {
             variant="ghost"
             aria-label={copyLabel}
             onClick={copy}
-            className="dm-touch-target rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+            className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
           >
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
           </Button>
@@ -184,7 +184,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             variant="secondary"
             aria-label={goEnv}
             onClick={openEnvironment}
-            className="dm-touch-target shrink-0 rounded-md"
+            className="shrink-0 rounded-md"
           >
             <ArrowUpRight />
           </Button>
@@ -257,7 +257,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
               aria-busy={busy || undefined}
               disabled={busy}
               onClick={() => void refresh.run(agent.id)}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RefreshCw className={cn(busy && "animate-spin")} />
             </Button>

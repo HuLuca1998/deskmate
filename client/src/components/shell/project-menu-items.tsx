@@ -19,7 +19,7 @@ import { endSidebarDrag, startSidebarDrag } from "./sidebar-drag.ts";
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
 
 export const ICON_BTN =
-  "dm-press-icon dm-touch-target grid size-6 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring disabled:opacity-40";
+  "dm-press-icon grid size-6 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring disabled:opacity-40";
 
 export const BADGES = {
   waiting: <i aria-hidden className="size-[7px] shrink-0 rounded-full bg-primary ring-2 ring-primary/25" />,
@@ -61,7 +61,6 @@ export function SessionRow(p: {
   /** 是不是这个项目里唯一的 Tab 停靠点；别的行 tabIndex -1，用上下键过去 */
   tabStop?: boolean;
   draggable?: boolean;
-  touch?: boolean;
   onOpen(): void;
   onSplitRight?(): void;
   onRename(): void;
@@ -79,9 +78,8 @@ export function SessionRow(p: {
     <div
       data-chat-depth={depth}
       className={cn(
-        "group/session relative flex items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
+        "group/session relative flex h-[30px] items-center rounded-lg transition-[background-color,color] duration-(--dur-1)",
         INDENT[Math.min(depth, INDENT.length - 1)],
-        p.touch ? "min-h-11" : "h-[30px]",
         p.active ? "bg-sidebar-accent text-sidebar-foreground" : "hover:bg-sidebar-accent/65",
       )}
     >
@@ -121,8 +119,7 @@ export function SessionRow(p: {
             setMenu(true);
           }}
           className={cn(
-            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
-            p.touch ? "min-h-11 pr-12" : "pr-9",
+            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
             p.active
               ? "font-medium text-sidebar-foreground"
               : p.open
@@ -142,32 +139,28 @@ export function SessionRow(p: {
           <span className="min-w-0 flex-1 truncate">{title}</span>
         </button>
       </Tip>
-      {/* 桌面平时显示相对时间、悬停露出操作钮；手机与触屏设备无悬停，直接常驻操作钮且隐藏时间避免重叠 */}
-      {!p.touch ? (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1) [@media(hover:none),(pointer:coarse)]:hidden",
-            menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
-          )}
-        >
-          {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
-        </span>
-      ) : null}
+      {/* 平时显示相对时间，悬停或打开菜单时淡出，让位给操作钮 */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
+          menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
+        )}
+      >
+        {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
+      </span>
       <Menu
         label={t("shell:projects.sessionMore")}
-        icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
+        icon={<MoreHorizontal className="size-3.5" />}
         open={menu}
         onOpenChange={setMenu}
-        tabIndex={p.touch ? undefined : -1}
+        tabIndex={-1}
         width="w-44"
         className={cn(
           "absolute right-0.5",
-          p.touch
-            ? "size-11 rounded-md opacity-100"
-            : menu
-              ? "opacity-100"
-              : "dm-hover-reveal opacity-0 group-focus-within/session:opacity-100 group-hover/session:opacity-100 focus-visible:opacity-100",
+          menu
+            ? "opacity-100"
+            : "opacity-0 group-focus-within/session:opacity-100 group-hover/session:opacity-100 focus-visible:opacity-100",
         )}
       >
         {p.onSplitRight ? (

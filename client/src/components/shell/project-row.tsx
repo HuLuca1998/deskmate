@@ -19,13 +19,12 @@ import { nested } from "./project-menu.ts";
 import { ICON_BTN, Menu, SessionRow } from "./project-menu-items.tsx";
 import { useShell } from "./shell-context.ts";
 
-export interface RowProps {
+interface RowProps {
   project: Project;
   sessions: readonly SessionMeta[];
   agents: readonly AgentInfo[];
   collapsed: boolean;
   draggable?: boolean;
-  touch?: boolean;
   now: number;
   creating: boolean;
   openPanels: ReadonlySet<string>;
@@ -60,10 +59,7 @@ export function ProjectRow(p: RowProps) {
     <div className="flex flex-col">
       <div
         data-project-id={p.project.id}
-        className={cn(
-          "group/project relative flex items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55",
-          p.touch ? "min-h-11" : "h-[30px]",
-        )}
+        className="group/project relative flex h-[30px] items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55"
       >
         <Tip label={p.project.path} side="right" disabled={menus > 0}>
           <button
@@ -73,20 +69,16 @@ export function ProjectRow(p: RowProps) {
               name: p.project.name,
             })}
             onClick={p.onToggle}
-            className={cn(
-              "dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
-              p.touch ? "min-h-11 pr-24" : "pr-2",
-            )}
+            className="dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
           >
             <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
-                !p.touch &&
-                  (menus > 0
-                    ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
-                    : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"),
+                menus > 0
+                  ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
+                  : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]",
               )}
             >
               {p.project.name}
@@ -96,18 +88,12 @@ export function ProjectRow(p: RowProps) {
         <div
           className={cn(
             "absolute right-1 flex items-center gap-0.5 transition-opacity duration-(--dur-1)",
-            p.touch || menus > 0
+            menus > 0
               ? "opacity-100"
-              : "dm-hover-reveal opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
+              : "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
           )}
         >
-          <Menu
-            label={more}
-            icon={<MoreHorizontal className={p.touch ? "size-4" : "size-3.5"} />}
-            onOpenChange={track}
-            width="w-52"
-            className={p.touch ? "size-11 rounded-md" : undefined}
-          >
+          <Menu label={more} icon={<MoreHorizontal className="size-3.5" />} onOpenChange={track} width="w-52">
             <DropdownMenuItem
               onClick={() =>
                 void navigator.clipboard
@@ -141,19 +127,13 @@ export function ProjectRow(p: RowProps) {
                 aria-label={newChat}
                 disabled={p.creating}
                 onClick={() => p.onCreate(only.id)}
-                className={cn(ICON_BTN, p.touch && "size-11 rounded-md")}
+                className={ICON_BTN}
               >
-                <Plus className={p.touch ? "size-4" : "size-3.5"} />
+                <Plus className="size-3.5" />
               </button>
             </Tip>
           ) : (
-            <Menu
-              label={newChat}
-              icon={<Plus className={p.touch ? "size-4" : "size-3.5"} />}
-              onOpenChange={track}
-              disabled={p.creating}
-              className={p.touch ? "size-11 rounded-md" : undefined}
-            >
+            <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={track} disabled={p.creating}>
               {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>
@@ -224,7 +204,6 @@ export function ProjectRow(p: RowProps) {
                   active={p.activePanel === pid}
                   tabStop={session.id === stop}
                   draggable={p.draggable}
-                  touch={p.touch}
                   onOpen={() => p.onOpen(session.id)}
                   onSplitRight={p.onSplitRight ? () => p.onSplitRight?.(session.id) : undefined}
                   onRename={() => p.onRename(session)}

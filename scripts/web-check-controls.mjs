@@ -2,7 +2,7 @@
  * 控件体系与悬停提示的无头自查（06-ui §5）：
  * - 宽屏：验证设置左侧分类均有无障碍名，截取 通用（深浅）/ 外观 / 环境 / MCP / 插件市场，
  *   并在对话工作台顶栏验证零原生 title、统一 Tip 首次延迟弹出且不挡触发按钮不越界、相邻按钮组内即时切换；
- * - 手机：验证整屏设置列表与详情（左上返回、右上关闭），并截取设置列表与通用页。
+ * - 宽屏 / 中屏：验证设置各分类不出横向滚动与服务页。
  */
 import { toggleView } from "./web-check-views.mjs";
 
@@ -171,7 +171,7 @@ export async function checkHomeLayout({ page, size, step, shot }) {
     homeInfo.count === 3 && !homeInfo.hasDemoWord && homeInfo.inPane && balancedX && notBottomHeavy,
     JSON.stringify(homeInfo),
   );
-  if (size.id === "wide" || size.id === "phone") {
+  if (size.id === "wide") {
     await page.emulateMedia({ colorScheme: "light" });
     await page.waitForTimeout(120);
     await page
@@ -316,189 +316,130 @@ export async function checkEditInterruptible({ page, size, step }) {
 }
 
 export async function checkControlsAndSettings({ page, size, step, shot, settle }) {
-  if (size.id !== "wide" && size.id !== "mid" && size.id !== "phone") return;
+  if (size.id !== "wide" && size.id !== "mid") return;
 
-  if (size.id === "wide" || size.id === "mid") {
-    if (size.id === "wide") {
-      // 1) 确认工作台与页面按钮没有残留原生 title 属性，并实测统一 Tip 悬停提示与延迟组切换
-      const nativeTitles = await page.evaluate(() => {
-        const els = [...document.querySelectorAll("button[title], [role='tab'][title], [role='switch'][title]")];
-        return els.map((el) => `${el.tagName}:${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`);
-      });
-      step("主界面交互控件无原生 title 属性", nativeTitles.length === 0, nativeTitles.slice(0, 5).join(", "));
-
-      const viewAllBtn = await page.evaluate(() => {
-        const el = document.querySelector("[data-sessions-view-all]");
-        if (!el) return null;
-        return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
-      });
-      step(
-        "侧栏项目区查看全部为纯图标按钮且具无障碍名",
-        Boolean(viewAllBtn) && viewAllBtn.text === "" && viewAllBtn.aria.length > 0,
-        JSON.stringify(viewAllBtn),
-      );
-
-      // 顶栏的工作台开关和视图标题栏的「+」（product.md 第 145 条 2026-12-16）：先开一个视图让「+」露出来
-      await toggleView(page, { label: "文件" });
-      const fileBtn = page.locator("[data-workbench-toggle]:visible").first();
-      const gitBtn = page.locator("[data-view-picker]:visible").first();
-      if ((await fileBtn.count()) > 0 && (await gitBtn.count()) > 0) {
-        await fileBtn.hover();
-        await page.waitForTimeout(540);
-        const firstTip = await page.evaluate(() => {
-          const popup = document.querySelector('[data-slot="tooltip-popup"]');
-          const trigger = document.querySelector("[data-workbench-toggle]");
-          if (!popup || !trigger) return null;
-          const pr = popup.getBoundingClientRect();
-          const tr = trigger.getBoundingClientRect();
-          const overlap = pr.left < tr.right && pr.right > tr.left && pr.top < tr.bottom && pr.bottom > tr.top;
-          const inView = pr.left >= 0 && pr.top >= 0 && pr.right <= window.innerWidth && pr.bottom <= window.innerHeight;
-          return { text: popup.textContent?.trim() ?? "", overlap, inView, w: Math.round(pr.width) };
-        });
-        step(
-          "统一 Tip 延迟弹出、不挡触发按钮、不超窗口",
-          Boolean(firstTip) && firstTip.text.includes("侧边视图") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
-          JSON.stringify(firstTip),
-        );
-        await shot("tip");
-
-        await gitBtn.hover();
-        await page.waitForTimeout(120);
-        const switchedText = await page.evaluate(
-          () => document.querySelector('[data-slot="tooltip-popup"]')?.textContent?.trim() ?? "",
-        );
-        step("相邻按钮立刻切换提示（delay group）", switchedText.includes("打开视图"), switchedText);
-        // 移走鼠标收起提示
-        await page.mouse.move(10, 10);
-        await page.waitForTimeout(160);
-      }
-    }
-
-    // 2) 打开设置：检查左侧全部分类按钮的无障碍名、各分类无横向滚动并逐页截图
-    await tap(page.locator('button[aria-label="主人菜单"]').first());
-    await settle();
-    await tap(page.locator('[role="menuitem"]', { hasText: "设置" }).first());
-    await page.locator('[role="dialog"]').waitFor({ state: "visible", timeout: 8000 });
-    await settle();
-
-    const navCheck = await page.evaluate(() => {
-      const dialog = document.querySelector('[role="dialog"]');
-      const navBtns = [...(dialog?.querySelectorAll("nav button") ?? [])];
-      const unnamed = navBtns.filter((b) => !(b.getAttribute("aria-label")?.trim() || b.textContent?.trim())).length;
-      const nativeInDialog = [...(dialog?.querySelectorAll("button[title]") ?? [])].length;
-      return { total: navBtns.length, unnamed, nativeInDialog };
+  if (size.id === "wide") {
+    // 1) 确认工作台与页面按钮没有残留原生 title 属性，并实测统一 Tip 悬停提示与延迟组切换
+    const nativeTitles = await page.evaluate(() => {
+      const els = [...document.querySelectorAll("button[title], [role='tab'][title], [role='switch'][title]")];
+      return els.map((el) => `${el.tagName}:${el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""}`);
     });
-    if (size.id === "wide") {
+    step("主界面交互控件无原生 title 属性", nativeTitles.length === 0, nativeTitles.slice(0, 5).join(", "));
+
+    const viewAllBtn = await page.evaluate(() => {
+      const el = document.querySelector("[data-sessions-view-all]");
+      if (!el) return null;
+      return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+    });
+    step(
+      "侧栏项目区查看全部为纯图标按钮且具无障碍名",
+      Boolean(viewAllBtn) && viewAllBtn.text === "" && viewAllBtn.aria.length > 0,
+      JSON.stringify(viewAllBtn),
+    );
+
+    // 顶栏的工作台开关和视图标题栏的「+」（product.md 第 145 条 2026-12-16）：先开一个视图让「+」露出来
+    await toggleView(page, { label: "文件" });
+    const fileBtn = page.locator("[data-workbench-toggle]:visible").first();
+    const gitBtn = page.locator("[data-view-picker]:visible").first();
+    if ((await fileBtn.count()) > 0 && (await gitBtn.count()) > 0) {
+      await fileBtn.hover();
+      await page.waitForTimeout(540);
+      const firstTip = await page.evaluate(() => {
+        const popup = document.querySelector('[data-slot="tooltip-popup"]');
+        const trigger = document.querySelector("[data-workbench-toggle]");
+        if (!popup || !trigger) return null;
+        const pr = popup.getBoundingClientRect();
+        const tr = trigger.getBoundingClientRect();
+        const overlap = pr.left < tr.right && pr.right > tr.left && pr.top < tr.bottom && pr.bottom > tr.top;
+        const inView = pr.left >= 0 && pr.top >= 0 && pr.right <= window.innerWidth && pr.bottom <= window.innerHeight;
+        return { text: popup.textContent?.trim() ?? "", overlap, inView, w: Math.round(pr.width) };
+      });
       step(
-        "设置左侧分类按钮全部有无障碍名且无原生 title",
-        navCheck.total >= 6 && navCheck.unnamed === 0 && navCheck.nativeInDialog === 0,
-        JSON.stringify(navCheck),
+        "统一 Tip 延迟弹出、不挡触发按钮、不超窗口",
+        Boolean(firstTip) && firstTip.text.includes("侧边视图") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
+        JSON.stringify(firstTip),
       );
-    }
+      await shot("tip");
 
-    const categories = [
-      ["通用", "settings-general", "[data-cache-clear-all]"],
-      ["外观", "settings-look", null],
-      ["环境", "settings-env", "[data-env-pick-all]"],
-      ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
-      ["服务", "settings-services", null],
-      ["插件市场", "settings-market", "[data-market-install]"],
-    ];
-    const overflowHits = [];
-    const iconOnlyFails = [];
-    for (const [name, shotName, iconOnlySel] of categories) {
-      const btn = page.locator(`[role="dialog"] nav button[aria-label="${name}"]`).first();
-      if ((await btn.count()) === 0) continue;
-      await tap(btn);
-      await settle();
-      if (name === "服务") await checkServicesView({ page, step, shot, settle });
-      const ov = await readSettingsOverflow(page);
-      if (ov.docOver > 0 || ov.bodyOver > 1) overflowHits.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
-      if (size.id === "wide" && iconOnlySel) {
-        const check = await page.evaluate((sel) => {
-          const el = document.querySelector(`[role="dialog"] ${sel}`);
-          if (!el) return null;
-          return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
-        }, iconOnlySel);
-        if (!check || check.text !== "" || !check.aria) {
-          iconOnlyFails.push(`${name}:${JSON.stringify(check)}`);
-        }
-      }
-      if (size.id === "wide" && name !== "服务") {
-        await shot(shotName);
-        if (name === "通用") {
-          await page.emulateMedia({ colorScheme: "light" });
-          await settle();
-          await shot("light-settings-general");
-          await page.emulateMedia({ colorScheme: "dark" });
-          await settle();
-        }
-      }
+      await gitBtn.hover();
+      await page.waitForTimeout(120);
+      const switchedText = await page.evaluate(
+        () => document.querySelector('[data-slot="tooltip-popup"]')?.textContent?.trim() ?? "",
+      );
+      step("相邻按钮立刻切换提示（delay group）", switchedText.includes("打开视图"), switchedText);
+      // 移走鼠标收起提示
+      await page.mouse.move(10, 10);
+      await page.waitForTimeout(160);
     }
-    if (size.id === "wide") {
-      step("设置页收紧按钮（清理缓存/全选缺失/添加 MCP/安装插件）为纯图标且具无障碍名", iconOnlyFails.length === 0, iconOnlyFails.join("; ") || "全通过");
-    }
-    step("设置各分类不出横向滚动", overflowHits.length === 0, overflowHits.join("; ") || "0px");
-
-    // 关闭设置对话框
-    await page.keyboard.press("Escape");
-    await settle();
-    return;
   }
 
-  // 手机档：抽屉 → 主人菜单 → 设置（整屏列表 + 搜索框字号 >= 16px + 逐分类检查无横向滚动）
-  await tap(page.locator("[data-compact-menu-trigger]"));
-  await settle();
-  await tap(page.locator('[data-compact-drawer] button[aria-label="主人菜单"]').first());
+  // 2) 打开设置：检查左侧全部分类按钮的无障碍名、各分类无横向滚动并逐页截图
+  await tap(page.locator('button[aria-label="主人菜单"]').first());
   await settle();
   await tap(page.locator('[role="menuitem"]', { hasText: "设置" }).first());
   await page.locator('[role="dialog"]').waitFor({ state: "visible", timeout: 8000 });
   await settle();
-  const searchFont = await page.evaluate(() => {
-    const input = document.querySelector('[role="dialog"] input');
-    return input ? Number.parseFloat(getComputedStyle(input).fontSize) : 0;
-  });
-  step("手机设置搜索框字号 >= 16px（防 iOS 聚焦放大）", searchFont >= 16, `${searchFont}px`);
-  await shot("settings-list");
 
-  const phoneCategories = ["通用", "外观", "环境", "MCP", "服务", "插件市场"];
-  const phoneOverflow = [];
-  for (const name of phoneCategories) {
+  const navCheck = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const navBtns = [...(dialog?.querySelectorAll("nav button") ?? [])];
+    const unnamed = navBtns.filter((b) => !(b.getAttribute("aria-label")?.trim() || b.textContent?.trim())).length;
+    const nativeInDialog = [...(dialog?.querySelectorAll("button[title]") ?? [])].length;
+    return { total: navBtns.length, unnamed, nativeInDialog };
+  });
+  if (size.id === "wide") {
+    step(
+      "设置左侧分类按钮全部有无障碍名且无原生 title",
+      navCheck.total >= 6 && navCheck.unnamed === 0 && navCheck.nativeInDialog === 0,
+      JSON.stringify(navCheck),
+    );
+  }
+
+  const categories = [
+    ["通用", "settings-general", "[data-cache-clear-all]"],
+    ["外观", "settings-look", null],
+    ["环境", "settings-env", "[data-env-pick-all]"],
+    ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
+    ["服务", "settings-services", null],
+    ["插件市场", "settings-market", "[data-market-install]"],
+  ];
+  const overflowHits = [];
+  const iconOnlyFails = [];
+  for (const [name, shotName, iconOnlySel] of categories) {
     const btn = page.locator(`[role="dialog"] nav button[aria-label="${name}"]`).first();
     if ((await btn.count()) === 0) continue;
     await tap(btn);
     await settle();
     if (name === "服务") await checkServicesView({ page, step, shot, settle });
-    if (name === "通用") {
-      const headerBtns = await page.evaluate(() => {
-        const dialog = document.querySelector('[role="dialog"]');
-        const back = dialog?.querySelector('header button[aria-label="返回"]');
-        const close = dialog?.querySelector('header button[aria-label="关闭"]');
-        const br = back?.getBoundingClientRect();
-        const cr = close?.getBoundingClientRect();
-        return {
-          hasBack: Boolean(back),
-          hasClose: Boolean(close),
-          backSize: br ? `${Math.round(br.width)}×${Math.round(br.height)}` : "none",
-          closeSize: cr ? `${Math.round(cr.width)}×${Math.round(cr.height)}` : "none",
-        };
-      });
-      step(
-        "手机设置整屏含左上返回与右上关闭（>= 44px）",
-        headerBtns.hasBack && headerBtns.hasClose,
-        JSON.stringify(headerBtns),
-      );
-      await shot("settings-general");
-    }
     const ov = await readSettingsOverflow(page);
-    if (ov.docOver > 0 || ov.bodyOver > 1) phoneOverflow.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
-    const backBtn = page.locator('[role="dialog"] header button[aria-label="返回"]').first();
-    if ((await backBtn.count()) > 0) {
-      await tap(backBtn);
-      await settle();
+    if (ov.docOver > 0 || ov.bodyOver > 1) overflowHits.push(`${name}:doc=${ov.docOver},body=${ov.bodyOver}`);
+    if (size.id === "wide" && iconOnlySel) {
+      const check = await page.evaluate((sel) => {
+        const el = document.querySelector(`[role="dialog"] ${sel}`);
+        if (!el) return null;
+        return { text: el.textContent?.trim() ?? "", aria: el.getAttribute("aria-label") ?? "" };
+      }, iconOnlySel);
+      if (!check || check.text !== "" || !check.aria) {
+        iconOnlyFails.push(`${name}:${JSON.stringify(check)}`);
+      }
+    }
+    if (size.id === "wide" && name !== "服务") {
+      await shot(shotName);
+      if (name === "通用") {
+        await page.emulateMedia({ colorScheme: "light" });
+        await settle();
+        await shot("light-settings-general");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await settle();
+      }
     }
   }
-  step("手机设置各分类不出横向滚动", phoneOverflow.length === 0, phoneOverflow.join("; ") || "0px");
+  if (size.id === "wide") {
+    step("设置页收紧按钮（清理缓存/全选缺失/添加 MCP/安装插件）为纯图标且具无障碍名", iconOnlyFails.length === 0, iconOnlyFails.join("; ") || "全通过");
+  }
+  step("设置各分类不出横向滚动", overflowHits.length === 0, overflowHits.join("; ") || "0px");
+
+  // 关闭设置对话框
   await page.keyboard.press("Escape");
   await settle();
 }

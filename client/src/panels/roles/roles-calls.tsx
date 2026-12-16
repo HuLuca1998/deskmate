@@ -124,7 +124,7 @@ function CallCard({
                 size="icon-xs"
                 aria-label={t("dispatch:roles.calls.openChat")}
                 onClick={onOpenChat}
-                className="dm-touch-target rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <ArrowUpRight />
               </Button>
@@ -188,7 +188,7 @@ function CallCard({
                     data-rate-call={call.id}
                     aria-label={rateLabel}
                     onClick={openEditor}
-                    className="dm-touch-target rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                   >
                     <Star />
                   </Button>
@@ -224,7 +224,7 @@ function CallCard({
                     aria-label={t("dispatch:roles.calls.submitScore")}
                     disabled={parsed === undefined || ratingPending}
                     onClick={() => void submit()}
-                    className="dm-touch-target rounded-sm"
+                    className="rounded-sm"
                   >
                     {ratingPending ? <LoaderCircle className="animate-spin" /> : <Check />}
                   </Button>
@@ -237,7 +237,7 @@ function CallCard({
                     aria-label={t("dispatch:roles.calls.cancelScore")}
                     disabled={ratingPending}
                     onClick={() => setEditing(false)}
-                    className="dm-touch-target rounded-sm text-muted-foreground"
+                    className="rounded-sm text-muted-foreground"
                   >
                     <X />
                   </Button>

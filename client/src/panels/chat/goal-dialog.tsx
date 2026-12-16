@@ -126,7 +126,7 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
                   aria-label={t("dispatch:goal.dialog.addCriterion")}
                   disabled={rows.length >= 50}
                   onClick={() => setRows((prev) => [...prev, makeRow()])}
-                  className="dm-touch-target rounded-sm"
+                  className="rounded-sm"
                 >
                   <Plus />
                 </Button>
@@ -157,7 +157,7 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
                         size="icon-xs"
                         aria-label={t("dispatch:goal.dialog.removeCriterion")}
                         onClick={() => removeRow(row.key)}
-                        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                        className="shrink-0 rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                       >
                         <Trash2 />
                       </Button>
@@ -224,7 +224,7 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
               aria-label={cancelLabel}
               disabled={pending}
               onClick={onClose}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               <X />
             </Button>
@@ -238,7 +238,7 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
               aria-busy={pending}
               disabled={!valid || pending}
               onClick={() => void submit()}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
             </Button>

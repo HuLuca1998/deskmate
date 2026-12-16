@@ -41,7 +41,7 @@ export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope
         <Button
           variant="ghost"
           size="icon-xs"
-          className="dm-wb-tab-close dm-touch-target dm-hover-reveal size-6 rounded-sm text-muted-foreground opacity-40 transition-[opacity,color,background-color] duration-(--dur-1) group-hover/wb-tab:opacity-80 hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+          className="dm-wb-tab-close size-6 rounded-sm text-muted-foreground opacity-40 transition-[opacity,color,background-color] duration-(--dur-1) group-hover/wb-tab:opacity-80 hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
           aria-label={t("shell:closePanel", { name: title })}
           // 按下时别让 dockview 当成开始拖页签
           onPointerDown={(event) => event.stopPropagation()}
@@ -101,7 +101,7 @@ export function WorkbenchGroupActions({
         <Button
           variant="ghost"
           size="icon-xs"
-          className="dm-wb-group-close dm-touch-target dm-hover-reveal size-6 rounded-sm text-muted-foreground opacity-45 transition-[opacity,color,background-color] duration-(--dur-1) hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+          className="dm-wb-group-close size-6 rounded-sm text-muted-foreground opacity-45 transition-[opacity,color,background-color] duration-(--dur-1) hover:bg-secondary hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
           aria-label={t("shell:closePanel", { name: title })}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {

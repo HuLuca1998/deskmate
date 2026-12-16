@@ -245,7 +245,7 @@ export function RoleDialog({
                   aria-label={refreshLabel}
                   disabled={refreshingAgent || Boolean(currentAgentInfo?.refreshing)}
                   onClick={() => onRefreshCatalog(agent)}
-                  className="dm-touch-target rounded-sm text-muted-foreground"
+                  className="rounded-sm text-muted-foreground"
                 >
                   <RefreshCw
                     className={cn((refreshingAgent || currentAgentInfo?.refreshing) && "animate-spin")}
@@ -326,7 +326,7 @@ export function RoleDialog({
                   aria-label={t("dispatch:roles.dialog.addScene")}
                   disabled={!sceneInput.trim()}
                   onClick={addScene}
-                  className="dm-touch-target shrink-0 rounded-lg"
+                  className="shrink-0 rounded-lg"
                 >
                   <Plus />
                 </Button>
@@ -345,7 +345,7 @@ export function RoleDialog({
                         type="button"
                         aria-label={t("dispatch:roles.dialog.removeScene")}
                         onClick={() => setScenes((prev) => prev.filter((s) => s !== scene))}
-                        className="dm-press-icon dm-touch-target grid size-4 shrink-0 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="dm-press-icon grid size-4 shrink-0 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <X className="size-3" />
                       </button>
@@ -379,7 +379,7 @@ export function RoleDialog({
               aria-label={cancelLabel}
               disabled={pending}
               onClick={onClose}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               <X />
             </Button>
@@ -393,7 +393,7 @@ export function RoleDialog({
               aria-busy={pending}
               disabled={!check.ok || pending}
               onClick={() => void submit()}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
             </Button>

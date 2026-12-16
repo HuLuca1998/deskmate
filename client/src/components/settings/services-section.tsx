@@ -181,7 +181,7 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
                   aria-expanded={expanded}
                   onClick={onToggleStderr}
                   className={cn(
-                    "dm-touch-target rounded-md",
+                    "rounded-md",
                     expanded && "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border",
                   )}
                 >
@@ -199,7 +199,7 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
                   aria-busy={restarting || undefined}
                   disabled={restarting || row.state === "stopping"}
                   onClick={onRestart}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   {restarting ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
                 </Button>
@@ -225,7 +225,7 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
                     size="icon-xs"
                     aria-label={copyLabel}
                     onClick={handleCopy}
-                    className="dm-touch-target rounded-sm"
+                    className="rounded-sm"
                   >
                     {copied ? <Check className="text-ok" /> : <Copy />}
                   </Button>

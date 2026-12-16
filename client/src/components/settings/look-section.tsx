@@ -56,7 +56,7 @@ function ColorField(props: { label: string; value: string; onChange(value: strin
     <Tip label={props.label}>
       <label
         aria-label={props.label}
-        className="dm-touch-target relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
+        className="relative size-7 shrink-0 overflow-hidden rounded-full ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
         style={{ background: props.value }}
       >
         <input
@@ -247,7 +247,7 @@ const ITEMS: SettingItem[] = [
               size="icon-sm"
               aria-label={label}
               onClick={() => resetWithUndo(env)}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RotateCcw />
             </Button>

@@ -158,7 +158,7 @@ export function CodexAuthCard() {
                   aria-label={editLabel}
                   disabled={unreadable || setApiKey.pending}
                   onClick={openEditor}
-                  className="dm-touch-target rounded-sm"
+                  className="rounded-sm"
                 >
                   {codex.apiKey.set ? <Pencil /> : <Plus />}
                 </Button>
@@ -173,7 +173,7 @@ export function CodexAuthCard() {
                       aria-label={t("settings:codex.auth.remove")}
                       disabled={unreadable || setApiKey.pending}
                       onClick={() => setConfirmRemove(true)}
-                      className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                      className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                     >
                       <Trash2 />
                     </Button>
@@ -215,7 +215,7 @@ export function CodexAuthCard() {
                     type="button"
                     aria-label={toggleVisibilityLabel}
                     onClick={() => setShowKey((v) => !v)}
-                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {showKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                   </button>
@@ -228,7 +228,7 @@ export function CodexAuthCard() {
                   aria-label={t("settings:codex.auth.cancelKey")}
                   disabled={setApiKey.pending}
                   onClick={closeEditor}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   <X />
                 </Button>
@@ -240,7 +240,7 @@ export function CodexAuthCard() {
                   aria-busy={setApiKey.pending || undefined}
                   disabled={!canSaveKey}
                   onClick={() => void commitKey()}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   {setApiKey.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
                 </Button>

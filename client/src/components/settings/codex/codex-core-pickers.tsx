@@ -33,7 +33,7 @@ export function ModelPickerMenu(props: {
         <DropdownMenuTrigger
           disabled={props.disabled}
           aria-label={t("settings:codex.core.model.pick")}
-          className="dm-press dm-touch-target inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-input bg-secondary/50 text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className="dm-press inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-input bg-secondary/50 text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
         >
           <ChevronDown className="size-3.5" />
         </DropdownMenuTrigger>
@@ -106,7 +106,7 @@ export function ProviderPickerMenu(props: {
       <DropdownMenuTrigger
         disabled={props.disabled}
         aria-label={t("settings:codex.core.provider.pick")}
-        className="dm-press dm-touch-target inline-flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
+        className="dm-press inline-flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-input bg-secondary/45 px-2.5 text-xs font-medium text-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:w-[270px]"
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {props.value ? (

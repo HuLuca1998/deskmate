@@ -46,7 +46,7 @@ export function EnvironmentPane({ id, project }: { id: string; project: string }
                   type="button"
                   aria-label={t("chat:env.reveal")}
                   onClick={onReveal}
-                  className="dm-press dm-touch-target flex max-w-full items-center gap-1 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press flex max-w-full items-center gap-1 rounded-sm text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="truncate">{env.project.name}</span>
                   <FolderOpen className="size-3 shrink-0 opacity-60" aria-hidden />

@@ -267,7 +267,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground"
+                        className="shrink-0 rounded-sm text-muted-foreground"
                         aria-label={copyLabel}
                         onClick={copyTarget}
                       >
@@ -301,14 +301,14 @@ export function McpServerRow(props: McpServerRowProps) {
                     <ToggleGroupItem
                       value="ask"
                       disabled={pending.server}
-                      className="dm-touch-target h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
+                      className="h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
                     >
                       {t("mcp:approval.ask")}
                     </ToggleGroupItem>
                     <ToggleGroupItem
                       value="auto"
                       disabled={pending.server}
-                      className="dm-touch-target h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
+                      className="h-6 rounded-sm border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
                     >
                       {t("mcp:approval.auto")}
                     </ToggleGroupItem>
@@ -327,7 +327,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       aria-busy={restarting || undefined}
                       disabled={restarting || pending.restart}
                       onClick={() => void handleRestart()}
-                      className="dm-touch-target rounded-sm"
+                      className="rounded-sm"
                     >
                       {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
                     </Button>
@@ -339,7 +339,7 @@ export function McpServerRow(props: McpServerRowProps) {
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                          className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                           aria-label={removeLabel}
                           aria-expanded={confirmRemove}
                           onClick={() => setConfirmRemove((v) => !v)}
@@ -368,7 +368,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       size="icon-xs"
                       aria-label={t("mcp:server.removeCancel")}
                       onClick={() => setConfirmRemove(false)}
-                      className="dm-touch-target rounded-sm"
+                      className="rounded-sm"
                     >
                       <X />
                     </Button>
@@ -380,7 +380,7 @@ export function McpServerRow(props: McpServerRowProps) {
                       aria-label={t("mcp:server.removeConfirm")}
                       disabled={pending.remove}
                       onClick={() => void handleRemove()}
-                      className="dm-touch-target rounded-sm"
+                      className="rounded-sm"
                     >
                       <Trash2 />
                     </Button>
@@ -414,7 +414,7 @@ export function McpServerRow(props: McpServerRowProps) {
                         type="button"
                         aria-label={clearToolFilterLabel}
                         onClick={() => setToolQuery("")}
-                        className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        className="dm-press-icon absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <X className="size-3.5" />
                       </button>

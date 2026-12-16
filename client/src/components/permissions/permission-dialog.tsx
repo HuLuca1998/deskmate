@@ -54,7 +54,7 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
               size="icon"
               aria-label={t("settings:permissions.dialog.later")}
               onClick={onClose}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               <X />
             </Button>
@@ -65,7 +65,7 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
               aria-label={t("settings:permissions.grant")}
               disabled={granted || !id}
               onClick={() => id && request(id)}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               <ShieldCheck />
             </Button>

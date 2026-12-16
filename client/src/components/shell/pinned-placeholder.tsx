@@ -36,24 +36,12 @@ export function PinGate({ id, children }: { id: string; children: ReactNode }) {
       </div>
       <div className="flex gap-2">
         <Tip label={t("shell:pin.show")}>
-          <Button
-            variant="secondary"
-            size="icon"
-            className="dm-touch-target"
-            aria-label={t("shell:pin.show")}
-            onClick={() => pins.pin(id)}
-          >
+          <Button variant="secondary" size="icon" aria-label={t("shell:pin.show")} onClick={() => pins.pin(id)}>
             <AppWindow />
           </Button>
         </Tip>
         <Tip label={t("shell:pin.unpin")}>
-          <Button
-            variant="secondary"
-            size="icon"
-            className="dm-touch-target"
-            aria-label={t("shell:pin.unpin")}
-            onClick={() => pins.unpin(id)}
-          >
+          <Button variant="secondary" size="icon" aria-label={t("shell:pin.unpin")} onClick={() => pins.unpin(id)}>
             <PinOff />
           </Button>
         </Tip>

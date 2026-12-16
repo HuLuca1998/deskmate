@@ -110,7 +110,7 @@ export function CheckErrorStrip(props: { pluginId: string; error: string; checki
           aria-label={recheckLabel}
           aria-busy={props.checking || undefined}
           onClick={props.onRecheck}
-          className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+          className="rounded-sm text-muted-foreground hover:text-foreground"
         >
           <RefreshCw className={cn(props.checking && "animate-spin")} />
         </Button>
@@ -141,7 +141,7 @@ export function UpdateErrorStrip(props: { pluginId: string; error: FormattedUpda
           size="icon-xs"
           aria-label={closeLabel}
           onClick={props.onDismiss}
-          className="dm-touch-target rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+          className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
         >
           <X />
         </Button>

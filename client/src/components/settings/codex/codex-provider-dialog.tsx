@@ -56,7 +56,7 @@ function SegChoice<T extends string>(props: {
             aria-pressed={active}
             onClick={() => props.onChange(opt.value)}
             className={cn(
-              "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                 : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -245,7 +245,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               aria-label={t("settings:codex.providers.dialog.cancel")}
               onClick={onClose}
               disabled={save.pending}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               <X />
             </Button>
@@ -257,7 +257,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               aria-busy={save.pending || undefined}
               onClick={() => void submit()}
               disabled={!canSubmit}
-              className="dm-touch-target rounded-lg"
+              className="rounded-lg"
             >
               {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
             </Button>

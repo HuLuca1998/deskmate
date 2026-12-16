@@ -79,7 +79,7 @@ function RoleCard({
               data-role-edit={role.code}
               aria-label={t("dispatch:roles.edit")}
               onClick={onEdit}
-              className="dm-touch-target rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <Pencil />
             </Button>
@@ -93,7 +93,7 @@ function RoleCard({
               data-role-delete={role.code}
               aria-label={t("dispatch:roles.delete")}
               onClick={onDelete}
-              className="dm-touch-target rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
             >
               <Trash2 />
             </Button>
@@ -181,7 +181,7 @@ export function RolesPanel() {
       data-roles-panel=""
       className="h-full overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]"
     >
-      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-5 pt-6 pb-[max(5rem,var(--safe-bottom))]">
+      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 px-5 pt-6 pb-20">
         <header className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3.5">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border">
@@ -200,7 +200,7 @@ export function RolesPanel() {
               data-roles-new=""
               aria-label={t("dispatch:roles.new")}
               onClick={() => setDialog({ open: true, role: null })}
-              className="dm-touch-target shrink-0 rounded-lg"
+              className="shrink-0 rounded-lg"
             >
               <Plus />
             </Button>

@@ -88,7 +88,7 @@ export function AgentModelsCard({ catalog, modelOption, selectedDefault, words }
                       type="button"
                       aria-label={t("settings:agent.models.clearSearch")}
                       onClick={() => setQuery("")}
-                      className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="dm-press-icon absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <X className="size-3.5" />
                     </button>

@@ -70,7 +70,7 @@ function ChoiceField(props: {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={props.label}
-        className="dm-press dm-touch-target flex h-7 w-56 items-center justify-between gap-2 rounded-md border border-input px-2.5 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
+        className="dm-press flex h-7 w-56 items-center justify-between gap-2 rounded-md border border-input px-2.5 text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
       >
         <span className="truncate">{current?.label}</span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
@@ -140,7 +140,7 @@ export function PluginFieldControl({ plugin, field }: { plugin: string; field: S
             type="color"
             aria-label={label}
             value={String(value)}
-            className="dm-touch-target h-7 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
+            className="h-7 w-12 cursor-pointer rounded-md border border-input bg-transparent p-0.5"
             onChange={(event) => change(event.currentTarget.value)}
           />
         </Tip>

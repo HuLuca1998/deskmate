@@ -83,7 +83,7 @@ function SecretRow({
               type="button"
               aria-label={revealLabel}
               onClick={() => setRevealed((v) => !v)}
-              className="dm-press-icon dm-touch-target absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press-icon absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {revealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
             </button>
@@ -97,7 +97,7 @@ function SecretRow({
             aria-label={saveLabel}
             aria-busy={saving || undefined}
             disabled={!draft || pending || saving}
-            className="dm-touch-target rounded-sm"
+            className="rounded-sm"
           >
             {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
           </Button>

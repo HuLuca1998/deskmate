@@ -1,6 +1,6 @@
 /**
  * 派子 agent 三块界面的无头自查（adr-026，DESKMATE_SEED=team）：
- * 覆盖宽 / 中 / 手机 / 客户端四档：
+ * 覆盖宽 / 中 / 客户端三档：
  * 1. 子代理菜单：角色列表、新建角色、配置统计、最近调用与主人打分（深浅双主题截图）；
  * 2. 主对话目标：工作台里的目标视图，展示暂停目标与 3 条标准、继续再暂停（深浅双主题截图）；
  * 3. 任务面板：顶上汇总、跨层异常提醒、展开看两层计划与下级、点开子对话看只读底栏与收起的 notice（深浅双主题截图）；
@@ -20,14 +20,12 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       `WEB ${size.name} [派遣界面] ${what}=${ok ? "通过" : "没过"}${actual === undefined ? "" : `（${actual}）`}`,
     );
   };
-  const act = (loc) => (size.touch ? loc.tap() : loc.click());
+  const act = (loc) => loc.click();
 
   try {
     const context = await browser.newContext({
       viewport: { width: size.width, height: size.height },
       deviceScaleFactor: 2,
-      isMobile: Boolean(size.touch),
-      hasTouch: Boolean(size.touch),
       locale: "zh-CN",
       colorScheme: "dark",
     });
@@ -40,23 +38,13 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
     const openFromNav = async (label) => {
-      if (size.touch) {
-        await act(page.locator("[data-compact-menu-trigger]"));
-        await settle();
-        await act(page.locator(`[data-compact-drawer] >> text=${label}`).first());
-      } else {
-        await act(page.locator(`[data-menu-pane] >> text=${label}`).first());
-      }
+      await act(page.locator(`[data-menu-pane] >> text=${label}`).first());
       await settle();
     };
 
     const url = await server.url;
     await page.goto(size.shell ? url.replace("/#", `/?shell=${size.shell}#`) : url);
-    if (size.touch) {
-      await page.locator("[data-compact-shell]").waitFor({ timeout: 8000 });
-    } else {
-      await page.locator("[data-menu-pane]").waitFor({ timeout: 8000 });
-    }
+    await page.locator("[data-menu-pane]").waitFor({ timeout: 8000 });
     await settle();
 
     // ---- 1. 子代理菜单 ----
@@ -97,7 +85,7 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     const configRows = await page.locator("[data-config-row]").count();
     step("配置统计按配置切开展示", configRows >= 2, `${configRows} 行`);
     step("配置统计不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
-    if (size.id === "wide" || size.id === "phone") {
+    if (size.id === "wide") {
       await shot("dispatch-configs-dark");
       await page.emulateMedia({ colorScheme: "light" });
       await settle();
@@ -124,28 +112,12 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       await shot("dispatch-calls-dark");
     }
 
-    // 开关对话工作台里的一个视图（product.md 第 145 条 2026-12-16）：手机上点切换条的页签；
-    // 桌面上走标题栏的「+」或启动清单（scripts/web-check-views.mjs）
-    const toggleView = async (key) => {
-      if (size.touch) {
-        await act(page.locator(`[data-workbench-tab="${key}"]:visible`).first());
-        await settle();
-        return;
-      }
-      await toggleViewShared(page, { key }, { tap: act, settle });
-    };
-    /** 手机上回到对话；桌面上再勾掉一次 */
-    const closeView = async (key) => {
-      if (size.touch) {
-        await act(page.locator('[data-workbench-tab="chat"]:visible').first());
-        await settle();
-      } else {
-        await toggleView(key);
-      }
-    };
-    /** 这个对话的视图清单里有没有这一项（「+」下拉、启动清单或手机页签） */
+    // 开关对话工作台里的一个视图（product.md 第 145 条 2026-12-16）：走标题栏的「+」或启动清单（scripts/web-check-views.mjs）
+    const toggleView = (key) => toggleViewShared(page, { key }, { tap: act, settle });
+    /** 再勾掉一次关掉视图 */
+    const closeView = (key) => toggleView(key);
+    /** 这个对话的视图清单里有没有这一项（「+」下拉或启动清单） */
     const viewListed = async (key) => {
-      if (size.touch) return (await page.locator(`[data-workbench-tab="${key}"]:visible`).count()) > 0;
       const picker = page.locator("[data-view-picker]:visible");
       if ((await picker.count()) > 0) {
         await act(picker.first());
@@ -175,11 +147,9 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       (await page.locator("[data-goal-bar], [data-monitor-strip], [data-chat-goal]").count()) === 0,
     );
     const goalPane = page.locator('[data-workbench-view="deskmate/goal"] [data-goal-pane]');
-    if (!size.touch) {
-      const toggles = await page.locator("[data-workbench-toggle]:visible").count();
-      const attention = await page.locator("[data-workbench-toggle]:visible").first().getAttribute("data-attention");
-      step("顶栏只留一个工作台开关", toggles === 1, `${toggles} 个，目标提醒点 ${attention ?? "无"}`);
-    }
+    const toggles = await page.locator("[data-workbench-toggle]:visible").count();
+    const attention = await page.locator("[data-workbench-toggle]:visible").first().getAttribute("data-attention");
+    step("顶栏只留一个工作台开关", toggles === 1, `${toggles} 个，目标提醒点 ${attention ?? "无"}`);
     await toggleView("deskmate/goal");
     await goalPane.first().waitFor({ timeout: 8000 });
     await settle();
@@ -213,23 +183,21 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await closeView("deskmate/goal");
 
     // ---- 侧栏：子代理的对话挂在主对话下面缩进，像别的对话一样能拖进分栏（product.md 第 145 条）----
-    if (size.id !== "phone") {
-      const nestedRows = page.locator('[data-chat-depth]:not([data-chat-depth="0"])');
-      const nestedCount = await nestedRows.count();
-      const draggable = await nestedRows.locator('[data-chat-session][draggable="true"]').count();
-      // 第一行子代理对话的前一行是主对话（深度 0）：真的挂在上级下面，不是排在别处
-      const firstNested = await page.evaluate(() => {
-        const rows = [...document.querySelectorAll("[data-chat-depth]")];
-        const i = rows.findIndex((r) => r.getAttribute("data-chat-depth") !== "0");
-        return i > 0 ? rows[i - 1]?.getAttribute("data-chat-depth") : null;
-      });
-      step(
-        "侧栏里子代理的对话挂在主对话下面缩进、能拖进分栏",
-        nestedCount >= 1 && draggable === nestedCount && firstNested === "0",
-        `${nestedCount} 行缩进，${draggable} 行可拖，第一行的上一行深度 ${firstNested}`,
-      );
-      if (size.id === "wide") await shot("dispatch-sidebar-tree");
-    }
+    const nestedRows = page.locator('[data-chat-depth]:not([data-chat-depth="0"])');
+    const nestedCount = await nestedRows.count();
+    const draggable = await nestedRows.locator('[data-chat-session][draggable="true"]').count();
+    // 第一行子代理对话的前一行是主对话（深度 0）：真的挂在上级下面，不是排在别处
+    const firstNested = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll("[data-chat-depth]")];
+      const i = rows.findIndex((r) => r.getAttribute("data-chat-depth") !== "0");
+      return i > 0 ? rows[i - 1]?.getAttribute("data-chat-depth") : null;
+    });
+    step(
+      "侧栏里子代理的对话挂在主对话下面缩进、能拖进分栏",
+      nestedCount >= 1 && draggable === nestedCount && firstNested === "0",
+      `${nestedCount} 行缩进，${draggable} 行可拖，第一行的上一行深度 ${firstNested}`,
+    );
+    if (size.id === "wide") await shot("dispatch-sidebar-tree");
 
     // ---- 3. 任务总览（对话工作台里的视图）与子对话 ----
     // 和文件树、预览一样开在对话的工作台里（product.md 第 145 条 2026-12-16），入口是顶栏的视图开关
@@ -290,7 +258,7 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       hasSubBar && hasNotice && noticeCollapsed && noticeExpanded,
       `subBar=${hasSubBar} notice=${hasNotice} ${noticeCollapsed}→${noticeExpanded}`,
     );
-    if (size.id === "wide" || size.id === "phone") {
+    if (size.id === "wide") {
       await shot("dispatch-subchat-dark");
     }
 
@@ -310,22 +278,18 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await openFromNav("新对话");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
-    if (!size.touch) {
-      // 没记住开过什么：工作台开关摆出启动清单（参照 Claude 客户端空侧栏）
-      await act(page.locator("[data-workbench-toggle]:visible").first());
-      await settle();
-      const items = await page.locator("[data-workbench-launcher] [data-launcher-item]").count();
-      step("没开过视图时工作台开关摆出启动清单", items >= 3, `${items} 项`);
-      if (size.id === "wide") await shot("dispatch-launcher");
-      await act(page.locator('[data-launcher-item="deskmate/goal"]').first());
-      await settle();
-    } else {
-      await toggleView("deskmate/goal");
-    }
+    // 没记住开过什么：工作台开关摆出启动清单（参照 Claude 客户端空侧栏）
+    await act(page.locator("[data-workbench-toggle]:visible").first());
+    await settle();
+    const items = await page.locator("[data-workbench-launcher] [data-launcher-item]").count();
+    step("没开过视图时工作台开关摆出启动清单", items >= 3, `${items} 项`);
+    if (size.id === "wide") await shot("dispatch-launcher");
+    await act(page.locator('[data-launcher-item="deskmate/goal"]').first());
+    await settle();
     const emptyGoal = page.locator('[data-workbench-view="deskmate/goal"] [data-goal-pane][data-goal-status="none"]');
     await emptyGoal.first().waitFor({ timeout: 5000 });
     const hasSet = (await emptyGoal.locator("[data-goal-set]").count()) === 1;
-    if (size.id === "wide" || size.id === "phone") await shot("dispatch-goal-empty");
+    if (size.id === "wide") await shot("dispatch-goal-empty");
     await closeView("deskmate/goal");
     step("没设目标的对话：目标视图给出设定入口", hasSet);
 

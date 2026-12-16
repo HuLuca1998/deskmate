@@ -102,7 +102,7 @@ export function CodexHeader() {
                     variant="ghost"
                     aria-label={copyLabel}
                     onClick={copyDir}
-                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                    className="rounded-sm text-muted-foreground hover:text-foreground"
                   >
                     {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
                   </Button>
@@ -123,7 +123,7 @@ export function CodexHeader() {
               aria-busy={loading || reloading || undefined}
               disabled={loading || reloading}
               onClick={handleReload}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
             </Button>

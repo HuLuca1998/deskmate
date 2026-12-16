@@ -40,7 +40,7 @@ function EffectSelect({
         <DropdownMenuTrigger
           disabled={disabled}
           aria-label={t("mcp:effect.label")}
-          className="dm-press dm-touch-target inline-flex h-6 items-center gap-1 rounded-sm bg-secondary/80 pr-1.5 pl-2 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className="dm-press inline-flex h-6 items-center gap-1 rounded-sm bg-secondary/80 pr-1.5 pl-2 text-caption font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
         >
           <CurrentIcon className={cn("size-3 shrink-0", EFFECT_META[value].tint)} aria-hidden />
           <span className="truncate">{t(`mcp:effect.${value}`)}</span>
@@ -127,7 +127,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
                 value="ask"
                 disabled={pending}
                 aria-label={t("mcp:approval.ask")}
-                className="dm-touch-target h-5 rounded-sm border-0 bg-transparent px-2 text-caption font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
+                className="h-5 rounded-sm border-0 bg-transparent px-2 text-caption font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
               >
                 {t("mcp:approval.askShort")}
               </ToggleGroupItem>
@@ -137,7 +137,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
                 value="auto"
                 disabled={pending}
                 aria-label={t("mcp:approval.auto")}
-                className="dm-touch-target h-5 rounded-sm border-0 bg-transparent px-2 text-caption font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
+                className="h-5 rounded-sm border-0 bg-transparent px-2 text-caption font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
               >
                 {t("mcp:approval.autoShort")}
               </ToggleGroupItem>
@@ -170,7 +170,7 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
                 aria-label={descToggleLabel}
                 aria-expanded={expanded}
                 onClick={() => setExpanded((v) => !v)}
-                className="dm-press-icon dm-touch-target grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="dm-press-icon grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronDown
                   className={cn(

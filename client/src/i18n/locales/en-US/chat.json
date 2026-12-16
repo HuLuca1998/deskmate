@@ -180,8 +180,6 @@
     "show": "Show side views",
     "hide": "Hide side views",
     "add": "Open a view",
-    "more": "More views",
-    "chatTab": "Chat",
     "loading": "Loading {{name}}…",
     "loadFailed": "Failed to load {{name}}",
     "loadTimeout": "{{name}} timed out",

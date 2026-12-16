@@ -7,7 +7,6 @@ import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts"
 import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { useCompact } from "../../lib/platform.ts";
 import { turnBusy } from "./chat-panels.ts";
 import { cleanSessionTitle } from "./notice.ts";
 
@@ -92,24 +91,14 @@ export function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded:
 /** 归档的对话：输入框的位置换成一条说明和「取消归档」（参考 Claude 桌面版），取消后输入框回来 */
 export function ArchivedBar({ onRestore }: { onRestore(): void }) {
   const { t } = useT();
-  const compact = useCompact();
   const label = t("chat:archived.restore");
   return (
-    <div
-      className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}
-      data-chat-archived
-    >
+    <div className="shrink-0 px-4 pb-3" data-chat-archived>
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
         <Tip label={label}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={label}
-            onClick={onRestore}
-            className="dm-touch-target rounded-md"
-          >
+          <Button variant="secondary" size="icon-sm" aria-label={label} onClick={onRestore} className="rounded-md">
             <ArchiveRestore />
           </Button>
         </Tip>
@@ -121,13 +110,9 @@ export function ArchivedBar({ onRestore }: { onRestore(): void }) {
 /** 子对话底部只读提示栏：不提供输入框（adr-026 §7），给出回到上级对话的快捷入口 */
 export function SubSessionBar({ role, onBack }: { role?: string; onBack(): void }) {
   const { t } = useT();
-  const compact = useCompact();
   const label = t("dispatch:tasks.backToParent");
   return (
-    <div
-      className={cn("shrink-0 px-4 pb-3", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}
-      data-chat-subsession=""
-    >
+    <div className="shrink-0 px-4 pb-3" data-chat-subsession="">
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Bot className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">
@@ -141,7 +126,7 @@ export function SubSessionBar({ role, onBack }: { role?: string; onBack(): void 
             data-subsession-back=""
             aria-label={label}
             onClick={onBack}
-            className="dm-touch-target rounded-md"
+            className="rounded-md"
           >
             <CornerLeftUp />
           </Button>

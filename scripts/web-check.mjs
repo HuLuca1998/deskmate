@@ -2,10 +2,10 @@
 /**
  * 无头自查（docs/rules/09-testing.md §8，adr-024 §4）：不起 Electron、桌面上什么都不出现。
  * 每种尺寸起一个测试态的服务（server/src/serve.ts --test：真装配、临时目录、随机端口、假 agent），无头 Chromium 打开界面，
- * 走一遍会话工作台与三种尺寸适配（分界色差、10px 拉伸区、双击复位、盖层开收、手机抽屉与全屏切换、
- * 44×44 点击区、浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
+ * 走一遍会话工作台与桌面多档尺寸适配（分界色差、10px 拉伸区、双击复位、盖层开收、
+ * 浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
- *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|phone] [--themes]
+ *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|client] [--themes]
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -30,13 +30,12 @@ const hasFlag = (name) => process.argv.includes(`--${name}`);
 const out = path.resolve(arg("out") ?? path.join(root, "tmp", "web-shots"));
 
 /**
- * 三种形态（product.md 第 116 条）：电脑浏览器、小窗口、iPhone；外加一档按客户端外壳画的。
- * roomy：左右下三个视图都停得下的档，走「停靠」那套步骤；不是的走「盖层」或手机那套
+ * 桌面多档尺寸：电脑浏览器宽屏、小窗口，外加一档按客户端外壳画的。
+ * roomy：左右下三个视图都停得下的档，走「停靠」那套步骤；不是的走「盖层」那套
  */
 const SIZES = [
   { id: "wide", name: "宽 1280×800", width: 1280, height: 800, roomy: true },
   { id: "mid", name: "中 820×600", width: 820, height: 600 },
-  { id: "phone", name: "窄 390×844", width: 390, height: 844, touch: true },
   // 客户端默认的窗口大小，界面按客户端外壳来画（?shell=desktop）：不起真客户端也看得到客户端那条分支
   { id: "client", name: "客户端 1240×800", width: 1240, height: 800, shell: "desktop", roomy: true },
 ].filter((s) => !arg("size") || s.id === arg("size"));
@@ -129,142 +128,6 @@ const measureFrames = (page, ms = 320) =>
       }),
     ms,
   );
-
-async function checkPhone(page, step, shot, settle) {
-  const tap = (loc) => loc.tap();
-  const hasCompact = (await page.locator("[data-compact-shell]").count()) === 1;
-  const hasDesktopDock = (await page.locator("[data-dock]").count()) > 0;
-  step("手机档切到单面板壳（关掉 dockview 分栏）", hasCompact && !hasDesktopDock, `compact=${hasCompact} dock=${hasDesktopDock}`);
-
-  const menuBtn = page.locator("[data-compact-menu-trigger]");
-  const menuBox = await menuBtn.boundingBox();
-  step("菜单按钮尺寸 >= 44×44", Boolean(menuBox) && menuBox.width >= 44 && menuBox.height >= 44, menuBox ? `${Math.round(menuBox.width)}×${Math.round(menuBox.height)}` : "无");
-
-  const mobileCss = await page.evaluate(() => {
-    const vp = document.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "";
-    const themeColor = document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "";
-    const hs = getComputedStyle(document.documentElement);
-    const bs = getComputedStyle(document.body);
-    const btn = document.querySelector("[data-compact-menu-trigger]");
-    const btnS = btn ? getComputedStyle(btn) : null;
-    return {
-      vp,
-      themeColor,
-      tapHighlight: hs.getPropertyValue("-webkit-tap-highlight-color").trim(),
-      htmlOverscroll: hs.overscrollBehavior,
-      bodyOverscroll: bs.overscrollBehavior,
-      btnUserSelect: btnS?.userSelect ?? "",
-      btnTouchAction: btnS?.touchAction ?? "",
-      rootHeight: Math.round(document.documentElement.getBoundingClientRect().height),
-      innerHeight: window.innerHeight,
-    };
-  });
-  step(
-    "手机 viewport 含 viewport-fit=cover 且不禁用缩放",
-    mobileCss.vp.includes("viewport-fit=cover") &&
-      !/user-scalable\s*=\s*no/i.test(mobileCss.vp) &&
-      !/maximum-scale\s*=\s*1(\.0)?\b/i.test(mobileCss.vp),
-    mobileCss.vp,
-  );
-  step(
-    "手机去点击灰闪、禁整页回弹、按钮禁选且去点击延迟",
-    mobileCss.tapHighlight === "rgba(0, 0, 0, 0)" &&
-      mobileCss.htmlOverscroll === "none" &&
-      mobileCss.bodyOverscroll === "none" &&
-      mobileCss.btnUserSelect === "none" &&
-      mobileCss.btnTouchAction === "manipulation" &&
-      Math.abs(mobileCss.rootHeight - mobileCss.innerHeight) <= 1,
-    JSON.stringify(mobileCss),
-  );
-
-  await tap(menuBtn);
-  await settle();
-  const drawerOpen = (await page.locator('[data-compact-drawer][data-open="true"]').count()) === 1;
-  step("菜单做成左滑抽屉", drawerOpen);
-  const scrimCheck = await page.evaluate(() => {
-    const topEl = document.elementsFromPoint(350, 440)[0];
-    const scrim = document.querySelector("[data-compact-scrim]");
-    const bg = scrim ? getComputedStyle(scrim).backgroundColor : "";
-    const m = /rgba?\([^,]+,[^,]+,[^,]+(?:,\s*([\d.]+))?\)/.exec(bg);
-    const alpha = m ? (m[1] === undefined ? 1 : Number(m[1])) : 0;
-    return { isTop: Boolean(scrim && topEl === scrim), bg, alpha };
-  });
-  step(
-    "手机抽屉右侧遮罩在最顶层且浓度压住底层组件",
-    scrimCheck.isTop && scrimCheck.alpha >= 0.85,
-    JSON.stringify(scrimCheck),
-  );
-  await shot("0-drawer");
-
-  await tap(page.locator("[data-compact-drawer] >> text=新对话").first());
-  await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
-  await settle();
-  const drawerClosed = (await page.locator("[data-compact-drawer]").count()) === 0;
-  step("选中对话后抽屉自动收起", drawerClosed);
-  const inputCheck = await page.evaluate(() => {
-    const ta = document.querySelector("textarea");
-    const s = ta ? getComputedStyle(ta) : null;
-    return {
-      fontSize: s ? Number.parseFloat(s.fontSize) : 0,
-      userSelect: s?.userSelect ?? "",
-      coarse: window.matchMedia("(pointer: coarse)").matches,
-    };
-  });
-  step(
-    "手机对话输入框字号 >= 16px 且正文可选（防 iOS 自动缩放）",
-    inputCheck.fontSize >= 16 && inputCheck.userSelect === "text",
-    JSON.stringify(inputCheck),
-  );
-  await shot("1-chat");
-
-  const switcher = page.locator("[data-workbench-switcher]");
-  const innerDock = await page.locator("[data-workbench] .dv-dockview").count();
-  step("手机工作台显示顶部切换栏（无里层 dockview）", (await switcher.count()) === 1 && innerDock === 0);
-
-  const minTouch = await page.evaluate(() => {
-    const els = [
-      ...document.querySelectorAll("[data-workbench-tab], [data-chat-env], [data-compact-menu-trigger]"),
-    ];
-    let minW = Number.POSITIVE_INFINITY;
-    let minH = Number.POSITIVE_INFINITY;
-    for (const el of els) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      minW = Math.min(minW, r.width);
-      minH = Math.min(minH, r.height);
-    }
-    return { count: els.length, minW: Math.round(minW), minH: Math.round(minH) };
-  });
-  step("手机点击目标不小于 44×44", minTouch.count >= 4 && minTouch.minW >= 44 && minTouch.minH >= 44, `${minTouch.count} 个，最小 ${minTouch.minW}×${minTouch.minH}`);
-
-  await tap(page.locator('[data-workbench-tab="bench/tree"]'));
-  await settle();
-  const sheetBox = await page.locator('[data-workbench-sheet="bench/tree"]').boundingBox();
-  step("手机视图整屏盖在对话上", Boolean(sheetBox) && sheetBox.width >= 380 && sheetBox.height >= 600, sheetBox ? `${Math.round(sheetBox.width)}×${Math.round(sheetBox.height)}` : "无");
-  await shot("2-view");
-
-  // 浅色主题自查并存图
-  await page.emulateMedia({ colorScheme: "light" });
-  await settle();
-  const lightTheme = await page.evaluate(() => ({
-    isLight: !document.documentElement.classList.contains("dark"),
-    themeColor: document.querySelector('meta[name="theme-color"]')?.getAttribute("content") ?? "",
-  }));
-  step(
-    "手机浅色主题正常切换且状态栏 theme-color 同步",
-    lightTheme.isLight && lightTheme.themeColor !== mobileCss.themeColor && lightTheme.themeColor.startsWith("#"),
-    JSON.stringify(lightTheme),
-  );
-  await shot("light-view");
-
-  await tap(page.locator('[data-workbench-tab="chat"]'));
-  await settle();
-  step("点「对话」切回对话", (await page.locator("[data-workbench-sheet]").count()) === 0);
-  await shot("light-chat");
-
-  await page.emulateMedia({ colorScheme: "dark" });
-  await settle();
-}
 
 async function checkDesktopOrMid(page, size, step, shot, settle) {
   const tap = (loc) => loc.click();
@@ -493,8 +356,6 @@ async function checkSize(chromium, size) {
     const context = await browser.newContext({
       viewport: { width: size.width, height: size.height },
       deviceScaleFactor: 2,
-      isMobile: Boolean(size.touch),
-      hasTouch: Boolean(size.touch),
       locale: "zh-CN",
       colorScheme: "dark",
     });
@@ -507,11 +368,7 @@ async function checkSize(chromium, size) {
 
     const url = await server.url;
     await page.goto(size.shell ? url.replace("/#", `/?shell=${size.shell}#`) : url);
-    if (size.touch) {
-      await page.locator("[data-compact-shell]").waitFor({ timeout: 8000 });
-    } else {
-      await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
-    }
+    await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
     step("令牌不留在地址栏", (await page.evaluate(() => location.hash)) === "");
     // 等首页组件挂出且入场动画（data-enter）播完再截首页，避免截到动画前透明度 0 的空画布
     await page.locator("[data-enter-tile]").first().waitFor({ state: "attached", timeout: 6000 }).catch(() => {});
@@ -524,11 +381,7 @@ async function checkSize(chromium, size) {
     step("首页不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     await checkEditInterruptible({ page, size, step });
 
-    if (size.touch) {
-      await checkPhone(page, step, shot, settle);
-    } else {
-      await checkDesktopOrMid(page, size, step, shot, settle);
-    }
+    await checkDesktopOrMid(page, size, step, shot, settle);
 
     await checkControlsAndSettings({ page, size, step, shot, settle });
     await checkFolderPicker({ page, size, step, shot, settle });

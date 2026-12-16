@@ -24,7 +24,6 @@ import type { FolderListing } from "../../../../server/src/contract/chat/folders
 import { useFolderListing } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { ApiError } from "../../lib/http.ts";
-import { useCompact } from "../../lib/platform.ts";
 import { Tip } from "../tooltip.tsx";
 import { folderDisplayName, normalizePathInput, pathBreadcrumbs, visibleWindow } from "./folder-picker.ts";
 
@@ -32,8 +31,10 @@ import { folderDisplayName, normalizePathInput, pathBreadcrumbs, visibleWindow }
  * 网页里添加项目时选文件夹的对话框（product.md 第 117 条）：
  * 浏览器没有系统选文件夹框，由服务端逐层列本机目录；支持进下一层、回上一层、回个人目录、
  * 粘贴路径直达、面包屑跳转、虚拟滚动（最多 1000 项不卡）以及加载/错误/空目录/未列全状态。
- * 手机宽度（< 720）铺满整屏并保底 44px 触摸目标；确认与取消按 06-ui §5.3 用明确文字按钮。
+ * 确认与取消按 06-ui §5.3 用明确文字按钮。
  */
+
+const ROW_HEIGHT = 36;
 
 interface FolderPickerDialogProps {
   open: boolean;
@@ -45,7 +46,6 @@ interface FolderPickerDialogProps {
 
 export function FolderPickerDialog({ open, pending, existingPaths, onClose, onConfirm }: FolderPickerDialogProps) {
   const { t } = useT();
-  const compact = useCompact();
   const [targetPath, setTargetPath] = useState<string | undefined>(undefined);
   const [pathInput, setPathInput] = useState("");
   const [lastListing, setLastListing] = useState<FolderListing | undefined>(undefined);
@@ -88,10 +88,9 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
   const crumbSource = query.isError ? undefined : (listing ?? lastListing);
   const crumbs = useMemo(() => (crumbSource ? pathBreadcrumbs(crumbSource.path) : []), [crumbSource]);
   const folders = listing?.folders ?? [];
-  const rowHeight = compact ? 44 : 36;
   const win = useMemo(
-    () => visibleWindow(scrollTop, viewportH, folders.length, rowHeight),
-    [scrollTop, viewportH, folders.length, rowHeight],
+    () => visibleWindow(scrollTop, viewportH, folders.length, ROW_HEIGHT),
+    [scrollTop, viewportH, folders.length],
   );
   const visibleFolders = useMemo(() => folders.slice(win.start, win.end), [folders, win.start, win.end]);
 
@@ -133,21 +132,10 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
       <DialogContent
         showCloseButton={false}
         data-folder-picker=""
-        data-compact={compact ? "true" : undefined}
-        className={cn(
-          "flex max-w-none flex-col gap-0 overflow-hidden bg-popover p-0 text-popover-foreground shadow-dialog ring-1 ring-border-strong sm:max-w-none",
-          compact
-            ? "inset-0 top-0 left-0 h-full w-full translate-x-0 translate-y-0 rounded-none pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] ring-0"
-            : "h-[min(560px,calc(100%-32px))] w-[min(580px,calc(100%-32px))] rounded-xl",
-        )}
+        className="flex h-[min(560px,calc(100%-32px))] w-[min(580px,calc(100%-32px))] max-w-none flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0 text-popover-foreground shadow-dialog ring-1 ring-border-strong sm:max-w-none"
       >
         {/* 顶栏：标题、说明与关闭钮 */}
-        <header
-          className={cn(
-            "flex shrink-0 items-center justify-between gap-3 border-b border-border-strong bg-popover",
-            compact ? "min-h-13 px-3.5 py-2.5" : "px-4 py-3",
-          )}
-        >
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border-strong bg-popover px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-text ring-1 ring-primary-border">
               <FolderPlus className="size-3.5" aria-hidden />
@@ -164,14 +152,11 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
           <Tip label={closeLabel} side="bottom">
             <Button
               variant="ghost"
-              size={compact ? "icon" : "icon-sm"}
+              size="icon-sm"
               aria-label={closeLabel}
               disabled={pending}
               onClick={onClose}
-              className={cn(
-                "dm-touch-target shrink-0 text-muted-foreground hover:text-foreground",
-                compact ? "size-11 rounded-lg" : "size-7 rounded-md",
-              )}
+              className="size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
             >
               <X className="size-4" />
             </Button>
@@ -179,22 +164,17 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
         </header>
 
         {/* 导航条 + 路径直达输入框 + 面包屑 */}
-        <div
-          className={cn(
-            "flex shrink-0 flex-col gap-1.5 border-b border-border bg-surface-tool",
-            compact ? "px-3 py-2.5" : "px-3.5 py-2.5",
-          )}
-        >
+        <div className="flex shrink-0 flex-col gap-1.5 border-b border-border bg-surface-tool px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <Tip label={upLabel} side="bottom">
               <Button
                 variant="secondary"
-                size={compact ? "icon" : "icon-sm"}
+                size="icon-sm"
                 data-folder-picker-up=""
                 aria-label={upLabel}
                 disabled={!canGoUp}
                 onClick={() => listing?.parent && navigateTo(listing.parent)}
-                className={cn("dm-touch-target shrink-0", compact ? "size-11 rounded-lg" : "size-7 rounded-md")}
+                className="size-7 shrink-0 rounded-md"
               >
                 <ArrowUp className="size-4" />
               </Button>
@@ -202,12 +182,12 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
             <Tip label={homeLabel} side="bottom">
               <Button
                 variant="secondary"
-                size={compact ? "icon" : "icon-sm"}
+                size="icon-sm"
                 data-folder-picker-home=""
                 aria-label={homeLabel}
                 disabled={!canGoHome}
                 onClick={() => homePath && navigateTo(homePath)}
-                className={cn("dm-touch-target shrink-0", compact ? "size-11 rounded-lg" : "size-7 rounded-md")}
+                className="size-7 shrink-0 rounded-md"
               >
                 <Home className="size-4" />
               </Button>
@@ -223,20 +203,17 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                 autoCorrect="off"
                 autoCapitalize="none"
                 onChange={(e) => setPathInput(e.currentTarget.value)}
-                className={cn(
-                  "min-w-0 flex-1 bg-background font-mono text-xs select-text",
-                  compact ? "h-11 rounded-lg px-3" : "h-7 rounded-md px-2.5",
-                )}
+                className="h-7 min-w-0 flex-1 rounded-md bg-background px-2.5 font-mono text-xs select-text"
               />
               <Tip label={goLabel} side="bottom">
                 <Button
                   type="submit"
                   variant="secondary"
-                  size={compact ? "icon" : "icon-sm"}
+                  size="icon-sm"
                   data-folder-picker-go=""
                   aria-label={goLabel}
                   disabled={!canGoInput}
-                  className={cn("dm-touch-target shrink-0", compact ? "size-11 rounded-lg" : "size-7 rounded-md")}
+                  className="size-7 shrink-0 rounded-md"
                 >
                   <CornerDownLeft className="size-4" />
                 </Button>
@@ -267,8 +244,7 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                       aria-current={isLast ? "location" : undefined}
                       onClick={() => navigateTo(seg.path)}
                       className={cn(
-                        "dm-press dm-touch-target truncate rounded-sm text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        compact ? "min-h-9 px-2" : "min-h-6 px-1.5",
+                        "dm-press min-h-6 truncate rounded-sm px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isLast
                           ? "max-w-[260px] font-medium text-foreground"
                           : "max-w-[160px] text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -322,10 +298,10 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                   <Tip label={backLabel} side="bottom">
                     <Button
                       variant="secondary"
-                      size={compact ? "icon" : "icon-sm"}
+                      size="icon-sm"
                       aria-label={backLabel}
                       onClick={() => navigateTo(lastListing.path)}
-                      className={cn("dm-touch-target", compact ? "size-11 rounded-lg" : "size-8 rounded-md")}
+                      className="size-8 rounded-md"
                     >
                       <ArrowLeft className="size-4" />
                     </Button>
@@ -335,10 +311,10 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                   <Tip label={homeLabel} side="bottom">
                     <Button
                       variant="secondary"
-                      size={compact ? "icon" : "icon-sm"}
+                      size="icon-sm"
                       aria-label={homeLabel}
                       onClick={() => navigateTo(homePath)}
-                      className={cn("dm-touch-target", compact ? "size-11 rounded-lg" : "size-8 rounded-md")}
+                      className="size-8 rounded-md"
                     >
                       <Home className="size-4" />
                     </Button>
@@ -347,10 +323,10 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                 <Tip label={retryLabel} side="bottom">
                   <Button
                     variant="secondary"
-                    size={compact ? "icon" : "icon-sm"}
+                    size="icon-sm"
                     aria-label={retryLabel}
                     onClick={() => void query.refetch()}
-                    className={cn("dm-touch-target", compact ? "size-11 rounded-lg" : "size-8 rounded-md")}
+                    className="size-8 rounded-md"
                   >
                     <RotateCw className="size-4" />
                   </Button>
@@ -388,15 +364,12 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
                   {visibleFolders.map((folder) => {
                     const already = existingPaths.has(folder.path);
                     return (
-                      <li key={folder.path} style={{ height: rowHeight }} className="flex items-center">
+                      <li key={folder.path} style={{ height: ROW_HEIGHT }} className="flex items-center">
                         <button
                           type="button"
                           data-folder-picker-row={folder.path}
                           onClick={() => navigateTo(folder.path)}
-                          className={cn(
-                            "dm-press-row group flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                            compact ? "h-11" : "h-8",
-                          )}
+                          className="dm-press-row group flex h-8 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         >
                           <Folder
                             className="size-4 shrink-0 text-muted-foreground transition-colors duration-(--dur-1) group-hover:text-foreground"
@@ -424,12 +397,7 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
         </div>
 
         {/* 底栏：当前选中目录预览 + 取消 / 选择此文件夹（决策按钮用明确文字，06-ui §5.3） */}
-        <footer
-          className={cn(
-            "flex shrink-0 border-t border-border-strong bg-surface-tool",
-            compact ? "flex-col gap-2.5 px-3.5 py-3" : "flex-row items-center justify-between gap-3 px-4 py-3",
-          )}
-        >
+        <footer className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-border-strong bg-surface-tool px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
             <FolderCheck className="size-3.5 shrink-0 text-primary-text" aria-hidden />
             {listing ? (
@@ -445,14 +413,8 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
               <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">—</span>
             )}
           </div>
-          <div className={cn("flex shrink-0 items-center gap-2", compact && "grid w-full grid-cols-2")}>
-            <Button
-              variant="secondary"
-              data-folder-picker-cancel=""
-              disabled={pending}
-              onClick={onClose}
-              className={compact ? "h-11 w-full rounded-lg" : undefined}
-            >
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" data-folder-picker-cancel="" disabled={pending} onClick={onClose}>
               {t("shell:projects.cancel")}
             </Button>
             <Button
@@ -461,7 +423,6 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
               disabled={!canConfirm}
               aria-busy={pending}
               onClick={() => listing && onConfirm(listing.path)}
-              className={compact ? "h-11 w-full rounded-lg" : undefined}
             >
               {pending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : null}
               {t("shell:projects.picker.useCurrent")}

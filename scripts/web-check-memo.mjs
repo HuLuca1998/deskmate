@@ -1,7 +1,7 @@
 /**
  * MCP 工具卡片视图的无头自查（docs/adr-028、docs/adr-027 §6.2）：
  * 对话里发「memo」触发假 agent 的三张 MCP 卡（json 树、可撤回回执、markdown），
- * 在宽 / 中 / 手机 / 客户端各档检查标题去前缀、JSON 树折叠、Markdown 渲染、行上直接撤回/恢复、
+ * 在宽 / 中 / 客户端各档检查标题去前缀、JSON 树折叠、Markdown 渲染、行上直接撤回/恢复、
  * 「看改动」弹窗，以及深浅双主题截图与无横向滚动。
  */
 import path from "node:path";
@@ -17,14 +17,12 @@ export async function checkMemoViews({ chromium, startServer, size, out }) {
       `WEB ${size.name} [MCP视图] ${what}=${ok ? "通过" : "没过"}${actual === undefined ? "" : `（${actual}）`}`,
     );
   };
-  const act = (loc) => (size.touch ? loc.tap() : loc.click());
+  const act = (loc) => loc.click();
 
   try {
     const context = await browser.newContext({
       viewport: { width: size.width, height: size.height },
       deviceScaleFactor: 2,
-      isMobile: Boolean(size.touch),
-      hasTouch: Boolean(size.touch),
       locale: "zh-CN",
       colorScheme: "dark",
     });
@@ -37,15 +35,8 @@ export async function checkMemoViews({ chromium, startServer, size, out }) {
     const readyUrl = await server.url;
     await page.goto(size.shell ? readyUrl.replace("/#", `/?shell=${size.shell}#`) : readyUrl);
 
-    if (size.touch) {
-      await page.locator("[data-compact-menu-trigger]").waitFor({ timeout: 8000 });
-      await act(page.locator("[data-compact-menu-trigger]"));
-      await settle();
-      await act(page.locator("[data-compact-drawer] >> text=新对话").first());
-    } else {
-      await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
-      await act(page.locator("text=新对话").first());
-    }
+    await page.locator("text=新对话").first().waitFor({ timeout: 8000 });
+    await act(page.locator("text=新对话").first());
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
 

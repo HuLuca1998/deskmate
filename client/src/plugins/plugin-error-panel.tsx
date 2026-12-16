@@ -106,7 +106,6 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 <Button
                   variant="default"
                   size="icon-sm"
-                  className="dm-touch-target"
                   data-plugin-restart=""
                   aria-label={restartLabel}
                   disabled={actions.restart.pending}
@@ -120,7 +119,6 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                   <Button
                     variant="secondary"
                     size="icon-sm"
-                    className="dm-touch-target"
                     aria-label={settingsLabel}
                     onClick={() => shell.openSettings(pluginSectionId(pluginId))}
                   >
@@ -149,7 +147,7 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                     aria-label={detailsToggleLabel}
                     aria-expanded={expanded}
                     onClick={() => setExpanded((open) => !open)}
-                    className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                    className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                   >
                     <ChevronDown
                       className={cn(

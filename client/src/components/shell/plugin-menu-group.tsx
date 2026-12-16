@@ -18,10 +18,8 @@ import { PluginErrorTag, SIDEBAR_ROW, SidebarStatusDot } from "./sidebar-parts.t
 interface PluginMenuGroupProps {
   onOpenPanel(id: string): void;
   compact: boolean;
-  /** 允许从插件菜单项拖到右边 dockview 分栏（手机壳不开启） */
+  /** 允许从插件菜单项拖到右边 dockview 分栏 */
   draggable?: boolean;
-  /** 触摸/手机抽屉模式：放大点击区至 >= 44px，不依赖悬停 */
-  touch?: boolean;
   /** 所有已启用插件的菜单项（浮层里全部展示，方便一键固定/取消固定） */
   allPlugins: readonly PanelMeta[];
   /** 未固定在外层、收在聚合里的插件面板 */
@@ -54,14 +52,13 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tip label={props.compact ? label : undefined} side="right" disabled={open}>
         <DropdownMenuTrigger
-          openOnHover={!props.touch}
+          openOnHover
           delay={60}
           closeDelay={140}
           aria-label={label}
           aria-current={groupedActive ? "page" : undefined}
           className={cn(
             SIDEBAR_ROW,
-            props.touch && "min-h-11",
             groupedOpen && "text-sidebar-foreground",
             (groupedActive || open) && "bg-sidebar-accent text-sidebar-foreground",
             props.compact && "w-11 justify-center px-0",
@@ -125,10 +122,7 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                             }
                           : undefined
                       }
-                      className={cn(
-                        "min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium",
-                        props.touch ? "min-h-11" : "h-8",
-                      )}
+                      className="h-8 min-w-0 flex-1 gap-2 rounded-lg px-2 text-body font-medium"
                     >
                       <Icon
                         className={cn(
@@ -158,18 +152,13 @@ export function PluginMenuGroup(props: PluginMenuGroupProps) {
                         props.onTogglePin(p.id);
                       }}
                       className={cn(
-                        "dm-press-icon dm-touch-target flex shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        props.touch ? "size-11 rounded-md" : "size-6 rounded-sm",
+                        "dm-press-icon flex size-6 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isPinned
                           ? "bg-primary-soft text-primary-text opacity-100 ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
-                          : "dm-hover-reveal text-muted-foreground opacity-40 group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100",
+                          : "text-muted-foreground opacity-40 group-hover:opacity-100 hover:bg-secondary hover:text-foreground focus-visible:opacity-100",
                       )}
                     >
-                      {isPinned ? (
-                        <PinOff className={props.touch ? "size-4" : "size-3.5"} />
-                      ) : (
-                        <Pin className={props.touch ? "size-4" : "size-3.5"} />
-                      )}
+                      {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
                     </button>
                   </Tip>
                 </div>

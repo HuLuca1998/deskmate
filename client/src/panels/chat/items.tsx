@@ -210,7 +210,7 @@ export const ItemView = memo(function ItemView({
                   size="icon-xs"
                   aria-label={t("chat:reply.retry")}
                   onClick={() => resend(question)}
-                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <RotateCcw />
                 </Button>
@@ -275,7 +275,7 @@ function UserBubble({ text }: { text: string }) {
               aria-label={label}
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
-              className="dm-press dm-touch-target mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="dm-press mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
               {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
@@ -292,7 +292,7 @@ function UserBubble({ text }: { text: string }) {
               size="icon-xs"
               aria-label={t("chat:user.edit")}
               onClick={() => refill(text)}
-              className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+              className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
             >
               <Pencil />
             </Button>

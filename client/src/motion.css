@@ -1,6 +1,6 @@
 /*
  * 全局动效与公共交互控件样式（与 index.css、components/shell/dockview.css 共三份白名单样式，见 docs/rules/03-code.md §1）。
- * 只放跨组件复用的关键帧、公共交互原语（按压反馈、展开收起、悬停提示、触屏命中区、减少动态效果）与 shadcn 生成物按 data-slot 的收窄覆盖；
+ * 只放跨组件复用的关键帧、公共交互原语（按压反馈、展开收起、悬停提示、减少动态效果）与 shadcn 生成物按 data-slot 的收窄覆盖；
  * 颜色与时长曲线变量在 index.css 定义，具体业务布局样式写在各组件 className 上。
  */
 
@@ -267,26 +267,6 @@
 
 .dm-tooltip[data-instant] {
   transition-duration: 0ms;
-}
-
-/* 触屏 44×44px 点击命中保底（不改视觉尺寸）与悬停显现行内操作常显（06-ui §5.1、§5.5）。
-   窄屏（< 720，和 useCompact 同一条线）也算：手机上目标条、权限卡的小按钮原来只有 24（找茬 C12） */
-@media (pointer: coarse), (max-width: 719px) {
-  .dm-touch-target {
-    position: relative;
-  }
-  .dm-touch-target::after {
-    content: "";
-    position: absolute;
-    inset-inline: min(0px, calc((100% - 44px) / 2));
-    inset-block: min(0px, calc((100% - 44px) / 2));
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .dm-hover-reveal {
-    opacity: 1;
-  }
 }
 
 /* 输入框占位字与禁用态接四档文字变量；滑杆圆钮替换 shadcn 写死的白色 */

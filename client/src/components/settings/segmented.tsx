@@ -38,7 +38,7 @@ export function Segmented<T extends string>(props: {
             value={option.value}
             aria-label={option.label}
             className={cn(
-              "dm-touch-target h-6 min-w-0 rounded-sm border-0 bg-transparent text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover [&_svg]:size-3.5",
+              "h-6 min-w-0 rounded-sm border-0 bg-transparent text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover [&_svg]:size-3.5",
               option.icon ? "w-8 px-0" : "px-2.5",
             )}
           >

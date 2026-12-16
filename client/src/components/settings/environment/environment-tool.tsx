@@ -185,7 +185,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                     aria-label={toggleLabel}
                     onClick={() => setExpanded((v) => !v)}
                     className={cn(
-                      "dm-press dm-touch-target inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "dm-press inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       expanded
                         ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                         : "bg-secondary/75 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -210,7 +210,7 @@ export function ToolCard({ id }: { id: ToolId }) {
                     aria-label={toggleLabel}
                     aria-expanded={expanded}
                     onClick={() => setExpanded((v) => !v)}
-                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                    className="rounded-sm text-muted-foreground hover:text-foreground"
                   >
                     <ChevronRight
                       className={cn(

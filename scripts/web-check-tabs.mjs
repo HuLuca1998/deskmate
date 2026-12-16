@@ -7,7 +7,6 @@
  *    贴顶空白处、侧栏上方 44px 空白处是 drag；收起侧栏按钮、标题、任何按钮是 no-drag；
  * d) 从侧栏拖一个对话到版面右边缘：多出一栏、两栏各写各的标题；点那一栏的叉，回到一栏；
  *    另验侧栏右键菜单的「在右边分栏打开」与 ⌘W 关多栏。
- * 手机档本来就是单页切换，只写一条说明。
  */
 import path from "node:path";
 
@@ -217,10 +216,6 @@ export async function checkTabMenu({ chromium, startServer, size, out }) {
       `WEB ${size.name} [无页签顶栏] ${what}=${ok ? "通过" : "没过"}${actual === undefined ? "" : `（${actual}）`}`,
     );
   };
-  if (size.touch) {
-    step("手机档本来就是单页切换，不适用桌面分栏与拖动区", true);
-    return { lines, failed };
-  }
   const server = startServer();
   const browser = await chromium.launch({ headless: true });
   try {

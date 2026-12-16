@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
-import { useCompact } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 import { loadDraft, saveDraft } from "./drafts.ts";
 
@@ -38,7 +37,6 @@ export function Composer({
   handle,
   sessionId,
   active,
-  fresh,
   agent,
   running,
   ready,
@@ -52,8 +50,6 @@ export function Composer({
   sessionId: string;
   /** 这个对话是眼下主人看着的那一栏 */
   active: boolean;
-  /** 还没说过话的新对话 */
-  fresh: boolean;
   agent: string;
   running: boolean;
   /** 能发（不在启动、不在发送中） */
@@ -65,7 +61,6 @@ export function Composer({
   onConfig(id: string, value: string): void;
 }) {
   const { t } = useT();
-  const compact = useCompact();
   const words = configWords(t);
   // 草稿按对话存盘：面板被挤出缓存、刷新后都还在（找茬 C08）
   const [text, setText] = useState(() => loadDraft(sessionId));
@@ -92,12 +87,9 @@ export function Composer({
     return () => clearTimeout(id);
   }, [sessionId, text]);
   useEffect(() => () => saveDraft(sessionId, latest.current), [sessionId]);
-  // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。
-  // 别的输入框、对话框、菜单里正有焦点时不抢；手机上只在新对话里弹键盘，切换时不弹。
-  const freshRef = useRef(fresh);
-  freshRef.current = fresh;
+  // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。别的输入框、对话框、菜单里正有焦点时不抢。
   useEffect(() => {
-    if (!active || (compact && !freshRef.current)) return;
+    if (!active) return;
     const raf = requestAnimationFrame(() => {
       const el = area.current;
       const now = document.activeElement;
@@ -110,7 +102,7 @@ export function Composer({
       if (!busy) el.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [active, compact]);
+  }, [active]);
   const [queue, setQueue] = useState<{ id: number; text: string }[]>([]);
   const seq = useRef(0);
   // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，不然排着的会被当成回合中途发出去
@@ -166,7 +158,7 @@ export function Composer({
   const pills = configPills(config, words);
   const extras = pills.filter((p) => p.extra);
   return (
-    <div className={cn("shrink-0 px-4 pb-4", compact && "px-3 pb-[max(0.75rem,var(--safe-bottom))]")}>
+    <div className="shrink-0 px-4 pb-4">
       <div className="mx-auto w-full max-w-[760px]">
         {queue.length > 0 ? (
           <QueueList
@@ -190,18 +182,10 @@ export function Composer({
               e.preventDefault();
               void send();
             }}
-            className={cn(
-              "max-h-56 min-h-0 px-4 pt-3.5 pb-1 text-read leading-[1.6] select-text [field-sizing:content] placeholder:text-placeholder",
-              compact ? "min-h-12" : "min-h-[52px]",
-            )}
+            className="max-h-56 min-h-[52px] px-4 pt-3.5 pb-1 text-read leading-[1.6] select-text [field-sizing:content] placeholder:text-placeholder"
           />
           <InputGroupAddon align="block-end" className="gap-1 px-2 pb-2">
-            <div
-              className={cn(
-                "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none]",
-                compact && "min-h-11",
-              )}
-            >
+            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
               {pills
                 .filter((p) => !p.extra)
                 .map(({ option, label, prefix }) => (
@@ -210,10 +194,7 @@ export function Composer({
                       <DropdownMenuTrigger
                         disabled={option.choices.length === 0}
                         aria-label={words.name(option)}
-                        className={cn(
-                          "dm-press flex max-w-52 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground",
-                          compact ? "min-h-11" : "h-7",
-                        )}
+                        className="dm-press flex h-7 max-w-52 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground"
                       >
                         {prefix ? <span className="shrink-0 opacity-70">{prefix}</span> : null}
                         <span className="truncate text-foreground/85">{label}</span>
@@ -240,10 +221,7 @@ export function Composer({
                   <Tip label={t("chat:config.more")}>
                     <DropdownMenuTrigger
                       aria-label={t("chat:config.more")}
-                      className={cn(
-                        "dm-press flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground",
-                        compact ? "size-11" : "size-7",
-                      )}
+                      className="dm-press flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground"
                     >
                       <SlidersHorizontal className="size-3.5" aria-hidden />
                     </DropdownMenuTrigger>
@@ -269,7 +247,7 @@ export function Composer({
                 </DropdownMenu>
               ) : null}
             </div>
-            {usage ? <ContextMeter used={usage.used} size={usage.size} compact={compact} label={usageLabel} /> : null}
+            {usage ? <ContextMeter used={usage.used} size={usage.size} label={usageLabel} /> : null}
             {running ? (
               <Tip label={t("chat:composer.stop")}>
                 <InputGroupButton
@@ -277,7 +255,7 @@ export function Composer({
                   size="icon-sm"
                   aria-label={t("chat:composer.stop")}
                   onClick={onCancel}
-                  className={cn("dm-press rounded-full", compact && "size-11")}
+                  className="dm-press rounded-full"
                 >
                   <Square className="size-3 fill-current" />
                 </InputGroupButton>
@@ -293,7 +271,7 @@ export function Composer({
                     void send();
                     area.current?.focus();
                   }}
-                  className={cn("dm-press rounded-full disabled:opacity-35", compact && "size-11")}
+                  className="dm-press rounded-full disabled:opacity-35"
                 >
                   <ArrowUp className="size-4" />
                 </InputGroupButton>
@@ -347,7 +325,7 @@ function QueueList({
               type="button"
               aria-label={t("chat:composer.queueEdit")}
               onClick={() => onEdit(q.id)}
-              className="dm-touch-target grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/q:opacity-100 hover:bg-background/60 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100"
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/q:opacity-100 hover:bg-background/60 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100"
             >
               <CornerDownLeft className="size-3.5" />
             </button>
@@ -357,7 +335,7 @@ function QueueList({
               type="button"
               aria-label={t("chat:composer.queueRemove")}
               onClick={() => onRemove(q.id)}
-              className="dm-touch-target grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-3.5" />
             </button>
@@ -372,7 +350,7 @@ function QueueList({
  * 上下文用量（AI Elements 的 Context）：一根短条 + 百分比，悬停摊开用了多少、还剩多少；
  * 原来的小圆环在 10% 时像一个在转的加载圈（找茬 C28），换成横条。
  */
-function ContextMeter({ used, size, compact, label }: { used: number; size: number; compact: boolean; label: string }) {
+function ContextMeter({ used, size, label }: { used: number; size: number; label: string }) {
   const { t } = useT();
   const pct = percent(used, size);
   const tone = pct >= 90 ? "text-destructive" : pct >= 75 ? "text-warn" : "text-muted-foreground";
@@ -399,7 +377,7 @@ function ContextMeter({ used, size, compact, label }: { used: number; size: numb
             style={{ width: `${Math.max(4, pct)}%` }}
           />
         </span>
-        {compact ? null : t("chat:composer.context", { percent: pct })}
+        {t("chat:composer.context", { percent: pct })}
       </HoverCardTrigger>
       <HoverCardContent side="top" align="end" sideOffset={8} className="flex w-64 flex-col gap-2.5 rounded-xl p-3">
         <div className="flex items-baseline justify-between gap-3 text-body">

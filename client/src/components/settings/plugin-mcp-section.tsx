@@ -37,7 +37,7 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
             size="icon-sm"
             aria-label={openSettingsLabel}
             onClick={() => onOpenMcp(servers[0]?.id)}
-            className="dm-touch-target rounded-md"
+            className="rounded-md"
           >
             <ArrowRight />
           </Button>

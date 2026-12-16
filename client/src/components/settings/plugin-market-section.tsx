@@ -131,7 +131,7 @@ function MarketHeader(props: {
                 aria-busy={summary.updatingCount > 0 || undefined}
                 disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
                 onClick={props.onUpdateAll}
-                className="dm-touch-target h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 rounded-md px-2.5"
+                className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 rounded-md px-2.5"
               >
                 {summary.updatingCount > 0 ? (
                   <LoaderCircle className="size-3.5 animate-spin" />
@@ -151,7 +151,7 @@ function MarketHeader(props: {
               aria-busy={checking || undefined}
               disabled={checking || summary.updatingCount > 0}
               onClick={props.onRecheck}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RefreshCw className={cn(checking && "animate-spin")} />
             </Button>
@@ -296,7 +296,7 @@ function MarketCard({
                     aria-label={updateOneLabel}
                     aria-busy={view.busy || undefined}
                     onClick={onUpdate}
-                    className="dm-touch-target rounded-md"
+                    className="rounded-md"
                   >
                     {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
                   </Button>
@@ -308,7 +308,7 @@ function MarketCard({
                   size="icon-sm"
                   aria-label={t("plugins:installed.open", { name })}
                   onClick={onOpenInstalled}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   <ArrowRight className="size-4" />
                 </Button>
@@ -324,7 +324,7 @@ function MarketCard({
                 aria-label={t("plugins:market.install", { name })}
                 aria-busy={inspecting || undefined}
                 onClick={() => void startInstall()}
-                className="dm-touch-target rounded-md"
+                className="rounded-md"
               >
                 {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
               </Button>

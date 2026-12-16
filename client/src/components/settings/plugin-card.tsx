@@ -58,13 +58,7 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
       </div>
       {/* 让主人拍板后果的按钮写字（06-ui §5） */}
       <div className="ml-auto flex gap-2">
-        <Button
-          ref={cancelRef}
-          variant="secondary"
-          size="sm"
-          onClick={props.onCancel}
-          className="dm-touch-target rounded-lg"
-        >
+        <Button ref={cancelRef} variant="secondary" size="sm" onClick={props.onCancel} className="rounded-lg">
           {cancel}
         </Button>
         <Button
@@ -72,7 +66,7 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
           size="sm"
           disabled={props.pending}
           onClick={() => props.onRemove(keepData)}
-          className="dm-touch-target rounded-lg"
+          className="rounded-lg"
         >
           <Trash2 />
           {confirm}
@@ -183,7 +177,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
               aria-busy={actions.restart.pending || undefined}
               disabled={actions.restart.pending}
               onClick={() => void actions.restart.run(id)}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
             </Button>
@@ -198,7 +192,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
             aria-busy={view.busy || undefined}
             disabled={view.busy}
             onClick={() => void runUpgrade()}
-            className="dm-touch-target rounded-md"
+            className="rounded-md"
           >
             {view.busy ? (
               <LoaderCircle className="animate-spin" />
@@ -214,7 +208,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="dm-touch-target rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+            className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
             aria-label={removeLabel}
             aria-expanded={removing}
             onClick={() => {
@@ -245,7 +239,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
                 aria-label={openStateLabel}
                 disabled={storage.open.pending}
                 onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
-                className="dm-touch-target rounded-md text-muted-foreground"
+                className="rounded-md text-muted-foreground"
               >
                 <FolderOpen />
               </Button>
@@ -259,7 +253,7 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
               aria-label={clearCacheLabel}
               disabled={storage.clear.pending || cacheBytes === 0}
               onClick={() => void clearCache()}
-              className="dm-touch-target rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
             >
               <Eraser />
             </Button>

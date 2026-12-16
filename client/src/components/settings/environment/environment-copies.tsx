@@ -45,7 +45,7 @@ function CopyPathBtn({ path }: { path: string }) {
         variant="ghost"
         aria-label={label}
         onClick={copy}
-        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+        className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
       >
         {copied ? <Check className="text-ok" /> : <Copy />}
       </Button>

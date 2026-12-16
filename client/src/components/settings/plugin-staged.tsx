@@ -276,17 +276,11 @@ export function StagedCard({
           data-staged-decline=""
           disabled={pending}
           onClick={onDecline}
-          className="dm-touch-target rounded-lg"
+          className="rounded-lg"
         >
           {decline}
         </Button>
-        <Button
-          size="sm"
-          data-staged-approve=""
-          disabled={pending}
-          onClick={onApprove}
-          className="dm-touch-target rounded-lg"
-        >
+        <Button size="sm" data-staged-approve="" disabled={pending} onClick={onApprove} className="rounded-lg">
           <Check />
           {approve}
         </Button>

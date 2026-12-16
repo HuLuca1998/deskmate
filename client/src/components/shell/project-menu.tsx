@@ -36,26 +36,16 @@ type Dialog =
 
 interface Props {
   onOpenPanel(id: string): void;
-  /** 桌面版右键「在右边分栏打开」；手机壳不传 */
+  /** 右键「在右边分栏打开」 */
   onSplitRight?(id: string): void;
   compact: boolean;
-  /** 允许把对话行拖到右边 dockview 分栏（手机壳不开启） */
+  /** 允许把对话行拖到右边 dockview 分栏 */
   draggable?: boolean;
-  /** 手机抽屉模式：放大点按区至 >= 44px，悬停按钮改为常驻可见 */
-  touch?: boolean;
   openPanels: ReadonlySet<string>;
   activePanel: string | undefined;
 }
 
-export function ProjectMenuGroup({
-  onOpenPanel,
-  onSplitRight,
-  compact,
-  draggable,
-  touch,
-  openPanels,
-  activePanel,
-}: Props) {
+export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable, openPanels, activePanel }: Props) {
   const { t } = useT();
   const projects = useProjects();
   // 含子代理的对话：在侧栏里挂在上级下面（product.md 第 145 条，改掉 adr-026 §7 的「不进侧栏」）
@@ -136,7 +126,7 @@ export function ProjectMenuGroup({
           aria-label={add}
           disabled={actions.addProject.pending}
           onClick={onAddProject}
-          className={cn("dm-touch-target rounded-md", touch && "size-11 rounded-lg")}
+          className="rounded-md"
         >
           <FolderPlus />
         </Button>
@@ -149,9 +139,9 @@ export function ProjectMenuGroup({
           aria-label={add}
           disabled={actions.addProject.pending}
           onClick={onAddProject}
-          className={cn(ICON_BTN, touch && "size-11 rounded-md")}
+          className={ICON_BTN}
         >
-          <FolderPlus className={touch ? "size-4" : "size-3.5"} />
+          <FolderPlus className="size-3.5" />
         </button>
       </Tip>
     );
@@ -166,9 +156,9 @@ export function ProjectMenuGroup({
               aria-label={allLabel}
               data-sessions-view-all
               onClick={() => viewAll()}
-              className={cn(ICON_BTN, touch && "size-11 rounded-md")}
+              className={ICON_BTN}
             >
-              <History className={touch ? "size-4" : "size-3.5"} />
+              <History className="size-3.5" />
             </button>
           </Tip>
           {isEmpty ? null : addButton(false)}
@@ -188,7 +178,6 @@ export function ProjectMenuGroup({
             agents={agents}
             collapsed={collapsed.has(project.id)}
             draggable={draggable}
-            touch={touch}
             now={now}
             creating={actions.create.pending}
             openPanels={openPanels}

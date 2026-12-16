@@ -89,7 +89,7 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
             aria-label={cancel}
             onClick={props.onClose}
             disabled={props.pending}
-            className="dm-touch-target rounded-lg"
+            className="rounded-lg"
           >
             <X />
           </Button>
@@ -100,7 +100,7 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
             aria-label={save}
             onClick={submit}
             disabled={props.pending || empty}
-            className="dm-touch-target rounded-lg"
+            className="rounded-lg"
           >
             <Check />
           </Button>

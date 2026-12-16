@@ -218,7 +218,7 @@ export function ReceiptDiffDialog({
                 size="icon-sm"
                 aria-label={t("chat:tool.receipt.close")}
                 onClick={() => onOpenChange(false)}
-                className="dm-touch-target shrink-0 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="shrink-0 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <X />
               </Button>

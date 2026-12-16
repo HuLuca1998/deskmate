@@ -60,7 +60,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain bg-background text-foreground [background-image:var(--panel-glow)]">
-      <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 px-5 pt-6 pb-[max(5rem,var(--safe-bottom))]">
+      <div className="mx-auto flex w-full max-w-[880px] flex-col gap-4 px-5 pt-6 pb-20">
         <header className="flex items-start gap-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary shadow-[inset_0_0_0_1px_var(--border)]">
             <MessagesSquare className="size-5" aria-hidden />
@@ -111,7 +111,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                   type="button"
                   aria-label={t("shell:sessions.allProjects")}
                   onClick={() => setProjectId(undefined)}
-                  className="dm-press-icon dm-touch-target grid size-5 place-items-center rounded-full outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press-icon grid size-5 place-items-center rounded-full outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3" />
                 </button>
@@ -135,7 +135,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
                   type="button"
                   aria-label={t("shell:sessions.clearSearch")}
                   onClick={() => setQuery("")}
-                  className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -188,7 +188,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
 }
 
 const ROW_BTN =
-  "dm-press-icon dm-touch-target grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "dm-press-icon grid size-7 place-items-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** 一行：agent 图标、标题、项目、时间；悬停时时间淡出、露出归档和删除（只动透明度，不重排） */
 function Row(p: {
@@ -235,7 +235,7 @@ function Row(p: {
       >
         {archived ? t("shell:sessions.archivedAt", { time }) : time}
       </span>
-      <span className="dm-hover-reveal absolute right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+      <span className="absolute right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100">
         <Tip label={archiveLabel}>
           <button
             type="button"

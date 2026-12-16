@@ -58,7 +58,7 @@ function IconAction(props: {
         aria-label={props.label}
         disabled={props.disabled}
         onClick={props.onClick}
-        className="dm-touch-target rounded-md"
+        className="rounded-md"
       >
         {props.icon}
       </Button>
@@ -134,7 +134,7 @@ function ApplyControl({ env }: { env: SettingsEnv }) {
             data-update-apply=""
             disabled={busy || !s.info.canApply}
             onClick={u.apply}
-            className="dm-touch-target shrink-0 rounded-md"
+            className="shrink-0 rounded-md"
           >
             <Download />
             {t("update:apply.action")}

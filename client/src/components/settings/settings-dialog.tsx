@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
-import { useCompact } from "../../lib/platform.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { Tip } from "../tooltip.tsx";
 import {
@@ -71,26 +70,20 @@ function SectionItems({ items, env }: { items: readonly SettingItem[]; env: Sett
  */
 export function SettingsDialog(props: DialogProps) {
   const { t } = useT();
-  const compact = useCompact();
   const { sections, env } = props;
   const [query, setQuery] = useState("");
-  const [mobileList, setMobileList] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
   const resolved = resolveSection(sections, props.tab);
   const current = resolved?.section;
   const parent = resolved?.parent;
   const visible = shown(env);
 
-  // 关掉再打开时，搜索框清空；窄屏下默认回到分类列表
+  // 关掉再打开时，搜索框清空
   useEffect(() => {
-    if (!props.open) {
-      setQuery("");
-      setMobileList(true);
-    }
+    if (!props.open) setQuery("");
   }, [props.open]);
 
   const pickTab = (id: string) => {
-    setMobileList(false);
     if (id === current?.id && !query) return;
     setQuery("");
     props.onTab(id);
@@ -124,12 +117,7 @@ export function SettingsDialog(props: DialogProps) {
           if (from?.isConnected) return from;
           return document.querySelector<HTMLElement>("[data-owner-menu-trigger]") ?? true;
         }}
-        className={cn(
-          "flex max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none",
-          compact
-            ? "h-full w-full rounded-none pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[var(--safe-bottom)] pl-[var(--safe-left)]"
-            : "h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))]",
-        )}
+        className="flex h-[min(660px,calc(100%-48px))] w-[min(940px,calc(100%-48px))] max-w-none flex-col gap-0 overflow-hidden p-0 shadow-dialog sm:max-w-none"
         onKeyDownCapture={(event) => {
           // 搜着的时候 Esc 先清搜索
           if (event.key === "Escape" && query) {
@@ -140,57 +128,32 @@ export function SettingsDialog(props: DialogProps) {
         }}
       >
         <header className="flex h-[52px] shrink-0 items-center justify-between pr-3 pl-5">
-          <div className="flex items-center gap-1">
-            {compact && !mobileList ? (
-              <Tip label={t("shell:back")} side="bottom">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("shell:back")}
-                  onClick={() => setMobileList(true)}
-                  className="-ml-2 size-11"
-                >
-                  <ChevronLeft className="size-5" />
-                </Button>
-              </Tip>
-            ) : null}
-            <DialogTitle className="truncate text-sm font-semibold">
-              {compact && !mobileList && current ? t(current.title) : t("settings:title")}
-            </DialogTitle>
-          </div>
+          <DialogTitle className="truncate text-sm font-semibold">{t("settings:title")}</DialogTitle>
           <Tip label={t("common:close")} shortcut="Esc" side="bottom">
             <Button
               variant="ghost"
-              size={compact ? "icon" : "icon-sm"}
+              size="icon-sm"
               aria-label={t("common:close")}
               onClick={props.onClose}
-              className={compact ? "size-11" : "dm-touch-target rounded-md"}
+              className="rounded-md"
             >
               <X />
             </Button>
           </Tip>
         </header>
-        <div className={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[224px_minmax(0,1fr)]")}>
-          <nav
-            className={cn(
-              "flex flex-col gap-3 overflow-y-auto overscroll-contain px-3 pt-1 pb-3.5",
-              compact && !mobileList && "hidden",
-            )}
-          >
+        <div className="grid min-h-0 flex-1 grid-cols-[224px_minmax(0,1fr)]">
+          <nav className="flex flex-col gap-3 overflow-y-auto overscroll-contain px-3 pt-1 pb-3.5">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
-                // 手机上一打开就聚焦会弹键盘挡住列表；桌面照旧直接能搜
-                autoFocus={!compact}
+                autoFocus
                 type="search"
-                enterKeyHint="search"
                 value={query}
                 placeholder={t("settings:search")}
                 aria-label={t("settings:search")}
                 className={cn(
                   // 原生搜索框自带的清除叉藏掉，只留自己画的那一个
-                  "select-text [&::-webkit-search-cancel-button]:appearance-none",
-                  compact ? "h-10 pl-8" : "h-8 pl-8",
+                  "h-8 pl-8 select-text [&::-webkit-search-cancel-button]:appearance-none",
                   query && "pr-7",
                 )}
                 onChange={(event) => setQuery(event.currentTarget.value)}
@@ -201,14 +164,14 @@ export function SettingsDialog(props: DialogProps) {
                     type="button"
                     aria-label={clearSearch}
                     onClick={() => setQuery("")}
-                    className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="size-3.5" />
                   </button>
                 </Tip>
               ) : null}
             </div>
-            <div className={cn("flex flex-col gap-0.5", compact && query && "hidden")}>
+            <div className="flex flex-col gap-0.5">
               {sections.map((s) => {
                 const active = s.id === current?.id && !query;
                 const childActive = !query && parent?.id === s.id;
@@ -221,8 +184,7 @@ export function SettingsDialog(props: DialogProps) {
                       aria-label={t(s.title)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "dm-press flex items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
-                        compact ? "min-h-11" : "h-[34px]",
+                        "dm-press flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-4 [&_[data-slot=agent-icon]]:shrink-0",
                         childActive && "text-foreground",
                         active && "bg-accent text-foreground hover:bg-accent",
                       )}
@@ -245,8 +207,7 @@ export function SettingsDialog(props: DialogProps) {
                               aria-label={t(child.title)}
                               aria-current={subActive ? "page" : undefined}
                               className={cn(
-                                "dm-press flex items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
-                                compact ? "min-h-11" : "h-[30px]",
+                                "dm-press flex h-[30px] items-center gap-2 rounded-md px-2 text-body font-medium text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5 [&_svg]:shrink-0 [&_[data-slot=agent-icon]]:size-3.5 [&_[data-slot=agent-icon]]:shrink-0",
                                 subActive && "bg-accent text-foreground hover:bg-accent",
                               )}
                             >
@@ -265,15 +226,7 @@ export function SettingsDialog(props: DialogProps) {
               })}
             </div>
           </nav>
-          <div
-            ref={bodyRef}
-            className={cn(
-              "overflow-y-auto overscroll-contain pt-1 pb-8",
-              compact ? "px-4" : "pr-7 pl-4",
-              // 手机上搜着的时候结果要露出来（找茬：手机上搜什么都看不到）
-              compact && mobileList && !query && "hidden",
-            )}
-          >
+          <div ref={bodyRef} className="overflow-y-auto overscroll-contain pt-1 pr-7 pb-8 pl-4">
             {query ? (
               results.length > 0 ? (
                 results.map(({ section, parent: hitParent, items }) => (
@@ -301,35 +254,27 @@ export function SettingsDialog(props: DialogProps) {
               )
             ) : current ? (
               <>
-                {compact && !mobileList ? (
-                  current.subtitle ? (
-                    <p className="mt-0 mb-3 text-xs leading-relaxed text-muted-foreground">{t(current.subtitle)}</p>
-                  ) : null
-                ) : (
-                  <div className="mb-5 pt-3">
-                    {parent ? (
-                      <button
-                        type="button"
-                        onClick={() => pickTab(parent.id)}
-                        className="dm-press mb-1 inline-flex items-center gap-0.5 rounded text-caption font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <ChevronLeft className="size-3 opacity-70" />
-                        <span>{t(parent.title)}</span>
-                      </button>
-                    ) : null}
-                    <div className="flex items-center gap-2.5 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-5 [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
-                      {current.icon}
-                      <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.015em]">
-                        {t(current.title)}
-                      </h2>
-                    </div>
-                    {current.subtitle ? (
-                      <p className="mt-1.5 mb-0 max-w-[60ch] text-body leading-relaxed text-muted-foreground">
-                        {t(current.subtitle)}
-                      </p>
-                    ) : null}
+                <div className="mb-5 pt-3">
+                  {parent ? (
+                    <button
+                      type="button"
+                      onClick={() => pickTab(parent.id)}
+                      className="dm-press mb-1 inline-flex items-center gap-0.5 rounded text-caption font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ChevronLeft className="size-3 opacity-70" />
+                      <span>{t(parent.title)}</span>
+                    </button>
+                  ) : null}
+                  <div className="flex items-center gap-2.5 [&_svg]:size-5 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_[data-slot=agent-icon]]:size-5 [&_[data-slot=agent-icon]]:shrink-0 [&_[data-slot=agent-icon]]:text-muted-foreground">
+                    {current.icon}
+                    <h2 className="text-[22px] leading-tight font-semibold tracking-[-0.015em]">{t(current.title)}</h2>
                   </div>
-                )}
+                  {current.subtitle ? (
+                    <p className="mt-1.5 mb-0 max-w-[60ch] text-body leading-relaxed text-muted-foreground">
+                      {t(current.subtitle)}
+                    </p>
+                  ) : null}
+                </div>
                 <SectionItems items={current.items.filter(visible)} env={fullEnv} />
               </>
             ) : null}

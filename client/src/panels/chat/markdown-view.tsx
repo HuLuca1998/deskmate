@@ -21,7 +21,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
         variant="ghost"
         size="icon-xs"
         aria-label={title}
-        className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+        className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
         onClick={() =>
           void navigator.clipboard.writeText(text).then(() => {
             setCopied(true);

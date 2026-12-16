@@ -108,7 +108,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </span>
           </Tip>
           <Tip label={retry}>
-            <Button variant="default" size="icon-sm" className="dm-touch-target" aria-label={retry} onClick={reset}>
+            <Button variant="default" size="icon-sm" aria-label={retry} onClick={reset}>
               <RotateCcw />
             </Button>
           </Tip>
@@ -128,18 +128,12 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
               <Tip label={retry}>
-                <Button variant="default" size="icon-sm" className="dm-touch-target" aria-label={retry} onClick={reset}>
+                <Button variant="default" size="icon-sm" aria-label={retry} onClick={reset}>
                   <RotateCcw />
                 </Button>
               </Tip>
               <Tip label={copyLabel}>
-                <Button
-                  variant="secondary"
-                  size="icon-sm"
-                  className="dm-touch-target"
-                  aria-label={copyLabel}
-                  onClick={copy}
-                >
+                <Button variant="secondary" size="icon-sm" aria-label={copyLabel} onClick={copy}>
                   {copied ? <Check className="text-ok" /> : <Copy />}
                 </Button>
               </Tip>
@@ -159,7 +153,7 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
                   aria-label={detailsLabel}
                   aria-expanded={expanded}
                   onClick={() => setExpanded((open) => !open)}
-                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronDown
                     className={cn(
@@ -226,24 +220,12 @@ export function RootFallback({ failure }: FallbackProps) {
 
             <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
               <Tip label={reload}>
-                <Button
-                  variant="default"
-                  size="icon"
-                  className="dm-touch-target"
-                  aria-label={reload}
-                  onClick={() => location.reload()}
-                >
+                <Button variant="default" size="icon" aria-label={reload} onClick={() => location.reload()}>
                   <RefreshCw />
                 </Button>
               </Tip>
               <Tip label={copyLabel}>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="dm-touch-target"
-                  aria-label={copyLabel}
-                  onClick={copy}
-                >
+                <Button variant="secondary" size="icon" aria-label={copyLabel} onClick={copy}>
                   {copied ? <Check className="text-ok" /> : <Copy />}
                 </Button>
               </Tip>
@@ -263,7 +245,7 @@ export function RootFallback({ failure }: FallbackProps) {
                   aria-label={detailsLabel}
                   aria-expanded={expanded}
                   onClick={() => setExpanded((open) => !open)}
-                  className="dm-touch-target shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronDown
                     className={cn(

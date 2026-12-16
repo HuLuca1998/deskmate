@@ -46,7 +46,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
         type="button"
         aria-label={label}
         onClick={onClick}
-        className="dm-press-icon dm-touch-target absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X className="size-3.5" />
       </button>
@@ -56,7 +56,7 @@ function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
 
 function effortPillClass(active: boolean): string {
   return cn(
-    "dm-press dm-touch-target inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
     active
       ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
       : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
@@ -323,7 +323,7 @@ export function CodexCoreCard() {
                 aria-label={t("settings:codex.core.revert")}
                 disabled={save.pending}
                 onClick={() => setDraft(coreDraftFrom(codex))}
-                className="dm-touch-target rounded-md"
+                className="rounded-md"
               >
                 <RotateCcw />
               </Button>
@@ -335,7 +335,7 @@ export function CodexCoreCard() {
                 aria-busy={save.pending || undefined}
                 disabled={save.pending || hasError}
                 onClick={() => void commit()}
-                className="dm-touch-target rounded-md"
+                className="rounded-md"
               >
                 {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
               </Button>

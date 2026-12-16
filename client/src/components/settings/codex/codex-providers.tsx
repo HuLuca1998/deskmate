@@ -73,7 +73,7 @@ export function CodexProvidersCard() {
               aria-label={t("settings:codex.providers.add")}
               disabled={unreadable}
               onClick={openAdd}
-              className="dm-touch-target rounded-sm"
+              className="rounded-sm"
             >
               <Plus />
             </Button>
@@ -164,7 +164,7 @@ export function CodexProvidersCard() {
                           aria-label={t("settings:codex.providers.use")}
                           disabled={providerLocked || save.pending}
                           onClick={() => void switchTo(p)}
-                          className="dm-touch-target rounded-sm text-muted-foreground hover:bg-primary-soft hover:text-primary-text"
+                          className="rounded-sm text-muted-foreground hover:bg-primary-soft hover:text-primary-text"
                         >
                           <Check />
                         </Button>
@@ -177,7 +177,7 @@ export function CodexProvidersCard() {
                         aria-label={t("settings:codex.providers.edit")}
                         disabled={unreadable}
                         onClick={() => openEdit(p)}
-                        className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                        className="rounded-sm text-muted-foreground hover:text-foreground"
                       >
                         <Pencil />
                       </Button>
@@ -190,7 +190,7 @@ export function CodexProvidersCard() {
                         aria-label={deleteLabel}
                         disabled={!deletable || save.pending}
                         onClick={() => setRemoving(p)}
-                        className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                        className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                       >
                         <Trash2 />
                       </Button>

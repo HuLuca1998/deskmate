@@ -275,7 +275,7 @@ export function GroupRightActions({ containerApi, group }: IDockviewHeaderAction
           <Button
             variant="ghost"
             size="icon-xs"
-            className="dm-group-close dm-touch-target rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
+            className="dm-group-close rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
             aria-label={t("shell:closePane")}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {

@@ -26,9 +26,9 @@ const ON =
   "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text";
 const OFF = "text-muted-foreground hover:bg-secondary hover:text-foreground";
 
-/** 要主人留意的事（目标等你认可 / 已停下）：开关和手机页签上挂一个状态点 */
-export type Attention = "claimed" | "blocked";
-export const ATTENTION_DOT: Record<Attention, string> = { claimed: "bg-primary", blocked: "bg-warn" };
+/** 要主人留意的事（目标等你认可 / 已停下）：工作台开关上挂一个状态点 */
+type Attention = "claimed" | "blocked";
+const ATTENTION_DOT: Record<Attention, string> = { claimed: "bg-primary", blocked: "bg-warn" };
 
 export function WorkbenchToggle({
   open,
@@ -54,7 +54,7 @@ export function WorkbenchToggle({
         aria-pressed={open}
         onClick={onToggle}
         data-attention={attention}
-        className={cn("dm-touch-target relative shrink-0 rounded-md", open ? ON : OFF)}
+        className={cn("relative shrink-0 rounded-md", open ? ON : OFF)}
       >
         <PanelRight />
         {attention ? (
@@ -96,7 +96,7 @@ export function ViewPicker({
               aria-label={label}
               onPointerDown={(event) => event.stopPropagation()}
               className={cn(
-                "dm-touch-target size-6 rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground",
+                "size-6 rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground",
                 menuOpen && "bg-secondary text-foreground",
               )}
             />

@@ -11,8 +11,7 @@ import { useT } from "../../i18n/use-t.ts";
  * - 每条都带关闭键，图标钮、无障碍名走多语言。sonner 的 loading 类型不给关闭键、也永不自己走，所以不用它：
  *   进行中的提示用普通提示加转圈图标（hooks/env-notices.ts 的 noticeStyle）
  */
-const TOP = "calc(var(--safe-top) + 96px)";
-const TOP_MOBILE = "calc(var(--safe-top) + 56px)";
+const TOP = "96px";
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
@@ -24,7 +23,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       position="top-center"
       offset={{ top: TOP }}
-      mobileOffset={{ top: TOP_MOBILE, left: "max(16px, var(--safe-left))", right: "max(16px, var(--safe-right))" }}
       closeButton
       icons={{
         success: <CircleCheckIcon className="size-4" />,

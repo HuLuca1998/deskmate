@@ -105,7 +105,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                 aria-busy={updatingCount > 0 || undefined}
                 disabled={updatingCount > 0 || actionableIds.length === 0}
                 onClick={() => void runUpdateAll()}
-                className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5"
+                className="h-7 gap-1.5 rounded-md px-2.5"
               >
                 {updatingCount > 0 ? (
                   <LoaderCircle className="size-3.5 animate-spin" />
@@ -124,7 +124,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
               aria-busy={updates.checking || undefined}
               disabled={updates.checking || updatingCount > 0}
               onClick={updates.recheck}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RefreshCw className={cn(updates.checking && "animate-spin")} />
             </Button>
@@ -188,7 +188,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                       aria-busy={view.busy || undefined}
                       disabled={view.busy}
                       onClick={() => void runUpdateOne(id)}
-                      className="dm-touch-target rounded-md"
+                      className="rounded-md"
                     >
                       {view.busy ? (
                         <LoaderCircle className="animate-spin" />
@@ -209,7 +209,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="dm-touch-target rounded-md text-muted-foreground hover:text-foreground"
+                      className="rounded-md text-muted-foreground hover:text-foreground"
                       aria-label={openLabel}
                       onClick={() => props.onOpen(id)}
                     >

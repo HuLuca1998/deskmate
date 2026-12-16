@@ -15,7 +15,6 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use-chat.ts";
 import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { useCompact } from "../../lib/platform.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { ArchivedBar, ChatTitle, StatusLine, SubSessionBar } from "./chat-bars.tsx";
 import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
@@ -28,9 +27,7 @@ import { Suggestions } from "./suggestions.tsx";
 import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
 import { useFeed } from "./use-feed.ts";
-import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
 import { useWorkbench } from "./workbench/use-workbench.ts";
-import { GOAL_VIEW } from "./workbench/views.ts";
 import { Workbench } from "./workbench/workbench.tsx";
 import { WorkbenchToggle } from "./workbench/workbench-bar.tsx";
 
@@ -68,13 +65,12 @@ export function ChatPanel({
   const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
   const refill = useCallback((text: string) => composer.current?.fill(text), []);
-  const compact = useCompact();
   const isMain = meta !== undefined && meta.parent === undefined;
   const workbench = useWorkbench(sessionId, isMain);
   const openPanel = useOpenPanel();
   const goalStatus = useGoal(isMain ? sessionId : undefined).goal?.status;
 
-  // 目标等主人认可或空转停下时，在工作台开关（手机上是「目标」页签）挂一个状态点提醒，不自己弹开挡住对话
+  // 目标等主人认可或空转停下时，在工作台开关挂一个状态点提醒，不自己弹开挡住对话
   const attention = goalStatus === "claimed" || goalStatus === "blocked" ? goalStatus : undefined;
 
   useEffect(() => {
@@ -248,7 +244,7 @@ export function ChatPanel({
             data-to-bottom={feed.atBottom ? "hidden" : "shown"}
             onClick={feed.follow}
             className={cn(
-              "dm-touch-target absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+              "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
               feed.atBottom ? "pointer-events-none translate-y-1 opacity-0 motion-reduce:translate-y-0" : "opacity-100",
             )}
           >
@@ -269,7 +265,6 @@ export function ChatPanel({
           key={sessionId}
           sessionId={sessionId}
           active={active}
-          fresh={folded?.items.length === 0}
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
@@ -334,57 +329,33 @@ export function ChatPanel({
         className={cn(
           "@container relative flex h-full flex-col bg-background text-foreground",
           // 有工作台时由对话槽自己铺柔和光晕，避免在顶栏和对话区叠两层
-          !(workbench.ready && workbench.views.length > 0 && projectId && !compact && workbench.initial) &&
+          !(workbench.ready && workbench.views.length > 0 && projectId && workbench.initial) &&
             "[background-image:var(--panel-glow)]",
         )}
       >
-        {!compact ? (
-          toolsSlot !== undefined ? (
-            toolsSlot ? (
-              createPortal(<div className="flex min-w-0 items-center gap-1.5 pr-1">{deskBar(true)}</div>, toolsSlot)
-            ) : null
-          ) : (
-            <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
-              {deskBar(false)}
-            </header>
-          )
-        ) : workbench.views.length === 0 ? (
-          <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-border-strong px-3">
-            <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
-              <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
-              <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
-            </span>
+        {toolsSlot !== undefined ? (
+          toolsSlot ? (
+            createPortal(<div className="flex min-w-0 items-center gap-1.5 pr-1">{deskBar(true)}</div>, toolsSlot)
+          ) : null
+        ) : (
+          <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border-strong px-3">
+            {deskBar(false)}
           </header>
-        ) : null}
+        )}
 
         {!workbench.ready ? (
           <div className="min-h-0 flex-1" />
-        ) : workbench.views.length > 0 && projectId ? (
-          compact ? (
-            <CompactWorkbench
-              session={sessionId}
-              project={projectId}
-              views={workbench.views}
-              badges={attention ? new Map([[GOAL_VIEW.key, attention]]) : undefined}
-              controls={workbench.controls}
-              onOpenChange={workbench.setOpen}
-            >
-              {body}
-            </CompactWorkbench>
-          ) : workbench.initial ? (
-            <Workbench
-              session={sessionId}
-              project={projectId}
-              views={workbench.dockViews}
-              initial={workbench.initial}
-              controls={workbench.controls}
-              onOpenChange={workbench.setOpen}
-            >
-              {body}
-            </Workbench>
-          ) : (
-            body
-          )
+        ) : workbench.views.length > 0 && projectId && workbench.initial ? (
+          <Workbench
+            session={sessionId}
+            project={projectId}
+            views={workbench.dockViews}
+            initial={workbench.initial}
+            controls={workbench.controls}
+            onOpenChange={workbench.setOpen}
+          >
+            {body}
+          </Workbench>
         ) : (
           body
         )}

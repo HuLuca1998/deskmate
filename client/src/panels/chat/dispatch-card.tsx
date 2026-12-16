@@ -87,7 +87,7 @@ function OpenChat({ session }: { session: string }) {
         data-dispatch-open={session}
         aria-label={label}
         onClick={() => openPanel(chatPanelId(session))}
-        className="dm-press-icon dm-touch-target grid size-6 shrink-0 place-items-center rounded-md text-primary-text outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+        className="dm-press-icon grid size-6 shrink-0 place-items-center rounded-md text-primary-text outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ArrowUpRight className="size-3.5" aria-hidden />
       </button>

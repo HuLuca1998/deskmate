@@ -54,7 +54,7 @@ export function showPluginFailedToast(
             type="button"
             aria-label={closeLabel}
             onClick={() => toast.dismiss(toastId)}
-            className="dm-press-icon dm-touch-target grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="dm-press-icon grid size-7 shrink-0 cursor-pointer place-items-center self-start rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-4" aria-hidden />
           </button>

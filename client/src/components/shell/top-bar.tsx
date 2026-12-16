@@ -31,7 +31,7 @@ export function TopBarButtons() {
         <Button
           variant="ghost"
           size="icon-sm"
-          className="dm-touch-target text-muted-foreground"
+          className="text-muted-foreground"
           aria-label={t("shell:toggleMenu")}
           onClick={toggleMenu}
         >

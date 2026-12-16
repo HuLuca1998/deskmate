@@ -116,7 +116,7 @@ function RawToggleButton({ active, onToggle }: { active: boolean; onToggle(): vo
         aria-pressed={active}
         onClick={onToggle}
         className={cn(
-          "dm-touch-target shrink-0 rounded-sm",
+          " shrink-0 rounded-sm",
           active
             ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
             : "text-muted-foreground hover:text-foreground",
@@ -222,7 +222,7 @@ function ReceiptRow({
                 data-receipt-diff=""
                 aria-label={t("chat:tool.receipt.viewChanges")}
                 onClick={() => setDiffOpen(true)}
-                className="dm-touch-target rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <FileDiff />
               </Button>
@@ -239,7 +239,7 @@ function ReceiptRow({
                 disabled={undoAction.pending}
                 onClick={handleUndo}
                 className={cn(
-                  "dm-touch-target rounded-sm",
+                  " rounded-sm",
                   isUndone
                     ? "text-primary-text hover:bg-primary-soft"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -256,7 +256,7 @@ function ReceiptRow({
               aria-expanded={open}
               aria-label={open ? t("chat:tool.collapse") : t("chat:tool.expand")}
               onClick={() => setOpen((v) => !v)}
-              className="dm-touch-target rounded-sm text-muted-foreground/70 hover:bg-secondary hover:text-foreground"
+              className="rounded-sm text-muted-foreground/70 hover:bg-secondary hover:text-foreground"
             >
               <ChevronRight
                 aria-hidden

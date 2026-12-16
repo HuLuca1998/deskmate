@@ -26,7 +26,7 @@ function PermissionControl({ id }: { id: PermissionId }) {
           size="icon-sm"
           aria-label={label}
           onClick={() => (granted || status === "unknown" ? openSettings(id) : request(id))}
-          className="dm-touch-target rounded-md"
+          className="rounded-md"
         >
           {granted || status === "unknown" ? <ExternalLink /> : <ShieldCheck />}
         </Button>

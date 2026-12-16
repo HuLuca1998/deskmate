@@ -133,7 +133,7 @@ export function WorkbenchOverlay({ session, project, overlay, views, onPick, onC
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="dm-touch-target size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
+                className="size-6 rounded-sm text-muted-foreground opacity-70 hover:bg-secondary hover:text-foreground hover:opacity-100"
                 aria-label={t("shell:closePanel", { name: title })}
                 onClick={onClose}
               >

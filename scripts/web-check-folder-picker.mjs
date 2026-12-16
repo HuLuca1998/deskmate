@@ -1,6 +1,6 @@
 /**
  * 网页里添加项目时选文件夹对话框的无头自查（product.md 第 117 条）：
- * 在所有尺寸（wide / mid / phone / client）里点「添加项目」→ 弹自绘选文件夹框 → 跳转到受控临时目录
+ * 在所有尺寸（wide / mid / client）里点「添加项目」→ 弹自绘选文件夹框 → 跳转到受控临时目录
  * （不在真实个人目录里乱点）→ 存深浅双主题截图 → 进子目录、空目录、回上一层、错误路径态 →
  * 选定一个文件夹确认添加 → 验证项目清单多出该项目；宽档额外验证 >1000 子目录的未列全提示与虚拟滚动节点数。
  */
@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 
 export async function checkFolderPicker({ page, size, step, shot, settle }) {
-  const act = (loc) => (size.touch ? loc.tap() : loc.click());
+  const act = (loc) => loc.click();
   const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "deskmate-picker-check-")));
   const alphaDir = path.join(tmpRoot, "alpha-project");
   const betaDir = path.join(tmpRoot, "beta-workspace");
@@ -17,7 +17,7 @@ export async function checkFolderPicker({ page, size, step, shot, settle }) {
   const emptyDir = path.join(alphaDir, "empty-leaf");
   const longDir = path.join(
     tmpRoot,
-    "very-long-folder-name-for-mobile-truncation-check-2026-12-11-abcdefghijklmnopqrstuvwxyz",
+    "very-long-folder-name-for-truncation-check-2026-12-11-abcdefghijklmnopqrstuvwxyz",
   );
   const manyDir = size.id === "wide" ? path.join(tmpRoot, "many-folders") : null;
 
@@ -33,18 +33,7 @@ export async function checkFolderPicker({ page, size, step, shot, settle }) {
       }
     }
 
-    // 手机档先确保侧栏抽屉是开着的
-    if (size.touch) {
-      const drawerVisible = (await page.locator('[data-compact-drawer][data-open="true"]').count()) === 1;
-      if (!drawerVisible) {
-        await act(page.locator("[data-compact-menu-trigger]"));
-        await settle();
-      }
-    }
-
-    const addBtn = size.touch
-      ? page.locator("[data-compact-drawer] [data-project-add]").first()
-      : page.locator("[data-menu-pane] [data-project-add]").first();
+    const addBtn = page.locator("[data-menu-pane] [data-project-add]").first();
     await addBtn.waitFor({ state: "visible", timeout: 8000 });
     await act(addBtn);
 
@@ -67,25 +56,10 @@ export async function checkFolderPicker({ page, size, step, shot, settle }) {
       const dr = dlg ? dlg.getBoundingClientRect() : null;
       const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       const dlgOverflow = dlg ? dlg.scrollWidth - dlg.clientWidth : 0;
-      const touchEls = [
-        ...document.querySelectorAll(
-          "[data-folder-picker-up], [data-folder-picker-home], [data-folder-picker-go], [data-folder-picker-cancel], [data-folder-picker-confirm], [data-folder-picker-row]",
-        ),
-      ];
-      let minH = Number.POSITIVE_INFINITY;
-      let minW = Number.POSITIVE_INFINITY;
-      for (const el of touchEls) {
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        minW = Math.min(minW, r.width);
-        minH = Math.min(minH, r.height);
-      }
       return {
         docOverflow,
         dlgOverflow,
         inViewport: Boolean(dr && dr.left >= -1 && dr.right <= window.innerWidth + 1),
-        minW: Math.round(minW),
-        minH: Math.round(minH),
       };
     });
     step(
@@ -93,13 +67,6 @@ export async function checkFolderPicker({ page, size, step, shot, settle }) {
       layoutCheck.docOverflow <= 0 && layoutCheck.dlgOverflow <= 1 && layoutCheck.inViewport,
       JSON.stringify(layoutCheck),
     );
-    if (size.touch) {
-      step(
-        "手机选文件夹框触摸目标 >= 44px",
-        layoutCheck.minW >= 44 && layoutCheck.minH >= 44,
-        `最小 ${layoutCheck.minW}×${layoutCheck.minH}`,
-      );
-    }
 
     // 存深浅双主题截图（展示临时目录、长目录名截断、面包屑与底栏）
     await shot("folder-picker-dark");
@@ -165,18 +132,9 @@ export async function checkFolderPicker({ page, size, step, shot, settle }) {
     await dialog.waitFor({ state: "hidden", timeout: 8000 });
     await settle();
 
-    const projectScope = size.touch ? page.locator("[data-compact-drawer]") : page.locator("[data-menu-pane]");
+    const projectScope = page.locator("[data-menu-pane]");
     const addedVisible = (await projectScope.getByText("beta-workspace", { exact: true }).count()) >= 1;
     step("选定文件夹后关闭弹窗并在项目清单中新增该项目", addedVisible);
-
-    // 手机档把抽屉关回，保持后续收尾截图干净（限定 aside 内关闭按钮，避免命中底层遮罩）
-    if (size.touch) {
-      const closeBtn = page.locator('[data-compact-drawer] aside button[aria-label="收起菜单"]');
-      if ((await closeBtn.count()) > 0) {
-        await act(closeBtn.first());
-        await settle();
-      }
-    }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

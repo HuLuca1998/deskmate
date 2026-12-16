@@ -114,7 +114,7 @@ export function EnvironmentHeader() {
                   aria-pressed={allMissingPicked}
                   onClick={togglePickAll}
                   className={cn(
-                    "dm-touch-target rounded-md",
+                    "rounded-md",
                     allMissingPicked
                       ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -131,7 +131,7 @@ export function EnvironmentHeader() {
                   data-env-install-picked=""
                   aria-label={installLabel}
                   onClick={() => envStore.ask(installs)}
-                  className="dm-touch-target h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1.5 rounded-md px-2.5"
+                  className="h-7 animate-[enter-fade_var(--dur-1)_var(--ease-out-soft)_backwards] gap-1.5 rounded-md px-2.5"
                 >
                   <Download className="size-3.5" />
                   <span className="font-mono text-caption font-semibold tabular-nums">{installs.length}</span>
@@ -148,7 +148,7 @@ export function EnvironmentHeader() {
                   aria-busy={updating(env) || undefined}
                   onClick={() => envStore.ask(ups)}
                   disabled={ups.length === 0}
-                  className="dm-touch-target h-7 gap-1.5 rounded-md px-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
+                  className="h-7 gap-1.5 rounded-md px-2.5 shadow-[inset_0_0_0_1px_var(--border)]"
                 >
                   {updating(env) ? (
                     <LoaderCircle className="size-3.5 animate-spin text-primary" />
@@ -169,7 +169,7 @@ export function EnvironmentHeader() {
                 aria-busy={checking || undefined}
                 disabled={checking}
                 onClick={() => void check.run()}
-                className="dm-touch-target rounded-md"
+                className="rounded-md"
               >
                 <RefreshCw className={cn(checking && "animate-spin")} />
               </Button>
@@ -219,7 +219,7 @@ export function EnvironmentHeader() {
                     variant="ghost"
                     aria-label={clearLabel}
                     onClick={() => envStore.clear()}
-                    className="dm-touch-target rounded-sm text-muted-foreground hover:text-foreground"
+                    className="rounded-sm text-muted-foreground hover:text-foreground"
                   >
                     <X />
                   </Button>

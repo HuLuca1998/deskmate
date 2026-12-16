@@ -73,7 +73,7 @@ export function PluginInstallControl() {
             aria-label={check}
             aria-busy={checking || undefined}
             disabled={!source.trim() || checking}
-            className="dm-touch-target rounded-lg"
+            className="rounded-lg"
           >
             {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
           </Button>

@@ -186,17 +186,11 @@ function Form({
           size="sm"
           disabled={pending}
           onClick={() => onAnswer(item.id, { kind: "form", action: "decline" })}
-          className="dm-touch-target rounded-lg"
+          className="rounded-lg"
         >
           {t("chat:ask.decline")}
         </Button>
-        <Button
-          size="sm"
-          data-ask-submit
-          disabled={pending || !content}
-          onClick={submit}
-          className="dm-touch-target rounded-lg"
-        >
+        <Button size="sm" data-ask-submit disabled={pending || !content} onClick={submit} className="rounded-lg">
           <Check />
           {t("chat:ask.submit")}
         </Button>
@@ -301,7 +295,6 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
                   variant={once ? "default" : ALLOW.has(o.kind) ? "secondary" : "outline"}
                   disabled={pending}
                   onClick={() => onAnswer(item.id, { kind: "permission", optionId: o.id })}
-                  className="dm-touch-target"
                 >
                   {text}
                 </Button>

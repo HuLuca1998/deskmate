@@ -15,7 +15,7 @@ import { LauncherPane } from "./launcher-pane.tsx";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
- * 会话工作台单个工具视图的内容区（停靠面板、中等宽度盖层、手机全屏页共用）：
+ * 会话工作台单个工具视图的内容区（停靠面板与中等宽度盖层共用）：
  * - 底色落在 L1（bg-surface-tool，介于菜单 L0 与对话 L2 之间），深浅主题下都能同时与菜单和对话拉出层次；
  * - 加载中显示柔和转圈提示，出错或超时提供重试按钮，插件进程崩溃复用 PluginErrorPanel；
  */
@@ -143,7 +143,7 @@ function PluginViewBody({ session, project, view, className }: ViewPaneBodyProps
               size="icon-sm"
               aria-label={retryLabel}
               onClick={() => setAttempt((n) => n + 1)}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <RotateCw />
             </Button>

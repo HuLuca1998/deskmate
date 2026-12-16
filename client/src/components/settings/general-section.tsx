@@ -46,7 +46,7 @@ function HomeDirControl() {
           size="icon-sm"
           aria-label={copyLabel}
           onClick={() => void copyPath()}
-          className="dm-touch-target rounded-md"
+          className="rounded-md"
         >
           <Copy />
         </Button>
@@ -59,7 +59,7 @@ function HomeDirControl() {
             aria-label={openLabel}
             disabled={storage.open.pending}
             onClick={() => void storage.open.run({ target: "home" })}
-            className="dm-touch-target rounded-md"
+            className="rounded-md"
           >
             <FolderOpen />
           </Button>
@@ -115,7 +115,7 @@ function CacheControl() {
               aria-busy={storage.refreshing || undefined}
               disabled={storage.refreshing}
               onClick={storage.refresh}
-              className="dm-touch-target rounded-md text-muted-foreground"
+              className="rounded-md text-muted-foreground"
             >
               <RefreshCw className={storage.refreshing ? "animate-spin" : undefined} />
             </Button>
@@ -128,7 +128,7 @@ function CacheControl() {
                 aria-label={openCacheLabel}
                 disabled={storage.open.pending}
                 onClick={() => void storage.open.run({ target: "cache" })}
-                className="dm-touch-target rounded-md text-muted-foreground"
+                className="rounded-md text-muted-foreground"
               >
                 <FolderOpen />
               </Button>
@@ -143,7 +143,7 @@ function CacheControl() {
               aria-label={clearAllLabel}
               disabled={storage.clear.pending || total === 0}
               onClick={() => setConfirmClearAll(true)}
-              className="dm-touch-target rounded-md ring-1 ring-inset ring-destructive-border"
+              className="rounded-md ring-1 ring-inset ring-destructive-border"
             >
               <Trash2 />
             </Button>
@@ -165,7 +165,7 @@ function CacheControl() {
                     aria-label={t("settings:general.cache.clearUpdates")}
                     disabled={storage.clear.pending}
                     onClick={() => void clearUpdates()}
-                    className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                    className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                   >
                     <Eraser />
                   </Button>
@@ -192,7 +192,7 @@ function CacheControl() {
                         aria-label={openLabel}
                         disabled={storage.open.pending}
                         onClick={() => void storage.open.run({ target: "pluginCache", pluginId: entry.id })}
-                        className="dm-touch-target rounded-sm text-muted-foreground"
+                        className="rounded-sm text-muted-foreground"
                       >
                         <FolderOpen />
                       </Button>
@@ -206,7 +206,7 @@ function CacheControl() {
                       aria-label={clearLabel}
                       disabled={storage.clear.pending}
                       onClick={() => void clearPlugin(entry.id, label)}
-                      className="dm-touch-target rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                      className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                     >
                       <Eraser />
                     </Button>

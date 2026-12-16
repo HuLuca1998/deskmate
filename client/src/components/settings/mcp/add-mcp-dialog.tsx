@@ -62,7 +62,7 @@ function KeyValueEditor(props: {
             size="icon-xs"
             aria-label={addLabel}
             onClick={props.onAdd}
-            className="dm-touch-target rounded-sm"
+            className="rounded-sm"
           >
             <Plus />
           </Button>
@@ -93,7 +93,7 @@ function KeyValueEditor(props: {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="dm-touch-target shrink-0 rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                  className="shrink-0 rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                   aria-label={removeLabel}
                   onClick={() => props.onRemove(row.id)}
                 >
@@ -206,7 +206,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
               size="icon-sm"
               aria-label={t("common:close")}
               onClick={props.onClose}
-              className="dm-touch-target rounded-md"
+              className="rounded-md"
             >
               <X />
             </Button>
@@ -398,7 +398,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
                 aria-label={t("mcp:add.cancel")}
                 disabled={props.pending}
                 onClick={props.onClose}
-                className="dm-touch-target rounded-lg"
+                className="rounded-lg"
               >
                 <X />
               </Button>
@@ -410,7 +410,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
                 aria-label={t("mcp:add.submit")}
                 aria-busy={props.pending || undefined}
                 disabled={!canSubmit || props.pending}
-                className="dm-touch-target rounded-lg"
+                className="rounded-lg"
               >
                 {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
               </Button>

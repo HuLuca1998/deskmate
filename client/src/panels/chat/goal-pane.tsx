@@ -184,10 +184,7 @@ function GoalIconButton(p: {
         aria-label={p.label}
         disabled={p.disabled}
         onClick={p.onClick}
-        className={cn(
-          "dm-touch-target rounded-sm",
-          p.tone ?? "text-muted-foreground hover:bg-secondary hover:text-foreground",
-        )}
+        className={cn("rounded-sm", p.tone ?? "text-muted-foreground hover:bg-secondary hover:text-foreground")}
       >
         {p.children}
       </Button>
@@ -210,13 +207,7 @@ function GoalEmpty({ onSet }: { onSet(): void }) {
       </span>
       <p className="m-0 max-w-64 text-caption leading-relaxed text-muted-foreground">{t("dispatch:goal.empty")}</p>
       <Tip label={label}>
-        <Button
-          size="icon-sm"
-          data-goal-set=""
-          aria-label={label}
-          onClick={onSet}
-          className="dm-touch-target rounded-md"
-        >
+        <Button size="icon-sm" data-goal-set="" aria-label={label} onClick={onSet} className="rounded-md">
           <Plus />
         </Button>
       </Tip>
@@ -366,7 +357,7 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                   data-goal-action="reject"
                   disabled={pending}
                   onClick={() => setRejecting((v) => !v)}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   <Undo2 />
                   {t("dispatch:goal.actions.reject")}
@@ -378,7 +369,7 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                   data-goal-action="accept"
                   disabled={pending}
                   onClick={() => void onAct("accept")}
-                  className="dm-touch-target rounded-md"
+                  className="rounded-md"
                 >
                   <CheckCheck />
                   {t("dispatch:goal.actions.accept")}
@@ -423,7 +414,7 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                     aria-label={t("dispatch:goal.actions.reject")}
                     disabled={pending}
                     onClick={() => setRejecting(true)}
-                    className="dm-touch-target shrink-0 rounded-sm"
+                    className="shrink-0 rounded-sm"
                   >
                     <Undo2 />
                   </Button>
@@ -458,7 +449,7 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                   aria-label={t("dispatch:goal.actions.rejectSend")}
                   disabled={pending}
                   onClick={() => void sendReject()}
-                  className="dm-touch-target rounded-sm"
+                  className="rounded-sm"
                 >
                   <Send />
                 </Button>

@@ -29,7 +29,7 @@ export function ToolIconBtn(props: {
         disabled={props.disabled}
         onClick={props.onClick}
         className={cn(
-          "dm-touch-target shrink-0 rounded-sm",
+          "shrink-0 rounded-sm",
           props.tone === "primary" && "text-primary hover:bg-primary/12 hover:text-primary",
           props.tone === "warn" && "text-warn hover:bg-warn/15 hover:text-warn",
           props.tone === "danger" && "text-muted-foreground hover:bg-destructive-soft hover:text-destructive",
@@ -122,7 +122,7 @@ export function MissingActions({ tool, isBusy, picked }: { tool: ToolView; isBus
     const label = t(picked ? "settings:env.unpick" : "settings:env.pick", { name });
     return (
       <Tip label={label}>
-        <label className="dm-press-icon dm-touch-target grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm">
+        <label className="dm-press-icon grid size-6 shrink-0 cursor-pointer place-items-center rounded-sm">
           <input
             type="checkbox"
             className="peer sr-only"
