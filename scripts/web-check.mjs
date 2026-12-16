@@ -22,6 +22,7 @@ import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 import { checkUpdatePlan } from "./web-check-update.mjs";
+import { toggleView } from "./web-check-views.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
@@ -286,19 +287,19 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   step("默认只显示对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
   await shot("1-chat");
 
-  const bar = page.locator("[data-workbench-bar] button");
+  // 视图的开关（product.md 第 145 条 2026-12-16，参照 Claude 客户端）：顶栏只有一个工作台开关；
+  // 开着视图时从标题栏的「+」勾上 / 勾掉，什么都没开时点开关摆出启动清单、从清单里点
+  const wbToggle = page.locator("[data-workbench-toggle]:visible");
   const toggle = async (label) => {
-    await tap(bar.and(page.locator(`[aria-label="${label}"]`)));
-    await settle();
-    groups = await readGroups(page);
-    return groups;
+    await toggleView(page, { label }, { tap, settle });
+    return (groups = await readGroups(page));
   };
   const find = (id) => groups.find((g) => g.id === id);
   const chat = () => find("chat");
   const inView = () => groups.every((g) => g.left >= 0 && g.left + g.width <= size.width + 1);
 
-  if ((await bar.count()) === 0) {
-    step("顶栏有视图开关", false, "一个都没有");
+  if ((await wbToggle.count()) !== 1) {
+    step("顶栏只有一个工作台开关", false, `${await wbToggle.count()} 个`);
     return;
   }
 
@@ -457,23 +458,26 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
   }
   step("刷新后版面还在", groups.map((g) => g.id).sort().join("、") === before, `${before} → ${groups.map((g) => g.id).sort().join("、")}`);
 
-  // D-10 & D-11: 下拉菜单里快捷键用 ⌥ 而不是 ⌘（浏览器不抢标签页切换），末尾有「回到只有对话」
-  await tap(page.locator('[data-workbench-bar] button[aria-label="更多视图"]'));
+  // D-10: 「+」下拉里快捷键用 ⌥ 而不是 ⌘（浏览器不抢标签页切换）
+  await tap(page.locator("[data-view-picker]:visible").first());
   await settle();
   const menuText = await page.locator('[data-slot="dropdown-menu-content"]').innerText();
   if (size.shell === "desktop")
     step("客户端外壳下拉快捷键用 ⌘", menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
   else step("浏览器下拉快捷键用 ⌥ 不抢 ⌘", menuText.includes("⌥") && !menuText.includes("⌘"), menuText.replace(/\s+/g, " "));
   await shot("3-menu");
-  const reset = page.locator("text=回到只有对话");
-  if ((await reset.count()) > 0) {
-    await tap(reset);
-    await settle();
-    groups = await readGroups(page);
-    step("回到只有对话", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
-  } else {
-    await page.keyboard.press("Escape");
-  }
+  await page.keyboard.press("Escape");
+
+  // D-11: 工作台开关收起全部，再点开回刚才那些
+  const opened = groups.map((g) => g.id).sort().join("、");
+  await tap(wbToggle.first());
+  await settle();
+  groups = await readGroups(page);
+  step("工作台开关收起全部视图", groups.length === 1 && groups[0].id === "chat", groups.map((g) => g.id).join("、"));
+  await tap(wbToggle.first());
+  await page.waitForTimeout(800);
+  groups = await readGroups(page);
+  step("再点开回刚才开着的视图", groups.map((g) => g.id).sort().join("、") === opened, `${opened} → ${groups.map((g) => g.id).sort().join("、")}`);
 }
 
 async function checkSize(chromium, size) {

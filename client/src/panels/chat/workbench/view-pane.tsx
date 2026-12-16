@@ -8,7 +8,10 @@ import { useT } from "../../../i18n/use-t.ts";
 import { PluginErrorPanel } from "../../../plugins/plugin-error-panel.tsx";
 import { PluginFrame } from "../../../plugins/plugin-frame.tsx";
 import { isErrored } from "../../../plugins/plugin-panels.ts";
+import { EnvironmentPane } from "../environment.tsx";
+import { GoalPane } from "../goal-pane.tsx";
 import { TaskMonitorPanel } from "../task-monitor.tsx";
+import { LauncherPane } from "./launcher-pane.tsx";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
@@ -28,7 +31,7 @@ interface ViewPaneBodyProps {
 
 /** 宿主自己的视图画 React 组件，插件的视图画 iframe */
 export function ViewPaneBody(props: ViewPaneBodyProps) {
-  if (props.view.builtin === "tasks") {
+  if (props.view.builtin) {
     return (
       <div
         data-workbench-view={props.view.key}
@@ -38,7 +41,15 @@ export function ViewPaneBody(props: ViewPaneBodyProps) {
           props.className,
         )}
       >
-        <TaskMonitorPanel sessionId={props.session} />
+        {props.view.builtin === "goal" ? (
+          <GoalPane sessionId={props.session} />
+        ) : props.view.builtin === "env" ? (
+          <EnvironmentPane id={props.session} project={props.project} />
+        ) : props.view.builtin === "launcher" ? (
+          <LauncherPane />
+        ) : (
+          <TaskMonitorPanel sessionId={props.session} />
+        )}
       </div>
     );
   }

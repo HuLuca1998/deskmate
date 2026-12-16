@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, ListTree, LoaderCircle } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
@@ -18,13 +18,11 @@ import {
   nodeRuntime,
   type TaskRow,
 } from "./task-tree.ts";
-import { showWhenReady } from "./workbench/bus.ts";
-import { TASKS_VIEW } from "./workbench/views.ts";
 
 /**
  * 任务总览（adr-026 2026-12-15 补记，product.md 第 145 条）：对话工作台里的一个视图，和文件树、预览一样停靠在对话边上。
  * 这个对话所在那棵派遣树里每个进程一行——名称、运行时间、上下文占用、状态点；进行中的在上，已完成的折叠在下。
- * 点一行打开那个对话。对话顶上的 MonitorStrip 是它的入口。
+ * 点一行打开那个对话。入口是对话顶栏的视图开关（和文件树排在一起，窄了收进下拉）。
  * token：各家 agent 不报累计 token（adr-026 §2.1），只拿得到上下文占用，所以这一列是上下文用量（用户 2026-12-15 选的）。
  */
 
@@ -149,41 +147,5 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** 对话顶上的入口条：一行概要，点开在这个对话的工作台里打开任务总览 */
-export function MonitorStrip({ sessionId }: { sessionId: string }) {
-  const { t } = useT();
-  const { tree } = useTaskTree(sessionId);
-  if (!hasTaskOverview(tree)) return null;
-
-  const rows: TaskRow[] = [];
-  flattenTasks(tree, 0, rows);
-  const working = rows.filter((r) => r.depth > 0 && isActiveTask(r.node)).length;
-  const finished = rows.filter((r) => r.depth > 0 && !isActiveTask(r.node)).length;
-
-  return (
-    <button
-      type="button"
-      data-monitor-strip=""
-      onClick={() => showWhenReady(sessionId, TASKS_VIEW.key)}
-      className="dm-press-row flex shrink-0 items-center gap-2 border-b border-border bg-surface-tool/85 px-3 py-1.5 text-left text-xs outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-    >
-      <ListTree className="size-3.5 shrink-0 text-primary-text" aria-hidden />
-      <span className="font-medium text-foreground">{t("dispatch:monitor.title")}</span>
-      {working > 0 ? (
-        <span className="inline-flex items-center gap-1 rounded bg-primary-soft px-1.5 py-0.5 text-caption font-medium text-primary-text">
-          <LoaderCircle className="size-3 animate-spin" aria-hidden />
-          {t("dispatch:monitor.working", { count: working })}
-        </span>
-      ) : null}
-      {finished > 0 ? (
-        <span className="rounded bg-ok-soft px-1.5 py-0.5 text-caption font-medium text-ok">
-          {t("dispatch:monitor.finished", { count: finished })}
-        </span>
-      ) : null}
-      <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-muted-foreground opacity-70" aria-hidden />
-    </button>
   );
 }

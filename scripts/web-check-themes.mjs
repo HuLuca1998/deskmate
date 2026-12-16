@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { contrast } from "../server/src/contract/theme/color.ts";
 import { CUSTOM_ID, PALETTES, THEME_RULES } from "../server/src/contract/theme/themes.ts";
+import { toggleView } from "./web-check-views.mjs";
 
 /** 解析浏览器 getComputedStyle 返回的 rgb(...) / rgba(...) 为 #rrggbb */
 function rgbToHex(raw) {
@@ -91,10 +92,8 @@ export async function runThemePatrol({ chromium, startServer, out }) {
     await page.locator("text=新对话").first().click();
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
-    const bar = page.locator("[data-workbench-bar] button");
     for (const label of ["文件", "预览", "Git"]) {
-      await bar.and(page.locator(`[aria-label="${label}"]`)).click();
-      await settle();
+      await toggleView(page, { label }, { settle });
     }
 
     const paletteIds = [...PALETTES.map((p) => p.id), CUSTOM_ID];

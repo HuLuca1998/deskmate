@@ -8,7 +8,7 @@ import {
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from "dockview-react";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Dock,
   WORKBENCH_CHAT,
@@ -21,6 +21,7 @@ import { DUR, EASE } from "../../../lib/motion.ts";
 import { qk } from "../../../lib/query-keys.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { dropWaiting, registerWorkbench } from "./bus.ts";
+import { Scope, type WorkbenchScope } from "./scope.ts";
 import { CHAT_MIN, dockOf, planOpen, reconcileAutoCollapse, slotOf, VIEW_MIN } from "./slots.ts";
 import { useSashUx } from "./use-sash-ux.ts";
 import { ViewPaneBody } from "./view-pane.tsx";
@@ -37,15 +38,6 @@ import { type OverlayState, WorkbenchOverlay } from "./workbench-overlay.tsx";
  */
 
 const SAVE_MS = 400;
-
-interface WorkbenchScope {
-  session: string;
-  project: string;
-  views: ReadonlyMap<string, SessionView>;
-  chat: ReactNode;
-  close(key: string): void;
-}
-const Scope = createContext<WorkbenchScope | null>(null);
 
 /** dockview 用 portal 把面板画在同一棵 React 树里：对话的内容经上下文递进来 */
 function ChatSlot(_props: IDockviewPanelProps) {
@@ -89,6 +81,8 @@ function lockChat(api: DockviewApi): void {
 export interface WorkbenchControls {
   /** 开着就关（记住位置），关着就开回原处（或以盖层滑入） */
   toggle(key: string): void;
+  /** 开（已开着就切到前面） */
+  show(key: string): void;
   /** 回到只有对话：关掉所有停靠与盖层视图，位置记忆留着 */
   reset(): void;
 }
@@ -378,6 +372,7 @@ export function Workbench(props: WorkbenchProps) {
         if (apiRef.current?.getPanel(key)) close(key);
         else void show(key);
       },
+      show: (key) => void show(key),
       reset: () => {
         autoCollapsed.current = [];
         dismissOverlay();
@@ -398,10 +393,16 @@ export function Workbench(props: WorkbenchProps) {
     };
   }, [controls, session, close, show, flush, dismissOverlay, forgetAutoCollapsed]);
 
-  const closeByUser = useCallback((key: string) => close(key), [close]);
+  const closeByUser = useCallback(
+    (key: string, instant?: boolean) => close(key, instant ? { animated: false } : undefined),
+    [close],
+  );
+  /** 标题栏「+」里勾掉 / 勾上一个视图：开着就关，关着就开回它自己的位置（文件树在左、Git 在下……） */
+  const pick = useCallback((key: string) => controls.current?.toggle(key), [controls]);
+  const list = useMemo(() => props.views.filter((v) => !v.hidden), [props.views]);
   const scope = useMemo<WorkbenchScope>(
-    () => ({ session, project, views, chat: props.children, close: closeByUser }),
-    [session, project, views, props.children, closeByUser],
+    () => ({ session, project, views, list, chat: props.children, close: closeByUser, pick }),
+    [session, project, views, list, props.children, closeByUser, pick],
   );
 
   return (
@@ -420,7 +421,14 @@ export function Workbench(props: WorkbenchProps) {
             dndPanelOverlay: "group",
           }}
         />
-        <WorkbenchOverlay session={session} project={project} overlay={overlay} onClose={dismissOverlay} />
+        <WorkbenchOverlay
+          session={session}
+          project={project}
+          overlay={overlay}
+          views={list}
+          onPick={pick}
+          onClose={dismissOverlay}
+        />
         {clampHint ? (
           <div
             role="status"

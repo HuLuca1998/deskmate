@@ -1,19 +1,18 @@
-import { Info, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import { dropWaiting, registerWorkbench } from "./bus.ts";
 import { ViewPaneBody } from "./view-pane.tsx";
 import type { SessionView } from "./views.ts";
 import type { WorkbenchControls } from "./workbench.tsx";
+import { ATTENTION_DOT, type Attention } from "./workbench-bar.tsx";
 
 /**
  * 手机 / 窄屏（宽度 < COMPACT_WIDTH）下的会话工作台（docs/adr-024 §3，任务 G 第 18–19 条）：
  * - 不停靠、不拖放、不挂里层 dockview；
- * - 顶上一排可横向滚动的切换栏：对话 / 文件 / 预览 / Git… + 环境信息按钮，所有点击目标 >= 44×44px；
+ * - 顶上一排可横向滚动的切换栏：对话 / 文件 / 预览 / Git / 目标 / 任务总览 / 环境信息…，所有点击目标 >= 44×44px；
  * - 切到视图时，视图整屏盖在对话上（对话保持挂载，滚动位置与输入框内容不丢）；按 Esc 或点「对话」切回。
  */
 
@@ -21,11 +20,10 @@ interface CompactWorkbenchProps {
   session: string;
   project: string;
   views: readonly SessionView[];
+  /** 页签上挂的状态点（目标等你认可 / 已停下） */
+  badges?: ReadonlyMap<string, Attention>;
   controls: { current: WorkbenchControls | undefined };
   onOpenChange(open: ReadonlySet<string>): void;
-  envOpen: boolean;
-  onToggleEnv(): void;
-  extraAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -33,11 +31,9 @@ export function CompactWorkbench({
   session,
   project,
   views,
+  badges,
   controls,
   onOpenChange,
-  envOpen,
-  onToggleEnv,
-  extraAction,
   children,
 }: CompactWorkbenchProps) {
   const { t } = useT();
@@ -61,6 +57,7 @@ export function CompactWorkbench({
     controls.current = {
       toggle: (key) => select(activeKeyRef.current === key ? null : key),
       reset: () => select(null),
+      show: (key) => select(key),
     };
     const off = registerWorkbench(session, {
       show: (key) => {
@@ -136,29 +133,17 @@ export function CompactWorkbench({
               >
                 <Icon className="size-3.5 shrink-0" aria-hidden />
                 <span>{name}</span>
+                {badges?.get(view.key) ? (
+                  <span
+                    aria-hidden
+                    data-tab-attention={badges.get(view.key)}
+                    className={cn("size-1.5 shrink-0 rounded-full", ATTENTION_DOT[badges.get(view.key) as Attention])}
+                  />
+                ) : null}
               </button>
             );
           })}
         </div>
-        {extraAction}
-        <Tip label={t("chat:env.title")} side="bottom" disabled={envOpen}>
-          <Button
-            data-chat-env=""
-            variant="ghost"
-            size="icon"
-            aria-label={t("chat:env.title")}
-            aria-pressed={envOpen}
-            onClick={onToggleEnv}
-            className={cn(
-              "size-11 shrink-0 rounded-lg",
-              envOpen
-                ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-            )}
-          >
-            <Info className="size-4" />
-          </Button>
-        </Tip>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

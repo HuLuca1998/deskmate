@@ -1,7 +1,7 @@
 /**
  * 「减少动态效果」（prefers-reduced-motion: reduce）无头自查（docs/rules/08-motion.md §6）：
  * 在真实 reducedMotion: "reduce" 的 Chromium 上下文中验证：
- *   1. 位移与缩放去掉（编辑态角标无 scale、环境浮层关闭态无 translate/scale、按钮按压无 scale、弹窗无入场缩放）；
+ *   1. 位移与缩放去掉（编辑态角标无 scale、按钮按压无 scale、弹窗无入场缩放；环境信息 2026-12-16 起是工作台视图，不再是浮层）；
  *   2. 装饰循环动画去掉（.animate-breathe 停止播放），加载指示（.animate-spin）改用无位移透明度呼吸（dm-breathe）；
  *   3. 透明度淡入与颜色过渡保留（--dur-1/2 为 120ms 而非 0.01ms，角标入场中段 opacity 在 (0, 1) 之间、按钮保留颜色过渡）。
  */
@@ -117,33 +117,6 @@ export async function checkReducedMotion({ chromium, startServer, size }) {
     );
     await page.locator('button[aria-label="完成"]').first().click();
     await page.waitForTimeout(180);
-
-    // 3) 对话页环境浮层：关闭态去掉位移和缩放，只保留透明度淡入淡出
-    await page.locator("text=新对话").first().click();
-    await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
-    await page.waitForTimeout(200);
-    const envCheck = await page.evaluate(() => {
-      const aside = document.querySelector('aside[aria-label="环境信息"]');
-      if (!aside) return null;
-      const s = getComputedStyle(aside);
-      return {
-        opacity: Number(s.opacity),
-        transform: s.transform,
-        translate: s.translate,
-        scale: s.scale,
-        dur: s.transitionDuration,
-      };
-    });
-    const envNoMove =
-      Boolean(envCheck) &&
-      (envCheck.transform === "none" || envCheck.transform === "matrix(1, 0, 0, 1, 0, 0)") &&
-      (envCheck.translate === "none" || envCheck.translate === "0px" || envCheck.translate === "0px 0px") &&
-      (envCheck.scale === "none" || envCheck.scale === "1");
-    step(
-      "浮层关闭态去掉位移与缩放、保留透明度过渡",
-      envNoMove && envCheck.opacity === 0 && envCheck.dur === "0.12s",
-      JSON.stringify(envCheck),
-    );
 
     step("减少动态场景页面没有报错", errors.length === 0, errors.join(" | "));
   } catch (err) {

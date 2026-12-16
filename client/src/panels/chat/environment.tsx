@@ -3,18 +3,21 @@ import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { Tip } from "../../components/tooltip.tsx";
-import { useEnvironment } from "../../hooks/use-chat.ts";
+import { useChatActions, useEnvironment } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 
 /**
- * 右上角的环境信息（adr-017 §8）：浮在对话上面、不挤正文，打开了才去取；进出只动 opacity 和 transform。
+ * 环境信息（adr-017 §8）：对话工作台里的一个视图（product.md 第 145 条 2026-12-16，原来是顶栏 ⓘ 弹出的浮层）。
+ * 开着才去取。
  */
-export function Environment({ id, open, onReveal }: { id: string; open: boolean; onReveal(): void }) {
+export function EnvironmentPane({ id, project }: { id: string; project: string }) {
   const { t } = useT();
   const words = configWords(t);
-  const env = useEnvironment(id, open);
+  const env = useEnvironment(id, true);
+  const reveal = useChatActions().revealProject.run;
+  const onReveal = () => void reveal(project);
   const row = (label: string, value: ReactNode, key = label) => (
     <Fragment key={key}>
       <dt className="text-muted-foreground">{label}</dt>
@@ -23,23 +26,17 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
   );
   const pct = env?.usage ? percent(env.usage.used, env.usage.size) : 0;
   return (
-    <aside
+    <section
       aria-label={t("chat:env.title")}
-      aria-hidden={!open}
-      inert={!open}
-      className={cn(
-        "absolute top-11 right-3 z-30 w-76 max-w-[calc(100%-1.5rem)] origin-top-right rounded-xl bg-popover p-3 text-xs text-popover-foreground shadow-dialog ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-        open
-          ? "opacity-100"
-          : "pointer-events-none -translate-y-1 scale-[0.97] opacity-0 motion-reduce:translate-y-0 motion-reduce:scale-100",
-      )}
+      data-chat-env-panel=""
+      className="h-full overflow-y-auto overscroll-contain p-3 text-xs text-foreground"
     >
       {!env ? (
         <div className="grid h-24 place-items-center text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin" aria-label={t("chat:env.loading")} />
         </div>
       ) : (
-        <dl className="m-0 grid max-h-[min(70dvh,560px)] grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 overflow-y-auto overscroll-contain">
+        <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           {row(t("chat:env.host"), env.host)}
           {row(
             t("chat:env.project"),
@@ -110,6 +107,6 @@ export function Environment({ id, open, onReveal }: { id: string; open: boolean;
             : null}
         </dl>
       )}
-    </aside>
+    </section>
   );
 }

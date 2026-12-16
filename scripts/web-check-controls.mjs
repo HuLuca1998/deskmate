@@ -4,6 +4,7 @@
  *   并在对话工作台顶栏验证零原生 title、统一 Tip 首次延迟弹出且不挡触发按钮不越界、相邻按钮组内即时切换；
  * - 手机：验证整屏设置列表与详情（左上返回、右上关闭），并截取设置列表与通用页。
  */
+import { toggleView } from "./web-check-views.mjs";
 
 async function tap(locator) {
   await locator.waitFor({ state: "visible", timeout: 8000 });
@@ -337,14 +338,16 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
         JSON.stringify(viewAllBtn),
       );
 
-      const fileBtn = page.locator('[data-workbench-bar] button[aria-label="文件"]').first();
-      const gitBtn = page.locator('[data-workbench-bar] button[aria-label="Git"]').first();
+      // 顶栏的工作台开关和视图标题栏的「+」（product.md 第 145 条 2026-12-16）：先开一个视图让「+」露出来
+      await toggleView(page, { label: "文件" });
+      const fileBtn = page.locator("[data-workbench-toggle]:visible").first();
+      const gitBtn = page.locator("[data-view-picker]:visible").first();
       if ((await fileBtn.count()) > 0 && (await gitBtn.count()) > 0) {
         await fileBtn.hover();
         await page.waitForTimeout(540);
         const firstTip = await page.evaluate(() => {
           const popup = document.querySelector('[data-slot="tooltip-popup"]');
-          const trigger = document.querySelector('[data-workbench-bar] button[aria-label="文件"]');
+          const trigger = document.querySelector("[data-workbench-toggle]");
           if (!popup || !trigger) return null;
           const pr = popup.getBoundingClientRect();
           const tr = trigger.getBoundingClientRect();
@@ -354,7 +357,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
         });
         step(
           "统一 Tip 延迟弹出、不挡触发按钮、不超窗口",
-          Boolean(firstTip) && firstTip.text.includes("文件") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
+          Boolean(firstTip) && firstTip.text.includes("侧边视图") && !firstTip.overlap && firstTip.inView && firstTip.w > 0,
           JSON.stringify(firstTip),
         );
         await shot("tip");
@@ -364,7 +367,7 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
         const switchedText = await page.evaluate(
           () => document.querySelector('[data-slot="tooltip-popup"]')?.textContent?.trim() ?? "",
         );
-        step("同组相邻按钮立刻切换提示（delay group）", switchedText.includes("Git"), switchedText);
+        step("相邻按钮立刻切换提示（delay group）", switchedText.includes("打开视图"), switchedText);
         // 移走鼠标收起提示
         await page.mouse.move(10, 10);
         await page.waitForTimeout(160);

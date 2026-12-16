@@ -25,9 +25,7 @@
     "name": "名称",
     "runtime": "运行时间",
     "context": "上下文",
-    "done": "已完成（{{count}}）",
-    "working": "{{count}} 在干",
-    "finished": "{{count}} 完成"
+    "done": "已完成（{{count}}）"
   },
   "roles": {
     "title": "子代理",
@@ -153,9 +151,8 @@
   "goal": {
     "title": "目标",
     "set": "设定目标",
+    "empty": "这个对话还没设目标。设一个，Deskmate 会按完成标准督促 agent 做到为止。",
     "edit": "修改目标",
-    "expand": "展开目标详情",
-    "collapse": "收起目标详情",
     "status": {
       "active": "进行中",
       "paused": "已暂停",

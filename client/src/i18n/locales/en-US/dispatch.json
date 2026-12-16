@@ -25,9 +25,7 @@
     "name": "Name",
     "runtime": "Runtime",
     "context": "Context",
-    "done": "Done ({{count}})",
-    "working": "{{count}} running",
-    "finished": "{{count}} done"
+    "done": "Done ({{count}})"
   },
   "roles": {
     "title": "Sub-agents",
@@ -153,9 +151,8 @@
   "goal": {
     "title": "Goal",
     "set": "Set goal",
+    "empty": "No goal for this conversation yet. Set one and Deskmate will keep the agent going until the criteria are met.",
     "edit": "Edit goal",
-    "expand": "Expand goal details",
-    "collapse": "Collapse goal details",
     "status": {
       "active": "Active",
       "paused": "Paused",

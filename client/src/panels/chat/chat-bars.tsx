@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Bot, CornerLeftUp, Target } from "lucide-react";
+import { Archive, ArchiveRestore, Bot, CornerLeftUp } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { turnBusy } from "./chat-panels.ts";
 import { cleanSessionTitle } from "./notice.ts";
 
 /**
- * 对话面板的周边条块：可双击改名的标题、状态行、目标按钮、归档条与子对话只读底栏。
+ * 对话面板的周边条块：可双击改名的标题、状态行、归档条与子对话只读底栏。
  * 从 chat-panel.tsx 拆出以保持单文件精炼（03-code §2）。
  */
 
@@ -86,44 +86,6 @@ export function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded:
       )}
       <span className="tabular-nums">{text}</span>
     </div>
-  );
-}
-
-/** 主对话顶栏的目标入口图标钮：没目标点开设定弹窗，已有目标则展开/收起目标详情 */
-export function GoalTrigger({
-  hasGoal,
-  open,
-  compact,
-  onClick,
-}: {
-  hasGoal: boolean;
-  open: boolean;
-  compact: boolean;
-  onClick(): void;
-}) {
-  const { t } = useT();
-  const label = t(hasGoal ? "dispatch:goal.title" : "dispatch:goal.set");
-  return (
-    <Tip label={label} side="bottom">
-      <Button
-        data-chat-goal=""
-        variant="ghost"
-        size={compact ? "icon" : "icon-sm"}
-        aria-label={label}
-        aria-pressed={hasGoal ? open : undefined}
-        onClick={onClick}
-        className={cn(
-          compact ? "size-11 shrink-0 rounded-lg" : "dm-touch-target shrink-0 rounded-md",
-          hasGoal && open
-            ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-            : hasGoal
-              ? "text-primary-text hover:bg-secondary"
-              : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-        )}
-      >
-        <Target className={compact ? "size-4" : undefined} />
-      </Button>
-    </Tip>
   );
 }
 

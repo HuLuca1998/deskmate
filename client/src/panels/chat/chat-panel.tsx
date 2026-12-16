@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { IDockviewPanelProps } from "dockview-react";
-import { ArrowDown, Info, LoaderCircle } from "lucide-react";
+import { ArrowDown, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -17,25 +17,22 @@ import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { useCompact } from "../../lib/platform.ts";
 import { qk } from "../../lib/query-keys.ts";
-import { ArchivedBar, ChatTitle, GoalTrigger, StatusLine, SubSessionBar } from "./chat-bars.tsx";
+import { ArchivedBar, ChatTitle, StatusLine, SubSessionBar } from "./chat-bars.tsx";
 import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
-import { Environment } from "./environment.tsx";
-import { GoalBar } from "./goal-bar.tsx";
-import { GoalDialog } from "./goal-dialog.tsx";
 import { ItemView, RefillComposer, Resend } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
 import { type ChatFiles, ChatFilesProvider } from "./open-file-context.tsx";
 import { PinnedPlan, PlanLive } from "./plan.tsx";
 import { Suggestions } from "./suggestions.tsx";
-import { MonitorStrip } from "./task-monitor.tsx";
 import { WaitingTools } from "./tools.tsx";
 import { TurnFiles } from "./turn-files.tsx";
 import { useFeed } from "./use-feed.ts";
 import { CompactWorkbench } from "./workbench/compact-workbench.tsx";
 import { useWorkbench } from "./workbench/use-workbench.ts";
+import { GOAL_VIEW } from "./workbench/views.ts";
 import { Workbench } from "./workbench/workbench.tsx";
-import { WorkbenchBar } from "./workbench/workbench-bar.tsx";
+import { WorkbenchToggle } from "./workbench/workbench-bar.tsx";
 
 /**
  * 对话面板（adr-017，product.md 第 90 条）：顶栏 → 对话 → 状态行 → 输入框；环境信息浮在右上角。
@@ -68,50 +65,21 @@ export function ChatPanel({
   const { meta, listed, folded } = useChat(sessionId);
   const actions = useChatActions();
   const feed = useFeed(folded);
-  const [env, setEnv] = useState(false);
-  /** 打开环境浮层的那个按钮：Esc 关掉后焦点回到它 */
-  const envOpener = useRef<HTMLElement | null>(null);
-  const [goalOpen, setGoalOpen] = useState(false);
-  const [goalDialog, setGoalDialog] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
   const refill = useCallback((text: string) => composer.current?.fill(text), []);
   const compact = useCompact();
-  const workbench = useWorkbench(sessionId, panel);
-  const openPanel = useOpenPanel();
   const isMain = meta !== undefined && meta.parent === undefined;
-  const goalState = useGoal(isMain ? sessionId : undefined);
+  const workbench = useWorkbench(sessionId, isMain);
+  const openPanel = useOpenPanel();
+  const goalStatus = useGoal(isMain ? sessionId : undefined).goal?.status;
+
+  // 目标等主人认可或空转停下时，在工作台开关（手机上是「目标」页签）挂一个状态点提醒，不自己弹开挡住对话
+  const attention = goalStatus === "claimed" || goalStatus === "blocked" ? goalStatus : undefined;
 
   useEffect(() => {
     if (listed && !meta) onGone?.();
   }, [listed, meta, onGone]);
-  useEffect(() => {
-    if (!env) return;
-    // 捕获阶段接 Esc：浮层里的悬停提示会先把 Esc 吃掉，第一下只关了提示（找茬 C07）。
-    // 焦点在浮层里时送回「环境信息」按钮，不留在关掉后变成 inert 的浮层里
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      const now = document.activeElement;
-      const inside = now instanceof HTMLElement && now.closest("[data-chat-env-panel]") !== null;
-      setEnv(false);
-      if (inside) {
-        e.stopPropagation();
-        panel.current?.ownerDocument
-          .querySelector<HTMLElement>("button[data-chat-env]")
-          ?.focus({ preventScroll: true });
-      }
-    };
-    const down = (e: PointerEvent) => {
-      const el = e.target as Element | null;
-      if (!el?.closest?.("[data-chat-env]")) setEnv(false);
-    };
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("pointerdown", down);
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      window.removeEventListener("pointerdown", down);
-    };
-  }, [env]);
 
   const answer = useCallback((id: string, a: AskAnswer) => void actions.answer.run(id, a), [actions.answer.run]);
   const send = actions.send.run;
@@ -198,15 +166,6 @@ export function ChatPanel({
   const pinned = pinnedPlan(folded, running);
   // 一遍扫过去；传给每条的是布尔，不影响条目的 memo
   const ends = replyEnds(feed.items, running);
-  const hasGoal = isMain && goalState.goal !== null;
-  const goalButton = isMain ? (
-    <GoalTrigger
-      hasGoal={hasGoal}
-      open={goalOpen}
-      compact={compact}
-      onClick={() => (hasGoal ? setGoalOpen((v) => !v) : setGoalDialog(true))}
-    />
-  ) : null;
   // 还没说过话：标题、输入框、建议排在正中间（上面的对话区和下面的建议条各占一半剩下的高度），
   // 输入框还是同一个、不换位置重挂；说出第一句后下面那条撤掉，输入框落回底部
   const empty =
@@ -215,20 +174,10 @@ export function ChatPanel({
     !running &&
     meta.parent === undefined &&
     meta.archivedAt === undefined;
-  // 正文：目标条 → 任务总览 → 对话 → 钉住的计划 → 状态行 → 输入框。有会话插件时放进工作台中间那一格，没有时直接画
+  // 正文：对话 → 钉住的计划 → 状态行 → 输入框。目标和任务总览是工作台里的视图（product.md 第 145 条 2026-12-16），
+  // 有工作台时正文放进中间那一格，没有时直接画
   const body = (
     <>
-      {isMain && goalState.goal ? (
-        <GoalBar
-          goal={goalState.goal}
-          expanded={goalOpen}
-          onExpandedChange={setGoalOpen}
-          pending={goalState.act.pending}
-          onEdit={() => setGoalDialog(true)}
-          onAct={async (action, note) => (await goalState.act.run({ action, note })) !== undefined}
-        />
-      ) : null}
-      <MonitorStrip sessionId={sessionId} />
       <div className="relative min-h-0 flex-1">
         <div
           ref={feed.attach}
@@ -372,36 +321,7 @@ export function ChatPanel({
           </span>
         ) : null}
       </div>
-      <WorkbenchBar
-        views={workbench.views}
-        open={workbench.open}
-        inline={workbench.inline}
-        onToggle={workbench.toggle}
-        onReset={workbench.reset}
-      />
-      {workbench.views.length > 0 ? <span aria-hidden className="h-4 w-px shrink-0 bg-border" /> : null}
-      {goalButton}
-      <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
-        <Button
-          data-chat-env=""
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("chat:env.title")}
-          aria-pressed={env}
-          onClick={(e) => {
-            envOpener.current = e.currentTarget;
-            setEnv((v) => !v);
-          }}
-          className={cn(
-            "dm-touch-target shrink-0 rounded-md",
-            env
-              ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-              : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-          )}
-        >
-          <Info />
-        </Button>
-      </Tip>
+      <WorkbenchToggle open={workbench.open.size > 0} attention={attention} onToggle={workbench.toggleAll} />
     </>
   );
   return (
@@ -434,35 +354,8 @@ export function ChatPanel({
               <AgentIcon icon={agentInfo?.icon} className="size-3.5 shrink-0" />
               <span className="truncate">{[project?.name, agent].filter(Boolean).join(" · ")}</span>
             </span>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {goalButton}
-              <Tip label={t("chat:env.title")} side="bottom" disabled={env}>
-                <Button
-                  data-chat-env=""
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("chat:env.title")}
-                  aria-pressed={env}
-                  onClick={(e) => {
-                    envOpener.current = e.currentTarget;
-                    setEnv((v) => !v);
-                  }}
-                  className={cn(
-                    "size-11 shrink-0 rounded-lg",
-                    env
-                      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover hover:text-primary-text"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  <Info className="size-4" />
-                </Button>
-              </Tip>
-            </div>
           </header>
         ) : null}
-        <div data-chat-env="" data-chat-env-panel="" className="contents">
-          <Environment id={sessionId} open={env} onReveal={() => void actions.revealProject.run(meta.projectId)} />
-        </div>
 
         {!workbench.ready ? (
           <div className="min-h-0 flex-1" />
@@ -472,11 +365,9 @@ export function ChatPanel({
               session={sessionId}
               project={projectId}
               views={workbench.views}
+              badges={attention ? new Map([[GOAL_VIEW.key, attention]]) : undefined}
               controls={workbench.controls}
               onOpenChange={workbench.setOpen}
-              envOpen={env}
-              onToggleEnv={() => setEnv((v) => !v)}
-              extraAction={goalButton}
             >
               {body}
             </CompactWorkbench>
@@ -484,7 +375,7 @@ export function ChatPanel({
             <Workbench
               session={sessionId}
               project={projectId}
-              views={workbench.views}
+              views={workbench.dockViews}
               initial={workbench.initial}
               controls={workbench.controls}
               onOpenChange={workbench.setOpen}
@@ -497,19 +388,6 @@ export function ChatPanel({
         ) : (
           body
         )}
-        {isMain ? (
-          <GoalDialog
-            open={goalDialog}
-            initial={goalState.goal}
-            pending={goalState.save.pending}
-            onClose={() => setGoalDialog(false)}
-            onSave={async (draft) => {
-              const saved = await goalState.save.run(draft);
-              if (saved !== undefined) setGoalOpen(true);
-              return saved !== undefined;
-            }}
-          />
-        ) : null}
       </div>
     </ChatFilesProvider>
   );

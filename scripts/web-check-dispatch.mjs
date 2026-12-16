@@ -2,11 +2,12 @@
  * 派子 agent 三块界面的无头自查（adr-026，DESKMATE_SEED=team）：
  * 覆盖宽 / 中 / 手机 / 客户端四档：
  * 1. 子代理菜单：角色列表、新建角色、配置统计、最近调用与主人打分（深浅双主题截图）；
- * 2. 主对话目标：展示暂停目标与 3 条标准、继续再暂停（深浅双主题截图）；
+ * 2. 主对话目标：工作台里的目标视图，展示暂停目标与 3 条标准、继续再暂停（深浅双主题截图）；
  * 3. 任务面板：顶上汇总、跨层异常提醒、展开看两层计划与下级、点开子对话看只读底栏与收起的 notice（深浅双主题截图）；
- * 4. 普通无下级无计划对话不占地方（不渲染任务面板）。
+ * 4. 没设目标的对话：目标视图给出设定入口。
  */
 import path from "node:path";
+import { toggleView as toggleViewShared } from "./web-check-views.mjs";
 
 export async function checkDispatch({ chromium, startServer, size, out }) {
   const server = startServer({ DESKMATE_SEED: "team" });
@@ -123,21 +124,73 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       await shot("dispatch-calls-dark");
     }
 
-    // ---- 2. 主对话目标 ----
+    // 开关对话工作台里的一个视图（product.md 第 145 条 2026-12-16）：手机上点切换条的页签；
+    // 桌面上走标题栏的「+」或启动清单（scripts/web-check-views.mjs）
+    const toggleView = async (key) => {
+      if (size.touch) {
+        await act(page.locator(`[data-workbench-tab="${key}"]:visible`).first());
+        await settle();
+        return;
+      }
+      await toggleViewShared(page, { key }, { tap: act, settle });
+    };
+    /** 手机上回到对话；桌面上再勾掉一次 */
+    const closeView = async (key) => {
+      if (size.touch) {
+        await act(page.locator('[data-workbench-tab="chat"]:visible').first());
+        await settle();
+      } else {
+        await toggleView(key);
+      }
+    };
+    /** 这个对话的视图清单里有没有这一项（「+」下拉、启动清单或手机页签） */
+    const viewListed = async (key) => {
+      if (size.touch) return (await page.locator(`[data-workbench-tab="${key}"]:visible`).count()) > 0;
+      const picker = page.locator("[data-view-picker]:visible");
+      if ((await picker.count()) > 0) {
+        await act(picker.first());
+        await settle();
+        const listed = (await page.locator(`[data-view-menu="${key}"]`).count()) > 0;
+        await page.keyboard.press("Escape");
+        await settle();
+        return listed;
+      }
+      await act(page.locator("[data-workbench-toggle]:visible").first());
+      await settle();
+      const listed =
+        (await page.locator(`[data-launcher-item="${key}"]`).count()) > 0 ||
+        (await page.locator(`[data-workbench-view="${key}"]`).count()) > 0;
+      await act(page.locator("[data-workbench-toggle]:visible").first());
+      await settle();
+      return listed;
+    };
+
+    // ---- 2. 主对话目标（工作台里的视图）----
     await openFromNav("Refactor the billing module");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
-    await page.locator("[data-goal-bar]").waitFor({ timeout: 8000 });
     await settle();
-
-    const initialGoalStatus = await page.locator("[data-goal-bar]").getAttribute("data-goal-status");
-    await act(page.locator("[data-goal-toggle]"));
-    await settle();
-    const criteriaCount = await page.locator("[data-goal-criterion]").count();
+    // 原来贴在对话正文顶上的目标条、任务总览条撤掉了
     step(
-      "目标栏展示暂停态与 3 条完成标准",
+      "对话正文顶上不再贴目标条和任务总览条",
+      (await page.locator("[data-goal-bar], [data-monitor-strip], [data-chat-goal]").count()) === 0,
+    );
+    const goalPane = page.locator('[data-workbench-view="deskmate/goal"] [data-goal-pane]');
+    if (!size.touch) {
+      const toggles = await page.locator("[data-workbench-toggle]:visible").count();
+      const attention = await page.locator("[data-workbench-toggle]:visible").first().getAttribute("data-attention");
+      step("顶栏只留一个工作台开关", toggles === 1, `${toggles} 个，目标提醒点 ${attention ?? "无"}`);
+    }
+    await toggleView("deskmate/goal");
+    await goalPane.first().waitFor({ timeout: 8000 });
+    await settle();
+    const initialGoalStatus = await goalPane.first().getAttribute("data-goal-status");
+    const criteriaCount = await goalPane.locator("[data-goal-criterion]").count();
+    step(
+      "目标视图开在工作台里，展示暂停态与 3 条完成标准",
       initialGoalStatus === "paused" && criteriaCount === 3,
       `status=${initialGoalStatus} criteria=${criteriaCount}`,
     );
+    step("目标视图不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
     await shot("dispatch-goal-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await settle();
@@ -146,21 +199,18 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await settle();
 
     // 继续再暂停目标
-    await act(page.locator('[data-goal-action="resume"]'));
+    await act(goalPane.locator('[data-goal-action="resume"]').first());
     await settle();
-    const afterResume = await page.locator("[data-goal-bar]").getAttribute("data-goal-status");
-    await act(page.locator('[data-goal-action="pause"]'));
+    const afterResume = await goalPane.first().getAttribute("data-goal-status");
+    await act(goalPane.locator('[data-goal-action="pause"]').first());
     await settle();
-    const afterPause = await page.locator("[data-goal-bar]").getAttribute("data-goal-status");
+    const afterPause = await goalPane.first().getAttribute("data-goal-status");
     step(
       "目标支持继续与暂停切换",
       afterResume === "active" && afterPause === "paused",
       `${initialGoalStatus} → ${afterResume} → ${afterPause}`,
     );
-
-    // 收起目标，专注任务面板
-    await act(page.locator("[data-goal-toggle]"));
-    await settle();
+    await closeView("deskmate/goal");
 
     // ---- 侧栏：子代理的对话挂在主对话下面缩进，像别的对话一样能拖进分栏（product.md 第 145 条）----
     if (size.id !== "phone") {
@@ -182,10 +232,9 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     }
 
     // ---- 3. 任务总览（对话工作台里的视图）与子对话 ----
-    // 和文件树、预览一样开在对话的工作台里（product.md 第 145 条 2026-12-16），不是单独一页
+    // 和文件树、预览一样开在对话的工作台里（product.md 第 145 条 2026-12-16），入口是顶栏的视图开关
     const tasksView = page.locator('[data-workbench-view="deskmate/tasks"]');
-    await page.locator("[data-monitor-strip]").waitFor({ timeout: 8000 });
-    await act(page.locator("[data-monitor-strip]"));
+    await toggleView("deskmate/tasks");
     await tasksView.locator("[data-monitor-row]").first().waitFor({ timeout: 5000 });
     await settle();
 
@@ -245,23 +294,40 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       await shot("dispatch-subchat-dark");
     }
 
-    // 点回到上级对话
-    await act(page.locator("[data-subsession-back]"));
-    await page.locator("[data-goal-bar]").waitFor({ timeout: 8000 });
-    await settle();
-    step("子对话可一键回到上级对话", (await page.locator("[data-goal-bar]").count()) === 1);
+    const subNoGoal = !(await viewListed("deskmate/goal"));
+    step("子对话的工作台不列目标视图（只有主对话有目标）", subNoGoal);
 
-    // ---- 4. 无下级无计划对话不占地方 ----
+    // 点回到上级对话
+    await act(page.locator("[data-subsession-back]:visible").first());
+    await settle();
+    await settle();
+    step(
+      "子对话可一键回到上级对话",
+      (await page.locator("[data-chat-subsession]:visible").count()) === 0 && (await viewListed("deskmate/goal")),
+    );
+
+    // ---- 4. 没设目标、没派过下级的对话：目标视图给设定入口，任务总览给空提示 ----
     await openFromNav("新对话");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
-    const emptyTaskCount = await page.locator("[data-monitor-strip]").count();
-    const hasGoalTrigger = (await page.locator("[data-chat-goal]").count()) === 1;
-    step(
-      "无计划无下级的对话不展示监视入口且保留目标入口",
-      emptyTaskCount === 0 && hasGoalTrigger,
-      `monitorStrip=${emptyTaskCount} goalTrigger=${hasGoalTrigger}`,
-    );
+    if (!size.touch) {
+      // 没记住开过什么：工作台开关摆出启动清单（参照 Claude 客户端空侧栏）
+      await act(page.locator("[data-workbench-toggle]:visible").first());
+      await settle();
+      const items = await page.locator("[data-workbench-launcher] [data-launcher-item]").count();
+      step("没开过视图时工作台开关摆出启动清单", items >= 3, `${items} 项`);
+      if (size.id === "wide") await shot("dispatch-launcher");
+      await act(page.locator('[data-launcher-item="deskmate/goal"]').first());
+      await settle();
+    } else {
+      await toggleView("deskmate/goal");
+    }
+    const emptyGoal = page.locator('[data-workbench-view="deskmate/goal"] [data-goal-pane][data-goal-status="none"]');
+    await emptyGoal.first().waitFor({ timeout: 5000 });
+    const hasSet = (await emptyGoal.locator("[data-goal-set]").count()) === 1;
+    if (size.id === "wide" || size.id === "phone") await shot("dispatch-goal-empty");
+    await closeView("deskmate/goal");
+    step("没设目标的对话：目标视图给出设定入口", hasSet);
 
     step("派遣界面巡检零报错", errors.length === 0, errors.join(" | "));
   } catch (err) {

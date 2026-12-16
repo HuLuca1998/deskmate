@@ -175,8 +175,12 @@
     "restore": "取消归档，回到活跃"
   },
   "workbench": {
+    "attention": "{{base}} · 目标{{status}}",
+    "launcher": "视图",
+    "show": "打开侧边视图",
+    "hide": "收起侧边视图",
+    "add": "打开视图",
     "more": "更多视图",
-    "reset": "回到只有对话",
     "chatTab": "对话",
     "loading": "正在加载 {{name}}…",
     "loadFailed": "{{name}} 加载失败",

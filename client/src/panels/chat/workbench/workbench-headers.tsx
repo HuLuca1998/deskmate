@@ -7,6 +7,7 @@ import { Tip } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { pluginIcon } from "../../../plugins/plugin-icons.ts";
 import type { SessionView } from "./views.ts";
+import { ViewPicker } from "./workbench-bar.tsx";
 
 /**
  * 工作台工具视图的标题栏与页签头（任务 A 第 2–3 条、C 第 7–8 条）：
@@ -17,7 +18,9 @@ import type { SessionView } from "./views.ts";
 
 export interface WorkbenchHeaderContext {
   views: ReadonlyMap<string, SessionView>;
+  list: readonly SessionView[];
   close(key: string): void;
+  pick(key: string): void;
 }
 
 export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope: WorkbenchHeaderContext | null }) {
@@ -55,8 +58,8 @@ export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope
 }
 
 /**
- * 工具视图组标题栏最右端的动作区：仅当组里只有一个工具视图时露出关闭按钮（和外层 dockview 同一套规矩）。
- * 叠了多个视图时返回 null，改由每个页签自己的叉关闭。
+ * 工具视图组标题栏最右端的动作区：「+」开关别的视图（开回它自己的停靠边）；只有一个视图时再露出关闭按钮（和外层 dockview 同一套规矩），
+ * 叠了多个视图时改由每个页签自己的叉关闭。
  */
 export function WorkbenchGroupActions({
   containerApi,
@@ -80,15 +83,20 @@ export function WorkbenchGroupActions({
   }, [containerApi]);
 
   const panels = group.panels;
-  if (panels.length !== 1) return null;
-  const single = panels[0];
-  if (!single || single.id === WORKBENCH_CHAT) return null;
+  const first = panels[0];
+  if (!first || first.id === WORKBENCH_CHAT) return null;
+  const single = panels.length === 1 ? first : undefined;
+  const picker = scope ? (
+    <ViewPicker views={scope.list} isOpen={(key) => containerApi.getPanel(key) !== undefined} onPick={scope.pick} />
+  ) : null;
+  if (!single) return <div className="dm-wb-group-actions flex h-full items-center pr-1">{picker}</div>;
 
   const view = scope?.views.get(single.id);
   const title = view ? t(view.titleKey) : single.id;
 
   return (
-    <div className="dm-wb-group-actions flex h-full items-center pr-1">
+    <div className="dm-wb-group-actions flex h-full items-center gap-0.5 pr-1">
+      {picker}
       <Tip label={t("common:close")} side="bottom">
         <Button
           variant="ghost"

@@ -175,8 +175,12 @@
     "restore": "Unarchive and move back to Active"
   },
   "workbench": {
+    "attention": "{{base}} · Goal: {{status}}",
+    "launcher": "Views",
+    "show": "Show side views",
+    "hide": "Hide side views",
+    "add": "Open a view",
     "more": "More views",
-    "reset": "Chat only",
     "chatTab": "Chat",
     "loading": "Loading {{name}}…",
     "loadFailed": "Failed to load {{name}}",

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { pluginPanelId } from "../client/src/plugins/plugin-panels.ts";
+import { toggleView } from "./web-check-views.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dirArg = process.argv.slice(2).find((a) => !a.startsWith("--"));
@@ -225,7 +226,7 @@ function cpuMs(pid) {
   return Math.round((Number(m) * 60 + Number(sec)) * 1000);
 }
 
-/** 工作台视图：开一个新对话，逐个点顶栏的视图开关 */
+/** 工作台视图：开一个新对话，逐个开关视图 */
 async function checkViews(browser, s, scheme, views) {
   const context = await browser.newContext({ viewport: SIZES[0], locale: "zh-CN", colorScheme: scheme });
   const page = await context.newPage();
@@ -234,29 +235,13 @@ async function checkViews(browser, s, scheme, views) {
   await page.goto(`${s.base}/#token=${s.token}`);
   await page.locator("text=新对话").first().click();
   await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
-  /** 点一下视图的开关：顶栏放不下的在「更多视图」里；回 false 是哪都找不到 */
-  const toggle = async (v) => {
-    const button = page.locator(`[data-workbench-bar] [data-view-toggle="${id}/${v.id}"]`).first();
-    if (await button.count()) {
-      await button.click();
-      return true;
-    }
-    await page.locator('[data-workbench-bar] button[aria-label="更多视图"]').click();
-    const item = page.getByRole("menuitemcheckbox", { name: v.title }).first();
-    const shown = await item.waitFor({ timeout: 3000 }).then(
-      () => true,
-      () => false,
-    );
-    if (shown) await item.click();
-    // 勾选项点了菜单不收：收起来，别挡着下一次
-    await page.keyboard.press("Escape");
-    return shown;
-  };
+  /** 点一下视图的开关：标题栏的「+」或启动清单（scripts/web-check-views.mjs）；回 false 是哪都找不到 */
+  const toggle = (v) => toggleView(page, { key: `${id}/${v.id}` });
   // 一个一个开、看完关掉：同一侧的视图会互相顶掉，也免得上一轮开着的被记住
   for (const v of views) {
     const pane = page.locator(`[data-workbench-view="${id}/${v.id}"]`);
     if (!(await pane.count()) && !(await toggle(v))) {
-      step(`${scheme} 视图「${v.title}」有开关`, false, "顶栏和更多视图里都没有");
+      step(`${scheme} 视图「${v.title}」有开关`, false, "「+」和启动清单里都没有");
       continue;
     }
     const iframe = pane.locator("iframe").first();
