@@ -67,6 +67,16 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "name" });
     return service.deleteVar(idOf(b.id), b.name);
   }) satisfies Handler,
+  /** 选基础分支用（adr-031 §3）：分支清单、远端默认、主人选过的 */
+  projectsListBranches: (({ query }) =>
+    service.branches(idOf(query.get("id")))) satisfies Handler,
+  /** 手动选基础分支；base 为 null 回到跟远端 */
+  projectsSaveBase: (({ body: raw }) => {
+    const b = body(raw);
+    if (b.base !== null && typeof b.base !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    return service.setBase(idOf(b.id), b.base);
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

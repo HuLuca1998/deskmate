@@ -21,6 +21,12 @@ import {
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
+import {
+  openChatSpace,
+  renameChatSpace,
+  type SpaceWish,
+  slugOf,
+} from "./chat-space.ts";
 import { type ContextAsk, gatherContext } from "./context.ts";
 import {
   findReceipt,
@@ -214,8 +220,9 @@ export class SessionService extends SessionCore {
       cwd?: string;
       branch?: string;
     },
+    wish?: SpaceWish,
   ): Promise<SessionMeta> {
-    this.d.projects().get(projectId);
+    const project = this.d.projects().get(projectId);
     const { command } = AGENTS[agent];
     if (!(await this.d.installed(command)))
       throw new ApiError(ERRORS.chatAgentMissing, { command });
@@ -245,7 +252,13 @@ export class SessionService extends SessionCore {
           }
         : {}),
     };
-    this.d.store.put(s);
+    // 主对话自己的工作区（adr-031 §4）：要在起进程之前开好
+    const space = child
+      ? {}
+      : await openChatSpace(this.d.chatSpaces, project, s.id, wish);
+    this.d.store.put({ ...s, ...space.fields });
+    if (space.notice)
+      this.note(s.id, { t: now, type: "notice", text: space.notice });
     this.entry(s.id)
       .live.ensure()
       .catch((err) => this.failed(s.id, err));
@@ -273,7 +286,8 @@ export class SessionService extends SessionCore {
     const project = this.d.projects().get(s.projectId);
     const hello = this.entries.get(id)?.live.hello;
     const [git, mcpTools] = await Promise.all([
-      gitInfo(project.path),
+      // 在自己的工作区里就看工作区的分支（adr-031 §4）
+      gitInfo(this.cwdOf(id)),
       s.mount ? this.d.mounts.toolCount(s.mount).catch(() => 0) : 0,
     ]);
     const agent: Environment["agent"] = {
@@ -354,6 +368,12 @@ export class SessionService extends SessionCore {
       title: s.title || text.replace(/\s+/g, " ").trim().slice(0, 80),
       updatedAt: now,
     });
+    // 第一条消息：工作区的分支换成看得懂的名字（adr-031 §4），不等它
+    if (first)
+      void renameChatSpace(this.d.chatSpaces, s, slugOf(text)).then((to) => {
+        const now2 = this.d.store.get(id);
+        if (to && now2) this.d.store.put({ ...now2, branch: to });
+      });
     recorder.add(
       notice
         ? notice.from === undefined

@@ -71,6 +71,23 @@ export interface SessionDeps {
   ): { systemPrompt?: string; agentDir?: string } | undefined;
   /** 起 agent 进程时要多放进环境的：项目环境变量的值（adr-031 §2），这一刻才解开 */
   projectEnv?(session: StoredSession): Promise<Record<string, string>>;
+  /** 主对话自己的工作区（adr-031 §4）；不给就都在项目目录里干（测试） */
+  chatSpaces?: ChatSpaces;
+}
+
+/**
+ * 主对话的工作区怎么开（现在是 git worktree，worktree/chat-worktree.ts）：会话这一层不认识 git。
+ * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"，开不出来回 undefined
+ */
+export interface ChatSpaces {
+  open(
+    repo: string,
+    key: string,
+    base?: string,
+  ): Promise<
+    { dir: string; branch: string; base: string } | "not-repo" | undefined
+  >;
+  rename(dir: string, from: string, to: string): Promise<string | undefined>;
 }
 
 /** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */

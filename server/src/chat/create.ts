@@ -15,8 +15,16 @@ import { VarValues, varsPrompt } from "../modules/projects/vars.ts";
 import { RoleService } from "../modules/roles/service.ts";
 import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
+import type { SessionDeps } from "../modules/sessions/service-core.ts";
 import { JsonFile } from "../store/json-file.ts";
 import type { Supervisor } from "../supervisor/supervisor.ts";
+import {
+  isRepo,
+  listBranches,
+  openChatSpace,
+  remoteDefault,
+  renameChatBranch,
+} from "../worktree/chat-worktree.ts";
 import { helperSpaces } from "../worktree/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
@@ -85,6 +93,7 @@ export function createChatWith(opts: {
       pickFolder: () => opts.host.pickFolder(),
       reveal: (dir) => opts.host.reveal(dir),
       onRemoved: (id) => sessions?.removeProject(id),
+      git: { isRepo, remoteDefault, listBranches },
       ...(opts.vault
         ? {
             values: new VarValues(
@@ -140,6 +149,10 @@ export function createChatWith(opts: {
     bridge: (s) =>
       withVars(dispatch?.bridge(s), varsPrompt(projects.varsOf(s.projectId))),
     // 起 agent 进程时才解开变量的值放进环境；解不开的在对话里说一声
+    // 主对话从基础分支单开工作区（adr-031 §4），和子 agent 的放在同一个根下
+    ...(opts.home
+      ? { chatSpaces: chatSpacesAt(path.join(opts.home.dataDir, "worktrees")) }
+      : {}),
     projectEnv: async (s) => {
       const got = await projects.envOf(s.projectId);
       if (got.missing.length > 0)
@@ -240,4 +253,23 @@ function withVars(
   if (!vars) return bridge;
   if (!bridge) return { systemPrompt: vars };
   return { ...bridge, systemPrompt: `${bridge.systemPrompt}\n\n${vars}` };
+}
+
+/** 主对话的工作区开在 root/<项目 id>/chat-<编号>，分支 deskmate/chat-<编号>；基础分支不给就跟远端默认 */
+function chatSpacesAt(root: string): NonNullable<SessionDeps["chatSpaces"]> {
+  return {
+    async open(repo, key, base) {
+      if (!(await isRepo(repo))) return "not-repo";
+      const from = base ?? (await remoteDefault(repo));
+      if (!from) return undefined;
+      const tail = key.split("/").pop() ?? key;
+      return openChatSpace(
+        repo,
+        path.join(root, key),
+        `deskmate/${tail}`,
+        from,
+      );
+    },
+    rename: renameChatBranch,
+  };
 }

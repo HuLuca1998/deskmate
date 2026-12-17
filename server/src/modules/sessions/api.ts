@@ -1,4 +1,5 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { branchNameOk } from "../../contract/chat/branch-name.ts";
 import { AGENT_IDS } from "../../contract/chat/views.ts";
 import type { Handler } from "../../http/router.ts";
 import { idOf } from "../projects/api.ts";
@@ -20,7 +21,15 @@ export const sessionsApi = (service: SessionService) => ({
     const b = body(raw);
     const agent = AGENT_IDS.find((a) => a === b.agent);
     if (!agent) throw new ApiError(ERRORS.invalid, { field: "agent" });
-    return service.create(idOf(b.projectId), agent);
+    // 新对话下拉里选的（adr-031 §4）：要不要工作区、从哪个分支开；不给就是默认
+    if (b.worktree !== undefined && typeof b.worktree !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "worktree" });
+    if (b.base !== undefined && !branchNameOk(b.base))
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    return service.create(idOf(b.projectId), agent, undefined, {
+      ...(b.worktree === undefined ? {} : { worktree: b.worktree }),
+      ...(b.base === undefined ? {} : { base: b.base }),
+    });
   }) satisfies Handler,
   sessionsGet: (({ query }) =>
     service.get(idOf(query.get("id")))) satisfies Handler,

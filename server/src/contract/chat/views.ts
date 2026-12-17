@@ -65,6 +65,8 @@ const project = obj({
   path: str(),
   addedAt: num,
   vars: opt(arr(projectVar, 100)),
+  /** 主人手动选的基础分支（adr-031 §3）；没有就跟远端的默认分支 */
+  base: opt(str(200)),
 });
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
@@ -138,6 +140,18 @@ const environment = obj({
   usage: opt(usage),
 });
 
+/**
+ * 选基础分支用（adr-031 §3）：repo 表示项目是不是 git 仓库；remoteDefault 是远端的默认分支，
+ * base 是主人手动选的（没有就跟 remoteDefault）
+ */
+const projectBranches = obj({
+  repo: bool,
+  branches: arr(str(200), 5000),
+  remoteDefault: opt(str(200)),
+  base: opt(str(200)),
+});
+export const readProjectBranches = projectBranches;
+export type ProjectBranches = Out<typeof projectBranches>;
 export type Project = Out<typeof project>;
 export type ProjectVar = Out<typeof projectVar>;
 export type AgentInfo = Out<typeof agentInfo>;

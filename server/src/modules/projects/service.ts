@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { branchNameOk } from "../../contract/chat/branch-name.ts";
 import type { FolderListing } from "../../contract/chat/folders.ts";
 import {
   PROJECT_VARS_MAX,
@@ -12,6 +13,7 @@ import {
 } from "../../contract/chat/project-vars.ts";
 import {
   type Project,
+  type ProjectBranches,
   type ProjectVar,
   readProjects,
 } from "../../contract/chat/views.ts";
@@ -30,6 +32,12 @@ export interface ProjectDeps {
   onRemoved(projectId: string): void;
   /** 环境变量的值（加密另存，adr-031 §2）；不给就不能填值（测试） */
   values?: VarValues;
+  /** 读仓库的分支（adr-031 §3）；不给就都当不是仓库（测试） */
+  git?: {
+    isRepo(dir: string): Promise<boolean>;
+    remoteDefault(dir: string): Promise<string | undefined>;
+    listBranches(dir: string): Promise<string[]>;
+  };
 }
 
 export class ProjectService {
@@ -99,6 +107,38 @@ export class ProjectService {
     this.replace(id, {
       vars: (p.vars ?? []).filter((v) => v.name !== name),
     });
+    return this.shown(this.get(id));
+  }
+
+  /** 选基础分支用：是不是仓库、有哪些分支、远端默认的是哪个、主人选过哪个 */
+  async branches(id: string): Promise<ProjectBranches> {
+    const p = this.get(id);
+    const git = this.deps.git;
+    if (!git || !(await git.isRepo(p.path)))
+      return { repo: false, branches: [] };
+    const [branches, remote] = await Promise.all([
+      git.listBranches(p.path),
+      git.remoteDefault(p.path),
+    ]);
+    return {
+      repo: true,
+      branches,
+      ...(remote ? { remoteDefault: remote } : {}),
+      ...(p.base ? { base: p.base } : {}),
+    };
+  }
+
+  /** 手动选基础分支；null 表示回到跟远端的默认分支 */
+  setBase(id: string, base: string | null): Project {
+    this.get(id);
+    if (base !== null && !branchNameOk(base))
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    this.projects = this.projects.map((p) => {
+      if (p.id !== id) return p;
+      const { base: _, ...rest } = p;
+      return base === null ? rest : { ...rest, base };
+    });
+    this.changed();
     return this.shown(this.get(id));
   }
 
