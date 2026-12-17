@@ -76,7 +76,7 @@ deskmate-plugin-<id>/
   后台主动推给页面用 `ctx.broadcast(topic, data)`、页面 `ctx.onMessage(topic, fn)`（反过来也行，发的那个页面自己不收）。
 - **两边都有的**：`settings`、`data`、`cache`（含 `onChange`、`clear`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）、`broadcast` / `onMessage`。
   **只有后台的**：`widgets.update`、`tools.register`、`receipts.handle`、`context.provide`、`projects.list()`（带项目的绝对路径）、`onPresence`、`onDispose`、`http.fetch`、`handle`。
-  **只有页面的**：`call`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`。
+  **只有页面的**：`call`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`、`inClient`、`chat.addRef`。
 - **生死**：activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
   要存的东西在 `ctx.onDispose` 里存（限时 3 秒），重要数据随写随存。
 
@@ -135,6 +135,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 5. **看不见就停**：页面看不见时停动画、停轮询（听 `ctx.ui.onVisibility`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。页面要后台的东西用 `ctx.call`；后台起来以前页面的 `call` 会回错，页面隔一会儿再试，或者后台起来时广播一条「我起来了」、页面收到就重取。
 6. **收尾**：见 §2.1「生死」。
 7. **只客户端有的入口**：访达、用默认应用打开、在终端里打开这些动的是跑服务那台电脑的桌面，只在 macOS 客户端里给（[product.md](../product.md) 第 117 条「只客户端有」）。页面用 `ctx.inClient()` 判断（插件接口 2.2.0 起；旧宿主没有就当 `false`），网页端、局域网连进来的不露这些入口；样式可以用 `<html data-shell="client|web">`。
+8. **往对话里加引用**：文件树这类视图要把文件交给对话，用 `ctx.chat.addRef(路径)`（插件接口 2.3.0 起，adr-031 §8）：在主人点的这个窗口里把 `@路径` 插进视图所在对话的输入框，路径相对项目、或项目里的绝对路径都行，认不得时抛错。不要自己拼 `@路径` 发消息，也不要用 `broadcast` 绕；旧宿主没有 `ctx.chat` 就不露这个入口。
 
 ---
 
