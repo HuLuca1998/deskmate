@@ -86,6 +86,24 @@ export async function checkProjects({ chromium, startServer, size, out }) {
     const after = (await row.textContent()) ?? "";
     step("值留空保存后仍是「已设置」、用途更新", after.includes("已设置") && after.includes("测试环境）"), after.slice(0, 60));
 
+    // ---- 2b. 资源（product.md 第 148 条）：自查插件报了两样，勾一个，关了再开还勾着 ----
+    const toggle = dialog.locator('[role="switch"][aria-label="让这个项目使用「orders-db」"]');
+    await toggle.waitFor({ timeout: 15_000 });
+    step("资源一节列出插件报的资源", (await dialog.locator('[role="switch"][aria-label^="让这个项目使用"]').count()) === 2);
+    const before = await toggle.getAttribute("aria-checked");
+    await toggle.click();
+    await settle();
+    step("勾上一个资源", before === "false" && (await toggle.getAttribute("aria-checked")) === "true", `${before}→${await toggle.getAttribute("aria-checked")}`);
+    step("计数跟着变", ((await dialog.textContent()) ?? "").includes("已选 1 / 2"));
+    await page.keyboard.press("Escape");
+    await settle();
+    await more.click({ force: true });
+    await page.locator("[data-project-settings-open]").click();
+    await toggle.waitFor({ timeout: 15_000 });
+    step("关了再开还勾着", (await toggle.getAttribute("aria-checked")) === "true");
+    await toggle.scrollIntoViewIfNeeded();
+    await shot("project-resources-dark");
+
     // ---- 3. 留着的工作区 ----
     const kept = page.locator("[data-kept-space]");
     await kept.first().waitFor({ timeout: 30_000 });

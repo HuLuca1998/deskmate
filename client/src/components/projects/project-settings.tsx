@@ -18,6 +18,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { KeptSpaces } from "./kept-spaces.tsx";
 import { Group, Row, useProjectSaved } from "./parts.tsx";
+import { ProjectResources } from "./project-resources.tsx";
 import { ProjectVars } from "./project-vars.tsx";
 
 /**
@@ -123,6 +124,7 @@ export function ProjectSettingsDialog({
         <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6">
           <SpaceGroup project={project} />
           <ProjectVars project={project} />
+          <ProjectResources project={project.id} onLeave={onClose} />
           <KeptSpaces project={project} />
         </div>
       </DialogContent>
