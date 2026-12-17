@@ -286,6 +286,37 @@ export const mcpCall = obj({
 export type McpCall = Out<typeof mcpCall>;
 
 /** 参数的规范写法：键排序后的紧凑 JSON，网关和 agent 两边算出来一样才算同一次 */
+/** 参数名像密码、令牌的：password、op_password、passphrase、secret、token、apiKey、private_key…… */
+const SECRET_KEY =
+  /(^|_)(pass|passwd|password|passphrase|secret|token|api_?key|private_?key|access_?key)$/;
+
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY.test(
+    key
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .replace(/-/g, "_")
+      .toLowerCase(),
+  );
+}
+
+/**
+ * 工具参数里的密码打码（product.md 第 151 条：agent 经参数传的密码不在工具卡片、审批卡、对话存盘里回显）：
+ * 键名像密码的、值是非空字串的换成 "***"，别的原样。插件、agent 收到的参数不受影响，只管显示和存盘
+ */
+export function redactSecrets(v: unknown, depth = 0): unknown {
+  if (depth > 20) return v;
+  if (Array.isArray(v)) return v.map((x) => redactSecrets(x, depth + 1));
+  if (!isRec(v)) return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [
+      k,
+      isSecretKey(k) && typeof x === "string" && x !== ""
+        ? "***"
+        : redactSecrets(x, depth + 1),
+    ]),
+  );
+}
+
 export function canonicalArgs(v: unknown): string | undefined {
   const sort = (x: unknown): unknown =>
     Array.isArray(x)
@@ -298,7 +329,7 @@ export function canonicalArgs(v: unknown): string | undefined {
           )
         : x;
   try {
-    const s = JSON.stringify(sort(v ?? {}));
+    const s = JSON.stringify(sort(redactSecrets(v ?? {})));
     return s.length <= 4_000 ? s : undefined;
   } catch {
     return undefined;

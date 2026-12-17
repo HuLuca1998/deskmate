@@ -15,7 +15,11 @@ import {
 } from "../../contract/chat/events.ts";
 import { HINT_KEY } from "../../contract/chat/form.ts";
 import { isRec } from "../../contract/chat/shape.ts";
-import { canonicalArgs, mcpResultOf } from "../../contract/chat/tool-views.ts";
+import {
+  canonicalArgs,
+  mcpResultOf,
+  redactSecrets,
+} from "../../contract/chat/tool-views.ts";
 import type { ConfigOption, Usage } from "../../contract/chat/views.ts";
 import type { AgentAdapter } from "../agents/adapter.ts";
 
@@ -90,7 +94,7 @@ export function inputOf(raw: unknown): string | undefined {
       return cmd.join(" ").slice(0, LIMITS.input);
   }
   try {
-    return JSON.stringify(raw).slice(0, LIMITS.input);
+    return JSON.stringify(redactSecrets(raw)).slice(0, LIMITS.input);
   } catch {
     return undefined;
   }

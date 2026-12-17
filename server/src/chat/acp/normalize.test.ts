@@ -359,3 +359,24 @@ test("MCP 收尾那条只带 rawOutput：认出结果；别的 rawOutput 不当�
   assert.equal(exec?.kind, undefined);
   assert.equal(exec?.result, undefined);
 });
+
+test("工具卡片、审批卡上的参数：密码打码，MCP 的 arguments 也一样", () => {
+  const p = toolPatch(
+    {
+      toolCallId: "t1",
+      rawInput: {
+        server: "deskmate",
+        tool: "infra_add",
+        arguments: { name: "db", password: "hunter2" },
+      },
+    },
+    {},
+  );
+  assert.ok(p?.input && !p.input.includes("hunter2"), p?.input);
+  assert.ok(p?.mcp?.args && !p.mcp.args.includes("hunter2"));
+  const q = toolPatch(
+    { toolCallId: "t2", rawInput: { host: "h", token: "abc123" } },
+    {},
+  );
+  assert.equal(q?.input, '{"host":"h","token":"***"}');
+});

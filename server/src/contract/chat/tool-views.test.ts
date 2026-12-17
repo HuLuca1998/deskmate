@@ -3,9 +3,11 @@ import { test } from "node:test";
 import {
   canonicalArgs,
   inferView,
+  isSecretKey,
   mcpResultOf,
   pickView,
   readToolViewData,
+  redactSecrets,
 } from "./tool-views.ts";
 
 const receipt = {
@@ -209,4 +211,53 @@ test("参数的规范写法：键的顺序不同算一样；太长的不给", ()
   assert.equal(canonicalArgs({ a: 1, b: 2 }), canonicalArgs({ b: 2, a: 1 }));
   assert.equal(canonicalArgs(undefined), "{}");
   assert.equal(canonicalArgs({ s: "x".repeat(5000) }), undefined);
+});
+
+test("工具参数里的密码打码：键名像密码的非空字串换成 ***，别的原样（product.md 第 151 条）", () => {
+  for (const k of [
+    "password",
+    "op_password",
+    "passphrase",
+    "secret",
+    "token",
+    "apiKey",
+    "api_key",
+    "privateKey",
+    "opPassword",
+    "access-key",
+  ])
+    assert.ok(isSecretKey(k), k);
+  for (const k of [
+    "user",
+    "host",
+    "max_tokens",
+    "bypass",
+    "passenger",
+    "tokens",
+    "keyword",
+  ])
+    assert.ok(!isSecretKey(k), k);
+  assert.deepEqual(
+    redactSecrets({
+      name: "db",
+      password: "p@ss",
+      password2: "x",
+      nested: [{ token: "t" }],
+      op_password: "",
+      n: 3,
+    }),
+    {
+      name: "db",
+      password: "***",
+      password2: "x",
+      nested: [{ token: "***" }],
+      op_password: "",
+      n: 3,
+    },
+  );
+  // 卡片比对用的规范串也打了码，两头一致
+  assert.equal(
+    canonicalArgs({ password: "p@ss", user: "u" }),
+    '{"password":"***","user":"u"}',
+  );
 });
