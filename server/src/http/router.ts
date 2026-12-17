@@ -2,13 +2,19 @@ import { ERRORS, type ErrorDef } from "../contract/api/errors.ts";
 import type { RouteDef } from "../contract/api/routes.ts";
 import { ROUTES, type RouteName } from "../contract/api/routes.ts";
 
-/** 一个请求交给处理函数的东西：已经解析好的请求体、查询串、traceId */
+/**
+ * 一个请求交给处理函数的东西：已经解析好的请求体、查询串、traceId；
+ * 标了 raw 的路由（adr-031 §4）请求体是原始字节，放在 bytes 里，body 为 null，content-type 也一起给
+ */
 export interface RequestContext {
   body: unknown;
   query: URLSearchParams;
   traceId: string;
+  bytes?: Buffer;
+  type?: string;
 }
 
+/** 回 Response 的（只有 raw 路由会这样）原样发出，别的包成信封 */
 export type Handler = (ctx: RequestContext) => unknown | Promise<unknown>;
 
 /**
@@ -17,12 +23,14 @@ export type Handler = (ctx: RequestContext) => unknown | Promise<unknown>;
  */
 export class Router {
   private readonly handlers = new Map<string, Handler>();
+  private readonly raws = new Set<string>();
   private readonly paths = new Set<string>();
 
   add(route: RouteDef, handler: Handler): void {
     const key = `${route.method} ${route.path}`;
     if (this.handlers.has(key)) throw new Error(`route mounted twice: ${key}`);
     this.handlers.set(key, handler);
+    if (route.raw) this.raws.add(key);
     this.paths.add(route.path);
   }
 
@@ -39,9 +47,10 @@ export class Router {
   match(
     method: string,
     path: string,
-  ): { handler: Handler } | { error: ErrorDef } {
-    const handler = this.handlers.get(`${method} ${path}`);
-    if (handler) return { handler };
+  ): { handler: Handler; raw: boolean } | { error: ErrorDef } {
+    const key = `${method} ${path}`;
+    const handler = this.handlers.get(key);
+    if (handler) return { handler, raw: this.raws.has(key) };
     return {
       error: this.paths.has(path) ? ERRORS.methodNotAllowed : ERRORS.notFound,
     };

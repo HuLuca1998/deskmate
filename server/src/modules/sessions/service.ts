@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
+import { type PromptCaps, promptBlocks } from "../../chat/attachments.ts";
 import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { message } from "../../chat/live.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { Attachment } from "../../contract/chat/attachments.ts";
 import {
   type AskContent,
   type ChatEvent,
@@ -340,18 +342,38 @@ export class SessionService extends SessionCore {
    * 发一句话：立刻回，这一轮在后台跑，进展全靠推送（adr-017 §7）。
    * notice：这句不是主人说的，是 Deskmate 自动发的（下级的通知、上级派的任务，adr-026 §3.8）
    */
-  send(id: string, text: string, notice?: { from?: string }): SessionMeta {
+  send(
+    id: string,
+    text: string,
+    notice?: { from?: string },
+    files: readonly Attachment[] = [],
+  ): SessionMeta {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
     if (live.busy || this.starting.has(id)) throw new ApiError(ERRORS.chatBusy);
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
+    // 主人的话里的 @ 引用、带的附件（adr-031）：只认工作目录里真有的；Deskmate 自己发的通知不认
+    const cwd = this.cwdOf(id);
+    const refs = notice ? [] : this.projectFiles.resolve(cwd, text);
+    const attach =
+      files.length || refs.length
+        ? (caps: PromptCaps) =>
+            promptBlocks(
+              files,
+              refs,
+              { store: this.attachments, session: id, cwd },
+              caps,
+            )
+        : undefined;
     // 归档的对话再说话就回到活跃里
     const { archivedAt: _, ...rest } = s;
     this.d.store.put({
       ...rest,
-      title: s.title || text.replace(/\s+/g, " ").trim().slice(0, 80),
+      title:
+        s.title ||
+        (text || files[0]?.name || "").replace(/\s+/g, " ").trim().slice(0, 80),
       updatedAt: now,
     });
     recorder.add(
@@ -359,7 +381,13 @@ export class SessionService extends SessionCore {
         ? notice.from === undefined
           ? { t: now, type: "notice", text }
           : { t: now, type: "notice", text, from: notice.from }
-        : { t: now, type: "user", text },
+        : {
+            t: now,
+            type: "user",
+            text,
+            ...(files.length ? { files: [...files] } : {}),
+            ...(refs.length ? { refs } : {}),
+          },
     );
     recorder.add({ t: now, type: "turnStart" }, true);
     // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
@@ -386,9 +414,9 @@ export class SessionService extends SessionCore {
               { t: Date.now(), type: "context", sources: got.sources },
               true,
             );
-          return live.prompt(`${got?.prefix ?? ""}${said}`);
+          return live.prompt(`${got?.prefix ?? ""}${said}`, attach);
         });
-    } else void live.prompt(said);
+    } else void live.prompt(said, attach);
     this.changed(id);
     return this.view(this.stored(id));
   }

@@ -123,6 +123,10 @@ export function createChatWith(opts: {
     launch,
     version: opts.version,
     idleMs: IDLE_MS,
+    // 主人传上来的附件（adr-031 §2）：只放内存时不给，用临时目录
+    ...(opts.home
+      ? { attachmentsDir: path.join(opts.home.dataDir, "attachments") }
+      : {}),
     installed,
     bridge: (s) => dispatch?.bridge(s),
     agentSettings: {

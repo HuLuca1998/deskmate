@@ -10,6 +10,7 @@ import {
 } from "../contract/api/errors.ts";
 import { formatSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
+import { MAX_FILE_BYTES } from "../contract/chat/attachments.ts";
 import type { PortPlan } from "../store/runtime-mode.ts";
 import { attachEventSocket } from "./event-socket.ts";
 import type { EventHub } from "./events-hub.ts";
@@ -22,6 +23,8 @@ import { serveWeb } from "./web-files.ts";
  */
 
 export const BODY_LIMIT = 1024 * 1024;
+/** 原始字节的请求体（附件上传，adr-031）：和一个附件的上限一致 */
+export const RAW_LIMIT = MAX_FILE_BYTES;
 const MAX_STREAMS = 8;
 
 export interface ApiServerOptions {
@@ -112,19 +115,29 @@ export function hostAllowed(
 }
 
 function readBody(req: http.IncomingMessage): Promise<string> {
+  return readBytes(req, BODY_LIMIT).then((b) => b.toString("utf8"));
+}
+
+function readBytes(req: http.IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const declared = Number(req.headers["content-length"]);
+    if (Number.isFinite(declared) && declared > limit) {
+      reject(new ApiError(ERRORS.tooLarge));
+      req.resume();
+      return;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > BODY_LIMIT) {
+      if (size > limit) {
         reject(new ApiError(ERRORS.tooLarge));
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
@@ -246,20 +259,29 @@ export function createApiServer(opts: ApiServerOptions): http.Server {
     const found = opts.router.match(method, url.pathname);
     if ("error" in found) return sendError(res, found.error, {}, traceId);
     let body: unknown = null;
+    let bytes: Buffer | undefined;
     try {
-      const text = method === "GET" ? "" : await readBody(req);
-      body = text ? JSON.parse(text) : null;
+      if (found.raw) {
+        if (method !== "GET") bytes = await readBytes(req, RAW_LIMIT);
+      } else {
+        const text = method === "GET" ? "" : await readBody(req);
+        body = text ? JSON.parse(text) : null;
+      }
     } catch (err) {
       return err instanceof ApiError
         ? sendError(res, err.def, err.params, traceId)
         : sendError(res, ERRORS.badJson, {}, traceId);
     }
     try {
+      const type = req.headers["content-type"];
       const data = await found.handler({
         body,
         query: url.searchParams,
         traceId,
+        ...(bytes ? { bytes } : {}),
+        ...(bytes && type ? { type } : {}),
       });
+      if (data instanceof Response) return sendResponse(res, data);
       send(res, 200, ok(data ?? null, traceId));
     } catch (err) {
       if (err instanceof ApiError)

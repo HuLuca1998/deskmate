@@ -1,9 +1,12 @@
 import fs from "node:fs";
 import type { Launch } from "../../chat/acp/process.ts";
+import { AttachmentStore } from "../../chat/attachments.ts";
 import { LiveSession, message } from "../../chat/live.ts";
+import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { Attachment, FileHit } from "../../contract/chat/attachments.ts";
 import type {
   AskContent,
   ChatEvent,
@@ -50,6 +53,8 @@ export interface SessionDeps {
   version: string;
   /** 进程闲多久就关（adr-017 §3） */
   idleMs: number;
+  /** 附件存在哪（adr-031 §2）：不给就用系统临时目录（自查、测试） */
+  attachmentsDir?: string;
   /** 轮外的话安静多久算说完（测试调短） */
   quietMs?: number;
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
@@ -109,8 +114,14 @@ export class SessionCore {
   /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
   protected dirty: Set<string> | "all" = new Set();
 
+  /** 主人一句话带的附件（adr-031） */
+  protected readonly attachments: AttachmentStore;
+  /** @ 引用的文件列表 */
+  protected readonly projectFiles = new ProjectFiles();
+
   constructor(deps: SessionDeps) {
     this.d = deps;
+    this.attachments = new AttachmentStore(deps.attachmentsDir);
     // app 重启前没答的提问：进程早没了，记成失效
     for (const req of deps.owner.takeOrphans())
       if (deps.store.get(req.sessionId))
@@ -146,6 +157,32 @@ export class SessionCore {
     this.park(s.id);
     if (s.mount) this.d.mounts.remove(s.mount);
     this.d.store.remove(s.id);
+    this.attachments.remove(s.id);
+  }
+
+  /** 收一个传上来的附件（adr-031 §4） */
+  upload(
+    id: string,
+    name: string,
+    kind: "image" | "file" | "text",
+    type: string | undefined,
+    bytes: Buffer,
+  ): Attachment {
+    this.stored(id);
+    return this.attachments.save(id, name, kind, type, bytes);
+  }
+
+  /** 取一个附件的磁盘位置；没有就 404 */
+  attachmentFile(id: string, stored: string): string {
+    this.stored(id);
+    const file = this.attachments.file(id, stored);
+    if (!file) throw new ApiError(ERRORS.notFound);
+    return file;
+  }
+
+  /** @ 引用：列这个对话工作目录里的文件和文件夹 */
+  listFiles(id: string, q: string): Promise<FileHit[]> {
+    return this.projectFiles.search(this.cwdOf(id), q);
   }
 
   /** 关掉进程、写完手里的记录；对话本身留着（归档、删除都先走这一步） */

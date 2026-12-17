@@ -7,9 +7,12 @@ export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export interface RouteDef {
   method: Method;
   path: string;
+  /** 请求体或回复是原始字节，不是 JSON 信封（附件的上传和取回，adr-031 §4） */
+  raw?: true;
 }
 
-const route = (method: Method, path: string): RouteDef => ({ method, path });
+const route = (method: Method, path: string, raw?: "raw"): RouteDef =>
+  raw ? { method, path, raw: true } : { method, path };
 
 export const ROUTES = {
   appGetInfo: route("GET", "/api/v1/app/getInfo"),
@@ -88,6 +91,7 @@ export const ROUTES = {
   projectsOpen: route("POST", "/api/v1/projects/openProject"),
   projectsListFolders: route("GET", "/api/v1/projects/listFolders"),
   projectsGetPathKind: route("GET", "/api/v1/projects/getPathKind"),
+  projectsPickFolder: route("POST", "/api/v1/projects/pickFolder"),
   goalsGet: route("GET", "/api/v1/goals/getGoal"),
   goalsSave: route("PUT", "/api/v1/goals/saveGoal"),
   goalsUpdate: route("PUT", "/api/v1/goals/updateGoal"),
@@ -104,6 +108,9 @@ export const ROUTES = {
   sessionsUpdate: route("PUT", "/api/v1/sessions/updateSession"),
   sessionsDelete: route("DELETE", "/api/v1/sessions/deleteSession"),
   sessionsSendPrompt: route("POST", "/api/v1/sessions/sendPrompt"),
+  sessionsUploadFile: route("POST", "/api/v1/sessions/uploadFile", "raw"),
+  sessionsGetFile: route("GET", "/api/v1/sessions/getFile", "raw"),
+  sessionsListFiles: route("GET", "/api/v1/sessions/listFiles"),
   sessionsCancelTurn: route("POST", "/api/v1/sessions/cancelTurn"),
   sessionsUndoReceipt: route("POST", "/api/v1/sessions/undoReceipt"),
   ownerListRequests: route("GET", "/api/v1/owner/listRequests"),

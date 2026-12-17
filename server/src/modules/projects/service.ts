@@ -93,6 +93,11 @@ export class ProjectService {
     };
   }
 
+  /** 只弹选文件夹框，不加项目 */
+  pickFolder(): Promise<string | undefined> {
+    return this.deps.pickFolder();
+  }
+
   delete(id: string): Project[] {
     this.get(id);
     this.projects = this.projects.filter((p) => p.id !== id);

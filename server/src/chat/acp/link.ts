@@ -1,5 +1,6 @@
 import * as acp from "@agentclientprotocol/sdk";
 import type { ConfigOption } from "../../contract/chat/views.ts";
+import type { ContentBlock } from "../attachments.ts";
 import { readConfigOptions } from "./normalize.ts";
 import type { Transport } from "./process.ts";
 
@@ -31,6 +32,9 @@ export interface AgentHello {
   systemPrompt: boolean;
   /** 认额外目录（`additionalDirectories`） */
   dirs: boolean;
+  /** 话里能带图片、能内嵌文件全文（`promptCapabilities`，adr-031 §5） */
+  image: boolean;
+  embedded: boolean;
 }
 
 /**
@@ -115,6 +119,8 @@ export class AgentLink {
         close: Boolean(sc?.close),
         systemPrompt: Boolean(sc?.systemPrompt),
         dirs: Boolean(sc?.additionalDirectories),
+        image: caps.promptCapabilities?.image === true,
+        embedded: caps.promptCapabilities?.embeddedContext === true,
       };
       if (init.agentInfo?.name) hello.name = init.agentInfo.name;
       if (init.agentInfo?.version) hello.version = init.agentInfo.version;
@@ -197,10 +203,19 @@ export class AgentLink {
     );
   }
 
-  async prompt(sessionId: string, text: string): Promise<string> {
+  /** 一轮：主人的话在前，附件转成的内容块跟在后面（adr-031 §5） */
+  async prompt(
+    sessionId: string,
+    text: string,
+    extra: readonly ContentBlock[] = [],
+  ): Promise<string> {
     const r = await this.conn.agent.request(acp.methods.agent.session.prompt, {
       sessionId,
-      prompt: [{ type: "text", text }],
+      // 只带附件、没说话时不发空的文字块
+      prompt: [
+        ...(text || extra.length === 0 ? [{ type: "text", text }] : []),
+        ...extra,
+      ] as acp.ContentBlock[],
     });
     return r.stopReason;
   }

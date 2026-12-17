@@ -22,7 +22,7 @@
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
 | `src/supervisor/` | 子进程看护器（adr-030 §9）：agent、MCP 下游、插件后台各起一个进程组，退出时整组收掉；在跑的登记在 `<数据目录>/run/children.json`，下次启动按 pid 和启动时间清残留 |
 | `src/worktree/` | 派子 agent 时创建和清理独立 Git worktree（adr-026）；「打开」中介另在 `modules/open/`，约定在 `contract/open.ts`（adr-022） |
-| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，上级放行的护栏 `dispatch-guard.ts`，挂着的请求 `dispatch-asks.ts`，盯空转 `dispatch-watch.ts`，验收角色 `dispatch-consult.ts`，独立工作区 `dispatch-space.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
+| `src/chat/` | 对话（adr-017）：`acp/` 标准 ACP（起进程、连接、消息读成事件），`agents/` 一家 agent 一个适配文件，`live.ts` 一个对话连着的进程，`store.ts` 存盘，`attachments.ts` 主人传的附件（存盘、按 agent 收得下的内容块交出去，adr-031），`project-files.ts` @ 引用搜项目文件，`dispatch/` 派子 agent 的纯部件（规矩和信封的字、通知存盘、工具定义，adr-026）；服务和接口在 `modules/sessions/`（派遣服务是 `dispatch.ts`，归档递归 `dispatch-archive.ts`，上级放行的护栏 `dispatch-guard.ts`，挂着的请求 `dispatch-asks.ts`，盯空转 `dispatch-watch.ts`，验收角色 `dispatch-consult.ts`，独立工作区 `dispatch-space.ts`，角色的工具 `dispatch-roles.ts`）；角色和调用记录在 `modules/roles/`，主对话的目标在 `modules/goals/` |
 | `src/env/` | 环境（adr-018）：读主人的 shell 环境给子进程、依赖表、找每一份、查新版、排安装和更新的任务；服务和接口在 `modules/environment/` |
 | `src/codex/` | 按行改 TOML，只动指定的几行（product.md 第 92 条）；读写 codex 自己配置的服务和接口在 `modules/codex/` |
 | `src/media/` | 调 media-control 读写系统的正在播放（adr-011）；服务和接口在 `modules/media/` |

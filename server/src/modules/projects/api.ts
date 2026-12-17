@@ -41,6 +41,10 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "path" });
     return { kind: service.pathKind(idOf(query.get("id")), p) };
   }) satisfies Handler,
+  /** 弹系统的选文件夹框（对话里「添加文件夹」，adr-031）：只选不加项目；没有桌面或取消了回 null */
+  projectsPickFolder: (async () => ({
+    path: (await service.pickFolder()) ?? null,
+  })) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

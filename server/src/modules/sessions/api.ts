@@ -1,4 +1,9 @@
+import fs from "node:fs";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import {
+  readAttachments,
+  STORED_NAME,
+} from "../../contract/chat/attachments.ts";
 import { AGENT_IDS } from "../../contract/chat/views.ts";
 import type { Handler } from "../../http/router.ts";
 import { idOf } from "../projects/api.ts";
@@ -12,6 +17,17 @@ const body = (raw: unknown): Record<string, unknown> =>
     : {};
 
 const MAX_PROMPT = 100_000;
+
+/** 取回附件时回的类型：只认几种图片和纯文本，别的一律当字节流下载，不让浏览器当网页渲染 */
+const SAFE_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  txt: "text/plain; charset=utf-8",
+};
+const mimeOf = (stored: string) =>
+  SAFE_TYPES[stored.split(".").pop() ?? ""] ?? "application/octet-stream";
 
 export const sessionsApi = (service: SessionService) => ({
   sessionsListAgents: (() => service.listAgents()) satisfies Handler,
@@ -56,15 +72,61 @@ export const sessionsApi = (service: SessionService) => ({
   }) satisfies Handler,
   sessionsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
+  /** 有附件时文字可以空（adr-031 §4）；附件逐项查，坏一个整句不收 */
   sessionsSendPrompt: (({ body: raw }) => {
     const b = body(raw);
+    const files = b.files === undefined ? [] : readAttachments(b.files);
+    if (!files || (Array.isArray(b.files) && files.length !== b.files.length))
+      throw new ApiError(ERRORS.invalid, { field: "files" });
     if (
       typeof b.text !== "string" ||
-      !b.text.trim() ||
+      (!b.text.trim() && files.length === 0) ||
       b.text.length > MAX_PROMPT
     )
       throw new ApiError(ERRORS.invalid, { field: "text" });
-    return service.send(idOf(b.id), b.text);
+    const id = idOf(b.id);
+    for (const f of files) {
+      if (f.stored) service.attachmentFile(id, f.stored);
+      else if (
+        !f.path ||
+        !fs.statSync(f.path, { throwIfNoEntry: false })?.isDirectory()
+      )
+        throw new ApiError(ERRORS.invalid, { field: "files" });
+    }
+    return service.send(id, b.text.trim(), undefined, files);
+  }) satisfies Handler,
+  /** 传一个附件：请求体是原始字节，名字、种类在查询串里 */
+  sessionsUploadFile: (({ query, bytes, type }) => {
+    const name = query.get("name")?.trim();
+    if (!name || name.length > 255 || /[/\\\0]/.test(name))
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    const kind = (["image", "file", "text"] as const).find(
+      (k) => k === query.get("kind"),
+    );
+    if (!kind) throw new ApiError(ERRORS.invalid, { field: "kind" });
+    if (!bytes?.byteLength)
+      throw new ApiError(ERRORS.invalid, { field: "body" });
+    return service.upload(idOf(query.get("id")), name, kind, type, bytes);
+  }) satisfies Handler,
+  /** 取一个附件的字节：按内容哈希命名、不会变，浏览器可以一直缓存 */
+  sessionsGetFile: (({ query }) => {
+    const stored = query.get("file") ?? "";
+    if (!STORED_NAME.test(stored))
+      throw new ApiError(ERRORS.invalid, { field: "file" });
+    const file = service.attachmentFile(idOf(query.get("id")), stored);
+    return new Response(fs.readFileSync(file), {
+      headers: {
+        "Content-Type": mimeOf(stored),
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }) satisfies Handler,
+  /** @ 引用：对话工作目录里的文件，按 q 排好 */
+  sessionsListFiles: (({ query }) => {
+    const q = query.get("q") ?? "";
+    if (q.length > 300) throw new ApiError(ERRORS.invalid, { field: "q" });
+    return service.listFiles(idOf(query.get("id")), q);
   }) satisfies Handler,
   sessionsUndoReceipt: (async ({ body: raw }) => {
     const b = body(raw);

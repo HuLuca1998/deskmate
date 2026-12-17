@@ -13,6 +13,7 @@ import {
 } from "./acp/normalize.ts";
 import type { Launch } from "./acp/process.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
+import type { ContentBlock, PromptCaps } from "./attachments.ts";
 import type { StoredSession } from "./store.ts";
 
 /**
@@ -250,8 +251,14 @@ export class LiveSession {
     this.d.turnEnd?.("end_turn");
   }
 
-  /** 跑一轮：调用方已经记了用户的话和 turnStart */
-  async prompt(text: string): Promise<void> {
+  /**
+   * 跑一轮：调用方已经记了用户的话和 turnStart。
+   * attach：附件按这家报的能力转成内容块（adr-031 §5），握完手才知道能力，所以交一个函数进来
+   */
+  async prompt(
+    text: string,
+    attach?: (caps: PromptCaps) => { blocks: ContentBlock[]; tail: string },
+  ): Promise<void> {
     const d = this.d;
     this.running = true;
     this.ended = false;
@@ -265,11 +272,14 @@ export class LiveSession {
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
       const preface = this.preface;
       this.preface = undefined;
+      const extra = this.stopAsked ? undefined : attach?.(link.hello);
+      const said = `${text}${extra?.tail ?? ""}`;
       stop = this.stopAsked
         ? "cancelled"
         : await link.prompt(
             this.acpId,
-            preface === undefined ? text : `${preface}\n\n${text}`,
+            preface === undefined ? said : `${preface}\n\n${said}`,
+            extra?.blocks,
           );
     } catch (err) {
       // 主人那边关的（归档、删除）：这一轮算停下，不记成出错

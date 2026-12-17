@@ -1,3 +1,4 @@
+import { readAttachments, readFileRefs } from "./attachments.ts";
 import {
   arr,
   bool,
@@ -142,7 +143,6 @@ const askAnswer = tagged("kind", {
 });
 
 const t = num;
-const text = obj({ t, text: str(LIMITS.text) });
 /** 一个插件这次带了什么：不存原文，只记条目和字数；late 是 800 毫秒没赶上 */
 const contextSource = obj({
   plugin: str(64),
@@ -154,7 +154,13 @@ const contextSource = obj({
 const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
 const chatEvent = tagged("type", {
-  user: text,
+  /** 主人说的话；files 是带的附件、refs 是文字里认出来的 @ 引用（adr-031），旧记录没有 */
+  user: obj({
+    t,
+    text: str(LIMITS.text),
+    files: opt(readAttachments),
+    refs: opt(readFileRefs),
+  }),
   /**
    * Deskmate 自动发给 agent 的一轮话（adr-026 §3.8）：下级完成、要决策，或上级派来的任务、改的方向。
    * 不是主人说的，界面不画成主人的话。from 是来自哪个对话（没有就是 Deskmate 自己）

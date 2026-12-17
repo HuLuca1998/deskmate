@@ -1,3 +1,4 @@
+import type { Attachment, FileRef } from "./attachments.ts";
 import { appendBlocks, type Blocks, newBlocks } from "./blocks.ts";
 import {
   type AskAnswer,
@@ -52,7 +53,13 @@ export interface ToolItem {
 }
 
 export type ChatItem = { key: string } & (
-  | { kind: "user"; text: string; t: number }
+  | {
+      kind: "user";
+      text: string;
+      t: number;
+      files?: Attachment[];
+      refs?: FileRef[];
+    }
   /** Deskmate 自动发的一轮话（下级的通知、上级派的任务）：不是主人说的 */
   | { kind: "notice"; text: string; t: number; from?: string }
   /** 正文按 Markdown 的块切好（blocks.ts）：流式时只有最后一块在变 */
@@ -243,7 +250,14 @@ export function foldChat(
     }
     switch (e.type) {
       case "user":
-        items.push({ kind: "user", key: `e${no}`, text: e.text, t: e.t });
+        items.push({
+          kind: "user",
+          key: `e${no}`,
+          text: e.text,
+          t: e.t,
+          ...(e.files?.length ? { files: e.files } : {}),
+          ...(e.refs?.length ? { refs: e.refs } : {}),
+        });
         break;
       case "notice":
         items.push(
