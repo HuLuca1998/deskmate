@@ -107,6 +107,8 @@ export const ROUTES = {
   sessionsGetTree: route("GET", "/api/v1/sessions/getTree"),
   sessionsUpdate: route("PUT", "/api/v1/sessions/updateSession"),
   sessionsDelete: route("DELETE", "/api/v1/sessions/deleteSession"),
+  sessionsListKeptSpaces: route("GET", "/api/v1/sessions/listKeptSpaces"),
+  sessionsDeleteKeptSpace: route("DELETE", "/api/v1/sessions/deleteKeptSpace"),
   sessionsSendPrompt: route("POST", "/api/v1/sessions/sendPrompt"),
   sessionsCancelTurn: route("POST", "/api/v1/sessions/cancelTurn"),
   sessionsUndoReceipt: route("POST", "/api/v1/sessions/undoReceipt"),

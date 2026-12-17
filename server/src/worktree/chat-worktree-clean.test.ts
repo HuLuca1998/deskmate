@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { openChatSpace } from "./chat-worktree.ts";
+import { inspectChatSpace, removeChatSpace } from "./chat-worktree-clean.ts";
+
+/**
+ * 「干净才自动清」（adr-031 §5，product.md 第 147 条）用真 git 测：裸仓库当 origin，克隆当项目，
+ * 从 main 开一个对话工作区，再造出各种情形看判断对不对。判错了要么丢主人的活，要么工作区越堆越多。
+ */
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "init.defaultBranch=main",
+      ...args,
+    ],
+    { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  ).trim();
+
+async function space() {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "clean-")),
+  );
+  const seed = path.join(root, "seed");
+  fs.mkdirSync(seed);
+  git(seed, "init", "-q");
+  fs.writeFileSync(path.join(seed, "a.txt"), "1");
+  git(seed, "add", "-A");
+  git(seed, "commit", "-qm", "one");
+  const origin = path.join(root, "origin.git");
+  git(root, "clone", "-q", "--bare", seed, origin);
+  const project = path.join(root, "project");
+  git(root, "clone", "-q", origin, project);
+  const dir = path.join(root, "spaces", "chat-1");
+  const got = await openChatSpace(project, dir, "deskmate/chat-1", "main");
+  assert.ok(got);
+  const commit = (file: string, msg: string) => {
+    fs.writeFileSync(path.join(dir, file), msg);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", msg);
+  };
+  return { root, origin, project, dir, commit };
+}
+
+test("一个提交都没有：干净，删得掉（目录和分支都没了）", async () => {
+  const s = await space();
+  const r = await inspectChatSpace(s.project, s.dir, "main");
+  assert.equal(r.state, "clean");
+  assert.equal(r.branch, "deskmate/chat-1");
+  assert.equal(await removeChatSpace(s.project, s.dir, r.branch, false), true);
+  assert.equal(fs.existsSync(s.dir), false);
+  assert.equal(git(s.project, "branch", "--list", "deskmate/chat-1"), "");
+});
+
+test("有没提交的改动（未跟踪的也算）：不干净，列出文件", async () => {
+  const s = await space();
+  fs.writeFileSync(path.join(s.dir, "new.txt"), "x");
+  const r = await inspectChatSpace(s.project, s.dir, "main");
+  assert.equal(r.state, "dirty");
+  assert.deepEqual(r.changes, ["?? new.txt"]);
+});
+
+test("有没进 main 的提交：留着，列出提交；合进 origin/main 以后就干净了", async () => {
+  const s = await space();
+  s.commit("b.txt", "add b");
+  const before = await inspectChatSpace(s.project, s.dir, "main");
+  assert.equal(before.state, "unmerged");
+  assert.deepEqual(before.commits, ["add b"]);
+  // 合进远端的 main（快进推上去）
+  git(s.dir, "push", "-q", "origin", "HEAD:main");
+  const after = await inspectChatSpace(s.project, s.dir, "main");
+  assert.equal(after.state, "clean");
+  assert.deepEqual(after.commits, []);
+});
+
+test("squash 合并的 PR：推送过、远端分支被删了就算合进；远端分支还在就留着", async () => {
+  const s = await space();
+  s.commit("c.txt", "add c");
+  git(s.dir, "push", "-q", "-u", "origin", "deskmate/chat-1");
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "unmerged",
+  );
+  git(s.origin, "branch", "-D", "deskmate/chat-1");
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "clean",
+  );
+});
+
+test("没推送过的提交不会被当成 squash 合并", async () => {
+  const s = await space();
+  s.commit("d.txt", "local only");
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "unmerged",
+  );
+});
+
+test("目录已经没了：gone；不强删时脏的删不掉，强删删得掉", async () => {
+  const s = await space();
+  fs.writeFileSync(path.join(s.dir, "e.txt"), "x");
+  assert.equal(
+    await removeChatSpace(s.project, s.dir, "deskmate/chat-1", false),
+    false,
+  );
+  assert.ok(fs.existsSync(s.dir));
+  assert.equal(
+    await removeChatSpace(s.project, s.dir, "deskmate/chat-1", true),
+    true,
+  );
+  assert.equal(fs.existsSync(s.dir), false);
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "gone",
+  );
+});
+
+test("基础分支不存在：查不了（failed），不当干净", async () => {
+  const s = await space();
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "nope")).state,
+    "failed",
+  );
+});

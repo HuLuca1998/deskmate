@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
@@ -25,6 +26,11 @@ import {
   remoteDefault,
   renameChatBranch,
 } from "../worktree/chat-worktree.ts";
+import {
+  inspectChatSpace,
+  removeChatSpace,
+  sizeKb,
+} from "../worktree/chat-worktree-clean.ts";
 import { helperSpaces } from "../worktree/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
@@ -226,6 +232,9 @@ export function createChatWith(opts: {
     agentDir: (agent) =>
       opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,
   });
+  // 启动后补清一次（adr-031 §5）：已归档对话的工作区后来变干净了（比如 PR 合了）就清掉
+  if (opts.home)
+    setTimeout(() => void sessions?.sweepSpaces(), SWEEP_DELAY_MS).unref();
   return {
     projects,
     sessions,
@@ -244,6 +253,8 @@ export function createChatWith(opts: {
     },
   };
 }
+
+const SWEEP_DELAY_MS = 30_000;
 
 /** 派遣的系统提示词后面接上项目变量那一段；两样都没有就不带（不改原来「没有桥」的行为） */
 function withVars(
@@ -271,5 +282,20 @@ function chatSpacesAt(root: string): NonNullable<SessionDeps["chatSpaces"]> {
       );
     },
     rename: renameChatBranch,
+    inspect: inspectChatSpace,
+    remove: removeChatSpace,
+    size: sizeKb,
+    defaultBase: remoteDefault,
+    dirs(projectId) {
+      const at = path.join(root, projectId);
+      try {
+        return fs
+          .readdirSync(at, { withFileTypes: true })
+          .filter((e) => e.isDirectory())
+          .map((e) => path.join(at, e.name));
+      } catch {
+        return [];
+      }
+    },
   };
 }

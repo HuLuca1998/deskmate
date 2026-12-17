@@ -63,6 +63,16 @@ export const sessionsApi = (service: SessionService) => ({
     }
     return service.update(idOf(b.id), patch);
   }) satisfies Handler,
+  /** 项目下「留着的工作区」（adr-031 §5）：归档或删掉的对话留下的、不干净的工作区 */
+  sessionsListKeptSpaces: (({ query }) =>
+    service.keptSpaces(idOf(query.get("projectId")))) satisfies Handler,
+  /** 主人看过会丢什么之后点了删除：强删那个工作区和分支 */
+  sessionsDeleteKeptSpace: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.dir !== "string" || b.dir.length === 0 || b.dir.length > 4000)
+      throw new ApiError(ERRORS.invalid, { field: "dir" });
+    return service.deleteKeptSpace(idOf(b.projectId), b.dir);
+  }) satisfies Handler,
   sessionsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   sessionsSendPrompt: (({ body: raw }) => {

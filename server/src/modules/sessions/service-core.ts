@@ -13,6 +13,7 @@ import type {
   AgentId,
   SessionMeta,
   SessionStatus,
+  SpaceReport,
 } from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { OwnerService, Settled } from "../owner/service.ts";
@@ -88,6 +89,21 @@ export interface ChatSpaces {
     { dir: string; branch: string; base: string } | "not-repo" | undefined
   >;
   rename(dir: string, from: string, to: string): Promise<string | undefined>;
+  /** 查一个工作区能不能清（adr-031 §5） */
+  inspect(repo: string, dir: string, base: string): Promise<SpaceReport>;
+  /** 删工作区和它的分支；force 是主人看过会丢什么之后点的 */
+  remove(
+    repo: string,
+    dir: string,
+    branch: string | undefined,
+    force: boolean,
+  ): Promise<boolean>;
+  /** 这个项目的工作区根下面现在有哪些目录 */
+  dirs(projectId: string): string[];
+  /** 占了多少磁盘（KB） */
+  size(dir: string): Promise<number | undefined>;
+  /** 项目没选基础分支时跟的远端默认分支 */
+  defaultBase(repo: string): Promise<string | undefined>;
 }
 
 /** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */

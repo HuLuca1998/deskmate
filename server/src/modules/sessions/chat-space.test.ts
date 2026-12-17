@@ -34,6 +34,11 @@ function spaces(result: "ok" | "not-repo" | "fail") {
       renames.push([dir, from, to]);
       return to;
     },
+    inspect: async () => ({ state: "clean", changes: [], commits: [] }),
+    remove: async () => true,
+    dirs: () => [],
+    size: async () => undefined,
+    defaultBase: async () => "main",
   };
   return { s, calls, renames };
 }

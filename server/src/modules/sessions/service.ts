@@ -18,12 +18,17 @@ import {
   type AgentId,
   type AgentInfo,
   type Environment,
+  type KeptSpace,
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
 import {
+  closeChatSpace,
+  deleteKeptSpace,
+  keptSpaces,
   openChatSpace,
   renameChatSpace,
+  reopenChatSpace,
   type SpaceWish,
   slugOf,
 } from "./chat-space.ts";
@@ -467,7 +472,8 @@ export class SessionService extends SessionCore {
     if (archiving) {
       this.park(id);
       await this.hooks?.archived?.(id);
-    }
+      await this.closeSpace(id);
+    } else if (patch.archived === false) await this.reopenSpace(id);
     if (c)
       await this.entries
         .get(id)
@@ -479,8 +485,63 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
+  /** 项目下「留着的工作区」（adr-031 §5） */
+  keptSpaces(projectId: string): Promise<KeptSpace[]> {
+    const p = this.d.projects().get(projectId);
+    return keptSpaces(this.d.chatSpaces, this.d.store.list(), p);
+  }
+
+  /** 主人在清单里点了删除（看过会丢什么）：只认工作区根下面、对话没在用的目录 */
+  deleteKeptSpace(projectId: string, dir: string): Promise<KeptSpace[]> {
+    const p = this.d.projects().get(projectId);
+    return deleteKeptSpace(this.d.chatSpaces, this.d.store.list(), p, dir).then(
+      () => this.keptSpaces(projectId),
+    );
+  }
+
+  /** 启动时补清：已归档对话还留着的工作区，后来变干净了（比如 PR 合了）就清掉，留着的不再重复说 */
+  async sweepSpaces(): Promise<void> {
+    for (const s of this.d.store.list())
+      if (s.archivedAt !== undefined && s.cwd && !s.parent)
+        await this.closeSpace(s.id, true).catch(() => undefined);
+  }
+
+  private async closeSpace(id: string, quiet = false): Promise<void> {
+    const s = this.d.store.get(id);
+    const project =
+      s &&
+      this.d
+        .projects()
+        .list()
+        .find((p) => p.id === s.projectId);
+    if (!s || !project) return;
+    // 删对话时也走这里：查完对话可能已经没了，就不记
+    const note = (text: string) => {
+      if (this.d.store.get(id))
+        this.note(id, { t: Date.now(), type: "notice", text });
+    };
+    await closeChatSpace(this.d.chatSpaces, s, project.path, note, quiet);
+  }
+
+  /** 取消归档：工作区已经清掉了就重新开一个，对话里说明是新开的 */
+  private async reopenSpace(id: string): Promise<void> {
+    const s = this.stored(id);
+    const project = this.d.projects().get(s.projectId);
+    const fields = await reopenChatSpace(this.d.chatSpaces, project, s);
+    if (!fields) return;
+    this.d.store.put({ ...this.stored(id), ...fields });
+    this.note(id, {
+      t: Date.now(),
+      type: "notice",
+      text: `Deskmate: the earlier worktree of this conversation had been cleaned up; a new one was created from ${fields.base} (branch ${fields.branch}). Earlier uncommitted work is not in it.`,
+    });
+  }
+
   delete(id: string): SessionMeta[] {
-    this.drop(this.stored(id));
+    const gone = this.stored(id);
+    // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到
+    if (!gone.parent && gone.cwd) void this.closeSpace(id, true);
+    this.drop(gone);
     this.changed();
     return this.list();
   }

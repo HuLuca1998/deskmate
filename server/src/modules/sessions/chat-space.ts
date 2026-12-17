@@ -1,4 +1,7 @@
+import fs from "node:fs";
 import type { StoredSession } from "../../chat/store.ts";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { KeptSpace, SpaceReport } from "../../contract/chat/views.ts";
 import type { ChatSpaces } from "./service-core.ts";
 
 /**
@@ -68,4 +71,123 @@ export function slugOf(text: string): string | undefined {
     .slice(0, 5);
   const slug = words.join("-").slice(0, 40).replace(/-+$/, "");
   return slug.length >= 3 ? slug : undefined;
+}
+
+const KEPT: Record<string, string> = {
+  dirty: "it has uncommitted changes",
+  unmerged: "its branch has commits that are not in the base branch yet",
+  failed: "it could not be checked",
+};
+
+/**
+ * 主对话归档了（adr-031 §5）：工作区干净就删（目录和分支），不干净就留着，在对话里说明为什么、在哪。
+ * quiet：启动时补清用，留着的不再重复说
+ */
+export async function closeChatSpace(
+  spaces: ChatSpaces | undefined,
+  s: StoredSession | undefined,
+  repo: string,
+  note: (text: string) => void,
+  quiet = false,
+): Promise<void> {
+  if (!spaces || !s || s.parent || !s.cwd || !s.base) return;
+  const r = await spaces
+    .inspect(repo, s.cwd, s.base)
+    .catch((): SpaceReport => ({ state: "failed", changes: [], commits: [] }));
+  if (r.state === "gone") return;
+  const branch = r.branch ?? s.branch;
+  if (r.state === "clean") {
+    if (await spaces.remove(repo, s.cwd, branch, false))
+      note(
+        `Deskmate: this conversation was archived; its worktree had nothing left that is not in ${s.base} and was removed (branch ${branch}).`,
+      );
+    else if (!quiet)
+      note(
+        `Deskmate: this conversation was archived; its worktree could not be removed and was kept (${s.cwd}).`,
+      );
+    return;
+  }
+  if (quiet) return;
+  note(
+    `Deskmate: this conversation was archived; its worktree was kept because ${KEPT[r.state]} (${s.cwd}, branch ${branch}). Clean it up from the project's settings when you are done.`,
+  );
+}
+
+/**
+ * 取消归档以后再说话：工作区已经清掉了，就从同一个基础分支重新开一个（同一个目录名）。
+ * 不是主对话、本来就没有工作区、目录还在：回 undefined
+ */
+export async function reopenChatSpace(
+  spaces: ChatSpaces | undefined,
+  project: { id: string; path: string },
+  s: StoredSession,
+): Promise<Pick<StoredSession, "cwd" | "branch" | "base"> | undefined> {
+  if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
+    return undefined;
+  const got = await openChatSpace(spaces, { ...project, base: s.base }, s.id, {
+    base: s.base,
+  });
+  return got.fields;
+}
+
+/**
+ * 项目下「留着的工作区」（adr-031 §5）：工作区根下面的目录里，对话已经归档或删掉的那些。
+ * 正在用的（对话没归档）不列
+ */
+export async function keptSpaces(
+  spaces: ChatSpaces | undefined,
+  sessions: readonly StoredSession[],
+  project: { id: string; path: string; base?: string },
+): Promise<KeptSpace[]> {
+  if (!spaces) return [];
+  const fallback = project.base ?? (await spaces.defaultBase(project.path));
+  const out: KeptSpace[] = [];
+  for (const dir of spaces.dirs(project.id)) {
+    const s = sessions.find((x) => x.cwd === dir && !x.parent);
+    if (s && s.archivedAt === undefined) continue;
+    const base = s?.base ?? fallback;
+    if (!base) continue;
+    const [r, size] = await Promise.all([
+      spaces
+        .inspect(project.path, dir, base)
+        .catch(
+          (): SpaceReport => ({ state: "failed", changes: [], commits: [] }),
+        ),
+      spaces.size(dir).catch(() => undefined),
+    ]);
+    if (r.state === "gone") continue;
+    const branch = r.branch ?? s?.branch;
+    out.push({
+      dir,
+      state: r.state,
+      changes: r.changes,
+      commits: r.commits,
+      ...(branch ? { branch } : {}),
+      ...(s ? { session: s.id, title: s.title } : {}),
+      ...(size === undefined ? {} : { sizeKb: size }),
+    });
+  }
+  return out;
+}
+
+/**
+ * 主人在「留着的工作区」里点了删除（已经看过会丢的文件和提交）：强删目录和分支。
+ * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删
+ */
+export async function deleteKeptSpace(
+  spaces: ChatSpaces | undefined,
+  sessions: readonly StoredSession[],
+  project: { id: string; path: string },
+  dir: string,
+): Promise<void> {
+  if (!spaces || !spaces.dirs(project.id).includes(dir))
+    throw new ApiError(ERRORS.invalid, { field: "dir" });
+  const s = sessions.find((x) => x.cwd === dir && !x.parent);
+  if (s && s.archivedAt === undefined)
+    throw new ApiError(ERRORS.invalid, { field: "dir" });
+  const fallback = await spaces.defaultBase(project.path);
+  const r = await spaces
+    .inspect(project.path, dir, s?.base ?? fallback ?? "main")
+    .catch(() => undefined);
+  await spaces.remove(project.path, dir, r?.branch ?? s?.branch, true);
 }

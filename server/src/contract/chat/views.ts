@@ -151,6 +151,38 @@ const projectBranches = obj({
   base: opt(str(200)),
 });
 export const readProjectBranches = projectBranches;
+
+/**
+ * 对话工作区查出来的样子（adr-031 §5）：clean 能清；dirty 有没提交的改动；unmerged 有没进基础分支的提交；
+ * gone 目录已经没了；failed 查不了。changes 是没提交的文件，commits 是没进基础分支的提交标题，各最多 20 条
+ */
+export const SPACE_STATES = [
+  "clean",
+  "dirty",
+  "unmerged",
+  "gone",
+  "failed",
+] as const;
+export type SpaceState = (typeof SPACE_STATES)[number];
+export interface SpaceReport {
+  state: SpaceState;
+  branch?: string;
+  changes: string[];
+  commits: string[];
+}
+/** 项目下「留着的工作区」的一条：哪个对话的（对话删了就没有）、占多少磁盘 */
+const keptSpace = obj({
+  dir: str(4000),
+  branch: opt(str(200)),
+  session: opt(id),
+  title: opt(str(1000)),
+  state: lit(SPACE_STATES),
+  changes: arr(str(4000), 20),
+  commits: arr(str(1000), 20),
+  sizeKb: opt(num),
+});
+export const readKeptSpaces = many(keptSpace);
+export type KeptSpace = Out<typeof keptSpace>;
 export type ProjectBranches = Out<typeof projectBranches>;
 export type Project = Out<typeof project>;
 export type ProjectVar = Out<typeof projectVar>;
