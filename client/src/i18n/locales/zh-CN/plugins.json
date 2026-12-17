@@ -180,5 +180,17 @@
     "summaryReview": "{{count}} 个等你点头",
     "summaryCheckFailed": "{{count}} 个暂未查到更新",
     "summaryAllLatest": "已装插件均为最新"
+  },
+  "resources": {
+    "title": "资源",
+    "empty": "还没有插件提供资源",
+    "emptyHint": "装好「服务器与数据」这类插件、在它的页面里添加服务器或数据库后，回到这里勾选这个项目能用哪些。",
+    "none": "这个插件还没有资源",
+    "manage": "在插件页里管理",
+    "toggle": "让这个项目使用「{{name}}」",
+    "count": "已选 {{picked}} / {{total}}",
+    "hint": "只有勾选的资源，这个项目里的对话和 AI 才看得到。",
+    "loadFailed": "资源清单没取到",
+    "retry": "重试"
   }
 }

@@ -21,7 +21,7 @@ export interface PlusHandle {
 const NO_PATHS: ReadonlySet<string> = new Set();
 
 /**
- * 输入框左下的「+」（adr-031，照 Claude 桌面版的样子）：添加文件或照片、添加文件夹、引用项目里的文件。
+ * 输入框左下的「+」（adr-033，照 Claude 桌面版的样子）：添加文件或照片、添加文件夹、引用项目里的文件。
  * 文件夹：客户端里弹系统的选文件夹框，网页里用加项目那个浏览服务这台电脑的对话框（agent 读的是这台电脑上的路径）。
  */
 export function PlusMenu({

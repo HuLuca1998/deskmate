@@ -45,6 +45,8 @@ export interface ContextCallEvent {
     projectName?: string;
     agent: string;
     audience: "owner" | "peer";
+    /** 这个插件在本项目被勾选的资源 id（插件接口 2.3，adr-032 §4） */
+    resources?: string[];
   };
 }
 
@@ -57,6 +59,8 @@ export interface ToolOrigin {
   projectName?: string;
   /** 谁在问（adr-027 §9.3）：现在都是主人自己 */
   audience: "owner" | "peer";
+  /** 这个插件在本项目被勾选的资源 id（插件接口 2.3，adr-032 §4）；宿主在发出前填 */
+  resources?: string[];
 }
 
 const MAX_TOOLS = 32;
@@ -109,6 +113,8 @@ export class PluginToolHub {
     { plugin: string; done(r: ToolResult): void }
   >();
   private readonly onChange: () => void;
+  /** 项目资源（adr-032 §4）：装配时填；没填就是谁都没勾 */
+  resourcesOf: (plugin: string, project: string) => string[] = () => [];
 
   constructor(onChange: () => void) {
     this.onChange = onChange;
@@ -162,7 +168,14 @@ export class PluginToolHub {
       callId,
       name,
       args,
-      ...(origin ? { origin } : {}),
+      ...(origin
+        ? {
+            origin: {
+              ...origin,
+              resources: this.resourcesOf(plugin, origin.project),
+            },
+          }
+        : {}),
     }));
   }
 
@@ -189,7 +202,10 @@ export class PluginToolHub {
     return this.send(plugin, timeoutMs, (callId) => ({
       type: "context.call",
       callId,
-      request,
+      request: {
+        ...request,
+        resources: this.resourcesOf(plugin, request.project),
+      },
     }));
   }
 

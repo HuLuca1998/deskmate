@@ -20,8 +20,10 @@
 // 2.1.0（2026-12-14）：「打开」多一种目标 folder（文件夹：在文件树里展开选中），opens 能声明它（adr-022 补记）
 // 2.2.0（2026-12-17）：页面知道自己是不是开在 macOS 客户端里——ctx.inClient()、主题里的 client、<html data-shell>；
 //   访达、默认应用这些只客户端有（product.md 第 117 条），网页端不给入口（adr-030 补记）
-// 2.3.0（2026-12-17）：页面往对话的输入框里加 @ 引用——ctx.chat.addRef（adr-031 §8）
-export const PLUGIN_API_VERSION = "2.3.0";
+// 2.3.0（2026-12-17）：后台加 ctx.secrets（加密存密钥）、ctx.resources（报项目资源，origin 与开场带入带 resources）；
+//   清单 permissions.alwaysAsk（永远每次问的工具）（adr-032 §3.1）
+// 2.4.0（2026-12-17）：页面往对话的输入框里加 @ 引用——ctx.chat.addRef（adr-033 §8）
+export const PLUGIN_API_VERSION = "2.4.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

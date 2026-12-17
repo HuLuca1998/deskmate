@@ -8,6 +8,7 @@ import type { McpBundle } from "./mcp/create.ts";
 import { CodexService } from "./modules/codex/service.ts";
 import { createEnvironment } from "./modules/environment/create.ts";
 import type { EnvironmentService } from "./modules/environment/service.ts";
+import type { Vault } from "./modules/mcp/secrets.ts";
 import type { PluginService } from "./modules/plugins/service.ts";
 import type { DeskmateHome } from "./store/home.ts";
 import type { Supervisor } from "./supervisor/supervisor.ts";
@@ -42,6 +43,8 @@ export function createAgentStackWith(opts: {
   fakeLaunch?: Launch | undefined;
   /** 子进程看护器：agent 进程经它起 */
   supervisor?: Supervisor;
+  /** 项目环境变量的值怎么加密（adr-031 §2） */
+  vault?: Vault;
 }) {
   const environment =
     opts.environment ??

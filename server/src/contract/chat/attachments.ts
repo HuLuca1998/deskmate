@@ -1,7 +1,7 @@
 import { arr, int, lit, type Out, obj, opt, type Shape, str } from "./shape.ts";
 
 /**
- * 对话附件与 @ 引用（adr-031）：主人一句话带的图片、文件、粘贴的大段文字、文件夹，和文字里 `@相对路径` 引用的项目文件。
+ * 对话附件与 @ 引用（adr-033）：主人一句话带的图片、文件、粘贴的大段文字、文件夹，和文字里 `@相对路径` 引用的项目文件。
  * 界面、服务、存盘读回都过这里的检查；排序、认 @、判断长文字也在这里，两头算法一致。
  */
 
@@ -12,7 +12,7 @@ export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 export const MAX_ATTACHMENTS = 10;
 export const MAX_REFS = 20;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
-/** 粘贴超过这么多行或字，折成一张「粘贴的文字」卡（product.md 第 147 条） */
+/** 粘贴超过这么多行或字，折成一张「粘贴的文字」卡（product.md 第 149 条） */
 export const LONG_PASTE_LINES = 20;
 export const LONG_PASTE_CHARS = 2000;
 /** @ 列表一次最多回几条 */
@@ -135,7 +135,7 @@ export function imageMime(head: Uint8Array): string | undefined {
 }
 
 /**
- * @ 列表的排序（adr-031 §6）：路径前缀 > 文件名开头 > 文件名包含 > 路径包含 > 字母按顺序出现；
+ * @ 列表的排序（adr-033 §6）：路径前缀 > 文件名开头 > 文件名包含 > 路径包含 > 字母按顺序出现；
  * 同分时浅的在前、再按路径。q 以 / 结尾时只列那个文件夹直接下面的东西，文件夹在前。
  */
 export function rankPaths(

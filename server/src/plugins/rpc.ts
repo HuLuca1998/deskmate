@@ -9,6 +9,15 @@ export interface RpcError {
   message: string;
 }
 
+/** 对面回了错（处理函数抛了、没有这个方法）；超时、断开仍是普通 Error */
+export class RemoteError extends Error {
+  readonly code: number;
+  constructor(code: number, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 export type Message =
   | { id: number; method: string; params?: unknown }
   | { method: string; params?: unknown }
@@ -125,7 +134,8 @@ export function createPeer(
     if (!p) return;
     pending.delete(msg.id);
     clearTimeout(p.timer);
-    if ("error" in msg) p.reject(new Error(msg.error.message));
+    if ("error" in msg)
+      p.reject(new RemoteError(msg.error.code, msg.error.message));
     else p.resolve(msg.result);
   }
 

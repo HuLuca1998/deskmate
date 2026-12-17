@@ -20,7 +20,7 @@ const CACHE_MS = 15_000;
 const SKIP = new Set(["node_modules", ".git"]);
 
 /**
- * @ 引用的文件列表（adr-031 §6）：Git 仓库用 ls-files（认 .gitignore），否则限深度、限条数地走目录。
+ * @ 引用的文件列表（adr-033 §6）：Git 仓库用 ls-files（认 .gitignore），否则限深度、限条数地走目录。
  * 按目录缓存 15 秒；q 空着时 Git 里改过的文件排前面。
  */
 export class ProjectFiles {
@@ -54,7 +54,7 @@ export class ProjectFiles {
   }
 
   /**
-   * 一个路径认不认得（adr-031 §6、§8）：相对工作目录的、或在工作目录里的绝对路径；
+   * 一个路径认不认得（adr-033 §6、§8）：相对工作目录的、或在工作目录里的绝对路径；
    * 绝对路径落在 home（项目目录）里、而对话另有工作区时，按相对路径到工作区里找。
    * 文件夹的路径以 / 结尾并带 dir。
    */

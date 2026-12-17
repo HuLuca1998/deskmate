@@ -67,7 +67,7 @@ export function ChatPanel({
   const feed = useFeed(folded);
   const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
-  // 拖文件进对话（adr-031）：整个面板都能放，交给输入框；归档了没有输入框，不接
+  // 拖文件进对话（adr-033）：整个面板都能放，交给输入框；归档了没有输入框，不接
   const drop = useDropZone(
     (files, folders) => composer.current?.drop(files, folders),
     meta !== undefined && meta.archivedAt === undefined,
@@ -226,7 +226,8 @@ export function ChatPanel({
                             <ItemView
                               item={item}
                               sessionId={sessionId}
-                              root={project?.path}
+                              // 工具卡里的路径按对话自己的工作区截短（在工作区里干时），不然是一长串绝对路径
+                              root={meta?.cwd ?? project?.path}
                               answering={item.kind === "ask" && actions.answer.pending}
                               onAnswer={answer}
                               replyEnd={ends.has(item.key)}

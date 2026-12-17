@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { AgentId } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
@@ -7,14 +8,29 @@ import { fingerprint, runCheck } from "../modules/goals/probe.ts";
 import type { GoalService } from "../modules/goals/service.ts";
 import { createGoals } from "../modules/goals/wire.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
+import type { Vault } from "../modules/mcp/secrets.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { OwnerService } from "../modules/owner/service.ts";
 import { ProjectService } from "../modules/projects/service.ts";
+import { VarValues, varsPrompt } from "../modules/projects/vars.ts";
 import { RoleService } from "../modules/roles/service.ts";
 import { DispatchService } from "../modules/sessions/dispatch.ts";
 import { SessionService } from "../modules/sessions/service.ts";
+import type { SessionDeps } from "../modules/sessions/service-core.ts";
 import { JsonFile } from "../store/json-file.ts";
 import type { Supervisor } from "../supervisor/supervisor.ts";
+import {
+  isRepo,
+  listBranches,
+  openChatSpace,
+  remoteDefault,
+  renameChatBranch,
+} from "../worktree/chat-worktree.ts";
+import {
+  inspectChatSpace,
+  removeChatSpace,
+  sizeKb,
+} from "../worktree/chat-worktree-clean.ts";
 import { helperSpaces } from "../worktree/helper-worktree.ts";
 import { type Launch, processLauncher, type Resolve } from "./acp/process.ts";
 import { readIcon } from "./agents/icon.ts";
@@ -63,6 +79,8 @@ export function createChatWith(opts: {
   launch?: Launch;
   /** agent 进程经它起（独立进程组，退出时整组收掉，adr-030 §9） */
   supervisor?: Supervisor;
+  /** 项目环境变量的值怎么加密（adr-031 §2）：客户端里是钥匙串；不给就不能填值 */
+  vault?: Vault;
 }): Chat {
   const data = opts.home ? path.join(opts.home.dataDir, "sessions") : undefined;
   const ownerDir = opts.home
@@ -81,6 +99,15 @@ export function createChatWith(opts: {
       pickFolder: () => opts.host.pickFolder(),
       reveal: (dir) => opts.host.reveal(dir),
       onRemoved: (id) => sessions?.removeProject(id),
+      git: { isRepo, remoteDefault, listBranches },
+      ...(opts.vault
+        ? {
+            values: new VarValues(
+              new JsonFile(opts.home?.configDir, "project-secrets-v1.json"),
+              opts.vault,
+            ),
+          }
+        : {}),
     },
   );
   const mcp = opts.mcp.service;
@@ -123,12 +150,29 @@ export function createChatWith(opts: {
     launch,
     version: opts.version,
     idleMs: IDLE_MS,
-    // 主人传上来的附件（adr-031 §2）：只放内存时不给，用临时目录
+    // 主人传上来的附件（adr-033 §2）：只放内存时不给，用临时目录
     ...(opts.home
       ? { attachmentsDir: path.join(opts.home.dataDir, "attachments") }
       : {}),
     installed,
-    bridge: (s) => dispatch?.bridge(s),
+    // 系统提示词：派遣的规矩 + 项目环境变量的名字和用途（adr-026、adr-031 §2）
+    bridge: (s) =>
+      withVars(dispatch?.bridge(s), varsPrompt(projects.varsOf(s.projectId))),
+    // 起 agent 进程时才解开变量的值放进环境；解不开的在对话里说一声
+    // 主对话从基础分支单开工作区（adr-031 §4），和子 agent 的放在同一个根下
+    ...(opts.home
+      ? { chatSpaces: chatSpacesAt(path.join(opts.home.dataDir, "worktrees")) }
+      : {}),
+    projectEnv: async (s) => {
+      const got = await projects.envOf(s.projectId);
+      if (got.missing.length > 0)
+        sessions?.note(s.id, {
+          t: Date.now(),
+          type: "notice",
+          text: `Deskmate: project variable(s) ${got.missing.join(", ")} have no value on this computer and were not set.`,
+        });
+      return got.env;
+    },
     agentSettings: {
       chosenFor: (agent) => agents.chosenFor(agent),
       observe: (agent, config, version) =>
@@ -192,6 +236,9 @@ export function createChatWith(opts: {
     agentDir: (agent) =>
       opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,
   });
+  // 启动后补清一次（adr-031 §5）：已归档对话的工作区后来变干净了（比如 PR 合了）就清掉
+  if (opts.home)
+    setTimeout(() => void sessions?.sweepSpaces(), SWEEP_DELAY_MS).unref();
   return {
     projects,
     sessions,
@@ -207,6 +254,55 @@ export function createChatWith(opts: {
       projects.flush();
       owner.flush();
       agents.flush();
+    },
+  };
+}
+
+const SWEEP_DELAY_MS = 30_000;
+
+/** 派遣的系统提示词后面接上项目变量那一段；两样都没有就不带（不改原来「没有桥」的行为） */
+function withVars(
+  bridge: { systemPrompt: string; agentDir?: string } | undefined,
+  vars: string,
+): { systemPrompt: string; agentDir?: string } | undefined {
+  if (!vars) return bridge;
+  if (!bridge) return { systemPrompt: vars };
+  return { ...bridge, systemPrompt: `${bridge.systemPrompt}\n\n${vars}` };
+}
+
+/** 主对话的工作区开在 root/<项目 id>/chat-<编号>，分支 deskmate/chat-<编号>；基础分支不给就跟远端默认 */
+function chatSpacesAt(at: string): NonNullable<SessionDeps["chatSpaces"]> {
+  // 用真实路径：/var → /private/var 这类软链会让 agent 算出一长串 ../（它们按真实路径算相对路径）
+  fs.mkdirSync(at, { recursive: true });
+  const root = fs.realpathSync(at);
+  return {
+    async open(repo, key, base) {
+      if (!(await isRepo(repo))) return "not-repo";
+      const from = base ?? (await remoteDefault(repo));
+      if (!from) return undefined;
+      const tail = key.split("/").pop() ?? key;
+      return openChatSpace(
+        repo,
+        path.join(root, key),
+        `deskmate/${tail}`,
+        from,
+      );
+    },
+    rename: renameChatBranch,
+    inspect: inspectChatSpace,
+    remove: removeChatSpace,
+    size: sizeKb,
+    defaultBase: remoteDefault,
+    dirs(projectId) {
+      const at = path.join(root, projectId);
+      try {
+        return fs
+          .readdirSync(at, { withFileTypes: true })
+          .filter((e) => e.isDirectory())
+          .map((e) => path.join(at, e.name));
+      } catch {
+        return [];
+      }
     },
   };
 }

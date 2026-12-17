@@ -35,8 +35,12 @@ export interface BridgeDeps {
   media?: () => MediaSource | undefined;
   /** 这个插件要正在播放的推送：后台收 media 通知，页面收 plugins.event 的 media */
   watchMedia?(id: string): void;
-  /** 对话里认一个路径（adr-031 §8）：对话不在时抛错，路径不认得回 undefined */
+  /** 对话里认一个路径（adr-033 §8）：对话不在时抛错，路径不认得回 undefined */
   refOf?(session: string, path: string): FileRef | undefined;
+  /** 项目资源（插件接口 2.3，adr-032 §4）：插件报清单，项目设置里勾 */
+  resources?: () =>
+    | { provide(plugin: string, items: unknown): void }
+    | undefined;
   /** 主人的项目：后台要读文件、跑 git 时知道在哪 */
   projects?: () => { id: string; name: string; path: string }[];
   /** 页面发的 broadcast 给后台，后台发的给页面；from 是谁发的 */
@@ -163,6 +167,33 @@ const METHODS: Record<string, Method> = {
       c.deps.tools?.()?.set(c.id, tools);
     },
   },
+  // 密钥（插件接口 2.3，adr-032 §3.1）：只有后台能碰，页面要存密码经 ctx.call 交给后台
+  "secrets.get": {
+    only: "backend",
+    run: (c) => c.deps.state.secrets.get(c.id, text(c.p.key, "key", 64)),
+  },
+  "secrets.set": {
+    only: "backend",
+    run: (c) =>
+      c.deps.state.secrets.set(
+        c.id,
+        text(c.p.key, "key", 64),
+        c.p.value ?? null,
+      ),
+  },
+  "secrets.keys": {
+    only: "backend",
+    run: (c) => c.deps.state.secrets.keys(c.id),
+  },
+  "resources.provide": {
+    only: "backend",
+    run: (c) => {
+      const r = c.deps.resources?.();
+      if (!r) throw new ApiError(ERRORS.notFound);
+      r.provide(c.id, c.p.items);
+      return null;
+    },
+  },
   "projects.list": {
     only: "backend",
     run: (c) => c.deps.projects?.() ?? [],
@@ -248,7 +279,7 @@ function openTarget(c: BridgeCall): unknown {
 }
 
 /**
- * 页面往对话的输入框里加一个 @ 引用（adr-031 §8）：这里只认对话和路径，回认好的引用；
+ * 页面往对话的输入框里加一个 @ 引用（adr-033 §8）：这里只认对话和路径，回认好的引用；
  * 插进输入框由界面转接做，只落在发起的那个窗口
  */
 function addRef(c: BridgeCall): unknown {

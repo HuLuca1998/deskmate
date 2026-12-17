@@ -38,6 +38,8 @@ export interface LiveDeps {
   /** 这个对话的 MCP 挂载（ACP mcpServers 的写法），按 agent 支不支持 http 挑 */
   mcpServers(http: boolean): unknown[];
   cwd(): string;
+  /** 起进程前要备好的（工作目录被清掉了就重开，adr-031 §5）；出错不挡起进程 */
+  ready?(): Promise<void>;
   idleMs: number;
   quietMs?: number;
   /**
@@ -45,6 +47,8 @@ export interface LiveDeps {
    * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
    */
   bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
+  /** 起进程时多放进环境的（项目环境变量的值，adr-031 §2）；不放进对话、不进系统提示词 */
+  env?(): Promise<Record<string, string> | undefined> | undefined;
   /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
   nativeAgent?(): void;
   /** 一轮结束了（含轮外的话说完）：记录已经记好 */
@@ -111,14 +115,21 @@ export class LiveSession {
 
   private async open(): Promise<AgentLink> {
     const d = this.d;
-    const s = d.stored();
     this.closing = false;
     d.status("starting");
+    await d.ready?.().catch(() => undefined);
+    const s = d.stored();
     let opened: AgentLink | undefined;
     const agent = this.agent;
     const bridge = d.bridge?.();
     // 不许用自带子 agent 的进程级开关（有的话）：只在走 Deskmate 派活时带
-    const env = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
+    const native = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
+    // 项目环境变量：只差进环境（以找 agent 时读到的 shell 环境为底，process.ts 再并）
+    const project = await d.env?.();
+    const env =
+      native || (project && Object.keys(project).length > 0)
+        ? { ...project, ...native }
+        : undefined;
     const link = await AgentLink.open(
       d.launch(
         env ? { command: agent.command, args: agent.args, env } : agent,
@@ -253,7 +264,7 @@ export class LiveSession {
 
   /**
    * 跑一轮：调用方已经记了用户的话和 turnStart。
-   * attach：附件按这家报的能力转成内容块（adr-031 §5），握完手才知道能力，所以交一个函数进来
+   * attach：附件按这家报的能力转成内容块（adr-033 §5），握完手才知道能力，所以交一个函数进来
    */
   async prompt(
     text: string,

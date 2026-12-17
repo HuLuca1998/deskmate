@@ -49,8 +49,29 @@ const many =
   (raw: unknown) =>
     arr(s)(raw) ?? [];
 
-/** 项目：本机的一个文件夹（绝对路径） */
-const project = obj({ id, name: str(500), path: str(), addedAt: num });
+/**
+ * 项目的一条环境变量（adr-031 §2）：只有名字和用途；set 表示主人填过值（值本身接口不给）。
+ * 存盘里没有 set，列出来时按加密的那份现算
+ */
+const projectVar = obj({
+  name: str(64),
+  purpose: str(500),
+  set: opt(bool),
+});
+/** 项目：本机的一个文件夹（绝对路径）；vars 是给 AI 用的环境变量清单 */
+const project = obj({
+  id,
+  name: str(500),
+  path: str(),
+  addedAt: num,
+  vars: opt(arr(projectVar, 100)),
+  /** 主人手动选的基础分支（adr-031 §3）；没有就跟远端的默认分支 */
+  base: opt(str(200)),
+  /** 新对话开不开独立工作区（product.md 第 147 条，默认开）；只存关掉的 false */
+  worktree: opt(bool),
+  /** 这台机器没有钥匙串，变量的值是明文存的（纯 Node 起的服务）；只在列出时带，不存 */
+  plainSecrets: opt(bool),
+});
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
   id: lit(AGENT_IDS),
@@ -95,6 +116,9 @@ const sessionMeta = obj({
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
   step: opt(str(300)),
+  /** 在自己的工作区里干时的目录和分支（adr-031 §4）；在项目目录里就没有 */
+  cwd: opt(str()),
+  branch: opt(str(500)),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });
@@ -116,6 +140,10 @@ const environment = obj({
   host: str(500),
   project: obj({ name: str(500), path: str() }),
   git: opt(obj({ branch: str(500), worktree: bool })),
+  /** 对话在自己的工作区里干时，工作区的路径（adr-031 §4）；在项目目录里就没有 */
+  cwd: opt(str()),
+  /** 工作区从哪个基础分支开的 */
+  base: opt(str(200)),
   instructions: many(str(200)),
   agent: obj({ id: lit(AGENT_IDS), name: str(200), version: opt(str(100)) }),
   config: many(configOption),
@@ -123,7 +151,52 @@ const environment = obj({
   usage: opt(usage),
 });
 
+/**
+ * 选基础分支用（adr-031 §3）：repo 表示项目是不是 git 仓库；remoteDefault 是远端的默认分支，
+ * base 是主人手动选的（没有就跟 remoteDefault）
+ */
+const projectBranches = obj({
+  repo: bool,
+  branches: arr(str(200), 5000),
+  remoteDefault: opt(str(200)),
+  base: opt(str(200)),
+});
+export const readProjectBranches = projectBranches;
+
+/**
+ * 对话工作区查出来的样子（adr-031 §5）：clean 能清；dirty 有没提交的改动；unmerged 有没进基础分支的提交；
+ * gone 目录已经没了；failed 查不了。changes 是没提交的文件，commits 是没进基础分支的提交标题，各最多 20 条
+ */
+export const SPACE_STATES = [
+  "clean",
+  "dirty",
+  "unmerged",
+  "gone",
+  "failed",
+] as const;
+export type SpaceState = (typeof SPACE_STATES)[number];
+export interface SpaceReport {
+  state: SpaceState;
+  branch?: string;
+  changes: string[];
+  commits: string[];
+}
+/** 项目下「留着的工作区」的一条：哪个对话的（对话删了就没有）、占多少磁盘 */
+const keptSpace = obj({
+  dir: str(4000),
+  branch: opt(str(200)),
+  session: opt(id),
+  title: opt(str(1000)),
+  state: lit(SPACE_STATES),
+  changes: arr(str(4000), 20),
+  commits: arr(str(1000), 20),
+  sizeKb: opt(num),
+});
+export const readKeptSpaces = many(keptSpace);
+export type KeptSpace = Out<typeof keptSpace>;
+export type ProjectBranches = Out<typeof projectBranches>;
 export type Project = Out<typeof project>;
+export type ProjectVar = Out<typeof projectVar>;
 export type AgentInfo = Out<typeof agentInfo>;
 export type ConfigOption = Out<typeof configOption>;
 export type Usage = Out<typeof usage>;

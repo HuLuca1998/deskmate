@@ -296,6 +296,19 @@ function buildContext(init: Init) {
       list: () =>
         request<{ id: string; name: string; path: string }[]>("projects.list"),
     },
+    /** 加密存的密钥（插件接口 2.3）：get 没填过回 null，set 传 null 是删 */
+    secrets: {
+      get: (key: string) => request<string | null>("secrets.get", { key }),
+      set: (key: string, value: string | null) =>
+        request<void>("secrets.set", { key, value }).then(() => undefined),
+      keys: () => request<string[]>("secrets.keys"),
+    },
+    /** 项目资源（插件接口 2.3）：报一整张清单，主人在项目设置里给每个项目勾；工具调用的 origin.resources 是本项目勾了的 id */
+    resources: {
+      provide: (
+        items: { id: string; kind: string; name: string; note?: string }[],
+      ) => request<void>("resources.provide", { items }).then(() => undefined),
+    },
     open: (target: unknown, opts?: { session?: string; source?: string }) =>
       request<{ target: unknown }>("open", { target, ...opts }).then(
         (r) => r.target,

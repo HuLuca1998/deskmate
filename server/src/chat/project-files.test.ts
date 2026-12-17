@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { ProjectFiles } from "./project-files.ts";
 
-/** 认一个路径（adr-031 §6、§8）：相对的、绝对的、对话另有工作区的、跑出去的 */
+/** 认一个路径（adr-033 §6、§8）：相对的、绝对的、对话另有工作区的、跑出去的 */
 const root = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "deskmate-refs-")),
 );

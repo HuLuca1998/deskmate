@@ -78,14 +78,14 @@ export function Composer({
 }) {
   const { t } = useT();
   const words = configWords(t);
-  // 草稿按对话存盘：面板被挤出缓存、刷新后都还在（找茬 C08）；传好的附件一起记着（adr-031）
+  // 草稿按对话存盘：面板被挤出缓存、刷新后都还在（找茬 C08）；传好的附件一起记着（adr-033）
   const [draft] = useState(() => loadDraft(sessionId));
   const [text, setText] = useState(draft.text);
   const att = useAttachments(sessionId, draft.files ?? []);
   const area = useRef<HTMLTextAreaElement>(null);
   const plus = useRef<PlusHandle>(null);
   const mention = useMention(sessionId, text, setText, area);
-  // 插件页面（文件树「加到对话」）加来的引用落在这个输入框（adr-031 §8）
+  // 插件页面（文件树「加到对话」）加来的引用落在这个输入框（adr-033 §8）
   useEffect(() => onComposerRef(sessionId, mention.addRef), [sessionId, mention.addRef]);
   const [scroll, setScroll] = useState(0);
   const focusEnd = (value: string) => focusAt(area.current, value.length);

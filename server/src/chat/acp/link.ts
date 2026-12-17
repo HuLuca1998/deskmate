@@ -32,7 +32,7 @@ export interface AgentHello {
   systemPrompt: boolean;
   /** 认额外目录（`additionalDirectories`） */
   dirs: boolean;
-  /** 话里能带图片、能内嵌文件全文（`promptCapabilities`，adr-031 §5） */
+  /** 话里能带图片、能内嵌文件全文（`promptCapabilities`，adr-033 §5） */
   image: boolean;
   embedded: boolean;
 }
@@ -203,7 +203,7 @@ export class AgentLink {
     );
   }
 
-  /** 一轮：主人的话在前，附件转成的内容块跟在后面（adr-031 §5） */
+  /** 一轮：主人的话在前，附件转成的内容块跟在后面（adr-033 §5） */
   async prompt(
     sessionId: string,
     text: string,

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { FileRef } from "../../../../server/src/contract/chat/attachments.ts";
 import { deliverComposerRef, insertRef, onComposerRef } from "./composer-bus.ts";
 
-/** 插件页面加来的 @ 引用（adr-031 §8）：交给哪个输入框、插在哪 */
+/** 插件页面加来的 @ 引用（adr-033 §8）：交给哪个输入框、插在哪 */
 describe("insertRef", () => {
   it("空的：插 @路径 加一个空格", () => {
     assert.deepEqual(insertRef("", 0, "src/a.ts"), { text: "@src/a.ts ", caret: 10 });

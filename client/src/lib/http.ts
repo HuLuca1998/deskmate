@@ -57,10 +57,12 @@ export function unwrap(json: unknown): unknown {
 
 export interface RequestOptions {
   body?: unknown;
-  /** 原始字节的请求体（附件上传，adr-031 §4）：Content-Type 用它自己的类型，超时放长 */
+  /** 原始字节的请求体（附件上传，adr-033 §4）：Content-Type 用它自己的类型，超时放长 */
   raw?: Blob;
   query?: Record<string, string>;
   signal?: AbortSignal;
+  /** 慢的接口（要拉远端、量磁盘）放宽超时；默认 15 秒 */
+  timeoutMs?: number;
 }
 
 /** 传附件给的时间：局域网里几十 MB 也够 */
@@ -70,7 +72,10 @@ const RAW_TIMEOUT_MS = 120_000;
 export async function request(route: RouteDef, opts: RequestOptions = {}): Promise<unknown> {
   const { base, token } = await getEndpoint();
   const query = opts.query ? `?${new URLSearchParams(opts.query)}` : "";
-  const signals = [AbortSignal.timeout(opts.raw ? RAW_TIMEOUT_MS : TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])];
+  const signals = [
+    AbortSignal.timeout(opts.timeoutMs ?? (opts.raw ? RAW_TIMEOUT_MS : TIMEOUT_MS)),
+    ...(opts.signal ? [opts.signal] : []),
+  ];
   const type = opts.raw ? opts.raw.type || "application/octet-stream" : "application/json";
   const body = opts.raw ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body));
   let response: Response;
@@ -98,7 +103,7 @@ export async function request(route: RouteDef, opts: RequestOptions = {}): Promi
 }
 
 /**
- * 取原始字节（附件的图片、文字，adr-031 §4）：成功回 Blob；出错时服务回的是信封，照常拆成 ApiError。
+ * 取原始字节（附件的图片、文字，adr-033 §4）：成功回 Blob；出错时服务回的是信封，照常拆成 ApiError。
  * <img> 带不了令牌，界面拿这个换成 blob 地址
  */
 export async function requestBytes(route: RouteDef, query: Record<string, string>): Promise<Blob> {

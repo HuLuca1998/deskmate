@@ -38,6 +38,8 @@ export interface McpToolView {
   enabled: boolean;
   effect: ToolEffect;
   approval: ToolApproval;
+  /** 插件要求永远每次问（adr-032 §3.1）：「调用前」锁在每次问 */
+  locked?: boolean;
   /** 交给 agent 时的名字：<服务>__<工具> */
   exposedAs: string;
 }
@@ -346,6 +348,7 @@ function readToolView(raw: unknown): McpToolView | undefined {
     enabled: r.enabled,
     effect,
     approval,
+    ...(r.locked === true ? { locked: true } : {}),
     exposedAs,
   };
 }

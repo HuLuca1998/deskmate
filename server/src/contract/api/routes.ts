@@ -7,7 +7,7 @@ export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export interface RouteDef {
   method: Method;
   path: string;
-  /** 请求体或回复是原始字节，不是 JSON 信封（附件的上传和取回，adr-031 §4） */
+  /** 请求体或回复是原始字节，不是 JSON 信封（附件的上传和取回，adr-033 §4） */
   raw?: true;
 }
 
@@ -85,6 +85,10 @@ export const ROUTES = {
   mcpDelete: route("DELETE", "/api/v1/mcp/deleteServer"),
   mcpCreateMount: route("POST", "/api/v1/mcp/createMount"),
   mcpDeleteMount: route("DELETE", "/api/v1/mcp/deleteMount"),
+  /** 项目资源（adr-032 §4）：?project= 回按插件分组的清单和勾选 */
+  resourcesList: route("GET", "/api/v1/resources/listResources"),
+  /** { project, plugin, ids } */
+  resourcesSave: route("PUT", "/api/v1/resources/saveSelection"),
   projectsList: route("GET", "/api/v1/projects/listProjects"),
   projectsAdd: route("POST", "/api/v1/projects/addProject"),
   projectsDelete: route("DELETE", "/api/v1/projects/deleteProject"),
@@ -92,6 +96,11 @@ export const ROUTES = {
   projectsListFolders: route("GET", "/api/v1/projects/listFolders"),
   projectsGetPathKind: route("GET", "/api/v1/projects/getPathKind"),
   projectsPickFolder: route("POST", "/api/v1/projects/pickFolder"),
+  projectsSaveVar: route("PUT", "/api/v1/projects/saveVar"),
+  projectsDeleteVar: route("DELETE", "/api/v1/projects/deleteVar"),
+  projectsListBranches: route("GET", "/api/v1/projects/listBranches"),
+  projectsSaveBase: route("PUT", "/api/v1/projects/saveBase"),
+  projectsSaveWorktree: route("PUT", "/api/v1/projects/saveWorktree"),
   goalsGet: route("GET", "/api/v1/goals/getGoal"),
   goalsSave: route("PUT", "/api/v1/goals/saveGoal"),
   goalsUpdate: route("PUT", "/api/v1/goals/updateGoal"),
@@ -107,6 +116,8 @@ export const ROUTES = {
   sessionsGetTree: route("GET", "/api/v1/sessions/getTree"),
   sessionsUpdate: route("PUT", "/api/v1/sessions/updateSession"),
   sessionsDelete: route("DELETE", "/api/v1/sessions/deleteSession"),
+  sessionsListKeptSpaces: route("GET", "/api/v1/sessions/listKeptSpaces"),
+  sessionsDeleteKeptSpace: route("DELETE", "/api/v1/sessions/deleteKeptSpace"),
   sessionsSendPrompt: route("POST", "/api/v1/sessions/sendPrompt"),
   sessionsUploadFile: route("POST", "/api/v1/sessions/uploadFile", "raw"),
   sessionsGetFile: route("GET", "/api/v1/sessions/getFile", "raw"),

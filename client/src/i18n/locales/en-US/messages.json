@@ -47,7 +47,8 @@
       "permission": "The plugin did not declare this permission: {{name}}",
       "git": "git failed while fetching the plugin: {{detail}}",
       "rateLimited": "The plugin is calling too often. Try again shortly.",
-      "fetch": "The plugin's request failed: {{detail}}"
+      "fetch": "The plugin's request failed: {{detail}}",
+      "callFailed": "The plugin hit an error: {{detail}}"
     },
     "media": {
       "unavailable": "Now playing isn't available on this Mac (media-control is missing or doesn't work on this macOS)."

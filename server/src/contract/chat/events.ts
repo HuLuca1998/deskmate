@@ -154,7 +154,7 @@ const contextSource = obj({
 const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
 const chatEvent = tagged("type", {
-  /** 主人说的话；files 是带的附件、refs 是文字里认出来的 @ 引用（adr-031），旧记录没有 */
+  /** 主人说的话；files 是带的附件、refs 是文字里认出来的 @ 引用（adr-033），旧记录没有 */
   user: obj({
     t,
     text: str(LIMITS.text),

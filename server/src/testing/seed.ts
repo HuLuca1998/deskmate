@@ -60,7 +60,22 @@ export async function seedDemo(
   const want = opts.seed.split(",");
   if (!opts.real && want.includes("team") && added)
     await seedTeam(services.chat, added.id);
+  if (!opts.real && want.includes("spaces") && added)
+    await seedKeptSpace(services, added.id);
   seedMemo(services, events);
+}
+
+/**
+ * 「spaces」场景（adr-031 §5）：一个已归档、工作区里留着没提交改动的对话，项目设置的「留着的工作区」才有东西可看
+ */
+async function seedKeptSpace(services: Services, projectId: string) {
+  const sessions = services.chat.sessions;
+  const meta = await sessions.create(projectId, "codex");
+  const dir = sessions.raw(meta.id)?.cwd;
+  if (!dir) return;
+  fs.writeFileSync(path.join(dir, "NOTES.md"), "draft release notes\n");
+  await sessions.update(meta.id, { title: "Draft release notes" });
+  await sessions.update(meta.id, { archived: true });
 }
 
 /**

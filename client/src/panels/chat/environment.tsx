@@ -60,6 +60,19 @@ export function EnvironmentPane({ id, project }: { id: string; project: string }
             t("chat:env.path"),
             <span className="font-mono text-caption text-muted-foreground">{env.project.path}</span>,
           )}
+          {env.cwd
+            ? row(
+                t("chat:env.space"),
+                <span data-env-space="" className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-mono text-caption break-all text-muted-foreground">{env.cwd}</span>
+                  {env.base ? (
+                    <span className="text-caption text-muted-foreground">
+                      {t("chat:env.spaceBase", { base: env.base })}
+                    </span>
+                  ) : null}
+                </span>,
+              )
+            : null}
           {env.git
             ? row(
                 t("chat:env.git"),

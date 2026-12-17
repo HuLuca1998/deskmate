@@ -4,7 +4,7 @@ import { MAX_ATTACHMENTS } from "../../../../../server/src/contract/chat/attachm
 import { useT } from "../../../i18n/use-t.ts";
 
 /**
- * 从访达、桌面拖文件进对话（adr-031 §3）：整个对话面板都能放，拖到上面盖一层「松手放进对话」。
+ * 从访达、桌面拖文件进对话（adr-033 §3）：整个对话面板都能放，拖到上面盖一层「松手放进对话」。
  * 只认带文件的拖动，dockview 挪面板、文件树里拖东西不受影响；拖进来的文件夹浏览器给不出路径，单独交出名字。
  */
 export function useDropZone(onDrop: (files: File[], folders: string[]) => void, enabled: boolean) {

@@ -15,7 +15,7 @@ import {
 } from "../contract/chat/attachments.ts";
 
 /**
- * 对话附件的存盘（adr-031 §2）：<根>/<对话 id>/<内容哈希>.<扩展名>，同一份内容只存一份。
+ * 对话附件的存盘（adr-033 §2）：<根>/<对话 id>/<内容哈希>.<扩展名>，同一份内容只存一份。
  * 根不给（只放内存的自查、测试）时用系统临时目录下的一个新目录，进程退出不管它。
  */
 export class AttachmentStore {
@@ -111,7 +111,7 @@ function extOf(name: string, mime: string | undefined): string {
   return /^[a-z0-9]{1,8}$/.test(ext) ? ext : "bin";
 }
 
-/** 内嵌全文的文本文件上限（adr-031 §5） */
+/** 内嵌全文的文本文件上限（adr-033 §5） */
 const EMBED_MAX = 256 * 1024;
 
 export interface PromptCaps {
@@ -136,7 +136,7 @@ export type ContentBlock =
     };
 
 /**
- * 附件和 @ 引用转成内容块（adr-031 §5）。文字里接不住的（agent 不收内嵌）由 tail 接在主人的话后面。
+ * 附件和 @ 引用转成内容块（adr-033 §5）。文字里接不住的（agent 不收内嵌）由 tail 接在主人的话后面。
  * 读不到的附件跳过（对话删了一半、手动删了文件），不让整句发不出去。
  */
 export function promptBlocks(

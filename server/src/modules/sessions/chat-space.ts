@@ -1,0 +1,203 @@
+import fs from "node:fs";
+import type { StoredSession } from "../../chat/store.ts";
+import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { KeptSpace, SpaceReport } from "../../contract/chat/views.ts";
+import type { ChatSpaces } from "./service-core.ts";
+
+/**
+ * 主对话自己的工作区（adr-031 §4）：建对话时开（ACP 建会话那一刻就定了工作目录，不能等第一条消息）；
+ * 第一条消息以后按消息给分支换个看得懂的名字。会话这一层不认识 git，怎么开交给 ChatSpaces。
+ */
+
+/** 新对话要不要工作区、从哪个分支开（新对话下拉里选的）；不给就是默认：开，从项目的基础分支 */
+export interface SpaceWish {
+  worktree?: boolean;
+  base?: string;
+}
+
+const PREFIX = "chat-";
+
+/**
+ * 给新主对话开：回要并进存盘的几项（cwd、branch、base），开不出来回一句给对话的说明。
+ * 项目不是 git 仓库、主人关了开关：什么都不回，照旧在项目目录里干
+ */
+export async function openChatSpace(
+  spaces: ChatSpaces | undefined,
+  project: { id: string; path: string; base?: string; worktree?: boolean },
+  id: string,
+  wish: SpaceWish | undefined,
+): Promise<{
+  fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
+  notice?: string;
+}> {
+  // 这一次的选择优先，没说就照项目的设置（默认开）
+  if (!spaces || (wish?.worktree ?? project.worktree) === false) return {};
+  const key = `${project.id}/${PREFIX}${id.slice(0, 8)}`;
+  const got = await spaces
+    .open(project.path, key, wish?.base ?? project.base)
+    .catch(() => undefined);
+  if (got === "not-repo") return {};
+  if (!got)
+    return {
+      notice:
+        "Deskmate: could not create a separate git worktree for this conversation (see the project's base branch); working directly in the project folder instead.",
+    };
+  return { fields: { cwd: got.dir, branch: got.branch, base: got.base } };
+}
+
+/**
+ * 第一条消息以后：分支还是开出来时的编号名（deskmate/chat-xxxxxxxx），就换成消息里几个英文词，
+ * 后面留编号免得重名。换不了就算了，回 undefined
+ */
+export async function renameChatSpace(
+  spaces: ChatSpaces | undefined,
+  s: StoredSession,
+  slug: string | undefined,
+): Promise<string | undefined> {
+  if (!spaces || !slug || s.parent || !s.cwd || !s.branch) return undefined;
+  const tail = `${PREFIX}${s.id.slice(0, 8)}`;
+  if (!s.branch.endsWith(`/${tail}`)) return undefined;
+  const to = `${s.branch.slice(0, -tail.length)}${slug}-${s.id.slice(0, 4)}`;
+  return spaces.rename(s.cwd, s.branch, to).catch(() => undefined);
+}
+
+/** 从第一条消息里取几个英文词当分支的短名；凑不出回 undefined（中文消息就留编号） */
+export function slugOf(text: string): string | undefined {
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter((w) => w.length > 1)
+    .slice(0, 5);
+  const slug = words.join("-").slice(0, 40).replace(/-+$/, "");
+  return slug.length >= 3 ? slug : undefined;
+}
+
+const KEPT: Record<string, string> = {
+  dirty: "it has uncommitted changes",
+  unmerged: "its branch has commits that are not in the base branch yet",
+  failed: "it could not be checked",
+};
+
+/**
+ * 主对话归档了（adr-031 §5）：工作区干净就删（目录和分支），不干净就留着，在对话里说明为什么、在哪。
+ * quiet：启动时补清用，留着的不再重复说
+ */
+export async function closeChatSpace(
+  spaces: ChatSpaces | undefined,
+  s: StoredSession | undefined,
+  repo: string,
+  note: (text: string) => void,
+  quiet = false,
+): Promise<void> {
+  if (!spaces || !s || s.parent || !s.cwd || !s.base) return;
+  const r = await spaces
+    .inspect(repo, s.cwd, s.base)
+    .catch((): SpaceReport => ({ state: "failed", changes: [], commits: [] }));
+  if (r.state === "gone") return;
+  const branch = r.branch ?? s.branch;
+  if (r.state === "clean") {
+    if (await spaces.remove(repo, s.cwd, branch, false))
+      note(
+        `Deskmate: this conversation was archived; its worktree had nothing left that is not in ${s.base} and was removed (branch ${branch}).`,
+      );
+    else if (!quiet)
+      note(
+        `Deskmate: this conversation was archived; its worktree could not be removed and was kept (${s.cwd}).`,
+      );
+    return;
+  }
+  if (quiet) return;
+  note(
+    `Deskmate: this conversation was archived; its worktree was kept because ${KEPT[r.state]} (${s.cwd}, branch ${branch}). Clean it up from the project's settings when you are done.`,
+  );
+}
+
+/**
+ * 取消归档以后再说话：工作区已经清掉了，就从同一个基础分支重新开一个（同一个目录名）。
+ * 不是主对话、本来就没有工作区、目录还在：回 undefined
+ */
+export async function reopenChatSpace(
+  spaces: ChatSpaces | undefined,
+  project: { id: string; path: string },
+  s: StoredSession,
+): Promise<Pick<StoredSession, "cwd" | "branch" | "base"> | undefined> {
+  if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
+    return undefined;
+  const got = await openChatSpace(spaces, { ...project, base: s.base }, s.id, {
+    base: s.base,
+  });
+  return got.fields;
+}
+
+/**
+ * 项目下「留着的工作区」（adr-031 §5）：工作区根下面的目录里，对话已经归档或删掉的那些。
+ * 正在用的（对话没归档）不列
+ */
+export async function keptSpaces(
+  spaces: ChatSpaces | undefined,
+  sessions: readonly StoredSession[],
+  project: { id: string; path: string; base?: string },
+): Promise<KeptSpace[]> {
+  if (!spaces) return [];
+  const fallback = project.base ?? (await spaces.defaultBase(project.path));
+  const fail = (): SpaceReport => ({
+    state: "failed",
+    changes: [],
+    commits: [],
+  });
+  const dirs = spaces.dirs(project.id).flatMap((dir) => {
+    const s = sessions.find((x) => x.cwd === dir && !x.parent);
+    if (s && s.archivedAt === undefined) return [];
+    const base = s?.base ?? fallback;
+    return base ? [{ dir, s, base }] : [];
+  });
+  // 远端只拉一次（第一个查的时候），其余的并行查本地
+  const first = dirs[0];
+  if (first)
+    await spaces.inspect(project.path, first.dir, first.base).catch(fail);
+  const rows = await Promise.all(
+    dirs.map(async ({ dir, s, base }) => {
+      const [r, size] = await Promise.all([
+        spaces.inspect(project.path, dir, base, false).catch(fail),
+        spaces.size(dir).catch(() => undefined),
+      ]);
+      if (r.state === "gone") return undefined;
+      const branch = r.branch ?? s?.branch;
+      const row: KeptSpace = {
+        dir,
+        state: r.state,
+        changes: r.changes,
+        commits: r.commits,
+        ...(branch ? { branch } : {}),
+        ...(s ? { session: s.id, title: s.title } : {}),
+        ...(size === undefined ? {} : { sizeKb: size }),
+      };
+      return row;
+    }),
+  );
+  return rows.filter((r): r is KeptSpace => r !== undefined);
+}
+
+/**
+ * 主人在「留着的工作区」里点了删除（已经看过会丢的文件和提交）：强删目录和分支。
+ * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删
+ */
+export async function deleteKeptSpace(
+  spaces: ChatSpaces | undefined,
+  sessions: readonly StoredSession[],
+  project: { id: string; path: string },
+  dir: string,
+): Promise<void> {
+  if (!spaces || !spaces.dirs(project.id).includes(dir))
+    throw new ApiError(ERRORS.invalid, { field: "dir" });
+  const s = sessions.find((x) => x.cwd === dir && !x.parent);
+  if (s && s.archivedAt === undefined)
+    throw new ApiError(ERRORS.invalid, { field: "dir" });
+  const fallback = await spaces.defaultBase(project.path);
+  const r = await spaces
+    .inspect(project.path, dir, s?.base ?? fallback ?? "main")
+    .catch(() => undefined);
+  await spaces.remove(project.path, dir, r?.branch ?? s?.branch, true);
+}

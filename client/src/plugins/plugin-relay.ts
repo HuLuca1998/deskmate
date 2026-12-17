@@ -55,7 +55,7 @@ export function relayFrame(
     const method = r.method;
     request(ROUTES.pluginsRelay, { body: { id: plugin, method, params: r.params ?? null, frame: key } })
       .then((data) => {
-        // 往对话里加引用（adr-031 §8）：服务端认好了，插进这个窗口里那个对话的输入框；没开着就当找不到
+        // 往对话里加引用（adr-033 §8）：服务端认好了，插进这个窗口里那个对话的输入框；没开着就当找不到
         if (method === "chat.addRef" && !deliverComposerRef(data))
           throw new ApiError(ERRORS.chatSessionNotFound.code, ERRORS.chatSessionNotFound.key);
         return data;

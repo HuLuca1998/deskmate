@@ -179,7 +179,7 @@ export const fakeChatLaunch: Launch = () => {
         // 报了「追加系统提示词」：Deskmate 的规矩（adr-026）走那个字段，不拼在第一句话前面，按原话演的那些戏才认得出
         sessionCapabilities: { resume: {}, systemPrompt: {} },
         mcpCapabilities: { http: true },
-        // 收图片、内嵌文件（adr-031 §5），和真 codex 报的一样
+        // 收图片、内嵌文件（adr-033 §5），和真 codex 报的一样
         promptCapabilities: { image: true, embeddedContext: true },
       },
       agentInfo: { name: "Codex", version: "2.13.0" },
@@ -210,7 +210,7 @@ export const fakeChatLaunch: Launch = () => {
           sessionId,
           update: u as never,
         });
-      // 「blocks」或带了附件、@ 引用：回收到的内容块种类，测附件交给 agent 的样子（adr-031 §5）
+      // 「blocks」或带了附件、@ 引用：回收到的内容块种类，测附件交给 agent 的样子（adr-033 §5）
       if (
         text.startsWith("blocks") ||
         first?.type !== "text" ||

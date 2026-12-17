@@ -257,7 +257,7 @@ export const RefillComposer = createContext<((text: string, files: readonly Atta
 export const Resend = createContext<((text: string, files: readonly Attachment[]) => void) | null>(null);
 
 /**
- * 主人发的话：靠右的气泡（AI Elements 官网的样子），附件摆在气泡上方（adr-031）；底下一排复制、编辑；
+ * 主人发的话：靠右的气泡（AI Elements 官网的样子），附件摆在气泡上方（adr-033）；底下一排复制、编辑；
  * 长的先收起，点「展开」看全（找茬 C09）。认得出的 @路径 画成能点开的文件名
  */
 function UserBubble({ sessionId, item }: { sessionId: string; item: Of<"user"> }) {

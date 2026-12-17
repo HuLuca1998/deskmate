@@ -476,7 +476,8 @@ test("中枢：回执、开场带入经同一条推送流发给插件，插件�
     }),
     [
       { type: "receipt.call", action: "redo", receipt: "m1" },
-      { type: "context.call", request: req },
+      // 没接项目资源时：谁都没勾
+      { type: "context.call", request: { ...req, resources: [] } },
     ],
   );
 });

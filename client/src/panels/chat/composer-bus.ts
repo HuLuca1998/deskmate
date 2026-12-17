@@ -1,7 +1,7 @@
 import { type FileRef, readFileRef } from "../../../../server/src/contract/chat/attachments.ts";
 
 /**
- * 插件页面往对话输入框里加的 @ 引用（adr-031 §8）：输入框挂上时按对话登记，
+ * 插件页面往对话输入框里加的 @ 引用（adr-033 §8）：输入框挂上时按对话登记，
  * 插件转接拿到服务端认好的引用后交到这里。只在本窗口里走，不经推送。
  */
 

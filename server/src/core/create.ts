@@ -11,7 +11,7 @@ import { startNowPlaying } from "../media/start.ts";
 import { AppService } from "../modules/app/service.ts";
 import { DiagService } from "../modules/diag/service.ts";
 import { DockService } from "../modules/dock/service.ts";
-import type { Vault } from "../modules/mcp/secrets.ts";
+import { PLAIN_VAULT } from "../modules/mcp/secrets.ts";
 import { OpenService } from "../modules/open/service.ts";
 import { PermissionService } from "../modules/permissions/service.ts";
 import { PlacementService } from "../modules/placements/service.ts";
@@ -19,6 +19,7 @@ import { DesktopCards } from "../modules/plugins/desktop.ts";
 import { settleWithin } from "../modules/plugins/restart.ts";
 import { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
+import { ResourceService } from "../modules/resources/service.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { StorageService } from "../modules/storage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
@@ -50,13 +51,6 @@ export interface Core {
   /** 收掉全部服务和子进程（幂等），最后调 host.exit */
   shutdown(code?: number): Promise<void>;
 }
-
-/** 没有钥匙串时：明文加前缀存，标明没加密（app 照常能用） */
-const PLAIN_VAULT: Vault = {
-  seal: async (text) => `plain:${text}`,
-  open: async (sealed) =>
-    sealed.startsWith("plain:") ? sealed.slice(6) : undefined,
-};
 
 export async function createCore(host: CoreHost): Promise<Core> {
   const home = host.homeDir ? createDeskmateHome(host.homeDir) : undefined;
@@ -114,6 +108,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
   const pluginState = new PluginState(
     { stateDir: home?.pluginsStateDir, cacheDir: home?.pluginsCacheDir },
     events,
+    host.vault ?? PLAIN_VAULT,
   );
   const storage = new StorageService({
     home,
@@ -169,6 +164,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
   const stack = createAgentStackWith({
     home,
     events,
+    vault: host.vault ?? PLAIN_VAULT,
     packaged: host.build.packaged,
     version: host.version,
     plugins: () => plugins,
@@ -208,6 +204,16 @@ export async function createCore(host: CoreHost): Promise<Core> {
   });
   const { environment, mcp, chat, codex } = stack;
   const open = new OpenService(chat.projects, events);
+  // 项目资源（adr-032 §4）：插件报清单，项目设置里勾；工具调用时按项目填进 origin
+  const resources = new ResourceService({
+    file: configFile("project-resources-v1.json"),
+    events,
+    plugins: () =>
+      plugins.activeAll().map((p) => ({ id: p.id, name: p.manifest.name })),
+    projects: () => chat.projects.list().map((p) => p.id),
+  });
+  mcp.service.hub.resourcesOf = (plugin, project) =>
+    resources.allowed(plugin, project);
   // 插件 2.0 的宿主（adr-030 §4）：有后台代码的插件一个 Node 进程，经看护器起
   const pluginHost = new NodePluginHosts({
     supervisor,
@@ -216,6 +222,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     state: pluginState,
     desktop,
     tools: () => mcp.service.hub,
+    resources: () => resources,
     open,
     refOf: (session, p) => chat.sessions.refOf(session, p),
     media: () => media,
@@ -255,6 +262,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     desktop,
     storage,
     mcp: mcp.service,
+    resources,
     mcpEndpoints: mcp.endpoints,
     environment,
     codex,

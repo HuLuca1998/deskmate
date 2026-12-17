@@ -4,6 +4,7 @@ import {
   readAttachments,
   STORED_NAME,
 } from "../../contract/chat/attachments.ts";
+import { branchNameOk } from "../../contract/chat/branch-name.ts";
 import { AGENT_IDS } from "../../contract/chat/views.ts";
 import type { Handler } from "../../http/router.ts";
 import { idOf } from "../projects/api.ts";
@@ -36,7 +37,15 @@ export const sessionsApi = (service: SessionService) => ({
     const b = body(raw);
     const agent = AGENT_IDS.find((a) => a === b.agent);
     if (!agent) throw new ApiError(ERRORS.invalid, { field: "agent" });
-    return service.create(idOf(b.projectId), agent);
+    // 新对话下拉里选的（adr-031 §4）：要不要工作区、从哪个分支开；不给就是默认
+    if (b.worktree !== undefined && typeof b.worktree !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "worktree" });
+    if (b.base !== undefined && !branchNameOk(b.base))
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    return service.create(idOf(b.projectId), agent, undefined, {
+      ...(b.worktree === undefined ? {} : { worktree: b.worktree }),
+      ...(b.base === undefined ? {} : { base: b.base }),
+    });
   }) satisfies Handler,
   sessionsGet: (({ query }) =>
     service.get(idOf(query.get("id")))) satisfies Handler,
@@ -70,9 +79,19 @@ export const sessionsApi = (service: SessionService) => ({
     }
     return service.update(idOf(b.id), patch);
   }) satisfies Handler,
+  /** 项目下「留着的工作区」（adr-031 §5）：归档或删掉的对话留下的、不干净的工作区 */
+  sessionsListKeptSpaces: (({ query }) =>
+    service.keptSpaces(idOf(query.get("projectId")))) satisfies Handler,
+  /** 主人看过会丢什么之后点了删除：强删那个工作区和分支 */
+  sessionsDeleteKeptSpace: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.dir !== "string" || b.dir.length === 0 || b.dir.length > 4000)
+      throw new ApiError(ERRORS.invalid, { field: "dir" });
+    return service.deleteKeptSpace(idOf(b.projectId), b.dir);
+  }) satisfies Handler,
   sessionsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
-  /** 有附件时文字可以空（adr-031 §4）；附件逐项查，坏一个整句不收 */
+  /** 有附件时文字可以空（adr-033 §4）；附件逐项查，坏一个整句不收 */
   sessionsSendPrompt: (({ body: raw }) => {
     const b = body(raw);
     const files = b.files === undefined ? [] : readAttachments(b.files);

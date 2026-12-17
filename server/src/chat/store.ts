@@ -50,9 +50,13 @@ const stored = obj({
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
   step: opt(str(300)),
-  /** 下级自己的工作区（adr-026 §3.3）：在哪、哪个分支；没有就在项目目录里干 */
+  /**
+   * 自己的工作区：在哪、哪个分支；没有就在项目目录里干。
+   * 下级的从上级的 HEAD 开（adr-026 §3.3），主对话的从基础分支开（adr-031 §4），base 记从哪个基础分支开的
+   */
   cwd: opt(str(4000)),
   branch: opt(str(200)),
+  base: opt(str(200)),
   mark: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;

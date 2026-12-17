@@ -56,6 +56,9 @@ export function createMcpWith(opts: {
         ...(manifest.permissions.freeTools
           ? { freeTools: manifest.permissions.freeTools }
           : {}),
+        ...(manifest.permissions.alwaysAsk
+          ? { alwaysAsk: manifest.permissions.alwaysAsk }
+          : {}),
       })),
     log: opts.log,
     ...(opts.supervisor ? { supervisor: opts.supervisor } : {}),

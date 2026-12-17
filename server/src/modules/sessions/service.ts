@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
-import { type PromptCaps, promptBlocks } from "../../chat/attachments.ts";
 import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { message } from "../../chat/live.ts";
@@ -20,9 +19,20 @@ import {
   type AgentId,
   type AgentInfo,
   type Environment,
+  type KeptSpace,
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
+import {
+  closeChatSpace,
+  deleteKeptSpace,
+  keptSpaces,
+  openChatSpace,
+  renameChatSpace,
+  reopenChatSpace,
+  type SpaceWish,
+  slugOf,
+} from "./chat-space.ts";
 import { type ContextAsk, gatherContext } from "./context.ts";
 import {
   findReceipt,
@@ -176,6 +186,7 @@ export class SessionService extends SessionCore {
       title: string;
       effect: "read" | "local" | "outward";
       args: unknown;
+      noAlways?: boolean;
     },
     waitMs = TOOL_ASK_MS,
   ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
@@ -190,7 +201,15 @@ export class SessionService extends SessionCore {
         input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
         options: [
           { id: "once", name: "Allow once", kind: "allow_once" },
-          { id: "always", name: "Always allow", kind: "allow_always" },
+          ...(tool.noAlways
+            ? []
+            : [
+                {
+                  id: "always",
+                  name: "Always allow",
+                  kind: "allow_always" as const,
+                },
+              ]),
           { id: "deny", name: "Reject", kind: "reject_once" },
         ],
       },
@@ -199,7 +218,8 @@ export class SessionService extends SessionCore {
     if (got.state !== "answered")
       return got.state === "cancelled" ? "timeout" : "deny";
     return got.answer.kind === "permission" &&
-      (got.answer.optionId === "once" || got.answer.optionId === "always")
+      (got.answer.optionId === "once" ||
+        (got.answer.optionId === "always" && !tool.noAlways))
       ? got.answer.optionId
       : "deny";
   }
@@ -216,8 +236,9 @@ export class SessionService extends SessionCore {
       cwd?: string;
       branch?: string;
     },
+    wish?: SpaceWish,
   ): Promise<SessionMeta> {
-    this.d.projects().get(projectId);
+    const project = this.d.projects().get(projectId);
     const { command } = AGENTS[agent];
     if (!(await this.d.installed(command)))
       throw new ApiError(ERRORS.chatAgentMissing, { command });
@@ -247,7 +268,13 @@ export class SessionService extends SessionCore {
           }
         : {}),
     };
-    this.d.store.put(s);
+    // 主对话自己的工作区（adr-031 §4）：要在起进程之前开好
+    const space = child
+      ? {}
+      : await openChatSpace(this.d.chatSpaces, project, s.id, wish);
+    this.d.store.put({ ...s, ...space.fields });
+    if (space.notice)
+      this.note(s.id, { t: now, type: "notice", text: space.notice });
     this.entry(s.id)
       .live.ensure()
       .catch((err) => this.failed(s.id, err));
@@ -275,7 +302,8 @@ export class SessionService extends SessionCore {
     const project = this.d.projects().get(s.projectId);
     const hello = this.entries.get(id)?.live.hello;
     const [git, mcpTools] = await Promise.all([
-      gitInfo(project.path),
+      // 在自己的工作区里就看工作区的分支（adr-031 §4）
+      gitInfo(this.cwdOf(id)),
       s.mount ? this.d.mounts.toolCount(s.mount).catch(() => 0) : 0,
     ]);
     const agent: Environment["agent"] = {
@@ -292,6 +320,9 @@ export class SessionService extends SessionCore {
       mcpTools,
     };
     if (git) env.git = git;
+    const cwd = this.cwdOf(id);
+    if (cwd !== project.path) env.cwd = cwd;
+    if (s.base) env.base = s.base;
     if (s.usage) env.usage = s.usage;
     return env;
   }
@@ -354,19 +385,7 @@ export class SessionService extends SessionCore {
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
-    // 主人的话里的 @ 引用、带的附件（adr-031）：只认工作目录里真有的；Deskmate 自己发的通知不认
-    const cwd = this.cwdOf(id);
-    const refs = notice ? [] : this.projectFiles.resolve(cwd, text);
-    const attach =
-      files.length || refs.length
-        ? (caps: PromptCaps) =>
-            promptBlocks(
-              files,
-              refs,
-              { store: this.attachments, session: id, cwd },
-              caps,
-            )
-        : undefined;
+    const { refs, attach } = this.extras(id, text, files, !!notice);
     // 归档的对话再说话就回到活跃里
     const { archivedAt: _, ...rest } = s;
     this.d.store.put({
@@ -376,6 +395,12 @@ export class SessionService extends SessionCore {
         (text || files[0]?.name || "").replace(/\s+/g, " ").trim().slice(0, 80),
       updatedAt: now,
     });
+    // 第一条消息：工作区的分支换成看得懂的名字（adr-031 §4），不等它
+    if (first)
+      void renameChatSpace(this.d.chatSpaces, s, slugOf(text)).then((to) => {
+        const now2 = this.d.store.get(id);
+        if (to && now2) this.d.store.put({ ...now2, branch: to });
+      });
     recorder.add(
       notice
         ? notice.from === undefined
@@ -475,7 +500,8 @@ export class SessionService extends SessionCore {
     if (archiving) {
       this.park(id);
       await this.hooks?.archived?.(id);
-    }
+      await this.closeSpace(id);
+    } else if (patch.archived === false) await this.reopenSpace(id);
     if (c)
       await this.entries
         .get(id)
@@ -487,8 +513,70 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
+  /** 项目下「留着的工作区」（adr-031 §5） */
+  keptSpaces(projectId: string): Promise<KeptSpace[]> {
+    const p = this.d.projects().get(projectId);
+    return keptSpaces(this.d.chatSpaces, this.d.store.list(), p);
+  }
+
+  /** 主人在清单里点了删除（看过会丢什么）：只认工作区根下面、对话没在用的目录 */
+  deleteKeptSpace(projectId: string, dir: string): Promise<KeptSpace[]> {
+    const p = this.d.projects().get(projectId);
+    return deleteKeptSpace(this.d.chatSpaces, this.d.store.list(), p, dir).then(
+      () => this.keptSpaces(projectId),
+    );
+  }
+
+  /** 启动时补清：已归档对话还留着的工作区，后来变干净了（比如 PR 合了）就清掉，留着的不再重复说 */
+  async sweepSpaces(): Promise<void> {
+    for (const s of this.d.store.list())
+      if (s.archivedAt !== undefined && s.cwd && !s.parent)
+        await this.closeSpace(s.id, true).catch(() => undefined);
+  }
+
+  private async closeSpace(id: string, quiet = false): Promise<void> {
+    const s = this.d.store.get(id);
+    const project =
+      s &&
+      this.d
+        .projects()
+        .list()
+        .find((p) => p.id === s.projectId);
+    if (!s || !project) return;
+    // 删对话时也走这里：查完对话可能已经没了，就不记
+    const note = (text: string) => {
+      if (this.d.store.get(id))
+        this.note(id, { t: Date.now(), type: "notice", text });
+    };
+    await closeChatSpace(this.d.chatSpaces, s, project.path, note, quiet);
+  }
+
+  /** 起进程前（归档后直接说话也走这里）：工作区已经清掉了就重开 */
+  protected override spaceReady(id: string): Promise<void> {
+    const s = this.d.store.get(id);
+    if (!s || s.archivedAt !== undefined) return Promise.resolve();
+    return this.reopenSpace(id);
+  }
+
+  /** 取消归档：工作区已经清掉了就重新开一个，对话里说明是新开的 */
+  private async reopenSpace(id: string): Promise<void> {
+    const s = this.stored(id);
+    const project = this.d.projects().get(s.projectId);
+    const fields = await reopenChatSpace(this.d.chatSpaces, project, s);
+    if (!fields) return;
+    this.d.store.put({ ...this.stored(id), ...fields });
+    this.note(id, {
+      t: Date.now(),
+      type: "notice",
+      text: `Deskmate: the earlier worktree of this conversation had been cleaned up; a new one was created from ${fields.base} (branch ${fields.branch}). Earlier uncommitted work is not in it.`,
+    });
+  }
+
   delete(id: string): SessionMeta[] {
-    this.drop(this.stored(id));
+    const gone = this.stored(id);
+    // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到
+    if (!gone.parent && gone.cwd) void this.closeSpace(id, true);
+    this.drop(gone);
     this.changed();
     return this.list();
   }

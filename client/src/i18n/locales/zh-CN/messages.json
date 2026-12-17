@@ -47,7 +47,8 @@
       "permission": "插件没有声明这项权限：{{name}}",
       "git": "拉取插件时 git 出错了：{{detail}}",
       "rateLimited": "插件调得太频繁了，稍后再试。",
-      "fetch": "插件要发的请求失败了：{{detail}}"
+      "fetch": "插件要发的请求失败了：{{detail}}",
+      "callFailed": "插件出错了：{{detail}}"
     },
     "media": {
       "unavailable": "读不到这台电脑的正在播放（没装 media-control，或者它在这一版 macOS 上用不了）。"

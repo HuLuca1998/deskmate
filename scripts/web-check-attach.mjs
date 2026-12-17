@@ -1,5 +1,5 @@
 /**
- * 对话附件与 @ 引用的无头自查（docs/adr-031）：新开一个对话，
+ * 对话附件与 @ 引用的无头自查（docs/adr-033）：新开一个对话，
  * 粘贴一张大图、粘贴一大段文字、用「+」选一个文件、拖一个文件进来、打 @ 选项目里的文件，
  * 看附件条、@ 弹窗、拖放遮罩；发出去后看气泡上方的附件、点开大图和文字，假 agent 回它收到的内容块。
  * 深浅各截一张，量没有横向滚动、页面没报错。
@@ -264,7 +264,7 @@ export async function checkAttachments({ chromium, startServer, size, out }) {
 			const feed = document.querySelector("[data-chat-feed]");
 			return feed ? feed.scrollWidth - feed.clientWidth : 0;
 		});
-		// 8. 插件页面往对话里加引用（插件接口 2.3，adr-031 §8）：自查插件的视图里点一下，@src/ 进输入框、垫底色
+		// 8. 插件页面往对话里加引用（插件接口 2.4，adr-033 §8）：自查插件的视图里点一下，@src/ 进输入框、垫底色
 		const opened = await toggleView(page, { key: "bench/tree" }, { settle });
 		const frame = page
 			.frameLocator('[data-workbench-view="bench/tree"] iframe')

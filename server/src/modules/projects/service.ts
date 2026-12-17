@@ -3,10 +3,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { branchNameOk } from "../../contract/chat/branch-name.ts";
 import type { FolderListing } from "../../contract/chat/folders.ts";
-import { type Project, readProjects } from "../../contract/chat/views.ts";
+import {
+  PROJECT_VARS_MAX,
+  VAR_PURPOSE_MAX,
+  VAR_VALUE_MAX,
+  varNameOk,
+} from "../../contract/chat/project-vars.ts";
+import {
+  type Project,
+  type ProjectBranches,
+  type ProjectVar,
+  readProjects,
+} from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
+import type { VarValues } from "./vars.ts";
 
 /**
  * 项目就是本机的一个文件夹（adr-017 §1）。弹系统的选文件夹框、在访达中显示由入口注入，service 不认识 Electron。
@@ -17,6 +30,14 @@ export interface ProjectDeps {
   pickFolder(): Promise<string | undefined>;
   reveal(dir: string): void;
   onRemoved(projectId: string): void;
+  /** 环境变量的值（加密另存，adr-031 §2）；不给就不能填值（测试） */
+  values?: VarValues;
+  /** 读仓库的分支（adr-031 §3）；不给就都当不是仓库（测试） */
+  git?: {
+    isRepo(dir: string): Promise<boolean>;
+    remoteDefault(dir: string): Promise<string | undefined>;
+    listBranches(dir: string): Promise<string[]>;
+  };
 }
 
 export class ProjectService {
@@ -34,8 +55,112 @@ export class ProjectService {
     );
   }
 
+  /** 列给界面：每条变量带上「填过值没有」，值本身不给 */
   list(): Project[] {
-    return this.projects;
+    return this.projects.map((p) => this.shown(p));
+  }
+
+  /** 这个项目给 AI 的变量清单（带 set） */
+  varsOf(id: string): ProjectVar[] {
+    const p = this.projects.find((x) => x.id === id);
+    return p ? (this.shown(p).vars ?? []) : [];
+  }
+
+  /**
+   * 加或改一条：value 给了就加密存值（空串表示清掉值、留着名字），不给就只改用途。
+   * 名字不对、用途太长、条数超了报参数不对
+   */
+  async setVar(
+    id: string,
+    name: string,
+    purpose: string,
+    value?: string,
+  ): Promise<Project> {
+    const p = this.get(id);
+    if (!varNameOk(name)) throw new ApiError(ERRORS.invalid, { field: "name" });
+    if (purpose.length > VAR_PURPOSE_MAX)
+      throw new ApiError(ERRORS.invalid, { field: "purpose" });
+    if (value !== undefined && value.length > VAR_VALUE_MAX)
+      throw new ApiError(ERRORS.invalid, { field: "value" });
+    const vars = p.vars ?? [];
+    const had = vars.some((v) => v.name === name);
+    if (!had && vars.length >= PROJECT_VARS_MAX)
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    if (value !== undefined) {
+      const values = this.deps.values;
+      if (!values) throw new ApiError(ERRORS.invalid, { field: "value" });
+      if (value === "") values.drop(id, name);
+      else await values.set(id, name, value);
+    }
+    const entry = { name, purpose };
+    this.replace(id, {
+      vars: had
+        ? vars.map((v) => (v.name === name ? entry : v))
+        : [...vars, entry],
+    });
+    return this.shown(this.get(id));
+  }
+
+  deleteVar(id: string, name: string): Project {
+    const p = this.get(id);
+    this.deps.values?.drop(id, name);
+    this.replace(id, {
+      vars: (p.vars ?? []).filter((v) => v.name !== name),
+    });
+    return this.shown(this.get(id));
+  }
+
+  /** 选基础分支用：是不是仓库、有哪些分支、远端默认的是哪个、主人选过哪个 */
+  async branches(id: string): Promise<ProjectBranches> {
+    const p = this.get(id);
+    const git = this.deps.git;
+    if (!git || !(await git.isRepo(p.path)))
+      return { repo: false, branches: [] };
+    const [branches, remote] = await Promise.all([
+      git.listBranches(p.path),
+      git.remoteDefault(p.path),
+    ]);
+    return {
+      repo: true,
+      branches,
+      ...(remote ? { remoteDefault: remote } : {}),
+      ...(p.base ? { base: p.base } : {}),
+    };
+  }
+
+  /** 手动选基础分支；null 表示回到跟远端的默认分支 */
+  setBase(id: string, base: string | null): Project {
+    this.get(id);
+    if (base !== null && !branchNameOk(base))
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    this.projects = this.projects.map((p) => {
+      if (p.id !== id) return p;
+      const { base: _, ...rest } = p;
+      return base === null ? rest : { ...rest, base };
+    });
+    this.changed();
+    return this.shown(this.get(id));
+  }
+
+  /** 新对话开不开独立工作区；开（默认）就不存 */
+  setWorktree(id: string, on: boolean): Project {
+    this.get(id);
+    this.projects = this.projects.map((p) => {
+      if (p.id !== id) return p;
+      const { worktree: _, ...rest } = p;
+      return on ? rest : { ...rest, worktree: false };
+    });
+    this.changed();
+    return this.shown(this.get(id));
+  }
+
+  /** 起 agent 进程时用：解开这个项目填过的变量；解不开的名字在 missing 里 */
+  async envOf(
+    id: string,
+  ): Promise<{ env: Record<string, string>; missing: string[] }> {
+    const vars = this.varsOf(id).filter((v) => v.set);
+    if (vars.length === 0 || !this.deps.values) return { env: {}, missing: [] };
+    return this.deps.values.open(id, vars);
   }
 
   get(id: string): Project {
@@ -102,6 +227,7 @@ export class ProjectService {
     this.get(id);
     this.projects = this.projects.filter((p) => p.id !== id);
     this.changed();
+    this.deps.values?.drop(id);
     this.deps.onRemoved(id);
     return this.projects;
   }
@@ -122,11 +248,45 @@ export class ProjectService {
 
   flush(): void {
     this.file.flush();
+    this.deps.values?.flush();
   }
 
+  private shown(p: Project): Project {
+    const values = this.deps.values;
+    // 没有钥匙串时值是明文存的：界面写明（adr-031 §2）
+    const plain = values?.plain ? { plainSecrets: true } : {};
+    if (!p.vars) return { ...p, ...plain };
+    return {
+      ...p,
+      ...plain,
+      vars: p.vars.map((v) => ({
+        name: v.name,
+        purpose: v.purpose,
+        set: values?.has(p.id, v.name) ?? false,
+      })),
+    };
+  }
+
+  private replace(id: string, patch: Partial<Project>): void {
+    this.projects = this.projects.map((p) =>
+      p.id === id ? { ...p, ...patch } : p,
+    );
+    this.changed();
+  }
+
+  /** 存盘的不带 set（按加密的那份现算），推给界面的带 */
   private changed(): void {
-    this.file.write({ projects: this.projects });
-    this.events.publish("projects.changed", this.projects);
+    this.file.write({
+      projects: this.projects.map((p) =>
+        p.vars
+          ? {
+              ...p,
+              vars: p.vars.map((v) => ({ name: v.name, purpose: v.purpose })),
+            }
+          : p,
+      ),
+    });
+    this.events.publish("projects.changed", this.list());
   }
 }
 

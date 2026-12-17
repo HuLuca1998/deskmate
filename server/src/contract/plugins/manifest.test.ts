@@ -405,6 +405,31 @@ test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dat
   ]);
 });
 
+test("2.3 的 alwaysAsk：要先有 tools、名字合法、不能和 freeTools 重叠", () => {
+  const ok = readManifest({
+    ...good,
+    permissions: {
+      tools: true,
+      freeTools: ["peek"],
+      alwaysAsk: ["exec", "exec"],
+    },
+  });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.manifest.permissions.alwaysAsk, ["exec"]);
+  const bad = (permissions: Record<string, unknown>) => {
+    const r = readManifest({ ...good, permissions });
+    return r.ok ? [] : r.errors;
+  };
+  assert.deepEqual(bad({ alwaysAsk: ["exec"] }), ["permissions.alwaysAsk"]);
+  assert.deepEqual(bad({ tools: true, alwaysAsk: ["Bad-Name"] }), [
+    "permissions.alwaysAsk",
+  ]);
+  assert.deepEqual(
+    bad({ tools: true, freeTools: ["exec"], alwaysAsk: ["exec"] }),
+    ["permissions.alwaysAsk"],
+  );
+});
+
 test("agentGrowth：新要开场带入、新加免问工具、配额变大才算多要", () => {
   const base = {
     tools: true,

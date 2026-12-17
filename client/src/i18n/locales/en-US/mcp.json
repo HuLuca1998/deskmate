@@ -74,7 +74,8 @@
     "ask": "Ask every time",
     "auto": "Auto allow",
     "askShort": "Ask",
-    "autoShort": "Auto"
+    "autoShort": "Auto",
+    "locked": "The plugin asks for approval every time; it cannot be set to auto"
   },
   "effect": {
     "label": "Impact level",

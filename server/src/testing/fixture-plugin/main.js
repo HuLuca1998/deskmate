@@ -6,6 +6,10 @@ export function activate(ctx) {
     id: ctx.id,
   }));
   ctx.handle("presence", () => presence);
+  // 处理函数抛错：页面要拿到这句原因（插件接口 2.3）
+  ctx.handle("fail", (params) => {
+    throw new Error(`名字不能空：${String(params)}`);
+  });
   let presence = { open: 0, visible: 0 };
   ctx.onPresence((p) => {
     presence = p;
@@ -23,6 +27,21 @@ export function activate(ctx) {
     );
   });
   ctx.handle("lastMedia", () => lastMedia);
+  // 项目资源（插件接口 2.3）：报两样假的，自查项目设置里的「资源」一节有东西可勾
+  void ctx.resources?.provide([
+    {
+      id: "srv-1",
+      kind: "server",
+      name: "staging-web",
+      note: "deploy@10.0.0.5 · 只读",
+    },
+    {
+      id: "db-1",
+      kind: "mysql",
+      name: "orders-db",
+      note: "10.0.0.7:3306/orders · 只读",
+    },
+  ]);
   // 宿主交的环境：和 ctx 的目录是同一处
   ctx.handle("env", () => ({
     dataDir: ctx.dataDir,

@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import type { Launch } from "../../chat/acp/process.ts";
-import { AttachmentStore } from "../../chat/attachments.ts";
+import {
+  AttachmentStore,
+  type PromptCaps,
+  promptBlocks,
+} from "../../chat/attachments.ts";
 import { LiveSession, message } from "../../chat/live.ts";
 import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
@@ -20,6 +24,7 @@ import type {
   AgentId,
   SessionMeta,
   SessionStatus,
+  SpaceReport,
 } from "../../contract/chat/views.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { OwnerService, Settled } from "../owner/service.ts";
@@ -57,7 +62,7 @@ export interface SessionDeps {
   version: string;
   /** 进程闲多久就关（adr-017 §3） */
   idleMs: number;
-  /** 附件存在哪（adr-031 §2）：不给就用系统临时目录（自查、测试） */
+  /** 附件存在哪（adr-033 §2）：不给就用系统临时目录（自查、测试） */
   attachmentsDir?: string;
   /** 轮外的话安静多久算说完（测试调短） */
   quietMs?: number;
@@ -78,6 +83,45 @@ export interface SessionDeps {
   bridge?(
     session: StoredSession,
   ): { systemPrompt?: string; agentDir?: string } | undefined;
+  /** 起 agent 进程时要多放进环境的：项目环境变量的值（adr-031 §2），这一刻才解开 */
+  projectEnv?(session: StoredSession): Promise<Record<string, string>>;
+  /** 主对话自己的工作区（adr-031 §4）；不给就都在项目目录里干（测试） */
+  chatSpaces?: ChatSpaces;
+}
+
+/**
+ * 主对话的工作区怎么开（现在是 git worktree，worktree/chat-worktree.ts）：会话这一层不认识 git。
+ * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"，开不出来回 undefined
+ */
+export interface ChatSpaces {
+  open(
+    repo: string,
+    key: string,
+    base?: string,
+  ): Promise<
+    { dir: string; branch: string; base: string } | "not-repo" | undefined
+  >;
+  rename(dir: string, from: string, to: string): Promise<string | undefined>;
+  /** 查一个工作区能不能清（adr-031 §5） */
+  inspect(
+    repo: string,
+    dir: string,
+    base: string,
+    fetch?: boolean,
+  ): Promise<SpaceReport>;
+  /** 删工作区和它的分支；force 是主人看过会丢什么之后点的 */
+  remove(
+    repo: string,
+    dir: string,
+    branch: string | undefined,
+    force: boolean,
+  ): Promise<boolean>;
+  /** 这个项目的工作区根下面现在有哪些目录 */
+  dirs(projectId: string): string[];
+  /** 占了多少磁盘（KB） */
+  size(dir: string): Promise<number | undefined>;
+  /** 项目没选基础分支时跟的远端默认分支 */
+  defaultBase(repo: string): Promise<string | undefined>;
 }
 
 /** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */
@@ -118,7 +162,7 @@ export class SessionCore {
   /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
   protected dirty: Set<string> | "all" = new Set();
 
-  /** 主人一句话带的附件（adr-031） */
+  /** 主人一句话带的附件（adr-033） */
   protected readonly attachments: AttachmentStore;
   /** @ 引用的文件列表 */
   protected readonly projectFiles = new ProjectFiles();
@@ -135,6 +179,11 @@ export class SessionCore {
   }
 
   /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
+  /** 起进程前：工作区被清掉了就重开（SessionService 里接上，adr-031 §5） */
+  protected spaceReady(_id: string): Promise<void> {
+    return Promise.resolve();
+  }
+
   cwdOf(id: string): string {
     const s = this.stored(id);
     return s.cwd && fs.existsSync(s.cwd)
@@ -164,7 +213,7 @@ export class SessionCore {
     this.attachments.remove(s.id);
   }
 
-  /** 收一个传上来的附件（adr-031 §4） */
+  /** 收一个传上来的附件（adr-033 §4） */
   upload(
     id: string,
     name: string,
@@ -185,7 +234,32 @@ export class SessionCore {
   }
 
   /** @ 引用：列这个对话工作目录里的文件和文件夹 */
-  /** 插件页面往对话里加的引用（adr-031 §8）：认得才回，路径相对对话的工作目录 */
+  /**
+   * 主人的话里的 @ 引用、带的附件（adr-033）：只认工作目录里真有的；Deskmate 自己发的通知不认。
+   * attach 在起好进程、知道 agent 收什么之后再拼成内容块
+   */
+  protected extras(
+    id: string,
+    text: string,
+    files: readonly Attachment[],
+    notice: boolean,
+  ) {
+    const cwd = this.cwdOf(id);
+    const refs = notice ? [] : this.projectFiles.resolve(cwd, text);
+    const attach =
+      files.length || refs.length
+        ? (caps: PromptCaps) =>
+            promptBlocks(
+              files,
+              refs,
+              { store: this.attachments, session: id, cwd },
+              caps,
+            )
+        : undefined;
+    return { refs, attach };
+  }
+
+  /** 插件页面往对话里加的引用（adr-033 §8）：认得才回，路径相对对话的工作目录 */
   refOf(id: string, p: string): FileRef | undefined {
     const s = this.stored(id);
     return this.projectFiles.ref(
@@ -275,10 +349,14 @@ export class SessionCore {
           return this.d.mounts.servers(token, http);
         },
         cwd: () => this.cwdOf(id),
+        ready: () => this.spaceReady(id),
         idleMs: this.d.idleMs,
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
+          : {}),
+        ...(this.d.projectEnv
+          ? { env: () => this.d.projectEnv?.(this.stored(id)) }
           : {}),
         turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
         route: (ask, signal) => this.hooks?.route(id, ask, signal),

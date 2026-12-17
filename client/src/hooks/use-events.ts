@@ -169,6 +169,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           if (view) queryClient.setQueryData(qk.mcp, view);
           break;
         }
+        case "resources.changed":
+          void queryClient.invalidateQueries({ queryKey: ["resources"] });
+          break;
         case "projects.changed":
           queryClient.setQueryData(qk.projects, readProjects(event.payload));
           break;

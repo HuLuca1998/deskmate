@@ -4,7 +4,7 @@ import { ROUTES, type RouteName } from "../contract/api/routes.ts";
 
 /**
  * 一个请求交给处理函数的东西：已经解析好的请求体、查询串、traceId；
- * 标了 raw 的路由（adr-031 §4）请求体是原始字节，放在 bytes 里，body 为 null，content-type 也一起给
+ * 标了 raw 的路由（adr-033 §4）请求体是原始字节，放在 bytes 里，body 为 null，content-type 也一起给
  */
 export interface RequestContext {
   body: unknown;

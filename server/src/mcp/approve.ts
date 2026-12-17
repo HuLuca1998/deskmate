@@ -7,6 +7,8 @@ export interface ToolAsk {
   title: string;
   effect: ToolEffect;
   args: unknown;
+  /** 插件要求永远每次问：卡片不给「总是允许」（adr-032 §3.1） */
+  noAlways?: boolean;
 }
 export type ToolAnswer = "once" | "always" | "deny" | "timeout";
 export type AskOwner = (

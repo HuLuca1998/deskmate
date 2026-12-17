@@ -11,7 +11,7 @@ import { mountAll } from "./mount.ts";
 import { createApiServer, listen } from "./server.ts";
 
 /**
- * 附件（adr-031）：真起服务，传一张图和一段文字、取回来、带着发一句话，看假 agent 收到的内容块；
+ * 附件（adr-033）：真起服务，传一张图和一段文字、取回来、带着发一句话，看假 agent 收到的内容块；
  * 再看 @ 引用、坏的请求、删对话连附件一起删。
  */
 const TOKEN = "a".repeat(32);

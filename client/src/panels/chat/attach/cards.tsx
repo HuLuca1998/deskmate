@@ -10,7 +10,7 @@ import { Lightbox, type LightboxImage, TextDialog, useFileUrl } from "./file-vie
 import { extLabel, type Pending } from "./model.ts";
 
 /**
- * 附件卡（adr-031，预览稿 tmp/design/chat-attachments）：图片是 3:2 的缩略图，文件是一张小卡（类型、名字、一行小字）。
+ * 附件卡（adr-033，预览稿 tmp/design/chat-attachments）：图片是 3:2 的缩略图，文件是一张小卡（类型、名字、一行小字）。
  * 输入框里的能删、传的时候变淡带一根进度线、传不了的标红写原因；发出去的摆在气泡上方，只有一张图时画大一点。
  */
 

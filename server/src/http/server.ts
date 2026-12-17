@@ -23,7 +23,7 @@ import { serveWeb } from "./web-files.ts";
  */
 
 export const BODY_LIMIT = 1024 * 1024;
-/** 原始字节的请求体（附件上传，adr-031）：和一个附件的上限一致 */
+/** 原始字节的请求体（附件上传，adr-033）：和一个附件的上限一致 */
 export const RAW_LIMIT = MAX_FILE_BYTES;
 const MAX_STREAMS = 8;
 

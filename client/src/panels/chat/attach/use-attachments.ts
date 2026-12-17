@@ -7,7 +7,7 @@ import { ApiError } from "../../../lib/http.ts";
 import { classify, fromFiles, type Pending, pastedName, room, shrinkTo } from "./model.ts";
 
 /**
- * 输入框里的附件（adr-031）：选中就开始传，传的时候图片先用本机的预览画；
+ * 输入框里的附件（adr-033）：选中就开始传，传的时候图片先用本机的预览画；
  * 传完的变成服务存好的样子，发送时只带这些。超过上限的不收，提示一句。
  */
 export function useAttachments(sessionId: string, initial: readonly Attachment[]) {

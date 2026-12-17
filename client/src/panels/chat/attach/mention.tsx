@@ -10,7 +10,7 @@ import { insertRef } from "../composer-bus.ts";
 import { insertMention, mentionAt } from "./model.ts";
 
 /**
- * @ 引用项目里的文件（adr-031 §6）：光标前在打 @ 就在输入框上方弹出搜索，↑↓ 选、回车或 Tab 插进去、Esc 关；
+ * @ 引用项目里的文件（adr-033 §6）：光标前在打 @ 就在输入框上方弹出搜索，↑↓ 选、回车或 Tab 插进去、Esc 关；
  * 选的是文件夹就接着列它里面的。插进去的就是文字 `@路径`，发出时服务认得出的才当引用。
  */
 export function useMention(
@@ -57,7 +57,7 @@ export function useMention(
     [area],
   );
 
-  /** 插件页面加来的引用（文件树「加到对话」，adr-031 §8）：插在光标处，和弹出里选的一样垫底色 */
+  /** 插件页面加来的引用（文件树「加到对话」，adr-033 §8）：插在光标处，和弹出里选的一样垫底色 */
   const latest = useRef(text);
   latest.current = text;
   const addRef = useCallback(

@@ -133,13 +133,15 @@
     "reveal": "在访达中显示",
     "path": "路径",
     "git": "分支",
-    "worktree": "工作树",
+    "worktree": "工作区",
     "instructions": "指令文件",
     "none": "无",
     "agent": "Agent",
     "mcp": "MCP 工具",
     "mcpCount": "{{count}} 个",
-    "context": "上下文"
+    "context": "上下文",
+    "space": "工作区",
+    "spaceBase": "从 {{base}} 开出来；归档时没有剩下的改动就自动清掉"
   },
   "time": {
     "justNow": "刚刚",

@@ -3,7 +3,7 @@ import { type Attachment, readAttachments } from "../../../../server/src/contrac
 /**
  * 没发出去的草稿按对话存进 localStorage（找茬 C08：面板缓存只留 8 个，被挤掉或刷新后草稿悄悄没了）。
  * 读回来的是 unknown，逐项检查；最多留最近 50 个对话、每份最多 20000 字。
- * 已经传好的附件也记着（adr-031）：存的是服务那边的名字，刷新后还能取回来；坏的整组丢掉。
+ * 已经传好的附件也记着（adr-033）：存的是服务那边的名字，刷新后还能取回来；坏的整组丢掉。
  */
 
 const KEY = "deskmate.chat.drafts";

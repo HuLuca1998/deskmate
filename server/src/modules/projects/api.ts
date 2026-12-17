@@ -41,10 +41,53 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "path" });
     return { kind: service.pathKind(idOf(query.get("id")), p) };
   }) satisfies Handler,
-  /** 弹系统的选文件夹框（对话里「添加文件夹」，adr-031）：只选不加项目；没有桌面或取消了回 null */
+  /** 弹系统的选文件夹框（对话里「添加文件夹」，adr-033）：只选不加项目；没有桌面或取消了回 null */
   projectsPickFolder: (async () => ({
     path: (await service.pickFolder()) ?? null,
   })) satisfies Handler,
+  /**
+   * 加或改一条环境变量（adr-031 §2）：value 给了就存值（空串清掉值），不给只改用途。
+   * 回的项目里只有名字、用途和「填过没有」，值不回
+   */
+  projectsSaveVar: (async ({ body: raw }) => {
+    const b = body(raw);
+    const purpose = b.purpose ?? "";
+    if (typeof b.name !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    if (typeof purpose !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "purpose" });
+    if (b.value !== undefined && typeof b.value !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "value" });
+    return service.setVar(
+      idOf(b.id),
+      b.name,
+      purpose.trim(),
+      b.value as string | undefined,
+    );
+  }) satisfies Handler,
+  projectsDeleteVar: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.name !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    return service.deleteVar(idOf(b.id), b.name);
+  }) satisfies Handler,
+  /** 选基础分支用（adr-031 §3）：分支清单、远端默认、主人选过的 */
+  projectsListBranches: (({ query }) =>
+    service.branches(idOf(query.get("id")))) satisfies Handler,
+  /** 手动选基础分支；base 为 null 回到跟远端 */
+  projectsSaveBase: (({ body: raw }) => {
+    const b = body(raw);
+    if (b.base !== null && typeof b.base !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "base" });
+    return service.setBase(idOf(b.id), b.base);
+  }) satisfies Handler,
+  /** 新对话开不开独立工作区 */
+  projectsSaveWorktree: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.worktree !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "worktree" });
+    return service.setWorktree(idOf(b.id), b.worktree);
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

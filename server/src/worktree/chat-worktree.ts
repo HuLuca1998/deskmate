@@ -1,0 +1,136 @@
+import fs from "node:fs";
+import path from "node:path";
+import { branchNameOk } from "../contract/chat/branch-name.ts";
+import { runGit } from "./git-run.ts";
+
+/**
+ * 主对话自己的工作区（adr-031 §3、§4）：项目是 git 仓库时，从基础分支在远端的最新提交开一个 worktree 加新分支。
+ * 子 agent 的那份在 helper-worktree.ts（从上级的 HEAD 开）；两边放在同一个根下面。
+ * 这里只有这几个具体操作，没有通用的「跑 git」。
+ */
+
+const out = async (cwd: string, args: string[], timeoutMs?: number) =>
+  (
+    await runGit("query", args, {
+      cwd,
+      ...(timeoutMs ? { timeoutMs } : {}),
+    })
+  ).stdout
+    .toString("utf8")
+    .trim();
+
+const ok = async (cwd: string, args: string[]) =>
+  out(cwd, args).then(
+    () => true,
+    () => false,
+  );
+
+/** 是不是 git 仓库（工作区根或里面的子目录都算） */
+export const isRepo = (dir: string) =>
+  ok(dir, ["rev-parse", "--is-inside-work-tree"]);
+
+/**
+ * 远端的默认分支（origin/HEAD 指着谁）；没有 origin 或没设 HEAD 的，回仓库当前所在的分支。
+ * 不是仓库、分离 HEAD 回 undefined
+ */
+export async function remoteDefault(repo: string): Promise<string | undefined> {
+  const head = await out(repo, [
+    "symbolic-ref",
+    "--quiet",
+    "--short",
+    "refs/remotes/origin/HEAD",
+  ]).catch(() => "");
+  if (head.startsWith("origin/")) return head.slice("origin/".length);
+  const current = await out(repo, [
+    "symbolic-ref",
+    "--quiet",
+    "--short",
+    "HEAD",
+  ]).catch(() => "");
+  return current || undefined;
+}
+
+/** 选基础分支用：本地分支和 origin 上的分支（去掉 origin/ 前缀、去重），按名字排 */
+export async function listBranches(repo: string): Promise<string[]> {
+  const raw = await out(repo, [
+    "for-each-ref",
+    "--format=%(refname)",
+    "refs/heads",
+    "refs/remotes/origin",
+  ]).catch(() => "");
+  const names = new Set<string>();
+  for (const ref of raw.split("\n")) {
+    if (ref.startsWith("refs/heads/")) names.add(ref.slice(11));
+    else if (ref.startsWith("refs/remotes/origin/")) {
+      const name = ref.slice(20);
+      if (name !== "HEAD") names.add(name);
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+export interface ChatSpace {
+  dir: string;
+  branch: string;
+  base: string;
+}
+
+/**
+ * 开一个：先拉一下远端的基础分支（限时，失败不要紧），从 origin/<base> 开，远端没有就从本地 <base> 开。
+ * 新分支不跟踪基础分支（--no-track）：免得在工作区里一个 git push 推到 main 上。开不出来回 undefined
+ */
+export async function openChatSpace(
+  repo: string,
+  dir: string,
+  branch: string,
+  base: string,
+): Promise<ChatSpace | undefined> {
+  if (!branchNameOk(base) || !branchNameOk(branch)) return undefined;
+  try {
+    await runGit("write", ["fetch", "--quiet", "origin", base], {
+      cwd: repo,
+      timeoutMs: 15_000,
+    }).catch(() => undefined);
+    const remote = await ok(repo, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/remotes/origin/${base}^{commit}`,
+    ]);
+    const start = remote ? `origin/${base}` : base;
+    if (
+      !remote &&
+      !(await ok(repo, [
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        `${base}^{commit}`,
+      ]))
+    )
+      return undefined;
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
+    await runGit(
+      "write",
+      ["worktree", "add", "--no-track", "-b", branch, dir, start],
+      { cwd: repo },
+    );
+    return { dir, branch, base };
+  } catch {
+    return undefined;
+  }
+}
+
+/** 第一条消息以后给分支换个看得懂的名字；改不了（重名、已经不在）回 undefined，原名照用 */
+export async function renameChatBranch(
+  dir: string,
+  from: string,
+  to: string,
+): Promise<string | undefined> {
+  if (!branchNameOk(to)) return undefined;
+  try {
+    await runGit("write", ["branch", "-m", from, to], { cwd: dir });
+    return to;
+  } catch {
+    return undefined;
+  }
+}

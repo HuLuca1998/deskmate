@@ -31,6 +31,8 @@ export const EVENT_TYPES = [
   "plugins.event",
   "storage.changed",
   "mcp.changed",
+  /** 项目资源的清单或勾选变了（adr-032 §4） */
+  "resources.changed",
   "projects.changed",
   "roles.changed",
   "goals.changed",

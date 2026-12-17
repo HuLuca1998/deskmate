@@ -111,13 +111,13 @@ export async function deleteSession(id: string): Promise<SessionMeta[]> {
   return readSessions(await request(ROUTES.sessionsDelete, { body: { id } }));
 }
 
-/** 发一句话：立刻回，这一轮的进展全靠推送 sessions.event；files 是带的附件（adr-031） */
+/** 发一句话：立刻回，这一轮的进展全靠推送 sessions.event；files 是带的附件（adr-033） */
 export async function sendPrompt(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
   const body = files.length ? { id, text, files } : { id, text };
   return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body })));
 }
 
-// ---- 附件（adr-031） ----
+// ---- 附件（adr-033） ----
 
 /** 传一个附件：回服务存好的样子 */
 export async function uploadFile(

@@ -42,7 +42,7 @@ interface FolderPickerDialogProps {
   existingPaths: ReadonlySet<string>;
   onClose(): void;
   onConfirm(path: string): void;
-  /** 标题换一句（对话里加文件夹用，adr-031）；不给是「选择项目文件夹」 */
+  /** 标题换一句（对话里加文件夹用，adr-033）；不给是「选择项目文件夹」 */
   title?: string;
 }
 

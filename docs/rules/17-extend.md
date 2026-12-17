@@ -35,7 +35,7 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 自带的 MCP 服务 | `contributes.mcp` | 网关当下游连 | adr-016 |
 | 「打开」的处理者 | `contributes.opens[].menu` + `ctx.onOpen` | 界面挑处理者、摆面板（`client/src/components/shell/open-service.ts`） | adr-022 |
 | 请宿主打开 | `ctx.open(target)` | 转接表的 `open` → `ui.openTarget` 推送 | adr-022 §3 |
-| 往对话里加引用 | `ctx.chat.addRef(path)` | 转接表的 `chat.addRef` 认路径 → 界面转接交给输入框（`client/src/panels/chat/composer-bus.ts`），不经推送 | adr-031 §8 |
+| 往对话里加引用 | `ctx.chat.addRef(path)` | 转接表的 `chat.addRef` 认路径 → 界面转接交给输入框（`client/src/panels/chat/composer-bus.ts`），不经推送 | adr-033 §8 |
 | 读项目文件、git、联网、正在播放 | 后台自己做（Node 进程，`ctx.projects.list()` 给项目路径） | 宿主不经手 | adr-030 §4 |
 | 数据与缓存 | `ctx.data` / `ctx.cache` / `ctx.settings` | 三层隔离存盘 | [16-plugins](16-plugins.md) §4 |
 

@@ -1,4 +1,4 @@
-import { Copy, Folder, FolderOpen, MessagesSquare, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { Copy, Folder, FolderOpen, MessagesSquare, MoreHorizontal, Plus, Settings2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -33,6 +33,7 @@ interface RowProps {
   onCreate(agent: AgentId): void;
   onReveal(): void;
   onRemove(): void;
+  onSettings(): void;
   onViewAll(): void;
   onOpen(sessionId: string): void;
   onSplitRight?(sessionId: string): void;
@@ -110,6 +111,10 @@ export function ProjectRow(p: RowProps) {
                 {t("shell:projects.revealInFinder")}
               </DropdownMenuItem>
             ) : null}
+            <DropdownMenuItem data-project-settings-open="" onClick={p.onSettings}>
+              <Settings2 />
+              {t("shell:projects.settings")}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={p.onViewAll}>
               <MessagesSquare />
               {t("shell:projects.viewProject")}
