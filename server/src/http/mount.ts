@@ -37,6 +37,8 @@ import type { PluginService } from "../modules/plugins/service.ts";
 import type { PluginState } from "../modules/plugins/state.ts";
 import { projectsApi } from "../modules/projects/api.ts";
 import type { ProjectService } from "../modules/projects/service.ts";
+import { resourcesApi } from "../modules/resources/api.ts";
+import type { ResourceService } from "../modules/resources/service.ts";
 import { rolesApi } from "../modules/roles/api.ts";
 import type { RoleService } from "../modules/roles/service.ts";
 import { sessionsApi } from "../modules/sessions/api.ts";
@@ -81,6 +83,8 @@ export interface Services {
   desktop: DesktopCards;
   storage: StorageService;
   mcp: McpService;
+  /** 项目资源（adr-032 §4） */
+  resources: ResourceService;
   /** 环境与依赖（adr-018） */
   environment: EnvironmentService;
   /** Codex 自己的配置（product.md 第 92 条） */
@@ -125,6 +129,7 @@ export function mountAll(s: Services): Router {
     ...mediaApi(s.media),
     ...discordApi(s.discord),
     ...mcpApi(s.mcp, s.mcpEndpoints),
+    ...resourcesApi(s.resources),
     ...environmentApi(s.environment),
     ...codexApi(s.codex),
     ...projectsApi(s.chat.projects),

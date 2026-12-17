@@ -74,7 +74,8 @@
     "ask": "每次问我",
     "auto": "直接用",
     "askShort": "问我",
-    "autoShort": "直接用"
+    "autoShort": "直接用",
+    "locked": "插件要求每次都问你，不能设成直接用"
   },
   "effect": {
     "label": "影响等级",

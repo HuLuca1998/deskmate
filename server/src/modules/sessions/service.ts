@@ -185,6 +185,7 @@ export class SessionService extends SessionCore {
       title: string;
       effect: "read" | "local" | "outward";
       args: unknown;
+      noAlways?: boolean;
     },
     waitMs = TOOL_ASK_MS,
   ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
@@ -199,7 +200,15 @@ export class SessionService extends SessionCore {
         input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
         options: [
           { id: "once", name: "Allow once", kind: "allow_once" },
-          { id: "always", name: "Always allow", kind: "allow_always" },
+          ...(tool.noAlways
+            ? []
+            : [
+                {
+                  id: "always",
+                  name: "Always allow",
+                  kind: "allow_always" as const,
+                },
+              ]),
           { id: "deny", name: "Reject", kind: "reject_once" },
         ],
       },
@@ -208,7 +217,8 @@ export class SessionService extends SessionCore {
     if (got.state !== "answered")
       return got.state === "cancelled" ? "timeout" : "deny";
     return got.answer.kind === "permission" &&
-      (got.answer.optionId === "once" || got.answer.optionId === "always")
+      (got.answer.optionId === "once" ||
+        (got.answer.optionId === "always" && !tool.noAlways))
       ? got.answer.optionId
       : "deny";
   }

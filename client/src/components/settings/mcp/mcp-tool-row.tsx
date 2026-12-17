@@ -132,11 +132,11 @@ export function McpToolRow({ tool, serverEnabled, pending, onUpdate }: McpToolRo
                 {t("mcp:approval.askShort")}
               </ToggleGroupItem>
             </Tip>
-            <Tip label={t("mcp:approval.auto")}>
+            <Tip label={t(tool.locked ? "mcp:approval.locked" : "mcp:approval.auto")}>
               <ToggleGroupItem
                 value="auto"
-                disabled={pending}
-                aria-label={t("mcp:approval.auto")}
+                disabled={pending || tool.locked === true}
+                aria-label={t(tool.locked ? "mcp:approval.locked" : "mcp:approval.auto")}
                 className="h-5 rounded-sm border-0 bg-transparent px-2 text-caption font-medium text-muted-foreground hover:bg-secondary hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-border aria-pressed:hover:bg-primary-hover"
               >
                 {t("mcp:approval.autoShort")}

@@ -14,7 +14,9 @@ import {
 } from "../../contract/plugins/settings-fields.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
+import { PLAIN_VAULT, type Vault } from "../mcp/secrets.ts";
 import { KeyStore } from "./key-store.ts";
+import { PluginSecrets } from "./secrets.ts";
 
 /** 一个插件自己的持久数据最多多大（ctx.data，不可丢业务数据） */
 export const PLUGIN_DATA_MAX_BYTES = 1024 * 1024;
@@ -70,10 +72,13 @@ export class PluginState {
   private readonly settingsMem = new Map<string, Record<string, unknown>>();
   private readonly dataStore: KeyStore;
   private readonly cacheStore: KeyStore;
+  /** ctx.secrets（插件接口 2.3）：加密存在状态目录里，跟着「不留数据」的卸载一起删 */
+  readonly secrets: PluginSecrets;
 
-  constructor(dirs: PluginStorageDirs, events: EventHub) {
+  constructor(dirs: PluginStorageDirs, events: EventHub, vault?: Vault) {
     this.dirs = dirs;
     this.events = events;
+    this.secrets = new PluginSecrets(dirs.stateDir, vault ?? PLAIN_VAULT);
     const under = (root: string | undefined) => (id: string) =>
       root ? path.join(root, safeId(id)) : undefined;
     this.dataStore = new KeyStore({
@@ -292,6 +297,7 @@ export class PluginState {
     this.settingsMem.delete(valid);
     this.dataStore.drop(valid);
     this.cacheStore.drop(valid);
+    this.secrets.drop(valid);
     if (this.dirs.stateDir) {
       fs.rmSync(path.join(this.dirs.stateDir, valid), {
         recursive: true,

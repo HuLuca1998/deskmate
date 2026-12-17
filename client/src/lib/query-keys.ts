@@ -8,6 +8,8 @@ export const qk = {
   storage: ["storage", "summary"] as const,
   /** MCP 集中管理器的整张表（adr-016） */
   mcp: ["mcp"] as const,
+  /** 项目资源（adr-032 §4）：一个项目能用哪些（作废整块用 ["resources"]） */
+  resources: (project: string) => ["resources", project] as const,
   /** 对话与项目（adr-017）：项目清单、网页选文件夹、认识的 agent、对话清单、一个对话叠好的内容、环境信息、没答的主人请求 */
   projects: ["projects"] as const,
   folders: (path?: string) => ["projects", "folders", path ?? ""] as const,

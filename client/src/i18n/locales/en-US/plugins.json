@@ -180,5 +180,16 @@
     "summaryReview": "{{count}} awaiting approval",
     "summaryCheckFailed": "{{count}} couldn't be checked",
     "summaryAllLatest": "All installed plugins are up to date"
+  },
+  "resources": {
+    "empty": "No plugin provides resources yet",
+    "emptyHint": "Install a plugin such as Servers & Data, add servers or databases in its page, then come back here to choose which ones this project can use.",
+    "none": "This plugin has no resources yet",
+    "manage": "Manage in the plugin page",
+    "toggle": "Let this project use “{{name}}”",
+    "count": "{{picked}} of {{total}} selected",
+    "hint": "Only checked resources are visible to this project's chats and agents.",
+    "loadFailed": "Could not load resources",
+    "retry": "Retry"
   }
 }

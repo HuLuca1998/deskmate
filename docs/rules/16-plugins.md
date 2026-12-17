@@ -55,7 +55,7 @@ deskmate-plugin-<id>/
 }
 ```
 
-- **权限只有四样**：`tools`（给 agent 工具）、`context`（对话开场带入一段话）、`freeTools`（装时免问的工具名，要先有 `tools`）、`dataQuota`（`ctx.data` 上限，MB，1～16）。
+- **权限只有五样**：`tools`（给 agent 工具）、`context`（对话开场带入一段话）、`freeTools`（装时免问的工具名，要先有 `tools`）、`alwaysAsk`（永远每次问的工具名：权限卡不给「总是允许」、MCP 页设不成「直接用」，不能和 `freeTools` 重叠；接口 2.3 起，adr-032 §3.1）、`dataQuota`（`ctx.data` 上限，MB，1～16）。
   `hosts`、`media`、`systemMonitor`、`workspace`、`pet` 是 1.x 的，2.0 写了装不上。插件装了就能以主人的身份读写文件、跑程序、联网，审批卡如实写着；真正的边界是装的时候主人点头。
 - **`engines.deskmate`**：现在是 `^2.0`。1.x 的插件装不上，按 [adr-030](../adr-030-web为主与插件出沙箱.md) 末尾两条补记迁（五个自研插件的迁法可以照抄）。只写 `^2.x`、`^2.x.y` 或精确版本，不写 `>=`、`*`。
 - **两种插件，严格二选一**（product.md 第 113 条）：声明了 `views` 的是**会话插件**，只在对话界面里用，不能再声明 `menu`、`widgets`、`desktop`、`launcher`，`opens` 每一项都要写 `view`；别的是 **app 插件**。设置字段、给 agent 的工具、MCP 两种都能有。
@@ -75,7 +75,9 @@ deskmate-plugin-<id>/
 - **页面找后台**：后台 `ctx.handle("名字", async (params) => 结果)`，页面 `await ctx.call("名字", params)`，出错就 throw。不要自己用 `broadcast` 拼请求-回应。
   后台主动推给页面用 `ctx.broadcast(topic, data)`、页面 `ctx.onMessage(topic, fn)`（反过来也行，发的那个页面自己不收）。
 - **两边都有的**：`settings`、`data`、`cache`（含 `onChange`、`clear`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）、`broadcast` / `onMessage`。
-  **只有后台的**：`widgets.update`、`tools.register`、`receipts.handle`、`context.provide`、`projects.list()`（带项目的绝对路径）、`onPresence`、`onDispose`、`http.fetch`、`handle`。
+  **只有后台的**：`widgets.update`、`tools.register`、`receipts.handle`、`context.provide`、`projects.list()`（带项目的绝对路径）、`secrets`、`resources`、`onPresence`、`onDispose`、`http.fetch`、`handle`。
+- **密钥**（接口 2.3）：`ctx.secrets.get(key)` / `set(key, value | null)` / `keys()`，经宿主的钥匙串加密存在插件状态目录，不留数据的卸载一起删。密码、令牌只放这里，不放 `settings`、`data`；页面要存就经 `ctx.call` 交给后台，后台不回值给页面（只回「填过没有」）。
+- **项目资源**（接口 2.3，adr-032 §4）：插件管着的、要按项目给的东西（服务器、数据库连接这类）用 `ctx.resources.provide([{ id, kind, name, note? }])` 报一整张清单（变了再报），主人在项目设置的「资源」里给每个项目勾。工具调用的 `origin.resources`、开场带入请求的 `resources` 是本项目勾了的 id；没勾的就当不存在，按名字点也回「没有」。
   **只有页面的**：`call`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`。
 - **生死**：activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
   要存的东西在 `ctx.onDispose` 里存（限时 3 秒），重要数据随写随存。

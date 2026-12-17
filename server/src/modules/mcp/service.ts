@@ -40,6 +40,7 @@ import {
 } from "../../mcp/store.ts";
 import { forAgent, openTransport, sealTransport } from "./secrets.ts";
 import {
+  approvalOf,
   type Desc,
   type Exposure,
   HINTS,
@@ -149,6 +150,7 @@ export class McpService {
             enabled: setting.tools[e.tool.name]?.enabled !== false,
             effect: e.effect,
             approval: e.approval,
+            ...(e.locked ? { locked: true } : {}),
             exposedAs: e.exposed,
           })),
       };
@@ -187,6 +189,8 @@ export class McpService {
     const desc = this.require(id);
     if (!this.toolsOf(desc).some((t) => t.name === tool))
       throw new ApiError(ERRORS.invalid, { field: "tool" });
+    if (patch.approval === "auto" && desc.locked?.includes(tool))
+      throw new ApiError(ERRORS.invalid, { field: "approval" });
     const s = this.setting(id);
     s.tools[tool] = { ...s.tools[tool], ...patch };
     this.state.servers[id] = s;
@@ -401,9 +405,10 @@ export class McpService {
         title,
         effect: e.effect,
         args,
+        ...(e.locked ? { noAlways: true } : {}),
       });
       if (typeof ok !== "string") return { result: ok, denied: true };
-      if (ok === "always")
+      if (ok === "always" && !e.locked)
         this.updateTool(e.desc.id, e.tool.name, { approval: "auto" });
     }
     if (e.desc.kind === "tools") {
@@ -454,6 +459,7 @@ export class McpService {
           kind: "tools",
           prefix: p.id,
           ...(p.freeTools?.length ? { free: p.freeTools } : {}),
+          ...(p.alwaysAsk?.length ? { locked: p.alwaysAsk } : {}),
         });
       for (const m of p.mcp)
         out.push({
@@ -512,6 +518,7 @@ export class McpService {
       const s = this.setting(desc.id);
       for (const tool of this.toolsOf(desc)) {
         const ts = s.tools[tool.name] ?? {};
+        const owner = ts.approval ?? s.approval;
         const effect =
           ts.effect ??
           tool.pluginEffect ??
@@ -523,13 +530,8 @@ export class McpService {
           enabled: s.enabled && ts.enabled !== false,
           effect,
           ownerRead: ts.effect === "read",
-          approval:
-            ts.approval ??
-            s.approval ??
-            // 装时免问：主人装的时候点过头；自标「别人会看到」的不算（adr-027 §9.5）
-            (desc.free?.includes(tool.name) && effect !== "outward"
-              ? "auto"
-              : "ask"),
+          locked: desc.locked?.includes(tool.name) === true,
+          approval: approvalOf(desc, tool.name, effect, owner),
         });
       }
     }

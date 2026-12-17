@@ -82,6 +82,10 @@ export const ROUTES = {
   mcpDelete: route("DELETE", "/api/v1/mcp/deleteServer"),
   mcpCreateMount: route("POST", "/api/v1/mcp/createMount"),
   mcpDeleteMount: route("DELETE", "/api/v1/mcp/deleteMount"),
+  /** 项目资源（adr-032 §4）：?project= 回按插件分组的清单和勾选 */
+  resourcesList: route("GET", "/api/v1/resources/listResources"),
+  /** { project, plugin, ids } */
+  resourcesSave: route("PUT", "/api/v1/resources/saveSelection"),
   projectsList: route("GET", "/api/v1/projects/listProjects"),
   projectsAdd: route("POST", "/api/v1/projects/addProject"),
   projectsDelete: route("DELETE", "/api/v1/projects/deleteProject"),
