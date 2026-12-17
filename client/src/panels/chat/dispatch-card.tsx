@@ -22,6 +22,7 @@ import type { Dispatch, DispatchItem } from "../../../../server/src/contract/cha
 import { Collapse } from "../../components/collapse.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
 import { Tip } from "../../components/tooltip.tsx";
+import { useSessionMeta } from "../../hooks/use-chat.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "./chat-panels.ts";
 
@@ -136,10 +137,14 @@ export function DispatchCard({
   showRaw: boolean;
 }) {
   const { t } = useT();
-  const { action, session, role, text, score, items, status } = dispatch;
+  const { action, session, text, score, items, status } = dispatch;
+  // 卡片记的是调用那一刻；角色缺了（评分、停止这些只带下级 id）、派出的下级现在干到哪了，都按 id 去清单里现查
+  const helper = useSessionMeta(session);
+  const role = dispatch.role ?? helper?.role;
   const Icon = running ? LoaderCircle : ICON[action];
   const label = t(`dispatch:card.action.${action}`);
-  const badge = statusOf(t, status);
+  // 派遣卡跟着下级当前的状态走（在干 / 已完成 / 出错…），不停在派出那一刻
+  const badge = statusOf(t, status ?? (action === "start" ? helper?.job : undefined));
 
   if (compact) {
     return (
@@ -163,6 +168,7 @@ export function DispatchCard({
     <div
       data-dispatch-card={action}
       data-dispatch-running={running ? "" : undefined}
+      data-dispatch-status={status ?? (action === "start" ? helper?.job : undefined)}
       className="flex flex-col gap-1 rounded-lg bg-card px-2.5 py-2 ring-1 ring-inset ring-border"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -175,9 +181,13 @@ export function DispatchCard({
           </span>
         ) : null}
         {score !== undefined ? (
-          <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground tabular-nums">
+          <span
+            data-dispatch-score={score}
+            className="inline-flex items-center gap-0.5 text-2xs font-medium text-foreground tabular-nums"
+          >
             <Star className="size-3 shrink-0 text-warn" aria-hidden />
-            {t("dispatch:card.scoreLabel", { score })}
+            <span aria-hidden>{score}</span>
+            <span className="sr-only">{t("dispatch:card.scoreLabel", { score })}</span>
           </span>
         ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-0.5">

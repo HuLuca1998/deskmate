@@ -130,6 +130,38 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     await openFromNav("Refactor the billing module");
     await page.locator("[data-chat-panel]").waitFor({ timeout: 8000 });
     await settle();
+
+    // ---- 派遣卡片（adr-026 2026-12-15 补记）：对话里的派遣调用画成看得懂的卡片，不是裸 json ----
+    const starts = await page.locator('[data-dispatch-card="start"]').count();
+    const startStates = await page
+      .locator('[data-dispatch-card="start"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-dispatch-status")));
+    const waitItems = await page.locator('[data-dispatch-card="wait"] [data-dispatch-item]').count();
+    const rateCard = page.locator('[data-dispatch-card="rate"]').first();
+    const rateScore = await rateCard.locator("[data-dispatch-score]").count();
+    const rateRole = (await rateCard.textContent())?.includes("explorer") ?? false;
+    const compactPlan = await page.locator('[data-dispatch-card="report"][data-dispatch-compact]').count();
+    step(
+      "派遣调用画成卡片：派遣卡跟着下级当前状态、等回的结果逐个列出、评分卡看得出给谁打的分、报计划一行带过",
+      starts >= 4 &&
+        startStates.includes("done") &&
+        startStates.includes("failed") &&
+        waitItems >= 1 &&
+        rateScore === 1 &&
+        rateRole &&
+        compactPlan >= 1,
+      `派遣 ${starts} 张（${startStates.join("/")}），等回 ${waitItems} 条，评分带分=${rateScore} 带角色=${rateRole}，报计划行 ${compactPlan}`,
+    );
+    step("对话里没有画成空 json 的派遣调用", (await page.locator('[data-mcp-card="json"]').count()) === 0);
+    await page.locator('[data-dispatch-card="wait"]').first().scrollIntoViewIfNeeded();
+    await settle();
+    await shot("dispatch-cards-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await settle();
+    await shot("dispatch-cards-light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await settle();
+
     // 原来贴在对话正文顶上的目标条、任务总览条撤掉了
     step(
       "对话正文顶上不再贴目标条和任务总览条",

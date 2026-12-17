@@ -1,3 +1,5 @@
+import { dispatchOf } from "../contract/chat/dispatch-view.ts";
+import { canonicalArgs } from "../contract/chat/tool-views.ts";
 import type { Services } from "../http/mount.ts";
 
 /**
@@ -11,11 +13,46 @@ export async function seedTeam(
 ): Promise<void> {
   const { sessions, dispatch, roles, goals } = chat;
   if (!dispatch) return;
-  const call = async (session: string, name: string, args: unknown) => {
-    const r = await dispatch.call(session, `agents__${name}`, args);
-    return r && !r.isError
-      ? (JSON.parse(r.text) as Record<string, unknown>)
-      : {};
+  let seq = 0;
+  /**
+   * 对话流里记一条网关调用（和真实运行时网关在 modules/mcp/service.ts 记的同一种事件），带上派遣卡片数据：
+   * 示例数据绕过 agent 直接调派遣服务，不记的话对话里没有这几次调用，无头自查截不到派遣卡片
+   */
+  const record = (
+    session: string,
+    tool: string,
+    args: Record<string, unknown>,
+    ok: unknown,
+    failed = false,
+  ) => {
+    const d = failed ? undefined : dispatchOf(tool, args, ok);
+    const encoded = canonicalArgs(args);
+    sessions.note(session, {
+      t: Date.now(),
+      type: "mcp",
+      call: {
+        id: `seed_${++seq}`,
+        tool,
+        title: tool,
+        state: failed ? "failed" : "done",
+        ms: 40,
+        ...(encoded === undefined ? {} : { args: encoded }),
+        ...(d ? { view: { kind: "dispatch", dispatch: d } } : {}),
+        ...(ok === undefined ? {} : { result: { text: JSON.stringify(ok) } }),
+      },
+    });
+  };
+  const call = async (
+    session: string,
+    name: string,
+    args: Record<string, unknown>,
+  ) => {
+    const tool = `agents__${name}`;
+    const r = await dispatch.call(session, tool, args);
+    const ok =
+      r && !r.isError ? (JSON.parse(r.text) as Record<string, unknown>) : {};
+    record(session, tool, args, ok, r?.isError === true);
+    return ok;
   };
   const settle = (ms = 400) => new Promise((r) => setTimeout(r, ms));
 
@@ -92,6 +129,24 @@ export async function seedTeam(
     ).id,
   );
   await settle();
+  // 等回来的结果：派遣卡片逐个列出交回的下级和它最后说的话（真实运行时这是 agents__wait 的返回）
+  record(
+    lead,
+    "agents__wait",
+    { timeout_s: 60 },
+    {
+      events: [
+        {
+          from: explorer,
+          type: "finished",
+          result: "done",
+          role: "explorer",
+          report:
+            "Billing has two entry points: the checkout API (api/checkout.ts:41) and the monthly invoice job (jobs/invoice.ts:12). Both go through rates/load.ts, which reads the config table directly in three places.",
+        },
+      ],
+    },
+  );
   await call(lead, "rate", {
     id: explorer,
     dimensions: { correct: 92, complete: 85, on_brief: 95, efficient: 78 },

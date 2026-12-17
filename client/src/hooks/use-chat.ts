@@ -50,6 +50,18 @@ export const useSessions = (): SessionMeta[] | undefined =>
 export const useAllSessions = (): SessionMeta[] | undefined =>
   useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever }).data;
 
+/**
+ * 只要一个对话的元数据（清单里那条，推送实时更新），不拉它的内容：派遣卡片按下级 id 取角色和这一路活的状态用。
+ * id 为空、清单里没有都回 undefined
+ */
+export function useSessionMeta(id: string | undefined): SessionMeta | undefined {
+  const pick = useCallback((list: SessionMeta[]) => list.find((s) => s.id === id) ?? null, [id]);
+  return (
+    useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: pick, enabled: !!id })
+      .data ?? undefined
+  );
+}
+
 /** 一个对话：元数据（对话清单里那条，推送实时更新）和叠好的内容 */
 export function useChat(id: string): {
   meta: SessionMeta | undefined;
