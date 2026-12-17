@@ -182,6 +182,7 @@
     "summaryAllLatest": "All installed plugins are up to date"
   },
   "resources": {
+    "title": "Resources",
     "empty": "No plugin provides resources yet",
     "emptyHint": "Install a plugin such as Servers & Data, add servers or databases in its page, then come back here to choose which ones this project can use.",
     "none": "This plugin has no resources yet",

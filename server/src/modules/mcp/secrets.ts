@@ -22,6 +22,7 @@ export const PLAIN_VAULT: Vault = {
   seal: async (text) => `plain:${text}`,
   open: async (sealed) =>
     sealed.startsWith("plain:") ? sealed.slice(6) : undefined,
+  plain: true,
 };
 
 /** 存盘前：环境变量、请求头里的明文值加密挪走，换成占位；空值和本来就是占位的不动 */
