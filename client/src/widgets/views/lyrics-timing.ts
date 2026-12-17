@@ -124,3 +124,29 @@ export function lineAt(
   const untilNextMs = next && clock.rate > 0 ? Math.max(0, (next.startMs - pos) / clock.rate) : undefined;
   return { index, untilNextMs };
 }
+
+/** 歌词组件里和进度有关的那几样（registry.ts 的 lyrics 样子是它的超集） */
+interface LyricsTimeline extends LyricsClock {
+  line: { text: string };
+  lines?: readonly TimedLine[];
+  prev?: string;
+  next?: string;
+  trackKey?: string;
+}
+
+/** 进度要用的那几样：哪首歌、在 atMs 那一刻播到哪、按什么速度走（暂停是 0） */
+export type LiveClock = { trackKey: string; positionMs: number; atMs: number; rate: number } | null;
+
+/**
+ * 进度用哪一份：插件写了 trackKey 时，和正在播放对上就用正在播放的实时进度（暂停、拖进度插件不用再交）；
+ * 对不上是已经换歌、插件还没交新的，先空着不显示错的歌词。没写 trackKey 的照旧用插件交的进度
+ */
+export function withLiveClock<V extends LyricsTimeline>(view: V, np: LiveClock): V {
+  if (view.trackKey === undefined) return view;
+  if (!np || np.trackKey !== view.trackKey) {
+    const { lines: _lines, prev: _prev, next: _next, ...rest } = view;
+    // 去掉的都是可选字段，line、rate 换成空的：形状仍是 V
+    return { ...rest, line: { text: "" }, rate: 0 } as V;
+  }
+  return { ...view, positionMs: np.positionMs, atMs: np.atMs, rate: np.rate };
+}

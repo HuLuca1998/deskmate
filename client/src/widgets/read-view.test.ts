@@ -134,8 +134,10 @@ test("歌词的整首 lines：按开始时间排好、逐字时间合法才收�
     { text: "一", startMs: 0, words: [{ text: "一", startMs: 0, endMs: 500 }] },
     { text: "二", startMs: 900 },
   ];
-  const ok = readWidgetView({ ...base, lines: good });
+  const ok = readWidgetView({ ...base, lines: good, trackKey: "k1" });
   assert.deepEqual(ok && "lines" in ok ? ok.lines : undefined, good);
+  assert.equal(ok && "trackKey" in ok ? ok.trackKey : undefined, "k1");
+  assert.equal(readWidgetView({ ...base, trackKey: 7 }), undefined);
   for (const bad of [
     [
       { text: "一", startMs: 900 },

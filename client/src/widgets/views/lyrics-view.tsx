@@ -8,7 +8,14 @@ import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
 import { mediaFeed } from "../system/media-feed.ts";
 import { KaraokeWord } from "./karaoke-word.tsx";
-import { activeWordIndex, type LyricsClock, lineAt, shouldHideLyrics, shouldPromoteWord } from "./lyrics-timing.ts";
+import {
+  activeWordIndex,
+  type LyricsClock,
+  lineAt,
+  shouldHideLyrics,
+  shouldPromoteWord,
+  withLiveClock,
+} from "./lyrics-timing.ts";
 import { CoverArt, MediaProgress, PlayToggleButton, TransportControls } from "./media-controls.tsx";
 
 type Lyrics = Extract<WidgetView, { shape: "lyrics" }>;
@@ -68,11 +75,12 @@ function useTimeline(view: Lyrics): Lyrics {
     const cur = lines[index];
     const prev = lines[index - 1]?.text;
     const next = lines[index + 1]?.text;
+    const { prev: _prev, next: _next, ...rest } = view;
     return {
-      ...view,
+      ...rest,
       line: cur ? { text: cur.text, ...(cur.words ? { words: cur.words } : {}) } : { text: "" },
-      ...(prev ? { prev } : { prev: undefined }),
-      ...(next ? { next } : { next: undefined }),
+      ...(prev ? { prev } : {}),
+      ...(next ? { next } : {}),
     };
   }, [lines, index, view]);
 }
@@ -85,9 +93,18 @@ function useTimeline(view: Lyrics): Lyrics {
  */
 export function LyricsView({ view: given, size, emptyLabel }: { view: Lyrics; size: CellSize; emptyLabel?: string }) {
   const { t } = useT();
-  const view = useTimeline(given);
   const media = useMediaSnapshot();
   const np = media.nowPlaying;
+  // 只在影响进度的字段变了时重算，正在播放别的字段（封面）变了不重排定时器
+  const trackKey = np?.trackKey;
+  const positionMs = np?.positionMs ?? 0;
+  const atMs = np?.atMs ?? 0;
+  const rate = np?.playing ? np.rate : 0;
+  const live = useMemo(
+    () => withLiveClock(given, trackKey === undefined ? null : { trackKey, positionMs, atMs, rate }),
+    [given, trackKey, positionMs, atMs, rate],
+  );
+  const view = useTimeline(live);
   const lineRef = useRef<HTMLDivElement>(null);
   const words = view.line.words;
   const clock = useMemo<LyricsClock>(

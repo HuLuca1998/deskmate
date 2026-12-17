@@ -62,7 +62,9 @@ export type WidgetView =
    * - transparent：纯透明无底无框，只显示歌词（适合常驻在灵动岛顶栏）
    * - controls：显示专辑封面、歌名歌手与切歌按钮（5×2 / 6×3 播放+歌词一体化卡片）
    * 进度写法和正在播放一样，界面按 positionMs + (现在 − atMs) × rate 往后推。
-   * lines（插件接口 3.0）：整首带时间的歌词，界面按进度自己挑当前句、上一句、下一句，插件换歌时交一次就行
+   * lines（插件接口 3.0）：整首带时间的歌词，界面按进度自己挑当前句、上一句、下一句。
+   * trackKey：这份歌词是哪首歌的（正在播放的 trackKey）。和正在播放对得上时界面用正在播放的实时进度，
+   * 暂停、拖进度不用插件再交；对不上（已经换歌、插件还没交新的）就先不显示——插件换歌时交一次就行
    */
   | {
       shape: "lyrics";
@@ -74,6 +76,7 @@ export type WidgetView =
         startMs: number;
         words?: readonly { text: string; startMs: number; endMs: number }[];
       }[];
+      trackKey?: string;
       transparent?: boolean;
       controls?: boolean;
       positionMs: number;

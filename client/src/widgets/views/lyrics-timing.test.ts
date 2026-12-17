@@ -6,6 +6,7 @@ import {
   lyricsPositionAt,
   shouldHideLyrics,
   shouldPromoteWord,
+  withLiveClock,
   wordFillPlan,
 } from "./lyrics-timing.ts";
 
@@ -113,4 +114,26 @@ test("整首歌词：按进度挑当前句（还没到第一句是 -1），给�
   assert.deepEqual(at(9000), { index: 3, untilNextMs: undefined });
   assert.deepEqual(at(2000, 0), { index: 0, untilNextMs: undefined });
   assert.deepEqual(lineAt([], { positionMs: 5, atMs: NOW, rate: 1 }, NOW), { index: -1, untilNextMs: undefined });
+});
+
+test("歌词写了 trackKey：和正在播放对上用实时进度（暂停是 0）；对不上（刚换歌）先空着；没写的照旧", () => {
+  const view = {
+    line: { text: "一" },
+    lines: [{ text: "一", startMs: 0 }],
+    next: "二",
+    positionMs: 5,
+    atMs: 1,
+    rate: 1,
+    trackKey: "song-a",
+  };
+  const live = { trackKey: "song-a", positionMs: 9000, atMs: NOW, rate: 0 };
+  assert.deepEqual(withLiveClock(view, live), { ...view, positionMs: 9000, atMs: NOW, rate: 0 });
+  const other = withLiveClock(view, { ...live, trackKey: "song-b" });
+  assert.equal(other.line.text, "");
+  assert.equal(other.lines, undefined);
+  assert.equal(other.next, undefined);
+  assert.equal(other.rate, 0);
+  assert.equal(withLiveClock(view, null).line.text, "");
+  const { trackKey: _k, ...old } = view;
+  assert.equal(withLiveClock(old, live), old, "没写 trackKey 的不动");
 });

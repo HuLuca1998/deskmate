@@ -90,12 +90,14 @@ function readLyrics(r: R): WidgetView | undefined {
   if (!words) return undefined;
   const lines = r.lines === undefined ? undefined : readLines(r.lines);
   if (r.lines !== undefined && !lines) return undefined;
+  if (!optText(r.trackKey, MAX_LINE)) return undefined;
   return {
     shape: "lyrics",
     line: { text: line.text, ...(line.words !== undefined ? { words } : {}) },
     ...(typeof r.prev === "string" ? { prev: r.prev } : {}),
     ...(typeof r.next === "string" ? { next: r.next } : {}),
     ...(lines ? { lines } : {}),
+    ...(typeof r.trackKey === "string" ? { trackKey: r.trackKey } : {}),
     ...(r.transparent === true ? { transparent: true } : {}),
     ...(r.controls === true ? { controls: true } : {}),
     positionMs: r.positionMs,
