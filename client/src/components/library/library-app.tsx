@@ -1,5 +1,5 @@
 import { Check, Cpu, LayoutGrid, PanelTop, RotateCcw, Search, SlidersHorizontal, Sparkles } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { linger } from "../../lib/linger.ts";
 import { addItem } from "../../panels/home/edit-grid.ts";
 import { type CellSize, HOME_GRID, HOME_GRID_MAX, placeItems } from "../../panels/home/grid.ts";
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
@@ -29,6 +30,20 @@ const ICONS: Record<string, ReactNode> = {
   demo: <Sparkles />,
 };
 
+/**
+ * 退出编辑后小样再留这么久才拆：窗口是藏着预热的，小样一直挂着会一直画（时钟每秒跳、监控每秒刷），
+ * 藏着的这一窗口实测白占显卡一百多 MB，还让插件以为组件露着、后台一直跑（adr-035）。
+ * 留一会儿是为了退出又马上进编辑时不用重画。
+ */
+const KEEP_AFTER_EDIT_MS = 3_000;
+
+/** 在编辑就挂着小样；退出编辑 KEEP_AFTER_EDIT_MS 后拆掉 */
+function useShowPreviews(editing: boolean): boolean {
+  const [show, setShow] = useState(editing);
+  useEffect(() => linger(editing, KEEP_AFTER_EDIT_MS, setShow), [editing]);
+  return editing || show;
+}
+
 /** 叫界面做事的推送归客户端窗口管，组件库不接 */
 const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
@@ -42,7 +57,8 @@ export function LibraryApp({ initial }: { initial: Settings }) {
   const { settings, patch } = useSettings(initial);
   useLook(settings);
   useEvents(IGNORE_UI);
-  const { setEditing } = useEditing();
+  const { editing, setEditing } = useEditing();
+  const previews = useShowPreviews(editing);
   const home = useHomeWidgets();
   const drag = useLibraryDrag();
   const [group, setGroup] = useState<Group>("all");
@@ -155,7 +171,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
           {showIslandSettings ? <LibraryIslandSettings island={settings.island} patch={patch} /> : null}
           <ScrollArea className="min-h-0 flex-1">
             <div className="flex flex-col gap-4 p-3">
-              {sections.map((section) => (
+              {(previews ? sections : []).map((section) => (
                 <section key={section} className="flex flex-col gap-1.5">
                   <h3 className="px-1.5 text-caption font-semibold tracking-wide text-muted-foreground uppercase">
                     {label(section)}
@@ -183,7 +199,7 @@ export function LibraryApp({ initial }: { initial: Settings }) {
                   </div>
                 </section>
               ))}
-              {sections.length === 0 ? (
+              {previews && sections.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
                   <span className="grid size-9 place-items-center rounded-xl bg-secondary/70 text-muted-foreground ring-1 ring-inset ring-border">
                     <Search className="size-4" aria-hidden />
