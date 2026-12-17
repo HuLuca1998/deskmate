@@ -5,6 +5,7 @@
  * 深浅各截一张，量没有横向滚动、页面没报错。
  */
 import path from "node:path";
+import { toggleView } from "./web-check-views.mjs";
 
 export async function checkAttachments({ chromium, startServer, size, out }) {
 	const server = startServer();
@@ -263,6 +264,42 @@ export async function checkAttachments({ chromium, startServer, size, out }) {
 			const feed = document.querySelector("[data-chat-feed]");
 			return feed ? feed.scrollWidth - feed.clientWidth : 0;
 		});
+		// 8. 插件页面往对话里加引用（插件接口 2.3，adr-031 §8）：自查插件的视图里点一下，@src/ 进输入框、垫底色
+		const opened = await toggleView(page, { key: "bench/tree" }, { settle });
+		const frame = page
+			.frameLocator('[data-workbench-view="bench/tree"] iframe')
+			.first();
+		const addBtn = frame.locator("[data-add-ref]");
+		const addShown = await addBtn
+			.waitFor({ state: "visible", timeout: 8000 })
+			.then(
+				() => true,
+				() => false,
+			);
+		if (addShown) await addBtn.click();
+		await frame
+			.locator("[data-add-ref][data-result]")
+			.waitFor({ timeout: 5000 })
+			.catch(() => {});
+		const result = addShown
+			? await addBtn.getAttribute("data-result")
+			: "没开出视图";
+		await settle();
+		const afterAdd = await input.inputValue();
+		step(
+			"插件视图把 @src/ 放进输入框、垫了底色",
+			opened &&
+				result === "src/" &&
+				afterAdd === "@src/ " &&
+				(await page.locator("[data-mention-mirror] mark").count()) === 1,
+			`${result} ${JSON.stringify(afterAdd)}`,
+		);
+		step(
+			"加完焦点回到输入框",
+			await input.evaluate((el) => document.activeElement === el),
+		);
+		await shot("attach-addref-dark");
+
 		step("对话区没有横向滚动", overflow <= 1, `${overflow}px`);
 		step("页面没报错", errors.length === 0, errors.join(" / "));
 		await context.close();

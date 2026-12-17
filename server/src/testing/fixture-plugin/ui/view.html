@@ -9,6 +9,8 @@
   </head>
   <body>
     <p id="out" data-state="connecting">…</p>
+    <!-- 文件树「加到对话」的替身（插件接口 2.3，adr-031 §8）：点了把 @src/ 放进这个对话的输入框 -->
+    <button id="add-ref" type="button" data-add-ref="src" hidden>@src</button>
     <script type="module">
       import { connect } from "/__deskmate/sdk.js";
 
@@ -19,6 +21,16 @@
         out.textContent = `${ctx.id} · ${r.pong}`;
         out.dataset.state = "ready";
         out.dataset.pid = String(r.pid);
+        const add = document.getElementById("add-ref");
+        if (ctx.chat && ctx.view) {
+          add.hidden = false;
+          add.addEventListener("click", () =>
+            ctx.chat.addRef(add.dataset.addRef).then(
+              (got) => (add.dataset.result = got.path),
+              (err) => (add.dataset.result = `error: ${err?.message ?? err}`),
+            ),
+          );
+        }
       } catch (err) {
         out.textContent = String(err?.message ?? err);
         out.dataset.state = "error";
