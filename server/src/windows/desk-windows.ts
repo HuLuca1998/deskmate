@@ -56,8 +56,13 @@ export function createDeskWindows(o: {
   if (!o.startHidden) warmTimer = setTimeout(() => library.prepare(), 2_000);
   ui.onEditing = (editing) => {
     island.setEditing(editing);
-    if (editing) library.open();
-    else library.close();
+    if (editing) {
+      library.open();
+      ensureDragLayer();
+    } else {
+      library.close();
+      retireDragLayer();
+    }
   };
   const pinned = pinWindows(() => windowBackground(settings.get()));
   const pins = new PinService(events, pinned);
@@ -110,11 +115,30 @@ export function createDeskWindows(o: {
       if (win && !win.isDestroyed()) win.setBackgroundColor(color);
     }
   };
-  // 从组件库拖组件：影子画在整屏、永远穿透的影子层上（排在岛上面一级，拖到岛上时影子盖在岛上）
-  const dragLayer = createOverlayWindow("drag", 4);
-  const dragWin = dragLayer.win;
+  // 从组件库拖组件：影子画在整屏、永远穿透的影子层上（排在岛上面一级，拖到岛上时影子盖在岛上）。
+  // 只有组件库开着（编辑中）才拖得了：进编辑时建好预热，退出编辑一会儿后销毁（adr-035 常驻预算）
+  let dragLayer: ReturnType<typeof createOverlayWindow> | undefined;
+  let dragRetire: ReturnType<typeof setTimeout> | undefined;
+  const dragAlive = () =>
+    dragLayer && !dragLayer.win.isDestroyed() ? dragLayer : undefined;
+  const ensureDragLayer = () => {
+    clearTimeout(dragRetire);
+    dragLayer = dragAlive() ?? createOverlayWindow("drag", 4);
+    return dragLayer;
+  };
+  const retireDragLayer = () => {
+    clearTimeout(dragRetire);
+    // 松手后影子还要 0.2 秒收尾：等一会儿再销毁
+    dragRetire = setTimeout(() => {
+      dragAlive()?.win.destroy();
+      dragLayer = undefined;
+    }, 3_000);
+  };
   const drag = new DragService(events, {
-    layer: dragLayer.ops,
+    layer: {
+      show: () => ensureDragLayer().ops.show(),
+      hide: () => dragAlive()?.ops.hide(),
+    },
     islandPanel: () => {
       if (!island.isVisible() || !islandWin || islandWin.isDestroyed())
         return undefined;
@@ -148,7 +172,8 @@ export function createDeskWindows(o: {
       if (!stageWin.isDestroyed()) stageWin.destroy();
       library.get()?.destroy();
       drag.stop();
-      if (!dragWin.isDestroyed()) dragWin.destroy();
+      clearTimeout(dragRetire);
+      dragAlive()?.win.destroy();
     },
   };
 }
