@@ -201,15 +201,21 @@ export function stripSavedDockExtras(layout: PlainObject): PlainObject {
  * - 版面没恢复出来（第一次打开、存盘读不了）：停在首页，首页由默认版面给（第 34 条）。
  * - 恢复出来了：上次停在哪个内容面板就还停在哪；主人关掉的首页不补回来。
  * - 恢复出来但一个内容面板都没有：补一个首页（`addHome`），不让窗口只剩菜单。
- * `panelIds` 是版面里现有的全部面板，`activeId` 是 dockview 恢复出来的当前面板。
+ * - 上次焦点在菜单上（主人最后点的是左边菜单，打开插件页、对话都是这样）：停在内容组上次露着的那页，
+ *   不回首页——否则每次重开都回到首页（客户端关久了会销毁重建，adr-035，这时最明显）。
+ * `panelIds` 是版面里现有的全部面板，`activeId` 是 dockview 恢复出来的当前面板，
+ * `shownIds` 是各个组恢复出来露着的那页（按组的顺序）。
  */
 export function startupPanel(
   restored: boolean,
   panelIds: readonly string[],
   activeId: string | undefined,
+  shownIds: readonly string[] = [],
 ): { addHome: boolean; active: string } {
   const content = panelIds.filter((id) => id !== MENU_PANEL_ID);
   if (!restored || content.length === 0) return { addHome: !content.includes("home"), active: "home" };
   if (activeId !== undefined && content.includes(activeId)) return { addHome: false, active: activeId };
+  const shown = shownIds.find((id) => content.includes(id));
+  if (shown !== undefined) return { addHome: false, active: shown };
   return { addHome: false, active: content.includes("home") ? "home" : (content[0] as string) };
 }

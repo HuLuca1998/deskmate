@@ -207,6 +207,16 @@ test("启动停在哪：没恢复出版面就停在首页；恢复了就和上�
   // 上次焦点在菜单上或读不出来：有首页停首页，没有就停第一个内容面板
   assert.deepEqual(startupPanel(true, ["menu", "home", "chat:a"], "menu"), { addHome: false, active: "home" });
   assert.deepEqual(startupPanel(true, ["menu", "chat:a"], undefined), { addHome: false, active: "chat:a" });
+  // 上次最后点的是左边菜单（焦点在菜单组）：停在内容组露着的那页，不回首页
+  assert.deepEqual(startupPanel(true, ["menu", "home", "plugin:a"], "menu", ["menu", "plugin:a"]), {
+    addHome: false,
+    active: "plugin:a",
+  });
+  // 露着的那页读不出来：照旧回首页
+  assert.deepEqual(startupPanel(true, ["menu", "home", "plugin:a"], "menu", ["menu"]), {
+    addHome: false,
+    active: "home",
+  });
   // 恢复出来只剩菜单：补一个首页
   assert.deepEqual(startupPanel(true, ["menu"], "menu"), { addHome: true, active: "home" });
 });

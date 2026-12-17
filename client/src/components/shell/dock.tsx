@@ -254,6 +254,7 @@ export function DockShell(props: DockShellProps) {
         restored,
         api.panels.map((p) => p.id),
         api.activePanel?.id,
+        api.groups.flatMap((g) => (g.activePanel ? [g.activePanel.id] : [])),
       );
       if (startup.addHome) {
         api.addPanel({
