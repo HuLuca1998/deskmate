@@ -92,3 +92,35 @@ export function shouldHideLyrics(
   if (playing === false || view.rate <= 0) return true;
   return false;
 }
+
+export interface TimedLine {
+  text: string;
+  startMs: number;
+  words?: readonly TimedWord[];
+}
+
+/**
+ * 整首歌词里 nowMs 那一刻唱到哪一句（插件接口 3.0：插件交整首，界面自己往下走）：
+ * index 是当前句（还没到第一句是 -1）；untilNextMs 是离下一句开始还有多久（暂停、最后一句是 undefined）
+ */
+export function lineAt(
+  lines: readonly TimedLine[],
+  clock: LyricsClock,
+  nowMs: number,
+): { index: number; untilNextMs: number | undefined } {
+  const pos = lyricsPositionAt(clock, nowMs);
+  let index = -1;
+  // 二分：最后一个 startMs <= pos 的
+  let lo = 0;
+  let hi = lines.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if ((lines[mid]?.startMs ?? 0) <= pos) {
+      index = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  const next = lines[index + 1];
+  const untilNextMs = next && clock.rate > 0 ? Math.max(0, (next.startMs - pos) / clock.rate) : undefined;
+  return { index, untilNextMs };
+}

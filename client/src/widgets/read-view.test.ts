@@ -127,3 +127,25 @@ test("缺字段、类型不对、范围不对的都不收", () => {
   }
   assert.equal(readWidgetView({ ...GOOD.heading, title: "x".repeat(201) }), undefined, "太长的字");
 });
+
+test("歌词的整首 lines：按开始时间排好、逐字时间合法才收；坏一句整份不收", () => {
+  const base = { shape: "lyrics", line: { text: "" }, positionMs: 0, atMs: 0, rate: 1 };
+  const good = [
+    { text: "一", startMs: 0, words: [{ text: "一", startMs: 0, endMs: 500 }] },
+    { text: "二", startMs: 900 },
+  ];
+  const ok = readWidgetView({ ...base, lines: good });
+  assert.deepEqual(ok && "lines" in ok ? ok.lines : undefined, good);
+  for (const bad of [
+    [
+      { text: "一", startMs: 900 },
+      { text: "二", startMs: 0 },
+    ],
+    [{ text: "一", startMs: -1 }],
+    [{ text: "一", startMs: 0, words: [{ text: "x", startMs: 5, endMs: 1 }] }],
+    [{ text: 1, startMs: 0 }],
+    Array.from({ length: 401 }, (_, i) => ({ text: "x", startMs: i })),
+    "nope",
+  ])
+    assert.equal(readWidgetView({ ...base, lines: bad }), undefined, JSON.stringify(bad).slice(0, 60));
+});

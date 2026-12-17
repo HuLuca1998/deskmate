@@ -8,7 +8,7 @@ import type { CellSize } from "../../panels/home/grid.ts";
 import type { WidgetView } from "../registry.ts";
 import { mediaFeed } from "../system/media-feed.ts";
 import { KaraokeWord } from "./karaoke-word.tsx";
-import { activeWordIndex, type LyricsClock, shouldHideLyrics, shouldPromoteWord } from "./lyrics-timing.ts";
+import { activeWordIndex, type LyricsClock, lineAt, shouldHideLyrics, shouldPromoteWord } from "./lyrics-timing.ts";
 import { CoverArt, MediaProgress, PlayToggleButton, TransportControls } from "./media-controls.tsx";
 
 type Lyrics = Extract<WidgetView, { shape: "lyrics" }>;
@@ -45,13 +45,47 @@ function LyricsBackdrop({ artwork }: { artwork: string | undefined }) {
 }
 
 /**
+ * 插件交了整首（lines）：按进度挑当前句、上一句、下一句，到下一句开始时再挑一次（只排一个定时器，不每帧算）。
+ * 没交整首的照旧用插件交的那一句
+ */
+function useTimeline(view: Lyrics): Lyrics {
+  const lines = view.lines;
+  const [index, setIndex] = useState(() => (lines ? lineAt(lines, view, Date.now()).index : -1));
+  useEffect(() => {
+    if (!lines) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pick = () => {
+      const at = lineAt(lines, view, Date.now());
+      setIndex(at.index);
+      // 多等 1 毫秒，免得算出来还差一点没到
+      if (at.untilNextMs !== undefined) timer = setTimeout(pick, at.untilNextMs + 1);
+    };
+    pick();
+    return () => clearTimeout(timer);
+  }, [lines, view]);
+  return useMemo(() => {
+    if (!lines) return view;
+    const cur = lines[index];
+    const prev = lines[index - 1]?.text;
+    const next = lines[index + 1]?.text;
+    return {
+      ...view,
+      line: cur ? { text: cur.text, ...(cur.words ? { words: cur.words } : {}) } : { text: "" },
+      ...(prev ? { prev } : { prev: undefined }),
+      ...(next ? { next } : { next: undefined }),
+    };
+  }, [lines, index, view]);
+}
+
+/**
  * 歌词与播放+歌词一体化组件（docs/adr-010 §4、docs/rules/06-ui.md §3.1、product.md 第 73 条）：
  * - transparent: true → 纯透明无底无框悬浮歌词（适合灵动岛常驻行）
  * - controls: true → 封面 + 切歌控制 + 逐字歌词组合卡（5×2 / 6×2 两行、6×3 / 8×3 三行舞台）
  * - 默认 → 紧凑逐字歌词卡（4×1 / 5×1 单行胶囊、5×2 / 6×2 专辑封面模糊氛围两行卡）
  */
-export function LyricsView({ view, size, emptyLabel }: { view: Lyrics; size: CellSize; emptyLabel?: string }) {
+export function LyricsView({ view: given, size, emptyLabel }: { view: Lyrics; size: CellSize; emptyLabel?: string }) {
   const { t } = useT();
+  const view = useTimeline(given);
   const media = useMediaSnapshot();
   const np = media.nowPlaying;
   const lineRef = useRef<HTMLDivElement>(null);

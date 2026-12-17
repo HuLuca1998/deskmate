@@ -61,13 +61,19 @@ export type WidgetView =
    * 歌词（docs/adr-010-歌词插件.md §4，product.md 第 73 条）：当前这句（可带逐字时间）、可选上一句与第二行；
    * - transparent：纯透明无底无框，只显示歌词（适合常驻在灵动岛顶栏）
    * - controls：显示专辑封面、歌名歌手与切歌按钮（5×2 / 6×3 播放+歌词一体化卡片）
-   * 进度写法和正在播放一样，界面按 positionMs + (现在 − atMs) × rate 往后推
+   * 进度写法和正在播放一样，界面按 positionMs + (现在 − atMs) × rate 往后推。
+   * lines（插件接口 3.0）：整首带时间的歌词，界面按进度自己挑当前句、上一句、下一句，插件换歌时交一次就行
    */
   | {
       shape: "lyrics";
       line: { text: string; words?: readonly { text: string; startMs: number; endMs: number }[] };
       prev?: string;
       next?: string;
+      lines?: readonly {
+        text: string;
+        startMs: number;
+        words?: readonly { text: string; startMs: number; endMs: number }[];
+      }[];
       transparent?: boolean;
       controls?: boolean;
       positionMs: number;

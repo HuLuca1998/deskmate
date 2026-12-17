@@ -248,8 +248,11 @@ export function readDesktopExpanded(raw: unknown): string[] {
 export const widgetIdOf = (pluginId: string, widget: string): string =>
   `${pluginId}.${widget}`;
 
-/** 一个组件现在该显示什么的上限：插件交来的，太大的不收 */
-export const WIDGET_VIEW_MAX_BYTES = 16 * 1024;
+/**
+ * 一个组件现在该显示什么的上限：插件交来的，太大的不收。
+ * 64 KB 装得下整首带逐字时间的歌词（插件接口 3.0：一次交整段，宿主按时间自己往下走，adr-034 §2.5）
+ */
+export const WIDGET_VIEW_MAX_BYTES = 64 * 1024;
 
 /**
  * plugins.widgetView 的内容：哪个组件、现在的样子。样子的种类归界面层（registry.ts 的 WidgetView），

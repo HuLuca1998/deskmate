@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   activeWordIndex,
+  lineAt,
   lyricsPositionAt,
   shouldHideLyrics,
   shouldPromoteWord,
@@ -93,4 +94,23 @@ test("合成层窗口：只命中正在唱和下一个字，暂停或整句唱�
     [false, false, false, false],
     "-1 时全关",
   );
+});
+
+test("整首歌词：按进度挑当前句（还没到第一句是 -1），给出离下一句还有多久；暂停、最后一句不排", () => {
+  const lines = [
+    { text: "一", startMs: 1000 },
+    { text: "二", startMs: 3000 },
+    { text: "三", startMs: 3000 },
+    { text: "四", startMs: 8000 },
+  ];
+  const at = (positionMs: number, rate = 1, later = 0) => lineAt(lines, { positionMs, atMs: NOW, rate }, NOW + later);
+  assert.deepEqual(at(0), { index: -1, untilNextMs: 1000 });
+  assert.deepEqual(at(1000), { index: 0, untilNextMs: 2000 });
+  // 同一时刻开始的两句取后一句
+  assert.deepEqual(at(3000), { index: 2, untilNextMs: 5000 });
+  // 时间往前走、两倍速
+  assert.deepEqual(at(2000, 2, 1000), { index: 2, untilNextMs: 2000 });
+  assert.deepEqual(at(9000), { index: 3, untilNextMs: undefined });
+  assert.deepEqual(at(2000, 0), { index: 0, untilNextMs: undefined });
+  assert.deepEqual(lineAt([], { positionMs: 5, atMs: NOW, rate: 1 }, NOW), { index: -1, untilNextMs: undefined });
 });

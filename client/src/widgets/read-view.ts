@@ -30,6 +30,8 @@ const MAX_TEXT = 200;
 /** 一句歌词、逐字时间的上限 */
 const MAX_LINE = 500;
 const MAX_WORDS = 200;
+/** 整首歌词最多几句 */
+const MAX_LINES = 400;
 const MAX_LAUNCHER = 16;
 const MAX_METRICS_ITEMS = 4;
 const MAX_SPARK = 24;
@@ -48,28 +50,52 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const unit = (v: unknown): v is number => finite(v) && v >= 0 && v <= 1;
 const icon = (v: unknown): v is IconName => ICON_NAMES.some((name) => name === v);
 
+type TimedWord = { text: string; startMs: number; endMs: number };
+
+/** 一句的逐字时间；没写是 []，坏了回 undefined */
+function readWords(raw: unknown): TimedWord[] | undefined {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_WORDS) return undefined;
+  const words: TimedWord[] = [];
+  for (const item of raw) {
+    const w = record(item);
+    if (!w || !text(w.text, MAX_LINE) || !finite(w.startMs) || !finite(w.endMs) || w.endMs < w.startMs)
+      return undefined;
+    words.push({ text: w.text, startMs: w.startMs, endMs: w.endMs });
+  }
+  return words;
+}
+
+/** 整首带时间的歌词：按开始时间排好、不倒退；坏一句整份不收 */
+function readLines(raw: unknown) {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const lines: { text: string; startMs: number; words?: TimedWord[] }[] = [];
+  for (const item of raw) {
+    const l = record(item);
+    const words = l ? readWords(l.words) : undefined;
+    if (!l || !words || !text(l.text, MAX_LINE) || !finite(l.startMs) || l.startMs < 0) return undefined;
+    if (lines.length > 0 && l.startMs < (lines.at(-1)?.startMs ?? 0)) return undefined;
+    lines.push({ text: l.text, startMs: l.startMs, ...(l.words !== undefined ? { words } : {}) });
+  }
+  return lines;
+}
+
 function readLyrics(r: R): WidgetView | undefined {
   const line = record(r.line);
   if (!line || !text(line.text, MAX_LINE) || !optText(r.prev, MAX_LINE) || !optText(r.next, MAX_LINE)) return undefined;
   if (r.transparent !== undefined && typeof r.transparent !== "boolean") return undefined;
   if (r.controls !== undefined && typeof r.controls !== "boolean") return undefined;
   if (!finite(r.positionMs) || r.positionMs < 0 || !finite(r.atMs) || !finite(r.rate) || r.rate < 0) return undefined;
-  let words: { text: string; startMs: number; endMs: number }[] | undefined;
-  if (line.words !== undefined) {
-    if (!Array.isArray(line.words) || line.words.length > MAX_WORDS) return undefined;
-    words = [];
-    for (const raw of line.words) {
-      const w = record(raw);
-      if (!w || !text(w.text, MAX_LINE) || !finite(w.startMs) || !finite(w.endMs) || w.endMs < w.startMs)
-        return undefined;
-      words.push({ text: w.text, startMs: w.startMs, endMs: w.endMs });
-    }
-  }
+  const words = readWords(line.words);
+  if (!words) return undefined;
+  const lines = r.lines === undefined ? undefined : readLines(r.lines);
+  if (r.lines !== undefined && !lines) return undefined;
   return {
     shape: "lyrics",
-    line: { text: line.text, ...(words ? { words } : {}) },
+    line: { text: line.text, ...(line.words !== undefined ? { words } : {}) },
     ...(typeof r.prev === "string" ? { prev: r.prev } : {}),
     ...(typeof r.next === "string" ? { next: r.next } : {}),
+    ...(lines ? { lines } : {}),
     ...(r.transparent === true ? { transparent: true } : {}),
     ...(r.controls === true ? { controls: true } : {}),
     positionMs: r.positionMs,
