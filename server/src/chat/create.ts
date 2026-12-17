@@ -267,7 +267,10 @@ function withVars(
 }
 
 /** 主对话的工作区开在 root/<项目 id>/chat-<编号>，分支 deskmate/chat-<编号>；基础分支不给就跟远端默认 */
-function chatSpacesAt(root: string): NonNullable<SessionDeps["chatSpaces"]> {
+function chatSpacesAt(at: string): NonNullable<SessionDeps["chatSpaces"]> {
+  // 用真实路径：/var → /private/var 这类软链会让 agent 算出一长串 ../（它们按真实路径算相对路径）
+  fs.mkdirSync(at, { recursive: true });
+  const root = fs.realpathSync(at);
   return {
     async open(repo, key, base) {
       if (!(await isRepo(repo))) return "not-repo";

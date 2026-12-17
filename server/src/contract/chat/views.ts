@@ -69,6 +69,8 @@ const project = obj({
   base: opt(str(200)),
   /** 新对话开不开独立工作区（product.md 第 147 条，默认开）；只存关掉的 false */
   worktree: opt(bool),
+  /** 这台机器没有钥匙串，变量的值是明文存的（纯 Node 起的服务）；只在列出时带，不存 */
+  plainSecrets: opt(bool),
 });
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
@@ -114,6 +116,9 @@ const sessionMeta = obj({
   role: opt(str(200)),
   job: opt(lit(JOB_STATES)),
   step: opt(str(300)),
+  /** 在自己的工作区里干时的目录和分支（adr-031 §4）；在项目目录里就没有 */
+  cwd: opt(str()),
+  branch: opt(str(500)),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

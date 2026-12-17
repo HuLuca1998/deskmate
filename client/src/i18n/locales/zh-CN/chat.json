@@ -133,7 +133,7 @@
     "reveal": "在访达中显示",
     "path": "路径",
     "git": "分支",
-    "worktree": "工作树",
+    "worktree": "工作区",
     "instructions": "指令文件",
     "none": "无",
     "agent": "Agent",

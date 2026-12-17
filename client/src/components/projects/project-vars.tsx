@@ -184,7 +184,8 @@ export function ProjectVars({ project }: { project: Project }) {
   return (
     <Group
       title={t("shell:projects.vars.title")}
-      note={t("shell:projects.vars.note")}
+      // 没有钥匙串（纯 Node 起的服务）：值是明文存的，写明白（adr-031 §2）
+      note={t(project.plainSecrets ? "shell:projects.vars.notePlain" : "shell:projects.vars.note")}
       action={
         <Tip label={add}>
           <Button

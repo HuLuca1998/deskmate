@@ -25,13 +25,13 @@ const vault: Vault = {
     s.startsWith("rev:") ? [...s.slice(4)].reverse().join("") : undefined,
 };
 
-function fixture() {
+function fixture(v: Vault = vault) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "vars-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "vars-proj-"));
   const events = new EventHub();
   const pushed: unknown[] = [];
   events.subscribe((e) => pushed.push(e.payload));
-  const values = new VarValues(new JsonFile(root, "secrets.json"), vault);
+  const values = new VarValues(new JsonFile(root, "secrets.json"), v);
   const service = new ProjectService(
     new JsonFile(root, "projects.json"),
     events,
@@ -180,4 +180,20 @@ test("起 agent 进程：值进了进程环境，没进系统提示词也没进�
   ]);
   assert.equal(said.includes(SECRET), false);
   ctx.sessions.shutdown();
+});
+
+test("没有钥匙串（明文存）：项目带上 plainSecrets 让界面写明，存盘的项目登记里不带；有钥匙串就不带", async () => {
+  const plain = fixture({ ...vault, plain: true });
+  const p = await plain.service.add();
+  assert.ok(p);
+  assert.equal(plain.service.list()[0]?.plainSecrets, true);
+  plain.service.flush();
+  assert.ok(
+    !fs
+      .readFileSync(path.join(plain.root, "projects.json"), "utf8")
+      .includes("plainSecrets"),
+  );
+  const safe = fixture();
+  await safe.service.add();
+  assert.equal(safe.service.list()[0]?.plainSecrets, undefined);
 });

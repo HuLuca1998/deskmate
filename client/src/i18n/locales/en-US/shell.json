@@ -110,7 +110,8 @@
       "deleteAsk": "Delete {{name}}? Its stored value is deleted too.",
       "deleteConfirm": "Delete",
       "save": "Save",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "notePlain": "The AI only sees names and purposes; values go into the agent's environment when it starts and never appear in the conversation. This machine has no keychain, so values are stored as plain text in the data folder. Changes apply to conversations started afterwards."
     },
     "kept": {
       "title": "Kept worktrees",

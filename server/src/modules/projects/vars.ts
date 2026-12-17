@@ -11,6 +11,11 @@ export class VarValues {
   private readonly vault: Vault;
   private sealed: Record<string, Record<string, string>>;
 
+  /** 值其实是明文存的（没有钥匙串） */
+  get plain(): boolean {
+    return this.vault.plain === true;
+  }
+
   constructor(file: JsonFile, vault: Vault) {
     this.file = file;
     this.vault = vault;

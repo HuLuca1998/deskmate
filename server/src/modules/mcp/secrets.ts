@@ -13,6 +13,8 @@ import {
 export interface Vault {
   seal(text: string): Promise<string>;
   open(sealed: string): Promise<string | undefined>;
+  /** 没有钥匙串、其实是明文存（纯 Node 起的服务）：界面要写明 */
+  plain?: boolean;
 }
 
 /** 存盘前：环境变量、请求头里的明文值加密挪走，换成占位；空值和本来就是占位的不动 */

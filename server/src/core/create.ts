@@ -56,6 +56,7 @@ const PLAIN_VAULT: Vault = {
   seal: async (text) => `plain:${text}`,
   open: async (sealed) =>
     sealed.startsWith("plain:") ? sealed.slice(6) : undefined,
+  plain: true,
 };
 
 export async function createCore(host: CoreHost): Promise<Core> {

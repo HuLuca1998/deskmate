@@ -55,6 +55,8 @@ export async function checkProjects({ chromium, startServer, size, out }) {
     const base = (await page.locator("[data-project-base]").textContent())?.trim();
     step("项目设置打开，工作区默认开", worktreeOn === "true", `aria-checked=${worktreeOn}`);
     step("基础分支跟远端的 main", base === "main", base);
+    const plainNote = ((await dialog.textContent()) ?? "").includes("值以明文存在数据目录");
+    step("无头服务没有钥匙串：写明值是明文存的", plainNote);
 
     // ---- 2. 加环境变量 ----
     await page.locator("[data-project-var-add]").click();

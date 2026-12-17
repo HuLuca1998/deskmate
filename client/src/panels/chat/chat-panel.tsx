@@ -218,7 +218,8 @@ export function ChatPanel({
                             <ItemView
                               item={item}
                               sessionId={sessionId}
-                              root={project?.path}
+                              // 工具卡里的路径按对话自己的工作区截短（在工作区里干时），不然是一长串绝对路径
+                              root={meta?.cwd ?? project?.path}
                               answering={item.kind === "ask" && actions.answer.pending}
                               onAnswer={answer}
                               replyEnd={ends.has(item.key)}

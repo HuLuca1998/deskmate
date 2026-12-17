@@ -86,10 +86,12 @@ function SpaceGroup({ project }: { project: Project }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-72 w-64">
             <DropdownMenuRadioGroup value={current} onValueChange={(v) => choose(String(v))}>
-              <DropdownMenuRadioItem value="">{follow}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="" closeOnClick>
+                {follow}
+              </DropdownMenuRadioItem>
               <DropdownMenuSeparator />
               {b.branches.map((name) => (
-                <DropdownMenuRadioItem key={name} value={name} className="font-mono">
+                <DropdownMenuRadioItem key={name} value={name} closeOnClick className="font-mono">
                   {name}
                 </DropdownMenuRadioItem>
               ))}

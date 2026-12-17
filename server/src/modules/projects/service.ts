@@ -247,10 +247,13 @@ export class ProjectService {
   }
 
   private shown(p: Project): Project {
-    if (!p.vars) return p;
     const values = this.deps.values;
+    // 没有钥匙串时值是明文存的：界面写明（adr-031 §2）
+    const plain = values?.plain ? { plainSecrets: true } : {};
+    if (!p.vars) return { ...p, ...plain };
     return {
       ...p,
+      ...plain,
       vars: p.vars.map((v) => ({
         name: v.name,
         purpose: v.purpose,
