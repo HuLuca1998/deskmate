@@ -11,6 +11,7 @@ import {
   Cloud,
   Code,
   Cpu,
+  Database,
   Folder,
   FolderGit2,
   Gamepad2,
@@ -34,6 +35,7 @@ import {
   Newspaper,
   PanelRight,
   Puzzle,
+  Server,
   Sparkles,
   Star,
   StickyNote,
@@ -89,6 +91,8 @@ const ICONS: Record<string, LucideIcon> = {
   folder: Folder,
   "folder-git": FolderGit2,
   "git-branch": GitBranch,
+  server: Server,
+  database: Database,
 };
 
 export function pluginIcon(name: string): LucideIcon {
