@@ -35,8 +35,26 @@ const peer = createPeer(
 );
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk: string) => peer.feed(chunk));
-// 宿主不要这个进程了（stdin 关了）：退
-process.stdin.on("end", () => process.exit(0));
+/**
+ * 宿主不要这个进程了：先发 bye（管道还通，正在跑的命令、还没回的写盘照常落地），等它们完了再退；
+ * 最多等 1.5 秒（宿主 2 秒后杀整组）。stdin 关了也走这条，只是那时宿主已经回不了话了
+ */
+let leaving = false;
+function leave(): void {
+  if (leaving) return;
+  leaving = true;
+  const until = Date.now() + 1500;
+  const tick = () => {
+    if ((running.size > 0 || peer.waiting() > 0) && Date.now() < until) {
+      setTimeout(tick, 20);
+      return;
+    }
+    // 管道上的输出在 macOS 是异步写的：写完再退，最后一条请求不丢
+    process.stdout.write("", () => process.exit(0));
+  };
+  tick();
+}
+process.stdin.on("end", leave);
 process.on("uncaughtException", (err) => console.error(err));
 process.on("unhandledRejection", (err) => console.error(err));
 
@@ -260,6 +278,8 @@ peer.handle("run", async (p) => {
 });
 
 // 宿主不等了（页面关了、超时）：让命令自己看 ctx.signal 停下
+peer.handle("bye", () => leave());
+
 peer.handle("cancel", (p) => {
   const call = (p as { call?: unknown } | null)?.call;
   if (typeof call === "number") running.get(call)?.abort();

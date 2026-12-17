@@ -78,14 +78,14 @@ deskmate-plugin-<id>/
   所以**每条命令放在全新的进程里也必须跑对**：内存里的东西只能当缓存，要留到下次的写 `ctx.data` / `ctx.cache` / 自己的文件。命令里能用 Node 的一切（`node:fs`、`node:child_process`、全局 `fetch`），不许用浏览器的东西。
   进程的环境里有 `DESKMATE_PLUGIN_DATA_DIR`、`DESKMATE_PLUGIN_CACHE_DIR`（同 `ctx.dataDir` / `ctx.cacheDir`）和 `DESKMATE_MODE`（`normal` / `dev` / `test`）；清单里的 stdio 命令拿到同一份。
   **开发版和无头自查会和正式版同时开着**：插件自己起的东西、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。**不许自己起常驻的服务或子进程**——进程闲了就会被收掉。
-- **同时来的调用**：一个插件平时只有一个进程，几条调用会在里面并发跑。读改写同一份数据（`ctx.data.get` 再 `save`）的命令自己在进程里排队（一个模块级的 Promise 链就够），不然后写的盖掉先写的。保温到期、清缓存时旧进程最多再收尾 2 秒，这期间新来的调用会起新进程——跨进程的一致靠数据里自己的版本号（记忆插件的做法），别指望进程里的变量。
+- **同时来的调用**：一个插件平时只有一个进程，几条调用会在里面并发跑。读改写同一份数据（`ctx.data.get` 再 `save`）的命令自己在进程里排队（一个模块级的 Promise 链就够），不然后写的盖掉先写的。保温到期、清缓存时宿主先发 bye，进程把正在跑的命令和没回的宿主调用做完再退，最多 2 秒（命令外自己起的定时器不等），这期间新来的调用会起新进程——跨进程的一致靠数据里自己的版本号（记忆插件的做法），别指望进程里的变量。
 - **入口要轻**：每次冷起都要 import 一遍 `main`（约 50 毫秒），别在模块顶层做重活、别打进用不到的大依赖。
 - **约定的命令名**：`context`（对话开场带入，回 `{ text, items? }`，限时 800 毫秒；请求在 `params`，同一份也在 `ctx.origin`）、`receipt`（撤回 / 恢复回执，`params` 是 `{ action, receipt }`）。工具的命令由清单 `tools[].command` 指，不写就跑同名的。
-- **触发器**（清单 `on`）：`visible`（这些固定样式组件露着时才听，露出来先跑一次）、`every`（`1s`～`24h`；不带 `visible` 的最短 `1m`，宿主记着上次跑的时间，app 重启接着算、过了点的开起来 30 秒后补一次）、`media`（换歌、暂停、拖进度）、`paths`（`~/` 或绝对路径，变了合一批再跑）、`settings`（主人改了设置）。上一次没跑完不叠，跑完补一次。
+- **触发器**（清单 `on`）：`visible`（这些固定样式组件露着时才听，露出来先跑一次）、`every`（`1s`～`24h`；不带 `visible` 的最短 `1m`，宿主记着上次跑的时间，app 重启接着算、过了点的开起来 30 秒后补一次）、`media`（换歌、暂停、拖进度）、`paths`（`~/` 或绝对路径，变了合一批再跑）、`settings`（主人改了设置）。上一次没跑完不叠，跑完补一次。`paths` 递归听；路径还不存在时宿主开着期间每 5 秒再看一次，建出来先跑一次。
 - **页面**：sandbox iframe，没有 allow-same-origin——`localStorage`、`sessionStorage`、`indexedDB`、cookie 都用不了，要存的用 `ctx.data` / `ctx.cache`；直接 `fetch` 外网会碰上 CORS（来源是 `null`），一律经命令。页面照旧 `import { connect } from "/__deskmate/sdk.js"`。
 - **页面调命令**：`await ctx.call("名字", params)`，命令出错就 throw：页面收到的 `PluginApiError` 码是 50214，`message` 就是命令抛的那句话（截到 500 字）；超时是别的码。命令收到 `ctx.signal` 时（超时、宿主不等了）应尽快停。
   要实时的页面**自己在看得见时定时 `call`**（`ctx.ui.onVisibility` 停），不要指望插件那头一直推。
-- **推给页面**：命令里 `ctx.emit(topic, data)`，页面 `ctx.onMessage(topic, fn)`；页面之间用 `ctx.broadcast`（发的那个页面自己不收）。命令收不到广播。
+- **推给页面**：命令里 `ctx.emit(topic, data)`，页面 `ctx.onMessage(topic, fn)`（这个插件一个页面都没开着时宿主不推）；页面之间用 `ctx.broadcast`（发的那个页面自己不收）。命令收不到广播。
 - **组件内容**：固定样式组件由命令 `ctx.widgets.update(组件, 样子)` 交，宿主存着照画，插件进程退了也在；要随时间变的（歌词逐行、进度）尽量一次交整段带时间的数据，让宿主按时间自己往下走。
 - **按对话的页面状态**：页面 `ctx.session.set(key, value)`（不写对话就是视图所在的对话），命令 `ctx.session.get(key)` 按调用方的对话读——比如 agent 问「我现在看着哪个文件」。只在内存里，app 重启要页面再报。
 - **两边都有的**：`settings`、`data`、`cache`（页面另有 `onChange`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）。

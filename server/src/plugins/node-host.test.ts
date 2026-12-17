@@ -209,6 +209,20 @@ test("推给页面：页面 broadcast 带 from，命令 ctx.emit 不带", async 
     p.core.events.subscribe((e) => {
       if (e.type === "plugins.event") got.push(e.payload as never);
     });
+    const presence = (visible: boolean | null) =>
+      p.post("/api/v1/plugins/reportPresence", {
+        id: "bench",
+        frame: "page-a",
+        visible,
+      });
+    // 没有页面开着：命令 emit 不推
+    assert.equal((await p.call("emit", { n: 0 })).code, 0);
+    assert.equal(
+      got.filter((g) => g.topic === "echoed").length,
+      0,
+      "没有页面开着也推了",
+    );
+    assert.equal((await presence(true)).code, 0);
     await p.relay("broadcast", { topic: "echo", data: { n: 1 } }, "page-a");
     assert.equal((await p.call("emit", { n: 2 })).code, 0);
     assert.ok(await until(() => got.some((g) => g.topic === "echoed")));
@@ -216,6 +230,12 @@ test("推给页面：页面 broadcast 带 from，命令 ctx.emit 不带", async 
     const echoed = got.find((g) => g.topic === "echoed");
     assert.deepEqual(echoed?.data, { n: 2 });
     assert.equal(echoed?.from, undefined, "命令发的不带页面");
+    // 页面藏着（开着没露）也照推：回来时页面要是新的
+    assert.equal((await presence(false)).code, 0);
+    assert.equal((await p.call("emit", { n: 3 })).code, 0);
+    assert.ok(
+      await until(() => got.some((g) => (g.data as { n?: number })?.n === 3)),
+    );
   } finally {
     await p.dispose();
   }
@@ -414,5 +434,22 @@ test("页面往对话里加引用（chat.addRef，adr-033 §8）：认对话和�
   } finally {
     await p.dispose();
     fs.rmSync(proj, { recursive: true, force: true });
+  }
+});
+
+test("让进程退时它手上的命令先做完：跑到一半清缓存（宿主让进程退），写盘照样落地、调用照样回", async () => {
+  const p = await withPlugin({ warmMs: 0 });
+  try {
+    const pid = (await p.ping()).pid;
+    const pending = p.call("slowSave");
+    await delay(100);
+    assert.equal((await p.relay("cache.clear", {})).code, 0);
+    const r = await pending;
+    assert.equal(r.code, 0, JSON.stringify(r));
+    assert.equal(r.data, "saved");
+    assert.deepEqual((await p.relay("data.read", { key: "done" })).data, 1);
+    assert.ok(await until(() => !alive(pid)), "做完了也该退");
+  } finally {
+    await p.dispose();
   }
 });

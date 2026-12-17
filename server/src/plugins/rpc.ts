@@ -78,6 +78,8 @@ export interface Peer {
   feed(chunk: string): void;
   /** 对面没了：挂着的请求全部 reject */
   close(reason: string): void;
+  /** 发出去还没等到回的请求有几条（插件进程退之前等它们落地） */
+  waiting(): number;
 }
 
 /**
@@ -186,6 +188,7 @@ export function createPeer(
         nl = buffer.indexOf("\n");
       }
     },
+    waiting: () => pending.size,
     close(reason) {
       if (closed) return;
       closed = reason;

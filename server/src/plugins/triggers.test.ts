@@ -30,6 +30,7 @@ function setup() {
         };
       },
     }),
+    pathRetryMs: 50,
     log: () => {},
   });
   return {
@@ -176,6 +177,32 @@ test("路径变了：合一批再跑；路径还不存在不报错", async () =>
   }
 });
 
+test("要听的路径还不存在：隔一会儿再试，建出来先跑一次，之后的变化照样听到；关了就不再试", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "trig-"));
+  const dir = path.join(root, "later");
+  const s = setup();
+  try {
+    s.triggers.arm("b", [{ command: "scan", paths: [dir] }]);
+    await delay(120);
+    assert.deepEqual(s.runs, [], "还不存在时不跑");
+    fs.mkdirSync(dir);
+    for (let i = 0; i < 100 && s.runs.length === 0; i++) await delay(20);
+    assert.deepEqual(s.runs, ["b:scan"], "建出来先跑一次");
+    fs.writeFileSync(path.join(dir, "a"), "1");
+    for (let i = 0; i < 100 && s.runs.length < 2; i++) await delay(20);
+    assert.equal(s.runs.length, 2, "之后的变化听到了");
+    s.triggers.disarm("b");
+    fs.rmSync(dir, { recursive: true, force: true });
+    await delay(200);
+    fs.mkdirSync(dir);
+    await delay(200);
+    assert.equal(s.runs.length, 2, "关了还在试");
+  } finally {
+    s.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("页面露没露着：页面和组件格子分开数，变了才通知，关了的页面通知 onClosed", () => {
   const p = new Presence();
   const changes: string[] = [];
@@ -270,7 +297,10 @@ test("不带 visible 的定时触发器记着上次跑的时间：重启不从�
     assert.deepEqual(runs, ["infra:prune", "new:tick"]);
     t.mock.timers.tick(5 * 3600_000 - 60_000);
     await delay(0);
-    assert.ok((runs as string[]).includes("mon:sample"), "上次 1 小时前的 5 小时后跑");
+    assert.ok(
+      (runs as string[]).includes("mon:sample"),
+      "上次 1 小时前的 5 小时后跑",
+    );
     // 跑过就存下时间
     const last = saved.at(-1) as Record<string, number>;
     assert.ok((last["infra:prune:21600000"] ?? 0) > 10_000_000);

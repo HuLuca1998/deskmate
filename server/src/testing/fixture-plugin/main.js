@@ -59,6 +59,12 @@ export const commands = {
     return n;
   },
   ticks: async (_params, ctx) => Number((await ctx.data.get()).ticks ?? 0),
+  // 慢慢写：跑到一半宿主让进程退，也要写完再退
+  slowSave: async (_params, ctx) => {
+    await new Promise((r) => setTimeout(r, 300));
+    await ctx.data.write("done", 1);
+    return "saved";
+  },
   // 宿主交的环境：和 ctx 的目录是同一处
   env: (_params, ctx) => ({
     dataDir: ctx.dataDir,

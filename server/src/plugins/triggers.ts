@@ -24,6 +24,8 @@ export interface TriggerDeps {
     get(key: string): number | undefined;
     set(key: string, at: number): void;
   };
+  /** 路径还不存在时隔多久再看（测试里给小的） */
+  pathRetryMs?: number;
   log(line: string): void;
 }
 
@@ -37,12 +39,16 @@ interface Armed {
   timer?: ReturnType<typeof setInterval>;
   first?: ReturnType<typeof setTimeout>;
   watchers: fs.FSWatcher[];
+  /** 路径还不存在时的重试 */
+  retries: ReturnType<typeof setTimeout>[];
   debounce?: ReturnType<typeof setTimeout>;
   mediaOff?: () => void;
 }
 
 /** 路径里的东西变了，合一批再跑 */
 const PATH_DEBOUNCE_MS = 300;
+/** 要听的路径还不存在：隔多久再看一次（只在触发器开着时） */
+export const PATH_RETRY_MS = 5_000;
 /** 过了点的定时触发器开起来后等多久补跑：别挤在 app 刚启动那一下 */
 const CATCH_UP_MS = 30_000;
 
@@ -91,6 +97,7 @@ export class Triggers {
         busy: false,
         again: false,
         watchers: [],
+        retries: [],
       })),
     );
     this.sync(id);
@@ -153,23 +160,45 @@ export class Triggers {
     if (s.media) {
       a.mediaOff = this.d.media?.()?.subscribe(() => this.fire(id, a));
     }
-    for (const p of s.paths ?? []) {
-      try {
-        const w = fs.watch(expandHome(p), { recursive: true }, () => {
-          clearTimeout(a.debounce);
-          a.debounce = setTimeout(() => this.fire(id, a), PATH_DEBOUNCE_MS);
-        });
-        w.on("error", () => w.close());
-        a.watchers.push(w);
-      } catch {
-        // 路径还不存在：等下次露出来再试
-      }
-    }
+    for (const p of s.paths ?? []) this.watchPath(id, a, expandHome(p), false);
     // 露出来那一刻先补一次（组件内容在藏着时没更新）
     if (s.visible) this.fire(id, a);
   }
 
+  /**
+   * 听一个路径。还不存在（浏览器管家的 ~/.agent-browser 没建出来）、听着听着被删了：开着时隔几秒再试，
+   * 等它出现了先跑一次（这期间的变化没听到）
+   */
+  private watchPath(id: string, a: Armed, dir: string, late: boolean): void {
+    if (!a.active) return;
+    const retry = () => {
+      if (!a.active) return;
+      const t = setTimeout(() => {
+        a.retries = a.retries.filter((x) => x !== t);
+        this.watchPath(id, a, dir, true);
+      }, this.d.pathRetryMs ?? PATH_RETRY_MS);
+      t.unref?.();
+      a.retries.push(t);
+    };
+    try {
+      const w = fs.watch(dir, { recursive: true }, () => {
+        clearTimeout(a.debounce);
+        a.debounce = setTimeout(() => this.fire(id, a), PATH_DEBOUNCE_MS);
+      });
+      w.on("error", () => {
+        w.close();
+        a.watchers = a.watchers.filter((x) => x !== w);
+        retry();
+      });
+      a.watchers.push(w);
+      if (late) this.fire(id, a);
+    } catch {
+      retry();
+    }
+  }
+
   private deactivate(a: Armed): void {
+    for (const t of a.retries.splice(0)) clearTimeout(t);
     a.active = false;
     clearTimeout(a.first);
     a.first = undefined;

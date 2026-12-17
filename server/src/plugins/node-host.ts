@@ -336,15 +336,26 @@ export class NodePluginHosts implements PluginHosts {
     p.idle.unref?.();
   }
 
-  /** 关掉这个插件的进程：先关 stdin 让它自己退，2 秒不退再杀整组 */
+  /**
+   * 关掉这个插件的进程：先说 bye，它把正在跑的命令、还没回的写盘做完自己退（管道这时还通，照常答它）；
+   * 2 秒不退再关 stdin、杀整组
+   */
   private async retire(id: string): Promise<void> {
     const p = this.procs.get(id);
     if (!p) return;
     this.procs.delete(id);
     p.gone = true;
     clearTimeout(p.idle);
+    p.peer.notify("bye");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await new Promise<void>((done) => {
+      timer = setTimeout(done, RETIRE_GRACE_MS);
+      p.child.onExit(() => done());
+      if (p.child.info().state === "exited") done();
+    });
+    clearTimeout(timer);
     p.child.proc.stdin?.end();
-    await p.child.stop(2000);
+    await p.child.stop(500);
   }
 
   private watchMedia(id: string, frame?: string): void {
@@ -389,9 +400,11 @@ export class NodePluginHosts implements PluginHosts {
     id: string,
     topic: string,
     data: unknown,
-    _from: Caller,
+    from: Caller,
     frame?: string,
   ): void {
+    // 命令推的只给页面看：这个插件一个页面都没开着就不推（采样类插件组件露着时每秒都 emit，没人收白占推送流）
+    if (from === "backend" && this.presence.pages(id).open === 0) return;
     this.d.events.publish("plugins.event", {
       id,
       type: "message",
@@ -401,6 +414,9 @@ export class NodePluginHosts implements PluginHosts {
     });
   }
 }
+
+/** 让退的插件进程最多自己收尾多久 */
+const RETIRE_GRACE_MS = 2000;
 
 /** 命令能调的宿主方法（页面能调的另由 bridge 的 only 管） */
 const BRIDGE_FOR_COMMANDS = [
