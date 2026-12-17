@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { getPluginPanels, panelMeta, panelTitleKey, subscribePluginPanels } from "../components/shell/panels.ts";
 import { PinGate } from "../components/shell/pinned-placeholder.tsx";
 import { useT } from "../i18n/use-t.ts";
+import { isDesktop } from "../lib/platform.ts";
 import { PluginErrorPanel } from "./plugin-error-panel.tsx";
 import { PluginFrame } from "./plugin-frame.tsx";
 
@@ -40,6 +41,8 @@ export function PluginPanelBody({ id }: { id: string }) {
         openKey={id}
         title={t(panelTitleKey(id))}
         className="size-full"
+        // 右下角压着外壳的悬浮操作栏（客户端里的面板、固定小窗都有，product.md 第 80 条）：告诉页面让开
+        corner={isDesktop}
       />
     </div>
   );

@@ -38,8 +38,14 @@ const MOTION_VARS = [
   "--ease-move",
 ];
 
-/** 现在套在 <html> 上的主题变量（hooks/use-look.ts 写的那一套） */
-export function currentTheme(locale: string): ThemeMessage {
+/**
+ * 页面右下角被外壳的悬浮操作栏占掉的边长（product.md 第 80 条：面板右下 14px 处一枚 40px 的胶囊，再空 10px）。
+ * 经变量 --deskmate-corner-inset 告诉插件页面，贴底、贴右的按钮行让开这一块（16-plugins §5）；没有悬浮栏的地方是 0px
+ */
+export const CORNER_INSET_PX = 64;
+
+/** 现在套在 <html> 上的主题变量（hooks/use-look.ts 写的那一套）；corner：这个页面右下角压着外壳的悬浮操作栏 */
+export function currentTheme(locale: string, corner = false): ThemeMessage {
   const html = document.documentElement;
   const vars: Record<string, string> = {};
   for (let i = 0; i < html.style.length; i++) {
@@ -54,6 +60,7 @@ export function currentTheme(locale: string): ThemeMessage {
     const value = computed.getPropertyValue(name).trim();
     if (value && value.length < 200) vars[name] = value;
   }
+  vars["--deskmate-corner-inset"] = corner ? `${CORNER_INSET_PX}px` : "0px";
   return {
     type: "deskmate:theme",
     scheme: html.classList.contains("dark") ? "dark" : "light",
@@ -81,6 +88,8 @@ interface FrameProps {
   openKey?: string;
   /** 加载状态变化通知（供会话工作台画加载中/失败态） */
   onLoadChange?(state: "loading" | "ready" | "error"): void;
+  /** 页面右下角压着外壳的悬浮操作栏（菜单面板、固定小窗）：告诉页面让开（--deskmate-corner-inset） */
+  corner?: boolean;
 }
 
 /** 插件的页面。插件更新了地址不变，iframe 不会自己重新加载：按装的提交号换一个新的，跑的就是新代码 */
@@ -107,7 +116,18 @@ export function PluginFrame(props: FrameProps) {
   return <Frame key={commit} {...props} src={versioned} />;
 }
 
-function Frame({ plugin, src, title, className, enter = "fade", cells, mode, openKey, onLoadChange }: FrameProps) {
+function Frame({
+  plugin,
+  src,
+  title,
+  className,
+  enter = "fade",
+  cells,
+  mode,
+  openKey,
+  onLoadChange,
+  corner = false,
+}: FrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const readySource = useRef<string | undefined>(undefined);
   /** 页面露没露着（在视口里、窗口没藏）：报给服务，插件后台的 onPresence 据此知道有没有人在看 */
@@ -178,7 +198,9 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       if (!ready) return;
       cancelAnimationFrame(pending);
       // 换主题时 <html> 的变量一次写好几十个，攒到下一帧发一次
-      pending = requestAnimationFrame(() => frame.contentWindow?.postMessage(currentTheme(i18n.language), origin));
+      pending = requestAnimationFrame(() =>
+        frame.contentWindow?.postMessage(currentTheme(i18n.language, corner), origin),
+      );
     };
     // sdk 先挂上听主题的监听，再给父页面发 ready（server/src/plugins/sdk-runtime.ts）：收到 ready 再发，一次就到。
     // 以前是加载后盲发几次碰运气（2026-12-01 实测：设置页的那一次没收到）
@@ -223,7 +245,7 @@ function Frame({ plugin, src, title, className, enter = "fade", cells, mode, ope
       watch.disconnect();
       i18n.off("languageChanged", post);
     };
-  }, [src, i18n, cells, mode, openKey]);
+  }, [src, i18n, cells, mode, openKey, corner]);
 
   // 调用和推送的转发：每个 iframe 一份（换地址时 iframe 还是那个窗口，不用重接）
   useEffect(() => {
