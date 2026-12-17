@@ -163,3 +163,14 @@ test("启动补清：后来变干净的清掉；还不干净的不再重复说",
   assert.deepEqual(c.removed, [{ dir: c.dir, force: false }]);
   c.sessions.shutdown();
 });
+
+test("归档后没点取消归档、直接说话：起进程前先把清掉的工作区重开，agent 在新开的工作区里干", async () => {
+  const c = await archived("clean");
+  assert.equal(fs.existsSync(c.dir), false);
+  c.sessions.send(c.id, "hello again");
+  await until(() => (c.agents.seen.cwds.length >= 2 ? true : undefined));
+  assert.equal(c.opened.length, 2);
+  assert.ok(fs.existsSync(c.dir));
+  assert.equal(c.agents.seen.cwds.at(-1), c.dir);
+  c.sessions.shutdown();
+});

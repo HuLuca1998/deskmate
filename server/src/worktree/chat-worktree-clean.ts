@@ -32,6 +32,8 @@ export async function inspectChatSpace(
   repo: string,
   dir: string,
   base: string,
+  /** 清单里一个项目只拉一次远端：后面几个传 false */
+  fetch = true,
 ): Promise<SpaceReport> {
   if (!fs.existsSync(dir)) return { state: "gone", changes: [], commits: [] };
   try {
@@ -42,7 +44,7 @@ export async function inspectChatSpace(
       "HEAD",
     ]).catch(() => "");
     const changes = lines(await out(dir, ["status", "--porcelain"]));
-    if (branchNameOk(base))
+    if (fetch && branchNameOk(base))
       await runGit("write", ["fetch", "--quiet", "origin", base], {
         cwd: repo,
         timeoutMs: 15_000,

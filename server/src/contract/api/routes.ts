@@ -92,6 +92,7 @@ export const ROUTES = {
   projectsDeleteVar: route("DELETE", "/api/v1/projects/deleteVar"),
   projectsListBranches: route("GET", "/api/v1/projects/listBranches"),
   projectsSaveBase: route("PUT", "/api/v1/projects/saveBase"),
+  projectsSaveWorktree: route("PUT", "/api/v1/projects/saveWorktree"),
   goalsGet: route("GET", "/api/v1/goals/getGoal"),
   goalsSave: route("PUT", "/api/v1/goals/saveGoal"),
   goalsUpdate: route("PUT", "/api/v1/goals/updateGoal"),

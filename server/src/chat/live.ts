@@ -37,6 +37,8 @@ export interface LiveDeps {
   /** 这个对话的 MCP 挂载（ACP mcpServers 的写法），按 agent 支不支持 http 挑 */
   mcpServers(http: boolean): unknown[];
   cwd(): string;
+  /** 起进程前要备好的（工作目录被清掉了就重开，adr-031 §5）；出错不挡起进程 */
+  ready?(): Promise<void>;
   idleMs: number;
   quietMs?: number;
   /**
@@ -112,9 +114,10 @@ export class LiveSession {
 
   private async open(): Promise<AgentLink> {
     const d = this.d;
-    const s = d.stored();
     this.closing = false;
     d.status("starting");
+    await d.ready?.().catch(() => undefined);
+    const s = d.stored();
     let opened: AgentLink | undefined;
     const agent = this.agent;
     const bridge = d.bridge?.();

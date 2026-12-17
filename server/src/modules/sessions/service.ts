@@ -309,6 +309,9 @@ export class SessionService extends SessionCore {
       mcpTools,
     };
     if (git) env.git = git;
+    const cwd = this.cwdOf(id);
+    if (cwd !== project.path) env.cwd = cwd;
+    if (s.base) env.base = s.base;
     if (s.usage) env.usage = s.usage;
     return env;
   }
@@ -521,6 +524,13 @@ export class SessionService extends SessionCore {
         this.note(id, { t: Date.now(), type: "notice", text });
     };
     await closeChatSpace(this.d.chatSpaces, s, project.path, note, quiet);
+  }
+
+  /** 起进程前（归档后直接说话也走这里）：工作区已经清掉了就重开 */
+  protected override spaceReady(id: string): Promise<void> {
+    const s = this.d.store.get(id);
+    if (!s || s.archivedAt !== undefined) return Promise.resolve();
+    return this.reopenSpace(id);
   }
 
   /** 取消归档：工作区已经清掉了就重新开一个，对话里说明是新开的 */

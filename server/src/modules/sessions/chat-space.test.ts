@@ -150,3 +150,17 @@ test("项目的基础分支：手动选、回到跟远端；名字不对报错",
   });
   c.sessions.shutdown();
 });
+
+test("项目关了「新对话开工作区」：不开；这一次明说要开的照开；再打开回到不存", async () => {
+  const c = await chat("ok");
+  assert.equal(c.projects.setWorktree(c.project.id, false).worktree, false);
+  const off = await c.sessions.create(c.project.id, "codex");
+  assert.equal(c.sessions.raw(off.id)?.cwd, undefined);
+  const on = await c.sessions.create(c.project.id, "codex", undefined, {
+    worktree: true,
+  });
+  assert.ok(c.sessions.raw(on.id)?.cwd);
+  assert.equal(c.calls.length, 2);
+  assert.equal(c.projects.setWorktree(c.project.id, true).worktree, undefined);
+  c.sessions.shutdown();
+});

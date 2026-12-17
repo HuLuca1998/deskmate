@@ -77,6 +77,13 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "base" });
     return service.setBase(idOf(b.id), b.base);
   }) satisfies Handler,
+  /** 新对话开不开独立工作区 */
+  projectsSaveWorktree: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.worktree !== "boolean")
+      throw new ApiError(ERRORS.invalid, { field: "worktree" });
+    return service.setWorktree(idOf(b.id), b.worktree);
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {

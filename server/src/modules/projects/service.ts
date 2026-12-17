@@ -142,6 +142,18 @@ export class ProjectService {
     return this.shown(this.get(id));
   }
 
+  /** 新对话开不开独立工作区；开（默认）就不存 */
+  setWorktree(id: string, on: boolean): Project {
+    this.get(id);
+    this.projects = this.projects.map((p) => {
+      if (p.id !== id) return p;
+      const { worktree: _, ...rest } = p;
+      return on ? rest : { ...rest, worktree: false };
+    });
+    this.changed();
+    return this.shown(this.get(id));
+  }
+
   /** 起 agent 进程时用：解开这个项目填过的变量；解不开的名字在 missing 里 */
   async envOf(
     id: string,

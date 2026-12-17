@@ -23,14 +23,15 @@ const PREFIX = "chat-";
  */
 export async function openChatSpace(
   spaces: ChatSpaces | undefined,
-  project: { id: string; path: string; base?: string },
+  project: { id: string; path: string; base?: string; worktree?: boolean },
   id: string,
   wish: SpaceWish | undefined,
 ): Promise<{
   fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
   notice?: string;
 }> {
-  if (!spaces || wish?.worktree === false) return {};
+  // 这一次的选择优先，没说就照项目的设置（默认开）
+  if (!spaces || (wish?.worktree ?? project.worktree) === false) return {};
   const key = `${project.id}/${PREFIX}${id.slice(0, 8)}`;
   const got = await spaces
     .open(project.path, key, wish?.base ?? project.base)
@@ -141,33 +142,42 @@ export async function keptSpaces(
 ): Promise<KeptSpace[]> {
   if (!spaces) return [];
   const fallback = project.base ?? (await spaces.defaultBase(project.path));
-  const out: KeptSpace[] = [];
-  for (const dir of spaces.dirs(project.id)) {
+  const fail = (): SpaceReport => ({
+    state: "failed",
+    changes: [],
+    commits: [],
+  });
+  const dirs = spaces.dirs(project.id).flatMap((dir) => {
     const s = sessions.find((x) => x.cwd === dir && !x.parent);
-    if (s && s.archivedAt === undefined) continue;
+    if (s && s.archivedAt === undefined) return [];
     const base = s?.base ?? fallback;
-    if (!base) continue;
-    const [r, size] = await Promise.all([
-      spaces
-        .inspect(project.path, dir, base)
-        .catch(
-          (): SpaceReport => ({ state: "failed", changes: [], commits: [] }),
-        ),
-      spaces.size(dir).catch(() => undefined),
-    ]);
-    if (r.state === "gone") continue;
-    const branch = r.branch ?? s?.branch;
-    out.push({
-      dir,
-      state: r.state,
-      changes: r.changes,
-      commits: r.commits,
-      ...(branch ? { branch } : {}),
-      ...(s ? { session: s.id, title: s.title } : {}),
-      ...(size === undefined ? {} : { sizeKb: size }),
-    });
-  }
-  return out;
+    return base ? [{ dir, s, base }] : [];
+  });
+  // 远端只拉一次（第一个查的时候），其余的并行查本地
+  const first = dirs[0];
+  if (first)
+    await spaces.inspect(project.path, first.dir, first.base).catch(fail);
+  const rows = await Promise.all(
+    dirs.map(async ({ dir, s, base }) => {
+      const [r, size] = await Promise.all([
+        spaces.inspect(project.path, dir, base, false).catch(fail),
+        spaces.size(dir).catch(() => undefined),
+      ]);
+      if (r.state === "gone") return undefined;
+      const branch = r.branch ?? s?.branch;
+      const row: KeptSpace = {
+        dir,
+        state: r.state,
+        changes: r.changes,
+        commits: r.commits,
+        ...(branch ? { branch } : {}),
+        ...(s ? { session: s.id, title: s.title } : {}),
+        ...(size === undefined ? {} : { sizeKb: size }),
+      };
+      return row;
+    }),
+  );
+  return rows.filter((r): r is KeptSpace => r !== undefined);
 }
 
 /**

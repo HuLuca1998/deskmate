@@ -90,7 +90,12 @@ export interface ChatSpaces {
   >;
   rename(dir: string, from: string, to: string): Promise<string | undefined>;
   /** 查一个工作区能不能清（adr-031 §5） */
-  inspect(repo: string, dir: string, base: string): Promise<SpaceReport>;
+  inspect(
+    repo: string,
+    dir: string,
+    base: string,
+    fetch?: boolean,
+  ): Promise<SpaceReport>;
   /** 删工作区和它的分支；force 是主人看过会丢什么之后点的 */
   remove(
     repo: string,
@@ -155,6 +160,11 @@ export class SessionCore {
   }
 
   /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
+  /** 起进程前：工作区被清掉了就重开（SessionService 里接上，adr-031 §5） */
+  protected spaceReady(_id: string): Promise<void> {
+    return Promise.resolve();
+  }
+
   cwdOf(id: string): string {
     const s = this.stored(id);
     return s.cwd && fs.existsSync(s.cwd)
@@ -259,6 +269,7 @@ export class SessionCore {
           return this.d.mounts.servers(token, http);
         },
         cwd: () => this.cwdOf(id),
+        ready: () => this.spaceReady(id),
         idleMs: this.d.idleMs,
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
         ...(this.d.bridge

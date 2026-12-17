@@ -67,6 +67,8 @@ const project = obj({
   vars: opt(arr(projectVar, 100)),
   /** 主人手动选的基础分支（adr-031 §3）；没有就跟远端的默认分支 */
   base: opt(str(200)),
+  /** 新对话开不开独立工作区（product.md 第 147 条，默认开）；只存关掉的 false */
+  worktree: opt(bool),
 });
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
@@ -133,6 +135,10 @@ const environment = obj({
   host: str(500),
   project: obj({ name: str(500), path: str() }),
   git: opt(obj({ branch: str(500), worktree: bool })),
+  /** 对话在自己的工作区里干时，工作区的路径（adr-031 §4）；在项目目录里就没有 */
+  cwd: opt(str()),
+  /** 工作区从哪个基础分支开的 */
+  base: opt(str(200)),
   instructions: many(str(200)),
   agent: obj({ id: lit(AGENT_IDS), name: str(200), version: opt(str(100)) }),
   config: many(configOption),
