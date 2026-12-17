@@ -134,6 +134,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
 5. **看不见就停**：页面看不见时停动画、停轮询（听 `ctx.ui.onVisibility`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。页面要后台的东西用 `ctx.call`；后台起来以前页面的 `call` 会回错，页面隔一会儿再试，或者后台起来时广播一条「我起来了」、页面收到就重取。
 6. **收尾**：见 §2.1「生死」。
+7. **只客户端有的入口**：访达、用默认应用打开、在终端里打开这些动的是跑服务那台电脑的桌面，只在 macOS 客户端里给（[product.md](../product.md) 第 117 条「只客户端有」）。页面用 `ctx.inClient()` 判断（插件接口 2.2.0 起；旧宿主没有就当 `false`），网页端、局域网连进来的不露这些入口；样式可以用 `<html data-shell="client|web">`。
 
 ---
 

@@ -179,6 +179,17 @@ async function checkDesktopOrMid(page, size, step, shot, settle) {
     .textContent({ timeout: 10_000 })
     .catch((err) => `没回：${String(err).split("\n")[0]}`);
   step("插件视图调到自己的后台（页面 → 父页面 → 插件进程 → 回来）", pong === "bench · hi", pong ?? "");
+  // 插件接口 2.2.0：页面知道自己是不是开在客户端里（访达、默认应用这些只客户端给，product.md 第 117 条）
+  const frameShell = await page
+    .frameLocator('[data-workbench-view="bench/tree"] iframe')
+    .locator("html")
+    .getAttribute("data-shell", { timeout: 5_000 })
+    .catch(() => null);
+  step(
+    "插件页面知道自己开在哪：客户端外壳是 client，浏览器是 web",
+    frameShell === (asClient ? "client" : "web"),
+    `${frameShell}（期望 ${asClient ? "client" : "web"}）`,
+  );
   // iframe 元素和页面的 color-scheme 对不上时 Chromium 铺白底（深色下一整块白）：元素要固定 light
   const frameScheme = await page
     .locator('[data-workbench-view="bench/tree"] iframe')

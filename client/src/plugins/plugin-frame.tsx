@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { usePlugins } from "../hooks/use-plugins.ts";
 import { getEndpoint } from "../lib/http.ts";
 import { pinWidth } from "../lib/layout-motion.ts";
+import { isDesktop } from "../lib/platform.ts";
 import { listenOpen, type OpenDelivery, openOutbox } from "./open-bus.ts";
 import { relayFrame } from "./plugin-relay.ts";
 
@@ -21,6 +22,8 @@ export interface ThemeMessage {
   scheme: "light" | "dark";
   locale: string;
   vars: Record<string, string>;
+  /** 开在 macOS 客户端里（插件接口 2.2.0）：只有这时才有访达、默认应用这些本机桌面的事（product.md 第 117 条「只客户端有」） */
+  client: boolean;
 }
 
 /** 动效的变量（docs/rules/08-motion.md §3）：插件页面也按这几档动 */
@@ -51,7 +54,13 @@ export function currentTheme(locale: string): ThemeMessage {
     const value = computed.getPropertyValue(name).trim();
     if (value && value.length < 200) vars[name] = value;
   }
-  return { type: "deskmate:theme", scheme: html.classList.contains("dark") ? "dark" : "light", locale, vars };
+  return {
+    type: "deskmate:theme",
+    scheme: html.classList.contains("dark") ? "dark" : "light",
+    locale,
+    vars,
+    client: isDesktop,
+  };
 }
 
 interface FrameProps {

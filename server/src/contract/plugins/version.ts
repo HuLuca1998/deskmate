@@ -18,7 +18,9 @@
 // 2.0.0（2026-12-11）：插件出沙箱（adr-030 §4）——后台是 Node 进程（stdio JSON-RPC），页面在 sandbox iframe 里经父页面转；
 //   ctx 去掉 media、system、workspace、git（插件自己做），http.fetch 直连；页面加 call / handle；permissions 只剩 tools、context、freeTools、dataQuota
 // 2.1.0（2026-12-14）：「打开」多一种目标 folder（文件夹：在文件树里展开选中），opens 能声明它（adr-022 补记）
-export const PLUGIN_API_VERSION = "2.1.0";
+// 2.2.0（2026-12-17）：页面知道自己是不是开在 macOS 客户端里——ctx.inClient()、主题里的 client、<html data-shell>；
+//   访达、默认应用这些只客户端有（product.md 第 117 条），网页端不给入口（adr-030 补记）
+export const PLUGIN_API_VERSION = "2.2.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

@@ -12,6 +12,8 @@ export interface Theme {
   scheme: "light" | "dark";
   locale: string;
   vars: Record<string, string>;
+  /** 开在 macOS 客户端里（2.2.0）；网页端（含局域网连进来的）是 false。旧宿主不发，按 false */
+  client: boolean;
 }
 export interface Frame {
   width: number;
@@ -131,7 +133,12 @@ function readTheme(r: Record<string, unknown>): Theme | undefined {
         v.length < 200,
     ),
   ) as Record<string, string>;
-  return { scheme: r.scheme, locale: r.locale, vars };
+  return {
+    scheme: r.scheme,
+    locale: r.locale,
+    vars,
+    client: r.client === true,
+  };
 }
 
 function readFrame(r: Record<string, unknown>): Frame | undefined {
@@ -215,6 +222,8 @@ page.addEventListener("message", (e) => {
       const root = page.document.documentElement;
       for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
       root.dataset.scheme = t.scheme;
+      // 样式也能按外壳分：只客户端有的入口（访达、默认应用）用 [data-shell="client"] 露出来
+      root.dataset.shell = t.client ? "client" : "web";
       themeFns.emit(t);
       return;
     }
@@ -374,6 +383,11 @@ export async function connect() {
     },
     theme: () => theme,
     onTheme: themeFns.on,
+    /**
+     * 开在 macOS 客户端里（插件接口 2.2.0）：访达、默认应用这些动的是跑服务那台电脑的桌面，
+     * 只在客户端里给（product.md 第 117 条「只客户端有」）；网页端、还没收到主题时都是 false
+     */
+    inClient: () => theme?.client === true,
     ui: {
       visible: () => visible,
       frame: () => frame,
