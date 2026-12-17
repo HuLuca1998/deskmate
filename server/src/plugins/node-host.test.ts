@@ -505,3 +505,22 @@ test("页面按路径订文件变化（3.1）：宿主替它听，变了只推�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("没人看着的定时任务跑完不保温，马上退；页面调过的照样保温", async () => {
+  const p = await withPlugin({ warmMs: 5_000 });
+  try {
+    const host = p.core.services.pluginHost;
+    await host.run("bench", "ping", 1, { kind: "trigger", background: true });
+    assert.ok(await until(() => !p.running(), 2500), "后台定时任务跑完就退");
+    await p.ping();
+    await host.run("bench", "ping", 2, { kind: "trigger", background: true });
+    await delay(300);
+    assert.equal(
+      p.running(),
+      true,
+      "页面刚调过：还在保温期里，后台任务不缩短它",
+    );
+  } finally {
+    await p.dispose();
+  }
+});

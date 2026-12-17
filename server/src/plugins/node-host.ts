@@ -57,12 +57,16 @@ interface Proc {
   ready: Promise<void>;
   inflight: number;
   idle?: ReturnType<typeof setTimeout>;
+  /** 保温到什么时候：页面、agent 调过之后 30 秒；只有后台定时调的不保温 */
+  warmUntil: number;
   gone: boolean;
 }
 
 export interface RunOptions {
   kind?: "call" | "tool" | "context" | "receipt" | "trigger";
   origin?: unknown;
+  /** 没人看着时的定时任务（清单 on 里没写 visible 的）：跑完不保温，马上让进程退（adr-035 常驻预算） */
+  background?: boolean;
 }
 
 /** 起进程、import 插件最多等多久 */
@@ -112,7 +116,8 @@ export class NodePluginHosts implements PluginHosts {
     };
     this.triggers = new Triggers({
       presence: this.presence,
-      run: (id, command) => this.run(id, command, null, { kind: "trigger" }),
+      run: (id, command, background) =>
+        this.run(id, command, null, { kind: "trigger", background }),
       media: () => deps.media?.(),
       ...(deps.lastRun ? { lastRun: deps.lastRun } : {}),
       log: deps.log,
@@ -247,6 +252,8 @@ export class NodePluginHosts implements PluginHosts {
         });
     } finally {
       p.inflight -= 1;
+      if (!opts.background)
+        p.warmUntil = Date.now() + (this.d.warmMs ?? WARM_MS);
       this.scheduleIdle(id, p);
     }
   }
@@ -299,7 +306,8 @@ export class NodePluginHosts implements PluginHosts {
       kind: "plugin",
       command: process.execPath,
       // 小进程：新生代给小一点，空闲时占得少（adr-035）
-      args: ["--max-semi-space-size=1", this.d.runner ?? runnerFile],
+      // 末尾带上插件 id：活动监视器、ps 里认得出是哪个插件（runner 不读它）
+      args: ["--max-semi-space-size=1", this.d.runner ?? runnerFile, id],
       env,
       cwd: active.dir,
     });
@@ -316,6 +324,7 @@ export class NodePluginHosts implements PluginHosts {
       child,
       peer,
       inflight: 0,
+      warmUntil: 0,
       gone: false,
       ready: Promise.resolve(),
     };
@@ -353,9 +362,12 @@ export class NodePluginHosts implements PluginHosts {
   private scheduleIdle(id: string, p: Proc): void {
     if (p.inflight > 0 || p.gone) return;
     clearTimeout(p.idle);
-    p.idle = setTimeout(() => {
-      if (p.inflight === 0 && this.procs.get(id) === p) void this.retire(id);
-    }, this.d.warmMs ?? WARM_MS);
+    p.idle = setTimeout(
+      () => {
+        if (p.inflight === 0 && this.procs.get(id) === p) void this.retire(id);
+      },
+      Math.max(0, p.warmUntil - Date.now()),
+    );
     p.idle.unref?.();
   }
 

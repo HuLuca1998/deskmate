@@ -74,7 +74,7 @@ deskmate-plugin-<id>/
 
 接口的真源是两个文件：命令拿到的 ctx 在 `server/src/plugins/runner.ts`，页面的 ctx 在 `server/src/plugins/page-sdk.ts`；宿主那边谁能调什么看 `server/src/plugins/bridge.ts` 的 `METHODS`（`only: "backend"` 就是只给命令）。为什么这么做见 [adr-034](../adr-034-插件改成命令.md)。
 
-- **插件是一组命令，没有常驻进程**：`main` 导出 `commands = { 名字: async (params, ctx) => 结果 }`。有调用（页面 `ctx.call`、agent 调工具、开场带入、撤回回执、触发器）时宿主才起这个插件的进程，跑完再留 30 秒给紧跟着的调用（保温），没人调就退。
+- **插件是一组命令，没有常驻进程**：`main` 导出 `commands = { 名字: async (params, ctx) => 结果 }`。有调用（页面 `ctx.call`、agent 调工具、开场带入、撤回回执、触发器）时宿主才起这个插件的进程，跑完再留 30 秒给紧跟着的调用（保温），没人调就退；只是没写 `visible` 的触发器（没人看着的定时任务）调的，跑完不保温、马上退（adr-035）。进程的命令行末尾带插件 id，活动监视器里认得出。
   所以**每条命令放在全新的进程里也必须跑对**：内存里的东西只能当缓存，要留到下次的写 `ctx.data` / `ctx.cache` / 自己的文件。命令里能用 Node 的一切（`node:fs`、`node:child_process`、全局 `fetch`），不许用浏览器的东西。
   进程的环境里有 `DESKMATE_PLUGIN_DATA_DIR`、`DESKMATE_PLUGIN_CACHE_DIR`（同 `ctx.dataDir` / `ctx.cacheDir`）和 `DESKMATE_MODE`（`normal` / `dev` / `test`）；清单里的 stdio 命令拿到同一份。
   **开发版和无头自查会和正式版同时开着**：插件自己起的东西、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。**不许自己起常驻的服务或子进程**——进程闲了就会被收掉。
