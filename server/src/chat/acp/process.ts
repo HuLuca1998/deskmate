@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { Readable, Writable } from "node:stream";
-import * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk";
 import type { Supervisor } from "../../supervisor/supervisor.ts";
+import { acp as loadedAcp } from "./sdk.ts";
 
 /**
  * 起一个 ACP agent 进程：命令用「环境」里选中的那份、环境用启动时读到的主人的完整环境（adr-018 §1、§3），
@@ -76,7 +77,8 @@ export const processLauncher =
     proc.on("error", (err) => done(err.message));
     proc.on("exit", (code, signal) => done(`exit ${code ?? signal ?? ""}`));
     return {
-      target: acp.ndJsonStream(
+      // 调这个 launcher 的地方先 await loadAcp()（live.ts、catalog.ts）
+      target: loadedAcp().ndJsonStream(
         Writable.toWeb(proc.stdin) as WritableStream<Uint8Array>,
         Readable.toWeb(proc.stdout) as ReadableStream<Uint8Array>,
       ),

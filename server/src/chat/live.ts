@@ -12,6 +12,7 @@ import {
   toolPatch,
 } from "./acp/normalize.ts";
 import type { Launch } from "./acp/process.ts";
+import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
 import type { StoredSession } from "./store.ts";
@@ -130,6 +131,7 @@ export class LiveSession {
       native || (project && Object.keys(project).length > 0)
         ? { ...project, ...native }
         : undefined;
+    await loadAcp();
     const link = await AgentLink.open(
       d.launch(
         env ? { command: agent.command, args: agent.args, env } : agent,

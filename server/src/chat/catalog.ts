@@ -11,6 +11,7 @@ import {
 import type { ConfigOption } from "../contract/chat/views.ts";
 import { AgentLink } from "./acp/link.ts";
 import type { Command, Launch } from "./acp/process.ts";
+import { loadAcp } from "./acp/sdk.ts";
 
 /**
  * 模型表（adr-019 §1、§2）：起一次 agent 问出全部配置项和每个模型的思考等级；
@@ -36,6 +37,7 @@ export async function probeCatalog(opts: {
   now?: () => number;
   timeoutMs?: number;
 }): Promise<AgentCatalog> {
+  await loadAcp();
   const transport = opts.launch(opts.spec, opts.cwd);
   let exitDetail = "";
   let timer: NodeJS.Timeout | undefined;

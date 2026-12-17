@@ -1,8 +1,9 @@
-import * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk";
 import type { ConfigOption } from "../../contract/chat/views.ts";
 import type { ContentBlock } from "../attachments.ts";
 import { readConfigOptions } from "./normalize.ts";
 import type { Transport } from "./process.ts";
+import { loadAcp } from "./sdk.ts";
 
 /**
  * 和一个 agent 进程的 ACP 连接（adr-017 §2、§3）：握手、新建或接上会话、跑一轮、改配置项。
@@ -54,12 +55,15 @@ export class AgentLink {
   readonly hello: AgentHello;
   private readonly conn: acp.ClientConnection;
   private readonly transport: Transport;
+  private readonly sdk: typeof acp;
 
   private constructor(
+    sdk: typeof acp,
     conn: acp.ClientConnection,
     transport: Transport,
     hello: AgentHello,
   ) {
+    this.sdk = sdk;
     this.conn = conn;
     this.transport = transport;
     this.hello = hello;
@@ -71,13 +75,14 @@ export class AgentLink {
     handlers: LinkHandlers,
     version: string,
   ): Promise<AgentLink> {
-    const m = acp.methods;
+    const sdk = await loadAcp();
+    const m = sdk.methods;
     let exited = false;
     transport.onExit((detail) => {
       exited = true;
       handlers.exit(detail);
     });
-    const conn = acp
+    const conn = sdk
       .client({ name: "deskmate" })
       .onNotification(m.client.session.update, (ctx) =>
         handlers.update(ctx.params),
@@ -104,7 +109,7 @@ export class AgentLink {
     });
     try {
       const init = await conn.agent.request(m.agent.initialize, {
-        protocolVersion: acp.PROTOCOL_VERSION,
+        protocolVersion: sdk.PROTOCOL_VERSION,
         clientCapabilities: { elicitation: { form: {} } },
         clientInfo: { name: "deskmate", version },
       });
@@ -124,7 +129,7 @@ export class AgentLink {
       };
       if (init.agentInfo?.name) hello.name = init.agentInfo.name;
       if (init.agentInfo?.version) hello.version = init.agentInfo.version;
-      return new AgentLink(conn, transport, hello);
+      return new AgentLink(sdk, conn, transport, hello);
     } catch (err) {
       transport.kill();
       conn.close();
@@ -161,11 +166,14 @@ export class AgentLink {
     mcpServers: unknown[],
     setup?: SessionSetup,
   ): Promise<{ sessionId: string; config: ConfigOption[] }> {
-    const r = await this.conn.agent.request(acp.methods.agent.session.new, {
-      cwd,
-      mcpServers: mcpServers as acp.McpServer[],
-      ...this.extras(setup),
-    });
+    const r = await this.conn.agent.request(
+      this.sdk.methods.agent.session.new,
+      {
+        cwd,
+        mcpServers: mcpServers as acp.McpServer[],
+        ...this.extras(setup),
+      },
+    );
     return {
       sessionId: r.sessionId,
       config: readConfigOptions(r.configOptions) ?? [],
@@ -185,7 +193,7 @@ export class AgentLink {
       mcpServers: mcpServers as acp.McpServer[],
       ...this.extras(setup),
     };
-    const m = acp.methods.agent.session;
+    const m = this.sdk.methods.agent.session;
     const method = this.hello.resume
       ? m.resume
       : this.hello.load
@@ -209,14 +217,17 @@ export class AgentLink {
     text: string,
     extra: readonly ContentBlock[] = [],
   ): Promise<string> {
-    const r = await this.conn.agent.request(acp.methods.agent.session.prompt, {
-      sessionId,
-      // 只带附件、没说话时不发空的文字块
-      prompt: [
-        ...(text || extra.length === 0 ? [{ type: "text", text }] : []),
-        ...extra,
-      ] as acp.ContentBlock[],
-    });
+    const r = await this.conn.agent.request(
+      this.sdk.methods.agent.session.prompt,
+      {
+        sessionId,
+        // 只带附件、没说话时不发空的文字块
+        prompt: [
+          ...(text || extra.length === 0 ? [{ type: "text", text }] : []),
+          ...extra,
+        ] as acp.ContentBlock[],
+      },
+    );
     return r.stopReason;
   }
 
@@ -251,7 +262,7 @@ export class AgentLink {
   }
 
   async cancel(sessionId: string): Promise<void> {
-    await this.conn.agent.notify(acp.methods.agent.session.cancel, {
+    await this.conn.agent.notify(this.sdk.methods.agent.session.cancel, {
       sessionId,
     });
   }
@@ -262,7 +273,7 @@ export class AgentLink {
     value: string,
   ): Promise<ConfigOption[] | undefined> {
     const r = await this.conn.agent.request(
-      acp.methods.agent.session.setConfigOption,
+      this.sdk.methods.agent.session.setConfigOption,
       { sessionId, configId, value },
     );
     return readConfigOptions(r?.configOptions);
@@ -271,13 +282,13 @@ export class AgentLink {
   /** 不再要的会话：能删就删（agent 那边不留记录），不能删能关就关；都不支持就不动 */
   async discard(sessionId: string): Promise<"deleted" | "closed" | "kept"> {
     if (this.hello.delete) {
-      await this.conn.agent.request(acp.methods.agent.session.delete, {
+      await this.conn.agent.request(this.sdk.methods.agent.session.delete, {
         sessionId,
       });
       return "deleted";
     }
     if (this.hello.close) {
-      await this.conn.agent.request(acp.methods.agent.session.close, {
+      await this.conn.agent.request(this.sdk.methods.agent.session.close, {
         sessionId,
       });
       return "closed";
