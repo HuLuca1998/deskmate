@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { Presence } from "./presence.ts";
 import { SessionState } from "./session-state.ts";
-import { Triggers } from "./triggers.ts";
+import { lastRunStore, Triggers } from "./triggers.ts";
 
 /** 插件接口 3.0 的触发器（adr-034 §2.4）：宿主替插件听，到时候跑命令；写了 visible 的只在组件露着时听 */
 
@@ -86,7 +86,7 @@ test("visible 的触发器：组件露出来先跑一次、露着时按间隔跑
 });
 
 test("不带 visible 的定时触发器：插件开着就按间隔跑，disarm 就停", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"] });
   const s = setup();
   try {
     s.triggers.arm("infra", [{ command: "prune", everyMs: 60_000 }]);
@@ -212,4 +212,85 @@ test("按对话的页面状态：每个插件最多记 50 个对话，最久没�
   assert.equal(s.get("p", "s1", "k"), null);
   s.forget("p");
   assert.equal(s.get("p", "s50", "k"), null);
+});
+
+test("不带 visible 的定时触发器记着上次跑的时间：重启不从头计时，过了点的 30 秒后补一次", async (t) => {
+  t.mock.timers.enable({
+    apis: ["setInterval", "setTimeout", "Date"],
+    now: 10_000_000,
+  });
+  const saved: Record<string, unknown>[] = [];
+  const file = {
+    data: { "infra:prune:21600000": 10_000_000 - 7 * 3600_000 } as unknown,
+    read() {
+      return this.data;
+    },
+    write(v: unknown) {
+      this.data = v;
+      saved.push(v as never);
+    },
+  };
+  const presence = new Presence();
+  const runs: string[] = [];
+  const triggers = new Triggers({
+    presence,
+    run: async (id, command) => {
+      runs.push(`${id}:${command}`);
+    },
+    lastRun: lastRunStore(file),
+    log: () => {},
+  });
+  try {
+    // 上次是 7 小时前、每 6 小时：已经过点，30 秒后补
+    triggers.arm("infra", [{ command: "prune", everyMs: 6 * 3600_000 }]);
+    // 上次是 1 小时前（读回来的）：5 小时后才跑
+    file.data = {
+      ...(file.data as object),
+      "mon:sample:21600000": 10_000_000 - 3600_000,
+    };
+    const fresh = new Triggers({
+      presence,
+      run: async (id, command) => {
+        runs.push(`${id}:${command}`);
+      },
+      lastRun: lastRunStore(file),
+      log: () => {},
+    });
+    fresh.arm("mon", [{ command: "sample", everyMs: 6 * 3600_000 }]);
+    // 从没跑过的：记下现在，满一个间隔才跑
+    triggers.arm("new", [{ command: "tick", everyMs: 60_000 }]);
+    t.mock.timers.tick(29_999);
+    await delay(0);
+    assert.deepEqual(runs, []);
+    t.mock.timers.tick(1);
+    await delay(0);
+    assert.deepEqual(runs, ["infra:prune"]);
+    t.mock.timers.tick(30_000);
+    await delay(0);
+    assert.deepEqual(runs, ["infra:prune", "new:tick"]);
+    t.mock.timers.tick(5 * 3600_000 - 60_000);
+    await delay(0);
+    assert.ok((runs as string[]).includes("mon:sample"), "上次 1 小时前的 5 小时后跑");
+    // 跑过就存下时间
+    const last = saved.at(-1) as Record<string, number>;
+    assert.ok((last["infra:prune:21600000"] ?? 0) > 10_000_000);
+    fresh.stop();
+  } finally {
+    triggers.stop();
+    presence.stop();
+  }
+});
+
+test("lastRunStore：读坏了当没跑过", () => {
+  const s = lastRunStore({
+    read: () => ({ a: "x", b: 5, c: Number.NaN }),
+    write: () => {},
+  });
+  assert.equal(s.get("a"), undefined);
+  assert.equal(s.get("b"), 5);
+  assert.equal(s.get("c"), undefined);
+  assert.equal(
+    lastRunStore({ read: () => [1], write: () => {} }).get("0"),
+    undefined,
+  );
 });

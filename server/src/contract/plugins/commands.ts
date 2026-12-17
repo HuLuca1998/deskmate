@@ -15,6 +15,8 @@ const MAX_TRIGGERS = 16;
 const MAX_PATHS = 8;
 /** 一次性命令默认多久没答就杀：页面点一下、agent 调一次工具都够了 */
 export const DEFAULT_TIMEOUT_S = 30;
+/** agent 调工具时命令没写超时的默认值：和 2.x 的工具调用一样等 60 秒 */
+export const TOOL_TIMEOUT_S = 60;
 /** 个别命令能放宽到多久（git push、跑很久的远程命令） */
 export const MAX_TIMEOUT_S = 600;
 /** 定时触发最短多久一次：有组件露着时 1 秒（进程保温，见 adr-034 §2.1），没人看时 1 分钟 */

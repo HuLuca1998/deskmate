@@ -280,6 +280,13 @@ test("给 agent 的工具写在清单里：插件开着就登记，被调时才�
     assert.deepEqual(out.args, { q: 1 });
     assert.equal(out.origin.session, "s1");
     assert.equal(out.origin.agent, "codex");
+    // 开场带入：请求就是来处，命令在 ctx.origin 里拿到
+    const ctxr = await hub.context(
+      "bench",
+      { session: "s9", project: "p1", agent: "codex", audience: "owner" },
+      5000,
+    );
+    assert.deepEqual(ctxr.content, [{ type: "text", text: "session=s9" }]);
     // 关掉插件：工具撤回
     await p.core.services.plugins.setEnabled("bench", false);
     assert.equal(hub.list("bench"), undefined);

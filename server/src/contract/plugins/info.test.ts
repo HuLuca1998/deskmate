@@ -106,7 +106,14 @@ test("组件内容推送：组件 id 的格式、有 shape、不太大；null �
     readWidgetViewEvent({ widget: "lyrics.two", view: { title: "x" } }),
     undefined,
   );
-  const big = { shape: "heading", title: "x".repeat(20_000) };
+  // 上限 64 KB（装得下整首逐字歌词）：60 KB 收，70 KB 不收
+  assert.ok(
+    readWidgetViewEvent({
+      widget: "lyrics.two",
+      view: { shape: "heading", title: "x".repeat(60_000) },
+    }),
+  );
+  const big = { shape: "heading", title: "x".repeat(70_000) };
   assert.equal(
     readWidgetViewEvent({ widget: "lyrics.two", view: big }),
     undefined,

@@ -16,15 +16,26 @@ export interface TriggerDeps {
   run(id: string, command: string): Promise<unknown>;
   /** 正在播放：订一份，回退订 */
   media?(): { subscribe(fn: (s: unknown) => void): () => void } | undefined;
+  /**
+   * 不带 visible 的定时触发器上次跑在什么时候（存盘）：app 重启不从头计时，过了点的开起来补跑一次。
+   * 没给就只在内存里记
+   */
+  lastRun?: {
+    get(key: string): number | undefined;
+    set(key: string, at: number): void;
+  };
   log(line: string): void;
 }
 
 interface Armed {
+  /** 存「上次跑」用的键：插件 + 命令 + 间隔 */
+  key: string;
   spec: PluginTrigger;
   active: boolean;
   busy: boolean;
   again: boolean;
   timer?: ReturnType<typeof setInterval>;
+  first?: ReturnType<typeof setTimeout>;
   watchers: fs.FSWatcher[];
   debounce?: ReturnType<typeof setTimeout>;
   mediaOff?: () => void;
@@ -32,6 +43,27 @@ interface Armed {
 
 /** 路径里的东西变了，合一批再跑 */
 const PATH_DEBOUNCE_MS = 300;
+/** 过了点的定时触发器开起来后等多久补跑：别挤在 app 刚启动那一下 */
+const CATCH_UP_MS = 30_000;
+
+/** 「上次跑」存在一个 JSON 文件里（plugins/triggers.json）：读坏了当没跑过 */
+export function lastRunStore(file: {
+  read(): unknown;
+  write(value: unknown): void;
+}): NonNullable<TriggerDeps["lastRun"]> {
+  const raw = file.read();
+  const map = new Map<string, number>();
+  if (raw && typeof raw === "object" && !Array.isArray(raw))
+    for (const [k, v] of Object.entries(raw))
+      if (typeof v === "number" && Number.isFinite(v)) map.set(k, v);
+  return {
+    get: (key) => map.get(key),
+    set(key, at) {
+      map.set(key, at);
+      file.write(Object.fromEntries(map));
+    },
+  };
+}
 
 export function expandHome(p: string): string {
   return p.startsWith("~/") ? path.join(os.homedir(), p.slice(2)) : p;
@@ -53,6 +85,7 @@ export class Triggers {
     this.armed.set(
       id,
       specs.map((spec) => ({
+        key: `${id}:${spec.command}:${spec.everyMs ?? 0}`,
         spec,
         active: false,
         busy: false,
@@ -95,8 +128,27 @@ export class Triggers {
     a.active = true;
     const s = a.spec;
     if (s.everyMs !== undefined) {
-      a.timer = setInterval(() => this.fire(id, a), s.everyMs);
-      a.timer.unref?.();
+      const every = s.everyMs;
+      const start = () => {
+        a.timer = setInterval(() => this.fire(id, a), every);
+        a.timer.unref?.();
+      };
+      // 带 visible 的露出来就先跑了，按间隔接着来；不带的按上次跑的时间接上，过了点的稍后补一次
+      if (s.visible) start();
+      else {
+        const now = Date.now();
+        const last = this.d.lastRun?.get(a.key);
+        if (last === undefined) this.d.lastRun?.set(a.key, now);
+        const due = last === undefined ? now + every : last + every;
+        a.first = setTimeout(
+          () => {
+            this.fire(id, a);
+            start();
+          },
+          Math.max(due - now, last === undefined ? 0 : CATCH_UP_MS),
+        );
+        a.first.unref?.();
+      }
     }
     if (s.media) {
       a.mediaOff = this.d.media?.()?.subscribe(() => this.fire(id, a));
@@ -119,6 +171,8 @@ export class Triggers {
 
   private deactivate(a: Armed): void {
     a.active = false;
+    clearTimeout(a.first);
+    a.first = undefined;
     clearInterval(a.timer);
     a.timer = undefined;
     clearTimeout(a.debounce);
@@ -134,6 +188,8 @@ export class Triggers {
       return;
     }
     a.busy = true;
+    if (a.spec.everyMs !== undefined && !a.spec.visible)
+      this.d.lastRun?.set(a.key, Date.now());
     this.d
       .run(id, a.spec.command)
       .catch((err: unknown) =>

@@ -115,6 +115,8 @@ export class PluginToolHub {
     { plugin: string; done(r: ToolResult): void }
   >();
   private readonly onChange: () => void;
+  /** 每个工具等多久（插件接口 3.0：清单 commands.<命令>.timeout 再多等 5 秒）；没登记的用 60 秒 */
+  private readonly timeouts = new Map<string, Map<string, number>>();
   /** 项目资源（adr-032 §4）：装配时填；没填就是谁都没勾 */
   resourcesOf: (plugin: string, project: string) => string[] = () => [];
 
@@ -122,16 +124,23 @@ export class PluginToolHub {
     this.onChange = onChange;
   }
 
-  /** 插件（重新）登记它的全部工具；空数组等于撤回 */
-  set(plugin: string, tools: PluginTool[]): void {
+  /** 插件（重新）登记它的全部工具；空数组等于撤回。timeouts：工具名 → 等多久（毫秒） */
+  set(
+    plugin: string,
+    tools: PluginTool[],
+    timeouts?: ReadonlyMap<string, number>,
+  ): void {
     if (tools.length === 0) this.tools.delete(plugin);
     else this.tools.set(plugin, tools);
+    if (timeouts?.size) this.timeouts.set(plugin, new Map(timeouts));
+    else this.timeouts.delete(plugin);
     this.onChange();
   }
 
   /** 插件停了：工具收掉，没答完的调用回错误 */
   clear(plugin: string): void {
     const had = this.tools.delete(plugin);
+    this.timeouts.delete(plugin);
     for (const [id, p] of this.pending) {
       if (p.plugin !== plugin) continue;
       this.pending.delete(id);
@@ -165,7 +174,8 @@ export class PluginToolHub {
     args: unknown,
     origin?: ToolOrigin,
   ): Promise<ToolResult> {
-    return this.send(plugin, CALL_TIMEOUT_MS, (callId) => ({
+    const wait = this.timeouts.get(plugin)?.get(name) ?? CALL_TIMEOUT_MS;
+    return this.send(plugin, wait, (callId) => ({
       type: "tool.call",
       callId,
       name,

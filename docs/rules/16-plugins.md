@@ -52,7 +52,7 @@ deskmate-plugin-<id>/
     { "command": "sample", "visible": ["overview"], "every": "2s" },  // 组件露着时每 2 秒；藏了就停
     { "command": "prune", "every": "6h" }                               // 没写 visible 的定时最短 1 分钟
   ],
-  "commands": { "scan": { "timeout": 120 } },   // 命令超时（秒），默认 30，最长 600
+  "commands": { "scan": { "timeout": 120 } },   // 命令超时（秒），默认 30（agent 调的工具默认 60），最长 600
   "contributes": {
     "menu": [ { "id": "main", "title": "资源监控", "icon": "activity", "page": "index.html" } ],
     "widgets": [ { "id": "overview", "title": "系统总览", "description": "...", "sizes": [[2, 1], [4, 1], [4, 2]] } ],
@@ -78,9 +78,10 @@ deskmate-plugin-<id>/
   所以**每条命令放在全新的进程里也必须跑对**：内存里的东西只能当缓存，要留到下次的写 `ctx.data` / `ctx.cache` / 自己的文件。命令里能用 Node 的一切（`node:fs`、`node:child_process`、全局 `fetch`），不许用浏览器的东西。
   进程的环境里有 `DESKMATE_PLUGIN_DATA_DIR`、`DESKMATE_PLUGIN_CACHE_DIR`（同 `ctx.dataDir` / `ctx.cacheDir`）和 `DESKMATE_MODE`（`normal` / `dev` / `test`）；清单里的 stdio 命令拿到同一份。
   **开发版和无头自查会和正式版同时开着**：插件自己起的东西、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。**不许自己起常驻的服务或子进程**——进程闲了就会被收掉。
+- **同时来的调用**：一个插件同一时间只有一个进程，几条调用会在里面并发跑。读改写同一份数据（`ctx.data.get` 再 `save`）的命令自己在进程里排队（一个模块级的 Promise 链就够），不然后写的盖掉先写的。
 - **入口要轻**：每次冷起都要 import 一遍 `main`（约 50 毫秒），别在模块顶层做重活、别打进用不到的大依赖。
-- **约定的命令名**：`context`（对话开场带入，回 `{ text, items? }`，限时 800 毫秒）、`receipt`（撤回 / 恢复回执，`params` 是 `{ action, receipt }`）。工具的命令由清单 `tools[].command` 指，不写就跑同名的。
-- **触发器**（清单 `on`）：`visible`（这些固定样式组件露着时才听，露出来先跑一次）、`every`（`1s`～`24h`；不带 `visible` 的最短 `1m`）、`media`（换歌、暂停、拖进度）、`paths`（`~/` 或绝对路径，变了合一批再跑）、`settings`（主人改了设置）。上一次没跑完不叠，跑完补一次。
+- **约定的命令名**：`context`（对话开场带入，回 `{ text, items? }`，限时 800 毫秒；请求在 `params`，同一份也在 `ctx.origin`）、`receipt`（撤回 / 恢复回执，`params` 是 `{ action, receipt }`）。工具的命令由清单 `tools[].command` 指，不写就跑同名的。
+- **触发器**（清单 `on`）：`visible`（这些固定样式组件露着时才听，露出来先跑一次）、`every`（`1s`～`24h`；不带 `visible` 的最短 `1m`，宿主记着上次跑的时间，app 重启接着算、过了点的开起来 30 秒后补一次）、`media`（换歌、暂停、拖进度）、`paths`（`~/` 或绝对路径，变了合一批再跑）、`settings`（主人改了设置）。上一次没跑完不叠，跑完补一次。
 - **页面**：sandbox iframe，没有 allow-same-origin——`localStorage`、`sessionStorage`、`indexedDB`、cookie 都用不了，要存的用 `ctx.data` / `ctx.cache`；直接 `fetch` 外网会碰上 CORS（来源是 `null`），一律经命令。页面照旧 `import { connect } from "/__deskmate/sdk.js"`。
 - **页面调命令**：`await ctx.call("名字", params)`，命令出错就 throw：页面收到的 `PluginApiError` 码是 50214，`message` 就是命令抛的那句话（截到 500 字）；超时是别的码。命令收到 `ctx.signal` 时（超时、宿主不等了）应尽快停。
   要实时的页面**自己在看得见时定时 `call`**（`ctx.ui.onVisibility` 停），不要指望插件那头一直推。

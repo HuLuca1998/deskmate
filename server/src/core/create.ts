@@ -27,6 +27,7 @@ import { Updater } from "../modules/update/updater.ts";
 import { systemGit } from "../plugins/git.ts";
 import { NodePluginHosts } from "../plugins/node-host.ts";
 import { pluginStatic } from "../plugins/static.ts";
+import { lastRunStore } from "../plugins/triggers.ts";
 import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { reapOrphans } from "../supervisor/reap.ts";
@@ -235,6 +236,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     mode: test ? "test" : "normal",
     log: host.log,
     ...(host.pluginWarmMs !== undefined ? { warmMs: host.pluginWarmMs } : {}),
+    lastRun: lastRunStore(new JsonFile(home?.pluginsDir, "triggers.json")),
   });
   const services: Services = {
     app: new AppService(

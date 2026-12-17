@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
-import { DEFAULT_TIMEOUT_S } from "../contract/plugins/commands.ts";
+import {
+  DEFAULT_TIMEOUT_S,
+  TOOL_TIMEOUT_S,
+} from "../contract/plugins/commands.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import type { PluginToolHub } from "../mcp/plugin-tools.ts";
@@ -11,7 +14,7 @@ import { type BridgeDeps, type Caller, runBridge } from "./bridge.ts";
 import { Presence } from "./presence.ts";
 import { createPeer, type Peer, RemoteError } from "./rpc.ts";
 import { SessionState } from "./session-state.ts";
-import { Triggers } from "./triggers.ts";
+import { type TriggerDeps, Triggers } from "./triggers.ts";
 
 /**
  * 插件接口 3.0 的宿主（adr-034）：插件是一组命令，没有常驻进程。
@@ -38,6 +41,8 @@ export interface NodeHostDeps
   runner?: string;
   /** 跑完多久没人调就让进程退；测试里给 0 */
   warmMs?: number;
+  /** 定时触发器上次跑的时间存哪（triggers.ts 的 lastRunStore） */
+  lastRun?: TriggerDeps["lastRun"];
 }
 
 interface Proc {
@@ -92,6 +97,7 @@ export class NodePluginHosts implements PluginHosts {
       presence: this.presence,
       run: (id, command) => this.run(id, command, null, { kind: "trigger" }),
       media: () => deps.media?.(),
+      ...(deps.lastRun ? { lastRun: deps.lastRun } : {}),
       log: deps.log,
     });
     this.presence.onClosed((id, frame) => this.unwatchMedia(id, frame));
@@ -117,9 +123,17 @@ export class NodePluginHosts implements PluginHosts {
     const hub = this.d.tools?.();
     let unsub = () => {};
     if (hub) {
+      // 宿主这头等得比命令自己的超时久一点：超时由跑命令那里报，错误说得清
+      const waits = new Map(
+        m.tools.map((t) => [
+          t.name,
+          ((m.timeouts[t.command] ?? TOOL_TIMEOUT_S) + 5) * 1000,
+        ]),
+      );
       hub.set(
         id,
         m.tools.map(({ command: _command, ...spec }) => spec),
+        waits,
       );
       unsub = hub.subscribe(id, (ev) => {
         const run =
@@ -137,7 +151,11 @@ export class NodePluginHosts implements PluginHosts {
                   { action: ev.action, receipt: ev.receipt },
                   { kind: "receipt" },
                 )
-              : this.run(id, "context", ev.request, { kind: "context" });
+              : // 开场带入：请求就是来处（对话、项目、agent、勾了的资源），和工具命令一样放进 ctx.origin
+                this.run(id, "context", ev.request, {
+                  kind: "context",
+                  origin: ev.request,
+                });
         run.then(
           (result) => hub.answer(id, { callId: ev.callId, result }),
           (err: unknown) =>
@@ -183,7 +201,9 @@ export class NodePluginHosts implements PluginHosts {
     p.inflight += 1;
     clearTimeout(p.idle);
     const call = this.nextCall++;
-    const timeoutMs = (m.timeouts[command] ?? DEFAULT_TIMEOUT_S) * 1000;
+    const timeoutMs =
+      (m.timeouts[command] ??
+        (opts.kind === "tool" ? TOOL_TIMEOUT_S : DEFAULT_TIMEOUT_S)) * 1000;
     try {
       await p.ready;
       return await p.peer
