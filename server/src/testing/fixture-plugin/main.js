@@ -49,7 +49,9 @@ export const commands = {
   // 页面按对话报的状态，命令读
   view: (params, ctx) => ctx.session.get("view", params?.session),
   // 开场带入：来处在 ctx.origin，和工具命令一样
-  context: (_params, ctx) => ({ text: `session=${ctx.origin?.session ?? "none"}` }),
+  context: (_params, ctx) => ({
+    text: `session=${ctx.origin?.session ?? "none"}`,
+  }),
   // agent 调的工具：回调用方是谁
   whoami: (params, ctx) => ({ args: params, origin: ctx.origin ?? null }),
   // 触发器跑的：记一笔，ping 能读回来

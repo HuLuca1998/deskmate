@@ -478,7 +478,9 @@ test("页面按路径订文件变化（3.1）：宿主替它听，变了只推�
     const ev = got.find((g) => g.topic === "deskmate.fs");
     assert.equal(ev?.to, "f1", "只推给订的那个页面");
     assert.ok(
-      (ev?.data as { paths: string[] }).paths.some((x) => x.endsWith("a.txt")),
+      (ev?.data as { paths?: string[] } | undefined)?.paths?.some((x) =>
+        x.endsWith("a.txt"),
+      ),
     );
     // 页面关了：不再推
     await p.post("/api/v1/plugins/reportPresence", {
