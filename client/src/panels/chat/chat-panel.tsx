@@ -362,7 +362,7 @@ export function ChatPanel({
           <Workbench
             session={sessionId}
             project={projectId}
-            views={workbench.dockViews}
+            views={workbench.views}
             initial={workbench.initial}
             controls={workbench.controls}
             onOpenChange={workbench.setOpen}

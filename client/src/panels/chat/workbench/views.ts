@@ -8,7 +8,7 @@ import { pluginTextKey } from "../../../plugins/plugin-text.ts";
 /**
  * 对话的工作台里能开哪些视图（docs/adr-023-会话工作台.md §3.1）：开着的会话插件在清单里声明的 views，
  * 按插件列表的顺序、清单里的顺序。宿主不认识任何插件，只照清单列。
- * 另有宿主自己的视图（builtin）：页面是界面里的 React 组件，不是插件的 iframe；停靠、开关、窄屏抽屉和插件视图一样。
+ * 另有宿主自己的视图（builtin）：页面是界面里的 React 组件，不是插件的 iframe；停靠、开关、快捷键和插件视图一样。
  */
 export interface SessionView {
   /** 工作台里的面板名：<插件>/<视图> */
@@ -23,9 +23,7 @@ export interface SessionView {
   /** 页面地址，还没带上对话和项目；宿主自己的视图没有 */
   page: string;
   /** 宿主自己的视图画哪个组件 */
-  builtin?: "tasks" | "goal" | "env" | "launcher";
-  /** 不列进「+」、手机页签和快捷键（启动清单自己） */
-  hidden?: boolean;
+  builtin?: "tasks" | "goal" | "env";
 }
 
 /**
@@ -60,7 +58,7 @@ export const TASKS_VIEW: SessionView = {
 
 /**
  * 环境信息（adr-017 §8）：原来是对话顶栏 ⓘ 弹出的浮层，2026-12-16 起和别的视图一样开在工作台里
- * （product.md 第 145 条：顶栏只留一个工作台开关，参照 Claude 客户端右侧的「环境」概览）。
+ * （product.md 第 145 条：顶栏只留一个工作台入口——点开是全部视图的下拉清单，参照 Claude 客户端右侧的「环境」概览）。
  */
 export const ENV_VIEW: SessionView = {
   key: viewKey("deskmate", "env"),
@@ -72,39 +70,6 @@ export const ENV_VIEW: SessionView = {
   page: "",
   builtin: "env",
 };
-
-/**
- * 启动清单（参照 Claude 客户端空侧栏里那张「可开的视图」）：工作台开关打开、又没记住上次开着什么时摆出来，
- * 一行一个视图带快捷键，点一个就开它、清单自己收掉。不列进「+」和手机页签
- */
-export const LAUNCHER_VIEW: SessionView = {
-  key: viewKey("deskmate", "launcher"),
-  plugin: "deskmate",
-  view: "launcher",
-  icon: "panel-right",
-  titleKey: "chat:workbench.launcher",
-  dock: "right",
-  page: "",
-  builtin: "launcher",
-  hidden: true,
-};
-
-/** 工作台开关重新打开时开哪些：上次收起时开着的、还在清单里的；一个都没有就开启动清单 */
-export function reopenKeys(remembered: readonly string[], views: readonly SessionView[]): string[] {
-  const keys = remembered.filter((k) => views.some((v) => v.key === k && !v.hidden));
-  return keys.length > 0 ? keys : [LAUNCHER_VIEW.key];
-}
-
-/** 记住的「上次开着哪些」从本地存储读回来：当 unknown 逐项查（05-electron §3），坏了就当没有 */
-export function parseRemembered(raw: unknown): string[] {
-  if (typeof raw !== "string") return [];
-  try {
-    const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter((k): k is string => typeof k === "string").slice(0, 20) : [];
-  } catch {
-    return [];
-  }
-}
 
 export function sessionViews(plugins: readonly PluginInfo[], opts: { main: boolean } = { main: true }): SessionView[] {
   const out: SessionView[] = [];

@@ -33,10 +33,12 @@ const ATTENTION_DOT: Record<Attention, string> = { claimed: "bg-primary", blocke
 function ViewMenuContent({
   views,
   isOpen,
+  attention,
   onPick,
 }: {
   views: readonly SessionView[];
   isOpen(key: string): boolean;
+  attention?: Attention;
   onPick(key: string): void;
 }) {
   const { t } = useT();
@@ -55,6 +57,15 @@ function ViewMenuContent({
           >
             <Icon className="size-3.5 shrink-0 opacity-80" />
             <span className="flex-1 truncate">{t(view.titleKey)}</span>
+            {/* 按钮上的状态点说的是目标：菜单里同样标在目标这一项，打开就知道该点哪个 */}
+            {attention && view.builtin === "goal" ? (
+              <span
+                data-view-attention={attention}
+                className={cn("size-1.5 shrink-0 rounded-full", ATTENTION_DOT[attention])}
+              >
+                <span className="sr-only">{t(`dispatch:goal.status.${attention}`)}</span>
+              </span>
+            ) : null}
             {hint ? (
               <kbd className="inline-flex h-4.5 shrink-0 items-center rounded-sm bg-secondary px-1.5 font-mono text-caption leading-none text-muted-foreground ring-1 ring-inset ring-border">
                 {hint}
@@ -112,7 +123,7 @@ export function WorkbenchToggle({
           ) : null}
         </DropdownMenuTrigger>
       </Tip>
-      <ViewMenuContent views={views} isOpen={(key) => open.has(key)} onPick={onPick} />
+      <ViewMenuContent views={views} isOpen={(key) => open.has(key)} attention={attention} onPick={onPick} />
     </DropdownMenu>
   );
 }

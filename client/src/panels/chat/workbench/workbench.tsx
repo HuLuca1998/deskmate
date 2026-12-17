@@ -393,16 +393,10 @@ export function Workbench(props: WorkbenchProps) {
     };
   }, [controls, session, close, show, flush, dismissOverlay, forgetAutoCollapsed]);
 
-  const closeByUser = useCallback(
-    (key: string, instant?: boolean) => close(key, instant ? { animated: false } : undefined),
-    [close],
-  );
-  /** 标题栏「+」里勾掉 / 勾上一个视图：开着就关，关着就开回它自己的位置（文件树在左、Git 在下……） */
-  const pick = useCallback((key: string) => controls.current?.toggle(key), [controls]);
-  const list = useMemo(() => props.views.filter((v) => !v.hidden), [props.views]);
+  const closeByUser = useCallback((key: string) => close(key), [close]);
   const scope = useMemo<WorkbenchScope>(
-    () => ({ session, project, views, list, chat: props.children, close: closeByUser, pick }),
-    [session, project, views, list, props.children, closeByUser, pick],
+    () => ({ session, project, views, chat: props.children, close: closeByUser }),
+    [session, project, views, props.children, closeByUser],
   );
 
   return (

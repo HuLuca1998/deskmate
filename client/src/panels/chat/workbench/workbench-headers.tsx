@@ -17,9 +17,7 @@ import type { SessionView } from "./views.ts";
 
 export interface WorkbenchHeaderContext {
   views: ReadonlyMap<string, SessionView>;
-  list: readonly SessionView[];
   close(key: string): void;
-  pick(key: string): void;
 }
 
 export function WorkbenchTab({ api, scope }: IDockviewPanelHeaderProps & { scope: WorkbenchHeaderContext | null }) {

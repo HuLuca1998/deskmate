@@ -11,7 +11,6 @@ import { isErrored } from "../../../plugins/plugin-panels.ts";
 import { EnvironmentPane } from "../environment.tsx";
 import { GoalPane } from "../goal-pane.tsx";
 import { TaskMonitorPanel } from "../task-monitor.tsx";
-import { LauncherPane } from "./launcher-pane.tsx";
 import { type SessionView, viewOpenKey, viewSrc } from "./views.ts";
 
 /**
@@ -45,8 +44,6 @@ export function ViewPaneBody(props: ViewPaneBodyProps) {
           <GoalPane sessionId={props.session} />
         ) : props.view.builtin === "env" ? (
           <EnvironmentPane id={props.session} project={props.project} />
-        ) : props.view.builtin === "launcher" ? (
-          <LauncherPane />
         ) : (
           <TaskMonitorPanel sessionId={props.session} />
         )}
