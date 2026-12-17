@@ -1,5 +1,6 @@
 import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import { MAX_TIMEOUT_S } from "../../../server/src/contract/plugins/commands.ts";
 import { ApiError, request } from "../lib/http.ts";
 import { deliverComposerRef } from "../panels/chat/composer-bus.ts";
 
@@ -33,6 +34,9 @@ export function onPluginEvent(id: string, fn: Listener): () => void {
   };
 }
 
+/** 命令最长能跑多久（contract/plugins/commands.ts 的 MAX_TIMEOUT_S）再多等一点 */
+const CALL_TIMEOUT_MS = (MAX_TIMEOUT_S + 10) * 1000;
+
 /** 页面多久报一次露没露着（服务端 90 秒不报当关了） */
 const PRESENCE_EVERY_MS = 30_000;
 
@@ -53,7 +57,11 @@ export function relayFrame(
     if (r?.type !== "deskmate:call" || typeof r.seq !== "number" || typeof r.method !== "string") return;
     const seq = r.seq;
     const method = r.method;
-    request(ROUTES.pluginsRelay, { body: { id: plugin, method, params: r.params ?? null, frame: key } })
+    request(ROUTES.pluginsRelay, {
+      body: { id: plugin, method, params: r.params ?? null, frame: key },
+      // 调命令：超时由服务端按清单的 commands.<名字>.timeout 管（插件接口 3.0，最长 600 秒），这里不先截
+      ...(method === "call" ? { timeoutMs: CALL_TIMEOUT_MS } : {}),
+    })
       .then((data) => {
         // 往对话里加引用（adr-033 §8）：服务端认好了，插进这个窗口里那个对话的输入框；没开着就当找不到
         if (method === "chat.addRef" && !deliverComposerRef(data))
