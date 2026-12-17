@@ -14,6 +14,10 @@ export interface ClientOps {
   focus(): void;
   /** 当前画面，JPEG 的 data URL；拿不到是 null */
   capture(): Promise<string | null>;
+  /** 窗口关久了已经销毁（adr-035 §5.4）：开之前要先重建 */
+  missing?(): boolean;
+  /** 重建窗口，等页面画好第一帧 */
+  prepare?(): Promise<void>;
 }
 
 export interface StageOps {
@@ -40,6 +44,8 @@ export class ClientMotion {
   private target: Rect | undefined;
   /** 上次关的时候的画面：下次开的时候先拿它垫着，长出来就是关之前的样子 */
   private lastShot: string | null = null;
+  /** 正在重建客户端窗口 */
+  private preparing = false;
   private watchdog: ReturnType<typeof setTimeout> | undefined;
   private readonly events: EventHub;
   private readonly deps: {
@@ -82,6 +88,21 @@ export class ClientMotion {
 
   open(): void {
     const { client, stage } = this.deps;
+    // 窗口关久了销毁了：先重建、等它画好，再从岛上长出来（重建期间再点不重复建）
+    if (this.state === "closed" && client.missing?.() && client.prepare) {
+      if (this.preparing) return;
+      this.preparing = true;
+      void client
+        .prepare()
+        .catch((err: unknown) =>
+          this.deps.log?.(`client prepare failed: ${String(err)}`),
+        )
+        .finally(() => {
+          this.preparing = false;
+          if (!client.missing?.()) this.open();
+        });
+      return;
+    }
     if (this.state === "open") {
       // 记的是开着，其实被藏了（比如 ⌘H）：直接叫出来
       this.deps.onVisibilityChange?.(true);

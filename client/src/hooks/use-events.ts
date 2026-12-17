@@ -36,6 +36,7 @@ import {
   ONE_SHOT,
   type PluginFailedPayload,
   readPluginFailed,
+  sinceFromUrl,
 } from "../plugins/plugin-error.ts";
 import { emitPluginEvent } from "../plugins/plugin-relay.ts";
 import { applyMediaEvent } from "../widgets/system/media-feed.ts";
@@ -85,7 +86,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
 
   useEffect(() => {
     let stopped = false;
-    let lastSeq = 0;
+    // 重建的窗口从主进程给的序号之后补收；这第一次补收的指令照常执行
+    let lastSeq = sinceFromUrl(window.location.search);
+    let firstFromUrl = lastSeq > 0;
     let attempt = 0;
     const replay = createEventReplayGuard();
 
@@ -280,7 +283,8 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
     const once = (base: string, token: string) =>
       new Promise<void>((resolve) => {
         const since = lastSeq > 0 ? `?since=${lastSeq}` : "";
-        replay.onConnect(lastSeq > 0);
+        replay.onConnect(lastSeq > 0 && !firstFromUrl);
+        firstFromUrl = false;
         // WebSocket 不占 Chromium 对同一主机的 6 条 HTTP 连接（每个窗口挂一条 SSE 时，开到第 6 个窗口整个 app 卡住，
         // 2026-12-01 审查实测）。令牌放子协议里，不进地址（server/src/http/event-socket.ts）
         const ws = new WebSocket(`${base.replace(/^http/, "ws")}${ROUTES.eventsSocket.path}${since}`, [

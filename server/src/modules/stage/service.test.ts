@@ -189,3 +189,34 @@ test("灵动岛隐藏时直接显示/隐藏主窗，并在开/关终态触发 Do
   assert.deepEqual(vis, [false, true]);
   motion.stop();
 });
+
+test("窗口关久了销毁了：开之前先重建、等画好，再从岛上长出来；重建期间再点不重复建", async () => {
+  const { motion, log, seen } = setup("closed");
+  const { client } = (
+    motion as unknown as { deps: { client: Record<string, unknown> } }
+  ).deps;
+  let missing = true;
+  let builds = 0;
+  let finish: () => void = () => {};
+  client.missing = () => missing;
+  client.prepare = () => {
+    builds += 1;
+    return new Promise<void>((r) => {
+      finish = () => {
+        missing = false;
+        r();
+      };
+    });
+  };
+  motion.open();
+  motion.toggle();
+  assert.equal(builds, 1, "重建期间再点不重复建");
+  assert.deepEqual(log, [], "还没画好不上舞台");
+  finish();
+  await tick(0);
+  assert.equal(motion.current, "opening");
+  assert.deepEqual(seen, ["stage.open"]);
+  motion.step("opened");
+  assert.deepEqual(log, ["stage.show", "show"]);
+  motion.stop();
+});

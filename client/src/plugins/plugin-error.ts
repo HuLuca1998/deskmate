@@ -83,6 +83,16 @@ export const ONE_SHOT: ReadonlySet<EventType> = new Set([
   "plugins.event",
 ]);
 
+/**
+ * 页面地址上的 ?since=：客户端窗口关久了被销毁、点开时重建（adr-035 §5.4），主进程把重建那一刻的事件序号带过来，
+ * 新页面从那之后补收——重建期间发的「打开设置」「打开文件」不丢，而且当成实时的执行。没有、坏的是 0
+ */
+export function sinceFromUrl(search: string): number {
+  const raw = new URLSearchParams(search).get("since");
+  if (!raw || !/^\d{1,15}$/.test(raw)) return 0;
+  return Number(raw);
+}
+
 export function createEventReplayGuard(): EventReplayGuard {
   let replaying = false;
   let maxSeq = 0;

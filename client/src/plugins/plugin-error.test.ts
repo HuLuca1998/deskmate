@@ -10,6 +10,7 @@ import {
   pluginFailedTarget,
   readPluginFailed,
   retrySecondsLeft,
+  sinceFromUrl,
 } from "./plugin-error.ts";
 
 function samplePlugin(id: string, menuIds: string[]): PluginInfo {
@@ -102,4 +103,13 @@ test("一次性指令的名单：都是认识的事件，都不是状态类（.c
   }
   for (const type of ["ui.openTarget", "ui.closePanel", "ui.resetDock", "plugins.failed"] as const)
     assert.ok(ONE_SHOT.has(type), type);
+});
+
+test("重建的窗口从地址上的 since 之后补收：读得出序号，没有、坏的是 0", () => {
+  assert.equal(sinceFromUrl("?since=42"), 42);
+  assert.equal(sinceFromUrl("?a=1&since=7"), 7);
+  assert.equal(sinceFromUrl(""), 0);
+  assert.equal(sinceFromUrl("?since=-3"), 0);
+  assert.equal(sinceFromUrl("?since=1e9"), 0);
+  assert.equal(sinceFromUrl("?since="), 0);
 });

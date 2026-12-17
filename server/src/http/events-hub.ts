@@ -26,6 +26,11 @@ export class EventHub {
   /** 连着的推送流，按种类数（"sse" 命令行、"ws" 窗口）；进程内的订阅不算 */
   private readonly open = new Map<string, number>();
 
+  /** 最近一条的序号：重建的客户端窗口从这之后补收（adr-035 §5.4） */
+  get lastSeq(): number {
+    return this.seq;
+  }
+
   publish(type: EventType, payload: unknown = null): ServerEvent {
     this.seq += 1;
     const event: ServerEvent = {

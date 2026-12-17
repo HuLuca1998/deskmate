@@ -110,6 +110,13 @@ export function libraryWindow(opts: {
       opening = false;
       if (win && !win.isDestroyed()) win.hide();
     },
+    /** 客户端关久了（adr-035 §5.4）：藏着的组件库也销毁，省下它占的内存；下次客户端开了再预热 */
+    retire(): void {
+      if (!win || win.isDestroyed() || win.isVisible() || opening) return;
+      const w = win;
+      win = undefined;
+      w.destroy();
+    },
     get: () => (win && !win.isDestroyed() ? win : undefined),
   };
 }

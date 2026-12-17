@@ -21,9 +21,18 @@ export function windowBackground(settings: Settings): string {
   return resolveTheme(settings.appearance.palette, scheme, settings.custom).bg;
 }
 
+/** 编好的界面在哪：主进程在 build/server/windows/ 下，界面在 build/client/（打进 .app 后相对位置一样） */
+export function clientDir(): string {
+  return path.join(import.meta.dirname, "../../client");
+}
+
+/** base：本机服务的地址。界面从那里加载，和接口同源；不和 file:// 的灵动岛这些挤一个渲染进程 */
 export function createClientWindow(
   settings: Settings,
+  base: string,
   title = "Deskmate",
+  /** 重建时：上次的位置大小，和从哪条事件之后补收（重建期间发的「打开设置」这类指令） */
+  again?: { bounds: Electron.Rectangle; since: number },
 ): BrowserWindow {
   const area = screen.getPrimaryDisplay().workArea;
   const width = Math.min(1240, Math.round(area.width * 0.82));
@@ -34,6 +43,7 @@ export function createClientWindow(
   const win = new BrowserWindow({
     width: Math.max(MIN_SIZE.width, width),
     height: Math.max(MIN_SIZE.height, height),
+    ...(again && again.bounds.width > 0 ? again.bounds : {}),
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
@@ -55,7 +65,7 @@ export function createClientWindow(
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   logRenderer(win.webContents, "client");
-  void win.loadFile(path.join(here, "../../client/index.html"));
+  void win.loadURL(`${base}/index.html${again ? `?since=${again.since}` : ""}`);
   return win;
 }
 

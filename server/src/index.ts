@@ -10,7 +10,11 @@ import { createDeskmateHome } from "./store/home.ts";
 import { installLogFile } from "./store/log-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
 import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
-import { applyColorMode, createClientWindow } from "./windows/client-window.ts";
+import {
+  applyColorMode,
+  clientDir,
+  createClientWindow,
+} from "./windows/client-window.ts";
 import { createDeskWindows } from "./windows/desk-windows.ts";
 import { desktopCardWindows } from "./windows/desktop-card-window.ts";
 import { createSystemShell } from "./windows/system-shell.ts";
@@ -27,7 +31,17 @@ import { createSystemShell } from "./windows/system-shell.ts";
  *   --apply-update  自查：查到新版就直接更新并重启（配合 DESKMATE_UPDATE_API 指向本地造的发布服务，adr-006）。
  */
 
-// 插件的协议要在 app ready 之前登记（adr-009 补记）
+/**
+ * 渲染进程按「站点」合并（adr-035 §5）：灵动岛、舞台、拖影、组件库、固定小窗、桌面卡片都是 file:// 的页，
+ * 共用一个进程；客户端从本机服务（http://127.0.0.1）加载，单独一个，大页面算东西不卡岛的动画。
+ * 插件页面的 sandbox iframe 不另起进程（IsolateSandboxedIframes）：不透明来源照样读不到主界面的令牌和存储；
+ * 也不预留空的渲染进程（SpareRendererForSitePerProcess）。要在 app ready 之前设
+ */
+app.commandLine.appendSwitch("process-per-site");
+app.commandLine.appendSwitch(
+  "disable-features",
+  "IsolateSandboxedIframes,SpareRendererForSitePerProcess",
+);
 
 const build = readBuildInfo(app.getAppPath(), process.env);
 const mode = resolveRuntimeMode({
@@ -49,6 +63,13 @@ if (mode.homeDir) {
 
 let core: Core | undefined;
 let client: BrowserWindow | undefined;
+/** 客户端窗口关久了销毁前的位置大小：重建时放回原处 */
+let lastBounds: Electron.Rectangle | undefined;
+/** 关久了销毁的客户端窗口重建并等它画好（start() 里装上） */
+let rebuildClient = (): Promise<void> => Promise.resolve();
+/** 客户端关上后多久销毁窗口，省下它的渲染进程和显存（adr-035 §5.4）；开着、正在开的不动 */
+const CLIENT_RETIRE_MS = 60_000;
+let retireTimer: ReturnType<typeof setTimeout> | undefined;
 let desk: ReturnType<typeof createDeskWindows> | undefined;
 let quitting = false;
 /** 设置变了要同步的：窗口底色、灵动岛、开机启动和菜单 */
@@ -66,6 +87,18 @@ async function shutdown(): Promise<void> {
   quitting = true;
   if (core) await core.shutdown(0);
   else exitShell(0);
+}
+
+/** 客户端关上一分钟：记下位置、销毁窗口；下次点开从岛上重建（ClientMotion.open） */
+function retireClient(): void {
+  const win = client;
+  if (!win || win.isDestroyed() || win.isVisible()) return;
+  // 正好赶上主人在点开（舞台在长）：不动
+  if (desk && desk.motion.current !== "closed") return;
+  lastBounds = win.getBounds();
+  client = undefined;
+  win.destroy();
+  desk?.retireLibrary();
 }
 
 /** core 收完以后（桌面那几扇窗它已经收了）：销毁客户端窗口，退进程 */
@@ -106,10 +139,15 @@ async function start(): Promise<void> {
         allowIsland: mode.allowIsland,
         startHidden,
         client: () => client,
+        rebuildClient: () => rebuildClient(),
         quitting: () => quitting,
         onClientVisibility: (open) => {
           clientOpen = open;
           sysShell?.syncDock();
+          clearTimeout(retireTimer);
+          // 自查要一直有窗口
+          if (!open && !shotsDir)
+            retireTimer = setTimeout(retireClient, CLIENT_RETIRE_MS);
         },
       });
       return desk;
@@ -121,6 +159,8 @@ async function start(): Promise<void> {
       onSettings();
     },
     updateBundle: build.packaged ? bundleOf(process.execPath) : null,
+    // 客户端窗口从本机服务加载界面（和接口同源），见上面的进程合并
+    webDir: clientDir(),
     allowDiscord: mode.allowDiscord,
     // 自查的代码（几千行）只在自查时加载：正式启动不解析它
     ...(shotsDir && !process.env.DESKMATE_CHAT_REAL
@@ -177,16 +217,49 @@ async function start(): Promise<void> {
   // 先定明暗再开窗口：窗口底色要按它取
   applyColorMode(settings.get());
   nativeTheme.on("updated", windows.syncBackgrounds);
-  client = createClientWindow(settings.get(), mode.windowTitle);
-  // 关掉客户端是收回灵动岛：窗口藏起来，app 还开着；退出走 ⌘Q（before-quit）
-  client.on("close", (event) => {
-    if (quitting) return;
-    event.preventDefault();
-    void windows.motion.close();
-  });
-  client.on("closed", () => {
-    client = undefined;
-  });
+  /** 建客户端窗口；again 是重建（关久了销毁过，adr-035 §5.4） */
+  const buildClient = (again?: {
+    bounds: Electron.Rectangle;
+    since: number;
+  }): BrowserWindow => {
+    const win = createClientWindow(
+      settings.get(),
+      endpoint.base,
+      mode.windowTitle,
+      again,
+    );
+    // 关掉客户端是收回灵动岛：窗口藏起来，app 还开着；退出走 ⌘Q（before-quit）
+    win.on("close", (event) => {
+      if (quitting) return;
+      event.preventDefault();
+      void windows.motion.close();
+    });
+    win.on("closed", () => {
+      if (client === win) client = undefined;
+    });
+    client = win;
+    return win;
+  };
+  rebuildClient = () => {
+    if (client && !client.isDestroyed()) return Promise.resolve();
+    // 重建期间发的「打开设置」「打开文件」这类指令：新页面从这条之后补收
+    const win = buildClient({
+      bounds: lastBounds ?? { x: 0, y: 0, width: 0, height: 0 },
+      since: core?.events.lastSeq ?? 0,
+    });
+    return new Promise<void>((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        resolve();
+      };
+      // 画好第一帧再从岛上长出来；页面坏了也别让主人一直点不开
+      const timer = setTimeout(done, 4_000);
+      win.once("ready-to-show", done);
+      win.once("closed", done);
+    });
+  };
+  // 开机藏着（只开灵动岛）就先不建：主人第一次点开时再建（adr-035 §5.4）。自查要窗口
+  if (!startHidden || shotsDir) buildClient();
   app.on("activate", showClient);
 
   core.start();
@@ -200,7 +273,7 @@ async function start(): Promise<void> {
     });
   }
 
-  if (shotsDir) {
+  if (shotsDir && client) {
     const { runShots } = await import("./selfcheck/shots.ts");
     const path = await import("node:path");
     await runShots(
@@ -226,7 +299,7 @@ async function start(): Promise<void> {
     void shutdown();
     return;
   }
-  if (!startHidden) client.once("ready-to-show", () => client?.show());
+  if (!startHidden) client?.once("ready-to-show", () => client?.show());
 }
 
 if (!mode.skipSingleInstanceLock && !app.requestSingleInstanceLock()) {

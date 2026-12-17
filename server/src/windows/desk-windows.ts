@@ -28,6 +28,8 @@ export function createDeskWindows(o: {
   startHidden: boolean;
   /** 客户端窗口：建得比这里晚，所以每次现取 */
   client(): BrowserWindow | undefined;
+  /** 客户端窗口关久了被销毁：重建并等它画好 */
+  rebuildClient(): Promise<void>;
   quitting(): boolean;
   /** 客户端开了、关了 */
   onClientVisibility(open: boolean): void;
@@ -42,8 +44,16 @@ export function createDeskWindows(o: {
     },
     quitting: o.quitting,
   });
-  // 空闲时先把组件库窗口建好藏着：第一次进编辑时不用现建（现建那一帧卡到 146ms）
-  setTimeout(() => library.prepare(), 2_000);
+  // 客户端开着时先把组件库窗口建好藏着：第一次进编辑时不用现建（现建那一帧卡到 146ms）。
+  // 客户端关久了连它一起销毁（adr-035 §5.4），只开灵动岛时不占这份内存
+  let warmTimer: ReturnType<typeof setTimeout> | undefined;
+  const onClientVisibility = (open: boolean): void => {
+    clearTimeout(warmTimer);
+    if (open) warmTimer = setTimeout(() => library.prepare(), 2_000);
+    o.onClientVisibility(open);
+  };
+  // 开机就露出客户端（不经开合动画，不报 onVisibilityChange）：照旧空闲时预热
+  if (!o.startHidden) warmTimer = setTimeout(() => library.prepare(), 2_000);
   ui.onEditing = (editing) => {
     island.setEditing(editing);
     if (editing) library.open();
@@ -74,7 +84,7 @@ export function createDeskWindows(o: {
   motion = new ClientMotion(
     events,
     {
-      client: clientOps(o.client),
+      client: clientOps(o.client, o.rebuildClient),
       stage: stageSetup.ops,
       island: () => {
         const win =
@@ -85,7 +95,7 @@ export function createDeskWindows(o: {
         return { ...rest, x: win.x + rest.x, y: win.y + rest.y };
       },
       islandVisible: () => island.isVisible(),
-      onVisibilityChange: o.onClientVisibility,
+      onVisibilityChange: onClientVisibility,
       log: (line) => console.log(line),
     },
     o.startHidden ? "closed" : "open",
@@ -121,6 +131,8 @@ export function createDeskWindows(o: {
   });
   return {
     library,
+    /** 客户端关久了：藏着的组件库一起销毁 */
+    retireLibrary: () => library.retire(),
     pinned,
     pins,
     island,

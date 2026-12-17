@@ -11,12 +11,17 @@ export function createStageWindow(): { win: BrowserWindow; ops: StageOps } {
 }
 
 /** 客户端窗口交给 ClientMotion 的那几件事 */
-export function clientOps(get: () => BrowserWindow | undefined): ClientOps {
+export function clientOps(
+  get: () => BrowserWindow | undefined,
+  /** 窗口关久了销毁了：重建并等它画好（index.ts） */
+  rebuild?: () => Promise<void>,
+): ClientOps {
   const alive = () => {
     const win = get();
     return win && !win.isDestroyed() ? win : undefined;
   };
   return {
+    ...(rebuild ? { missing: () => !alive(), prepare: rebuild } : {}),
     isShown: () => {
       const win = alive();
       return !!win && win.isVisible() && !win.isMinimized();
