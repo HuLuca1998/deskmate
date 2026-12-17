@@ -35,3 +35,12 @@ describe("草稿存盘", () => {
     assert.ok(ids.includes(`s${MAX_DRAFTS + 2}`));
   });
 });
+
+it("草稿带着传好的附件：只有附件也留着；附件坏了整组丢、字还在", () => {
+  const img = { kind: "image", name: "a.png", stored: `${"a".repeat(32)}.png`, mime: "image/png", size: 3 };
+  const d = putDraft({}, "a", { text: "", files: [img as never] }, 1);
+  assert.deepEqual(parseDrafts(JSON.stringify(d)).a?.files, [img]);
+  const bad = parseDrafts(JSON.stringify({ a: { text: "hi", at: 1, files: [{ kind: "image", name: "x" }] } }));
+  assert.deepEqual(bad.a, { text: "hi", at: 1 });
+  assert.equal(parseDrafts(JSON.stringify({ a: { text: "", at: 1, files: [] } })).a, undefined);
+});

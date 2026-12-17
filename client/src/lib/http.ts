@@ -57,24 +57,31 @@ export function unwrap(json: unknown): unknown {
 
 export interface RequestOptions {
   body?: unknown;
+  /** 原始字节的请求体（附件上传，adr-031 §4）：Content-Type 用它自己的类型，超时放长 */
+  raw?: Blob;
   query?: Record<string, string>;
   signal?: AbortSignal;
 }
+
+/** 传附件给的时间：局域网里几十 MB 也够 */
+const RAW_TIMEOUT_MS = 120_000;
 
 /** 按路由表发一个请求，回信封里的 data（unknown：各 api/<模块>.ts 自己再查） */
 export async function request(route: RouteDef, opts: RequestOptions = {}): Promise<unknown> {
   const { base, token } = await getEndpoint();
   const query = opts.query ? `?${new URLSearchParams(opts.query)}` : "";
-  const signals = [AbortSignal.timeout(TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])];
+  const signals = [AbortSignal.timeout(opts.raw ? RAW_TIMEOUT_MS : TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])];
+  const type = opts.raw ? opts.raw.type || "application/octet-stream" : "application/json";
+  const body = opts.raw ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body));
   let response: Response;
   try {
     response = await fetch(`${base}${route.path}${query}`, {
       method: route.method,
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(opts.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined ? {} : { "Content-Type": type }),
       },
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body,
       signal: AbortSignal.any(signals),
     });
   } catch (err) {
@@ -88,4 +95,31 @@ export async function request(route: RouteDef, opts: RequestOptions = {}): Promi
     throw local(ERRORS.offline);
   }
   return unwrap(json);
+}
+
+/**
+ * 取原始字节（附件的图片、文字，adr-031 §4）：成功回 Blob；出错时服务回的是信封，照常拆成 ApiError。
+ * <img> 带不了令牌，界面拿这个换成 blob 地址
+ */
+export async function requestBytes(route: RouteDef, query: Record<string, string>): Promise<Blob> {
+  const { base, token } = await getEndpoint();
+  let response: Response;
+  try {
+    response = await fetch(`${base}${route.path}?${new URLSearchParams(query)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(RAW_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "TimeoutError") throw local(ERRORS.timeout);
+    throw local(ERRORS.offline);
+  }
+  if (response.ok) return response.blob();
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    throw local(ERRORS.offline);
+  }
+  unwrap(json);
+  throw local(ERRORS.offline);
 }

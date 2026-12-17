@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
+import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { OpenTarget } from "../../../../server/src/contract/open.ts";
 import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
@@ -16,6 +18,7 @@ import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use
 import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
+import { DropOverlay, useDropZone } from "./attach/drop-zone.tsx";
 import { ArchivedBar, ChatTitle, StatusLine } from "./chat-bars.tsx";
 import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
@@ -64,7 +67,12 @@ export function ChatPanel({
   const feed = useFeed(folded);
   const panel = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
-  const refill = useCallback((text: string) => composer.current?.fill(text), []);
+  // 拖文件进对话（adr-031）：整个面板都能放，交给输入框；归档了没有输入框，不接
+  const drop = useDropZone(
+    (files, folders) => composer.current?.drop(files, folders),
+    meta !== undefined && meta.archivedAt === undefined,
+  );
+  const refill = useCallback((text: string, files: readonly Attachment[]) => composer.current?.fill(text, files), []);
   const isMain = meta !== undefined && meta.parent === undefined;
   const workbench = useWorkbench(sessionId, isMain);
   const openPanel = useOpenPanel();
@@ -80,13 +88,13 @@ export function ChatPanel({
   const answer = useCallback((id: string, a: AskAnswer) => void actions.answer.run(id, a), [actions.answer.run]);
   const send = actions.send.run;
   const onSend = useCallback(
-    async (text: string) => {
+    async (text: string, files: readonly Attachment[]) => {
       feed.stick.current = true;
-      return (await send(sessionId, text)) !== undefined;
+      return (await send(sessionId, text, files)) !== undefined;
     },
     [send, sessionId, feed.stick],
   );
-  const resend = useCallback((text: string) => void onSend(text), [onSend]);
+  const resend = useCallback((text: string, files: readonly Attachment[]) => void onSend(text, files), [onSend]);
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
   // 只拿「打开」这一个动作（它是稳定的）：不订整个外壳上下文，App 重画时对话面板不陪着重画
@@ -222,7 +230,7 @@ export function ChatPanel({
                               answering={item.kind === "ask" && actions.answer.pending}
                               onAnswer={answer}
                               replyEnd={ends.has(item.key)}
-                              question={ends.get(item.key)}
+                              question={askedBy(ends.get(item.key))}
                             />
                           </div>
                         ),
@@ -339,6 +347,7 @@ export function ChatPanel({
         data-chat-panel={sessionId}
         data-chat-subsession={meta.parent !== undefined ? "" : undefined}
         onKeyDown={workbench.onKeyDown}
+        {...drop.props}
         className={cn(
           "@container relative flex h-full flex-col bg-background text-foreground",
           // 有工作台时由对话槽自己铺柔和光晕，避免在顶栏和对话区叠两层
@@ -356,6 +365,7 @@ export function ChatPanel({
           </header>
         )}
 
+        <DropOverlay show={drop.over} />
         {!workbench.ready ? (
           <div className="min-h-0 flex-1" />
         ) : workbench.views.length > 0 && projectId && workbench.initial ? (
@@ -389,4 +399,9 @@ export function ChatPanelContent({ api }: IDockviewPanelProps) {
     return () => off.dispose();
   }, [api]);
   return id ? <ChatPanel sessionId={id} onGone={close} toolsSlot={toolsSlot} active={active} /> : null;
+}
+
+/** 一轮回答对应的那条主人的话（replyEnds 给的一定是 user，这里收窄类型） */
+function askedBy(item: ChatItem | undefined): Extract<ChatItem, { kind: "user" }> | undefined {
+  return item?.kind === "user" ? item : undefined;
 }

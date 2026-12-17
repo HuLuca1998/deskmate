@@ -200,5 +200,37 @@
   "reply": {
     "retry": "重试：把这一轮的问题再发一次",
     "copy": "复制这段回答"
+  },
+  "attach": {
+    "add": "添加文件或照片",
+    "addFolder": "添加文件夹",
+    "mention": "引用项目里的文件",
+    "plus": "添加",
+    "remove": "移除",
+    "open": "打开",
+    "view": "查看大图",
+    "uploading": "上传中",
+    "pastedTitle": "粘贴的文字",
+    "lines": "{{lines}} 行",
+    "folder": "文件夹",
+    "tooBig": "超过 50 MB，传不了",
+    "empty": "空文件，不用传",
+    "failed": "没传上去，移除后再试",
+    "noFolderDrop": "拖进来的文件夹带不了，用「+」里的「添加文件夹」",
+    "tooMany": "一次最多带 {{max}} 个附件",
+    "drop": "松手放进对话",
+    "dropHint": "图片和文件都行，一次最多 {{max}} 个",
+    "missing": "找不到了",
+    "pasted": "粘贴的文字 · {{lines}} 行",
+    "putBack": "放回正文",
+    "close": "关闭",
+    "prev": "上一张",
+    "next": "下一张",
+    "mentionEmpty": "没有对得上的文件",
+    "mentionHint": "↑↓ 选择 · ⏎ 插入 · Esc 关闭",
+    "mentionHead": "项目里的文件",
+    "waitUpload": "等附件传完",
+    "count": "{{count}} 个附件",
+    "pastedImage": "粘贴的图片"
   }
 }

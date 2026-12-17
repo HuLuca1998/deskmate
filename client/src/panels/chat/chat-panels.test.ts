@@ -388,7 +388,10 @@ test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () =>
   assert.deepEqual([...replyEnds(items, false).keys()], ["b", "c"]);
   assert.deepEqual([...replyEnds(items, true).keys()], ["b"]);
   // 「重试」发的是这一轮主人问的原话，不是别一轮的
-  assert.deepEqual([...replyEnds(items, false).values()], ["第一问", "第二问"]);
+  assert.deepEqual(
+    [...replyEnds(items, false).values()].map((q) => q?.text),
+    ["第一问", "第二问"],
+  );
   assert.deepEqual(
     [
       ...replyEnds(

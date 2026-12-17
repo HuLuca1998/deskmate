@@ -42,9 +42,18 @@ interface FolderPickerDialogProps {
   existingPaths: ReadonlySet<string>;
   onClose(): void;
   onConfirm(path: string): void;
+  /** 标题换一句（对话里加文件夹用，adr-031）；不给是「选择项目文件夹」 */
+  title?: string;
 }
 
-export function FolderPickerDialog({ open, pending, existingPaths, onClose, onConfirm }: FolderPickerDialogProps) {
+export function FolderPickerDialog({
+  open,
+  pending,
+  existingPaths,
+  onClose,
+  onConfirm,
+  title,
+}: FolderPickerDialogProps) {
   const { t } = useT();
   const [targetPath, setTargetPath] = useState<string | undefined>(undefined);
   const [pathInput, setPathInput] = useState("");
@@ -142,7 +151,7 @@ export function FolderPickerDialog({ open, pending, existingPaths, onClose, onCo
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <DialogTitle className="truncate text-body leading-snug font-semibold text-foreground">
-                {t("shell:projects.picker.title")}
+                {title ?? t("shell:projects.picker.title")}
               </DialogTitle>
               <DialogDescription className="truncate text-caption leading-none text-muted-foreground">
                 {t("shell:projects.picker.subtitle")}

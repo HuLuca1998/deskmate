@@ -17,6 +17,9 @@ export const qk = {
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,
   environment: (id: string) => ["sessions", "env", id] as const,
+  /** 附件（adr-031）：一个附件的字节换成的 blob 地址（内容按哈希命名、不会变）；@ 引用的文件列表 */
+  chatFile: (session: string, stored: string, as: "url" | "text") => ["attachments", session, stored, as] as const,
+  fileHits: (session: string, q: string) => ["fileHits", session, q] as const,
   /** 派子 agent（adr-026）：角色和评分、某个主对话的目标、某个对话所在的任务树（作废整块用 ["sessions", "tree"]） */
   roles: ["roles"] as const,
   goal: (session: string) => ["goals", session] as const,

@@ -13,6 +13,11 @@ import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  type Attachment,
+  type FileRef as FileRefData,
+  findRefs,
+} from "../../../../server/src/contract/chat/attachments.ts";
 import { allBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
@@ -21,10 +26,12 @@ import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
+import { MessageFiles } from "./attach/cards.tsx";
 import { blocksSource, longMessage } from "./chat-panels.ts";
 import { ContextItem } from "./context-item.tsx";
 import { CopyButton, MarkdownView } from "./markdown-view.tsx";
 import { parseNotice } from "./notice.ts";
+import { FileRef } from "./open-file-context.tsx";
 import { Plan } from "./plan.tsx";
 import { ToolsItem } from "./tools.tsx";
 
@@ -186,14 +193,14 @@ export const ItemView = memo(function ItemView({
   onAnswer(id: string, answer: AskAnswer): void;
   /** 一轮回答的最后一段：底下挂「复制」 */
   replyEnd?: boolean;
-  /** 这一轮主人问的原话：回答底下的「重试」再发一遍它 */
-  question?: string;
+  /** 这一轮主人说的那条：回答底下的「重试」带着原话和附件再发一遍 */
+  question?: Of<"user"> | undefined;
 }) {
   const resend = useContext(Resend);
   const { t } = useT();
   switch (item.kind) {
     case "user":
-      return <UserBubble text={item.text} />;
+      return <UserBubble sessionId={sessionId} item={item} />;
     case "notice":
       return <NoticeRow item={item} />;
     case "text":
@@ -209,7 +216,7 @@ export const ItemView = memo(function ItemView({
                   variant="ghost"
                   size="icon-xs"
                   aria-label={t("chat:reply.retry")}
-                  onClick={() => resend(question)}
+                  onClick={() => resend(question.text, question.files ?? [])}
                   className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
                 >
                   <RotateCcw />
@@ -243,14 +250,18 @@ export const ItemView = memo(function ItemView({
   }
 });
 
-/** 对话面板给的「把这段话放回输入框」：用户消息底下的「编辑」用 */
-export const RefillComposer = createContext<((text: string) => void) | null>(null);
+/** 对话面板给的「把这段话放回输入框」：用户消息底下的「编辑」用，附件一起放回去 */
+export const RefillComposer = createContext<((text: string, files: readonly Attachment[]) => void) | null>(null);
 
 /** 对话面板给的「把这句再发一遍」：回答底下的「重试」用；这一轮还在跑时为 null，按钮不出 */
-export const Resend = createContext<((text: string) => void) | null>(null);
+export const Resend = createContext<((text: string, files: readonly Attachment[]) => void) | null>(null);
 
-/** 主人发的话：靠右的气泡（AI Elements 官网的样子），底下一排复制、编辑；长的先收起，点「展开」看全（找茬 C09） */
-function UserBubble({ text }: { text: string }) {
+/**
+ * 主人发的话：靠右的气泡（AI Elements 官网的样子），附件摆在气泡上方（adr-031）；底下一排复制、编辑；
+ * 长的先收起，点「展开」看全（找茬 C09）。认得出的 @路径 画成能点开的文件名
+ */
+function UserBubble({ sessionId, item }: { sessionId: string; item: Of<"user"> }) {
+  const { text, files = [] } = item;
   const refill = useContext(RefillComposer);
   const { t } = useT();
   const { lines, long } = longMessage(text);
@@ -259,39 +270,42 @@ function UserBubble({ text }: { text: string }) {
   const label = open ? t("chat:user.collapse") : t("chat:user.expand", { lines });
   return (
     <div className="flex flex-col items-end gap-1">
-      <Bubble variant="secondary" align="end" className="max-w-[85%]">
-        <BubbleContent
-          className={cn(
-            "rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text",
-            folded && "max-h-[18.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]",
-          )}
-        >
-          {text}
-        </BubbleContent>
-        {long ? (
-          <Tip label={label}>
-            <button
-              type="button"
-              aria-label={label}
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-              className="dm-press mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-              {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
-            </button>
-          </Tip>
-        ) : null}
-      </Bubble>
+      {files.length ? <MessageFiles sessionId={sessionId} files={files} /> : null}
+      {text ? (
+        <Bubble variant="secondary" align="end" className="max-w-[85%]">
+          <BubbleContent
+            className={cn(
+              "rounded-2xl px-4 py-2.5 text-read leading-relaxed whitespace-pre-wrap select-text",
+              folded && "max-h-[18.5rem] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]",
+            )}
+          >
+            <WithRefs text={text} refs={item.refs} />
+          </BubbleContent>
+          {long ? (
+            <Tip label={label}>
+              <button
+                type="button"
+                aria-label={label}
+                aria-expanded={open}
+                onClick={() => setOpen((v) => !v)}
+                className="dm-press mt-1 inline-flex h-6 items-center gap-1 self-end rounded-full px-2 text-caption text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+                {open ? null : <span className="tabular-nums">{t("chat:user.lines", { lines })}</span>}
+              </button>
+            </Tip>
+          ) : null}
+        </Bubble>
+      ) : null}
       <div className="flex h-7 items-center gap-0.5">
-        <CopyButton text={text} label={t("chat:user.copy")} />
+        {text ? <CopyButton text={text} label={t("chat:user.copy")} /> : null}
         {refill ? (
           <Tip label={t("chat:user.edit")}>
             <Button
               variant="ghost"
               size="icon-xs"
               aria-label={t("chat:user.edit")}
-              onClick={() => refill(text)}
+              onClick={() => refill(text, files)}
               className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
             >
               <Pencil />
@@ -301,4 +315,27 @@ function UserBubble({ text }: { text: string }) {
       </div>
     </div>
   );
+}
+
+/** 正文里服务认出来的 @路径：换成能点开的文件名，别的原样 */
+function WithRefs({ text, refs }: { text: string; refs: readonly FileRefData[] | undefined }) {
+  if (!refs?.length) return text;
+  const known = new Set(refs.map((r) => r.path));
+  const out: React.ReactNode[] = [];
+  let from = 0;
+  for (const r of findRefs(text)) {
+    if (!known.has(r.path)) continue;
+    const end = r.at + 1 + r.path.length;
+    out.push(text.slice(from, r.at));
+    const path = r.path.replace(/\/$/, "");
+    const raw = text.slice(r.at, end);
+    out.push(
+      <FileRef key={r.at} raw={path} mode="link" fallback={raw}>
+        {path.split("/").pop() ?? path}
+      </FileRef>,
+    );
+    from = end;
+  }
+  out.push(text.slice(from));
+  return out;
 }

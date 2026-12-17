@@ -200,5 +200,37 @@
   "reply": {
     "retry": "Retry: send this question again",
     "copy": "Copy this reply"
+  },
+  "attach": {
+    "add": "Add files or photos",
+    "addFolder": "Add folder",
+    "mention": "Reference a project file",
+    "plus": "Add",
+    "remove": "Remove",
+    "open": "Open",
+    "view": "View full size",
+    "uploading": "Uploading",
+    "pastedTitle": "Pasted text",
+    "lines": "{{lines}} lines",
+    "folder": "Folder",
+    "tooBig": "Over 50 MB, can't upload",
+    "empty": "Empty file, nothing to send",
+    "failed": "Upload failed, remove and try again",
+    "noFolderDrop": "Dropped folders can't be attached; use Add folder in +",
+    "tooMany": "Up to {{max}} attachments per message",
+    "drop": "Drop to add to the conversation",
+    "dropHint": "Images and files, up to {{max}} at a time",
+    "missing": "No longer there",
+    "pasted": "Pasted text · {{lines}} lines",
+    "putBack": "Put back into the message",
+    "close": "Close",
+    "prev": "Previous",
+    "next": "Next",
+    "mentionEmpty": "No matching files",
+    "mentionHint": "↑↓ to choose · ⏎ to insert · Esc to close",
+    "mentionHead": "Project files",
+    "waitUpload": "Waiting for attachments to finish uploading",
+    "count": "{{count}} attachments",
+    "pastedImage": "Pasted image"
   }
 }

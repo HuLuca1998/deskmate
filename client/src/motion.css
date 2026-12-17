@@ -39,6 +39,16 @@
   }
 }
 
+/* 附件上传中：底边一小段来回走（只动 transform，08-motion §1）；减少动态效果时换成呼吸 */
+@keyframes dm-upload {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 /* 思考中、工作中的柔和呼吸感（只动 opacity，08-motion §1） */
 @keyframes dm-breathe {
   0%,
@@ -323,6 +333,18 @@
   @keyframes wb-view-in {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes dm-upload {
+    0%,
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+    50% {
+      opacity: 0.45;
+      transform: none;
     }
   }
 

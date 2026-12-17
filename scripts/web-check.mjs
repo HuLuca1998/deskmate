@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkAttachments } from "./web-check-attach.mjs";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkDismiss } from "./web-check-dismiss.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
@@ -424,6 +425,9 @@ if (hasFlag("themes")) {
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;
+    const attach = await checkAttachments({ chromium, startServer, size, out });
+    for (const line of attach.lines) console.log(line);
+    failed += attach.failed;
   }
   if (!arg("size")) {
     const island = await checkIsland({ chromium, startServer, out });

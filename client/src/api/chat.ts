@@ -1,5 +1,11 @@
 import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
+import {
+  type Attachment,
+  type FileHit,
+  readAttachment,
+  readFileHits,
+} from "../../../server/src/contract/chat/attachments.ts";
 import type { AskAnswer } from "../../../server/src/contract/chat/events.ts";
 import { type FolderListing, readFolderListing } from "../../../server/src/contract/chat/folders.ts";
 import {
@@ -19,7 +25,7 @@ import {
   type SessionDetail,
   type SessionMeta,
 } from "../../../server/src/contract/chat/views.ts";
-import { ApiError, request } from "../lib/http.ts";
+import { ApiError, request, requestBytes } from "../lib/http.ts";
 
 /**
  * 项目、对话、主人请求的接口（docs/adr-017-对话与项目.md §9）：回的都过一遍 contract 的 read*（硬规矩 4）。
@@ -105,9 +111,45 @@ export async function deleteSession(id: string): Promise<SessionMeta[]> {
   return readSessions(await request(ROUTES.sessionsDelete, { body: { id } }));
 }
 
-/** 发一句话：立刻回，这一轮的进展全靠推送 sessions.event */
-export async function sendPrompt(id: string, text: string): Promise<SessionMeta> {
-  return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body: { id, text } })));
+/** 发一句话：立刻回，这一轮的进展全靠推送 sessions.event；files 是带的附件（adr-031） */
+export async function sendPrompt(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
+  const body = files.length ? { id, text, files } : { id, text };
+  return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body })));
+}
+
+// ---- 附件（adr-031） ----
+
+/** 传一个附件：回服务存好的样子 */
+export async function uploadFile(
+  id: string,
+  file: Blob,
+  name: string,
+  kind: "image" | "file" | "text",
+  signal?: AbortSignal,
+): Promise<Attachment> {
+  const got = await request(ROUTES.sessionsUploadFile, {
+    raw: file,
+    query: { id, name, kind },
+    ...(signal ? { signal } : {}),
+  });
+  return must(readAttachment(got));
+}
+
+/** 取一个附件的字节 */
+export function getFile(id: string, stored: string): Promise<Blob> {
+  return requestBytes(ROUTES.sessionsGetFile, { id, file: stored });
+}
+
+/** @ 引用：对话工作目录里的文件 */
+export async function listFiles(id: string, q: string, signal?: AbortSignal): Promise<FileHit[]> {
+  return readFileHits(await request(ROUTES.sessionsListFiles, { query: { id, q }, ...(signal ? { signal } : {}) }));
+}
+
+/** 客户端里弹系统的选文件夹框；取消或网页里回 null */
+export async function pickFolder(): Promise<string | null> {
+  const got = await request(ROUTES.projectsPickFolder, { body: {} });
+  const path = (got as { path?: unknown } | null)?.path;
+  return typeof path === "string" && path.startsWith("/") ? path : null;
 }
 
 export async function cancelTurn(id: string): Promise<void> {
