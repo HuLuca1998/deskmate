@@ -3,7 +3,7 @@
  * 起一个测试态的服务（放着一首假的正在播放）把这个插件仓库装上，在无头 Chromium 里把它的每个页面真开一遍：
  * 菜单页（宽 / 中两档尺寸）、桌面卡片（声明的尺寸，大窗口也开）、工作台视图（宽档）、组件库里的组件；深浅两套主题各一遍。
  * 每个页面要：iframe 载进来、页面里有东西、没有没接住的错、经父页面转的调用没有回错。
- * 后台：进程在跑，页面都关了以后量 5 秒 CPU 和内存。截图存到 tmp/plugin-shots/<插件>/。
+ * 命令（插件接口 3.0，adr-034）：页面都关了以后，插件进程要在保温时间（30 秒）过后自己退掉——没人用就不占内存。截图存到 tmp/plugin-shots/<插件>/。
  */
 
 import { spawn, execFileSync } from "node:child_process";
@@ -89,7 +89,7 @@ async function setScheme(s, mode) {
   });
 }
 
-/** 这个插件的后台进程：服务的子进程里跑 runner 的那个 */
+/** 这个插件的进程：服务的子进程里跑 runner 的那个（有调用时才有） */
 function backendPid(servePid) {
   const lines = execFileSync("ps", ["-A", "-o", "pid=,ppid=,command="], { encoding: "utf8" }).split("\n");
   const hit = lines.find((l) => {
@@ -156,13 +156,7 @@ try {
   const installed = /PLUGIN_INSTALLED /.test(s.stderr());
   step("装上", installed, (/PLUGIN_INSTALL_FAILED (.*)/.exec(s.stderr()) ?? [])[1] ?? "");
   if (!installed) throw new Error("装不上，后面不用看了");
-  // 有后台的等它起好
-  let info;
-  for (let i = 0; i < 100; i++) {
-    info = (await api(s, "/api/v1/plugins/listPlugins")).plugins.find((p) => p.manifest.id === id);
-    if (!manifest.main || info?.status === "running" || info?.error) break;
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  const info = (await api(s, "/api/v1/plugins/listPlugins")).plugins.find((p) => p.manifest.id === id);
   step("开着、没出错", info?.enabled !== false && !info?.error, `status=${info?.status} error=${JSON.stringify(info?.error ?? null)}`);
 
   const { chromium } = await loadPlaywright();
@@ -196,18 +190,15 @@ try {
   }
   await browser.close();
 
-  // 页面都关了：后台应该安静
-  const pid = manifest.main ? backendPid(server.pid) : undefined;
+  // 页面都关了：插件进程过了保温时间要自己退（插件接口 3.0 没有常驻进程）
   if (manifest.main) {
-    step("后台进程在跑", Boolean(pid), String(pid ?? "找不到"));
-    if (pid) {
-      await new Promise((r) => setTimeout(r, 3000));
-      const t0 = cpuMs(pid);
-      await new Promise((r) => setTimeout(r, 5000));
-      const used = cpuMs(pid) - t0;
-      const rss = Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim());
-      console.log(`PLUGIN ${id} 闲着 5 秒：CPU ${used}ms（${((used / 5000) * 100).toFixed(1)}%），内存 ${Math.round(rss / 1024)}MB`);
+    let pid = backendPid(server.pid);
+    const seen = pid;
+    for (let i = 0; i < 45 && pid; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      pid = backendPid(server.pid);
     }
+    step("没人用时没有插件进程", !pid, pid ? `进程 ${pid} 45 秒还没退` : seen ? `进程 ${seen} 退了` : "从头到尾没起");
   }
 } catch (err) {
   step("跑完", false, String(err?.message ?? err).slice(0, 500));
@@ -217,13 +208,6 @@ try {
 console.log(failed ? `PLUGIN ${id} ${failed} 处没过` : `PLUGIN ${id} 全部通过`);
 console.log(`截图在 ${path.relative(root, out)}/`);
 process.exit(failed ? 1 : 0);
-
-/** 进程累计用掉的 CPU（毫秒）：ps 的 time 是「分:秒.百分秒」 */
-function cpuMs(pid) {
-  const t = execFileSync("ps", ["-o", "time=", "-p", String(pid)], { encoding: "utf8" }).trim();
-  const [m, sec] = t.split(":");
-  return Math.round((Number(m) * 60 + Number(sec)) * 1000);
-}
 
 /** 工作台视图：开一个新对话，逐个开关视图 */
 async function checkViews(browser, s, scheme, views) {

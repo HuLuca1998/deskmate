@@ -6,6 +6,11 @@
 
 import { type McpEntry, readMcpEntry } from "../mcp.ts";
 import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
+import {
+  type PluginToolSpec,
+  type PluginTrigger,
+  readCommands,
+} from "./commands.ts";
 import { type PluginPermissions, readPermissions } from "./permissions.ts";
 import {
   MAX_FIELDS,
@@ -96,7 +101,10 @@ export interface PluginManifest {
   version: string;
   /** 要求的插件接口版本 */
   engine: string;
-  /** 后台代码：仓库里打包好的单个文件；没有就是只有页面的插件 */
+  /**
+   * 后台代码：仓库里打包好的 ES 模块，导出 `commands`（插件接口 3.0，adr-034）。
+   * 宿主有调用时才起进程跑它，没人用就退；没有 main 就是只有页面的插件
+   */
   main?: string;
   /** 页面所在的目录，菜单页、组件页、桌面卡片、设置页的路径都相对它 */
   ui: string;
@@ -118,6 +126,12 @@ export interface PluginManifest {
   /** 要内核替它启动或连接的 MCP 服务（插件接口 1.5，adr-016 §2）；安装审批卡原样显示 */
   mcp: McpEntry[];
   settings: { fields: SettingsField[]; page?: string };
+  /** 给 agent 的工具：静态写在清单里（插件接口 3.0），每个对应一条命令 */
+  tools: PluginToolSpec[];
+  /** 什么事跑哪条命令（插件接口 3.0）：宿主替插件「听」 */
+  triggers: PluginTrigger[];
+  /** 个别命令的超时（秒） */
+  timeouts: Record<string, number>;
 }
 
 /** 插件页面的地址（本机服务上的路径，界面按接口地址补全）：清单里的页面路径都相对 ui 目录，服务按仓库根发文件（plugins/static.ts） */
@@ -319,7 +333,6 @@ export function readManifest(raw: unknown): ManifestResult {
   const ui = r.ui === undefined ? "" : relPath(r.ui);
   if (ui === undefined) errors.push("ui");
   const permissions = readPermissions(r.permissions, errors);
-  if (permissions.tools && !main) errors.push("permissions.tools");
   if (permissions.context && !main) errors.push("permissions.context");
   const contributes = r.contributes === undefined ? {} : record(r.contributes);
   if (!contributes) errors.push("contributes");
@@ -337,8 +350,20 @@ export function readManifest(raw: unknown): ManifestResult {
     errors,
     readDesktop,
   );
-  const mcp = readList(c.mcp, "contributes.mcp", errors, readMcpEntry);
+  // 插件接口 3.0 没有常驻：MCP 程序哪个对话要用才起，清单里写的 keepAlive 不认（adr-034 §2.1）
+  const mcp = readList(c.mcp, "contributes.mcp", errors, readMcpEntry).map(
+    ({ keepAlive: _keepAlive, ...entry }) => entry,
+  );
   const settings = readSettings(c.settings, errors);
+  const commands = readCommands(
+    r,
+    widgets.filter((w) => !w.page).map((w) => w.id),
+    Boolean(main),
+    errors,
+  );
+  // 给 agent 工具要主人知道：有工具就得写 permissions.tools，写了就得有工具
+  if (permissions.tools !== commands.tools.length > 0)
+    errors.push("permissions.tools");
   const launcher = readList(
     c.launcher,
     "contributes.launcher",
@@ -417,6 +442,9 @@ export function readManifest(raw: unknown): ManifestResult {
       desktop,
       mcp,
       settings,
+      tools: commands.tools,
+      triggers: commands.triggers,
+      timeouts: commands.timeouts,
     },
   };
 }

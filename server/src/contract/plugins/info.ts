@@ -109,6 +109,9 @@ export function placeholderManifest(id: string, raw?: unknown): PluginManifest {
     desktop: [],
     mcp: [],
     settings: { fields: [] },
+    tools: [],
+    triggers: [],
+    timeouts: {},
   };
 }
 

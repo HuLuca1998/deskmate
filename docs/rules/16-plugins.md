@@ -1,7 +1,7 @@
 # 16 · 插件规范与插件仓库规范
 
 本文是 Deskmate 外来插件的设计、目录组织、配置、数据与缓存隔离、界面与发布的统一规范。
-架构原理见 [adr-030](../adr-030-web为主与插件出沙箱.md)（插件 2.0：后台是 Node 进程、页面在 sandbox iframe 里）、[adr-009](../adr-009-外来插件与热安装.md)（装、更新）与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)（目录）。
+架构原理见 [adr-034](../adr-034-插件改成命令.md)（插件接口 3.0：插件是一组命令，有调用才起进程，没人用就退）、[adr-030](../adr-030-web为主与插件出沙箱.md)（以主人身份跑、页面在 sandbox iframe 里）、[adr-009](../adr-009-外来插件与热安装.md)（装、更新）与 [adr-014](../adr-014-专属数据目录与缓存隔离.md)（目录）。
 
 
 ---
@@ -17,11 +17,11 @@ deskmate-plugin-<id>/
 ├── README.md              # 必填：插件说明、功能截图、权限用途与开发命令
 ├── LICENSE                # 必填：开源许可（移植第三方代码时遵守原许可）
 ├── package.json           # 开发期构建与测试脚本（不参与用户安装）
-├── src/                   # 后台逻辑与纯函数源码（带单元测试）
-│   └── main.ts            # 后台入口（编译为 dist/main.js，Node 里跑的 ES 模块，export activate(ctx)）
+├── src/                   # 命令和纯函数源码（带单元测试）
+│   └── main.ts            # 命令入口（编译为 dist/main.js，Node 里跑的 ES 模块，export const commands = { 名字: (params, ctx) => 结果 }）
 ├── ui/                    # 自带页面源码（菜单页、桌面双尺寸卡片、可选自定义设置页）
 └── dist/                  # 必须提交进仓库的打包产物（清单 main 与 ui 指向这里）
-    ├── main.js            # 单文件打包后的后台脚本
+    ├── main.js            # 单文件打包后的命令入口
     └── ui/                # 静态 HTML/JS/CSS 产物
 ```
 
@@ -39,12 +39,20 @@ deskmate-plugin-<id>/
   "name": "资源监控",
   "description": "实时监控本机 CPU、GPU、内存、磁盘、网络与各资源 Top 进程",
   "version": "0.4.0",
-  "engines": { "deskmate": "^2.0" },
-  "main": "dist/main.js",   // 可选：后台，宿主经看护器起一个 Node 进程跑它
+  "engines": { "deskmate": "^3.0" },
+  "main": "dist/main.js",   // 可选：导出 commands 的 ES 模块；有调用时宿主才起进程跑它，闲 30 秒就退
   "ui": "dist/ui",
-  "permissions": {          // 只剩和 agent 有关、要主人知道的四样；别的写了算清单错误
-    "tools": true           // 给 agent 提供工具（ctx.tools），要有 main
+  "permissions": {          // 只剩和 agent 有关、要主人知道的几样；别的写了算清单错误
+    "tools": true           // 给 agent 提供工具，要和下面的 tools 对得上
   },
+  "tools": [                // 给 agent 的工具写在清单里（宿主不起进程就能登记）；被调时跑同名命令，或 command 指的那条
+    { "name": "system_overview", "description": "...", "inputSchema": { "type": "object" }, "effect": "read" }
+  ],
+  "on": [                   // 触发器：宿主替插件听，到时候跑命令
+    { "command": "sample", "visible": ["overview"], "every": "2s" },  // 组件露着时每 2 秒；藏了就停
+    { "command": "prune", "every": "6h" }                               // 没写 visible 的定时最短 1 分钟
+  ],
+  "commands": { "scan": { "timeout": 120 } },   // 命令超时（秒），默认 30，最长 600
   "contributes": {
     "menu": [ { "id": "main", "title": "资源监控", "icon": "activity", "page": "index.html" } ],
     "widgets": [ { "id": "overview", "title": "系统总览", "description": "...", "sizes": [[2, 1], [4, 1], [4, 2]] } ],
@@ -57,30 +65,34 @@ deskmate-plugin-<id>/
 
 - **权限只有五样**：`tools`（给 agent 工具）、`context`（对话开场带入一段话）、`freeTools`（装时免问的工具名，要先有 `tools`）、`alwaysAsk`（永远每次问的工具名：权限卡不给「总是允许」、MCP 页设不成「直接用」，不能和 `freeTools` 重叠；接口 2.3 起，adr-032 §3.1）、`dataQuota`（`ctx.data` 上限，MB，1～16）。
   `hosts`、`media`、`systemMonitor`、`workspace`、`pet` 是 1.x 的，2.0 写了装不上。插件装了就能以主人的身份读写文件、跑程序、联网，审批卡如实写着；真正的边界是装的时候主人点头。
-- **`engines.deskmate`**：现在是 `^2.0`。1.x 的插件装不上，按 [adr-030](../adr-030-web为主与插件出沙箱.md) 末尾两条补记迁（五个自研插件的迁法可以照抄）。只写 `^2.x`、`^2.x.y` 或精确版本，不写 `>=`、`*`。
+- **`engines.deskmate`**：现在是 `^3.0`。2.x 的插件装不上（没有常驻的 `activate` 了），按 [adr-034](../adr-034-插件改成命令.md) §4 迁，六个自研插件的迁法可以照抄。只写 `^3.x`、`^3.x.y` 或精确版本，不写 `>=`、`*`。
 - **两种插件，严格二选一**（product.md 第 113 条）：声明了 `views` 的是**会话插件**，只在对话界面里用，不能再声明 `menu`、`widgets`、`desktop`、`launcher`，`opens` 每一项都要写 `view`；别的是 **app 插件**。设置字段、给 agent 的工具、MCP 两种都能有。
-- **`contributes.mcp`**：只用来声明现成的外部 MCP 程序；stdio 条目里写 `${plugin}` 换成安装目录，`keepAlive: true` 插件开着就起（adr-029 §3.1）。插件自己的工具走 `ctx.tools`，不要为了它再起一个 MCP 程序。
+- **`contributes.mcp`**：只用来声明现成的外部 MCP 程序；stdio 条目里写 `${plugin}` 换成安装目录；哪个对话要用才起，`keepAlive` 3.0 起不认（adr-034 §2.1）。插件自己的工具写进清单的 `tools`，不要为了它再起一个 MCP 程序。
 - **名字对照**：组件 `sizes` 是格数 `[宽, 高]`，桌面卡片 `width` / `height` 是像素。
 
-## 2.1 后台和页面 ★
+## 2.1 命令和页面 ★
 
-接口的真源是两个文件：后台的 ctx 在 `server/src/plugins/runner.ts`，页面的 ctx 在 `server/src/plugins/page-sdk.ts`；宿主那边谁能调什么看 `server/src/plugins/bridge.ts` 的 `METHODS`。
+接口的真源是两个文件：命令拿到的 ctx 在 `server/src/plugins/runner.ts`，页面的 ctx 在 `server/src/plugins/page-sdk.ts`；宿主那边谁能调什么看 `server/src/plugins/bridge.ts` 的 `METHODS`（`only: "backend"` 就是只给命令）。为什么这么做见 [adr-034](../adr-034-插件改成命令.md)。
 
-- **后台**（清单 `main`）：宿主经看护器起的 Node 进程，独立进程组，Deskmate 退出时整组收掉。`activate(ctx)` 里能用 Node 的一切（`node:fs`、`node:child_process`、全局 `fetch`），
-  不许用 `window`、`document`、`localStorage` 这些浏览器东西。`ctx.dataDir` / `ctx.cacheDir` 是插件自己的目录，大文件直接放那里。
-  进程的环境里有 `DESKMATE_PLUGIN_DATA_DIR`、`DESKMATE_PLUGIN_CACHE_DIR`（同上两个目录）和 `DESKMATE_MODE`（`normal` / `dev` / `test`）；清单里的 stdio 命令拿到同一份。
-  **开发版和无头自查会和正式版同时开着**：插件自己起的服务、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。
-- **页面**：sandbox iframe，没有 allow-same-origin——`localStorage`、`sessionStorage`、`indexedDB`、cookie 都用不了，要存的用 `ctx.data` / `ctx.cache`；直接 `fetch` 外网会碰上 CORS（来源是 `null`），一律经后台。
-  页面照旧 `import { connect } from "/__deskmate/sdk.js"`。
-- **页面找后台**：后台 `ctx.handle("名字", async (params) => 结果)`，页面 `await ctx.call("名字", params)`，出错就 throw：页面收到的 `PluginApiError` 码是 50214，`message` 就是后台抛的那句话（截到 500 字，接口 2.3 起）；超时、后台没在跑是别的码。不要自己用 `broadcast` 拼请求-回应。
-  后台主动推给页面用 `ctx.broadcast(topic, data)`、页面 `ctx.onMessage(topic, fn)`（反过来也行，发的那个页面自己不收）。
-- **两边都有的**：`settings`、`data`、`cache`（含 `onChange`、`clear`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）、`broadcast` / `onMessage`。
-  **只有后台的**：`widgets.update`、`tools.register`、`receipts.handle`、`context.provide`、`projects.list()`（带项目的绝对路径）、`secrets`、`resources`、`onPresence`、`onDispose`、`http.fetch`、`handle`。
-- **密钥**（接口 2.3）：`ctx.secrets.get(key)` / `set(key, value | null)` / `keys()`，经宿主的钥匙串加密存在插件状态目录，不留数据的卸载一起删。密码、令牌只放这里，不放 `settings`、`data`；页面要存就经 `ctx.call` 交给后台，后台不回值给页面（只回「填过没有」）。
-- **项目资源**（接口 2.3，adr-032 §4）：插件管着的、要按项目给的东西（服务器、数据库连接这类）用 `ctx.resources.provide([{ id, kind, name, note? }])` 报一整张清单（变了再报），主人在项目设置的「资源」里给每个项目勾。工具调用的 `origin.resources`、开场带入请求的 `resources` 是本项目勾了的 id；没勾的就当不存在，按名字点也回「没有」。
-  **只有页面的**：`call`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`、`inClient`、`chat.addRef`。
-- **生死**：activate 之后没接住的异常只记日志、不停插件；进程没了、卡死、activate 失败才算出错，宿主按 1 秒 / 5 秒 / 30 秒重启，10 分钟内第 4 次就停下等主人。
-  要存的东西在 `ctx.onDispose` 里存（限时 3 秒），重要数据随写随存。
+- **插件是一组命令，没有常驻进程**：`main` 导出 `commands = { 名字: async (params, ctx) => 结果 }`。有调用（页面 `ctx.call`、agent 调工具、开场带入、撤回回执、触发器）时宿主才起这个插件的进程，跑完再留 30 秒给紧跟着的调用（保温），没人调就退。
+  所以**每条命令放在全新的进程里也必须跑对**：内存里的东西只能当缓存，要留到下次的写 `ctx.data` / `ctx.cache` / 自己的文件。命令里能用 Node 的一切（`node:fs`、`node:child_process`、全局 `fetch`），不许用浏览器的东西。
+  进程的环境里有 `DESKMATE_PLUGIN_DATA_DIR`、`DESKMATE_PLUGIN_CACHE_DIR`（同 `ctx.dataDir` / `ctx.cacheDir`）和 `DESKMATE_MODE`（`normal` / `dev` / `test`）；清单里的 stdio 命令拿到同一份。
+  **开发版和无头自查会和正式版同时开着**：插件自己起的东西、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。**不许自己起常驻的服务或子进程**——进程闲了就会被收掉。
+- **入口要轻**：每次冷起都要 import 一遍 `main`（约 50 毫秒），别在模块顶层做重活、别打进用不到的大依赖。
+- **约定的命令名**：`context`（对话开场带入，回 `{ text, items? }`，限时 800 毫秒）、`receipt`（撤回 / 恢复回执，`params` 是 `{ action, receipt }`）。工具的命令由清单 `tools[].command` 指，不写就跑同名的。
+- **触发器**（清单 `on`）：`visible`（这些固定样式组件露着时才听，露出来先跑一次）、`every`（`1s`～`24h`；不带 `visible` 的最短 `1m`）、`media`（换歌、暂停、拖进度）、`paths`（`~/` 或绝对路径，变了合一批再跑）、`settings`（主人改了设置）。上一次没跑完不叠，跑完补一次。
+- **页面**：sandbox iframe，没有 allow-same-origin——`localStorage`、`sessionStorage`、`indexedDB`、cookie 都用不了，要存的用 `ctx.data` / `ctx.cache`；直接 `fetch` 外网会碰上 CORS（来源是 `null`），一律经命令。页面照旧 `import { connect } from "/__deskmate/sdk.js"`。
+- **页面调命令**：`await ctx.call("名字", params)`，命令出错就 throw：页面收到的 `PluginApiError` 码是 50214，`message` 就是命令抛的那句话（截到 500 字）；超时是别的码。命令收到 `ctx.signal` 时（超时、宿主不等了）应尽快停。
+  要实时的页面**自己在看得见时定时 `call`**（`ctx.ui.onVisibility` 停），不要指望插件那头一直推。
+- **推给页面**：命令里 `ctx.emit(topic, data)`，页面 `ctx.onMessage(topic, fn)`；页面之间用 `ctx.broadcast`（发的那个页面自己不收）。命令收不到广播。
+- **组件内容**：固定样式组件由命令 `ctx.widgets.update(组件, 样子)` 交，宿主存着照画，插件进程退了也在；要随时间变的（歌词逐行、进度）尽量一次交整段带时间的数据，让宿主按时间自己往下走。
+- **按对话的页面状态**：页面 `ctx.session.set(key, value)`（不写对话就是视图所在的对话），命令 `ctx.session.get(key)` 按调用方的对话读——比如 agent 问「我现在看着哪个文件」。只在内存里，app 重启要页面再报。
+- **两边都有的**：`settings`、`data`、`cache`（页面另有 `onChange`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）。
+  **只给命令的**：`widgets.update`、`emit`、`projects.list()`（带项目的绝对路径）、`secrets`、`resources.provide`、`session.get`、`http.fetch`、`origin`（工具调用方：对话、项目、agent、勾了的资源）、`signal`。
+  **只有页面的**：`call`、`broadcast` / `onMessage`、`media.onChange`、`session.set`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`、`inClient`、`chat.addRef`。
+- **密钥**（接口 2.3）：`ctx.secrets.get(key)` / `set(key, value | null)` / `keys()`，经宿主的钥匙串加密存在插件状态目录，不留数据的卸载一起删。密码、令牌只放这里，不放 `settings`、`data`；页面要存就经 `ctx.call` 交给命令，命令不回值给页面（只回「填过没有」）。
+- **项目资源**（接口 2.3，adr-032 §4）：插件管着的、要按项目给的东西（服务器、数据库连接这类）在命令里用 `ctx.resources.provide([{ id, kind, name, note? }])` 报一整张清单（变了再报，宿主存着），主人在项目设置的「资源」里给每个项目勾。工具调用的 `ctx.origin.resources`、开场带入请求的 `resources` 是本项目勾了的 id；没勾的就当不存在，按名字点也回「没有」。
+- **出错**：命令抛错、进程崩了都只坏这一次调用，下一次起新进程，插件不标出错；`main` 找不到才标成出错，等主人手动重启。
 
 ---
 
@@ -122,7 +134,7 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 
 1. **避免重复外部请求**：凡结果可复用的外部查询（如按歌名+歌手+时长查询歌词），**必须先查 `ctx.cache`**，命中直接用，不要每次切歌/重放都重新发网络请求。
 2. **自带淘汰上限与过期策略**：插件写入 `ctx.cache` 时应带 `cachedAt` 时间戳和条数上限（例如 LRU 保留最近 200～500 首歌的歌词，未命中的空结果设较短 TTL 如 12～24 小时），防止缓存无限膨胀。
-3. **响应缓存清理事件**：插件后台及页面若维护内存缓存，**必须订阅 `ctx.cache.onCleared`**，在用户于设置页点击「清理缓存」时立即清空内存副本。
+3. **响应缓存清理事件**：页面若维护内存缓存，**必须订阅 `ctx.cache.onCleared`**，在用户于设置页点击「清理缓存」时立即清空内存副本；宿主同时会关掉还在保温的插件进程，命令里的内存缓存跟着作废。
 4. **互不越界**：各插件缓存物理隔离在 `cache/plugins/<id>/`，插件看不到也不得触碰其他插件的缓存或宿主配置。
 
 ---
@@ -134,8 +146,8 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 2. **组件多尺寸紧凑适配**：优先使用宿主固定组件样式（才能上灵动岛并垫原生液态玻璃），且遵循 [06-ui.md](06-ui.md) §3.1，提供小/中/大尺寸供用户拖拽弧形手柄缩放，1 行高能排清楚绝不浪费 2 行。
 3. **桌面固定双尺寸卡片**：遵循 [product.md](../product.md) 第 70 条，去掉内部常驻标题栏与多余装饰，内容满铺；尽量提供 `expanded` 大窗口配置以便一键切换。
 4. **按钮与动效**：动作按钮用图标配 `title` 与 `aria-label`（硬规矩 7）；动画只动 `transform` 与 `opacity`（硬规矩 5）；非激活或暂停态不空转 `requestAnimationFrame`。
-5. **看不见就停**：页面看不见时停动画、停轮询（听 `ctx.ui.onVisibility`）；后台没有页面看得见时停高频定时器（`ctx.onPresence`）。后台和页面要共享的数据用 `ctx.broadcast` 或 `ctx.data.onChange`，不各自轮询、不各自重算一份。页面要后台的东西用 `ctx.call`；后台起来以前页面的 `call` 会回错，页面隔一会儿再试，或者后台起来时广播一条「我起来了」、页面收到就重取。
-6. **收尾**：见 §2.1「生死」。
+5. **看不见就停**：页面看不见时停动画、停轮询（听 `ctx.ui.onVisibility`）；组件的触发器写 `visible`，藏了宿主就不跑。命令和页面要共享的数据放 `ctx.data` / `ctx.cache`（页面 `onChange` 收），不各自重算一份。
+6. **出错**：见 §2.1「出错」。
 7. **只客户端有的入口**：访达、用默认应用打开、在终端里打开这些动的是跑服务那台电脑的桌面，只在 macOS 客户端里给（[product.md](../product.md) 第 117 条「只客户端有」）。页面用 `ctx.inClient()` 判断（插件接口 2.2.0 起；旧宿主没有就当 `false`），网页端、局域网连进来的不露这些入口；样式可以用 `<html data-shell="client|web">`。
 8. **往对话里加引用**：文件树这类视图要把文件交给对话，用 `ctx.chat.addRef(路径)`（插件接口 2.4.0 起，adr-033 §8）：在主人点的这个窗口里把 `@路径` 插进视图所在对话的输入框，路径相对项目、或项目里的绝对路径都行，认不得时抛错。不要自己拼 `@路径` 发消息，也不要用 `broadcast` 绕；旧宿主没有 `ctx.chat` 就不露这个入口。
 
@@ -149,5 +161,5 @@ Deskmate 为每个插件在 `~/.deskmate/` 下分配三个职责彻底分离的�
 - 根目录存在 `setting.json`（凡有设置字段者）且与 `fields` 一致；
 - 可复用查询走 `ctx.cache`、支持 `onCleared`，持久用户数据走 `ctx.data`；
 - 核心解析/业务逻辑具备单元测试，跑过基础通过 + 改坏代码变红两轮（[09-testing.md](09-testing.md)）；
-- `make plugin-check P=<插件仓库>`（在 Deskmate 仓库里跑）全过：无头浏览器把菜单页、桌面卡片、工作台视图、组件库开一遍，深浅两套，再量后台闲着的开销；截图在 `tmp/plugin-shots/<id>/`，看一遍；
+- `make plugin-check P=<插件仓库>`（在 Deskmate 仓库里跑）全过：无头浏览器把菜单页、桌面卡片、工作台视图、组件库开一遍，深浅两套，再看页面都关了以后插件进程有没有自己退掉（没人用就不该占内存）；截图在 `tmp/plugin-shots/<id>/`，看一遍；
 - **自研插件第一次推到 GitHub 的同一次，就在 `client/src/plugins/plugin-market.json` 里登记**，随下一个客户端版本发布；漏了用户在插件市场里看不到它（用户 2026-12-08：「以后不要再忘记注册」）。

@@ -20,7 +20,7 @@ const raw = {
   name: "sample",
   description: "d",
   version: "1.0.0",
-  engines: { deskmate: "^2.0" },
+  engines: { deskmate: "^3.0" },
   main: "main.js",
 };
 function fixture(
@@ -178,31 +178,25 @@ test("B6 收尾期间 saveData 成功，同 id 只停一次，结束才关流改
   await all;
 });
 
-test("B7 三次按 1/5/30 秒重启，第四次停在 error 并发布 plugins.failed", async (t) => {
+test("3.0 起不来（main 不对）：标出错、发 plugins.failed，不自动重来；主人手动 restart 再登记", async (t) => {
   const f = fixture(t);
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  for (const [index, delay] of [1000, 5000, 30000].entries()) {
-    f.service.fail("sample", "crashed");
-    assert.equal(
-      readPluginList(f.service.list())[0]?.retryAt,
-      Date.now() + delay,
-    );
-    t.mock.timers.tick(delay - 1);
-    await tick();
-    assert.equal(f.starts.length, index + 1);
-    t.mock.timers.tick(1);
-    await tick();
-    assert.equal(f.starts.length, index + 2);
-    assert.equal(readPluginList(f.service.list())[0]?.status, "running");
-  }
-  f.service.fail("sample", "fourth");
+  f.service.fail("sample", "bad main");
   await tick();
   t.mock.timers.tick(100_000);
   await tick();
-  assert.equal(f.starts.length, 4);
+  assert.equal(f.starts.length, 1, "没有退避重启");
   assert.equal(readPluginList(f.service.list())[0]?.status, "error");
-  assert.equal(readPluginList(f.service.list())[0]?.retryAt, undefined);
-  assert.deepEqual(f.seen, [{ id: "sample", error: "fourth" }]);
+  assert.deepEqual(f.seen, [{ id: "sample", error: "bad main" }]);
+  // 再 fail 一次不重复报
+  f.service.fail("sample", "again");
+  assert.equal(f.seen.length, 1);
+  await f.service.restart("sample");
+  assert.equal(f.starts.length, 2);
+  assert.equal(readPluginList(f.service.list())[0]?.status, "running");
+  // 停用后不能 restart
+  await f.service.setEnabled("sample", false);
+  await assert.rejects(f.service.restart("sample"), ApiError);
 });
 
 test("B6 崩溃、卡死直接关，不等收尾；主人停用才等收尾", async (t) => {
@@ -218,30 +212,7 @@ test("B6 崩溃、卡死直接关，不等收尾；主人停用才等收尾", as
   assert.notEqual(calls[1], false);
 });
 
-test("B7 停用取消自动重启，手动 restart 清历史；runtime 只记日志", async (t) => {
-  const f = fixture(t);
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  f.service.fail("sample", "one");
-  await f.service.setEnabled("sample", false);
-  t.mock.timers.tick(1000);
-  await tick();
-  assert.equal(f.starts.length, 1);
-  await assert.rejects(f.service.restart("sample"), ApiError);
-  await f.service.setEnabled("sample", true);
-  f.service.fail("sample", "two");
-  await f.service.restart("sample");
-  f.service.fail("sample", "three");
-  assert.equal(readPluginList(f.service.list())[0]?.retryAt, Date.now() + 1000);
-  await f.service.restart("sample");
-  f.service.reportError("sample", "promise rejected", "runtime");
-  assert.equal(readPluginList(f.service.list())[0]?.status, "running");
-  assert.ok(f.logs.includes("[plugin sample] runtime: promise rejected"));
-  t.mock.timers.tick(30_000);
-  await tick();
-  assert.equal(f.starts.length, 4);
-});
-
-test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^2.0", async (t) => {
+test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^3.0", async (t) => {
   const f = fixture(t);
   const manifest = path.join(f.root, "sample", "deskmate-plugin.json");
   fs.writeFileSync(
@@ -258,7 +229,7 @@ test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^2.0",
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: source, stdio: "ignore" });
   git("init", "-q");
-  for (const range of [">=1.0", "*", "^2.0"]) {
+  for (const range of [">=1.0", "*", "^3.0"]) {
     fs.writeFileSync(
       path.join(source, "deskmate-plugin.json"),
       JSON.stringify({ ...raw, id: "other", engines: { deskmate: range } }),
@@ -266,7 +237,7 @@ test("B8 已安装 >=1.0 仍加载，新检查拒绝 >=1.0 和 *，接受 ^2.0",
     fs.writeFileSync(path.join(source, "main.js"), "");
     git("add", ".");
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", range);
-    if (range === "^2.0") await f.service.inspect(source, undefined);
+    if (range === "^3.0") await f.service.inspect(source, undefined);
     else
       await assert.rejects(
         f.service.inspect(source, undefined),

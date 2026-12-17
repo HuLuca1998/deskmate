@@ -31,18 +31,19 @@ Deskmate 里「再加一个」的事都有固定的落点。这篇是地图：�
 | 首页 / 灵动岛组件 | `contributes.widgets` | 登记进组件登记处（`client/src/widgets/registry.ts`） | adr-004 §11、[06-ui](06-ui.md) |
 | 桌面卡片 | `contributes.desktop` | 透明无框小窗 | product.md 第 70 条 |
 | 设置 | `contributes.settings.fields` + 仓库根 `setting.json` | 设置页按字段生成 | [16-plugins](16-plugins.md) §3 |
-| 给 agent 的工具 | `permissions.tools` + `ctx.tools.register` | MCP 网关按对话挂载，没免问的就地问主人 | adr-016、adr-022 §4 |
+| 给 agent 的工具 | `permissions.tools` + 清单 `tools`（跑同名命令） | MCP 网关按对话挂载，没免问的就地问主人；被调时才起插件进程 | adr-016、adr-022 §4、adr-034 |
+| 定时、换歌、路径变了、组件露着时做事 | 清单 `on` 触发器 | 宿主替插件听，到时候跑命令（`plugins/triggers.ts`） | adr-034 §2.4 |
 | 自带的 MCP 服务 | `contributes.mcp` | 网关当下游连 | adr-016 |
 | 「打开」的处理者 | `contributes.opens[].menu` + `ctx.onOpen` | 界面挑处理者、摆面板（`client/src/components/shell/open-service.ts`） | adr-022 |
 | 请宿主打开 | `ctx.open(target)` | 转接表的 `open` → `ui.openTarget` 推送 | adr-022 §3 |
 | 往对话里加引用 | `ctx.chat.addRef(path)` | 转接表的 `chat.addRef` 认路径 → 界面转接交给输入框（`client/src/panels/chat/composer-bus.ts`），不经推送 | adr-033 §8 |
-| 读项目文件、git、联网、正在播放 | 后台自己做（Node 进程，`ctx.projects.list()` 给项目路径） | 宿主不经手 | adr-030 §4 |
+| 读项目文件、git、联网、正在播放 | 命令里自己做（Node 进程，`ctx.projects.list()` 给项目路径） | 宿主不经手 | adr-030 §4、adr-034 |
 | 数据与缓存 | `ctx.data` / `ctx.cache` / `ctx.settings` | 三层隔离存盘 | [16-plugins](16-plugins.md) §4 |
 
 **给插件接口加一样东西**（宿主这边）：
 
 1. `server/src/plugins/bridge.ts` 的 `METHODS` 表加一行，写明谁能调（`only: "backend" | "page"`，不写是两边都能）。
-2. 后台的 ctx 在 `plugins/runner.ts` 加方法，页面的 ctx 在 `plugins/page-sdk.ts` 加；两个文件单独跑，不许引宿主的别处（`make check` 拦）。
+2. 命令的 ctx 在 `plugins/runner.ts` 加方法（同时加进 `node-host.ts` 的 `BRIDGE_FOR_COMMANDS`），页面的 ctx 在 `plugins/page-sdk.ts` 加；两个文件单独跑，不许引宿主的别处（`make check` 拦）。
 3. 新权限、新清单字段在 `contract/plugins/manifest.ts` 读和查。
 4. `contract/plugins/version.ts` 升小版本，[16-plugins](16-plugins.md) §2 的版本对照加一行，决定写进 ADR。
 5. 只加不改：已有的字段不改名、不改形状。非改不可的写进 ADR 的「不兼容」，并同次改掉自家插件。

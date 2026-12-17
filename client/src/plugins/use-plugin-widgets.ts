@@ -5,6 +5,7 @@ import { usePlugins } from "../hooks/use-plugins.ts";
 import { qk } from "../lib/query-keys.ts";
 import type { WidgetSpec } from "../widgets/registry.ts";
 import { isLive } from "./plugin-panels.ts";
+import { watchWidgetPresence } from "./plugin-relay.ts";
 import { pluginWidgetSpecs, type ViewSource } from "./plugin-widgets.ts";
 
 /** 缓存键的摘要：缓存里每有一条更新都要比一次，别每次现算 */
@@ -47,7 +48,7 @@ export function usePluginWidgets(place: "home" | "island"): readonly WidgetSpec[
   const signature = live.map((p) => `${p.manifest.id}@${p.commit}`).join(" ");
   const last = useRef<{ signature: string; specs: readonly WidgetSpec[] } | undefined>(undefined);
   if (last.current?.signature !== signature) {
-    last.current = { signature, specs: pluginWidgetSpecs(live, place, source) };
+    last.current = { signature, specs: pluginWidgetSpecs(live, place, source, watchWidgetPresence) };
   }
   return last.current.specs;
 }

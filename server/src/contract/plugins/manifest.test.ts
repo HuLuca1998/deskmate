@@ -300,20 +300,13 @@ test("清单：桌面卡片不能大到挡住屏幕", () => {
   assert.deepEqual(errorsOf(card(400, 361)), ["contributes.desktop.0"]);
 });
 
-test("tools 权限必须有后台 main", () => {
-  const base = {
-    id: "sample",
-    name: "sample",
-    description: "d",
-    version: "1.0.0",
-    engines: { deskmate: "^1.0" },
-    permissions: { tools: true },
-  };
-  assert.deepEqual(readManifest(base), {
-    ok: false,
-    errors: ["permissions.tools"],
-  });
-  assert.equal(readManifest({ ...base, main: "main.js" }).ok, true);
+/** 一个给 agent 的工具（插件接口 3.0：工具写在清单里，跑 main 里同名的命令） */
+const tool = (name: string, extra: Record<string, unknown> = {}) => ({
+  name,
+  description: "d",
+  inputSchema: { type: "object" },
+  effect: "read",
+  ...extra,
 });
 
 test("1.7 工作区清单：opens 和 launcher 限制", () => {
@@ -377,6 +370,7 @@ test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dat
       freeTools: ["memory_save", "memory_save"],
       dataQuota: 16,
     },
+    tools: [tool("memory_save")],
   });
   assert.ok(ok.ok);
   assert.equal(ok.manifest.permissions.context, true);
@@ -390,7 +384,8 @@ test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dat
     "1 MB 就是默认，不记",
   );
   const bad = (permissions: Record<string, unknown>, extra = {}) => {
-    const r = readManifest({ ...good, ...extra, permissions });
+    const tools = permissions.tools ? { tools: [tool("a")] } : {};
+    const r = readManifest({ ...good, ...tools, ...extra, permissions });
     return r.ok ? [] : r.errors;
   };
   assert.deepEqual(bad({ freeTools: ["a"] }), ["permissions.freeTools"]);
@@ -413,11 +408,13 @@ test("2.3 的 alwaysAsk：要先有 tools、名字合法、不能和 freeTools �
       freeTools: ["peek"],
       alwaysAsk: ["exec", "exec"],
     },
+    tools: [tool("peek"), tool("exec")],
   });
   assert.ok(ok.ok);
   assert.deepEqual(ok.manifest.permissions.alwaysAsk, ["exec"]);
   const bad = (permissions: Record<string, unknown>) => {
-    const r = readManifest({ ...good, permissions });
+    const tools = permissions.tools ? { tools: [tool("a")] } : {};
+    const r = readManifest({ ...good, ...tools, permissions });
     return r.ok ? [] : r.errors;
   };
   assert.deepEqual(bad({ alwaysAsk: ["exec"] }), ["permissions.alwaysAsk"]);

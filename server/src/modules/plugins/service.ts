@@ -21,13 +21,14 @@ import {
   readRecords,
 } from "../../plugins/installed.ts";
 import type { JsonFile } from "../../store/json-file.ts";
-import { RestartPolicy } from "./restart.ts";
 import type { PluginState } from "./state.ts";
 import { checkUpdates } from "./updates.ts";
 
-/** 后台代码的沙箱进程怎么起、怎么停：由外壳交进来（shell/plugin-sandbox.ts），service 不碰 Electron */
+/**
+ * 插件的命令怎么跑（插件接口 3.0，adr-034；plugins/node-host.ts）：start 是插件开了——登记工具、挂触发器，
+ * 不起进程；起不来（main 不对）时调 onGone。stop 撤掉这些、关掉还在保温的进程
+ */
 export interface PluginHosts {
-  /** 起这个插件的沙箱进程；进程没了（崩溃、没响应被关掉）时调 onGone */
   start(id: string, onGone: (reason: string) => void): void;
   stop(id: string, opts?: { graceful?: boolean }): Promise<void>;
 }
@@ -80,7 +81,6 @@ interface Loaded {
   manifest?: PluginManifest;
   status: PluginStatus;
   error?: string;
-  retryAt?: number;
 }
 
 interface Staged {
@@ -117,8 +117,6 @@ function mcpJson(
 export class PluginService {
   private readonly d: PluginServiceDeps;
   private readonly loaded = new Map<string, Loaded>();
-  private readonly policy = new RestartPolicy();
-  private readonly retries = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly stopping = new Map<string, Promise<void>>();
   private readonly staged = new Map<string, Staged>();
   /** 卸载时留下了数据的插件，当时是从哪装的：别的来源装上同名插件时，这份数据不交给它 */
@@ -153,7 +151,6 @@ export class PluginService {
   }
 
   async stopAll(): Promise<void> {
-    for (const id of this.loaded.keys()) this.clearRetry(id);
     await Promise.all([...this.loaded.keys()].map((id) => this.stopPlugin(id)));
   }
 
@@ -169,7 +166,6 @@ export class PluginService {
         enabled: p.record.enabled,
         status: p.status,
         ...(p.error ? { error: p.error } : {}),
-        ...(p.retryAt !== undefined ? { retryAt: p.retryAt } : {}),
       })),
     };
   }
@@ -308,7 +304,7 @@ export class PluginService {
     return this.inspect(p.record.source, p.record.ref);
   }
 
-  /** 主人点头了：换上检查过的那份，起沙箱进程。已经装着的就是更新 */
+  /** 主人点头了：换上检查过的那份，登记工具和触发器。已经装着的就是更新 */
   async install(token: string): Promise<unknown> {
     this.dropExpired();
     const s = this.staged.get(token);
@@ -330,7 +326,6 @@ export class PluginService {
         this.d.lifecycle?.removed?.(id);
       }
     }
-    this.clearRetry(id);
     if (old) await this.stopPlugin(id);
     const dest = path.join(this.d.root, id);
     const trash = path.join(this.stagingDir, `${id}-old-${Date.now()}`);
@@ -362,8 +357,6 @@ export class PluginService {
 
   async setEnabled(id: string, enabled: boolean): Promise<unknown> {
     const p = this.require(id);
-    this.clearRetry(id);
-    if (enabled) this.policy.reset(id);
     if (p.record.enabled === enabled) return this.list();
     if (enabled) {
       p.record.enabled = true;
@@ -381,13 +374,11 @@ export class PluginService {
     return this.list();
   }
 
-  /** 手动重启已开启且有后台的插件，同时清空退避历史。 */
+  /** 手动重启已开启且有后台的插件：关掉保温中的进程、重新登记工具和触发器，出错的也重新来 */
   async restart(id: string): Promise<unknown> {
     const p = this.require(id);
     if (!p.record.enabled || !p.manifest?.main)
       throw new ApiError(ERRORS.invalid, { field: "id" });
-    this.clearRetry(id);
-    this.policy.reset(id);
     await this.stopPlugin(id);
     p.status = "running";
     delete p.error;
@@ -399,7 +390,6 @@ export class PluginService {
   /** 卸载：停掉、删代码；keepData 为 false 时连设置和数据一起删（product.md 待定第 14 条，Claude 倾向默认删） */
   async remove(id: string, keepData: boolean): Promise<unknown> {
     const removed = this.require(id);
-    this.clearRetry(id);
     await this.stopPlugin(id);
     this.loaded.delete(id);
     fs.rmSync(path.join(this.d.root, id), { recursive: true, force: true });
@@ -443,7 +433,7 @@ export class PluginService {
     this.d.state.setView(id, widget, view);
   }
 
-  /** 停掉沙箱进程，关掉它的桌面卡片 */
+  /** 撤掉它的工具和触发器、关掉进程，关掉它的桌面卡片 */
   private stopPlugin(id: string, opts?: { graceful?: boolean }): Promise<void> {
     const pending = this.stopping.get(id);
     if (pending) return pending;
@@ -459,13 +449,6 @@ export class PluginService {
         // 停用错误由调用方处理。
       });
     return stopped;
-  }
-
-  private clearRetry(id: string): void {
-    clearTimeout(this.retries.get(id));
-    this.retries.delete(id);
-    const p = this.loaded.get(id);
-    if (p) delete p.retryAt;
   }
 
   private require(id: string): Loaded {
@@ -504,48 +487,20 @@ export class PluginService {
     });
   }
 
-  /** 插件起不来或跑崩了：停掉、标成出错、撤回它的组件内容。主人可以关了再开，重新起 */
+  /**
+   * 插件起不来（main 不对）：标成出错、撤回它的组件内容。命令跑崩了不算——那一次调用回错误，
+   * 下一次起新进程（插件接口 3.0 没有常驻进程，也就没有退避重启）
+   */
   fail(id: string, reason: string): void {
     const p = this.loaded.get(id);
     if (!p?.record.enabled || p.status === "error") return;
     p.status = "error";
     p.error = reason.slice(0, 300);
     this.d.state.forgetViews(id);
-    const stopped = this.stopPlugin(id, { graceful: false });
+    void this.stopPlugin(id, { graceful: false });
     this.d.log?.(`plugin ${id} stopped: ${reason}`);
-    const delay = this.policy.record(id, Date.now());
-    this.clearRetry(id);
-    if (delay !== null) {
-      p.retryAt = Date.now() + delay;
-      const timer = setTimeout(() => {
-        this.retries.delete(id);
-        void stopped.then(() => {
-          if (
-            this.loaded.get(id) !== p ||
-            !p.record.enabled ||
-            p.status !== "error" ||
-            p.retryAt === undefined
-          )
-            return;
-          p.status = "running";
-          delete p.error;
-          delete p.retryAt;
-          this.boot(id);
-          this.changed();
-        });
-      }, delay);
-      timer.unref();
-      this.retries.set(id, timer);
-    } else {
-      this.d.events.publish("plugins.failed", { id, error: p.error });
-    }
+    this.d.events.publish("plugins.failed", { id, error: p.error });
     this.changed();
-  }
-
-  /** activate 后的异常只记日志，不丢掉插件状态。 */
-  reportError(id: string, message: string, phase: unknown): void {
-    if (phase === "runtime") this.d.log?.(`[plugin ${id}] runtime: ${message}`);
-    else this.fail(id, message);
   }
 
   private dropExpired(): void {

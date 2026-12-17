@@ -41,6 +41,8 @@ export async function seedDemo(
       undefined,
     )) as { token: string };
     await services.plugins.install(staged.token);
+    // 项目设置的「资源」一节要有东西：跑一次它的 resources 命令（插件接口 3.0 没有常驻，不会自己报）
+    await services.pluginHost.run("bench", "resources", null).catch(() => {});
   }
   // 本机的插件仓库（make plugin-check）：装不上的记一行，接着起，由检查脚本报出来
   for (const dir of opts.plugins ?? []) {

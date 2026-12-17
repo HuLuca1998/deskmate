@@ -11,7 +11,7 @@ import { testCore } from "../testing/core.ts";
 import { callFailed } from "./node-host.ts";
 import { RemoteError } from "./rpc.ts";
 
-/** 插件 2.0 整条线（adr-030 §4）：真 core、真子进程、经 HTTP 转来的页面调用 */
+/** 插件接口 3.0 整条线（adr-034）：真 core、真子进程、经 HTTP 转来的页面调用 */
 
 const FIXTURE = path.join(
   import.meta.dirname,
@@ -28,11 +28,14 @@ const copyGit = {
   },
 };
 
-async function withPlugin(main?: string) {
+async function withPlugin(opts: { main?: string; warmMs?: number } = {}) {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-src-"));
   fs.cpSync(FIXTURE, src, { recursive: true });
-  if (main) fs.writeFileSync(path.join(src, "main.js"), main);
-  const core = await testCore({ git: copyGit });
+  if (opts.main) fs.writeFileSync(path.join(src, "main.js"), opts.main);
+  const core = await testCore({
+    git: copyGit,
+    ...(opts.warmMs !== undefined ? { pluginWarmMs: opts.warmMs } : {}),
+  });
   const staged = (await core.services.plugins.inspect(src, undefined)) as {
     token: string;
   };
@@ -46,7 +49,11 @@ async function withPlugin(main?: string) {
       },
       body: JSON.stringify(body),
     });
-    return (await res.json()) as { code: number; data: unknown };
+    return (await res.json()) as {
+      code: number;
+      data: unknown;
+      params?: Record<string, unknown>;
+    };
   };
   const relay = (method: string, params: unknown, frame = "f1") =>
     post("/api/v1/plugins/relayPageCall", {
@@ -55,20 +62,20 @@ async function withPlugin(main?: string) {
       params,
       frame,
     });
-  /** 等后台起好：call 能回为止 */
-  const ready = async () => {
-    for (let i = 0; i < 100; i++) {
-      const r = await relay("call", { method: "ping", params: 1 });
-      if (r.code === 0) return r.data as { pid: number; pong: unknown };
-      await delay(50);
-    }
-    throw new Error("plugin never answered");
+  const call = (method: string, params?: unknown) =>
+    relay("call", { method, params: params ?? null });
+  const ping = async () => {
+    const r = await call("ping", 1);
+    assert.equal(r.code, 0, JSON.stringify(r));
+    return r.data as { pid: number; pong: unknown };
   };
   return {
     core,
     relay,
+    call,
     post,
-    ready,
+    ping,
+    running: () => core.services.pluginHost.isRunning("bench"),
     async dispose() {
       await core.dispose();
       fs.rmSync(src, { recursive: true, force: true });
@@ -85,28 +92,42 @@ const alive = (pid: number) => {
   }
 };
 
-test("页面经父页面调后台：call 进插件进程再回来；页面不能调只给后台的方法", async () => {
-  const p = await withPlugin();
+const until = async (ok: () => boolean, ms = 3000) => {
+  for (let t = 0; t < ms && !ok(); t += 20) await delay(20);
+  return ok();
+};
+
+test("插件开着也没有进程；页面调命令时才起，闲过保温时间就退，下次再起新的", async () => {
+  const p = await withPlugin({ warmMs: 200 });
   try {
-    const r = await p.ready();
-    assert.equal(r.pong, 1);
-    assert.ok(alive(r.pid) && r.pid !== process.pid, "跑在自己的进程里");
-    // 只给后台的：页面调回「没有这个」
-    const denied = await p.relay("projects.list", {});
-    assert.notEqual(denied.code, 0);
+    assert.equal(p.running(), false, "装好开着，但没人调：不该有进程");
+    const first = await p.ping();
+    assert.equal(first.pong, 1);
+    assert.ok(
+      alive(first.pid) && first.pid !== process.pid,
+      "跑在自己的进程里",
+    );
+    // 保温期内紧跟着的调用用同一个进程
+    assert.equal((await p.ping()).pid, first.pid);
+    assert.ok(await until(() => !alive(first.pid)), "闲过保温时间进程没退");
+    assert.equal(p.running(), false);
+    const second = await p.ping();
+    assert.notEqual(second.pid, first.pid, "下次调用起的是新进程");
+    // 只给命令的：页面调回「没有这个」
+    assert.notEqual((await p.relay("projects.list", {})).code, 0);
     // 两边都能调的：数据读写走同一份
     assert.equal((await p.relay("data.write", { key: "k", value: 7 })).code, 0);
     assert.deepEqual((await p.relay("data.read", { key: "k" })).data, 7);
     // 退出时插件进程跟着收掉
+    const third = await p.ping();
     await p.core.shutdown(0);
-    await delay(50);
-    assert.ok(!alive(r.pid), "插件进程还在");
+    assert.ok(await until(() => !alive(third.pid)), "插件进程还在");
   } finally {
     await p.dispose();
   }
 });
 
-test("后台处理函数抛的错：页面拿到原因（50214 带 detail）；没有这个方法也一样；码和页面 sdk 抄的一致", async () => {
+test("命令抛的错：页面拿到原因（50214 带 detail）；没有这个命令也一样；码和页面 sdk 抄的一致", async () => {
   const sdk = fs.readFileSync(
     path.join(import.meta.dirname, "page-sdk.ts"),
     "utf8",
@@ -118,19 +139,14 @@ test("后台处理函数抛的错：页面拿到原因（50214 带 detail）；�
   );
   const p = await withPlugin();
   try {
-    await p.ready();
-    const r = (await p.relay("call", { method: "fail", params: "x" })) as {
-      code: number;
-      params?: Record<string, unknown>;
-    };
+    const r = await p.call("fail", "x");
     assert.equal(r.code, ERRORS.pluginCallFailed.code);
     assert.equal(r.params?.detail, "名字不能空：x");
-    const none = (await p.relay("call", { method: "nope" })) as {
-      code: number;
-      params?: Record<string, unknown>;
-    };
+    const none = await p.call("nope");
     assert.equal(none.code, ERRORS.pluginCallFailed.code);
-    assert.match(String(none.params?.detail), /no handler: nope/);
+    assert.match(String(none.params?.detail), /no command: nope/);
+    // 抛错的进程照样能接着用
+    assert.equal((await p.ping()).pong, 1);
   } finally {
     await p.dispose();
   }
@@ -152,22 +168,54 @@ test("callFailed：只有对面回的错带原因（限长），超时、断开�
   );
 });
 
-test("broadcast：页面发的给后台，后台再发的推给页面（plugins.event），发的那个页面带 from", async () => {
+test("命令超时（清单 commands.slow.timeout = 1 秒）：页面拿到错误，命令收到 signal 停下，进程接着用", async () => {
   const p = await withPlugin();
   try {
-    await p.ready();
+    const t0 = Date.now();
+    const r = await p.call("slow", 10_000);
+    assert.notEqual(r.code, 0);
+    const took = Date.now() - t0;
+    assert.ok(took >= 900 && took < 5000, `等了 ${took}ms`);
+    assert.equal((await p.call("slow", 10)).data, "done");
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("进程崩了：在跑的调用回错误，插件不标出错，下一次调用起新进程", async () => {
+  const p = await withPlugin();
+  try {
+    const { pid } = await p.ping();
+    const pending = p.call("slow", 800);
+    await delay(100);
+    process.kill(pid, "SIGKILL");
+    assert.notEqual((await pending).code, 0);
+    const again = await p.ping();
+    assert.notEqual(again.pid, pid);
+    const list = readPluginList(p.core.services.plugins.list());
+    assert.equal(
+      list.find((x) => x.manifest.id === "bench")?.status,
+      "running",
+    );
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("推给页面：页面 broadcast 带 from，命令 ctx.emit 不带", async () => {
+  const p = await withPlugin();
+  try {
     const got: Record<string, unknown>[] = [];
     p.core.events.subscribe((e) => {
       if (e.type === "plugins.event") got.push(e.payload as never);
     });
     await p.relay("broadcast", { topic: "echo", data: { n: 1 } }, "page-a");
-    for (let i = 0; i < 50 && !got.some((g) => g.topic === "echoed"); i++)
-      await delay(20);
-    const mine = got.find((g) => g.topic === "echo");
-    assert.equal(mine?.from, "page-a");
+    assert.equal((await p.call("emit", { n: 2 })).code, 0);
+    assert.ok(await until(() => got.some((g) => g.topic === "echoed")));
+    assert.equal(got.find((g) => g.topic === "echo")?.from, "page-a");
     const echoed = got.find((g) => g.topic === "echoed");
-    assert.deepEqual(echoed?.data, { n: 1 });
-    assert.equal(echoed?.from, undefined, "后台发的不带页面");
+    assert.deepEqual(echoed?.data, { n: 2 });
+    assert.equal(echoed?.from, undefined, "命令发的不带页面");
   } finally {
     await p.dispose();
   }
@@ -176,11 +224,7 @@ test("broadcast：页面发的给后台，后台再发的推给页面（plugins.
 test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一处）和运行模式", async () => {
   const p = await withPlugin();
   try {
-    await p.ready();
-    const e = (await p.relay("call", { method: "env" })).data as Record<
-      string,
-      string
-    >;
+    const e = (await p.call("env")).data as Record<string, string>;
     assert.ok(e.dataDir, "ctx.dataDir 是空的");
     assert.equal(e.envData, e.dataDir);
     assert.equal(e.envCache, e.cacheDir);
@@ -191,10 +235,10 @@ test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一
   }
 });
 
-test("listProcesses：本体和插件后台都列出来，带进程号和这一刻的内存", async () => {
+test("listProcesses：本体和正在跑的插件进程都列出来，带进程号和这一刻的内存", async () => {
   const p = await withPlugin();
   try {
-    const r = await p.ready();
+    const r = await p.ping();
     const res = await fetch(
       `${p.core.endpoint.base}/api/v1/app/listProcesses`,
       {
@@ -213,117 +257,83 @@ test("listProcesses：本体和插件后台都列出来，带进程号和这一�
   }
 });
 
-test("正在播放：后台 onChange 登记后宿主推给后台和这个插件的页面；登记前不推", async () => {
-  const p = await withPlugin();
+test("给 agent 的工具写在清单里：插件开着就登记，被调时才起进程跑命令，带着调用方", async () => {
+  const p = await withPlugin({ warmMs: 100 });
   try {
-    await p.ready();
-    const pushed: Record<string, unknown>[] = [];
-    p.core.events.subscribe((e) => {
-      if (e.type === "plugins.event") {
-        const ev = e.payload as Record<string, unknown>;
-        if (ev.type === "media") pushed.push(ev);
-      }
-    });
-    const song = (title: string) => ({
-      title,
-      artist: "A",
-      bundleIdentifier: "com.apple.Music",
-      playing: true,
-      durationMicros: 200_000_000,
-      elapsedTimeMicros: 1_000_000,
-      timestampEpochMicros: Date.now() * 1000,
-      playbackRate: 1,
-    });
-    p.core.services.media.receive(song("before"));
-    assert.equal(pushed.length, 0, "没人登记不推");
-    const first = await p.relay("call", { method: "watchMedia" });
-    assert.equal(first.code, 0);
-    // 测试里没有 media-control：照 1.x 的约定 now() 抛「读不到」，推送照样来
-    assert.deepEqual(first.data, { error: "media unavailable" });
-    p.core.services.media.receive(song("after"));
-    type Last = { nowPlaying?: { title?: string } } | null;
-    const title = async () =>
-      ((await p.relay("call", { method: "lastMedia" })).data as Last)
-        ?.nowPlaying?.title;
-    let got = await title();
-    for (let i = 0; i < 50 && got !== "after"; i++) {
-      await delay(20);
-      got = await title();
-    }
-    assert.equal(got, "after", "后台没收到");
-    assert.equal(pushed.at(-1)?.id, "bench");
-    // 页面也能直接控制：参数不对回错
-    assert.equal(
-      (await p.relay("media.control", { action: "nope" })).code,
-      ERRORS.invalid.code,
+    const hub = p.core.services.mcp.hub;
+    assert.deepEqual(
+      hub.list("bench")?.map((t) => t.name),
+      ["bench_whoami"],
     );
-  } finally {
-    await p.dispose();
-  }
-});
-
-test("页面报露没露着，后台的 onPresence 收到；页面关了数回去", async () => {
-  const p = await withPlugin();
-  try {
-    await p.ready();
-    await p.post("/api/v1/plugins/reportPresence", {
-      id: "bench",
-      frame: "f1",
-      visible: true,
-    });
-    const ask = async () =>
-      (await p.relay("call", { method: "presence" })).data as {
-        open: number;
-        visible: number;
-      };
-    for (let i = 0; i < 50 && (await ask()).visible !== 1; i++) await delay(20);
-    assert.deepEqual(await ask(), { open: 1, visible: 1 });
-    await p.post("/api/v1/plugins/reportPresence", {
-      id: "bench",
-      frame: "f1",
-      visible: null,
-    });
-    for (let i = 0; i < 50 && (await ask()).open !== 0; i++) await delay(20);
-    assert.deepEqual(await ask(), { open: 0, visible: 0 });
-  } finally {
-    await p.dispose();
-  }
-});
-
-test("插件进程崩了：标成出错，按退避重启后又能回", async () => {
-  const p = await withPlugin();
-  try {
-    const first = await p.ready();
-    process.kill(first.pid, "SIGKILL");
-    for (let i = 0; i < 100; i++) {
-      const s = readPluginList(p.core.services.plugins.list())[0]?.status;
-      if (s === "error") break;
-      await delay(20);
-    }
-    assert.equal(
-      readPluginList(p.core.services.plugins.list())[0]?.status,
-      "error",
+    assert.equal(p.running(), false, "登记工具不起进程");
+    const r = await hub.call(
+      "bench",
+      "bench_whoami",
+      { q: 1 },
+      { session: "s1", project: "p1", agent: "codex", audience: "owner" },
     );
-    const second = await p.ready();
-    assert.notEqual(second.pid, first.pid);
+    assert.ok(!r.isError, JSON.stringify(r));
+    const out = r.structuredContent as {
+      args: unknown;
+      origin: Record<string, unknown>;
+    };
+    assert.deepEqual(out.args, { q: 1 });
+    assert.equal(out.origin.session, "s1");
+    assert.equal(out.origin.agent, "codex");
+    // 关掉插件：工具撤回
+    await p.core.services.plugins.setEnabled("bench", false);
+    assert.equal(hub.list("bench"), undefined);
   } finally {
     await p.dispose();
   }
 });
 
-test("activate 抛错：插件标成出错，带着它的错误", async () => {
-  const p = await withPlugin(
-    'export function activate() { throw new Error("boom at start"); }\n',
-  );
+test("按对话的页面状态：页面 session.set，命令按调用方的对话读；值 null 是删", async () => {
+  const p = await withPlugin();
   try {
-    for (let i = 0; i < 100; i++) {
-      const s = readPluginList(p.core.services.plugins.list())[0];
-      if (s?.status === "error") break;
-      await delay(20);
+    const set = await p.relay("session.set", {
+      session: "s1",
+      key: "view",
+      value: { file: "a.ts" },
+    });
+    assert.equal(set.code, 0, JSON.stringify(set));
+    assert.deepEqual((await p.call("view", { session: "s1" })).data, {
+      file: "a.ts",
+    });
+    assert.equal((await p.call("view", { session: "s2" })).data, null);
+    await p.relay("session.set", { session: "s1", key: "view", value: null });
+    assert.equal((await p.call("view", { session: "s1" })).data, null);
+    // 太大的不收
+    const big = await p.relay("session.set", {
+      session: "s1",
+      key: "view",
+      value: "x".repeat(70_000),
+    });
+    assert.equal(big.code, ERRORS.invalid.code);
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("项目资源：命令 ctx.resources.provide 报的清单宿主存着，插件进程退了也在", async () => {
+  const p = await withPlugin({ warmMs: 50 });
+  try {
+    assert.equal((await p.call("resources")).code, 0);
+    assert.ok(await until(() => !p.running()));
+    const proj = fs.mkdtempSync(path.join(os.tmpdir(), "res-proj-"));
+    try {
+      const added = await p.post("/api/v1/projects/addProject", { path: proj });
+      const pid = (added.data as { project: { id: string } }).project.id;
+      const res = await fetch(
+        `${p.core.endpoint.base}/api/v1/resources/listResources?project=${pid}`,
+        { headers: { Authorization: `Bearer ${p.core.endpoint.token}` } },
+      );
+      const body = JSON.stringify(await res.json());
+      assert.match(body, /staging-web/);
+      assert.match(body, /orders-db/);
+    } finally {
+      fs.rmSync(proj, { recursive: true, force: true });
     }
-    const s = readPluginList(p.core.services.plugins.list())[0];
-    assert.equal(s?.status, "error");
-    assert.match(String(s?.error), /boom at start/);
   } finally {
     await p.dispose();
   }

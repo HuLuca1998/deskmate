@@ -67,6 +67,8 @@ export interface CoreHost {
   environment?: (events: EventHub) => EnvironmentService;
   /** 不马上读主人的环境、不查新版（接口测试用） */
   idle?: boolean;
+  /** 插件进程跑完多久没人调就退（插件接口 3.0 的保温，默认 30 秒；测试改短） */
+  pluginWarmMs?: number;
   /** 允许连本机 Discord（开发态默认不连，免得顶掉正式版的线上状态） */
   allowDiscord?: boolean;
 }

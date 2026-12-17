@@ -50,10 +50,18 @@ export const pluginsApi = (
     const visible = field(body, "visible");
     if (typeof visible !== "boolean" && visible !== null)
       throw new ApiError(ERRORS.invalid, { field: "visible" });
+    // 固定样式组件的格子也报（插件接口 3.0）：带上是哪个组件
+    const widget = field(body, "widget");
+    if (
+      widget !== undefined &&
+      (typeof widget !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(widget))
+    )
+      throw new ApiError(ERRORS.invalid, { field: "widget" });
     host.presenceFrom(
       idOf(field(body, "id")),
       text(field(body, "frame"), "frame"),
       visible,
+      widget,
     );
     return null;
   }) satisfies Handler,

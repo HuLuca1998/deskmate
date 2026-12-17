@@ -18,7 +18,7 @@
 | `src/windows/` | 窗口：客户端窗口、灵动岛、形变舞台（整屏、永远穿透）、组件库、固定到桌面的小窗口、插件的桌面卡片（透明无框）、应用菜单、菜单栏图标 |
 | `src/i18n/` | 主进程自己画的文字（应用菜单、菜单栏图标的小菜单）；别处只发词条的键 |
 | `assets/icons/` | Dock 图标、菜单栏图标的 SVG 源文件；`make build` 画到 `build/icons/`（docs/rules/11-assets.md §4–§7） |
-| `src/plugins/` | 外来插件（插件 2.0，adr-030 §4）：`node-host.ts` 每个插件一个 Node 进程（经看护器起），`runner.ts` 是进程里跑的那头，`rpc.ts` 两头的 JSON-RPC，`bridge.ts` 后台和页面共用的转接表，`page-sdk.ts` 发给页面的 sdk，`static.ts` 发页面文件；git 拉取、读清单也在这。管插件的接口在 `modules/plugins/` |
+| `src/plugins/` | 外来插件（插件接口 3.0，adr-034）：插件是一组命令，`node-host.ts` 有调用时才起这个插件的进程（经看护器起，闲 30 秒就退），`runner.ts` 是进程里跑命令的那头，`rpc.ts` 两头的 JSON-RPC，`triggers.ts` 替插件听定时、换歌、路径、组件露着，`presence.ts` 页面和组件格子露没露着，`session-state.ts` 按对话的页面状态，`bridge.ts` 命令和页面共用的转接表，`page-sdk.ts` 发给页面的 sdk，`static.ts` 发页面文件；git 拉取、读清单也在这。管插件的接口在 `modules/plugins/` |
 | `src/mcp/` | MCP 网关（adr-016）：把插件的工具、主人加的服务转给 agent；`downstream.ts` 一条下游连接，`downstreams.ts` 管它们的生死；服务和接口在 `modules/mcp/` |
 | `src/supervisor/` | 子进程看护器（adr-030 §9）：agent、MCP 下游、插件后台各起一个进程组，退出时整组收掉；在跑的登记在 `<数据目录>/run/children.json`，下次启动按 pid 和启动时间清残留 |
 | `src/worktree/` | 派子 agent 时创建和清理独立 Git worktree（adr-026）；「打开」中介另在 `modules/open/`，约定在 `contract/open.ts`（adr-022） |
@@ -41,7 +41,7 @@
 - 「是不是打包版」看有没有 `build-info.json`，不用 `app.isPackaged`。
 - 专属数据目录正式版默认 `~/.deskmate/`，开发态自动隔离到 `~/.deskmate-dev/`（端口段 `47900–47949`，独立 `userData` 单实例锁，默认不开灵动岛、不抢 Discord RPC）；Chromium 内部缓存留在各自的 `userData`（adr-014）。
 - 更新的测试起本地 HTTP 服务、用 `ditto`，只在 macOS 上跑得了。
-- **插件 2.0 的两头单独跑**：`plugins/page-sdk.ts` 原样（去掉类型）发给浏览器，什么都不许引；`plugins/runner.ts` 在插件进程里跑，只许引 `rpc.ts` 和 `node:*`（`make check` 拦）。
+- **插件的两头单独跑**：`plugins/page-sdk.ts` 原样（去掉类型）发给浏览器，什么都不许引；`plugins/runner.ts` 在插件进程里跑，只许引 `rpc.ts` 和 `node:*`（`make check` 拦）。
 
 ## 命令（在仓库根跑）
 

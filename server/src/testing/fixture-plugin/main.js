@@ -1,53 +1,68 @@
-// 自查用的插件后台（插件 2.0）：页面 call("ping") 回进程号；页面广播 "echo" 原样再广播 "echoed"；正在播放的推送
-export function activate(ctx) {
-  ctx.handle("ping", (params) => ({
+// 自查用的插件（插件接口 3.0，adr-034）：一组命令，有调用时宿主才起进程，闲了就退。
+// 页面 call("ping") 回进程号；页面广播 "echo" 由页面自己转（命令没有常驻，听不了广播）
+export const commands = {
+  ping: (params, ctx) => ({
     pong: params ?? null,
     pid: process.pid,
     id: ctx.id,
-  }));
-  ctx.handle("presence", () => presence);
-  // 处理函数抛错：页面要拿到这句原因（插件接口 2.3）
-  ctx.handle("fail", (params) => {
+  }),
+  // 命令抛错：页面要拿到这句原因（插件接口 2.3）
+  fail: (params) => {
     throw new Error(`名字不能空：${String(params)}`);
-  });
-  let presence = { open: 0, visible: 0 };
-  ctx.onPresence((p) => {
-    presence = p;
-  });
-  ctx.onMessage("echo", (data) => void ctx.broadcast("echoed", data));
-  // 正在播放：页面 call("watchMedia") 后台才开始收推送，收到的最后一份由 call("lastMedia") 拿
-  let lastMedia = null;
-  ctx.handle("watchMedia", () => {
-    ctx.media.onChange((np, available) => {
-      lastMedia = { nowPlaying: np, available };
-    });
-    return ctx.media.now().then(
+  },
+  // 慢命令：超时时宿主先请它停（ctx.signal），它停了就回 aborted
+  slow: (params, ctx) =>
+    new Promise((resolve) => {
+      const t = setTimeout(() => resolve("done"), Number(params) || 5000);
+      ctx.signal.addEventListener("abort", () => {
+        clearTimeout(t);
+        resolve("aborted");
+      });
+    }),
+  // 命令推给页面
+  emit: (params, ctx) => {
+    ctx.emit("echoed", params);
+    return null;
+  },
+  // 正在播放：一次读
+  media: (_params, ctx) =>
+    ctx.media.now().then(
       (np) => ({ nowPlaying: np }),
       (err) => ({ error: String(err.message) }),
-    );
-  });
-  ctx.handle("lastMedia", () => lastMedia);
+    ),
   // 项目资源（插件接口 2.3）：报两样假的，自查项目设置里的「资源」一节有东西可勾
-  void ctx.resources?.provide([
-    {
-      id: "srv-1",
-      kind: "server",
-      name: "staging-web",
-      note: "deploy@10.0.0.5 · 只读",
-    },
-    {
-      id: "db-1",
-      kind: "mysql",
-      name: "orders-db",
-      note: "10.0.0.7:3306/orders · 只读",
-    },
-  ]);
+  resources: (_params, ctx) =>
+    ctx.resources.provide([
+      {
+        id: "srv-1",
+        kind: "server",
+        name: "staging-web",
+        note: "deploy@10.0.0.5 · 只读",
+      },
+      {
+        id: "db-1",
+        kind: "mysql",
+        name: "orders-db",
+        note: "10.0.0.7:3306/orders · 只读",
+      },
+    ]),
+  // 页面按对话报的状态，命令读
+  view: (params, ctx) => ctx.session.get("view", params?.session),
+  // agent 调的工具：回调用方是谁
+  whoami: (params, ctx) => ({ args: params, origin: ctx.origin ?? null }),
+  // 触发器跑的：记一笔，ping 能读回来
+  tick: async (_params, ctx) => {
+    const n = Number((await ctx.data.get()).ticks ?? 0) + 1;
+    await ctx.data.save({ ticks: n });
+    return n;
+  },
+  ticks: async (_params, ctx) => Number((await ctx.data.get()).ticks ?? 0),
   // 宿主交的环境：和 ctx 的目录是同一处
-  ctx.handle("env", () => ({
+  env: (_params, ctx) => ({
     dataDir: ctx.dataDir,
     envData: process.env.DESKMATE_PLUGIN_DATA_DIR,
     cacheDir: ctx.cacheDir,
     envCache: process.env.DESKMATE_PLUGIN_CACHE_DIR,
     mode: process.env.DESKMATE_MODE,
-  }));
-}
+  }),
+};

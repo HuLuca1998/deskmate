@@ -46,7 +46,7 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
     name: "sample",
     description: "d",
     version: "1.0.0",
-    engines: { deskmate: "^2.0" },
+    engines: { deskmate: "^3.0" },
     main: "main.js",
   };
   const http = {
@@ -64,7 +64,12 @@ test("升级审批：tools 新增；MCP 增删、命令、args、env 键、其�
   const write = (mcp: unknown[], tools: boolean) =>
     fs.writeFileSync(
       path.join(source, "deskmate-plugin.json"),
-      JSON.stringify({ ...base, permissions: { tools }, contributes: { mcp } }),
+      JSON.stringify({
+        ...base,
+        permissions: { tools },
+        ...(tools ? { tools: [{ name: "t", description: "d" }] } : {}),
+        contributes: { mcp },
+      }),
     );
   write(old, false);
   const first = readStagedPlugin(await service.inspect(source, undefined));

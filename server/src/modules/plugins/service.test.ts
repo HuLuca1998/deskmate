@@ -84,7 +84,7 @@ const manifest = {
   name: "歌词",
   description: "逐字歌词",
   version: "0.1.0",
-  engines: { deskmate: "^2.0" },
+  engines: { deskmate: "^3.0" },
   main: "dist/main.js",
   contributes: {
     widgets: [
@@ -212,7 +212,7 @@ test("清单坏了、接口版本对不上、同名不同源：不装，临时�
   );
 });
 
-test("1.x 的旧插件（清单里有 2.0 去掉的字段）：报接口对不上而不是清单坏了；装着的显示不兼容，更新到 2.0 能起来", async () => {
+test("1.x 的旧插件（清单里有 2.0 去掉的字段）：报接口对不上而不是清单坏了；装着的显示不兼容，更新到 3.0 能起来", async () => {
   const s = setup();
   const v1 = {
     ...manifest,
@@ -246,7 +246,7 @@ test("1.x 的旧插件（清单里有 2.0 去掉的字段）：报接口对不�
   again.startAll();
   assert.equal(readPluginList(again.list())[0]?.status, "incompatible");
   assert.ok(!s.calls.includes("boot lyrics"), "不兼容的不起");
-  // 点更新：拉到 2.0 的那份，装上就起
+  // 点更新：拉到 3.0 的那份，装上就起
   const up = readStagedPlugin(await again.upgrade("lyrics"));
   assert.ok(up);
   await again.install(up.token);
@@ -266,6 +266,7 @@ test("更新：多要的权限列出来；换上新提交后重新起", async ()
     permissions: {
       tools: true,
     },
+    tools: [{ name: "lyrics_now", description: "d" }],
   });
   const next = readStagedPlugin(await s.service.upgrade("lyrics"));
   assert.ok(next?.upgrade);

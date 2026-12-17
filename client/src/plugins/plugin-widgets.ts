@@ -26,11 +26,15 @@ const ISLAND_MAX = { w: ISLAND_GRID_LIMITS.maxCols, h: ISLAND_GRID_LIMITS.maxRow
 /** 插件还没交内容、交的认不出：一张只写着组件名字的空卡片，不报错 */
 const placeholder = (caption: string): WidgetView => ({ shape: "figure", value: "", caption });
 
-/** 一处（首页或灵动岛）该登记的插件组件 */
+/**
+ * 一处（首页或灵动岛）该登记的插件组件。presence：格子挂上时开始报「露着」、返回拆掉时报关了的函数
+ * （插件接口 3.0 的触发器靠它知道组件有没有人看，plugin-relay.ts 的 watchWidgetPresence）
+ */
 export function pluginWidgetSpecs(
   plugins: readonly PluginInfo[],
   place: "home" | "island",
   views: ViewSource,
+  presence?: (plugin: string, widget: string) => () => void,
 ): WidgetSpec[] {
   const specs: WidgetSpec[] = [];
   for (const p of plugins) {
@@ -59,7 +63,14 @@ export function pluginWidgetSpecs(
         specs.push({
           ...base,
           view: (_size, ctx) => readWidgetView(views.get(id)) ?? placeholder(ctx.t(title)),
-          subscribe: (notify) => views.subscribe(id, notify),
+          subscribe: (notify) => {
+            const off = views.subscribe(id, notify);
+            const gone = presence?.(m.id, w.id);
+            return () => {
+              off();
+              gone?.();
+            };
+          },
         });
       }
     }

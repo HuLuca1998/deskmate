@@ -23,7 +23,10 @@
 // 2.3.0（2026-12-17）：后台加 ctx.secrets（加密存密钥）、ctx.resources（报项目资源，origin 与开场带入带 resources）；
 //   清单 permissions.alwaysAsk（永远每次问的工具）（adr-032 §3.1）
 // 2.4.0（2026-12-17）：页面往对话的输入框里加 @ 引用——ctx.chat.addRef（adr-033 §8）
-export const PLUGIN_API_VERSION = "2.4.0";
+// 3.0.0（2026-12-17）：插件改成命令、没有常驻进程（adr-034）——main 导出 commands，宿主有调用时才起进程、30 秒没人调就退；
+//   activate、ctx.handle、onPresence、onMessage、media.onChange、tools.register、context.provide、receipts.handle 去掉，
+//   工具和触发器（on）、命令超时（commands）静态写进清单；页面 ctx.call 跑命令，后台 ctx.emit 推给页面
+export const PLUGIN_API_VERSION = "3.0.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

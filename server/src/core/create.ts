@@ -214,7 +214,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
   });
   mcp.service.hub.resourcesOf = (plugin, project) =>
     resources.allowed(plugin, project);
-  // 插件 2.0 的宿主（adr-030 §4）：有后台代码的插件一个 Node 进程，经看护器起
+  // 插件的宿主（插件接口 3.0，adr-034）：插件是一组命令，有调用时才起进程，没人用就退
   const pluginHost = new NodePluginHosts({
     supervisor,
     events,
@@ -234,6 +234,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     env: pluginEnv,
     mode: test ? "test" : "normal",
     log: host.log,
+    ...(host.pluginWarmMs !== undefined ? { warmMs: host.pluginWarmMs } : {}),
   });
   const services: Services = {
     app: new AppService(
@@ -302,6 +303,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     shuttingDown ??= (async () => {
       JsonFile.flushAll();
       await settleWithin(async () => plugins.stopAll(), 3500);
+      await settleWithin(() => pluginHost.stopAll(), 2500);
       JsonFile.flushAll();
       pluginState.flush();
       chat.shutdown();

@@ -131,3 +131,22 @@ test("登记：一个登记不上只丢它自己", () => {
     ["hello.clock", "hello.big", "hello.page"],
   );
 });
+
+test("固定样式组件的格子挂上就报露着、拆掉报关了（插件接口 3.0 的触发器靠它）；页面组件不走这条", () => {
+  const { views } = source();
+  const log: string[] = [];
+  const presence = (p: string, w: string) => {
+    log.push(`on ${p}/${w}`);
+    return () => log.push(`off ${p}/${w}`);
+  };
+  const specs = pluginWidgetSpecs([plugin("alpha")], "home", views, presence);
+  const clock = specs.find((s) => s.id.endsWith(".clock"));
+  assert.ok(clock?.subscribe);
+  assert.deepEqual(log, [], "登记时不报");
+  const off = clock.subscribe(() => {});
+  assert.deepEqual(log, ["on alpha/clock"]);
+  off();
+  assert.deepEqual(log, ["on alpha/clock", "off alpha/clock"]);
+  const page = specs.find((s) => s.id.endsWith(".page"));
+  assert.equal(page?.subscribe, undefined);
+});

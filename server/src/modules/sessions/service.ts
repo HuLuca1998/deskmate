@@ -23,6 +23,7 @@ import {
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
+import type { ToolOrigin } from "../../mcp/plugin-tools.ts";
 import {
   closeChatSpace,
   deleteKeptSpace,
@@ -101,14 +102,7 @@ export class SessionService extends SessionCore {
   private readonly notes = new Map<string, string[]>();
 
   /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
-  originOfMount(token: string):
-    | {
-        session: string;
-        project: string;
-        projectName?: string;
-        audience: "owner" | "peer";
-      }
-    | undefined {
+  originOfMount(token: string): ToolOrigin | undefined {
     const s = this.d.store.list().find((x) => x.mount === token);
     if (!s) return undefined;
     const name = this.projectName(s.projectId);
@@ -117,6 +111,7 @@ export class SessionService extends SessionCore {
       session: s.id,
       project: s.projectId,
       ...(name ? { projectName: name } : {}),
+      agent: s.agent, // 插件接口 3.0：插件没有常驻，不能再靠开场带入时记下来
       audience: "owner",
     };
   }

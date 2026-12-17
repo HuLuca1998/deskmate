@@ -319,11 +319,28 @@ export async function connect() {
     id: info.id,
     apiVersion: info.apiVersion,
     view,
-    /** 调自己后台用 ctx.handle 登记的方法 */
+    /** 跑插件的一条命令（插件接口 3.0：main 导出的 commands 里的一个），回它的返回值 */
     call: <T = unknown>(method: string, params?: unknown) =>
       request<T>("call", { method, params: params ?? null }),
+    /** 推给这个插件开着的别的页面（命令用 ctx.emit 推，页面都用 onMessage 收） */
     broadcast: (topic: string, data: unknown) =>
       request<void>("broadcast", { topic, data }),
+    /**
+     * 按对话报「我现在看着什么」（插件接口 3.0，adr-034 §2.6）：agent 调工具时命令按对话读。
+     * session 不写用视图所在的对话；值 null 是删
+     */
+    session: {
+      set(key: string, value: unknown, opts?: { session?: string }) {
+        const session = opts?.session ?? view?.session;
+        if (!session) return Promise.reject(new Error("no session"));
+        return request<void>("session.set", { session, key, value });
+      },
+      get<T = unknown>(key: string, opts?: { session?: string }) {
+        const session = opts?.session ?? view?.session;
+        if (!session) return Promise.reject(new Error("no session"));
+        return request<T>("session.get", { session, key });
+      },
+    },
     onMessage(topic: string, fn: (data: unknown) => void) {
       let set = messages.get(topic);
       if (!set) {

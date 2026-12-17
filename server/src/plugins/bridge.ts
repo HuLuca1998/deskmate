@@ -4,15 +4,15 @@ import { type MediaAction, readMediaAction } from "../contract/media.ts";
 import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
-import { readPluginTools } from "../mcp/plugin-tools.ts";
 import type { OpenService } from "../modules/open/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
+import type { SessionState } from "./session-state.ts";
 
 /**
- * 插件 2.0 的转接表（adr-030 补记「插件 2.0 的细节」）：后台经 stdio、页面经父页面转来的 HTTP，
- * 调的是同一张表。每个方法标明谁能调；参数一律当 unknown 逐项查，出错只抛 ApiError。
+ * 插件的转接表（adr-030 补记「插件 2.0 的细节」、adr-034）：命令经 stdio、页面经父页面转来的 HTTP，
+ * 调的是同一张表（"backend" 就是插件的命令那一头）。每个方法标明谁能调；参数一律当 unknown 逐项查，出错只抛 ApiError。
  */
 
 export type Caller = "backend" | "page";
@@ -21,20 +21,13 @@ export interface BridgeDeps {
   service: PluginService;
   state: PluginState;
   desktop: DesktopCards;
-  /** 插件给 agent 的工具（adr-016）；没接网关时没有 */
-  tools?: () =>
-    | {
-        set(
-          plugin: string,
-          tools: ReturnType<typeof readPluginTools> & {},
-        ): void;
-      }
-    | undefined;
   open?: OpenService;
   /** 正在播放（adr-011）：主项目自带组件、Discord、插件共用一份，只起一个 media-control 进程 */
   media?: () => MediaSource | undefined;
-  /** 这个插件要正在播放的推送：后台收 media 通知，页面收 plugins.event 的 media */
-  watchMedia?(id: string): void;
+  /** 这个插件的页面要正在播放的推送（plugins.event 的 media）；页面关了就退订 */
+  watchMedia?(id: string, frame?: string): void;
+  /** 按对话分的页面状态（插件接口 3.0）：页面报、命令读 */
+  session?: SessionState;
   /** 对话里认一个路径（adr-033 §8）：对话不在时抛错，路径不认得回 undefined */
   refOf?(session: string, path: string): FileRef | undefined;
   /** 项目资源（插件接口 2.3，adr-032 §4）：插件报清单，项目设置里勾 */
@@ -157,16 +150,6 @@ const METHODS: Record<string, Method> = {
   "desktop.close": {
     run: (c) => c.deps.desktop.hide(c.id, text(c.p.card, "card", 32)),
   },
-  "tools.register": {
-    only: "backend",
-    run: (c) => {
-      if (!c.m.permissions.tools)
-        throw new ApiError(ERRORS.pluginPermission, { name: "tools" });
-      const tools = readPluginTools(c.p.tools);
-      if (!tools) throw new ApiError(ERRORS.invalid, { field: "tools" });
-      c.deps.tools?.()?.set(c.id, tools);
-    },
-  },
   // 密钥（插件接口 2.3，adr-032 §3.1）：只有后台能碰，页面要存密码经 ctx.call 交给后台
   "secrets.get": {
     only: "backend",
@@ -207,10 +190,37 @@ const METHODS: Record<string, Method> = {
     },
   },
   "media.watch": {
+    only: "page",
     run: (c) => {
       media(c);
-      c.deps.watchMedia?.(c.id);
+      c.deps.watchMedia?.(c.id, c.frame);
     },
+  },
+  // 按对话分的页面状态（插件接口 3.0，adr-034 §2.6）：页面报「这个对话里我看着什么」，命令按对话读
+  "session.set": {
+    only: "page",
+    run: (c) => {
+      try {
+        c.deps.session?.set(
+          c.id,
+          text(c.p.session, "session", 128),
+          text(c.p.key, "key", 64),
+          c.p.value ?? null,
+        );
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
+        throw new ApiError(ERRORS.invalid, { field: "value" });
+      }
+      return null;
+    },
+  },
+  "session.get": {
+    run: (c) =>
+      c.deps.session?.get(
+        c.id,
+        text(c.p.session, "session", 128),
+        text(c.p.key, "key", 64),
+      ) ?? null,
   },
   open: { run: openTarget },
   "chat.addRef": { only: "page", run: addRef },
@@ -233,15 +243,6 @@ const METHODS: Record<string, Method> = {
         c.id,
         text(c.p.method, "method", 64),
         c.p.params ?? null,
-      ),
-  },
-  reportError: {
-    only: "backend",
-    run: (c) =>
-      c.deps.service.reportError(
-        c.id,
-        typeof c.p.message === "string" ? c.p.message : "activate failed",
-        c.p.phase,
       ),
   },
 };

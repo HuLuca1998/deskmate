@@ -57,6 +57,8 @@ export interface ToolOrigin {
   project: string;
   /** 项目名（插件接口 1.11）：给插件显示用，不给路径 */
   projectName?: string;
+  /** 哪家 agent 在调（插件接口 3.0） */
+  agent?: string;
   /** 谁在问（adr-027 §9.3）：现在都是主人自己 */
   audience: "owner" | "peer";
   /** 这个插件在本项目被勾选的资源 id（插件接口 2.3，adr-032 §4）；宿主在发出前填 */

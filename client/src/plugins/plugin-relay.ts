@@ -100,3 +100,29 @@ export function relayFrame(
     },
   };
 }
+
+/**
+ * 固定样式组件的格子露没露着（插件接口 3.0，adr-034 §2.4）：格子挂上时开始报、拆掉时报关了。
+ * 插件清单里「这个组件露着时才跑」的触发器按它开关；窗口藏起来（visibilityState）也算没露着。
+ */
+export function watchWidgetPresence(plugin: string, widget: string): () => void {
+  const key = crypto.randomUUID();
+  let last: boolean | undefined;
+  const send = (visible: boolean | null) =>
+    void request(ROUTES.pluginsPresence, { body: { id: plugin, frame: key, visible, widget } }).catch(() => {});
+  const report = (force = false) => {
+    const now = document.visibilityState === "visible";
+    if (!force && now === last) return;
+    last = now;
+    send(now);
+  };
+  const onVisibility = () => report();
+  report(true);
+  document.addEventListener("visibilitychange", onVisibility);
+  const timer = window.setInterval(() => report(true), PRESENCE_EVERY_MS);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+    send(null);
+  };
+}

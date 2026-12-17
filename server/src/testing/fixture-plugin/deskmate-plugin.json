@@ -1,13 +1,32 @@
 {
   "id": "bench",
   "name": "自查用的会话插件",
-  "description": "只给无头自查用：声明几个视图看工作台怎么摆；后台回 ping、转 broadcast，用来走通插件 2.0 的整条线。",
+  "description": "只给无头自查用：声明几个视图看工作台怎么摆；一组命令（ping、emit、resources……），用来走通插件接口 3.0 的整条线。",
   "version": "0.0.1",
   "engines": {
-    "deskmate": "^2.0"
+    "deskmate": "^3.0"
   },
   "main": "main.js",
   "ui": "ui",
+  "permissions": {
+    "tools": true
+  },
+  "tools": [
+    {
+      "name": "bench_whoami",
+      "description": "自查：回调用方是谁",
+      "inputSchema": {
+        "type": "object"
+      },
+      "effect": "read",
+      "command": "whoami"
+    }
+  ],
+  "commands": {
+    "slow": {
+      "timeout": 1
+    }
+  },
   "contributes": {
     "views": [
       {
