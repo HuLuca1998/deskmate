@@ -177,6 +177,11 @@ export const ERRORS = {
     "err.plugin.fetch",
     "The request the plugin asked for failed (params.detail).",
   ),
+  pluginCallFailed: def(
+    50214,
+    "err.plugin.callFailed",
+    "The plugin's backend threw while handling a page call; params.detail is its message.",
+  ),
   pluginGit: def(
     50208,
     "err.plugin.git",

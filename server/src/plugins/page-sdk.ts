@@ -26,6 +26,9 @@ export interface OpenEvent {
   source: "user" | "agent" | "follow";
 }
 
+/** 错误码表里的 pluginCallFailed；这个文件不许引别的文件，只能抄一份，测试对着码表查 */
+const CALL_FAILED = 50214;
+
 export class PluginApiError extends Error {
   readonly code: number;
   readonly params: Record<string, unknown>;
@@ -201,13 +204,16 @@ page.addEventListener("message", (e) => {
       if (r.ok === true) p.resolve(r.data ?? null);
       else {
         const err = (r.error ?? {}) as Record<string, unknown>;
-        p.reject(
-          new PluginApiError(
-            typeof err.code === "number" ? err.code : -1,
-            typeof err.msg === "string" ? err.msg : "failed",
-            (err.params as Record<string, unknown>) ?? {},
-          ),
-        );
+        const params = (err.params as Record<string, unknown>) ?? {};
+        const code = typeof err.code === "number" ? err.code : -1;
+        // 自己的后台抛的错（50214）：message 就是后台抛出的那句话
+        const msg =
+          code === CALL_FAILED && typeof params.detail === "string"
+            ? params.detail
+            : typeof err.msg === "string"
+              ? err.msg
+              : "failed";
+        p.reject(new PluginApiError(code, msg, params));
       }
       return;
     }

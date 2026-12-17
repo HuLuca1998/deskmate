@@ -72,7 +72,7 @@ deskmate-plugin-<id>/
   **开发版和无头自查会和正式版同时开着**：插件自己起的服务、写的文件按这几个变量分开，不写死端口和 `~/.deskmate` 下的路径。
 - **页面**：sandbox iframe，没有 allow-same-origin——`localStorage`、`sessionStorage`、`indexedDB`、cookie 都用不了，要存的用 `ctx.data` / `ctx.cache`；直接 `fetch` 外网会碰上 CORS（来源是 `null`），一律经后台。
   页面照旧 `import { connect } from "/__deskmate/sdk.js"`。
-- **页面找后台**：后台 `ctx.handle("名字", async (params) => 结果)`，页面 `await ctx.call("名字", params)`，出错就 throw。不要自己用 `broadcast` 拼请求-回应。
+- **页面找后台**：后台 `ctx.handle("名字", async (params) => 结果)`，页面 `await ctx.call("名字", params)`，出错就 throw：页面收到的 `PluginApiError` 码是 50214，`message` 就是后台抛的那句话（截到 500 字，接口 2.3 起）；超时、后台没在跑是别的码。不要自己用 `broadcast` 拼请求-回应。
   后台主动推给页面用 `ctx.broadcast(topic, data)`、页面 `ctx.onMessage(topic, fn)`（反过来也行，发的那个页面自己不收）。
 - **两边都有的**：`settings`、`data`、`cache`（含 `onChange`、`clear`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）、`broadcast` / `onMessage`。
   **只有后台的**：`widgets.update`、`tools.register`、`receipts.handle`、`context.provide`、`projects.list()`（带项目的绝对路径）、`secrets`、`resources`、`onPresence`、`onDispose`、`http.fetch`、`handle`。

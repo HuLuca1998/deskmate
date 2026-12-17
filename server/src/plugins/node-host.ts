@@ -13,7 +13,7 @@ import {
   type Caller,
   runBridge,
 } from "./bridge.ts";
-import { createPeer, type Peer } from "./rpc.ts";
+import { createPeer, type Peer, RemoteError } from "./rpc.ts";
 
 /**
  * 插件 2.0 的宿主（adr-030 §4）：每个有后台代码的插件一个 Node 进程，经看护器起（独立进程组）。
@@ -77,7 +77,7 @@ export class NodePluginHosts implements PluginHosts {
       callBackend: (id, method, params) => {
         const r = this.running.get(id);
         if (!r || r.stopping) throw new ApiError(ERRORS.pluginNotFound, { id });
-        return r.peer.request("call", { method, params });
+        return r.peer.request("call", { method, params }).catch(callFailed);
       },
     };
     // 设置、数据变了：后台收通知，页面收推送
@@ -262,4 +262,16 @@ export class NodePluginHosts implements PluginHosts {
     this.d.tools?.()?.clear(id);
     this.unwatchMedia(id);
   }
+}
+
+/**
+ * 页面调后台，后台处理函数抛的错：原因带给页面（插件自己写的字，限长、按纯文本）。
+ * 超时、进程没了这些不是插件说的，照旧当内部错误。
+ */
+export function callFailed(err: unknown): never {
+  if (err instanceof RemoteError)
+    throw new ApiError(ERRORS.pluginCallFailed, {
+      detail: err.message.slice(0, 500),
+    });
+  throw err;
 }

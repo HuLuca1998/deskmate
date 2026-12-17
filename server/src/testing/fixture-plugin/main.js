@@ -6,6 +6,10 @@ export function activate(ctx) {
     id: ctx.id,
   }));
   ctx.handle("presence", () => presence);
+  // 处理函数抛错：页面要拿到这句原因（插件接口 2.3）
+  ctx.handle("fail", (params) => {
+    throw new Error(`名字不能空：${String(params)}`);
+  });
   let presence = { open: 0, visible: 0 };
   ctx.onPresence((p) => {
     presence = p;

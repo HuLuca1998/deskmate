@@ -4,10 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { ERRORS } from "../contract/api/errors.ts";
+import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import { readPluginList } from "../contract/plugins/info.ts";
 import { readProcesses } from "../contract/processes.ts";
 import { testCore } from "../testing/core.ts";
+import { callFailed } from "./node-host.ts";
+import { RemoteError } from "./rpc.ts";
 
 /** 插件 2.0 整条线（adr-030 §4）：真 core、真子进程、经 HTTP 转来的页面调用 */
 
@@ -102,6 +104,52 @@ test("页面经父页面调后台：call 进插件进程再回来；页面不能
   } finally {
     await p.dispose();
   }
+});
+
+test("后台处理函数抛的错：页面拿到原因（50214 带 detail）；没有这个方法也一样；码和页面 sdk 抄的一致", async () => {
+  const sdk = fs.readFileSync(
+    path.join(import.meta.dirname, "page-sdk.ts"),
+    "utf8",
+  );
+  assert.equal(
+    Number(/const CALL_FAILED = (\d+);/.exec(sdk)?.[1]),
+    ERRORS.pluginCallFailed.code,
+    "page-sdk 抄的码和码表不一致",
+  );
+  const p = await withPlugin();
+  try {
+    await p.ready();
+    const r = (await p.relay("call", { method: "fail", params: "x" })) as {
+      code: number;
+      params?: Record<string, unknown>;
+    };
+    assert.equal(r.code, ERRORS.pluginCallFailed.code);
+    assert.equal(r.params?.detail, "名字不能空：x");
+    const none = (await p.relay("call", { method: "nope" })) as {
+      code: number;
+      params?: Record<string, unknown>;
+    };
+    assert.equal(none.code, ERRORS.pluginCallFailed.code);
+    assert.match(String(none.params?.detail), /no handler: nope/);
+  } finally {
+    await p.dispose();
+  }
+});
+
+test("callFailed：只有对面回的错带原因（限长），超时、断开照旧抛出", () => {
+  const long = "a".repeat(2000);
+  assert.throws(
+    () => callFailed(new RemoteError(-32000, long)),
+    (e: unknown) =>
+      e instanceof ApiError &&
+      e.def === ERRORS.pluginCallFailed &&
+      e.params.detail === "a".repeat(500),
+  );
+  const timeout = new Error("call timed out after 30000ms");
+  assert.throws(
+    () => callFailed(timeout),
+    (e: unknown) => e === timeout,
+  );
 });
 
 test("broadcast：页面发的给后台，后台再发的推给页面（plugins.event），发的那个页面带 from", async () => {
