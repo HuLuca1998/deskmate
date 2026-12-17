@@ -82,6 +82,7 @@ make start                    # 编好并打开隔离开发客户端（~/.deskma
 make dev-stop                 # 精准停掉隔离开发进程（只认开发目录 PID，绝不碰正式版）
 make web-check                # 界面自查（无头，不起客户端）：宽/中两档与客户端外壳走一遍操作、存截图；make web-serve 起服务给内置浏览器看
 make plugin-check P=<插件仓库> # 插件自查（无头）：页面整套开一遍、量后台闲着的开销
+make perf-idle ARGS=--plugins=<仓库>,… # 量常驻内存（不出窗口，adr-035）：整套起来闲一阵，把所有进程的「内存」加起来
 make start ARGS=--shots=<目录> # 真客户端自查（会在桌面上出窗口，先问用户）：灵动岛、舞台这些浏览器里没有的
 ```
 
