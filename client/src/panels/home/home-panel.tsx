@@ -189,9 +189,11 @@ export function HomePanel({ registry, layout, edit, pinned = false }: HomePanelP
       className="relative h-full overflow-hidden bg-background text-foreground [background-image:var(--panel-glow)]"
       ref={paneRef}
     >
-      {/* 整页按 44 的格子排好，左上角为缩放原点；位置和缩放都只写在 transform 上（上面的 fit），只动 transform */}
+      {/* 整页按 44 的格子排好，左上角为缩放原点；位置和缩放都只写在 transform 上（上面的 fit），只动 transform。
+          不写 will-change：transform 只在窗口大小变时写一次、没有动画，常驻一个整页大的合成层还会逼着压在它上面的
+          整窗元素也各占一层（无头浏览器列出来的，adr-035 补记） */}
       <div
-        className="absolute top-0 left-0 origin-top-left will-change-transform"
+        className="absolute top-0 left-0 origin-top-left"
         ref={pageRef}
         style={{ width: page.width, height: page.height }}
       >

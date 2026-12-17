@@ -462,12 +462,13 @@
   animation: dm-done-dot 2600ms var(--ease-out-soft) both;
 }
 
-/* 画布里换内容（侧栏点了另一个对话、页面）：新内容淡入并上浮 6px，眼睛跟得上「换了」 */
+/* 画布里换内容（侧栏点了另一个对话、页面）：新内容淡入并上浮 6px，眼睛跟得上「换了」。
+   只填 backwards：终点就是元素本来的样子，播完不留着动画，这块整窗大小的区域不再一直占一个合成层（adr-035 补记） */
 .dockview-theme-deskmate
   .dv-groupview:not([data-menu]):not([data-workbench] .dv-groupview)
   > .dv-content-container
   > * {
-  animation: enter-fade var(--dur-2) var(--ease-out-soft) both;
+  animation: enter-fade var(--dur-2) var(--ease-out-soft) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
