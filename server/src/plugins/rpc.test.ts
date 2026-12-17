@@ -79,3 +79,24 @@ test("外来的行逐项检查：不是 JSON、不是对象、id 不是整数、
     ["bad line", "line too"],
   );
 });
+
+test("一行装得下 16 MB 配额的插件数据（data.get 一次回整份）", async () => {
+  let a: ReturnType<typeof createPeer> | undefined;
+  // 管道里的数据是一块一块到的（64 KB）：照样分块喂
+  const b = createPeer(
+    (line) => {
+      const all = `${line}\n`;
+      for (let i = 0; i < all.length; i += 65_536)
+        a?.feed(all.slice(i, i + 65_536));
+    },
+    () => {},
+  );
+  a = createPeer(
+    (line) => b.feed(`${line}\n`),
+    () => {},
+  );
+  const big = "y".repeat(16 * 1024 * 1024 + 100);
+  b.handle("data.get", () => ({ blob: big }));
+  const got = (await a.request("data.get", null, 5000)) as { blob: string };
+  assert.equal(got.blob.length, big.length);
+});

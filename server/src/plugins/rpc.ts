@@ -24,8 +24,11 @@ export type Message =
   | { id: number; result: unknown }
   | { id: number; error: RpcError };
 
-/** 一行最长 8 MB：截图、大段文字够用，不让对面一直不换行把内存吃光 */
-export const MAX_LINE = 8 * 1024 * 1024;
+/**
+ * 一行最长 32 MB：要装得下整份插件数据（ctx.data 配额最多 16 MB，转成一行 JSON 还会再长一点），
+ * 又不让对面一直不换行把内存吃光
+ */
+export const MAX_LINE = 32 * 1024 * 1024;
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
