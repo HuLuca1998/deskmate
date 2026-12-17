@@ -47,20 +47,29 @@ async function checkServicesView({ page, step, shot, settle }) {
   await page.emulateMedia({ colorScheme: "dark" });
   await settle();
 
-  // 第二次刷新后有 CPU 占用；点插件行的重启，进程号要换
+  // 第二次刷新后有 CPU 占用；点插件行的重启，保温中的旧进程要退（插件接口 3.0 没有常驻进程：没人调就不起新的）
   const pidOf = async () => /PID\s*(\d+)/.exec((await page.locator('[data-service-row="plugin:bench"]').first().innerText()) ?? "")?.[1];
   const cpuShown = await page
     .waitForFunction(() => /\d+(\.\d+)?\s*%/.test(document.querySelector('[data-service-row="core"]')?.textContent ?? ""), null, { timeout: 8000 })
     .then(() => true, () => false);
   step("「服务」页第二次刷新后显示 CPU 占用", cpuShown);
+  const stateOf = () =>
+    page.locator('[data-service-row="plugin:bench"]').first().getAttribute("data-service-state").catch(() => null);
   const before = await pidOf();
   await page.locator('[data-service-restart="plugin:bench"]').first().click();
+  // 旧进程退了（行显示「已退出」），或者紧接着有调用起了新的（进程号换了）
   let after = before;
-  for (let i = 0; i < 40 && (!after || after === before); i++) {
+  let state = await stateOf();
+  for (let i = 0; i < 40 && after === before && state !== "exited"; i++) {
     await page.waitForTimeout(250);
     after = await pidOf().catch(() => undefined);
+    state = await stateOf();
   }
-  step("「服务」页点重启：插件后台换了一个进程", Boolean(before && after && after !== before), `${before} → ${after}`);
+  step(
+    "「服务」页点重启：保温中的插件进程退了",
+    Boolean(before && (after !== before || state === "exited")),
+    `${before} → ${after ?? "没有进程"}（${state}）`,
+  );
 
   // 重启弹的提示（2026-12-14 主人反馈「提示吐司遮挡且无法关闭」）：在上半屏、让开顶栏，不压底下的输入框和发送键；
   // 带关闭键，点了就走
@@ -399,7 +408,8 @@ export async function checkControlsAndSettings({ page, size, step, shot, settle 
     ["通用", "settings-general", "[data-cache-clear-all]"],
     ["外观", "settings-look", null],
     ["环境", "settings-env", "[data-env-pick-all]"],
-    ["MCP", "settings-mcp", "[data-mcp-empty-add]"],
+    // 有服务时（测试插件在清单里带了工具）是列表上方的添加钮，空着时是空状态里那颗
+    ["MCP", "settings-mcp", ":is([data-mcp-add], [data-mcp-empty-add])"],
     ["服务", "settings-services", null],
     ["插件市场", "settings-market", "[data-market-install]"],
   ];

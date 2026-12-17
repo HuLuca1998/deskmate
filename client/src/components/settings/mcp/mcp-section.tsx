@@ -173,6 +173,7 @@ function McpManager() {
           <Tip label={addLabel}>
             <Button
               size="icon-sm"
+              data-mcp-add=""
               aria-label={addLabel}
               onClick={() => setAddOpen(true)}
               className="shrink-0 rounded-md"
