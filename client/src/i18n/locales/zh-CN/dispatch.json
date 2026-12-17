@@ -46,9 +46,6 @@
     "unrated": "未评分",
     "defaultConfig": "跟随默认配置",
     "scenes": "适用场景",
-    "noScenes": "未填写适用场景",
-    "intro": "角色介绍",
-    "noIntro": "未填写角色介绍",
     "edit": "编辑角色",
     "delete": "删除角色",
     "deleteTitle": "删除角色「{{name}}」？",
@@ -82,8 +79,6 @@
       "allAgents": "全部 Agent",
       "allTasks": "全部任务",
       "unclassified": "未分类",
-      "colConfig": "Agent 与配置",
-      "colTask": "任务类型",
       "colRuns": "完成情况",
       "colScore": "上级均分",
       "colOwner": "主人均分",
@@ -95,7 +90,6 @@
       "none": "—"
     },
     "calls": {
-      "role": "角色",
       "leadScore": "上级评分",
       "ownerScore": "主人评分",
       "rateOwner": "给这次调用打分",
@@ -104,7 +98,6 @@
       "submitScore": "保存评分",
       "cancelScore": "取消打分",
       "scoreRange": "请输入 0 到 100 的整数",
-      "noReason": "无评价说明",
       "duration": "用时 {{minutes}} 分",
       "used": "用量 {{used}}",
       "openChat": "查看子对话"
@@ -124,28 +117,8 @@
     }
   },
   "tasks": {
-    "title": "任务总览",
-    "expand": "展开任务面板",
-    "collapse": "收起任务面板",
-    "steps": "计划 {{done}}/{{total}}",
-    "working": "{{count}} 在干",
-    "finished": "{{count}} 完成",
-    "troubled": "{{count}} 异常",
-    "attention": "需要留意（{{count}}）",
-    "attentionWaiting": "等上级答复",
-    "rootPlan": "主任务步骤",
-    "loose": "未挂到具体步骤",
-    "openChat": "打开对话查看全过程",
-    "expandNode": "展开下级计划",
-    "collapseNode": "收起下级计划",
-    "current": "当前查看",
-    "reviewer": "验收角色",
-    "archived": "已归档",
     "waiting": "等答复",
-    "backToParent": "回到上级对话",
-    "roleTag": "角色 {{role}}",
-    "branch": "分支 {{branch}}",
-    "planProgress": "{{done}}/{{total}} 步"
+    "backToParent": "回到上级对话"
   },
   "goal": {
     "title": "目标",
@@ -185,8 +158,6 @@
     "cancel": "取消",
     "save": "保存",
     "criteria": {
-      "title": "完成标准",
-      "command": "自动检查命令",
       "evidence": "举证",
       "checkPassed": "命令检查通过",
       "checkFailed": "命令检查未通过",

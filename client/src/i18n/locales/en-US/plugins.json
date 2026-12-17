@@ -90,8 +90,6 @@
     "checkAll": "Check all plugin updates",
     "latest": "“{{name}}” is up to date.",
     "allLatest": "All {{count}} plugins are up to date.",
-    "found": "{{count}} plugin updates available.",
-    "available": "Update",
     "done": "“{{name}}” is updated.",
     "updating": "Updating…",
     "updated": "Updated",
@@ -148,9 +146,7 @@
     "clearCache": "Clear “{{name}}” cache",
     "cacheCleared": "Cleared cache for “{{name}}”."
   },
-  "field": {
-    "note": "Setting of plugin “{{name}}”"
-  },
+  "field": {},
   "settingsPage": {
     "name": "More settings",
     "off": "The plugin's own settings page is available while the plugin is on.",
@@ -174,7 +170,6 @@
   "market": {
     "section": "Plugin Market",
     "note": "Curated plugin registry bundled with Deskmate. Inspect source on GitHub, check installed versions, or update in one click.",
-    "installed": "Installed",
     "install": "Install “{{name}}”",
     "openRepo": "Open “{{name}}” on GitHub",
     "empty": "No plugins registered yet.",

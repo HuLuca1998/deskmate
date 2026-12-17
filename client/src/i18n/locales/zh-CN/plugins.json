@@ -90,8 +90,6 @@
     "checkAll": "检查全部插件更新",
     "latest": "「{{name}}」已经是最新的。",
     "allLatest": "全部 {{count}} 个插件都已是最新。",
-    "found": "发现 {{count}} 个插件有新版本。",
-    "available": "有更新",
     "done": "「{{name}}」换成新的了。",
     "updating": "更新中…",
     "updated": "已更新",
@@ -148,9 +146,7 @@
     "clearCache": "清理「{{name}}」缓存",
     "cacheCleared": "已清理「{{name}}」缓存。"
   },
-  "field": {
-    "note": "插件「{{name}}」的设置"
-  },
+  "field": {},
   "settingsPage": {
     "name": "更多设置",
     "off": "插件开着的时候才能打开它自己的设置页。",
@@ -174,7 +170,6 @@
   "market": {
     "section": "插件市场",
     "note": "随 Deskmate 版本维护的插件注册清单，可跳转 GitHub 查看源码、查看已装版本或一键更新。",
-    "installed": "已安装",
     "install": "安装「{{name}}」",
     "openRepo": "在 GitHub 打开「{{name}}」",
     "empty": "插件市场清单为空。",

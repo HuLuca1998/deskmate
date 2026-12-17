@@ -46,9 +46,6 @@
     "unrated": "Unrated",
     "defaultConfig": "Agent defaults",
     "scenes": "When to use",
-    "noScenes": "No usage scenarios listed",
-    "intro": "Role brief",
-    "noIntro": "No role brief",
     "edit": "Edit role",
     "delete": "Delete role",
     "deleteTitle": "Delete role “{{name}}”?",
@@ -82,8 +79,6 @@
       "allAgents": "All agents",
       "allTasks": "All tasks",
       "unclassified": "Unclassified",
-      "colConfig": "Agent & setup",
-      "colTask": "Task type",
       "colRuns": "Outcomes",
       "colScore": "Lead avg",
       "colOwner": "Your avg",
@@ -95,7 +90,6 @@
       "none": "—"
     },
     "calls": {
-      "role": "Role",
       "leadScore": "Lead score",
       "ownerScore": "Your score",
       "rateOwner": "Rate this call",
@@ -104,7 +98,6 @@
       "submitScore": "Save score",
       "cancelScore": "Cancel rating",
       "scoreRange": "Enter an integer from 0 to 100",
-      "noReason": "No review note",
       "duration": "{{minutes}}m",
       "used": "Ctx {{used}}",
       "openChat": "Open sub-chat"
@@ -124,28 +117,8 @@
     }
   },
   "tasks": {
-    "title": "Task overview",
-    "expand": "Expand task panel",
-    "collapse": "Collapse task panel",
-    "steps": "Plan {{done}}/{{total}}",
-    "working": "{{count}} working",
-    "finished": "{{count}} done",
-    "troubled": "{{count}} issue",
-    "attention": "Needs attention ({{count}})",
-    "attentionWaiting": "Waiting on lead",
-    "rootPlan": "Main plan",
-    "loose": "Unassigned helpers",
-    "openChat": "Open full sub-agent chat",
-    "expandNode": "Expand sub-plan",
-    "collapseNode": "Collapse sub-plan",
-    "current": "Viewing",
-    "reviewer": "Reviewer",
-    "archived": "Archived",
     "waiting": "Waiting",
-    "backToParent": "Back to lead chat",
-    "roleTag": "Role {{role}}",
-    "branch": "Branch {{branch}}",
-    "planProgress": "{{done}}/{{total}} steps"
+    "backToParent": "Back to lead chat"
   },
   "goal": {
     "title": "Goal",
@@ -185,8 +158,6 @@
     "cancel": "Cancel",
     "save": "Save",
     "criteria": {
-      "title": "Completion criteria",
-      "command": "Check command",
       "evidence": "Evidence",
       "checkPassed": "Command check passed",
       "checkFailed": "Command check failed",

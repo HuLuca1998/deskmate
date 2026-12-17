@@ -19,8 +19,7 @@
   "askNote": "“Ask every time” currently blocks tool calls and instructs the agent to ask you to switch it to “Auto” here; interactive approval prompts will replace this once available.",
   "empty": {
     "title": "No MCP servers yet",
-    "note": "Tools provided by plugins and MCP servers you add will appear here.",
-    "hint": "Use the button above to paste a config or fill out a form."
+    "note": "Tools provided by plugins and MCP servers you add will appear here."
   },
   "noMatch": "No matching servers or tools.",
   "source": {

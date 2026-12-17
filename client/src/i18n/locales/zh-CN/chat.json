@@ -121,7 +121,6 @@
     "queueTitle": "这一轮跑完依次发出",
     "queueEdit": "拿回输入框改",
     "queueRemove": "不发这条",
-    "queued": "已排上：这一轮跑完就发",
     "contextTitle": "上下文",
     "contextLeft": "还剩 {{left}}",
     "contextFull": "快满了：开个新对话，或让 agent 先总结一下"
@@ -176,16 +175,12 @@
   },
   "workbench": {
     "attention": "{{base}} · 目标{{status}}",
-    "launcher": "视图",
-    "show": "打开侧边视图",
-    "hide": "收起侧边视图",
     "add": "打开视图",
     "loading": "正在加载 {{name}}…",
     "loadFailed": "{{name}} 加载失败",
     "loadTimeout": "{{name}} 响应超时",
     "retry": "重新加载",
     "minSize": "已到最小尺寸",
-    "resetSize": "双击恢复默认大小",
     "closeOverlay": "收起视图"
   },
   "user": {
