@@ -11,6 +11,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { inClient } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
+import { ProjectSettingsDialog } from "../projects/project-settings.tsx";
 import { Tip } from "../tooltip.tsx";
 import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
@@ -31,6 +32,7 @@ const POPOVER_H = 420;
 type Dialog =
   | { kind: "pickFolder" }
   | { kind: "remove"; project: Project }
+  | { kind: "settings"; project: Project }
   | { kind: "rename"; session: SessionMeta }
   | { kind: "delete"; session: SessionMeta };
 
@@ -186,6 +188,7 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
             onCreate={(agent) => void create(project.id, agent)}
             onReveal={() => void actions.revealProject.run(project.id)}
             onRemove={() => show({ kind: "remove", project })}
+            onSettings={() => show({ kind: "settings", project })}
             onViewAll={() => viewAll(project.id)}
             onOpen={open}
             onSplitRight={splitRight}
@@ -254,6 +257,7 @@ function MenuDialog({
 }) {
   const { t } = useT();
   const actions = useChatActions();
+  const projects = useProjects();
   if (d.kind === "pickFolder")
     return (
       <FolderPickerDialog
@@ -270,6 +274,11 @@ function MenuDialog({
         }
       />
     );
+  if (d.kind === "settings") {
+    // 弹窗开着时项目清单可能更新（改了变量、基础分支）：拿最新的那份
+    const project = projects?.find((p) => p.id === d.project.id) ?? d.project;
+    return <ProjectSettingsDialog open={open} project={project} onClose={onClose} />;
+  }
   if (d.kind === "rename")
     return (
       <RenameDialog

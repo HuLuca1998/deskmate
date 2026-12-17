@@ -13,6 +13,9 @@ export const qk = {
   folders: (path?: string) => ["projects", "folders", path ?? ""] as const,
   /** 项目里一个路径是文件还是文件夹（对话里的链接画什么图标、点了交给谁） */
   pathKind: (project: string, path: string) => ["projects", "pathKind", project, path] as const,
+  /** 项目设置（adr-031）：分支清单、留着的工作区 */
+  projectBranches: (id: string) => ["projects", "branches", id] as const,
+  keptSpaces: (id: string) => ["projects", "kept", id] as const,
   agents: ["sessions", "agents"] as const,
   sessions: ["sessions", "list"] as const,
   session: (id: string) => ["sessions", "detail", id] as const,

@@ -18,6 +18,7 @@ import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { watchHealth } from "./web-check-health.mjs";
 import { checkIsland } from "./web-check-island.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
+import { checkProjects } from "./web-check-projects.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
@@ -424,6 +425,9 @@ if (hasFlag("themes")) {
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;
+    const projectSettings = await checkProjects({ chromium, startServer, size, out });
+    for (const line of projectSettings.lines) console.log(line);
+    failed += projectSettings.failed;
   }
   if (!arg("size")) {
     const island = await checkIsland({ chromium, startServer, out });

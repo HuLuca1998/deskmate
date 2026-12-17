@@ -59,13 +59,15 @@ export interface RequestOptions {
   body?: unknown;
   query?: Record<string, string>;
   signal?: AbortSignal;
+  /** 慢的接口（要拉远端、量磁盘）放宽超时；默认 15 秒 */
+  timeoutMs?: number;
 }
 
 /** 按路由表发一个请求，回信封里的 data（unknown：各 api/<模块>.ts 自己再查） */
 export async function request(route: RouteDef, opts: RequestOptions = {}): Promise<unknown> {
   const { base, token } = await getEndpoint();
   const query = opts.query ? `?${new URLSearchParams(opts.query)}` : "";
-  const signals = [AbortSignal.timeout(TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])];
+  const signals = [AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS), ...(opts.signal ? [opts.signal] : [])];
   let response: Response;
   try {
     response = await fetch(`${base}${route.path}${query}`, {

@@ -139,7 +139,9 @@
     "agent": "Agent",
     "mcp": "MCP tools",
     "mcpCount": "{{count}}",
-    "context": "Context"
+    "context": "Context",
+    "space": "Worktree",
+    "spaceBase": "Opened from {{base}}; cleaned up on archive when nothing is left over"
   },
   "time": {
     "justNow": "now",
