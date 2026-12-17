@@ -73,5 +73,20 @@
     "author": "HuLuca1998",
     "icon": "globe",
     "tags": ["browser", "agent", "mcp"]
+  },
+  {
+    "id": "infra",
+    "name": {
+      "zh-CN": "服务器与数据",
+      "en-US": "Servers & Data"
+    },
+    "summary": {
+      "zh-CN": "让 agent 查服务器、MySQL、Redis：系统概况与体检、进程端口、读日志搜日志、容器、systemd 日志、表结构与查询、库的现场、Redis 键与慢日志，一共二十多个只读工具，免问就能用，限时限量不拖垮线上。连接按需打开「可操作」后才能跑任意 ssh 命令、SQL、Redis 命令，服务器和数据库每次都问你。连接在插件页里加，在项目设置里勾每个项目能用哪些；密码加密存在本机，每次调用都有记录可查。",
+      "en-US": "Lets agents investigate servers, MySQL and Redis: system overview and health check, processes and ports, reading and searching logs, containers, journald, table schemas and queries, live database state, Redis keys and slow log — over twenty read-only tools that need no approval, with time and size limits so production stays safe. Only connections you switch to Operate can run arbitrary ssh commands, SQL or Redis commands, and server and database ones ask you every time. Add connections in the plugin page and pick which ones each project may use in project settings; passwords are encrypted on this machine and every call is logged."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-infra",
+    "author": "HuLuca1998",
+    "icon": "server",
+    "tags": ["server", "database", "redis", "mcp"]
   }
 ]
