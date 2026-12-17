@@ -11,6 +11,7 @@ import type { PluginToolHub } from "../mcp/plugin-tools.ts";
 import type { PluginHosts } from "../modules/plugins/service.ts";
 import type { SupervisedChild, Supervisor } from "../supervisor/supervisor.ts";
 import { type BridgeDeps, type Caller, runBridge } from "./bridge.ts";
+import { PathWatch } from "./path-watch.ts";
 import { Presence } from "./presence.ts";
 import { createPeer, type Peer, RemoteError } from "./rpc.ts";
 import { SessionState } from "./session-state.ts";
@@ -26,7 +27,12 @@ import { type TriggerDeps, Triggers } from "./triggers.ts";
 export interface NodeHostDeps
   extends Omit<
     BridgeDeps,
-    "broadcast" | "callBackend" | "tools" | "session" | "watchMedia"
+    | "broadcast"
+    | "callBackend"
+    | "tools"
+    | "session"
+    | "watchMedia"
+    | "watchPaths"
   > {
   supervisor: Supervisor;
   events: EventHub;
@@ -77,6 +83,16 @@ export class NodePluginHosts implements PluginHosts {
   readonly presence = new Presence();
   private readonly triggers: Triggers;
   private readonly sessions = new SessionState();
+  /** 页面订的文件变化：只推给订的那个页面 */
+  private readonly paths = new PathWatch((id, frame, batch) =>
+    this.d.events.publish("plugins.event", {
+      id,
+      type: "message",
+      topic: "deskmate.fs",
+      data: batch,
+      to: frame,
+    }),
+  );
   /** 页面订的正在播放：插件 → 订着的页面 */
   private readonly mediaWatchers = new Map<string, Set<string>>();
   private mediaOff: (() => void) | undefined;
@@ -90,6 +106,7 @@ export class NodePluginHosts implements PluginHosts {
       broadcast: (id, topic, data, from, frame) =>
         this.broadcast(id, topic, data, from, frame),
       watchMedia: (id, frame) => this.watchMedia(id, frame),
+      watchPaths: (id, frame, paths) => this.paths.set(id, frame, paths),
       callBackend: (id, method, params) =>
         this.run(id, method, params).catch(callFailed),
     };
@@ -100,7 +117,11 @@ export class NodePluginHosts implements PluginHosts {
       ...(deps.lastRun ? { lastRun: deps.lastRun } : {}),
       log: deps.log,
     });
-    this.presence.onClosed((id, frame) => this.unwatchMedia(id, frame));
+    this.presence.onClosed((id, frame) => {
+      this.unwatchMedia(id, frame);
+      this.sessions.closed(id, frame);
+      this.paths.stop(id, frame);
+    });
     // 设置、数据变了：页面收推送；设置变了还要跑写了 settings 的触发器
     deps.state.subscribeAll((id, e) => {
       deps.events.publish("plugins.event", { id, ...e });
@@ -178,6 +199,7 @@ export class NodePluginHosts implements PluginHosts {
     this.d.tools?.()?.clear(id);
     this.presence.forget(id);
     this.sessions.forget(id);
+    this.paths.forget(id);
     this.mediaWatchers.delete(id);
     this.syncMedia();
     await this.retire(id);
@@ -253,6 +275,7 @@ export class NodePluginHosts implements PluginHosts {
   async stopAll(): Promise<void> {
     this.triggers.stop();
     this.presence.stop();
+    this.paths.stopAll();
     await Promise.all([...this.procs.keys()].map((id) => this.retire(id)));
   }
 

@@ -8,6 +8,7 @@ import type { OpenService } from "../modules/open/service.ts";
 import type { DesktopCards } from "../modules/plugins/desktop.ts";
 import type { PluginService } from "../modules/plugins/service.ts";
 import { dataQuotaBytes, type PluginState } from "../modules/plugins/state.ts";
+import { readWatchPaths } from "./path-watch.ts";
 import type { SessionState } from "./session-state.ts";
 
 /**
@@ -26,6 +27,8 @@ export interface BridgeDeps {
   media?: () => MediaSource | undefined;
   /** 这个插件的页面要正在播放的推送（plugins.event 的 media）；页面关了就退订 */
   watchMedia?(id: string, frame?: string): void;
+  /** 页面要听这几处文件的变化（插件接口 3.1）：回真听上的个数 */
+  watchPaths?(id: string, frame: string, paths: string[]): number;
   /** 按对话分的页面状态（插件接口 3.0）：页面报、命令读 */
   session?: SessionState;
   /** 对话里认一个路径（adr-033 §8）：对话不在时抛错，路径不认得回 undefined */
@@ -196,6 +199,16 @@ const METHODS: Record<string, Method> = {
       c.deps.watchMedia?.(c.id, c.frame);
     },
   },
+  // 页面按路径订文件变化（插件接口 3.1）：宿主替它听，变了只推给它（topic deskmate.fs）
+  "fs.watch": {
+    only: "page",
+    run: (c) => {
+      const paths = readWatchPaths(c.p.paths);
+      if (!paths || !c.frame)
+        throw new ApiError(ERRORS.invalid, { field: "paths" });
+      return { watching: c.deps.watchPaths?.(c.id, c.frame, paths) ?? 0 };
+    },
+  },
   // 按对话分的页面状态（插件接口 3.0，adr-034 §2.6）：页面报「这个对话里我看着什么」，命令按对话读
   "session.set": {
     only: "page",
@@ -206,6 +219,7 @@ const METHODS: Record<string, Method> = {
           text(c.p.session, "session", 128),
           text(c.p.key, "key", 64),
           c.p.value ?? null,
+          c.frame,
         );
       } catch (err) {
         if (err instanceof ApiError) throw err;

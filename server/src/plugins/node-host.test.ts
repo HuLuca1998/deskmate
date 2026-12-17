@@ -453,3 +453,53 @@ test("让进程退时它手上的命令先做完：跑到一半清缓存（宿�
     await p.dispose();
   }
 });
+
+test("页面按路径订文件变化（3.1）：宿主替它听，变了只推给它；页面关了就停；路径不对不收", async () => {
+  const p = await withPlugin();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-"));
+  try {
+    const got: Record<string, unknown>[] = [];
+    p.core.events.subscribe((e) => {
+      if (e.type === "plugins.event") got.push(e.payload as never);
+    });
+    assert.notEqual(
+      (await p.relay("fs.watch", { paths: ["relative/x"] }, "f1")).code,
+      0,
+    );
+    const r = await p.relay(
+      "fs.watch",
+      { paths: [dir, path.join(dir, "missing")] },
+      "f1",
+    );
+    assert.deepEqual(r.data, { watching: 1 }, "不存在的那处听不上");
+    assert.equal(p.running(), false, "听文件不用起插件进程");
+    fs.writeFileSync(path.join(dir, "a.txt"), "1");
+    assert.ok(await until(() => got.some((g) => g.topic === "deskmate.fs")));
+    const ev = got.find((g) => g.topic === "deskmate.fs");
+    assert.equal(ev?.to, "f1", "只推给订的那个页面");
+    assert.ok(
+      (ev?.data as { paths: string[] }).paths.some((x) => x.endsWith("a.txt")),
+    );
+    // 页面关了：不再推
+    await p.post("/api/v1/plugins/reportPresence", {
+      id: "bench",
+      frame: "f1",
+      visible: true,
+    });
+    await p.post("/api/v1/plugins/reportPresence", {
+      id: "bench",
+      frame: "f1",
+      visible: null,
+    });
+    const before = got.length;
+    fs.writeFileSync(path.join(dir, "b.txt"), "2");
+    await delay(400);
+    assert.equal(
+      got.filter((g) => g.topic === "deskmate.fs").length,
+      got.slice(0, before).filter((g) => g.topic === "deskmate.fs").length,
+    );
+  } finally {
+    await p.dispose();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -299,6 +299,9 @@ export async function connect() {
   const cleared = listeners<void>();
   const media = listeners<MediaState>();
   let watchingMedia = false;
+  let watchFn:
+    | ((changes: { paths: string[]; overflow: boolean }) => void)
+    | undefined;
   const messages = new Map<string, ReturnType<typeof listeners<unknown>>>();
   eventFns.on((e) => {
     if (
@@ -311,7 +314,14 @@ export async function connect() {
     } else if (e.type === "cache.cleared") cleared.emit();
     else if (e.type === "media" && e.state && typeof e.state === "object")
       media.emit(e.state as MediaState);
-    else if (e.type === "message" && typeof e.topic === "string")
+    else if (e.type === "message" && e.topic === "deskmate.fs") {
+      const d = e.data as { paths?: unknown; overflow?: unknown } | null;
+      if (d && Array.isArray(d.paths))
+        watchFn?.({
+          paths: d.paths.filter((x): x is string => typeof x === "string"),
+          overflow: d.overflow === true,
+        });
+    } else if (e.type === "message" && typeof e.topic === "string")
       messages.get(e.topic)?.emit(e.data ?? null);
   });
   const view = readView();
@@ -340,6 +350,24 @@ export async function connect() {
         if (!session) return Promise.reject(new Error("no session"));
         return request<T>("session.get", { session, key });
       },
+    },
+    /**
+     * 听这几处文件的变化（插件接口 3.1）：宿主替页面 fs.watch（递归），变了合一批只推给这个页面，
+     * fn 收 { paths: 变了的绝对路径, overflow: 多到没列全 }。再调一次换一组；回的函数停听。页面关了宿主自己停
+     */
+    async watchPaths(
+      paths: string[],
+      fn: (changes: { paths: string[]; overflow: boolean }) => void,
+    ) {
+      watchFn = fn;
+      const r = await request<{ watching: number }>("fs.watch", { paths });
+      return {
+        watching: r.watching,
+        stop: () => {
+          if (watchFn === fn) watchFn = undefined;
+          return request<{ watching: number }>("fs.watch", { paths: [] });
+        },
+      };
     },
     onMessage(topic: string, fn: (data: unknown) => void) {
       let set = messages.get(topic);

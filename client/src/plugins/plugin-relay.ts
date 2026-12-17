@@ -84,9 +84,10 @@ export function relayFrame(
   };
   window.addEventListener("message", onMessage);
   const off = onPluginEvent(plugin, (event) => {
-    // 页面自己发的 broadcast 不回给它自己
+    // 页面自己发的 broadcast 不回给它自己；点名给别的页面的（文件变化，to）也不给
     if (event.type === "message" && event.from === key) return;
-    const { id: _id, from: _from, ...rest } = event;
+    if (event.type === "message" && typeof event.to === "string" && event.to !== key) return;
+    const { id: _id, from: _from, to: _to, ...rest } = event;
     post({ type: "deskmate:event", event: rest });
   });
   let last: boolean | undefined;

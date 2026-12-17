@@ -324,3 +324,28 @@ test("lastRunStore：读坏了当没跑过", () => {
     undefined,
   );
 });
+
+test("按对话的页面状态：报的页面关了就清它报的那几条；别的页面后来报了同一条的不清", () => {
+  const s = new SessionState();
+  s.set("w", "s1", "view.tree", { file: "a" }, "f1");
+  s.set("w", "s1", "view.git", { branch: "main" }, "f1");
+  s.set("w", "s1", "view.preview", { file: "b" }, "f2");
+  s.set("w", "s2", "view.tree", { file: "c" }, "f3");
+  s.set("w", "s2", "view.tree", { file: "d" }, "f4");
+  s.closed("w", "f1");
+  assert.equal(s.get("w", "s1", "view.tree"), null);
+  assert.equal(s.get("w", "s1", "view.git"), null);
+  assert.deepEqual(
+    s.get("w", "s1", "view.preview"),
+    { file: "b" },
+    "别的页面报的不动",
+  );
+  s.closed("w", "f3");
+  assert.deepEqual(
+    s.get("w", "s2", "view.tree"),
+    { file: "d" },
+    "f4 后来报了同一条：归它",
+  );
+  s.closed("w", "f4");
+  assert.equal(s.get("w", "s2", "view.tree"), null);
+});

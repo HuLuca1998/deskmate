@@ -87,7 +87,8 @@ deskmate-plugin-<id>/
   要实时的页面**自己在看得见时定时 `call`**（`ctx.ui.onVisibility` 停），不要指望插件那头一直推。
 - **推给页面**：命令里 `ctx.emit(topic, data)`，页面 `ctx.onMessage(topic, fn)`（这个插件一个页面都没开着时宿主不推）；页面之间用 `ctx.broadcast`（发的那个页面自己不收）。命令收不到广播。
 - **组件内容**：固定样式组件由命令 `ctx.widgets.update(组件, 样子)` 交，宿主存着照画，插件进程退了也在；要随时间变的（歌词逐行、进度）尽量一次交整段带时间的数据，让宿主按时间自己往下走。
-- **按对话的页面状态**：页面 `ctx.session.set(key, value)`（不写对话就是视图所在的对话），命令 `ctx.session.get(key)` 按调用方的对话读——比如 agent 问「我现在看着哪个文件」。只在内存里，app 重启要页面再报。
+- **按对话的页面状态**：页面 `ctx.session.set(key, value)`（不写对话就是视图所在的对话），命令 `ctx.session.get(key)` 按调用方的对话读——比如 agent 问「我现在看着哪个文件」。只在内存里，app 重启要页面再报；报的页面关了宿主清掉它报的那几条（3.1）。
+- **盯文件变化**（3.1）：页面 `await ctx.watchPaths([绝对路径…], fn)`，宿主替它递归听，变了合一批（约 0.1 秒）只推给这个页面，`fn` 收 `{ paths, overflow }`；再调换一组，回的 `stop()` 停，页面关了宿主自己停。不用为了盯文件定时调命令、让插件进程一直活着。路径写得死的、要在没页面时也跑的，用清单触发器的 `paths`。
 - **两边都有的**：`settings`、`data`、`cache`（页面另有 `onChange`、`onCleared`）、`desktop.open/close`、`open`、`media`（正在播放，宿主一份大家共用）。
   **只给命令的**：`widgets.update`、`emit`、`projects.list()`（带项目的绝对路径）、`secrets`、`resources.provide`、`session.get`、`http.fetch`、`origin`（工具调用方：对话、项目、agent、勾了的资源）、`signal`。
   **只有页面的**：`call`、`broadcast` / `onMessage`、`media.onChange`、`session.set`、`onOpen`、`theme` / `onTheme`、`ui.visible / frame / onVisibility / onFrame`、`view`、`inClient`、`chat.addRef`。
