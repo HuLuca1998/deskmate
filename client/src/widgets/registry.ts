@@ -75,6 +75,9 @@ export type WidgetView =
         text: string;
         startMs: number;
         words?: readonly { text: string; startMs: number; endMs: number }[];
+        /** 唱这一句时上一行 / 下一行显示什么（译文这类）；不写取前后一句，空串不显示 */
+        prev?: string;
+        next?: string;
       }[];
       trackKey?: string;
       transparent?: boolean;

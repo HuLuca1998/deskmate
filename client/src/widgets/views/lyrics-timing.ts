@@ -97,6 +97,17 @@ export interface TimedLine {
   text: string;
   startMs: number;
   words?: readonly TimedWord[];
+  /** 这一句时上一行 / 下一行显示什么（插件算好的：译文、跳过空行）；不写就取前后一句，空串是不显示 */
+  prev?: string;
+  next?: string;
+}
+
+/** 唱到第 index 句时上下两行显示什么：这一句自己写了就用它的（译文这类），没写取前后一句 */
+export function neighbors(lines: readonly TimedLine[], index: number): { prev?: string; next?: string } {
+  const cur = lines[index];
+  const prev = cur?.prev ?? lines[index - 1]?.text;
+  const next = cur?.next ?? lines[index + 1]?.text;
+  return { ...(prev ? { prev } : {}), ...(next ? { next } : {}) };
 }
 
 /**

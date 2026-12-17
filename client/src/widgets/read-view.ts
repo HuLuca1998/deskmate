@@ -69,13 +69,21 @@ function readWords(raw: unknown): TimedWord[] | undefined {
 /** 整首带时间的歌词：按开始时间排好、不倒退；坏一句整份不收 */
 function readLines(raw: unknown) {
   if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
-  const lines: { text: string; startMs: number; words?: TimedWord[] }[] = [];
+  const lines: { text: string; startMs: number; words?: TimedWord[]; prev?: string; next?: string }[] = [];
   for (const item of raw) {
     const l = record(item);
     const words = l ? readWords(l.words) : undefined;
     if (!l || !words || !text(l.text, MAX_LINE) || !finite(l.startMs) || l.startMs < 0) return undefined;
+    // 上下行（译文这类），空串是「不显示」
+    if (!optText(l.prev, MAX_LINE) || !optText(l.next, MAX_LINE)) return undefined;
     if (lines.length > 0 && l.startMs < (lines.at(-1)?.startMs ?? 0)) return undefined;
-    lines.push({ text: l.text, startMs: l.startMs, ...(l.words !== undefined ? { words } : {}) });
+    lines.push({
+      text: l.text,
+      startMs: l.startMs,
+      ...(l.words !== undefined ? { words } : {}),
+      ...(typeof l.prev === "string" ? { prev: l.prev } : {}),
+      ...(typeof l.next === "string" ? { next: l.next } : {}),
+    });
   }
   return lines;
 }

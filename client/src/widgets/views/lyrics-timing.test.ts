@@ -4,6 +4,7 @@ import {
   activeWordIndex,
   lineAt,
   lyricsPositionAt,
+  neighbors,
   shouldHideLyrics,
   shouldPromoteWord,
   withLiveClock,
@@ -136,4 +137,17 @@ test("歌词写了 trackKey：和正在播放对上用实时进度（暂停是 0
   assert.equal(withLiveClock(view, null).line.text, "");
   const { trackKey: _k, ...old } = view;
   assert.equal(withLiveClock(old, live), old, "没写 trackKey 的不动");
+});
+
+test("上下两行：这一句自己写了就用它的（译文、跳过空行），空串是不显示；没写取前后一句", () => {
+  const lines = [
+    { text: "a", startMs: 0 },
+    { text: "b", startMs: 1000, next: "B 的译文", prev: "" },
+    { text: "c", startMs: 2000 },
+  ];
+  assert.deepEqual(neighbors(lines, 0), { next: "b" });
+  assert.deepEqual(neighbors(lines, 1), { next: "B 的译文" });
+  assert.deepEqual(neighbors(lines, 2), { prev: "b" });
+  // 还没到第一句：下一行是第一句
+  assert.deepEqual(neighbors(lines, -1), { next: "a" });
 });

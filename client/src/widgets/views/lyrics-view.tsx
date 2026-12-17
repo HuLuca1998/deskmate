@@ -12,6 +12,7 @@ import {
   activeWordIndex,
   type LyricsClock,
   lineAt,
+  neighbors,
   shouldHideLyrics,
   shouldPromoteWord,
   withLiveClock,
@@ -73,14 +74,11 @@ function useTimeline(view: Lyrics): Lyrics {
   return useMemo(() => {
     if (!lines) return view;
     const cur = lines[index];
-    const prev = lines[index - 1]?.text;
-    const next = lines[index + 1]?.text;
     const { prev: _prev, next: _next, ...rest } = view;
     return {
       ...rest,
       line: cur ? { text: cur.text, ...(cur.words ? { words: cur.words } : {}) } : { text: "" },
-      ...(prev ? { prev } : {}),
-      ...(next ? { next } : {}),
+      ...neighbors(lines, index),
     };
   }, [lines, index, view]);
 }

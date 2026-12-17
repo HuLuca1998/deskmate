@@ -151,3 +151,11 @@ test("歌词的整首 lines：按开始时间排好、逐字时间合法才收�
   ])
     assert.equal(readWidgetView({ ...base, lines: bad }), undefined, JSON.stringify(bad).slice(0, 60));
 });
+
+test("歌词的整首 lines：每句可带 prev / next（空串收下，太长或不是字不收）", () => {
+  const base = { shape: "lyrics", line: { text: "x" }, positionMs: 0, atMs: 0, rate: 1 };
+  const ok = readWidgetView({ ...base, lines: [{ text: "a", startMs: 0, next: "译文", prev: "" }] });
+  assert.deepEqual(ok && "lines" in ok ? ok.lines : undefined, [{ text: "a", startMs: 0, next: "译文", prev: "" }]);
+  assert.equal(readWidgetView({ ...base, lines: [{ text: "a", startMs: 0, next: 3 }] }), undefined);
+  assert.equal(readWidgetView({ ...base, lines: [{ text: "a", startMs: 0, prev: "x".repeat(600) }] }), undefined);
+});
