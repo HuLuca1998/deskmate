@@ -308,10 +308,11 @@ export async function connect() {
     else if (e.type === "message" && typeof e.topic === "string")
       messages.get(e.topic)?.emit(e.data ?? null);
   });
+  const view = readView();
   return {
     id: info.id,
     apiVersion: info.apiVersion,
-    view: readView(),
+    view,
     /** 调自己后台用 ctx.handle 登记的方法 */
     call: <T = unknown>(method: string, params?: unknown) =>
       request<T>("call", { method, params: params ?? null }),
@@ -380,6 +381,20 @@ export async function connect() {
       opening = undefined;
       if (first) fn(first);
       return off;
+    },
+    /**
+     * 对话（插件接口 2.3.0，adr-031 §8）：addRef 往对话的输入框里插一个 @ 引用，插在主人点的这个窗口里。
+     * session 不写用视图所在的对话；路径相对项目、或项目里的绝对路径，认不得时抛错
+     */
+    chat: {
+      addRef(path: string, opts?: { session?: string }) {
+        const session = opts?.session ?? view?.session;
+        if (!session) return Promise.reject(new Error("no session"));
+        return request<{ session: string; path: string; dir?: true }>(
+          "chat.addRef",
+          { session, path },
+        );
+      },
     },
     theme: () => theme,
     onTheme: themeFns.on,

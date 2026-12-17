@@ -1,5 +1,7 @@
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { ApiError, request } from "../lib/http.ts";
+import { deliverComposerRef } from "../panels/chat/composer-bus.ts";
 
 /**
  * 插件 2.0 页面的转发（adr-030 补记「插件 2.0 的细节」）：插件页面在 sandbox 的 iframe 里，没有令牌，
@@ -50,19 +52,27 @@ export function relayFrame(
     const r = e.data as Record<string, unknown> | null;
     if (r?.type !== "deskmate:call" || typeof r.seq !== "number" || typeof r.method !== "string") return;
     const seq = r.seq;
-    request(ROUTES.pluginsRelay, { body: { id: plugin, method: r.method, params: r.params ?? null, frame: key } }).then(
-      (data) => post({ type: "deskmate:result", seq, ok: true, data }),
-      (err: unknown) =>
-        post({
-          type: "deskmate:result",
-          seq,
-          ok: false,
-          error:
-            err instanceof ApiError
-              ? { code: err.code, msg: err.msg, params: err.params }
-              : { code: -1, msg: String(err), params: {} },
-        }),
-    );
+    const method = r.method;
+    request(ROUTES.pluginsRelay, { body: { id: plugin, method, params: r.params ?? null, frame: key } })
+      .then((data) => {
+        // 往对话里加引用（adr-031 §8）：服务端认好了，插进这个窗口里那个对话的输入框；没开着就当找不到
+        if (method === "chat.addRef" && !deliverComposerRef(data))
+          throw new ApiError(ERRORS.chatSessionNotFound.code, ERRORS.chatSessionNotFound.key);
+        return data;
+      })
+      .then(
+        (data) => post({ type: "deskmate:result", seq, ok: true, data }),
+        (err: unknown) =>
+          post({
+            type: "deskmate:result",
+            seq,
+            ok: false,
+            error:
+              err instanceof ApiError
+                ? { code: err.code, msg: err.msg, params: err.params }
+                : { code: -1, msg: String(err), params: {} },
+          }),
+      );
   };
   window.addEventListener("message", onMessage);
   const off = onPluginEvent(plugin, (event) => {

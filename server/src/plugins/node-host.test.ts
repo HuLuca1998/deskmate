@@ -303,3 +303,51 @@ test("页面文件和 sdk 不要令牌、可跨源；别的接口照样要令牌
     await p.dispose();
   }
 });
+
+test("页面往对话里加引用（chat.addRef，adr-031 §8）：认对话和路径，回认好的引用", async () => {
+  const p = await withPlugin();
+  const proj = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "addref-proj-")),
+  );
+  try {
+    fs.mkdirSync(path.join(proj, "src"));
+    fs.writeFileSync(path.join(proj, "src", "hello.ts"), "export {}\n");
+    const added = await p.post("/api/v1/projects/addProject", { path: proj });
+    const pid = (added.data as { project: { id: string } }).project.id;
+    const made = await p.post("/api/v1/sessions/createSession", {
+      projectId: pid,
+      agent: "codex",
+    });
+    const session = (made.data as { id: string }).id;
+    const add = (params: unknown) => p.relay("chat.addRef", params);
+
+    const file = await add({ session, path: "src/hello.ts" });
+    assert.equal(file.code, 0);
+    assert.deepEqual(file.data, { session, path: "src/hello.ts" });
+    // 项目里的绝对路径转成相对的；文件夹补 /
+    assert.deepEqual(
+      (await add({ session, path: path.join(proj, "src", "hello.ts") })).data,
+      { session, path: "src/hello.ts" },
+    );
+    assert.deepEqual((await add({ session, path: "src" })).data, {
+      session,
+      path: "src/",
+      dir: true,
+    });
+    // 没有的、跑出去的：路径不对
+    for (const bad of ["src/none.ts", "../x", "/etc/hosts"]) {
+      const r = await add({ session, path: bad });
+      assert.equal(r.code, ERRORS.invalid.code, bad);
+      assert.deepEqual((r as { params?: unknown }).params, { field: "path" });
+    }
+    // 不带对话、对话不在
+    assert.equal((await add({ path: "src" })).code, ERRORS.invalid.code);
+    assert.equal(
+      (await add({ session: "nope", path: "src" })).code,
+      ERRORS.chatSessionNotFound.code,
+    );
+  } finally {
+    await p.dispose();
+    fs.rmSync(proj, { recursive: true, force: true });
+  }
+});

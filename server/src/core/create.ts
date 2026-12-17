@@ -217,6 +217,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     desktop,
     tools: () => mcp.service.hub,
     open,
+    refOf: (session, p) => chat.sessions.refOf(session, p),
     media: () => media,
     projects: () =>
       chat.projects

@@ -44,18 +44,35 @@ export class ProjectFiles {
     const out: FileRef[] = [];
     const seen = new Set<string>();
     for (const { path: p } of findRefs(text)) {
-      const rel = p.replace(/\/$/, "");
-      if (seen.has(rel) || out.length >= MAX_REFS) continue;
-      seen.add(rel);
-      const abs = path.resolve(cwd, rel);
-      const inside = path.relative(cwd, abs);
-      if (!inside || inside.startsWith("..") || path.isAbsolute(inside))
-        continue;
-      const st = fs.statSync(abs, { throwIfNoEntry: false });
-      if (st?.isDirectory()) out.push({ path: `${rel}/`, dir: true });
-      else if (st?.isFile()) out.push({ path: rel });
+      if (out.length >= MAX_REFS) break;
+      const ref = this.ref(cwd, p);
+      if (!ref || seen.has(ref.path)) continue;
+      seen.add(ref.path);
+      out.push(ref);
     }
     return out;
+  }
+
+  /**
+   * 一个路径认不认得（adr-031 §6、§8）：相对工作目录的、或在工作目录里的绝对路径；
+   * 绝对路径落在 home（项目目录）里、而对话另有工作区时，按相对路径到工作区里找。
+   * 文件夹的路径以 / 结尾并带 dir。
+   */
+  ref(cwd: string, p: string, home?: string): FileRef | undefined {
+    let rel = p.replace(/\/+$/, "");
+    if (!rel) return undefined;
+    if (path.isAbsolute(rel)) {
+      const from = [cwd, home].find((d) => d && inside(d, rel));
+      if (!from) return undefined;
+      rel = path.relative(from, rel);
+    }
+    const abs = path.resolve(cwd, rel);
+    if (!inside(cwd, abs)) return undefined;
+    rel = path.relative(cwd, abs).split(path.sep).join("/");
+    const st = fs.statSync(abs, { throwIfNoEntry: false });
+    if (st?.isDirectory()) return { path: `${rel}/`, dir: true };
+    if (st?.isFile()) return { path: rel };
+    return undefined;
   }
 
   private load(cwd: string) {
@@ -65,6 +82,12 @@ export class ProjectFiles {
     this.cache.set(cwd, { at: Date.now(), all });
     return all;
   }
+}
+
+/** abs 在 dir 里面（不等于 dir 本身） */
+function inside(dir: string, abs: string): boolean {
+  const r = path.relative(dir, abs);
+  return r !== "" && !r.startsWith("..") && !path.isAbsolute(r);
 }
 
 async function list(

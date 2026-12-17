@@ -22,6 +22,7 @@ import { isUploading, readyFiles } from "./attach/model.ts";
 import { type PlusHandle, PlusMenu } from "./attach/plus-menu.tsx";
 import { useAttachments } from "./attach/use-attachments.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
+import { onComposerRef } from "./composer-bus.ts";
 import { Choices, ContextMeter, type QueuedMessage, QueueList } from "./composer-parts.tsx";
 import { loadDraft, saveDraft } from "./drafts.ts";
 
@@ -84,6 +85,8 @@ export function Composer({
   const area = useRef<HTMLTextAreaElement>(null);
   const plus = useRef<PlusHandle>(null);
   const mention = useMention(sessionId, text, setText, area);
+  // 插件页面（文件树「加到对话」）加来的引用落在这个输入框（adr-031 §8）
+  useEffect(() => onComposerRef(sessionId, mention.addRef), [sessionId, mention.addRef]);
   const [scroll, setScroll] = useState(0);
   const focusEnd = (value: string) => focusAt(area.current, value.length);
   useImperativeHandle(
@@ -100,7 +103,6 @@ export function Composer({
         area.current?.focus({ preventScroll: true });
       },
     }),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: att 的几个动作都是稳定的
     [att.replace, att.add, att.rejectFolder],
   );
   const files = readyFiles(att.list);

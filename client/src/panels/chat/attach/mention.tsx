@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FileText, Folder } from "lucide-react";
-import { type KeyboardEvent, type RefObject, useDeferredValue, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { type FileHit, findRefs } from "../../../../../server/src/contract/chat/attachments.ts";
+import { type FileHit, type FileRef, findRefs } from "../../../../../server/src/contract/chat/attachments.ts";
 import { listFiles } from "../../../api/chat.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { qk } from "../../../lib/query-keys.ts";
+import { insertRef } from "../composer-bus.ts";
 import { insertMention, mentionAt } from "./model.ts";
 
 /**
@@ -44,14 +45,31 @@ export function useMention(
     if (!at) setDismissed(null);
   }, [at]);
 
-  const place = (pos: number) =>
-    requestAnimationFrame(() => {
-      const el = area.current;
-      if (!el) return;
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(pos, pos);
-      setCaret(pos);
-    });
+  const place = useCallback(
+    (pos: number) =>
+      requestAnimationFrame(() => {
+        const el = area.current;
+        if (!el) return;
+        el.focus({ preventScroll: true });
+        el.setSelectionRange(pos, pos);
+        setCaret(pos);
+      }),
+    [area],
+  );
+
+  /** 插件页面加来的引用（文件树「加到对话」，adr-031 §8）：插在光标处，和弹出里选的一样垫底色 */
+  const latest = useRef(text);
+  latest.current = text;
+  const addRef = useCallback(
+    (ref: FileRef) => {
+      const now = latest.current;
+      const next = insertRef(now, area.current?.selectionEnd ?? now.length, ref.path);
+      setText(next.text);
+      setPicked((s) => new Set(s).add(ref.path));
+      place(next.caret);
+    },
+    [area, setText, place],
+  );
 
   const pick = (hit: FileHit) => {
     if (!at) return;
@@ -95,7 +113,19 @@ export function useMention(
 
   const track = (el: HTMLTextAreaElement) => setCaret(el.selectionEnd);
 
-  return { open, list, loading: hits.isFetching && !hits.data, index, setIndex, pick, start, onKeyDown, track, picked };
+  return {
+    open,
+    list,
+    loading: hits.isFetching && !hits.data,
+    index,
+    setIndex,
+    pick,
+    start,
+    addRef,
+    onKeyDown,
+    track,
+    picked,
+  };
 }
 
 /** 输入框上方的搜索结果 */

@@ -6,7 +6,11 @@ import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
-import type { Attachment, FileHit } from "../../contract/chat/attachments.ts";
+import type {
+  Attachment,
+  FileHit,
+  FileRef,
+} from "../../contract/chat/attachments.ts";
 import type {
   AskContent,
   ChatEvent,
@@ -181,6 +185,16 @@ export class SessionCore {
   }
 
   /** @ 引用：列这个对话工作目录里的文件和文件夹 */
+  /** 插件页面往对话里加的引用（adr-031 §8）：认得才回，路径相对对话的工作目录 */
+  refOf(id: string, p: string): FileRef | undefined {
+    const s = this.stored(id);
+    return this.projectFiles.ref(
+      this.cwdOf(id),
+      p,
+      this.d.projects().get(s.projectId).path,
+    );
+  }
+
   listFiles(id: string, q: string): Promise<FileHit[]> {
     return this.projectFiles.search(this.cwdOf(id), q);
   }

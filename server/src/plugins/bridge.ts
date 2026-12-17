@@ -1,4 +1,5 @@
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import type { FileRef } from "../contract/chat/attachments.ts";
 import { type MediaAction, readMediaAction } from "../contract/media.ts";
 import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
@@ -34,6 +35,8 @@ export interface BridgeDeps {
   media?: () => MediaSource | undefined;
   /** 这个插件要正在播放的推送：后台收 media 通知，页面收 plugins.event 的 media */
   watchMedia?(id: string): void;
+  /** 对话里认一个路径（adr-031 §8）：对话不在时抛错，路径不认得回 undefined */
+  refOf?(session: string, path: string): FileRef | undefined;
   /** 主人的项目：后台要读文件、跑 git 时知道在哪 */
   projects?: () => { id: string; name: string; path: string }[];
   /** 页面发的 broadcast 给后台，后台发的给页面；from 是谁发的 */
@@ -179,6 +182,7 @@ const METHODS: Record<string, Method> = {
     },
   },
   open: { run: openTarget },
+  "chat.addRef": { only: "page", run: addRef },
   broadcast: {
     run: (c) => {
       c.deps.broadcast(
@@ -241,6 +245,19 @@ function openTarget(c: BridgeCall): unknown {
     ...(session ? { session } : {}),
   });
   return { target };
+}
+
+/**
+ * 页面往对话的输入框里加一个 @ 引用（adr-031 §8）：这里只认对话和路径，回认好的引用；
+ * 插进输入框由界面转接做，只落在发起的那个窗口
+ */
+function addRef(c: BridgeCall): unknown {
+  const refOf = c.deps.refOf;
+  if (!refOf) throw new ApiError(ERRORS.notFound);
+  const session = text(c.p.session, "session", 128);
+  const ref = refOf(session, text(c.p.path, "path", 4096));
+  if (!ref) throw new ApiError(ERRORS.invalid, { field: "path" });
+  return { session, ...ref };
 }
 
 /** 调一个方法；插件得装着、开着。method 不在表里或这一边不许调都回 notFound */
