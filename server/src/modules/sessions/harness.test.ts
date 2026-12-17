@@ -410,6 +410,7 @@ export function setup(
   idleMs = 60_000,
   agentSettings?: SessionDeps["agentSettings"],
   bridge?: SessionDeps["bridge"],
+  projectEnv?: SessionDeps["projectEnv"],
 ) {
   const root = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "proj-"));
@@ -441,6 +442,7 @@ export function setup(
     quietMs: 60,
     ...(agentSettings ? { agentSettings } : {}),
     ...(bridge ? { bridge } : {}),
+    ...(projectEnv ? { projectEnv } : {}),
     mounts: {
       ensure: (_label, token) => token ?? `tok${mounts.push("x")}`,
       remove: (token) => mounts.push(`removed ${token}`),

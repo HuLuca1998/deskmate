@@ -49,8 +49,23 @@ const many =
   (raw: unknown) =>
     arr(s)(raw) ?? [];
 
-/** 项目：本机的一个文件夹（绝对路径） */
-const project = obj({ id, name: str(500), path: str(), addedAt: num });
+/**
+ * 项目的一条环境变量（adr-031 §2）：只有名字和用途；set 表示主人填过值（值本身接口不给）。
+ * 存盘里没有 set，列出来时按加密的那份现算
+ */
+const projectVar = obj({
+  name: str(64),
+  purpose: str(500),
+  set: opt(bool),
+});
+/** 项目：本机的一个文件夹（绝对路径）；vars 是给 AI 用的环境变量清单 */
+const project = obj({
+  id,
+  name: str(500),
+  path: str(),
+  addedAt: num,
+  vars: opt(arr(projectVar, 100)),
+});
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
   id: lit(AGENT_IDS),
@@ -124,6 +139,7 @@ const environment = obj({
 });
 
 export type Project = Out<typeof project>;
+export type ProjectVar = Out<typeof projectVar>;
 export type AgentInfo = Out<typeof agentInfo>;
 export type ConfigOption = Out<typeof configOption>;
 export type Usage = Out<typeof usage>;

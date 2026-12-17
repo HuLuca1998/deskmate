@@ -169,6 +169,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
   const stack = createAgentStackWith({
     home,
     events,
+    vault: host.vault ?? PLAIN_VAULT,
     packaged: host.build.packaged,
     version: host.version,
     plugins: () => plugins,

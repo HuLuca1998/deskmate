@@ -88,6 +88,8 @@ export const ROUTES = {
   projectsOpen: route("POST", "/api/v1/projects/openProject"),
   projectsListFolders: route("GET", "/api/v1/projects/listFolders"),
   projectsGetPathKind: route("GET", "/api/v1/projects/getPathKind"),
+  projectsSaveVar: route("PUT", "/api/v1/projects/saveVar"),
+  projectsDeleteVar: route("DELETE", "/api/v1/projects/deleteVar"),
   goalsGet: route("GET", "/api/v1/goals/getGoal"),
   goalsSave: route("PUT", "/api/v1/goals/saveGoal"),
   goalsUpdate: route("PUT", "/api/v1/goals/updateGoal"),

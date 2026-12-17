@@ -69,6 +69,8 @@ export interface SessionDeps {
   bridge?(
     session: StoredSession,
   ): { systemPrompt?: string; agentDir?: string } | undefined;
+  /** 起 agent 进程时要多放进环境的：项目环境变量的值（adr-031 §2），这一刻才解开 */
+  projectEnv?(session: StoredSession): Promise<Record<string, string>>;
 }
 
 /** 派活那一层（adr-026）要听的几件事：会话服务不认识派活，装好后由它填进来 */
@@ -228,6 +230,9 @@ export class SessionCore {
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
+          : {}),
+        ...(this.d.projectEnv
+          ? { env: () => this.d.projectEnv?.(this.stored(id)) }
           : {}),
         turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
         route: (ask, signal) => this.hooks?.route(id, ask, signal),

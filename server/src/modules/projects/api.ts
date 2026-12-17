@@ -41,6 +41,32 @@ export const projectsApi = (service: ProjectService) => ({
       throw new ApiError(ERRORS.invalid, { field: "path" });
     return { kind: service.pathKind(idOf(query.get("id")), p) };
   }) satisfies Handler,
+  /**
+   * 加或改一条环境变量（adr-031 §2）：value 给了就存值（空串清掉值），不给只改用途。
+   * 回的项目里只有名字、用途和「填过没有」，值不回
+   */
+  projectsSaveVar: (async ({ body: raw }) => {
+    const b = body(raw);
+    const purpose = b.purpose ?? "";
+    if (typeof b.name !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    if (typeof purpose !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "purpose" });
+    if (b.value !== undefined && typeof b.value !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "value" });
+    return service.setVar(
+      idOf(b.id),
+      b.name,
+      purpose.trim(),
+      b.value as string | undefined,
+    );
+  }) satisfies Handler,
+  projectsDeleteVar: (({ body: raw }) => {
+    const b = body(raw);
+    if (typeof b.name !== "string")
+      throw new ApiError(ERRORS.invalid, { field: "name" });
+    return service.deleteVar(idOf(b.id), b.name);
+  }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
     service.delete(idOf(body(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {
