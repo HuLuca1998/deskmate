@@ -133,6 +133,11 @@ export class AgentSettingsService {
     return this.list();
   }
 
+  /** 这家的模型表；还没拉过回 undefined */
+  catalogOf(agent: AgentId): AgentCatalog | undefined {
+    return this.catalogs.get(agent);
+  }
+
   /** 新建对话时：这家的默认值，排好先后（模型、思考等级、别的） */
   chosenFor(agent: AgentId): Record<string, string> {
     return chosenFrom(this.catalogs.get(agent), this.defaults.get(agent) ?? {});

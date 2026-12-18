@@ -7,6 +7,7 @@ import type { ConfigOption } from "../contract/chat/views.ts";
 import type { Launch } from "./acp/process.ts";
 import {
   chosenFrom,
+  freshConfig,
   mergeObserved,
   probeCatalog,
   validDefaults,
@@ -341,4 +342,48 @@ test("对话里回的配置项并进缓存：选项照新的、value 留缓存�
     effortOf(again, "big")?.choices.map((c) => c.value),
     ["low"],
   );
+});
+
+test("没连着进程的对话：选项照模型表最新的，值留对话自己的；思考等级的档跟着对话当前的模型", () => {
+  // 对话是旧版 agent 那时建的：模型表里还没有 big，主人当时选的是 small / medium
+  const stored = [
+    opt("model", "model", "small", ["small", "gone"]),
+    opt("effort", "thought_level", "medium", ["low", "medium", "old"]),
+    opt("mode", "mode", "auto", ["ask", "auto"]),
+    opt("extra", "other", "x", ["x", "y"]),
+  ];
+  const shown = freshConfig(CAT, stored);
+  const of = (id: string) => shown.find((o) => o.id === id);
+  // 新出的模型选得到了，下线的不再列；主人选的值不动
+  assert.deepEqual(
+    of("model")?.choices.map((c) => c.value),
+    ["big", "small", "orch"],
+  );
+  assert.equal(of("model")?.value, "small");
+  // 思考等级按 small 的两档，不是模型表当前模型 big 的四档
+  assert.deepEqual(
+    of("effort")?.choices.map((c) => c.value),
+    ["low", "medium"],
+  );
+  assert.equal(of("effort")?.value, "medium");
+  assert.equal(of("mode")?.value, "auto");
+  // 模型表里没有的项原样留着
+  assert.deepEqual(of("extra"), stored[3]);
+});
+
+test("没连着进程的对话：选过的值不在新选项里就落到模型表的值；没有模型表、没有思考等级的模型都原样", () => {
+  const stored = [
+    opt("model", "model", "gone", ["gone"]),
+    opt("effort", "thought_level", "old", ["old"]),
+  ];
+  const shown = freshConfig(CAT, stored);
+  assert.equal(shown[0]?.value, "big");
+  assert.equal(shown[1]?.value, "low");
+  assert.deepEqual(freshConfig(undefined, stored), stored);
+  // orch 没有思考等级：对话里存的那项留着，进程起来后以 agent 报的为准
+  const orch = [
+    opt("model", "model", "orch", ["orch"]),
+    stored[1] as (typeof stored)[number],
+  ];
+  assert.deepEqual(freshConfig(CAT, orch)[1], stored[1]);
 });

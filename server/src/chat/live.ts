@@ -100,6 +100,11 @@ export class LiveSession {
     return this.running;
   }
 
+  /** 进程连着（会话已经接上）：这时对话存的配置项就是 agent 刚报的 */
+  get connected(): boolean {
+    return this.link !== undefined;
+  }
+
   /** 握手回的信息；正在接会话、设配置项时（link 还没登记）也拿得到 */
   get hello(): AgentLink["hello"] | undefined {
     return (this.link ?? this.handshaken)?.hello;

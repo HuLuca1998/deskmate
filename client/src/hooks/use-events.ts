@@ -233,8 +233,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           break;
         }
         case "agents.changed":
-          // 模型表、默认值、拉取状态变了：设置页重取
+          // 模型表、默认值、拉取状态变了：设置页重取；没连着进程的对话的选项照模型表给，清单也重取
           void queryClient.invalidateQueries({ queryKey: qk.agentSettings });
+          void queryClient.invalidateQueries({ queryKey: qk.sessions });
           break;
         case "codex.changed": {
           const view = readCodex(event.payload);

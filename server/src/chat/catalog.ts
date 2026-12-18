@@ -130,6 +130,38 @@ export function mergeObserved(
 const offers = (o: ConfigOption | null | undefined, value: string) =>
   o?.choices.some((c) => c.value === value) === true;
 
+/**
+ * 没连着进程的对话该给界面看的配置项：对话里存的是它的进程上次报的那份，agent 升级、出了新模型之后就旧了，
+ * 主人在发话之前选不到新的。所以选项照模型表里最新的，值留对话自己的；思考等级的档跟着对话当前的模型。
+ * 值不在新选项里了（那个模型下线了）就用模型表的值，也就是进程起来后 agent 自己会落到的那个。
+ * 模型表里没有的项、没有模型表，都原样留着。
+ */
+export function freshConfig(
+  cat: AgentCatalog | undefined,
+  stored: readonly ConfigOption[],
+): ConfigOption[] {
+  if (!cat) return [...stored];
+  const fresh = (old: ConfigOption): ConfigOption => {
+    const now = cat.options.find((o) => o.id === old.id);
+    return now
+      ? { ...now, value: offers(now, old.value) ? old.value : now.value }
+      : old;
+  };
+  const storedModel = modelOptionOf(stored);
+  const model = storedModel && fresh(storedModel);
+  return stored.map((old) => {
+    if (old.id === model?.id) return model;
+    if (old.category !== "thought_level" || !model) return fresh(old);
+    const levels = effortOf(cat, model.value);
+    // 不知道这个模型有哪几档，或它没有思考等级：留着对话里的，进程起来后以 agent 报的为准
+    if (!levels) return old;
+    return {
+      ...levels,
+      value: offers(levels, old.value) ? old.value : levels.value,
+    };
+  });
+}
+
 /** 思考等级那一项的 id：agent 自己的当前模型可能没有思考等级，那就从别的模型的记录里找 */
 export function thoughtIdOf(cat: AgentCatalog): string | undefined {
   return (

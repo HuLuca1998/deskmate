@@ -311,7 +311,7 @@ export class SessionService extends SessionCore {
       project: { name: project.name, path: project.path },
       instructions: instructionFiles(project.path),
       agent,
-      config: s.config,
+      config: this.configOf(s),
       mcpTools,
     };
     if (git) env.git = git;
@@ -477,8 +477,10 @@ export class SessionService extends SessionCore {
     }
     const c = patch.config;
     if (c) {
+      // 按主人看到的那份查：没连着进程时是模型表里最新的选项，选中的记进 chosen，进程起来后照着设
+      const shown = this.configOf(s);
       if (
-        !s.config
+        !shown
           .find((o) => o.id === c.id)
           ?.choices.some((x) => x.value === c.value)
       )
@@ -486,7 +488,7 @@ export class SessionService extends SessionCore {
       s = {
         ...s,
         chosen: { ...s.chosen, [c.id]: c.value },
-        config: s.config.map((o) =>
+        config: shown.map((o) =>
           o.id === c.id ? { ...o, value: c.value } : o,
         ),
       };

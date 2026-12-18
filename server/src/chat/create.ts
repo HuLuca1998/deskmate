@@ -175,6 +175,7 @@ export function createChatWith(opts: {
     },
     agentSettings: {
       chosenFor: (agent) => agents.chosenFor(agent),
+      catalogOf: (agent) => agents.catalogOf(agent),
       observe: (agent, config, version) =>
         agents.observe(agent, config, version),
       icon,

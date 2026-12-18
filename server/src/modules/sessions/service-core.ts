@@ -5,11 +5,13 @@ import {
   type PromptCaps,
   promptBlocks,
 } from "../../chat/attachments.ts";
+import { freshConfig } from "../../chat/catalog.ts";
 import { LiveSession, message } from "../../chat/live.ts";
 import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import type { AgentCatalog } from "../../contract/chat/agents.ts";
 import type {
   Attachment,
   FileHit,
@@ -58,6 +60,8 @@ export interface SessionDeps {
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
   agentSettings?: {
     chosenFor(agent: AgentId): Record<string, string>;
+    /** 这家最新的模型表：没连着进程的对话拿它的选项给主人挑 */
+    catalogOf?(agent: AgentId): AgentCatalog | undefined;
     observe(
       agent: AgentId,
       config: SessionMeta["config"],
@@ -276,10 +280,20 @@ export class SessionCore {
     return s;
   }
 
+  /** 给界面看的配置项：进程连着就是存着的那份，没连着换成模型表里最新的选项（freshConfig） */
+  protected configOf(s: StoredSession): SessionMeta["config"] {
+    if (this.entries.get(s.id)?.live.connected) return s.config;
+    return freshConfig(this.d.agentSettings?.catalogOf?.(s.agent), s.config);
+  }
+
   protected view(s: StoredSession): SessionMeta {
     const e = this.entries.get(s.id);
     const { acpId: _a, chosen: _c, mount: _m, mark: _k, ...rest } = s;
-    const meta: SessionMeta = { ...rest, status: e?.status ?? "idle" };
+    const meta: SessionMeta = {
+      ...rest,
+      config: this.configOf(s),
+      status: e?.status ?? "idle",
+    };
     if (e?.error) meta.error = e.error;
     return meta;
   }
