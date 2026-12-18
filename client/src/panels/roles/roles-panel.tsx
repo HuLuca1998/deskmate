@@ -8,11 +8,13 @@ import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { TipButton } from "../../components/tooltip.tsx";
 import { useAgentSettings } from "../../hooks/use-agent-settings.ts";
 import { useRoles } from "../../hooks/use-dispatch.ts";
+import { useJobs } from "../../hooks/use-jobs.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { configWords } from "../chat/chat-panels.ts";
 import { RoleDialog } from "./role-dialog.tsx";
 import { RolesCallsView } from "./roles-calls.tsx";
 import { RolesConfigsView } from "./roles-configs.tsx";
+import { RolesJobsView } from "./roles-jobs.tsx";
 import { formatChosenEntries, type RolesTab, scoreClass } from "./roles-view.ts";
 
 /**
@@ -158,10 +160,12 @@ export function RolesPanel() {
   const configs = view?.configs ?? [];
   const calls = view?.calls ?? [];
   const stats = view?.stats ?? {};
+  const jobsState = useJobs().state;
   const counts: Record<RolesTab, number> = {
     roles: roles.length,
     configs: configs.length,
     calls: calls.length,
+    jobs: (jobsState?.jobs ?? []).filter((j) => j.life !== "closed").length,
   };
 
   return (
@@ -199,7 +203,7 @@ export function RolesPanel() {
             role="tablist"
             className="inline-flex h-7 items-center gap-0.5 rounded-md bg-secondary/75 p-0.5 ring-1 ring-inset ring-border"
           >
-            {(["roles", "configs", "calls"] as const).map((id) => (
+            {(["roles", "configs", "calls", "jobs"] as const).map((id) => (
               <button
                 key={id}
                 type="button"
@@ -251,6 +255,8 @@ export function RolesPanel() {
               ))}
             </div>
           )
+        ) : tab === "jobs" ? (
+          <RolesJobsView />
         ) : tab === "configs" ? (
           <RolesConfigsView configs={configs} agentSettings={agentSettings.agents} />
         ) : (

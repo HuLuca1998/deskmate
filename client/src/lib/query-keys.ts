@@ -27,6 +27,9 @@ export const qk = {
   fileHits: (session: string, q: string) => ["fileHits", session, q] as const,
   /** 派子 agent（adr-026）：角色和评分、某个主对话的目标、某个对话所在的任务树（作废整块用 ["sessions", "tree"]） */
   roles: ["roles"] as const,
+  /** 外部管理者派的活单（adr-036）：连接、活单、名额设置一整张；一路活的详情 */
+  jobs: ["jobs"] as const,
+  job: (id: string) => ["jobs", "detail", id] as const,
   goal: (session: string) => ["goals", session] as const,
   taskTree: (id: string) => ["sessions", "tree", id] as const,
   /** 「环境」：本机依赖和安装任务（adr-018） */

@@ -8,7 +8,7 @@ import type { ConfigWords } from "../chat/chat-panels.ts";
  * 不依赖 React，便于单测直接覆盖。
  */
 
-export type RolesTab = "roles" | "configs" | "calls";
+export type RolesTab = "roles" | "configs" | "calls" | "jobs";
 export type ScoreTone = "ok" | "warn" | "destructive" | "muted";
 
 /** 分数对应的语义色档：≥85 绿，≥65 橙，<65 红，未评灰 */

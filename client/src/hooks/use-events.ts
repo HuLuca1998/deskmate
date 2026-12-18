@@ -178,6 +178,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           void queryClient.invalidateQueries({ queryKey: ["sessions", "env"] });
           void queryClient.invalidateQueries({ queryKey: TREES }, { cancelRefetch: false });
           break;
+        case "jobs.changed":
+        case "jobs.event":
+          // 活单的整张表和打开着的详情都重取（推送只说「变了」，形状大，不随推送发）
+          void queryClient.invalidateQueries({ queryKey: qk.jobs }, { cancelRefetch: false });
+          break;
         case "roles.changed": {
           const view = readRolesView(event.payload);
           if (view) queryClient.setQueryData(qk.roles, view);
