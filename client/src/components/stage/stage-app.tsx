@@ -10,6 +10,7 @@ import { toMs } from "../../lib/css-time.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { DUR } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
+import { dataUrlToBlob } from "./snapshot.ts";
 
 /**
  * 舞台（server/src/windows/stage-window.ts）：岛长成客户端、客户端缩回岛（product.md 第 21、63 条）。
@@ -34,6 +35,32 @@ type Job = { kind: "open" | "close"; morph: Morph } | { kind: "clear" };
 
 /** 画完两帧再接着做：刚改的样子已经真的上了屏幕 */
 const afterPaint = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/** 解码好、画上画布（画布按图的像素定大小，CSS 撑满），画完释放位图；解不了就留空画布 */
+async function paintSnapshot(canvas: HTMLCanvasElement, url: string): Promise<void> {
+  const blob = dataUrlToBlob(url);
+  if (!blob) return;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch {
+    return;
+  }
+  try {
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** 画布的像素还回去 */
+function releaseSnapshot(canvas: HTMLCanvasElement | null): void {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
 
 /** 动画期间逐帧记间隔，播完交给主进程打成 FRAMES */
 function measure(label: string, duration: number): void {
@@ -86,6 +113,7 @@ export function StageApp({ initial }: { initial: Settings }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const blobRef = useRef<HTMLDivElement>(null);
   const fakeRef = useRef<HTMLDivElement>(null);
+  const shotRef = useRef<HTMLCanvasElement>(null);
 
   useEvents({
     openSettings() {},
@@ -107,14 +135,15 @@ export function StageApp({ initial }: { initial: Settings }) {
     for (const el of [stage, fake]) for (const a of el.getAnimations()) a.cancel();
     if (job.kind === "clear") {
       stage.hidden = true;
+      releaseSnapshot(shotRef.current);
       afterPaint(() => reportStep("cleared"));
       return;
     }
     const shrunk = prepare(stage, blob, job.morph);
     const still = reducedMotion();
-    // 画面（上次关窗时的）先解码好再动：边动边解码会卡出一百多毫秒的长帧（自查量到过）
-    const img = fake.querySelector("img");
-    const decoded = img ? img.decode().catch(() => {}) : Promise.resolve();
+    // 画面（上次关窗时的）先解码、画好再动：边动边解码会卡出一百多毫秒的长帧（自查量到过）
+    const canvas = shotRef.current;
+    const decoded = canvas && job.morph.snapshot ? paintSnapshot(canvas, job.morph.snapshot) : Promise.resolve();
     if (job.kind === "open") {
       stage.style.transform = still ? "none" : shrunk;
       fake.style.opacity = still ? "1" : "0";
@@ -186,11 +215,7 @@ export function StageApp({ initial }: { initial: Settings }) {
     <div ref={stageRef} hidden className="absolute" style={style}>
       <div ref={blobRef} className="absolute inset-0 overflow-hidden bg-notch">
         <div ref={fakeRef} className="absolute inset-0">
-          {snapshot ? (
-            <img alt="" src={snapshot} className="size-full object-cover" draggable={false} />
-          ) : (
-            <Skeleton settings={settings} />
-          )}
+          {snapshot ? <canvas ref={shotRef} className="block size-full" /> : <Skeleton settings={settings} />}
         </div>
       </div>
     </div>
