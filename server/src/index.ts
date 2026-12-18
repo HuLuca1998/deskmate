@@ -38,6 +38,13 @@ import { createSystemShell } from "./windows/system-shell.ts";
  * 也不预留空的渲染进程（SpareRendererForSitePerProcess）。要在 app ready 之前设
  */
 app.commandLine.appendSwitch("process-per-site");
+/**
+ * 画面合成交给 CPU，不用 GPU（adr-035 补记）。实测 1240×800 的客户端窗口一露出来，GPU 合成要 150～180MB
+ * （整窗三缓冲加离屏合成，页面的模糊、阴影、圆角全去掉也只降到 146MB），开合几次涨到 350MB；
+ * CPU 合成整个 GPU 进程 44～120MB。岛长成客户端的整屏形变量过帧：6 次开合丢 5～10 帧，
+ * GPU 合成同样量是 7～22 帧；动画期间 CPU 18%（GPU 合成 15%），闲着 1.3%（2.2%）。
+ */
+app.commandLine.appendSwitch("disable-gpu-compositing");
 app.commandLine.appendSwitch(
   "disable-features",
   "IsolateSandboxedIframes,SpareRendererForSitePerProcess",
