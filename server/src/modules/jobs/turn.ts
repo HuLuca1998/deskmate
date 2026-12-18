@@ -1,0 +1,394 @@
+import { lastReply } from "../../chat/dispatch/text.ts";
+import type { JobState } from "../../contract/chat/views.ts";
+import type { JobOutcome } from "../../contract/jobs.ts";
+import { accept } from "./checks.ts";
+import type { Engine } from "./engine.ts";
+import { currentSession, isLive, type Job } from "./model.ts";
+import * as sys from "./sys.ts";
+import {
+  cut,
+  envelope,
+  minutes,
+  reportLine,
+  reworkText,
+  tooEarlyText,
+} from "./text.ts";
+
+/**
+ * 一轮结束后的收尾（adr-036 §8、§10）：看工作区、跑验收、定这一轮怎么收的、出现场清单、放租约、
+ * 给管理者一条事件（一轮只一条：有报告的是 REPORT，没有的是 TURN_ENDED）。
+ * 派遣那一层确认这个对话安静了（没有排着的话、名下没有在干的下级）才叫到这里。
+ */
+
+const WORK_NUDGES = 2;
+
+const stateOf = (o: JobOutcome): JobState =>
+  o === "done" || o === "unverified"
+    ? "done"
+    : o === "timed_out" || o === "cancelled"
+      ? "stopped"
+      : o === "rejected" || o === "blocked" || o === "no_report"
+        ? "exhausted"
+        : "failed";
+
+export class Turns {
+  private readonly e: Engine;
+  /** 正在收尾的（验收要跑一会儿）：同一轮不收两次 */
+  private readonly busy = new Set<string>();
+
+  constructor(e: Engine) {
+    this.e = e;
+    e.lateEnd = (s, stop) => void this.end(s, stop);
+  }
+
+  /** 空转被停下的主对话（派遣那一层报的）：这一路记成 stalled */
+  spun(session: string, why: string): void {
+    const job = this.e.store.bySession(session);
+    if (!job || !isLive(job.life)) return;
+    if (!this.e.stopping.has(job.id))
+      this.e.stopping.set(job.id, {
+        outcome: "stalled",
+        reason: why.slice(0, 500),
+        processes: [],
+        cleanup: [],
+        done: [],
+      });
+    void this.end(session, "cancelled");
+  }
+
+  async end(session: string, stop: string): Promise<void> {
+    const e = this.e;
+    const job = e.store.bySession(session);
+    if (!job || currentSession(job) !== session || job.life === "closed")
+      return;
+    const st = e.stopping.get(job.id);
+    // 等着发给它的话（插不进去排着的）：接着发，这一轮的结束不算交活
+    if (!st) {
+      const next = e.pending.get(job.id)?.shift();
+      if (next !== undefined) {
+        try {
+          e.d.sessions.send(session, next, {});
+        } catch {
+          e.pending.get(job.id)?.unshift(next);
+        }
+        return;
+      }
+    }
+    if (!isLive(job.life)) {
+      this.untracked(job, session);
+      return;
+    }
+    if (this.busy.has(job.id)) return;
+    this.busy.add(job.id);
+    try {
+      await this.finish(job, session, stop);
+    } finally {
+      this.busy.delete(job.id);
+    }
+  }
+
+  /** 不是管理者开的一轮（主人直接在对话里说了话）：告诉管理者 */
+  private untracked(job: Job, session: string): void {
+    const events = this.e.d.sessions.get(session).events;
+    let start = -1;
+    for (let i = events.length - 1; i >= 0; i--)
+      if (events[i]?.type === "turnStart") {
+        start = i;
+        break;
+      }
+    const opener = start > 0 ? events[start - 1] : undefined;
+    if (opener?.type === "user")
+      this.e.emit(job, "owner_spoke", "wake", [
+        "OWNER spoke to it directly",
+        `"${cut(opener.text, 160)}"`,
+        `it answered: ${cut(lastReply(events), 160)}`,
+      ]);
+  }
+
+  private async finish(job: Job, session: string, stop: string): Promise<void> {
+    const e = this.e;
+    const st = e.stopping.get(job.id);
+    e.disarm(job.id);
+    const now = Date.now();
+    const worked = now - (job.turnStartedAt ?? now);
+    const report = job.report;
+    const ws = job.workspace;
+    const dir = ws?.dir ?? e.d.projectPath(job.projectId) ?? process.cwd();
+    if (ws && job.perms.commit === "system")
+      await sys.commitAll(
+        dir,
+        `${job.label}: ${report?.summary.split("\n")[0] ?? `turn ${job.turn}`}\n\nCommitted by Deskmate for job ${job.id}.`,
+      );
+    const obs = ws ? await sys.observe(dir, ws.base) : undefined;
+    const commands = [...(e.cmds.get(job.id)?.values() ?? [])].map((c) => ({
+      cmd: c.cmd,
+      ...(c.exit !== undefined ? { exit: c.exit } : { exit: null }),
+      ...(c.done ? { tookS: Math.round((c.done - c.at) / 1000) } : {}),
+    }));
+    const refs = report
+      ? sys.checkRefs(
+          dir,
+          [
+            report.summary,
+            ...report.items.map((i) => `${i.evidence ?? ""}`),
+            ...report.unfinished,
+          ].join("\n"),
+        )
+      : [];
+    await this.checkMain(job);
+    const events = e.d.sessions.get(session).events;
+    const raw = e.d.sessions.raw(session);
+    job.observed = {
+      ...(obs ?? {}),
+      commands: commands.slice(-80),
+      refs,
+      violations: job.violations,
+      asks: job.asks.length,
+      tells: job.tells,
+      ...(raw?.usage ? { usage: raw.usage } : {}),
+    };
+    // —— 这一轮怎么收的 ——
+    let outcome: JobOutcome;
+    let reason: string | undefined;
+    if (st) {
+      outcome = st.outcome;
+      reason = st.reason;
+    } else if (stop === "cancelled") {
+      outcome = "cancelled";
+      reason =
+        "the turn was cancelled (by the owner in the app, or by the agent)";
+    } else if (stop === "max_tokens" || stop === "max_turn_requests") {
+      outcome = "interrupted";
+      reason = "its context or turn limit was reached";
+    } else if (stop !== "end_turn") {
+      const detail = events.findLast((x) => x.type === "error");
+      const text =
+        detail?.type === "error" ? `${detail.detail ?? detail.key}` : stop;
+      const tripped = e.health.trip(job.agent, text);
+      outcome = tripped ? "interrupted" : "failed";
+      reason = tripped ? `${tripped}: ${cut(text, 300)}` : cut(text, 400);
+    } else if (!report) {
+      outcome = "no_report";
+      // 最短工作时长没到、还没交报告：送回去接着干（不往上报）
+      if (this.tooEarly(job, worked, now)) return;
+    } else {
+      if (this.tooEarly(job, worked, now, true)) return;
+      outcome = "unverified";
+      const blocked = job.asks.some(
+        (a) => a.kind === "question" && a.noDefault && !a.answer,
+      );
+      if (blocked) outcome = "blocked";
+      if (job.acceptance && !blocked) {
+        job.life = "verifying";
+        e.touch(job);
+        const v = await accept({
+          job,
+          dir,
+          repo: e.d.projectPath(job.projectId) ?? dir,
+          ...(ws?.base ? { base: ws.base } : {}),
+          report,
+          uncommitted:
+            (obs?.uncommitted.length ?? 0) + (obs?.untracked.length ?? 0),
+          runners: e.store.settings.runners,
+        });
+        job.checks = v.checks.map((c) => ({ ...c }));
+        if (v.failures.length === 0) outcome = "done";
+        else if (job.autoLeft > 0) {
+          job.autoLeft -= 1;
+          job.workedMs += worked;
+          job.life = "idle";
+          this.release(job);
+          e.touch(job);
+          await e.begin(
+            job,
+            envelope(job, "rework", reworkText(job, v.failures)),
+          );
+          return;
+        } else {
+          outcome = "rejected";
+          reason = cut(v.failures.join(" | "), 600);
+        }
+      }
+    }
+    job.workedMs += worked;
+    const abnormal =
+      outcome === "timed_out" ||
+      outcome === "cancelled" ||
+      outcome === "interrupted" ||
+      outcome === "stalled" ||
+      outcome === "failed";
+    if (abnormal)
+      job.scene = {
+        why: outcome,
+        ...(reason ? { reason } : {}),
+        at: now,
+        ...(ws
+          ? {
+              workspace: {
+                path: ws.dir,
+                branch: ws.branch,
+                base: ws.base,
+                ...(obs ?? {}),
+              },
+            }
+          : {}),
+        wasDoing: commands.filter((c) => c.exit === null).slice(-3),
+        lastMessage: cut(lastReply(events), 600),
+        transcript: `session ${session}`,
+        processes: st?.processes ?? [],
+        leases: job.leases.filter((l) => l.when === "turn"),
+        cleanup: st?.cleanup ?? [],
+        report: { given: report !== undefined },
+        unanswered: job.asks
+          .filter((a) => !a.answer)
+          .map((a) => ({ request_id: a.id, question: a.question })),
+      };
+    else delete job.scene;
+    this.release(job);
+    job.life = "idle";
+    job.outcome = outcome;
+    if (reason) job.reason = reason;
+    else delete job.reason;
+    e.d.roles.ended(session, stateOf(outcome), raw?.usage?.used);
+    e.touch(job);
+    e.emit(
+      job,
+      report && !abnormal ? "report" : "turn_ended",
+      "wake",
+      this.lineOf(
+        job,
+        outcome,
+        reason,
+        obs,
+        commands.length,
+        st?.processes.length ?? 0,
+        worked,
+      ),
+    );
+    if (
+      raw?.usage &&
+      raw.usage.size > 0 &&
+      raw.usage.used / raw.usage.size > 0.8
+    )
+      e.emit(job, "context_high", "carry", [
+        `CONTEXT ${Math.round((raw.usage.used / raw.usage.size) * 100)}% used`,
+        job.handoff
+          ? "the next jobs__send continues in a fresh session with a handoff"
+          : "consider a new job",
+      ]);
+    if (st) {
+      e.stopping.delete(job.id);
+      for (const done of st.done) done();
+    }
+    e.base.delete(job.id);
+    e.pump();
+  }
+
+  /** 最短工作时长没到、活没做完：送回去接着干，时限接着原来的（§8.2） */
+  private tooEarly(
+    job: Job,
+    worked: number,
+    now: number,
+    reported = false,
+  ): boolean {
+    const min = job.limits.minWorkS * 1000;
+    if (min <= 0 || worked + job.workedMs >= min || job.nudges >= WORK_NUDGES)
+      return false;
+    if (
+      reported &&
+      job.report?.items.every((i) => i.status === "done") &&
+      job.report.items.length > 0
+    )
+      return false;
+    job.nudges += 1;
+    const left = Math.round((min - worked - job.workedMs) / 60_000);
+    const text = tooEarlyText(
+      job,
+      minutes(worked + job.workedMs),
+      Math.round(min / 60_000),
+      left,
+    );
+    void now;
+    this.e.rearm(job, true);
+    try {
+      this.e.d.sessions.send(
+        currentSession(job),
+        envelope(job, "directive", text),
+        {},
+      );
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  /** 这一轮拿的租约放掉（整单的留着） */
+  private release(job: Job): void {
+    job.leases = job.leases.filter((l) => l.when === "job");
+  }
+
+  /** 主仓库的分支在这一轮里被动过没有（§9.2 事后查）；活单自己的分支、别的活单的分支不算 */
+  private async checkMain(job: Job): Promise<void> {
+    const project = this.e.d.projectPath(job.projectId);
+    const before = this.e.refs.get(job.id);
+    this.e.refs.delete(job.id);
+    if (!project || !before || !job.workspace?.own) return;
+    const after = await sys.refsOf(project);
+    const mine = new Set(
+      this.e.store.jobs.map((j) => j.workspace?.branch).filter(Boolean),
+    );
+    const moved = Object.keys({ ...before, ...after }).filter(
+      (b) => !mine.has(b) && before[b] !== after[b],
+    );
+    if (moved.length > 0)
+      await this.e.violate(
+        job,
+        `branch(es) outside its worktree changed during its turn: ${moved.slice(0, 5).join(", ")} (it may also have been you or another tool)`,
+        false,
+      );
+  }
+
+  private lineOf(
+    job: Job,
+    outcome: JobOutcome,
+    reason: string | undefined,
+    obs: sys.Observed | undefined,
+    commands: number,
+    killed: number,
+    worked: number,
+  ): string[] {
+    const repo = obs
+      ? `${obs.commits.length} commit(s), ${obs.uncommitted.length + obs.untracked.length} uncommitted`
+      : "";
+    const checks = job.checks?.length
+      ? `checks ${job.checks.filter((c) => c.verdict === "pass").length}/${job.checks.length} pass`
+      : "";
+    const r = job.report;
+    if (
+      r &&
+      outcome !== "timed_out" &&
+      outcome !== "cancelled" &&
+      outcome !== "interrupted" &&
+      outcome !== "failed" &&
+      outcome !== "stalled"
+    )
+      return reportLine(r, [
+        outcome,
+        checks,
+        repo,
+        `${minutes(worked)} min`,
+        reason ? cut(reason, 120) : "",
+      ]);
+    return [
+      `TURN_ENDED ${outcome}`,
+      reason ? cut(reason, 140) : "",
+      `worked ${minutes(worked)} min`,
+      repo,
+      commands ? `${commands} command(s)` : "",
+      killed ? `killed ${killed} process(es)` : "",
+      outcome === "no_report"
+        ? "no task__report; see jobs__result"
+        : "scene in jobs__result",
+    ];
+  }
+}

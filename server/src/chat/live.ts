@@ -74,6 +74,8 @@ export class LiveSession {
   /** 握过手、还在接会话的那条连接（只为读 hello） */
   private handshaken: AgentLink | undefined;
   private running = false;
+  /** 一轮进行中并进来的话（whenBusy 是 merge 的那家）：先回来的那一轮不算结束，等它们都回来 */
+  private merged: Promise<string>[] = [];
   /** 这一轮的 turnEnd 已经记了（主人关掉时当场记的），收尾时不再记 */
   private ended = false;
   /** 轮外的话正在来：quiet 到点记 turnEnd */
@@ -111,6 +113,11 @@ export class LiveSession {
   }
 
   /** 连上（已经连着就直接回）：起进程、握手、新建或接上会话、重设主人选过的配置项 */
+  /** agent 进程号（adr-036 §8.3） */
+  get pid(): number | undefined {
+    return this.link?.pid;
+  }
+
   ensure(): Promise<AgentLink> {
     if (this.link) return Promise.resolve(this.link);
     this.opening ??= this.open().finally(() => {
@@ -299,6 +306,11 @@ export class LiveSession {
             preface === undefined ? said : `${preface}\n\n${said}`,
             extra?.blocks,
           );
+      // 并进来的话（adr-036 §4.4）：agy 收到一轮中途的话时上一轮先以正常结束收场，再接着干；等它们都回来才算这一轮结束
+      while (this.merged.length > 0) {
+        const next = this.merged.shift();
+        if (next) stop = await next;
+      }
     } catch (err) {
       // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
       if (this.closing) stop = "cancelled";
@@ -323,7 +335,13 @@ export class LiveSession {
   async steer(text: string): Promise<SteerOutcome> {
     if (!this.link || !this.running) return "idle";
     const method = this.agent.steerMethod;
-    return method ? this.link.steer(this.acpId, text, method) : "failed";
+    if (method) return this.link.steer(this.acpId, text, method);
+    // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
+    if (this.agent.whenBusy === "merge") {
+      this.merged.push(this.link.prompt(this.acpId, text).catch(() => "error"));
+      return "injected";
+    }
+    return "failed";
   }
 
   /** 停下这一轮：没答的卡片回「取消」，再通知 agent */

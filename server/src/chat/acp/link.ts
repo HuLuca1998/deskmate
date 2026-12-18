@@ -70,6 +70,11 @@ export class AgentLink {
   }
 
   /** 连上、握手。声明 elicitation.form；不声明 fs、terminal（adr-017 §5） */
+  /** agent 进程号（adr-036 §8.3）；进程内的假 agent 没有 */
+  get pid(): number | undefined {
+    return this.transport.pid;
+  }
+
   static async open(
     transport: Transport,
     handlers: LinkHandlers,

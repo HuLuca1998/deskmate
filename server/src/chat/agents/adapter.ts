@@ -76,6 +76,11 @@ export interface AgentAdapter extends Command {
    */
   access?(mode: string): Access | undefined;
   /**
+   * 反过来：四档里的一档换成这家的模式取值（外部管理者派活时按权限字段设，adr-036 §9.2）。
+   * 这家没有那一档的回 undefined，由调用方退一档
+   */
+  modeFor?(tier: Access): string | undefined;
+  /**
    * 这家有没有「只能看、看不用问」的权限模式（读文件、跑命令都在只读的沙箱里，不弹权限）：有就写它的取值。
    * 目标的验收角色优先用有这种模式的一家（adr-026 §3.14）：既改不了东西，又不用为每条 ls、cat 找人放行
    */

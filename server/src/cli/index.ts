@@ -7,6 +7,7 @@ import { parseSse } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { resolveDeskmateHome } from "../store/home.ts";
 import { HELP, parseArgs, routeLines } from "./args.ts";
+import { watchJobs } from "./jobs-watch.ts";
 import { runMcpBridge } from "./mcp-bridge.ts";
 
 /**
@@ -136,6 +137,8 @@ async function main() {
       () => readRuntime()?.port,
       process.env.DESKMATE_MCP_TOKEN,
     );
+  if (command.kind === "jobsWatch")
+    return watchJobs(readRuntime, command, json);
   const rt = readRuntime();
   if (!rt) return offline();
   if (command.kind === "events") return follow(rt, json);

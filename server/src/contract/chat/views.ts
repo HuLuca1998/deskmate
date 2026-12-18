@@ -119,6 +119,8 @@ const sessionMeta = obj({
   /** 在自己的工作区里干时的目录和分支（adr-031 §4）；在项目目录里就没有 */
   cwd: opt(str()),
   branch: opt(str(500)),
+  /** 外部管理者派来的活单（adr-036）：管理者的编号 */
+  manager: opt(str(64)),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

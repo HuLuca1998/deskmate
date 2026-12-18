@@ -80,6 +80,8 @@ export interface DispatchDeps {
    * stop 是这一轮怎么结束的
    */
   idle?(id: string, stop: string): void;
+  /** 没有上级的对话因为空转被停下了（§3.15）：外部管理者派的活单要把它报给管理者（adr-036） */
+  spun?(id: string, why: string): void;
 }
 
 const WAKE_MS = 1500;
@@ -381,6 +383,7 @@ export class DispatchService {
     const spun = this.watch.ended(id);
     if (spun) {
       if (s.parent && s.job === "working") this.finish(s, "failed", spun);
+      else if (!s.parent) this.d.spun?.(id, spun);
       return;
     }
     // 归档前那一轮补评分结束了：交回去接着归档，不做别的

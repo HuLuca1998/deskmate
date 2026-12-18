@@ -69,6 +69,13 @@ export const agy: AgentAdapter = {
 
   // 1.5.27 实测的四个模式；plan 只做计划，按最低一档；agy 没有「全都不问」的模式
   access: (mode) => AGY_ACCESS[mode],
+  // plan 只做计划不干活，ask 一档用 default
+  modeFor: (tier) =>
+    tier === "full"
+      ? undefined
+      : Object.entries(AGY_ACCESS).find(
+          ([m, a]) => a === tier && m !== "plan",
+        )?.[0],
 
   systemPromptMeta: (text) => ({
     antigravity: { systemPrompt: { append: text } },

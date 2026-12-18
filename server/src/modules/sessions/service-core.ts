@@ -413,3 +413,31 @@ export class SessionCore {
     });
   }
 }
+
+/**
+ * 别人派来的对话存盘里多带的几样：别的 agent 派的下级（adr-026）有上级、记着这一路活还在做；
+ * 外部管理者派的活单（adr-036）没有上级，记管理者的编号。自己的工作区两种都可以有
+ */
+export function childFields(child?: {
+  parent?: string;
+  manager?: string;
+  role?: string;
+  step?: string;
+  cwd?: string;
+  branch?: string;
+}): Partial<StoredSession> {
+  if (!child) return {};
+  const out: Partial<StoredSession> = {};
+  if (child.parent)
+    Object.assign(out, { parent: child.parent, job: "working" });
+  if (child.manager) out.manager = child.manager;
+  if (child.role) out.role = child.role;
+  if (child.step) out.step = child.step;
+  if (child.cwd)
+    Object.assign(
+      out,
+      { cwd: child.cwd },
+      child.branch ? { branch: child.branch } : {},
+    );
+  return out;
+}

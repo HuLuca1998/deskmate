@@ -9,6 +9,14 @@ export type Command =
   | { kind: "call"; route: RouteName; body?: unknown }
   | { kind: "events" }
   | { kind: "mcpBridge" }
+  /** 外部管理者盯自己的活单（adr-036 §7.3）：tail 一直跟，wait 等到一条就退 */
+  | {
+      kind: "jobsWatch";
+      manager: string;
+      after?: number;
+      once: boolean;
+      timeoutS?: number;
+    }
   | { kind: "routes" }
   | { kind: "help" };
 
@@ -99,6 +107,33 @@ export function parseArgs(argv: readonly string[]): Parsed {
         label: rest[0] ?? "cli",
         readonly: rest.includes("--readonly"),
       });
+    case "jobs list":
+      return call("jobsGetState");
+    case "jobs tail":
+    case "jobs wait": {
+      const flag = (name: string) => {
+        const i = rest.indexOf(name);
+        return i >= 0 ? rest[i + 1] : undefined;
+      };
+      const manager = flag("--manager");
+      const after = flag("--after");
+      const timeout = flag("--timeout");
+      if (!manager) return { command: { kind: "help" }, json };
+      return {
+        command: {
+          kind: "jobsWatch",
+          manager,
+          once: action === "wait",
+          ...(after !== undefined && /^\d+$/.test(after)
+            ? { after: Number(after) }
+            : {}),
+          ...(timeout !== undefined && /^\d+$/.test(timeout)
+            ? { timeoutS: Number(timeout) }
+            : {}),
+        },
+        json,
+      };
+    }
     case "mcp-bridge":
       return { command: { kind: "mcpBridge" }, json };
     case "events":
@@ -125,6 +160,11 @@ export const HELP = `deskmate <resource> <action> [args] [--json]
   mcp list                       MCP servers and tools the owner manages (adr-016)
   mcp mount [label] [--readonly] issue an MCP gateway mount for one agent session
   mcp-bridge                     stdio MCP server that relays to the gateway (token in DESKMATE_MCP_TOKEN)
+  jobs list                      outside-manager connections and their jobs (adr-036)
+  jobs tail --manager <id> [--after <seq>]
+                                 one line per event that needs the manager; run it as a background monitor
+  jobs wait --manager <id> [--after <seq>] [--timeout <s>]
+                                 print the next such event(s) and exit
   events                         follow the push stream, Ctrl-C to stop
   routes                         list every API route
 

@@ -24,6 +24,8 @@ export interface Transport {
   target: acp.Stream | acp.AgentApp;
   kill(): void;
   onExit(cb: (detail: string) => void): void;
+  /** 真进程的进程号（进程内的假 agent 没有） */
+  pid?: number;
 }
 
 export type Launch = (spec: Command, cwd: string) => Transport;
@@ -87,5 +89,6 @@ export const processLauncher =
         else if (!gone) proc.kill();
       },
       onExit: (cb) => exits.push(cb),
+      ...(proc.pid ? { pid: proc.pid } : {}),
     };
   };

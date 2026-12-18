@@ -36,6 +36,9 @@ export const EVENT_TYPES = [
   "projects.changed",
   "roles.changed",
   "goals.changed",
+  /** 外部管理者派的活单（adr-036）：整张状态变了 / 一条给管理者的事件 */
+  "jobs.changed",
+  "jobs.event",
   "sessions.changed",
   "sessions.meta",
   "sessions.event",

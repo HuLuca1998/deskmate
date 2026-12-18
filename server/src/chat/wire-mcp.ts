@@ -39,17 +39,28 @@ export function wireMcp(
   }
   mcp.kernel = {
     list(token) {
+      // 外部管理者的挂载只拿派活的那一组（adr-036 §5）
+      if (chat.jobs.isManagerToken(token))
+        return chat.jobs.managerTools().map((t) => ({ ...t }));
       const session = chat.sessions.originOfMount(token)?.session;
-      return session
-        ? [...chat.dispatch.tools(session), ...chat.goals.tools(session)].map(
-            (t) => ({ ...t }),
-          )
-        : [];
+      if (!session) return [];
+      // 管理者派来的活单：往上说话的四样 + 记计划（派遣工具照给，规矩里说尽量不用，§4.1）
+      const tools = chat.jobs.isJob(session)
+        ? [...chat.jobs.taskTools(), ...chat.dispatch.tools(session)]
+        : [...chat.dispatch.tools(session), ...chat.goals.tools(session)];
+      return tools.map((t) => ({ ...t }));
     },
     call(token, name, args) {
+      const asManager = chat.jobs.callManager(token, name, args);
+      if (asManager)
+        return asManager.then((r) => ({
+          content: [{ type: "text", text: r.text }],
+          isError: r.isError,
+        }));
       const session = chat.sessions.originOfMount(token)?.session;
       if (!session) return undefined;
       const done =
+        chat.jobs.callTask(session, name, args) ??
         chat.dispatch.call(session, name, args) ??
         chat.goals.call(session, name, args);
       if (!done) return undefined;

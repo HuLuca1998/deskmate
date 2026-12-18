@@ -54,6 +54,7 @@ import {
 const TOOL_ASK_MS = 45_000;
 
 import {
+  childFields,
   type Mounts,
   SessionCore,
   type SessionDeps,
@@ -224,7 +225,9 @@ export class SessionService extends SessionCore {
     projectId: string,
     agent: AgentId,
     child?: {
-      parent: string;
+      /** 别的 agent 派的下级（adr-026）；外部管理者派的活单没有上级，带 manager（adr-036） */
+      parent?: string;
+      manager?: string;
       role?: string;
       step?: string;
       chosen?: Record<string, string>;
@@ -253,15 +256,7 @@ export class SessionService extends SessionCore {
       },
       config: [],
       mark: randomUUID().slice(0, 8),
-      ...(child
-        ? {
-            parent: child.parent,
-            ...(child.role ? { role: child.role } : {}),
-            ...(child.step ? { step: child.step } : {}),
-            ...(child.cwd ? { cwd: child.cwd, branch: child.branch } : {}),
-            job: "working" as const,
-          }
-        : {}),
+      ...childFields(child),
     };
     // 主对话自己的工作区（adr-031 §4）：要在起进程之前开好
     const space = child
@@ -353,6 +348,11 @@ export class SessionService extends SessionCore {
   /** 在这个对话里开一张卡：主对话的给主人，子对话的照旧交给它的上级；进程没连着回 undefined */
   askIn(id: string, ask: AskContent, signal: AbortSignal) {
     return this.entries.get(id)?.live.askOwner(ask, signal);
+  }
+
+  /** agent 进程号（停一轮时收它起的进程，adr-036 §8.3）；没进程、进程内的假 agent 回 undefined */
+  pidOf(id: string): number | undefined {
+    return this.entries.get(id)?.live.pid;
   }
 
   busy(id: string): boolean {

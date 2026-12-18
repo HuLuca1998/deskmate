@@ -7,6 +7,8 @@ import { AgentSettingsService } from "../modules/agents/service.ts";
 import { fingerprint, runCheck } from "../modules/goals/probe.ts";
 import type { GoalService } from "../modules/goals/service.ts";
 import { createGoals } from "../modules/goals/wire.ts";
+import { JobService, wireJobHooks } from "../modules/jobs/service.ts";
+import { JobStore } from "../modules/jobs/store.ts";
 import { type MountEndpoints, mountServers } from "../modules/mcp/api.ts";
 import type { Vault } from "../modules/mcp/secrets.ts";
 import type { McpService } from "../modules/mcp/service.ts";
@@ -57,6 +59,8 @@ export interface Chat {
   roles: RoleService;
   /** 主对话的目标（adr-026 §3.14） */
   goals: GoalService;
+  /** 外部管理者派的活单（adr-036） */
+  jobs: JobService;
   owner: OwnerService;
   /** 每个 agent 的设置（adr-019） */
   agents: AgentSettingsService;
@@ -92,6 +96,7 @@ export function createChatWith(opts: {
   );
   let sessions: SessionService | undefined;
   let dispatch: DispatchService | undefined;
+  let jobs: JobService | undefined;
   const projects = new ProjectService(
     new JsonFile(opts.home?.configDir, "projects-v1.json"),
     opts.events,
@@ -156,8 +161,12 @@ export function createChatWith(opts: {
       : {}),
     installed,
     // 系统提示词：派遣的规矩 + 项目环境变量的名字和用途（adr-026、adr-031 §2）
+    // 外部管理者派来的活单用它自己的规矩（adr-036 §4.6）
     bridge: (s) =>
-      withVars(dispatch?.bridge(s), varsPrompt(projects.varsOf(s.projectId))),
+      withVars(
+        (s.manager ? jobs?.bridge(s) : undefined) ?? dispatch?.bridge(s),
+        varsPrompt(projects.varsOf(s.projectId)),
+      ),
     // 起 agent 进程时才解开变量的值放进环境；解不开的在对话里说一声
     // 主对话从基础分支单开工作区（adr-031 §4），和子 agent 的放在同一个根下
     ...(opts.home
@@ -165,6 +174,8 @@ export function createChatWith(opts: {
       : {}),
     projectEnv: async (s) => {
       const got = await projects.envOf(s.projectId);
+      // 活单分到的编号（adr-036 §11）
+      if (s.manager) Object.assign(got.env, jobs?.envOf(s.id));
       if (got.missing.length > 0)
         sessions?.note(s.id, {
           t: Date.now(),
@@ -222,7 +233,12 @@ export function createChatWith(opts: {
   dispatch = new DispatchService({
     sessions,
     roles,
-    idle: (id, stop) => void goals.idle(id, stop),
+    // 安静下来的主对话：外部管理者派的活单交给活单那一层收尾，别的交给目标（adr-036、adr-026 §3.14）
+    idle: (id, stop) =>
+      jobs?.isJob(id) ? jobs.turnEnd(id, stop) : void goals.idle(id, stop),
+    spun: (id, why) => {
+      if (jobs?.isJob(id)) jobs.spun(id, why);
+    },
     file: new JsonFile(
       opts.home ? path.join(opts.home.dataDir, "dispatch") : undefined,
       "outbox-v1.json",
@@ -237,6 +253,18 @@ export function createChatWith(opts: {
     agentDir: (agent) =>
       opts.home ? path.join(opts.home.dataDir, "agents", agent) : undefined,
   });
+  jobs = createJobs({
+    home: opts.home,
+    events: opts.events,
+    sessions,
+    roles,
+    projects,
+    mcp: opts.mcp,
+    launch,
+    version: opts.version,
+    ...(opts.supervisor ? { supervisor: opts.supervisor } : {}),
+  });
+  wireJobHooks(sessions, jobs);
   // 启动后补清一次（adr-031 §5）：已归档对话的工作区后来变干净了（比如 PR 合了）就清掉
   if (opts.home)
     setTimeout(() => void sessions?.sweepSpaces(), SWEEP_DELAY_MS).unref();
@@ -246,9 +274,11 @@ export function createChatWith(opts: {
     dispatch,
     roles,
     goals,
+    jobs,
     owner,
     agents,
     shutdown() {
+      jobs?.shutdown();
       roles.flush();
       goals.flush();
       sessions?.shutdown();
@@ -305,5 +335,117 @@ function chatSpacesAt(at: string): NonNullable<SessionDeps["chatSpaces"]> {
         return [];
       }
     },
+  };
+}
+
+/** 外部管理者派活（adr-036）：存盘、挂载、探活、常驻服务都在这里接上 */
+function createJobs(o: {
+  home: { configDir: string; dataDir: string; cacheDir: string } | undefined;
+  events: EventHub;
+  sessions: SessionService;
+  roles: RoleService;
+  projects: ProjectService;
+  mcp: { service: McpService; endpoints: MountEndpoints };
+  launch: Launch;
+  version: string;
+  supervisor?: Supervisor;
+}): JobService {
+  const dir = o.home ? path.join(o.home.dataDir, "dispatch") : undefined;
+  const store = new JobStore({
+    jobs: new JsonFile(dir, "jobs-v1.json"),
+    events: new JsonFile(dir, "job-events-v1.json", { compact: true }),
+    settings: new JsonFile(o.home?.configDir, "job-settings-v1.json"),
+  });
+  return new JobService({
+    store,
+    sessions: o.sessions,
+    roles: o.roles,
+    events: o.events,
+    projectPath: (id) => {
+      try {
+        return o.projects.get(id).path;
+      } catch {
+        return undefined;
+      }
+    },
+    ...(o.home
+      ? { worktrees: path.join(o.home.dataDir, "worktrees", "jobs") }
+      : {}),
+    agents: async () =>
+      (await o.sessions.listAgents()).map((a) => ({
+        id: a.id,
+        installed: a.installed,
+      })),
+    probe: (agent) =>
+      probeCatalog({
+        launch: o.launch,
+        spec: AGENTS[agent],
+        cwd: catalogDir(),
+        version: o.version,
+        timeoutMs: 45_000,
+      }),
+    modeFor: (agent, tier) => AGENTS[agent].modeFor?.(tier),
+    ...(o.supervisor
+      ? {
+          spawn: (spec) => {
+            const child = o.supervisor?.spawn({
+              key: `agent:service:${spec.key}`,
+              kind: "agent",
+              command: process.env.SHELL || "/bin/sh",
+              args: ["-c", spec.command],
+              env: Object.fromEntries(
+                Object.entries({ ...process.env, ...spec.env }).filter(
+                  (e): e is [string, string] => typeof e[1] === "string",
+                ),
+              ),
+              cwd: spec.cwd,
+            });
+            if (!child) throw new Error("could not start the service");
+            // 不读输出的话管道会写满，服务卡住
+            child.proc.stdout?.resume();
+            child.proc.stdin?.end();
+            return {
+              ...(child.proc.pid ? { pid: child.proc.pid } : {}),
+              stop: () => void child.stop(),
+              onExit: (cb) => child.onExit(cb),
+            };
+          },
+        }
+      : {}),
+    mounts: {
+      create: (label) =>
+        o.mcp.service.createMount(label, false, "manager").token,
+      remove: (token) => {
+        o.mcp.service.deleteMount(token);
+      },
+      connect: (token, id) =>
+        connectLines(mountServers(o.mcp.endpoints, token).stdio, id),
+    },
+  });
+}
+
+/** 贴进 Claude Code 的那一段（claude mcp add-json），和挂监视的命令（deskmate jobs tail） */
+function connectLines(
+  stdio: {
+    command: string;
+    args: readonly string[];
+    env: { name: string; value: string }[];
+  },
+  id: string,
+): { connect: string; watch: string } {
+  const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const env = Object.fromEntries(stdio.env.map((e) => [e.name, e.value]));
+  const json = JSON.stringify({
+    type: "stdio",
+    command: stdio.command,
+    args: stdio.args,
+    env,
+  });
+  const cli = stdio.args[0] ?? "";
+  const keep = stdio.env.filter((e) => e.name !== "DESKMATE_MCP_TOKEN");
+  const prefix = keep.map((e) => `${e.name}=${q(e.value)}`).join(" ");
+  return {
+    connect: `claude mcp add-json deskmate ${q(json)}`,
+    watch: `${prefix ? `${prefix} ` : ""}${q(stdio.command)} ${q(cli)} jobs tail --manager ${id}`,
   };
 }

@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   exposedName,
@@ -31,8 +30,10 @@ import {
   type ToolOrigin,
 } from "../../mcp/plugin-tools.ts";
 import {
+  keepMounts,
   type McpState,
   type Mount,
+  newMount,
   readMcpState,
   readSecrets,
   type ServerSetting,
@@ -262,14 +263,9 @@ export class McpService {
   }
 
   /** 给一个会话发挂载（adr-016 §4）：令牌只认网关，调不了 app 的别的接口 */
-  createMount(label: string, readonly: boolean): Mount {
-    const mount = {
-      token: randomBytes(24).toString("base64url"),
-      label,
-      readonly,
-      at: Date.now(),
-    };
-    this.state.mounts = [...this.state.mounts, mount].slice(-MAX_MOUNTS);
+  createMount(label: string, readonly: boolean, role?: "manager"): Mount {
+    const mount = newMount(label, readonly, role);
+    this.state.mounts = keepMounts([...this.state.mounts, mount], MAX_MOUNTS);
     this.save();
     this.viewChanged();
     return mount;
@@ -317,6 +313,8 @@ export class McpService {
 
   /** 一个会话现在拿得到的工具；开着没连上的先连（最多等一会儿，连不上用上次存的清单） */
   async listFor(mount: Mount): Promise<Record<string, unknown>[]> {
+    // 外部管理者只拿内核派活的那一组，不用等下游连上（adr-036 §5）
+    if (mount.role === "manager") return this.kernel?.list(mount.token) ?? [];
     const waits = this.descs().map((d) => this.ensure(d));
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([
@@ -539,6 +537,8 @@ export class McpService {
   }
 
   private visible(mount: Mount): Exposure[] {
+    // 外部管理者只派活：插件和 MCP 服务的工具不给它（adr-036 §5）
+    if (mount.role === "manager") return [];
     return this.exposures().filter(
       (e) => e.enabled && (!mount.readonly || e.ownerRead),
     );

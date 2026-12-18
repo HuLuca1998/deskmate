@@ -58,6 +58,8 @@ const stored = obj({
   branch: opt(str(200)),
   base: opt(str(200)),
   mark: opt(str(64)),
+  /** 外部管理者派来的活单的对话（adr-036）：值是管理者的编号 */
+  manager: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;
 

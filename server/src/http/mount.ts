@@ -19,6 +19,8 @@ import { goalsApi } from "../modules/goals/api.ts";
 import type { GoalService } from "../modules/goals/service.ts";
 import { islandApi } from "../modules/island/api.ts";
 import type { IslandService } from "../modules/island/service.ts";
+import { jobsApi } from "../modules/jobs/api.ts";
+import type { JobService } from "../modules/jobs/service.ts";
 import { type MountEndpoints, mcpApi } from "../modules/mcp/api.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { mediaApi } from "../modules/media/api.ts";
@@ -101,6 +103,8 @@ export interface Services {
     roles: RoleService;
     /** 主对话的目标（adr-026 §3.14） */
     goals: GoalService;
+    /** 外部管理者派的活单（adr-036） */
+    jobs: JobService;
     /** 派遣服务：接口不直接用它，无头自查拿它摆示例数据 */
     dispatch?: DispatchService;
   };
@@ -135,6 +139,7 @@ export function mountAll(s: Services): Router {
     ...projectsApi(s.chat.projects),
     ...rolesApi(s.chat.roles),
     ...goalsApi(s.chat.goals),
+    ...jobsApi(s.chat.jobs),
     ...sessionsApi(s.chat.sessions),
     ...ownerApi(s.chat.owner),
     ...agentsApi(s.chat.agents),

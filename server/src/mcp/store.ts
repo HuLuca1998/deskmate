@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { record } from "../contract/chat/shape.ts";
 import {
   type McpEntry,
@@ -37,6 +38,8 @@ export interface Mount {
   label: string;
   readonly: boolean;
   at: number;
+  /** 外部管理者的挂载（adr-036）：只拿 jobs__* 这一组，不拿插件和 MCP 服务的工具；不会因为挂载多了被挤掉 */
+  role?: "manager";
 }
 
 export interface McpState {
@@ -114,6 +117,7 @@ export function readMcpState(raw: unknown): McpState {
         label: readLabel(m.label, 80) ?? "",
         readonly: m.readonly,
         at: m.at,
+        ...(m.role === "manager" ? { role: "manager" as const } : {}),
       });
   }
   return { owners, servers, mounts };
@@ -133,4 +137,20 @@ export function readSecrets(
     out[id] = inner;
   }
   return out;
+}
+
+/** 新发一个挂载：令牌随机，只认网关 */
+export function newMount(
+  label: string,
+  readonly: boolean,
+  role?: "manager",
+): Mount {
+  const token = randomBytes(24).toString("base64url");
+  return { token, label, readonly, at: Date.now(), ...(role ? { role } : {}) };
+}
+
+/** 对话的挂载只留最近的 max 个；管理者的挂载不跟着被挤掉（主人发的，撤了才没，adr-036） */
+export function keepMounts(all: Mount[], max: number): Mount[] {
+  const others = new Set(all.filter((m) => m.role !== "manager").slice(-max));
+  return all.filter((m) => m.role === "manager" || others.has(m));
 }
