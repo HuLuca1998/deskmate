@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { memo, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { appendBlocks, newBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { isProminent } from "../../../../server/src/contract/chat/dispatch-view.ts";
@@ -22,7 +21,7 @@ import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat
 import { pickView, type Receipt, type ToolView, viewSummary } from "../../../../server/src/contract/chat/tool-views.ts";
 import * as chatApi from "../../api/chat.ts";
 import { Collapse } from "../../components/collapse.tsx";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useAction } from "../../hooks/use-action.ts";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { usePlugins } from "../../hooks/use-plugins.ts";
@@ -108,23 +107,21 @@ function RawToggleButton({ active, onToggle }: { active: boolean; onToggle(): vo
   const { t } = useT();
   const label = active ? t("chat:tool.raw.hide") : t("chat:tool.raw.show");
   return (
-    <Tip label={label}>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={label}
-        aria-pressed={active}
-        onClick={onToggle}
-        className={cn(
-          " shrink-0 rounded-sm",
-          active
-            ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
-            : "text-muted-foreground hover:text-foreground",
-        )}
-      >
-        <Code2 />
-      </Button>
-    </Tip>
+    <TipButton
+      label={label}
+      variant="ghost"
+      size="icon-xs"
+      aria-pressed={active}
+      onClick={onToggle}
+      className={cn(
+        " shrink-0 rounded-sm",
+        active
+          ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Code2 />
+    </TipButton>
   );
 }
 
@@ -215,55 +212,46 @@ function ReceiptRow({
 
         <div className="flex shrink-0 items-center gap-0.5">
           {receipt.changes.length > 0 ? (
-            <Tip label={t("chat:tool.receipt.viewChanges")}>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                data-receipt-diff=""
-                aria-label={t("chat:tool.receipt.viewChanges")}
-                onClick={() => setDiffOpen(true)}
-                className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <FileDiff />
-              </Button>
-            </Tip>
-          ) : null}
-          {canUndo ? (
-            <Tip label={undoLabel}>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                data-receipt-action={isUndone ? "redo" : "undo"}
-                aria-label={undoLabel}
-                aria-busy={undoAction.pending}
-                disabled={undoAction.pending}
-                onClick={handleUndo}
-                className={cn(
-                  " rounded-sm",
-                  isUndone
-                    ? "text-primary-text hover:bg-primary-soft"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                {undoAction.pending ? <LoaderCircle className="animate-spin" /> : isUndone ? <Redo2 /> : <Undo2 />}
-              </Button>
-            </Tip>
-          ) : null}
-          <Tip label={open ? t("chat:tool.collapse") : t("chat:tool.expand")}>
-            <Button
+            <TipButton
+              label={t("chat:tool.receipt.viewChanges")}
               variant="ghost"
               size="icon-xs"
-              aria-expanded={open}
-              aria-label={open ? t("chat:tool.collapse") : t("chat:tool.expand")}
-              onClick={() => setOpen((v) => !v)}
-              className="rounded-sm text-muted-foreground/70 hover:bg-secondary hover:text-foreground"
+              data-receipt-diff=""
+              onClick={() => setDiffOpen(true)}
+              className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
-              <ChevronRight
-                aria-hidden
-                className={cn("transition-transform duration-(--dur-1)", open && "rotate-90")}
-              />
-            </Button>
-          </Tip>
+              <FileDiff />
+            </TipButton>
+          ) : null}
+          {canUndo ? (
+            <TipButton
+              label={undoLabel}
+              variant="ghost"
+              size="icon-xs"
+              data-receipt-action={isUndone ? "redo" : "undo"}
+              aria-busy={undoAction.pending}
+              disabled={undoAction.pending}
+              onClick={handleUndo}
+              className={cn(
+                " rounded-sm",
+                isUndone
+                  ? "text-primary-text hover:bg-primary-soft"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              {undoAction.pending ? <LoaderCircle className="animate-spin" /> : isUndone ? <Redo2 /> : <Undo2 />}
+            </TipButton>
+          ) : null}
+          <TipButton
+            label={open ? t("chat:tool.collapse") : t("chat:tool.expand")}
+            variant="ghost"
+            size="icon-xs"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="rounded-sm text-muted-foreground/70 hover:bg-secondary hover:text-foreground"
+          >
+            <ChevronRight aria-hidden className={cn("transition-transform duration-(--dur-1)", open && "rotate-90")} />
+          </TipButton>
         </div>
       </div>
 

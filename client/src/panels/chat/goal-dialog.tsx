@@ -1,11 +1,10 @@
 import { Check, LoaderCircle, Plus, Terminal, Trash2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { type Goal, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
 import type { GoalDraft } from "../../api/dispatch.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { parseOptionalBudget } from "./goal-view.ts";
 
@@ -117,20 +116,18 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{t("dispatch:goal.dialog.criteria")}</span>
-              <Tip label={t("dispatch:goal.dialog.addCriterion")}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-xs"
-                  data-goal-add-criterion=""
-                  aria-label={t("dispatch:goal.dialog.addCriterion")}
-                  disabled={rows.length >= 50}
-                  onClick={() => setRows((prev) => [...prev, makeRow()])}
-                  className="rounded-sm"
-                >
-                  <Plus />
-                </Button>
-              </Tip>
+              <TipButton
+                label={t("dispatch:goal.dialog.addCriterion")}
+                type="button"
+                variant="secondary"
+                size="icon-xs"
+                data-goal-add-criterion=""
+                disabled={rows.length >= 50}
+                onClick={() => setRows((prev) => [...prev, makeRow()])}
+                className="rounded-sm"
+              >
+                <Plus />
+              </TipButton>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -150,18 +147,16 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
                       onChange={(e) => updateRow(row.key, { text: e.currentTarget.value })}
                       className="h-7 flex-1 text-base select-text sm:text-xs"
                     />
-                    <Tip label={t("dispatch:goal.dialog.removeCriterion")}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t("dispatch:goal.dialog.removeCriterion")}
-                        onClick={() => removeRow(row.key)}
-                        className="shrink-0 rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                      >
-                        <Trash2 />
-                      </Button>
-                    </Tip>
+                    <TipButton
+                      label={t("dispatch:goal.dialog.removeCriterion")}
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => removeRow(row.key)}
+                      className="shrink-0 rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                    >
+                      <Trash2 />
+                    </TipButton>
                   </div>
                   <div className="flex items-center gap-1.5 pl-5">
                     <Terminal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -216,33 +211,29 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
         </div>
 
         <DialogFooter className="m-0 shrink-0 border-t border-border bg-muted/40 px-4 py-3">
-          <Tip label={cancelLabel}>
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              aria-label={cancelLabel}
-              disabled={pending}
-              onClick={onClose}
-              className="rounded-lg"
-            >
-              <X />
-            </Button>
-          </Tip>
-          <Tip label={saveLabel}>
-            <Button
-              type="button"
-              size="icon"
-              data-goal-save=""
-              aria-label={saveLabel}
-              aria-busy={pending}
-              disabled={!valid || pending}
-              onClick={() => void submit()}
-              className="rounded-lg"
-            >
-              {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            </Button>
-          </Tip>
+          <TipButton
+            label={cancelLabel}
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled={pending}
+            onClick={onClose}
+            className="rounded-lg"
+          >
+            <X />
+          </TipButton>
+          <TipButton
+            label={saveLabel}
+            type="button"
+            size="icon"
+            data-goal-save=""
+            aria-busy={pending}
+            disabled={!valid || pending}
+            onClick={() => void submit()}
+            className="rounded-lg"
+          >
+            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+          </TipButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

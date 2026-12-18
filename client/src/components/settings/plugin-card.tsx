@@ -13,7 +13,7 @@ import { isDesktop } from "../../lib/platform.ts";
 import { isErrored } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { Collapse } from "../collapse.tsx";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
 import {
@@ -169,56 +169,50 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
           </span>
         </div>
         {canRestart ? (
-          <Tip label={restartLabel}>
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              aria-label={restartLabel}
-              aria-busy={actions.restart.pending || undefined}
-              disabled={actions.restart.pending}
-              onClick={() => void actions.restart.run(id)}
-              className="rounded-md"
-            >
-              {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
-            </Button>
-          </Tip>
-        ) : null}
-        <Tip label={upgradeLabel}>
-          <Button
-            variant={view.hasUpdate && !view.review ? "default" : "ghost"}
+          <TipButton
+            label={restartLabel}
+            variant="secondary"
             size="icon-sm"
-            data-plugin-check-upgrade=""
-            aria-label={upgradeLabel}
-            aria-busy={view.busy || undefined}
-            disabled={view.busy}
-            onClick={() => void runUpgrade()}
+            aria-busy={actions.restart.pending || undefined}
+            disabled={actions.restart.pending}
+            onClick={() => void actions.restart.run(id)}
             className="rounded-md"
           >
-            {view.busy ? (
-              <LoaderCircle className="animate-spin" />
-            ) : view.hasUpdate && !view.review ? (
-              <ArrowUpCircle />
-            ) : (
-              <RefreshCw />
-            )}
-          </Button>
-        </Tip>
+            {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
+          </TipButton>
+        ) : null}
+        <TipButton
+          label={upgradeLabel}
+          variant={view.hasUpdate && !view.review ? "default" : "ghost"}
+          size="icon-sm"
+          data-plugin-check-upgrade=""
+          aria-busy={view.busy || undefined}
+          disabled={view.busy}
+          onClick={() => void runUpgrade()}
+          className="rounded-md"
+        >
+          {view.busy ? (
+            <LoaderCircle className="animate-spin" />
+          ) : view.hasUpdate && !view.review ? (
+            <ArrowUpCircle />
+          ) : (
+            <RefreshCw />
+          )}
+        </TipButton>
         <span aria-hidden className="h-4 w-px bg-border" />
-        <Tip label={removeLabel}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-            aria-label={removeLabel}
-            aria-expanded={removing}
-            onClick={() => {
-              updates.dismiss(id);
-              setRemoving((r) => !r);
-            }}
-          >
-            <Trash2 />
-          </Button>
-        </Tip>
+        <TipButton
+          label={removeLabel}
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+          aria-expanded={removing}
+          onClick={() => {
+            updates.dismiss(id);
+            setRemoving((r) => !r);
+          }}
+        >
+          <Trash2 />
+        </TipButton>
         <Switch
           aria-label={t(plugin.enabled ? "plugins:enable.off" : "plugins:enable.on", { name })}
           checked={plugin.enabled}
@@ -232,32 +226,28 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {isDesktop ? (
-            <Tip label={openStateLabel}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={openStateLabel}
-                disabled={storage.open.pending}
-                onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
-                className="rounded-md text-muted-foreground"
-              >
-                <FolderOpen />
-              </Button>
-            </Tip>
-          ) : null}
-          {isDesktop ? <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" /> : null}
-          <Tip label={clearCacheLabel}>
-            <Button
+            <TipButton
+              label={openStateLabel}
               variant="ghost"
               size="icon-sm"
-              aria-label={clearCacheLabel}
-              disabled={storage.clear.pending || cacheBytes === 0}
-              onClick={() => void clearCache()}
-              className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+              disabled={storage.open.pending}
+              onClick={() => void storage.open.run({ target: "pluginState", pluginId: id })}
+              className="rounded-md text-muted-foreground"
             >
-              <Eraser />
-            </Button>
-          </Tip>
+              <FolderOpen />
+            </TipButton>
+          ) : null}
+          {isDesktop ? <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" /> : null}
+          <TipButton
+            label={clearCacheLabel}
+            variant="ghost"
+            size="icon-sm"
+            disabled={storage.clear.pending || cacheBytes === 0}
+            onClick={() => void clearCache()}
+            className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+          >
+            <Eraser />
+          </TipButton>
         </div>
       </div>
       {view.checkError ? (

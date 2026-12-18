@@ -1,13 +1,12 @@
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import {
   resolveSection,
   type SettingItem,
@@ -129,17 +128,17 @@ export function SettingsDialog(props: DialogProps) {
       >
         <header className="flex h-[52px] shrink-0 items-center justify-between pr-3 pl-5">
           <DialogTitle className="truncate text-sm font-semibold">{t("settings:title")}</DialogTitle>
-          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("common:close")}
-              onClick={props.onClose}
-              className="rounded-md"
-            >
-              <X />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("common:close")}
+            shortcut="Esc"
+            side="bottom"
+            variant="ghost"
+            size="icon-sm"
+            onClick={props.onClose}
+            className="rounded-md"
+          >
+            <X />
+          </TipButton>
         </header>
         <div className="grid min-h-0 flex-1 grid-cols-[224px_minmax(0,1fr)]">
           <nav className="flex flex-col gap-3 overflow-y-auto overscroll-contain px-3 pt-1 pb-3.5">

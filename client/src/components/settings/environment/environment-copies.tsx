@@ -1,12 +1,11 @@
 import { ArrowUpCircle, Check, Copy, LoaderCircle, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ToolCopy, ToolView } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { envStore } from "./env-store.ts";
 import { sourceLabel, tilde, updating } from "./env-view.ts";
 import { ToolIconBtn } from "./environment-tool-parts.tsx";
@@ -39,17 +38,15 @@ function CopyPathBtn({ path }: { path: string }) {
 
   const label = t(copied ? "settings:env.copiedPath" : "settings:env.copyPath");
   return (
-    <Tip label={label}>
-      <Button
-        size="icon-xs"
-        variant="ghost"
-        aria-label={label}
-        onClick={copy}
-        className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-      >
-        {copied ? <Check className="text-ok" /> : <Copy />}
-      </Button>
-    </Tip>
+    <TipButton
+      label={label}
+      size="icon-xs"
+      variant="ghost"
+      onClick={copy}
+      className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+    >
+      {copied ? <Check className="text-ok" /> : <Copy />}
+    </TipButton>
   );
 }
 

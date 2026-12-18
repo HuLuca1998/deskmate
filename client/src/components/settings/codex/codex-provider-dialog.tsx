@@ -1,7 +1,6 @@
 import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { CodexProvider } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
-import { Tip } from "../../tooltip.tsx";
+import { TipButton } from "../../tooltip.tsx";
 import {
   buildProviderPatch,
   type ProviderDraft,
@@ -238,30 +237,26 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
         </div>
 
         <DialogFooter>
-          <Tip label={t("settings:codex.providers.dialog.cancel")}>
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label={t("settings:codex.providers.dialog.cancel")}
-              onClick={onClose}
-              disabled={save.pending}
-              className="rounded-lg"
-            >
-              <X />
-            </Button>
-          </Tip>
-          <Tip label={t("settings:codex.providers.dialog.save")}>
-            <Button
-              size="icon"
-              aria-label={t("settings:codex.providers.dialog.save")}
-              aria-busy={save.pending || undefined}
-              onClick={() => void submit()}
-              disabled={!canSubmit}
-              className="rounded-lg"
-            >
-              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("settings:codex.providers.dialog.cancel")}
+            variant="secondary"
+            size="icon"
+            onClick={onClose}
+            disabled={save.pending}
+            className="rounded-lg"
+          >
+            <X />
+          </TipButton>
+          <TipButton
+            label={t("settings:codex.providers.dialog.save")}
+            size="icon"
+            aria-busy={save.pending || undefined}
+            onClick={() => void submit()}
+            disabled={!canSubmit}
+            className="rounded-lg"
+          >
+            {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+          </TipButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

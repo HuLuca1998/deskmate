@@ -1,7 +1,6 @@
 import { FolderKanban, FolderPlus, History } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AgentId, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
@@ -12,7 +11,7 @@ import { inClient } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { requestSessionsScope } from "../../panels/sessions/sessions.ts";
 import { ProjectSettingsDialog } from "../projects/project-settings.tsx";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { revealAddedProject } from "./project-added.ts";
@@ -121,18 +120,16 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
     inClient ? void actions.addProject.run().then(revealAddedProject) : show({ kind: "pickFolder" });
   const addButton = (primary: boolean) =>
     primary ? (
-      <Tip label={add}>
-        <Button
-          size="icon-sm"
-          data-project-add=""
-          aria-label={add}
-          disabled={actions.addProject.pending}
-          onClick={onAddProject}
-          className="rounded-md"
-        >
-          <FolderPlus />
-        </Button>
-      </Tip>
+      <TipButton
+        label={add}
+        size="icon-sm"
+        data-project-add=""
+        disabled={actions.addProject.pending}
+        onClick={onAddProject}
+        className="rounded-md"
+      >
+        <FolderPlus />
+      </TipButton>
     ) : (
       <Tip label={add}>
         <button

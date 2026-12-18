@@ -1,11 +1,10 @@
 import { ArrowUpCircle, Check, CloudOff, LoaderCircle, RefreshCw, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { type Translate, useT } from "../../i18n/use-t.ts";
 import type { UpdateOutcome } from "../../plugins/plugin-updates.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import {
   type FormattedUpdateError,
   formatUpdateError,
@@ -101,20 +100,18 @@ export function CheckErrorStrip(props: { pluginId: string; error: string; checki
       <Tip label={props.error}>
         <span className="min-w-0 flex-1 truncate">{t("plugins:upgrade.checkFailed")}</span>
       </Tip>
-      <Tip label={recheckLabel}>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          data-plugin-recheck={props.pluginId}
-          disabled={props.checking}
-          aria-label={recheckLabel}
-          aria-busy={props.checking || undefined}
-          onClick={props.onRecheck}
-          className="rounded-sm text-muted-foreground hover:text-foreground"
-        >
-          <RefreshCw className={cn(props.checking && "animate-spin")} />
-        </Button>
-      </Tip>
+      <TipButton
+        label={recheckLabel}
+        variant="ghost"
+        size="icon-xs"
+        data-plugin-recheck={props.pluginId}
+        disabled={props.checking}
+        aria-busy={props.checking || undefined}
+        onClick={props.onRecheck}
+        className="rounded-sm text-muted-foreground hover:text-foreground"
+      >
+        <RefreshCw className={cn(props.checking && "animate-spin")} />
+      </TipButton>
     </div>
   );
 }
@@ -135,17 +132,15 @@ export function UpdateErrorStrip(props: { pluginId: string; error: FormattedUpda
           <small className="font-mono text-2xs opacity-80">{t("messages:traceId", { id: props.error.traceId })}</small>
         ) : null}
       </div>
-      <Tip label={closeLabel}>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={closeLabel}
-          onClick={props.onDismiss}
-          className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
-        >
-          <X />
-        </Button>
-      </Tip>
+      <TipButton
+        label={closeLabel}
+        variant="ghost"
+        size="icon-xs"
+        onClick={props.onDismiss}
+        className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+      >
+        <X />
+      </TipButton>
     </div>
   );
 }

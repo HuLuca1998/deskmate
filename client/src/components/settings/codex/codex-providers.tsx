@@ -1,13 +1,12 @@
 import { Check, Pencil, Plus, Server, Terminal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CodexProvider } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { ProviderDialog } from "./codex-provider-dialog.tsx";
 import { canDeleteProvider, isLocked } from "./codex-view.ts";
 
@@ -66,18 +65,16 @@ export function CodexProvidersCard() {
           <span className="text-xs font-medium text-muted-foreground tabular-nums">
             {t("settings:codex.providers.count", { count: codex.providers.length })}
           </span>
-          <Tip label={t("settings:codex.providers.add")}>
-            <Button
-              size="icon-xs"
-              variant="secondary"
-              aria-label={t("settings:codex.providers.add")}
-              disabled={unreadable}
-              onClick={openAdd}
-              className="rounded-sm"
-            >
-              <Plus />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("settings:codex.providers.add")}
+            size="icon-xs"
+            variant="secondary"
+            disabled={unreadable}
+            onClick={openAdd}
+            className="rounded-sm"
+          >
+            <Plus />
+          </TipButton>
         </div>
 
         {codex.providers.length === 0 ? (
@@ -157,44 +154,38 @@ export function CodexProvidersCard() {
 
                   <div className="flex shrink-0 items-center gap-1">
                     {!active ? (
-                      <Tip label={t("settings:codex.providers.use")}>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={t("settings:codex.providers.use")}
-                          disabled={providerLocked || save.pending}
-                          onClick={() => void switchTo(p)}
-                          className="rounded-sm text-muted-foreground hover:bg-primary-soft hover:text-primary-text"
-                        >
-                          <Check />
-                        </Button>
-                      </Tip>
+                      <TipButton
+                        label={t("settings:codex.providers.use")}
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={providerLocked || save.pending}
+                        onClick={() => void switchTo(p)}
+                        className="rounded-sm text-muted-foreground hover:bg-primary-soft hover:text-primary-text"
+                      >
+                        <Check />
+                      </TipButton>
                     ) : null}
-                    <Tip label={t("settings:codex.providers.edit")}>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={t("settings:codex.providers.edit")}
-                        disabled={unreadable}
-                        onClick={() => openEdit(p)}
-                        className="rounded-sm text-muted-foreground hover:text-foreground"
-                      >
-                        <Pencil />
-                      </Button>
-                    </Tip>
+                    <TipButton
+                      label={t("settings:codex.providers.edit")}
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={unreadable}
+                      onClick={() => openEdit(p)}
+                      className="rounded-sm text-muted-foreground hover:text-foreground"
+                    >
+                      <Pencil />
+                    </TipButton>
                     <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
-                    <Tip label={deleteLabel}>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={deleteLabel}
-                        disabled={!deletable || save.pending}
-                        onClick={() => setRemoving(p)}
-                        className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                      >
-                        <Trash2 />
-                      </Button>
-                    </Tip>
+                    <TipButton
+                      label={deleteLabel}
+                      size="icon-xs"
+                      variant="ghost"
+                      disabled={!deletable || save.pending}
+                      onClick={() => setRemoving(p)}
+                      className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                    >
+                      <Trash2 />
+                    </TipButton>
                   </div>
                 </li>
               );

@@ -1,6 +1,5 @@
 import { Monitor, Moon, Palette, PanelLeft, PanelLeftClose, PanelLeftOpen, RotateCcw, Sun } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
@@ -20,7 +19,7 @@ import {
 } from "../../../../server/src/contract/theme/themes.ts";
 import { i18n } from "../../i18n/index.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 import { Segmented } from "./segmented.tsx";
 
@@ -241,17 +240,15 @@ const ITEMS: SettingItem[] = [
     control: (env) => (
       <Translated k="settings:resetDock.name">
         {(label) => (
-          <Tip label={label}>
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              aria-label={label}
-              onClick={() => resetWithUndo(env)}
-              className="rounded-md"
-            >
-              <RotateCcw />
-            </Button>
-          </Tip>
+          <TipButton
+            label={label}
+            variant="secondary"
+            size="icon-sm"
+            onClick={() => resetWithUndo(env)}
+            className="rounded-md"
+          >
+            <RotateCcw />
+          </TipButton>
         )}
       </Translated>
     ),

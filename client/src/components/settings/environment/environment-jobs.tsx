@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import type { JobView } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { lastLogLine } from "./env-view.ts";
 
@@ -184,36 +184,32 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {hasFullLog ? (
-            <Tip label={toggleLabel}>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={toggleLabel}
-                aria-expanded={expanded}
-                onClick={() => setExpanded((v) => !v)}
-                className="rounded-sm text-muted-foreground"
-              >
-                <ChevronRight
-                  className={cn(
-                    "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                    expanded && "rotate-90",
-                  )}
-                />
-              </Button>
-            </Tip>
+            <TipButton
+              label={toggleLabel}
+              size="icon-xs"
+              variant="ghost"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="rounded-sm text-muted-foreground"
+            >
+              <ChevronRight
+                className={cn(
+                  "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                  expanded && "rotate-90",
+                )}
+              />
+            </TipButton>
           ) : null}
           {live ? (
-            <Tip label={t("settings:env.cancelJob", { name })}>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={t("settings:env.cancelJob", { name })}
-                onClick={() => onCancel(job.id)}
-                className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-              >
-                <X />
-              </Button>
-            </Tip>
+            <TipButton
+              label={t("settings:env.cancelJob", { name })}
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => onCancel(job.id)}
+              className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+            >
+              <X />
+            </TipButton>
           ) : null}
         </div>
       </div>

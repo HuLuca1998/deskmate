@@ -13,7 +13,7 @@ import type { Project, ProjectVar } from "../../../../server/src/contract/chat/v
 import * as api from "../../api/projects.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { Group, useProjectSaved } from "./parts.tsx";
 
 /**
@@ -91,23 +91,12 @@ function VarForm({ project, initial, onDone }: { project: Project; initial?: Pro
         onChange={(e) => setValue(e.currentTarget.value)}
       />
       <div className="flex justify-end gap-2 pt-1">
-        <Tip label={cancel}>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-sm"
-            aria-label={cancel}
-            onClick={onDone}
-            className={ICON}
-          >
-            <X />
-          </Button>
-        </Tip>
-        <Tip label={ok}>
-          <Button type="submit" size="icon-sm" aria-label={ok} disabled={!ready || save.pending} className={ICON}>
-            <Check />
-          </Button>
-        </Tip>
+        <TipButton label={cancel} type="button" variant="secondary" size="icon-sm" onClick={onDone} className={ICON}>
+          <X />
+        </TipButton>
+        <TipButton label={ok} type="submit" size="icon-sm" disabled={!ready || save.pending} className={ICON}>
+          <Check />
+        </TipButton>
       </div>
     </form>
   );
@@ -140,16 +129,12 @@ function VarRow({ project, v, last, onEdit }: { project: Project; v: ProjectVar;
           </div>
           {v.purpose ? <small className="text-xs leading-[1.45] text-muted-foreground">{v.purpose}</small> : null}
         </div>
-        <Tip label={edit}>
-          <Button variant="ghost" size="icon-sm" aria-label={edit} onClick={onEdit} className={ICON}>
-            <Pencil className="size-3.5" />
-          </Button>
-        </Tip>
-        <Tip label={remove}>
-          <Button variant="ghost" size="icon-sm" aria-label={remove} onClick={() => setAsking(true)} className={ICON}>
-            <Trash2 className="size-3.5" />
-          </Button>
-        </Tip>
+        <TipButton label={edit} variant="ghost" size="icon-sm" onClick={onEdit} className={ICON}>
+          <Pencil className="size-3.5" />
+        </TipButton>
+        <TipButton label={remove} variant="ghost" size="icon-sm" onClick={() => setAsking(true)} className={ICON}>
+          <Trash2 className="size-3.5" />
+        </TipButton>
       </div>
       {asking ? (
         // 删掉连存着的值一起没了：让主人拍板，按钮写字（06-ui §5）
@@ -187,19 +172,17 @@ export function ProjectVars({ project }: { project: Project }) {
       // 没有钥匙串（纯 Node 起的服务）：值是明文存的，写明白（adr-031 §2）
       note={t(project.plainSecrets ? "shell:projects.vars.notePlain" : "shell:projects.vars.note")}
       action={
-        <Tip label={add}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            data-project-var-add=""
-            aria-label={add}
-            disabled={editing !== undefined || full}
-            onClick={() => setEditing("")}
-            className={ICON}
-          >
-            <Plus />
-          </Button>
-        </Tip>
+        <TipButton
+          label={add}
+          variant="ghost"
+          size="icon-sm"
+          data-project-var-add=""
+          disabled={editing !== undefined || full}
+          onClick={() => setEditing("")}
+          className={ICON}
+        >
+          <Plus />
+        </TipButton>
       }
     >
       {vars.length === 0 && editing !== "" ? (

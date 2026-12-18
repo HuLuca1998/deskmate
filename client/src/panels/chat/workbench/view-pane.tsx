@@ -1,8 +1,7 @@
 import { LoaderCircle, RotateCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Tip } from "../../../components/tooltip.tsx";
+import { TipButton } from "../../../components/tooltip.tsx";
 import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { PluginErrorPanel } from "../../../plugins/plugin-error-panel.tsx";
@@ -134,17 +133,15 @@ function PluginViewBody({ session, project, view, className }: ViewPaneBodyProps
           <p className="m-0 text-xs font-medium text-foreground">
             {t(loadState === "timeout" ? "chat:workbench.loadTimeout" : "chat:workbench.loadFailed", { name })}
           </p>
-          <Tip label={retryLabel}>
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              aria-label={retryLabel}
-              onClick={() => setAttempt((n) => n + 1)}
-              className="rounded-md"
-            >
-              <RotateCw />
-            </Button>
-          </Tip>
+          <TipButton
+            label={retryLabel}
+            variant="secondary"
+            size="icon-sm"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="rounded-md"
+          >
+            <RotateCw />
+          </TipButton>
         </div>
       ) : null}
     </div>

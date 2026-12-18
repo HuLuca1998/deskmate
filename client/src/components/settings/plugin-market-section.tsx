@@ -1,7 +1,6 @@
 import { ArrowRight, ArrowUpCircle, Check, Download, ExternalLink, LoaderCircle, RefreshCw, Store } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
@@ -10,7 +9,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import rawMarket from "../../plugins/plugin-market.json";
 import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
 import {
   CheckErrorStrip,
@@ -122,40 +121,36 @@ function MarketHeader(props: {
       {summary.installedCount > 0 ? (
         <div className="flex shrink-0 items-center gap-1.5">
           {showUpdateAll ? (
-            <Tip label={updateAllLabel}>
-              <Button
-                size="sm"
-                variant="default"
-                data-market-update-all=""
-                aria-label={updateAllLabel}
-                aria-busy={summary.updatingCount > 0 || undefined}
-                disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
-                onClick={props.onUpdateAll}
-                className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 rounded-md px-2.5"
-              >
-                {summary.updatingCount > 0 ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : (
-                  <ArrowUpCircle className="size-3.5" />
-                )}
-                <span className="font-mono text-caption font-semibold tabular-nums">{updateCount}</span>
-              </Button>
-            </Tip>
-          ) : null}
-          <Tip label={recheckLabel}>
-            <Button
-              size="icon-sm"
-              variant="secondary"
-              data-market-recheck=""
-              aria-label={recheckLabel}
-              aria-busy={checking || undefined}
-              disabled={checking || summary.updatingCount > 0}
-              onClick={props.onRecheck}
-              className="rounded-md"
+            <TipButton
+              label={updateAllLabel}
+              size="sm"
+              variant="default"
+              data-market-update-all=""
+              aria-busy={summary.updatingCount > 0 || undefined}
+              disabled={summary.updatingCount > 0 || summary.actionableIds.length === 0}
+              onClick={props.onUpdateAll}
+              className="h-7 animate-[dm-pop-in_var(--dur-2)_var(--ease-pop)_backwards] gap-1.5 rounded-md px-2.5"
             >
-              <RefreshCw className={cn(checking && "animate-spin")} />
-            </Button>
-          </Tip>
+              {summary.updatingCount > 0 ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <ArrowUpCircle className="size-3.5" />
+              )}
+              <span className="font-mono text-caption font-semibold tabular-nums">{updateCount}</span>
+            </TipButton>
+          ) : null}
+          <TipButton
+            label={recheckLabel}
+            size="icon-sm"
+            variant="secondary"
+            data-market-recheck=""
+            aria-busy={checking || undefined}
+            disabled={checking || summary.updatingCount > 0}
+            onClick={props.onRecheck}
+            className="rounded-md"
+          >
+            <RefreshCw className={cn(checking && "animate-spin")} />
+          </TipButton>
         </div>
       ) : null}
     </div>
@@ -287,48 +282,42 @@ function MarketCard({
           {installed ? (
             <>
               {showUpdateBtn ? (
-                <Tip label={updateOneLabel}>
-                  <Button
-                    variant="default"
-                    size="icon-sm"
-                    data-market-update={entry.id}
-                    disabled={view.busy}
-                    aria-label={updateOneLabel}
-                    aria-busy={view.busy || undefined}
-                    onClick={onUpdate}
-                    className="rounded-md"
-                  >
-                    {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
-                  </Button>
-                </Tip>
-              ) : null}
-              <Tip label={t("plugins:installed.open", { name })}>
-                <Button
-                  variant="secondary"
+                <TipButton
+                  label={updateOneLabel}
+                  variant="default"
                   size="icon-sm"
-                  aria-label={t("plugins:installed.open", { name })}
-                  onClick={onOpenInstalled}
+                  data-market-update={entry.id}
+                  disabled={view.busy}
+                  aria-busy={view.busy || undefined}
+                  onClick={onUpdate}
                   className="rounded-md"
                 >
-                  <ArrowRight className="size-4" />
-                </Button>
-              </Tip>
-            </>
-          ) : (
-            <Tip label={t("plugins:market.install", { name })}>
-              <Button
-                variant="default"
+                  {view.busy ? <LoaderCircle className="animate-spin" /> : <ArrowUpCircle />}
+                </TipButton>
+              ) : null}
+              <TipButton
+                label={t("plugins:installed.open", { name })}
+                variant="secondary"
                 size="icon-sm"
-                data-market-install={entry.id}
-                disabled={inspecting}
-                aria-label={t("plugins:market.install", { name })}
-                aria-busy={inspecting || undefined}
-                onClick={() => void startInstall()}
+                onClick={onOpenInstalled}
                 className="rounded-md"
               >
-                {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
-              </Button>
-            </Tip>
+                <ArrowRight className="size-4" />
+              </TipButton>
+            </>
+          ) : (
+            <TipButton
+              label={t("plugins:market.install", { name })}
+              variant="default"
+              size="icon-sm"
+              data-market-install={entry.id}
+              disabled={inspecting}
+              aria-busy={inspecting || undefined}
+              onClick={() => void startInstall()}
+              className="rounded-md"
+            >
+              {inspecting ? <LoaderCircle className="animate-spin" /> : <Download />}
+            </TipButton>
           )}
         </div>
       </div>

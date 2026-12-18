@@ -26,7 +26,7 @@ import { type GoalStatus, OVERALL_CRITERION } from "../../../../server/src/contr
 import type { GoalAction } from "../../api/dispatch.ts";
 import { Collapse } from "../../components/collapse.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { GoalDialog } from "./goal-dialog.tsx";
@@ -175,20 +175,18 @@ function GoalIconButton(p: {
   children: ReactNode;
 }) {
   return (
-    <Tip label={p.label}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        data-goal-action={p.action}
-        aria-label={p.label}
-        disabled={p.disabled}
-        onClick={p.onClick}
-        className={cn("rounded-sm", p.tone ?? "text-muted-foreground hover:bg-secondary hover:text-foreground")}
-      >
-        {p.children}
-      </Button>
-    </Tip>
+    <TipButton
+      label={p.label}
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      data-goal-action={p.action}
+      disabled={p.disabled}
+      onClick={p.onClick}
+      className={cn("rounded-sm", p.tone ?? "text-muted-foreground hover:bg-secondary hover:text-foreground")}
+    >
+      {p.children}
+    </TipButton>
   );
 }
 
@@ -206,11 +204,9 @@ function GoalEmpty({ onSet }: { onSet(): void }) {
         <Target className="size-4" aria-hidden />
       </span>
       <p className="m-0 max-w-64 text-caption leading-relaxed text-muted-foreground">{t("dispatch:goal.empty")}</p>
-      <Tip label={label}>
-        <Button size="icon-sm" data-goal-set="" aria-label={label} onClick={onSet} className="rounded-md">
-          <Plus />
-        </Button>
-      </Tip>
+      <TipButton label={label} size="icon-sm" data-goal-set="" onClick={onSet} className="rounded-md">
+        <Plus />
+      </TipButton>
     </div>
   );
 }
@@ -405,20 +401,18 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                 ) : null}
               </div>
               {!isClaimed && !rejecting ? (
-                <Tip label={t("dispatch:goal.actions.reject")}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon-xs"
-                    data-goal-action="reject"
-                    aria-label={t("dispatch:goal.actions.reject")}
-                    disabled={pending}
-                    onClick={() => setRejecting(true)}
-                    className="shrink-0 rounded-sm"
-                  >
-                    <Undo2 />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={t("dispatch:goal.actions.reject")}
+                  type="button"
+                  variant="secondary"
+                  size="icon-xs"
+                  data-goal-action="reject"
+                  disabled={pending}
+                  onClick={() => setRejecting(true)}
+                  className="shrink-0 rounded-sm"
+                >
+                  <Undo2 />
+                </TipButton>
               ) : null}
             </div>
           </div>
@@ -441,19 +435,17 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
                 }}
                 className="h-7 flex-1 text-base select-text sm:text-xs"
               />
-              <Tip label={t("dispatch:goal.actions.rejectSend")}>
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  data-goal-reject-send=""
-                  aria-label={t("dispatch:goal.actions.rejectSend")}
-                  disabled={pending}
-                  onClick={() => void sendReject()}
-                  className="rounded-sm"
-                >
-                  <Send />
-                </Button>
-              </Tip>
+              <TipButton
+                label={t("dispatch:goal.actions.rejectSend")}
+                type="button"
+                size="icon-xs"
+                data-goal-reject-send=""
+                disabled={pending}
+                onClick={() => void sendReject()}
+                className="rounded-sm"
+              >
+                <Send />
+              </TipButton>
               <GoalIconButton label={t("dispatch:goal.cancel")} disabled={pending} onClick={() => setRejecting(false)}>
                 <X />
               </GoalIconButton>

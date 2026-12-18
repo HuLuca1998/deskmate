@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -29,7 +28,7 @@ import type {
 } from "../../../../../server/src/contract/mcp.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { approvalMixed, formatMcpError, matchesToolQuery } from "./mcp-helpers.ts";
 import { McpSecretsSection } from "./mcp-secrets.tsx";
 import { McpToolRow } from "./mcp-tool-row.tsx";
@@ -263,17 +262,15 @@ export function McpServerRow(props: McpServerRowProps) {
                     <code className="block min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary/50 px-2.5 py-1.5 font-mono text-caption leading-snug whitespace-nowrap text-foreground/90 select-text">
                       {server.target}
                     </code>
-                    <Tip label={copyLabel}>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        className="shrink-0 rounded-sm text-muted-foreground"
-                        aria-label={copyLabel}
-                        onClick={copyTarget}
-                      >
-                        {copied ? <Check className="text-ok" /> : <Copy />}
-                      </Button>
-                    </Tip>
+                    <TipButton
+                      label={copyLabel}
+                      variant="ghost"
+                      size="icon-xs"
+                      className="shrink-0 rounded-sm text-muted-foreground"
+                      onClick={copyTarget}
+                    >
+                      {copied ? <Check className="text-ok" /> : <Copy />}
+                    </TipButton>
                   </div>
                 </div>
               ) : null}
@@ -319,34 +316,30 @@ export function McpServerRow(props: McpServerRowProps) {
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <Tip label={restartLabel}>
-                    <Button
-                      variant="secondary"
-                      size="icon-xs"
-                      aria-label={restartLabel}
-                      aria-busy={restarting || undefined}
-                      disabled={restarting || pending.restart}
-                      onClick={() => void handleRestart()}
-                      className="rounded-sm"
-                    >
-                      {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-                    </Button>
-                  </Tip>
+                  <TipButton
+                    label={restartLabel}
+                    variant="secondary"
+                    size="icon-xs"
+                    aria-busy={restarting || undefined}
+                    disabled={restarting || pending.restart}
+                    onClick={() => void handleRestart()}
+                    className="rounded-sm"
+                  >
+                    {restarting ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+                  </TipButton>
                   {isOwner ? (
                     <>
                       <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
-                      <Tip label={removeLabel}>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                          aria-label={removeLabel}
-                          aria-expanded={confirmRemove}
-                          onClick={() => setConfirmRemove((v) => !v)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </Tip>
+                      <TipButton
+                        label={removeLabel}
+                        variant="ghost"
+                        size="icon-xs"
+                        className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                        aria-expanded={confirmRemove}
+                        onClick={() => setConfirmRemove((v) => !v)}
+                      >
+                        <Trash2 />
+                      </TipButton>
                     </>
                   ) : null}
                 </div>
@@ -362,29 +355,25 @@ export function McpServerRow(props: McpServerRowProps) {
                     </b>
                     <small className="text-caption text-muted-foreground">{t("mcp:server.removeNote")}</small>
                   </div>
-                  <Tip label={t("mcp:server.removeCancel")}>
-                    <Button
-                      variant="secondary"
-                      size="icon-xs"
-                      aria-label={t("mcp:server.removeCancel")}
-                      onClick={() => setConfirmRemove(false)}
-                      className="rounded-sm"
-                    >
-                      <X />
-                    </Button>
-                  </Tip>
-                  <Tip label={t("mcp:server.removeConfirm")}>
-                    <Button
-                      variant="destructive"
-                      size="icon-xs"
-                      aria-label={t("mcp:server.removeConfirm")}
-                      disabled={pending.remove}
-                      onClick={() => void handleRemove()}
-                      className="rounded-sm"
-                    >
-                      <Trash2 />
-                    </Button>
-                  </Tip>
+                  <TipButton
+                    label={t("mcp:server.removeCancel")}
+                    variant="secondary"
+                    size="icon-xs"
+                    onClick={() => setConfirmRemove(false)}
+                    className="rounded-sm"
+                  >
+                    <X />
+                  </TipButton>
+                  <TipButton
+                    label={t("mcp:server.removeConfirm")}
+                    variant="destructive"
+                    size="icon-xs"
+                    disabled={pending.remove}
+                    onClick={() => void handleRemove()}
+                    className="rounded-sm"
+                  >
+                    <Trash2 />
+                  </TipButton>
                 </div>
               </div>
             </Collapse>

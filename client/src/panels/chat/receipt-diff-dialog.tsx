@@ -1,11 +1,10 @@
 import { FileDiff, X } from "lucide-react";
 import { useMemo } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { ReceiptState } from "../../../../server/src/contract/chat/events.ts";
 import type { Receipt, ReceiptChange } from "../../../../server/src/contract/chat/tool-views.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { changeKind, diffLineStats, diffLines, isMultilineChange } from "./tool-views.ts";
 
@@ -212,17 +211,15 @@ export function ReceiptDiffDialog({
                 <span>{t("chat:tool.receipt.changesCount", { count: receipt.changes.length })}</span>
               </DialogDescription>
             </div>
-            <Tip label={t("chat:tool.receipt.close")}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("chat:tool.receipt.close")}
-                onClick={() => onOpenChange(false)}
-                className="shrink-0 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <X />
-              </Button>
-            </Tip>
+            <TipButton
+              label={t("chat:tool.receipt.close")}
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onOpenChange(false)}
+              className="shrink-0 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X />
+            </TipButton>
           </div>
         </DialogHeader>
 

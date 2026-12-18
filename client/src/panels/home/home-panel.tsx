@@ -1,9 +1,8 @@
 import { LayoutGrid, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { FrameMeter } from "../../lib/frames.ts";
 import { DUR, exit } from "../../lib/motion.ts";
@@ -276,16 +275,9 @@ export function HomePanel({ registry, layout, edit, pinned = false }: HomePanelP
           </span>
           <p className="text-sm text-muted-foreground">{t("shell:home.empty")}</p>
           {edit ? (
-            <Tip label={t("shell:home.edit")}>
-              <Button
-                variant="default"
-                size="icon"
-                aria-label={t("shell:home.edit")}
-                onClick={() => edit.setEditing(true)}
-              >
-                <SquarePen />
-              </Button>
-            </Tip>
+            <TipButton label={t("shell:home.edit")} variant="default" size="icon" onClick={() => edit.setEditing(true)}>
+              <SquarePen />
+            </TipButton>
           ) : null}
         </div>
       ) : null}

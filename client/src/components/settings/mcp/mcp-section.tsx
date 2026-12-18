@@ -1,6 +1,5 @@
 import { Info, LoaderCircle, Plug, Plus, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { McpServerView } from "../../../../../server/src/contract/mcp.ts";
@@ -9,7 +8,7 @@ import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { pluginTextKey } from "../../../plugins/plugin-text.ts";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { Segmented } from "../segmented.tsx";
 import { AddMcpDialog } from "./add-mcp-dialog.tsx";
@@ -170,17 +169,15 @@ function McpManager() {
           ) : null}
         </div>
         {servers.length > 0 ? (
-          <Tip label={addLabel}>
-            <Button
-              size="icon-sm"
-              data-mcp-add=""
-              aria-label={addLabel}
-              onClick={() => setAddOpen(true)}
-              className="shrink-0 rounded-md"
-            >
-              <Plus />
-            </Button>
-          </Tip>
+          <TipButton
+            label={addLabel}
+            size="icon-sm"
+            data-mcp-add=""
+            onClick={() => setAddOpen(true)}
+            className="shrink-0 rounded-md"
+          >
+            <Plus />
+          </TipButton>
         ) : null}
       </div>
 
@@ -242,17 +239,15 @@ function McpManager() {
             <b className="text-sm font-semibold text-foreground">{t("mcp:empty.title")}</b>
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t("mcp:empty.note")}</p>
           </div>
-          <Tip label={addLabel}>
-            <Button
-              size="icon"
-              data-mcp-empty-add=""
-              aria-label={addLabel}
-              onClick={() => setAddOpen(true)}
-              className="mt-1 rounded-lg"
-            >
-              <Plus />
-            </Button>
-          </Tip>
+          <TipButton
+            label={addLabel}
+            size="icon"
+            data-mcp-empty-add=""
+            onClick={() => setAddOpen(true)}
+            className="mt-1 rounded-lg"
+          >
+            <Plus />
+          </TipButton>
         </div>
       ) : filtered.length === 0 ? (
         <p className="m-0 rounded-xl bg-secondary/25 px-4 py-9 text-center text-xs text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">

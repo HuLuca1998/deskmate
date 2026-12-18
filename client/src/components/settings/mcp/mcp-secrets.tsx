@@ -1,11 +1,10 @@
 import { Check, Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "../../../i18n/use-t.ts";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 
 interface SecretItem {
   name: string;
@@ -89,19 +88,17 @@ function SecretRow({
             </button>
           </Tip>
         </div>
-        <Tip label={saveLabel}>
-          <Button
-            type="submit"
-            variant={draft ? "default" : "secondary"}
-            size="icon-xs"
-            aria-label={saveLabel}
-            aria-busy={saving || undefined}
-            disabled={!draft || pending || saving}
-            className="rounded-sm"
-          >
-            {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
-          </Button>
-        </Tip>
+        <TipButton
+          label={saveLabel}
+          type="submit"
+          variant={draft ? "default" : "secondary"}
+          size="icon-xs"
+          aria-busy={saving || undefined}
+          disabled={!draft || pending || saving}
+          className="rounded-sm"
+        >
+          {saving ? <LoaderCircle className="animate-spin" /> : <Check />}
+        </TipButton>
       </div>
     </form>
   );

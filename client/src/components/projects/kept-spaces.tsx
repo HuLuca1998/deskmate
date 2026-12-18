@@ -8,7 +8,7 @@ import * as api from "../../api/projects.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { Group } from "./parts.tsx";
 import { sizeText } from "./size-text.ts";
 
@@ -56,34 +56,30 @@ function KeptRow({ project, k, last }: { project: Project; k: KeptSpace; last: b
           </small>
         </div>
         {lossy ? (
-          <Tip label={details}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={details}
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-              className={ICON}
-            >
-              <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-            </Button>
-          </Tip>
-        ) : null}
-        <Tip label={remove}>
-          <Button
+          <TipButton
+            label={details}
             variant="ghost"
             size="icon-sm"
-            aria-label={remove}
-            onClick={() => {
-              setAsking(true);
-              // 删之前先摊开会丢什么
-              setOpen(true);
-            }}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
             className={ICON}
           >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </Tip>
+            <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+          </TipButton>
+        ) : null}
+        <TipButton
+          label={remove}
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => {
+            setAsking(true);
+            // 删之前先摊开会丢什么
+            setOpen(true);
+          }}
+          className={ICON}
+        >
+          <Trash2 className="size-3.5" />
+        </TipButton>
       </div>
       {open && lossy ? (
         <div className="flex flex-col gap-2 rounded-lg bg-secondary/60 px-3 py-2 text-xs">
@@ -157,18 +153,16 @@ export function KeptSpaces({ project }: { project: Project }) {
       title={t("shell:projects.kept.title")}
       note={t("shell:projects.kept.note")}
       action={
-        <Tip label={refresh}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={refresh}
-            disabled={kept.isFetching}
-            onClick={() => void kept.refetch()}
-            className={ICON}
-          >
-            <RefreshCw className={cn("size-3.5", kept.isFetching && "animate-spin")} />
-          </Button>
-        </Tip>
+        <TipButton
+          label={refresh}
+          variant="ghost"
+          size="icon-sm"
+          disabled={kept.isFetching}
+          onClick={() => void kept.refetch()}
+          className={ICON}
+        >
+          <RefreshCw className={cn("size-3.5", kept.isFetching && "animate-spin")} />
+        </TipButton>
       }
     >
       {kept.isPending ? (

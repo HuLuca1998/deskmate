@@ -1,13 +1,12 @@
 import { Check, LoaderCircle, Lock, Plus, ShieldAlert, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { readPastedConfig } from "../../../../../server/src/contract/mcp.ts";
 import { useT } from "../../../i18n/use-t.ts";
-import { Tip } from "../../tooltip.tsx";
+import { TipButton } from "../../tooltip.tsx";
 import { Segmented } from "../segmented.tsx";
 import { type KeyValueRow, parseArgsLines, parseKeyValues } from "./mcp-helpers.ts";
 
@@ -55,18 +54,16 @@ function KeyValueEditor(props: {
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-foreground">{props.label}</span>
-        <Tip label={addLabel}>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-xs"
-            aria-label={addLabel}
-            onClick={props.onAdd}
-            className="rounded-sm"
-          >
-            <Plus />
-          </Button>
-        </Tip>
+        <TipButton
+          label={addLabel}
+          type="button"
+          variant="secondary"
+          size="icon-xs"
+          onClick={props.onAdd}
+          className="rounded-sm"
+        >
+          <Plus />
+        </TipButton>
       </div>
       {props.rows.length > 0 ? (
         <div className="flex flex-col gap-1.5">
@@ -88,18 +85,16 @@ function KeyValueEditor(props: {
                 className="h-8 min-w-0 flex-1 font-mono text-xs select-text md:text-xs"
                 onChange={(event) => props.onChange(row.id, "value", event.currentTarget.value)}
               />
-              <Tip label={removeLabel}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0 rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                  aria-label={removeLabel}
-                  onClick={() => props.onRemove(row.id)}
-                >
-                  <X />
-                </Button>
-              </Tip>
+              <TipButton
+                label={removeLabel}
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0 rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                onClick={() => props.onRemove(row.id)}
+              >
+                <X />
+              </TipButton>
             </div>
           ))}
         </div>
@@ -200,17 +195,17 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
       >
         <header className="flex h-[48px] shrink-0 items-center justify-between pr-2.5 pl-5 shadow-[inset_0_-1px_0_var(--border)]">
           <DialogTitle className="text-sm font-semibold">{t("mcp:add.title")}</DialogTitle>
-          <Tip label={t("common:close")} shortcut="Esc" side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("common:close")}
-              onClick={props.onClose}
-              className="rounded-md"
-            >
-              <X />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("common:close")}
+            shortcut="Esc"
+            side="bottom"
+            variant="ghost"
+            size="icon-sm"
+            onClick={props.onClose}
+            className="rounded-md"
+          >
+            <X />
+          </TipButton>
         </header>
 
         <form
@@ -390,31 +385,27 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
           </div>
 
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/80 bg-secondary/20 px-5 py-3">
-            <Tip label={t("mcp:add.cancel")}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                aria-label={t("mcp:add.cancel")}
-                disabled={props.pending}
-                onClick={props.onClose}
-                className="rounded-lg"
-              >
-                <X />
-              </Button>
-            </Tip>
-            <Tip label={t("mcp:add.submit")}>
-              <Button
-                type="submit"
-                size="icon"
-                aria-label={t("mcp:add.submit")}
-                aria-busy={props.pending || undefined}
-                disabled={!canSubmit || props.pending}
-                className="rounded-lg"
-              >
-                {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-              </Button>
-            </Tip>
+            <TipButton
+              label={t("mcp:add.cancel")}
+              type="button"
+              variant="secondary"
+              size="icon"
+              disabled={props.pending}
+              onClick={props.onClose}
+              className="rounded-lg"
+            >
+              <X />
+            </TipButton>
+            <TipButton
+              label={t("mcp:add.submit")}
+              type="submit"
+              size="icon"
+              aria-busy={props.pending || undefined}
+              disabled={!canSubmit || props.pending}
+              className="rounded-lg"
+            >
+              {props.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            </TipButton>
           </footer>
         </form>
       </DialogContent>

@@ -24,7 +24,7 @@ import type { FolderListing } from "../../../../server/src/contract/chat/folders
 import { useFolderListing } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { ApiError } from "../../lib/http.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import { folderDisplayName, normalizePathInput, pathBreadcrumbs, visibleWindow } from "./folder-picker.ts";
 
 /**
@@ -158,49 +158,46 @@ export function FolderPickerDialog({
               </DialogDescription>
             </div>
           </div>
-          <Tip label={closeLabel} side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={closeLabel}
-              disabled={pending}
-              onClick={onClose}
-              className="size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-4" />
-            </Button>
-          </Tip>
+          <TipButton
+            label={closeLabel}
+            side="bottom"
+            variant="ghost"
+            size="icon-sm"
+            disabled={pending}
+            onClick={onClose}
+            className="size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </TipButton>
         </header>
 
         {/* 导航条 + 路径直达输入框 + 面包屑 */}
         <div className="flex shrink-0 flex-col gap-1.5 border-b border-border bg-surface-tool px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <Tip label={upLabel} side="bottom">
-              <Button
-                variant="secondary"
-                size="icon-sm"
-                data-folder-picker-up=""
-                aria-label={upLabel}
-                disabled={!canGoUp}
-                onClick={() => listing?.parent && navigateTo(listing.parent)}
-                className="size-7 shrink-0 rounded-md"
-              >
-                <ArrowUp className="size-4" />
-              </Button>
-            </Tip>
-            <Tip label={homeLabel} side="bottom">
-              <Button
-                variant="secondary"
-                size="icon-sm"
-                data-folder-picker-home=""
-                aria-label={homeLabel}
-                disabled={!canGoHome}
-                onClick={() => homePath && navigateTo(homePath)}
-                className="size-7 shrink-0 rounded-md"
-              >
-                <Home className="size-4" />
-              </Button>
-            </Tip>
+            <TipButton
+              label={upLabel}
+              side="bottom"
+              variant="secondary"
+              size="icon-sm"
+              data-folder-picker-up=""
+              disabled={!canGoUp}
+              onClick={() => listing?.parent && navigateTo(listing.parent)}
+              className="size-7 shrink-0 rounded-md"
+            >
+              <ArrowUp className="size-4" />
+            </TipButton>
+            <TipButton
+              label={homeLabel}
+              side="bottom"
+              variant="secondary"
+              size="icon-sm"
+              data-folder-picker-home=""
+              disabled={!canGoHome}
+              onClick={() => homePath && navigateTo(homePath)}
+              className="size-7 shrink-0 rounded-md"
+            >
+              <Home className="size-4" />
+            </TipButton>
             <form onSubmit={handlePathSubmit} className="flex min-w-0 flex-1 items-center gap-1.5">
               <Input
                 value={pathInput}
@@ -214,19 +211,18 @@ export function FolderPickerDialog({
                 onChange={(e) => setPathInput(e.currentTarget.value)}
                 className="h-7 min-w-0 flex-1 rounded-md bg-background px-2.5 font-mono text-xs select-text"
               />
-              <Tip label={goLabel} side="bottom">
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  size="icon-sm"
-                  data-folder-picker-go=""
-                  aria-label={goLabel}
-                  disabled={!canGoInput}
-                  className="size-7 shrink-0 rounded-md"
-                >
-                  <CornerDownLeft className="size-4" />
-                </Button>
-              </Tip>
+              <TipButton
+                label={goLabel}
+                side="bottom"
+                type="submit"
+                variant="secondary"
+                size="icon-sm"
+                data-folder-picker-go=""
+                disabled={!canGoInput}
+                className="size-7 shrink-0 rounded-md"
+              >
+                <CornerDownLeft className="size-4" />
+              </TipButton>
             </form>
           </div>
 
@@ -304,42 +300,39 @@ export function FolderPickerDialog({
               </div>
               <div className="flex items-center gap-2 pt-1">
                 {lastListing && lastListing.path !== targetPath ? (
-                  <Tip label={backLabel} side="bottom">
-                    <Button
-                      variant="secondary"
-                      size="icon-sm"
-                      aria-label={backLabel}
-                      onClick={() => navigateTo(lastListing.path)}
-                      className="size-8 rounded-md"
-                    >
-                      <ArrowLeft className="size-4" />
-                    </Button>
-                  </Tip>
-                ) : null}
-                {homePath && homePath !== targetPath ? (
-                  <Tip label={homeLabel} side="bottom">
-                    <Button
-                      variant="secondary"
-                      size="icon-sm"
-                      aria-label={homeLabel}
-                      onClick={() => navigateTo(homePath)}
-                      className="size-8 rounded-md"
-                    >
-                      <Home className="size-4" />
-                    </Button>
-                  </Tip>
-                ) : null}
-                <Tip label={retryLabel} side="bottom">
-                  <Button
+                  <TipButton
+                    label={backLabel}
+                    side="bottom"
                     variant="secondary"
                     size="icon-sm"
-                    aria-label={retryLabel}
-                    onClick={() => void query.refetch()}
+                    onClick={() => navigateTo(lastListing.path)}
                     className="size-8 rounded-md"
                   >
-                    <RotateCw className="size-4" />
-                  </Button>
-                </Tip>
+                    <ArrowLeft className="size-4" />
+                  </TipButton>
+                ) : null}
+                {homePath && homePath !== targetPath ? (
+                  <TipButton
+                    label={homeLabel}
+                    side="bottom"
+                    variant="secondary"
+                    size="icon-sm"
+                    onClick={() => navigateTo(homePath)}
+                    className="size-8 rounded-md"
+                  >
+                    <Home className="size-4" />
+                  </TipButton>
+                ) : null}
+                <TipButton
+                  label={retryLabel}
+                  side="bottom"
+                  variant="secondary"
+                  size="icon-sm"
+                  onClick={() => void query.refetch()}
+                  className="size-8 rounded-md"
+                >
+                  <RotateCw className="size-4" />
+                </TipButton>
               </div>
             </div>
           ) : folders.length === 0 ? (

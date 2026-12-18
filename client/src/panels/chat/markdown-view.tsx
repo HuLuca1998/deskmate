@@ -1,8 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { createElement, memo, type ReactNode, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { CodeView } from "./code-view.tsx";
 import { type Block, type Inline, parseBlock, parseTail } from "./markdown.ts";
@@ -16,23 +15,21 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   useEffect(() => () => clearTimeout(timer.current), []);
   const title = copied ? t("chat:copied") : label;
   return (
-    <Tip label={title}>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={title}
-        className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-        onClick={() =>
-          void navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            clearTimeout(timer.current);
-            timer.current = setTimeout(() => setCopied(false), 1500);
-          })
-        }
-      >
-        {copied ? <Check className="text-ok" /> : <Copy />}
-      </Button>
-    </Tip>
+    <TipButton
+      label={title}
+      variant="ghost"
+      size="icon-xs"
+      className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setCopied(false), 1500);
+        })
+      }
+    >
+      {copied ? <Check className="text-ok" /> : <Copy />}
+    </TipButton>
   );
 }
 

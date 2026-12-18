@@ -1,6 +1,5 @@
 import { ArrowUpRight, Check, LoaderCircle, Star, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { AgentSettings } from "../../../../server/src/contract/chat/agents.ts";
@@ -8,7 +7,7 @@ import { DIMENSIONS, type Role, type RoleCall } from "../../../../server/src/con
 import type { JobState } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useAllSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, configWords, tokens } from "../chat/chat-panels.ts";
@@ -117,18 +116,16 @@ function CallCard({
             </span>
           ) : null}
           {canOpen ? (
-            <Tip label={t("dispatch:roles.calls.openChat")}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t("dispatch:roles.calls.openChat")}
-                onClick={onOpenChat}
-                className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <ArrowUpRight />
-              </Button>
-            </Tip>
+            <TipButton
+              label={t("dispatch:roles.calls.openChat")}
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={onOpenChat}
+              className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <ArrowUpRight />
+            </TipButton>
           ) : null}
         </div>
       </div>
@@ -180,19 +177,17 @@ function CallCard({
                 >
                   {call.ownerScore !== undefined ? call.ownerScore : t("dispatch:roles.unrated")}
                 </span>
-                <Tip label={rateLabel}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    data-rate-call={call.id}
-                    aria-label={rateLabel}
-                    onClick={openEditor}
-                    className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  >
-                    <Star />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={rateLabel}
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  data-rate-call={call.id}
+                  onClick={openEditor}
+                  className="rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  <Star />
+                </TipButton>
               </>
             ) : (
               <span className="inline-flex items-center gap-1">
@@ -216,32 +211,28 @@ function CallCard({
                   }}
                   className="h-6 w-20 px-1.5 font-mono text-base tabular-nums select-text sm:text-xs"
                 />
-                <Tip label={t("dispatch:roles.calls.submitScore")}>
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    data-rate-submit={call.id}
-                    aria-label={t("dispatch:roles.calls.submitScore")}
-                    disabled={parsed === undefined || ratingPending}
-                    onClick={() => void submit()}
-                    className="rounded-sm"
-                  >
-                    {ratingPending ? <LoaderCircle className="animate-spin" /> : <Check />}
-                  </Button>
-                </Tip>
-                <Tip label={t("dispatch:roles.calls.cancelScore")}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t("dispatch:roles.calls.cancelScore")}
-                    disabled={ratingPending}
-                    onClick={() => setEditing(false)}
-                    className="rounded-sm text-muted-foreground"
-                  >
-                    <X />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={t("dispatch:roles.calls.submitScore")}
+                  type="button"
+                  size="icon-xs"
+                  data-rate-submit={call.id}
+                  disabled={parsed === undefined || ratingPending}
+                  onClick={() => void submit()}
+                  className="rounded-sm"
+                >
+                  {ratingPending ? <LoaderCircle className="animate-spin" /> : <Check />}
+                </TipButton>
+                <TipButton
+                  label={t("dispatch:roles.calls.cancelScore")}
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={ratingPending}
+                  onClick={() => setEditing(false)}
+                  className="rounded-sm text-muted-foreground"
+                >
+                  <X />
+                </TipButton>
               </span>
             )}
           </span>

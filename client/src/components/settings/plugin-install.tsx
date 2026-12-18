@@ -1,12 +1,11 @@
 import { LoaderCircle, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
 
 /**
@@ -65,19 +64,17 @@ export function PluginInstallControl() {
           className="h-8 w-36 font-mono text-xs select-text md:text-xs"
           onChange={(event) => setRef(event.currentTarget.value)}
         />
-        <Tip label={check}>
-          <Button
-            type="submit"
-            variant="secondary"
-            size="icon"
-            aria-label={check}
-            aria-busy={checking || undefined}
-            disabled={!source.trim() || checking}
-            className="rounded-lg"
-          >
-            {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
-          </Button>
-        </Tip>
+        <TipButton
+          label={check}
+          type="submit"
+          variant="secondary"
+          size="icon"
+          aria-busy={checking || undefined}
+          disabled={!source.trim() || checking}
+          className="rounded-lg"
+        >
+          {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
+        </TipButton>
       </form>
       {staged ? (
         <StagedCard

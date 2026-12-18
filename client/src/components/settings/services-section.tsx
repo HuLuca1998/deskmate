@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check, ChevronRight, Copy, LoaderCircle, RotateCw, Server, Terminal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ProcessKind, ProcessState } from "../../../../server/src/contract/processes.ts";
 import { useMcp, useMcpActions } from "../../hooks/use-mcp.ts";
@@ -13,7 +12,7 @@ import { groupProcesses, type ProcessRow } from "../../lib/processes.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { Collapse } from "../collapse.tsx";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { SERVICES_TAB, type SettingsSection } from "./sections.ts";
 import {
   canRestartProcess,
@@ -172,38 +171,34 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
         {hasStderr || restartable ? (
           <div className="flex shrink-0 items-center gap-1">
             {hasStderr ? (
-              <Tip label={stderrLabel}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-service-stderr-toggle={row.key}
-                  aria-label={stderrLabel}
-                  aria-expanded={expanded}
-                  onClick={onToggleStderr}
-                  className={cn(
-                    "rounded-md",
-                    expanded && "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border",
-                  )}
-                >
-                  <Terminal />
-                </Button>
-              </Tip>
+              <TipButton
+                label={stderrLabel}
+                variant="ghost"
+                size="icon-sm"
+                data-service-stderr-toggle={row.key}
+                aria-expanded={expanded}
+                onClick={onToggleStderr}
+                className={cn(
+                  "rounded-md",
+                  expanded && "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border",
+                )}
+              >
+                <Terminal />
+              </TipButton>
             ) : null}
             {restartable ? (
-              <Tip label={restartLabel}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  data-service-restart={row.key}
-                  aria-label={restartLabel}
-                  aria-busy={restarting || undefined}
-                  disabled={restarting || row.state === "stopping"}
-                  onClick={onRestart}
-                  className="rounded-md"
-                >
-                  {restarting ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
-                </Button>
-              </Tip>
+              <TipButton
+                label={restartLabel}
+                variant="ghost"
+                size="icon-sm"
+                data-service-restart={row.key}
+                aria-busy={restarting || undefined}
+                disabled={restarting || row.state === "stopping"}
+                onClick={onRestart}
+                className="rounded-md"
+              >
+                {restarting ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
+              </TipButton>
             ) : null}
           </div>
         ) : null}
@@ -219,17 +214,9 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
                   <ChevronRight className="size-3 rotate-90 opacity-70" aria-hidden />
                   {t("settings:services.stderrTitle")}
                 </span>
-                <Tip label={copyLabel}>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={copyLabel}
-                    onClick={handleCopy}
-                    className="rounded-sm"
-                  >
-                    {copied ? <Check className="text-ok" /> : <Copy />}
-                  </Button>
-                </Tip>
+                <TipButton label={copyLabel} variant="ghost" size="icon-xs" onClick={handleCopy} className="rounded-sm">
+                  {copied ? <Check className="text-ok" /> : <Copy />}
+                </TipButton>
               </div>
               <pre className="m-0 max-h-48 overflow-auto p-2.5 font-mono text-caption leading-relaxed break-all whitespace-pre-wrap text-foreground/90 select-text">
                 {row.stderrTail}

@@ -1,10 +1,9 @@
 import { ExternalLink, ShieldCheck, ShieldHalf } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PERMISSION_IDS, type PermissionId } from "../../../../server/src/contract/permissions.ts";
 import { usePermissions } from "../../hooks/use-permissions.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { PERMISSION_ICONS, PermissionState } from "../permissions/permission-meta.tsx";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import type { SettingItem, SettingsSection } from "./sections.ts";
 
 /**
@@ -20,17 +19,15 @@ function PermissionControl({ id }: { id: PermissionId }) {
   return (
     <div className="flex items-center gap-3">
       <PermissionState status={status} />
-      <Tip label={label}>
-        <Button
-          variant={granted || status === "unknown" ? "secondary" : "default"}
-          size="icon-sm"
-          aria-label={label}
-          onClick={() => (granted || status === "unknown" ? openSettings(id) : request(id))}
-          className="rounded-md"
-        >
-          {granted || status === "unknown" ? <ExternalLink /> : <ShieldCheck />}
-        </Button>
-      </Tip>
+      <TipButton
+        label={label}
+        variant={granted || status === "unknown" ? "secondary" : "default"}
+        size="icon-sm"
+        onClick={() => (granted || status === "unknown" ? openSettings(id) : request(id))}
+        className="rounded-md"
+      >
+        {granted || status === "unknown" ? <ExternalLink /> : <ShieldCheck />}
+      </TipButton>
     </div>
   );
 }

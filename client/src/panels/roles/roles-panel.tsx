@@ -1,12 +1,11 @@
 import { Bot, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AgentSettings } from "../../../../server/src/contract/chat/agents.ts";
 import type { Role, RoleStats } from "../../../../server/src/contract/chat/roles.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
-import { Tip } from "../../components/tooltip.tsx";
+import { TipButton } from "../../components/tooltip.tsx";
 import { useAgentSettings } from "../../hooks/use-agent-settings.ts";
 import { useRoles } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -71,33 +70,29 @@ function RoleCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          <Tip label={t("dispatch:roles.edit")}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              data-role-edit={role.code}
-              aria-label={t("dispatch:roles.edit")}
-              onClick={onEdit}
-              className="rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              <Pencil />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("dispatch:roles.edit")}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            data-role-edit={role.code}
+            onClick={onEdit}
+            className="rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+          >
+            <Pencil />
+          </TipButton>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
-          <Tip label={t("dispatch:roles.delete")}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              data-role-delete={role.code}
-              aria-label={t("dispatch:roles.delete")}
-              onClick={onDelete}
-              className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-            >
-              <Trash2 />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("dispatch:roles.delete")}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            data-role-delete={role.code}
+            onClick={onDelete}
+            className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+          >
+            <Trash2 />
+          </TipButton>
         </div>
       </div>
 
@@ -193,18 +188,17 @@ export function RolesPanel() {
             </div>
           </div>
 
-          <Tip label={t("dispatch:roles.new")} side="bottom">
-            <Button
-              type="button"
-              size="icon"
-              data-roles-new=""
-              aria-label={t("dispatch:roles.new")}
-              onClick={() => setDialog({ open: true, role: null })}
-              className="shrink-0 rounded-lg"
-            >
-              <Plus />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("dispatch:roles.new")}
+            side="bottom"
+            type="button"
+            size="icon"
+            data-roles-new=""
+            onClick={() => setDialog({ open: true, role: null })}
+            className="shrink-0 rounded-lg"
+          >
+            <Plus />
+          </TipButton>
         </header>
 
         <div className="flex flex-wrap items-center gap-2">

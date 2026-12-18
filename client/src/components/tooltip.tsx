@@ -1,10 +1,9 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import type { ReactElement, ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { normalizeTip, TIP_COLLISION_PADDING, TIP_DELAY, TIP_SIDE_OFFSET, TIP_TIMEOUT } from "./tooltip.ts";
 
 export type TipSide = "top" | "bottom" | "left" | "right";
-export type TipAlign = "start" | "center" | "end";
 
 export interface TipGroupProps {
   children: ReactNode;
@@ -34,14 +33,10 @@ export interface TipProps {
   shortcut?: string;
   /** 首选弹出方向，遇视口边缘自动翻转防遮挡 */
   side?: TipSide;
-  align?: TipAlign;
-  /** 与触发元素的间距（px），默认 6px */
-  sideOffset?: number;
   /** 禁用提示（例如下拉菜单已展开时隐藏按钮提示，避免双浮层叠压） */
   disabled?: boolean;
   /** 触发元素（单个 ReactElement，经 Base UI render prop 直接复用不增 DOM 包裹层） */
   children: ReactElement;
-  className?: string;
 }
 
 /**
@@ -51,16 +46,7 @@ export interface TipProps {
  * - 组内切换零延迟零动画（data-instant），键盘聚焦同样触发，点击后自动收起；
  * - 不遮挡触发按钮、自动避让视口边缘。
  */
-export function Tip({
-  label,
-  shortcut,
-  side = "top",
-  align = "center",
-  sideOffset = TIP_SIDE_OFFSET,
-  disabled = false,
-  children,
-  className,
-}: TipProps) {
+export function Tip({ label, shortcut, side = "top", disabled = false, children }: TipProps) {
   const normalized = normalizeTip(label, shortcut);
   if (!normalized) return children;
   return (
@@ -69,17 +55,14 @@ export function Tip({
       <Tooltip.Portal>
         <Tooltip.Positioner
           side={side}
-          align={align}
-          sideOffset={sideOffset}
+          align="center"
+          sideOffset={TIP_SIDE_OFFSET}
           collisionPadding={TIP_COLLISION_PADDING}
           className="pointer-events-none isolate z-[70] outline-none"
         >
           <Tooltip.Popup
             data-slot="tooltip-popup"
-            className={cn(
-              "dm-tooltip pointer-events-none inline-flex max-w-64 items-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs leading-snug font-medium text-popover-foreground shadow-tile ring-1 ring-border-strong",
-              className,
-            )}
+            className="dm-tooltip pointer-events-none inline-flex max-w-64 items-center gap-1.5 rounded-md bg-popover px-2 py-1 text-xs leading-snug font-medium text-popover-foreground shadow-tile ring-1 ring-border-strong"
           >
             <span className="min-w-0 break-words">{normalized.text}</span>
             {normalized.shortcut ? (
@@ -91,5 +74,23 @@ export function Tip({
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+}
+
+export interface TipButtonProps extends Omit<ComponentProps<typeof Button>, "aria-label"> {
+  /** 悬停提示和无障碍标签用同一句（docs/rules/06-ui.md §5：动作按钮用图标，用途写进这两处） */
+  label: string | undefined;
+  shortcut?: string;
+  side?: TipSide;
+  /** 禁用的是提示，不是按钮（按钮自己的 disabled 照传） */
+  tipDisabled?: boolean;
+}
+
+/** 带悬停提示的按钮：就是 Tip 包一个 Button，文案只写一遍 */
+export function TipButton({ label, shortcut, side, tipDisabled, ...button }: TipButtonProps) {
+  return (
+    <Tip label={label} shortcut={shortcut} side={side} disabled={tipDisabled}>
+      <Button aria-label={label} {...button} />
+    </Tip>
   );
 }

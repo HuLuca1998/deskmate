@@ -1,10 +1,9 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CornerDownLeft, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { getFile } from "../../../api/chat.ts";
-import { Tip } from "../../../components/tooltip.tsx";
+import { TipButton } from "../../../components/tooltip.tsx";
 import { useT } from "../../../i18n/use-t.ts";
 import { qk } from "../../../lib/query-keys.ts";
 
@@ -118,11 +117,9 @@ export function Lightbox({
 
 function RoundIcon({ label, onClick, icon }: { label: string; onClick(): void; icon: React.ReactNode }) {
   return (
-    <Tip label={label}>
-      <Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick} className="rounded-full">
-        {icon}
-      </Button>
-    </Tip>
+    <TipButton label={label} variant="ghost" size="icon-xs" onClick={onClick} className="rounded-full">
+      {icon}
+    </TipButton>
   );
 }
 

@@ -1,10 +1,9 @@
 import { Archive, ArchiveRestore } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { turnBusy } from "./chat-panels.ts";
@@ -97,11 +96,9 @@ export function ArchivedBar({ onRestore }: { onRestore(): void }) {
       <div className="mx-auto flex w-full max-w-[760px] animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] items-center gap-2.5 rounded-xl bg-card/80 py-2 pr-2 pl-3.5 shadow-tile ring-1 ring-border">
         <Archive className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <p className="m-0 min-w-0 flex-1 text-body text-muted-foreground">{t("chat:archived.note")}</p>
-        <Tip label={label}>
-          <Button variant="secondary" size="icon-sm" aria-label={label} onClick={onRestore} className="rounded-md">
-            <ArchiveRestore />
-          </Button>
-        </Tip>
+        <TipButton label={label} variant="secondary" size="icon-sm" onClick={onRestore} className="rounded-md">
+          <ArchiveRestore />
+        </TipButton>
       </div>
     </div>
   );

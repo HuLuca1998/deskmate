@@ -1,10 +1,9 @@
 import { ArrowUpCircle, Check, CircleDashed, Download, ExternalLink, LoaderCircle, SquareTerminal } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ToolCopy, ToolView } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { envStore } from "./env-store.ts";
 import { installable } from "./env-view.ts";
 
@@ -21,23 +20,21 @@ export function ToolIconBtn(props: {
   variant?: "ghost" | "secondary";
 }) {
   return (
-    <Tip label={props.label}>
-      <Button
-        size="icon-xs"
-        variant={props.variant ?? "ghost"}
-        aria-label={props.label}
-        disabled={props.disabled}
-        onClick={props.onClick}
-        className={cn(
-          "shrink-0 rounded-sm",
-          props.tone === "primary" && "text-primary hover:bg-primary/12 hover:text-primary",
-          props.tone === "warn" && "text-warn hover:bg-warn/15 hover:text-warn",
-          props.tone === "danger" && "text-muted-foreground hover:bg-destructive-soft hover:text-destructive",
-        )}
-      >
-        {props.icon}
-      </Button>
-    </Tip>
+    <TipButton
+      label={props.label}
+      size="icon-xs"
+      variant={props.variant ?? "ghost"}
+      disabled={props.disabled}
+      onClick={props.onClick}
+      className={cn(
+        "shrink-0 rounded-sm",
+        props.tone === "primary" && "text-primary hover:bg-primary/12 hover:text-primary",
+        props.tone === "warn" && "text-warn hover:bg-warn/15 hover:text-warn",
+        props.tone === "danger" && "text-muted-foreground hover:bg-destructive-soft hover:text-destructive",
+      )}
+    >
+      {props.icon}
+    </TipButton>
   );
 }
 

@@ -3,7 +3,6 @@ import {
   CJK_PUNCT,
   MAX_ATTACHMENTS,
   MAX_FILE_BYTES,
-  readAttachments,
 } from "../../../../../server/src/contract/chat/attachments.ts";
 
 /**

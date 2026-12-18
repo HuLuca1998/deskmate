@@ -1,14 +1,13 @@
 import { Check, LoaderCircle, Lock, RotateCcw, Terminal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { EFFORTS } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -316,30 +315,26 @@ export function CodexCoreCard() {
             <span>{t("settings:codex.core.unsaved")}</span>
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
-            <Tip label={t("settings:codex.core.revert")}>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={t("settings:codex.core.revert")}
-                disabled={save.pending}
-                onClick={() => setDraft(coreDraftFrom(codex))}
-                className="rounded-md"
-              >
-                <RotateCcw />
-              </Button>
-            </Tip>
-            <Tip label={t("settings:codex.core.save")}>
-              <Button
-                size="icon-sm"
-                aria-label={t("settings:codex.core.save")}
-                aria-busy={save.pending || undefined}
-                disabled={save.pending || hasError}
-                onClick={() => void commit()}
-                className="rounded-md"
-              >
-                {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-              </Button>
-            </Tip>
+            <TipButton
+              label={t("settings:codex.core.revert")}
+              size="icon-sm"
+              variant="ghost"
+              disabled={save.pending}
+              onClick={() => setDraft(coreDraftFrom(codex))}
+              className="rounded-md"
+            >
+              <RotateCcw />
+            </TipButton>
+            <TipButton
+              label={t("settings:codex.core.save")}
+              size="icon-sm"
+              aria-busy={save.pending || undefined}
+              disabled={save.pending || hasError}
+              onClick={() => void commit()}
+              className="rounded-md"
+            >
+              {save.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+            </TipButton>
           </div>
         </div>
       </Collapse>

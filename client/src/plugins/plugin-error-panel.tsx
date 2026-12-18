@@ -1,11 +1,10 @@
 import { ChevronDown, LoaderCircle, RotateCw, Settings, TriangleAlert } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Collapse } from "../components/collapse.tsx";
 import { pluginSectionId } from "../components/settings/plugins-section.tsx";
 import { Shell } from "../components/shell/shell-context.ts";
-import { Tip } from "../components/tooltip.tsx";
+import { TipButton } from "../components/tooltip.tsx";
 import { usePluginActions } from "../hooks/use-plugins.ts";
 import { i18n } from "../i18n/index.ts";
 import { useT } from "../i18n/use-t.ts";
@@ -102,29 +101,25 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
-              <Tip label={restartLabel}>
-                <Button
-                  variant="default"
-                  size="icon-sm"
-                  data-plugin-restart=""
-                  aria-label={restartLabel}
-                  disabled={actions.restart.pending}
-                  onClick={() => void actions.restart.run(pluginId)}
-                >
-                  {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
-                </Button>
-              </Tip>
+              <TipButton
+                label={restartLabel}
+                variant="default"
+                size="icon-sm"
+                data-plugin-restart=""
+                disabled={actions.restart.pending}
+                onClick={() => void actions.restart.run(pluginId)}
+              >
+                {actions.restart.pending ? <LoaderCircle className="animate-spin" /> : <RotateCw />}
+              </TipButton>
               {shell ? (
-                <Tip label={settingsLabel}>
-                  <Button
-                    variant="secondary"
-                    size="icon-sm"
-                    aria-label={settingsLabel}
-                    onClick={() => shell.openSettings(pluginSectionId(pluginId))}
-                  >
-                    <Settings />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={settingsLabel}
+                  variant="secondary"
+                  size="icon-sm"
+                  onClick={() => shell.openSettings(pluginSectionId(pluginId))}
+                >
+                  <Settings />
+                </TipButton>
               ) : null}
             </div>
           </div>
@@ -139,24 +134,22 @@ export function PluginErrorPanel({ pluginId, error, retryAt }: PluginErrorPanelP
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                   {t("plugins:error.detailsTitle")}
                 </span>
-                <Tip label={detailsToggleLabel}>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    data-plugin-error-details=""
-                    aria-label={detailsToggleLabel}
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded((open) => !open)}
-                    className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-                  >
-                    <ChevronDown
-                      className={cn(
-                        "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                        expanded && "rotate-180",
-                      )}
-                    />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={detailsToggleLabel}
+                  variant="ghost"
+                  size="icon-xs"
+                  data-plugin-error-details=""
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((open) => !open)}
+                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-180",
+                    )}
+                  />
+                </TipButton>
               </div>
 
               <Collapse open={expanded}>

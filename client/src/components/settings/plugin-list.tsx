@@ -1,6 +1,5 @@
 import { ArrowUpCircle, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
@@ -9,7 +8,7 @@ import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
 import {
@@ -97,38 +96,34 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {actionableIds.length > 0 || updatingCount > 0 ? (
-            <Tip label={updateAllLabel}>
-              <Button
-                variant="default"
-                size="sm"
-                aria-label={updateAllLabel}
-                aria-busy={updatingCount > 0 || undefined}
-                disabled={updatingCount > 0 || actionableIds.length === 0}
-                onClick={() => void runUpdateAll()}
-                className="h-7 gap-1.5 rounded-md px-2.5"
-              >
-                {updatingCount > 0 ? (
-                  <LoaderCircle className="size-3.5 animate-spin" />
-                ) : (
-                  <ArrowUpCircle className="size-3.5" />
-                )}
-                <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
-              </Button>
-            </Tip>
-          ) : null}
-          <Tip label={recheckLabel}>
-            <Button
-              variant="secondary"
-              size="icon-sm"
-              aria-label={recheckLabel}
-              aria-busy={updates.checking || undefined}
-              disabled={updates.checking || updatingCount > 0}
-              onClick={updates.recheck}
-              className="rounded-md"
+            <TipButton
+              label={updateAllLabel}
+              variant="default"
+              size="sm"
+              aria-busy={updatingCount > 0 || undefined}
+              disabled={updatingCount > 0 || actionableIds.length === 0}
+              onClick={() => void runUpdateAll()}
+              className="h-7 gap-1.5 rounded-md px-2.5"
             >
-              <RefreshCw className={cn(updates.checking && "animate-spin")} />
-            </Button>
-          </Tip>
+              {updatingCount > 0 ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <ArrowUpCircle className="size-3.5" />
+              )}
+              <span className="font-mono text-caption font-semibold tabular-nums">{updateAllCount}</span>
+            </TipButton>
+          ) : null}
+          <TipButton
+            label={recheckLabel}
+            variant="secondary"
+            size="icon-sm"
+            aria-busy={updates.checking || undefined}
+            disabled={updates.checking || updatingCount > 0}
+            onClick={updates.recheck}
+            className="rounded-md"
+          >
+            <RefreshCw className={cn(updates.checking && "animate-spin")} />
+          </TipButton>
         </div>
       </div>
 
@@ -180,42 +175,38 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                   </span>
                 </button>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Tip label={actionLabel}>
-                    <Button
-                      variant={view.hasUpdate && !view.review ? "default" : "ghost"}
-                      size="icon-sm"
-                      aria-label={actionLabel}
-                      aria-busy={view.busy || undefined}
-                      disabled={view.busy}
-                      onClick={() => void runUpdateOne(id)}
-                      className="rounded-md"
-                    >
-                      {view.busy ? (
-                        <LoaderCircle className="animate-spin" />
-                      ) : view.hasUpdate && !view.review ? (
-                        <ArrowUpCircle />
-                      ) : (
-                        <RefreshCw />
-                      )}
-                    </Button>
-                  </Tip>
+                  <TipButton
+                    label={actionLabel}
+                    variant={view.hasUpdate && !view.review ? "default" : "ghost"}
+                    size="icon-sm"
+                    aria-busy={view.busy || undefined}
+                    disabled={view.busy}
+                    onClick={() => void runUpdateOne(id)}
+                    className="rounded-md"
+                  >
+                    {view.busy ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : view.hasUpdate && !view.review ? (
+                      <ArrowUpCircle />
+                    ) : (
+                      <RefreshCw />
+                    )}
+                  </TipButton>
                   <Switch
                     aria-label={t(plugin.enabled ? "plugins:enable.off" : "plugins:enable.on", { name })}
                     checked={plugin.enabled}
                     disabled={actions.enable.pending}
                     onCheckedChange={(on) => void actions.enable.run(id, on)}
                   />
-                  <Tip label={openLabel}>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="rounded-md text-muted-foreground hover:text-foreground"
-                      aria-label={openLabel}
-                      onClick={() => props.onOpen(id)}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </Tip>
+                  <TipButton
+                    label={openLabel}
+                    variant="ghost"
+                    size="icon-sm"
+                    className="rounded-md text-muted-foreground hover:text-foreground"
+                    onClick={() => props.onOpen(id)}
+                  >
+                    <ChevronRight />
+                  </TipButton>
                 </div>
               </div>
               {view.checkError ? (

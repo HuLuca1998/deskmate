@@ -1,9 +1,8 @@
 import { ArrowRight, ChevronRight, Plug } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { McpServerView } from "../../../../server/src/contract/mcp.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 
 interface PluginMcpSectionProps {
   servers: readonly McpServerView[];
@@ -31,17 +30,15 @@ export function PluginMcpSection({ servers, onOpenMcp }: PluginMcpSectionProps) 
           <b className="text-xs font-semibold text-foreground">{t("plugins:mcp.title")}</b>
           <small className="text-caption leading-snug text-muted-foreground">{t("plugins:mcp.note")}</small>
         </div>
-        <Tip label={openSettingsLabel}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={openSettingsLabel}
-            onClick={() => onOpenMcp(servers[0]?.id)}
-            className="rounded-md"
-          >
-            <ArrowRight />
-          </Button>
-        </Tip>
+        <TipButton
+          label={openSettingsLabel}
+          variant="secondary"
+          size="icon-sm"
+          onClick={() => onOpenMcp(servers[0]?.id)}
+          className="rounded-md"
+        >
+          <ArrowRight />
+        </TipButton>
       </div>
 
       <div className="flex flex-col divide-y divide-border/70 border-t border-border/70 pt-1">

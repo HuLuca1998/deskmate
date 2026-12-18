@@ -1,12 +1,11 @@
 import { Check, ChevronDown, Copy, RefreshCw, RotateCcw, ScrollText, TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DEFAULT_CUSTOM, PALETTES } from "../../../../server/src/contract/theme/themes.ts";
 import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Collapse } from "../collapse.tsx";
-import { Tip } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import type { FallbackProps } from "./error-boundary.tsx";
 import type { Failure } from "./failure.ts";
 
@@ -107,11 +106,9 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               <TriangleAlert className="size-4" aria-hidden />
             </span>
           </Tip>
-          <Tip label={retry}>
-            <Button variant="default" size="icon-sm" aria-label={retry} onClick={reset}>
-              <RotateCcw />
-            </Button>
-          </Tip>
+          <TipButton label={retry} variant="default" size="icon-sm" onClick={reset}>
+            <RotateCcw />
+          </TipButton>
         </div>
 
         {/* 窄侧栏（120–359px 竖排紧凑卡）与宽面板（≥ 360px 横排舒展卡） */}
@@ -127,16 +124,12 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
             </div>
 
             <div className="flex shrink-0 items-center justify-center gap-1.5 pt-0.5 @[360px]:justify-end">
-              <Tip label={retry}>
-                <Button variant="default" size="icon-sm" aria-label={retry} onClick={reset}>
-                  <RotateCcw />
-                </Button>
-              </Tip>
-              <Tip label={copyLabel}>
-                <Button variant="secondary" size="icon-sm" aria-label={copyLabel} onClick={copy}>
-                  {copied ? <Check className="text-ok" /> : <Copy />}
-                </Button>
-              </Tip>
+              <TipButton label={retry} variant="default" size="icon-sm" onClick={reset}>
+                <RotateCcw />
+              </TipButton>
+              <TipButton label={copyLabel} variant="secondary" size="icon-sm" onClick={copy}>
+                {copied ? <Check className="text-ok" /> : <Copy />}
+              </TipButton>
             </div>
           </div>
 
@@ -146,23 +139,21 @@ export function PanelFallback({ failure, reset }: FallbackProps) {
               <code className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text">
                 {summary}
               </code>
-              <Tip label={detailsLabel}>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={detailsLabel}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((open) => !open)}
-                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronDown
-                    className={cn(
-                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                      expanded && "rotate-180",
-                    )}
-                  />
-                </Button>
-              </Tip>
+              <TipButton
+                label={detailsLabel}
+                variant="ghost"
+                size="icon-xs"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+                className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                    expanded && "rotate-180",
+                  )}
+                />
+              </TipButton>
             </div>
 
             <Collapse open={expanded}>
@@ -219,16 +210,12 @@ export function RootFallback({ failure }: FallbackProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
-              <Tip label={reload}>
-                <Button variant="default" size="icon" aria-label={reload} onClick={() => location.reload()}>
-                  <RefreshCw />
-                </Button>
-              </Tip>
-              <Tip label={copyLabel}>
-                <Button variant="secondary" size="icon" aria-label={copyLabel} onClick={copy}>
-                  {copied ? <Check className="text-ok" /> : <Copy />}
-                </Button>
-              </Tip>
+              <TipButton label={reload} variant="default" size="icon" onClick={() => location.reload()}>
+                <RefreshCw />
+              </TipButton>
+              <TipButton label={copyLabel} variant="secondary" size="icon" onClick={copy}>
+                {copied ? <Check className="text-ok" /> : <Copy />}
+              </TipButton>
             </div>
           </div>
 
@@ -238,23 +225,21 @@ export function RootFallback({ failure }: FallbackProps) {
               <code className="min-w-0 flex-1 truncate font-mono text-caption text-muted-foreground select-text">
                 {summary}
               </code>
-              <Tip label={detailsLabel}>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={detailsLabel}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((open) => !open)}
-                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronDown
-                    className={cn(
-                      "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                      expanded && "rotate-180",
-                    )}
-                  />
-                </Button>
-              </Tip>
+              <TipButton
+                label={detailsLabel}
+                variant="ghost"
+                size="icon-xs"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+                className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown
+                  className={cn(
+                    "size-3.5 transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                    expanded && "rotate-180",
+                  )}
+                />
+              </TipButton>
             </div>
 
             <Collapse open={expanded}>

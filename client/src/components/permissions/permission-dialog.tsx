@@ -1,11 +1,10 @@
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { PermissionId } from "../../../../server/src/contract/permissions.ts";
 import { usePermissions } from "../../hooks/use-permissions.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { PERMISSION_ICONS, PermissionState } from "./permission-meta.tsx";
 
 /** 允许了之后停多久再自己关：让主人看见那个勾 */
@@ -48,28 +47,24 @@ export function PermissionDialog({ id, onClose }: { id: PermissionId | undefined
           </div>
         </div>
         <div className="flex justify-end gap-2">
-          <Tip label={t("settings:permissions.dialog.later")}>
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label={t("settings:permissions.dialog.later")}
-              onClick={onClose}
-              className="rounded-lg"
-            >
-              <X />
-            </Button>
-          </Tip>
-          <Tip label={t("settings:permissions.grant")}>
-            <Button
-              size="icon"
-              aria-label={t("settings:permissions.grant")}
-              disabled={granted || !id}
-              onClick={() => id && request(id)}
-              className="rounded-lg"
-            >
-              <ShieldCheck />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("settings:permissions.dialog.later")}
+            variant="secondary"
+            size="icon"
+            onClick={onClose}
+            className="rounded-lg"
+          >
+            <X />
+          </TipButton>
+          <TipButton
+            label={t("settings:permissions.grant")}
+            size="icon"
+            disabled={granted || !id}
+            onClick={() => id && request(id)}
+            className="rounded-lg"
+          >
+            <ShieldCheck />
+          </TipButton>
         </div>
       </DialogContent>
     </Dialog>

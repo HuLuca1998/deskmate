@@ -1,13 +1,12 @@
 import { ArrowUpCircle, ChevronRight, LoaderCircle, LogIn, Pin, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ToolId } from "../../../../../server/src/contract/environment.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { activeCopyOf, busy, homeOf, sourceLabel, updatableCopiesOf, updating } from "./env-view.ts";
 import { ToolDetailsDrawer } from "./environment-copies.tsx";
@@ -203,23 +202,21 @@ export function ToolCard({ id }: { id: ToolId }) {
                   </button>
                 </Tip>
               ) : (
-                <Tip label={toggleLabel}>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={toggleLabel}
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded((v) => !v)}
-                    className="rounded-sm text-muted-foreground hover:text-foreground"
-                  >
-                    <ChevronRight
-                      className={cn(
-                        "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-                        expanded && "rotate-90",
-                      )}
-                    />
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={toggleLabel}
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((v) => !v)}
+                  className="rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronRight
+                    className={cn(
+                      "transition-[transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+                      expanded && "rotate-90",
+                    )}
+                  />
+                </TipButton>
               )}
             </>
           )}

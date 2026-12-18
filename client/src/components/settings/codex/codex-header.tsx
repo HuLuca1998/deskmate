@@ -1,12 +1,11 @@
 import { Check, Copy, Lock, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CodexView } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { AgentIconById } from "../../agent-icon.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { codexNeedsAttention, tildeDir } from "./codex-view.ts";
 
 /**
@@ -96,17 +95,15 @@ export function CodexHeader() {
                 </code>
               </Tip>
               {codex ? (
-                <Tip label={copyLabel}>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={copyLabel}
-                    onClick={copyDir}
-                    className="rounded-sm text-muted-foreground hover:text-foreground"
-                  >
-                    {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
-                  </Button>
-                </Tip>
+                <TipButton
+                  label={copyLabel}
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={copyDir}
+                  className="rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  {copied ? <Check className="size-3.5 text-ok" /> : <Copy className="size-3.5" />}
+                </TipButton>
               ) : null}
             </div>
             <small className="flex items-center gap-1.5 text-caption leading-snug text-muted-foreground">
@@ -115,19 +112,17 @@ export function CodexHeader() {
             </small>
           </div>
 
-          <Tip label={reloadLabel}>
-            <Button
-              size="icon-sm"
-              variant="secondary"
-              aria-label={reloadLabel}
-              aria-busy={loading || reloading || undefined}
-              disabled={loading || reloading}
-              onClick={handleReload}
-              className="rounded-md"
-            >
-              <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
-            </Button>
-          </Tip>
+          <TipButton
+            label={reloadLabel}
+            size="icon-sm"
+            variant="secondary"
+            aria-busy={loading || reloading || undefined}
+            disabled={loading || reloading}
+            onClick={handleReload}
+            className="rounded-md"
+          >
+            <RefreshCw className={cn((loading || reloading) && "animate-spin")} />
+          </TipButton>
         </div>
 
         {codex ? (

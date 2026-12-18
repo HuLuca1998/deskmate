@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { UpdateState } from "../../../../server/src/contract/update-state.ts";
 import { useSessions } from "../../hooks/use-chat.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { formatApplySummary, type UpdatePlan } from "./about-update.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
 import { UpdateDot } from "./update-dot.tsx";
@@ -51,18 +51,16 @@ function IconAction(props: {
   danger?: boolean;
 }) {
   return (
-    <Tip label={props.label}>
-      <Button
-        variant={props.danger ? "destructive" : "secondary"}
-        size="icon-sm"
-        aria-label={props.label}
-        disabled={props.disabled}
-        onClick={props.onClick}
-        className="rounded-md"
-      >
-        {props.icon}
-      </Button>
-    </Tip>
+    <TipButton
+      label={props.label}
+      variant={props.danger ? "destructive" : "secondary"}
+      size="icon-sm"
+      disabled={props.disabled}
+      onClick={props.onClick}
+      className="rounded-md"
+    >
+      {props.icon}
+    </TipButton>
   );
 }
 

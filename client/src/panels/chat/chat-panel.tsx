@@ -3,7 +3,6 @@ import type { IDockviewPanelProps } from "dockview-react";
 import { ArrowDown, CornerLeftUp, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
@@ -13,7 +12,7 @@ import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
 import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useAgents, useChat, useChatActions, useProjects } from "../../hooks/use-chat.ts";
 import { useGoal } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -244,22 +243,21 @@ export function ChatPanel({
             {touched.length > 0 ? <TurnFiles files={touched} /> : null}
           </div>
         </div>
-        <Tip label={t("chat:composer.toBottom")} disabled={feed.atBottom}>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={t("chat:composer.toBottom")}
-            tabIndex={feed.atBottom ? -1 : 0}
-            data-to-bottom={feed.atBottom ? "hidden" : "shown"}
-            onClick={feed.follow}
-            className={cn(
-              "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
-              feed.atBottom ? "pointer-events-none translate-y-1 opacity-0 motion-reduce:translate-y-0" : "opacity-100",
-            )}
-          >
-            <ArrowDown />
-          </Button>
-        </Tip>
+        <TipButton
+          label={t("chat:composer.toBottom")}
+          tipDisabled={feed.atBottom}
+          variant="secondary"
+          size="icon-sm"
+          tabIndex={feed.atBottom ? -1 : 0}
+          data-to-bottom={feed.atBottom ? "hidden" : "shown"}
+          onClick={feed.follow}
+          className={cn(
+            "absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full shadow-tile ring-1 ring-border transition-[opacity,transform,translate,scale] duration-(--dur-2) ease-(--ease-out-soft)",
+            feed.atBottom ? "pointer-events-none translate-y-1 opacity-0 motion-reduce:translate-y-0" : "opacity-100",
+          )}
+        >
+          <ArrowDown />
+        </TipButton>
       </div>
 
       {pinned ? <PinnedPlan key={pinned.key} entries={pinned.entries} /> : null}
@@ -318,18 +316,17 @@ export function ChatPanel({
           </span>
         ) : null}
         {meta.parent !== undefined ? (
-          <Tip label={t("dispatch:tasks.backToParent")} side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              data-subsession-back=""
-              aria-label={t("dispatch:tasks.backToParent")}
-              onClick={() => openPanel(chatPanelId(meta.parent as string))}
-              className="shrink-0 rounded-md text-muted-foreground hover:text-foreground"
-            >
-              <CornerLeftUp />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("dispatch:tasks.backToParent")}
+            side="bottom"
+            variant="ghost"
+            size="icon-xs"
+            data-subsession-back=""
+            onClick={() => openPanel(chatPanelId(meta.parent as string))}
+            className="shrink-0 rounded-md text-muted-foreground hover:text-foreground"
+          >
+            <CornerLeftUp />
+          </TipButton>
         ) : null}
         {meta.status === "error" ? (
           <span className="shrink-0 rounded-full bg-destructive/12 px-2 text-caption text-destructive">

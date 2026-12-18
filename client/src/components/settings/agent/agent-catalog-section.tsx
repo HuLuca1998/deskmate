@@ -1,6 +1,5 @@
 import { AlertCircle, ArrowUpRight, Check, Clock, Copy, LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { modelOptionOf } from "../../../../../server/src/contract/chat/agents.ts";
 import type { AgentId, ConfigOption } from "../../../../../server/src/contract/chat/views.ts";
@@ -8,7 +7,7 @@ import { useAgentSettings } from "../../../hooks/use-agent-settings.ts";
 import { useMinuteClock } from "../../../hooks/use-clock.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { AgentModelsCard } from "./agent-models-card.tsx";
 import { AgentOptionPicker } from "./agent-option-picker.tsx";
 import {
@@ -80,17 +79,15 @@ function ErrorBanner({ error }: { error: string }) {
           <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           <span>{t("settings:agent.fetchError")}</span>
         </span>
-        <Tip label={copyLabel}>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={copyLabel}
-            onClick={copy}
-            className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
-          >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-          </Button>
-        </Tip>
+        <TipButton
+          label={copyLabel}
+          size="icon-xs"
+          variant="ghost"
+          onClick={copy}
+          className="rounded-sm text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        </TipButton>
       </div>
       <pre className="m-0 max-h-32 overflow-y-auto border-t border-destructive/20 bg-destructive/[0.05] px-3.5 py-2 font-mono text-caption leading-relaxed break-all whitespace-pre-wrap text-destructive/90 select-text">
         {error}
@@ -178,17 +175,15 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
         <p className="m-0 min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
           {t("settings:agent.notInstalled", { name: agent.name })}
         </p>
-        <Tip label={goEnv}>
-          <Button
-            size="icon-sm"
-            variant="secondary"
-            aria-label={goEnv}
-            onClick={openEnvironment}
-            className="shrink-0 rounded-md"
-          >
-            <ArrowUpRight />
-          </Button>
-        </Tip>
+        <TipButton
+          label={goEnv}
+          size="icon-sm"
+          variant="secondary"
+          onClick={openEnvironment}
+          className="shrink-0 rounded-md"
+        >
+          <ArrowUpRight />
+        </TipButton>
       </div>
     );
   }
@@ -249,19 +244,17 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
             )}
           </div>
 
-          <Tip label={refreshLabel}>
-            <Button
-              size="icon-sm"
-              variant="secondary"
-              aria-label={refreshLabel}
-              aria-busy={busy || undefined}
-              disabled={busy}
-              onClick={() => void refresh.run(agent.id)}
-              className="rounded-md"
-            >
-              <RefreshCw className={cn(busy && "animate-spin")} />
-            </Button>
-          </Tip>
+          <TipButton
+            label={refreshLabel}
+            size="icon-sm"
+            variant="secondary"
+            aria-busy={busy || undefined}
+            disabled={busy}
+            onClick={() => void refresh.run(agent.id)}
+            className="rounded-md"
+          >
+            <RefreshCw className={cn(busy && "animate-spin")} />
+          </TipButton>
         </div>
 
         {!catalog ? (

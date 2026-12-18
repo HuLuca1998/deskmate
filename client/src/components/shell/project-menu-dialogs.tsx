@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 
 /** 项目菜单的弹窗（不用浏览器的 confirm，06-ui §5）：确认移除项目、删除对话，和给对话改名 */
 
@@ -82,29 +82,19 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
         }}
       />
       <DialogFooter>
-        <Tip label={cancel}>
-          <Button
-            variant="secondary"
-            size="icon"
-            aria-label={cancel}
-            onClick={props.onClose}
-            disabled={props.pending}
-            className="rounded-lg"
-          >
-            <X />
-          </Button>
-        </Tip>
-        <Tip label={save}>
-          <Button
-            size="icon"
-            aria-label={save}
-            onClick={submit}
-            disabled={props.pending || empty}
-            className="rounded-lg"
-          >
-            <Check />
-          </Button>
-        </Tip>
+        <TipButton
+          label={cancel}
+          variant="secondary"
+          size="icon"
+          onClick={props.onClose}
+          disabled={props.pending}
+          className="rounded-lg"
+        >
+          <X />
+        </TipButton>
+        <TipButton label={save} size="icon" onClick={submit} disabled={props.pending || empty} className="rounded-lg">
+          <Check />
+        </TipButton>
       </DialogFooter>
     </Frame>
   );

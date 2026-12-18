@@ -1,9 +1,8 @@
 import { PanelLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { useShell } from "./shell-context.ts";
 
 /**
@@ -27,17 +26,16 @@ export function TopBarButtons() {
       data-topbar-buttons=""
       className={cn("dm-topbar-fixed absolute top-2 z-30", isDesktop ? "left-[86px]" : "left-2.5")}
     >
-      <Tip label={t("shell:toggleMenu")} side="bottom">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-muted-foreground"
-          aria-label={t("shell:toggleMenu")}
-          onClick={toggleMenu}
-        >
-          <PanelLeft />
-        </Button>
-      </Tip>
+      <TipButton
+        label={t("shell:toggleMenu")}
+        side="bottom"
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        onClick={toggleMenu}
+      >
+        <PanelLeft />
+      </TipButton>
     </div>
   );
 }

@@ -1,12 +1,11 @@
 import { Check, Pin, SquarePen } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { isLive } from "../../plugins/plugin-panels.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { getPluginPanels, panelMeta, subscribePluginPanels } from "./panels.ts";
 import { useShell } from "./shell-context.ts";
 
@@ -55,39 +54,37 @@ export function PageCornerActions({ id }: { id: string }) {
       )}
     >
       {isHome ? (
-        <Tip label={editLabel} side="top">
-          <Button
-            variant={editing ? "default" : "ghost"}
-            size="icon"
-            className={cn(
-              "size-8 rounded-full",
-              !editing && "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
-            )}
-            aria-pressed={editing}
-            aria-label={editLabel}
-            onClick={() => homeEdit.setEditing(!editing)}
-          >
-            {editing ? <Check /> : <SquarePen />}
-          </Button>
-        </Tip>
-      ) : null}
-      <Tip label={pinLabel} side="top">
-        <Button
-          variant="ghost"
+        <TipButton
+          label={editLabel}
+          side="top"
+          variant={editing ? "default" : "ghost"}
           size="icon"
           className={cn(
             "size-8 rounded-full",
-            pinOn
-              ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
-              : "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
+            !editing && "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
           )}
-          aria-pressed={pinOn}
-          aria-label={pinLabel}
-          onClick={togglePin}
+          aria-pressed={editing}
+          onClick={() => homeEdit.setEditing(!editing)}
         >
-          <Pin fill={pinOn ? "currentColor" : "none"} />
-        </Button>
-      </Tip>
+          {editing ? <Check /> : <SquarePen />}
+        </TipButton>
+      ) : null}
+      <TipButton
+        label={pinLabel}
+        side="top"
+        variant="ghost"
+        size="icon"
+        className={cn(
+          "size-8 rounded-full",
+          pinOn
+            ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+            : "text-foreground/85 hover:bg-foreground/12 hover:text-foreground",
+        )}
+        aria-pressed={pinOn}
+        onClick={togglePin}
+      >
+        <Pin fill={pinOn ? "currentColor" : "none"} />
+      </TipButton>
     </div>
   );
 }

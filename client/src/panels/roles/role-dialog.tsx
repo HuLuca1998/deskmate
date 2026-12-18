@@ -1,6 +1,5 @@
 import { Check, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -15,7 +14,7 @@ import {
   thoughtOptionId,
   thoughtStateForDefaults,
 } from "../../components/settings/agent/agent-view.ts";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { type ConfigWords, configWords } from "../chat/chat-panels.ts";
 import { validateRoleDraft } from "./roles-view.ts";
@@ -237,22 +236,20 @@ export function RoleDialog({
           <div className="flex flex-col gap-2 rounded-xl bg-secondary/25 p-3 ring-1 ring-inset ring-border">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{t("dispatch:roles.dialog.config")}</span>
-              <Tip label={refreshLabel}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={refreshLabel}
-                  disabled={refreshingAgent || Boolean(currentAgentInfo?.refreshing)}
-                  onClick={() => onRefreshCatalog(agent)}
-                  className="rounded-sm text-muted-foreground"
-                >
-                  <RefreshCw
-                    className={cn((refreshingAgent || currentAgentInfo?.refreshing) && "animate-spin")}
-                    aria-hidden
-                  />
-                </Button>
-              </Tip>
+              <TipButton
+                label={refreshLabel}
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={refreshingAgent || Boolean(currentAgentInfo?.refreshing)}
+                onClick={() => onRefreshCatalog(agent)}
+                className="rounded-sm text-muted-foreground"
+              >
+                <RefreshCw
+                  className={cn((refreshingAgent || currentAgentInfo?.refreshing) && "animate-spin")}
+                  aria-hidden
+                />
+              </TipButton>
             </div>
             {!catalog ? (
               <p className="m-0 text-caption leading-relaxed text-muted-foreground">
@@ -318,19 +315,17 @@ export function RoleDialog({
                 }}
                 className="h-8 flex-1 text-base select-text sm:text-xs"
               />
-              <Tip label={t("dispatch:roles.dialog.addScene")}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-label={t("dispatch:roles.dialog.addScene")}
-                  disabled={!sceneInput.trim()}
-                  onClick={addScene}
-                  className="shrink-0 rounded-lg"
-                >
-                  <Plus />
-                </Button>
-              </Tip>
+              <TipButton
+                label={t("dispatch:roles.dialog.addScene")}
+                type="button"
+                variant="secondary"
+                size="icon"
+                disabled={!sceneInput.trim()}
+                onClick={addScene}
+                className="shrink-0 rounded-lg"
+              >
+                <Plus />
+              </TipButton>
             </div>
             {scenes.length > 0 ? (
               <ul className="m-0 mt-1 flex list-none flex-wrap gap-1.5 p-0">
@@ -371,33 +366,29 @@ export function RoleDialog({
         </div>
 
         <DialogFooter className="m-0 shrink-0 border-t border-border bg-muted/40 px-4 py-3">
-          <Tip label={cancelLabel}>
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              aria-label={cancelLabel}
-              disabled={pending}
-              onClick={onClose}
-              className="rounded-lg"
-            >
-              <X />
-            </Button>
-          </Tip>
-          <Tip label={saveLabel}>
-            <Button
-              type="button"
-              size="icon"
-              data-role-save=""
-              aria-label={saveLabel}
-              aria-busy={pending}
-              disabled={!check.ok || pending}
-              onClick={() => void submit()}
-              className="rounded-lg"
-            >
-              {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-            </Button>
-          </Tip>
+          <TipButton
+            label={cancelLabel}
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled={pending}
+            onClick={onClose}
+            className="rounded-lg"
+          >
+            <X />
+          </TipButton>
+          <TipButton
+            label={saveLabel}
+            type="button"
+            size="icon"
+            data-role-save=""
+            aria-busy={pending}
+            disabled={!check.ok || pending}
+            onClick={() => void submit()}
+            className="rounded-lg"
+          >
+            {pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+          </TipButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

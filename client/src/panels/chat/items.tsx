@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   type Attachment,
@@ -22,7 +21,7 @@ import { allBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { Collapse } from "../../components/collapse.tsx";
-import { Tip } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
@@ -211,17 +210,15 @@ export const ItemView = memo(function ItemView({
           <div className="mt-2 -mb-1 flex h-7 items-center gap-0.5">
             <CopyButton text={blocksSource(allBlocks(item.blocks))} label={t("chat:reply.copy")} />
             {resend && question ? (
-              <Tip label={t("chat:reply.retry")}>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t("chat:reply.retry")}
-                  onClick={() => resend(question.text, question.files ?? [])}
-                  className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCcw />
-                </Button>
-              </Tip>
+              <TipButton
+                label={t("chat:reply.retry")}
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => resend(question.text, question.files ?? [])}
+                className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw />
+              </TipButton>
             ) : null}
           </div>
         </div>
@@ -300,17 +297,15 @@ function UserBubble({ sessionId, item }: { sessionId: string; item: Of<"user"> }
       <div className="flex h-7 items-center gap-0.5">
         {text ? <CopyButton text={text} label={t("chat:user.copy")} /> : null}
         {refill ? (
-          <Tip label={t("chat:user.edit")}>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t("chat:user.edit")}
-              onClick={() => refill(text, files)}
-              className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-            >
-              <Pencil />
-            </Button>
-          </Tip>
+          <TipButton
+            label={t("chat:user.edit")}
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => refill(text, files)}
+            className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+          >
+            <Pencil />
+          </TipButton>
         ) : null}
       </div>
     </div>

@@ -13,14 +13,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
-import { Tip } from "../../tooltip.tsx";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import { activeProviderOf, validateApiKeyInput } from "./codex-view.ts";
 
 /**
@@ -151,33 +150,29 @@ export function CodexAuthCard() {
 
           {!editing ? (
             <div className="flex shrink-0 items-center gap-1">
-              <Tip label={editLabel}>
-                <Button
-                  size="icon-xs"
-                  variant="secondary"
-                  aria-label={editLabel}
-                  disabled={unreadable || setApiKey.pending}
-                  onClick={openEditor}
-                  className="rounded-sm"
-                >
-                  {codex.apiKey.set ? <Pencil /> : <Plus />}
-                </Button>
-              </Tip>
+              <TipButton
+                label={editLabel}
+                size="icon-xs"
+                variant="secondary"
+                disabled={unreadable || setApiKey.pending}
+                onClick={openEditor}
+                className="rounded-sm"
+              >
+                {codex.apiKey.set ? <Pencil /> : <Plus />}
+              </TipButton>
               {codex.apiKey.set ? (
                 <>
                   <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
-                  <Tip label={t("settings:codex.auth.remove")}>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={t("settings:codex.auth.remove")}
-                      disabled={unreadable || setApiKey.pending}
-                      onClick={() => setConfirmRemove(true)}
-                      className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
-                    >
-                      <Trash2 />
-                    </Button>
-                  </Tip>
+                  <TipButton
+                    label={t("settings:codex.auth.remove")}
+                    size="icon-xs"
+                    variant="ghost"
+                    disabled={unreadable || setApiKey.pending}
+                    onClick={() => setConfirmRemove(true)}
+                    className="rounded-sm text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                  >
+                    <Trash2 />
+                  </TipButton>
                 </>
               ) : null}
             </div>
@@ -221,30 +216,26 @@ export function CodexAuthCard() {
                   </button>
                 </Tip>
               </div>
-              <Tip label={t("settings:codex.auth.cancelKey")}>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t("settings:codex.auth.cancelKey")}
-                  disabled={setApiKey.pending}
-                  onClick={closeEditor}
-                  className="rounded-md"
-                >
-                  <X />
-                </Button>
-              </Tip>
-              <Tip label={t("settings:codex.auth.saveKey")}>
-                <Button
-                  size="icon-sm"
-                  aria-label={t("settings:codex.auth.saveKey")}
-                  aria-busy={setApiKey.pending || undefined}
-                  disabled={!canSaveKey}
-                  onClick={() => void commitKey()}
-                  className="rounded-md"
-                >
-                  {setApiKey.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
-                </Button>
-              </Tip>
+              <TipButton
+                label={t("settings:codex.auth.cancelKey")}
+                size="icon-sm"
+                variant="ghost"
+                disabled={setApiKey.pending}
+                onClick={closeEditor}
+                className="rounded-md"
+              >
+                <X />
+              </TipButton>
+              <TipButton
+                label={t("settings:codex.auth.saveKey")}
+                size="icon-sm"
+                aria-busy={setApiKey.pending || undefined}
+                disabled={!canSaveKey}
+                onClick={() => void commitKey()}
+                className="rounded-md"
+              >
+                {setApiKey.pending ? <LoaderCircle className="animate-spin" /> : <Check />}
+              </TipButton>
             </div>
             {keyError === "invalid" ? (
               <p className="mt-1.5 mb-0 text-caption text-destructive">{t("settings:codex.auth.invalidKey")}</p>

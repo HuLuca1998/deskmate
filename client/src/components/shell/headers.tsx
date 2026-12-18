@@ -7,13 +7,12 @@ import {
 } from "dockview-react";
 import { MessageSquare, X } from "lucide-react";
 import { type DragEvent, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { isChatPanelId } from "../../panels/chat/chat-panels.ts";
-import { Tip } from "../tooltip.tsx";
+import { TipButton } from "../tooltip.tsx";
 import { setGroupToolsSlot } from "./group-tools.ts";
 import { markGroups } from "./mark-groups.ts";
 import {
@@ -271,21 +270,20 @@ export function GroupRightActions({ containerApi, group }: IDockviewHeaderAction
       {/* 当前面板的工具挂在这里（group-tools.ts） */}
       <div ref={slotRef} data-group-tools={group.id} className="dm-group-tools flex h-full items-center" />
       {showClose ? (
-        <Tip label={t("shell:closePane")} side="bottom">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="dm-group-close rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
-            aria-label={t("shell:closePane")}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              closeContentGroup(containerApi, group.id);
-            }}
-          >
-            <X />
-          </Button>
-        </Tip>
+        <TipButton
+          label={t("shell:closePane")}
+          side="bottom"
+          variant="ghost"
+          size="icon-xs"
+          className="dm-group-close rounded-sm opacity-45 hover:opacity-100 focus-visible:opacity-100"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            closeContentGroup(containerApi, group.id);
+          }}
+        >
+          <X />
+        </TipButton>
       ) : null}
     </div>
   );
