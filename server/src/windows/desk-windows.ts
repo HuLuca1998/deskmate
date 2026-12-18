@@ -28,6 +28,8 @@ export function createDeskWindows(o: {
   startHidden: boolean;
   /** 客户端窗口：建得比这里晚，所以每次现取 */
   client(): BrowserWindow | undefined;
+  /** 本机接口的地址：也比这里晚有 */
+  base(): string | undefined;
   /** 客户端窗口关久了被销毁：重建并等它画好 */
   rebuildClient(): Promise<void>;
   quitting(): boolean;
@@ -38,6 +40,7 @@ export function createDeskWindows(o: {
   // 进编辑开组件库窗口、退出编辑关掉；直接关掉组件库窗口也算编辑完了（product.md 第 48 条）
   const library = libraryWindow({
     background: () => windowBackground(settings.get()),
+    base: o.base,
     beside: () => o.client(),
     onClosed: () => {
       if (!o.quitting()) ui.setEditing(false);

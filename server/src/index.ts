@@ -146,6 +146,7 @@ async function start(): Promise<void> {
         allowIsland: mode.allowIsland,
         startHidden,
         client: () => client,
+        base: () => core?.endpoint.base,
         rebuildClient: () => rebuildClient(),
         quitting: () => quitting,
         onClientVisibility: (open) => {

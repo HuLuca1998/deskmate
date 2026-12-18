@@ -13,6 +13,8 @@ const GAP = 12;
 
 export function libraryWindow(opts: {
   background(): string;
+  /** 本机接口的地址（和客户端一样从这里载页面）；还没起好是 undefined */
+  base(): string | undefined;
   beside(): Win | undefined;
   onClosed(): void;
   /** 正在退出 app：这时关窗就是真关，不藏 */
@@ -60,9 +62,15 @@ export function libraryWindow(opts: {
     created.on("closed", () => {
       if (win === created) win = undefined;
     });
-    void created.loadFile(path.join(here, "../../client/index.html"), {
-      query: { view: "library" },
-    });
+    // 和客户端一样从本机接口载页面，不用 file://：同一个站点就和客户端共用一个渲染进程，
+    // 客户端关久了两个窗口一起销毁，整个进程退掉、内存全还；挂在灵动岛那个进程里的话，
+    // 窗口销毁了进程还在，占过的内存还不回去（adr-035 补记 2026-12-18）
+    const base = opts.base();
+    if (base) void created.loadURL(`${base}/index.html?view=library`);
+    else
+      void created.loadFile(path.join(here, "../../client/index.html"), {
+        query: { view: "library" },
+      });
     // 预热：建好还不够，第一次 show() 显卡要建画面，那一帧仍卡到 121ms（审查第三轮实测）。
     // 载好后全透明、不收点击地露一下再藏；之后真进编辑时露出来就是热的
     created.webContents.once("did-finish-load", () => {
