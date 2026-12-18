@@ -395,3 +395,43 @@ test("上下文快满：续派前带交接换一个新会话，活单、工作�
   });
   assert.equal(old.isError, true);
 });
+
+test("管理者放行超出它自己的上限：这次放行转给主人", async () => {
+  const w = await world({ ceiling: "edit" });
+  // edit 档的它要跑命令（要 auto）：上限只有 edit 的管理者放不了
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:perm",
+    workspace: "shared",
+    permissions: { tier: "edit", commit: "system" },
+  });
+  await until(() => w.events.find((e) => e.kind === "permission"), 3000);
+  await w.call("jobs__answer", {
+    job: r.job,
+    request_id: "r1",
+    decision: "allow",
+  });
+  const up = await until(
+    () => w.events.find((e) => /beyond your ceiling/.test(e.line)),
+    3000,
+  );
+  assert.equal(up.level, "carry");
+  await until(() => w.ctx.owner.list().length === 1, 3000);
+});
+
+test("提问要么给默认做法、要么明说没有", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold nd",
+    workspace: "shared",
+  });
+  const got = await w.task(String(r.session), "task__ask", {
+    question: "Q?",
+    options: ["a", "b"],
+    recommend: "a",
+  });
+  assert.equal(got.isError, true);
+  assert.match(got.text, /default_action .* or set no_default/);
+  w.ctx.agents.release("nd");
+});

@@ -28,7 +28,13 @@ after(() => {
   }
 });
 
-export async function world(o: { git?: boolean; total?: number } = {}) {
+export async function world(
+  o: {
+    git?: boolean;
+    total?: number;
+    ceiling?: "ask" | "edit" | "auto" | "full";
+  } = {},
+) {
   let jobs: JobService | undefined;
   const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>
     s.manager ? jobs?.bridge(s) : undefined,
@@ -104,7 +110,10 @@ export async function world(o: { git?: boolean; total?: number } = {}) {
   wireJobHooks(ctx.sessions, jobs);
   const j = jobs;
   worlds.push({ jobs: j, ctx });
-  const m = j.createManager({ projectId: project.id, ceiling: "auto" });
+  const m = j.createManager({
+    projectId: project.id,
+    ceiling: o.ceiling ?? "auto",
+  });
   const token = j.state().managers[0] ? (store.managers[0]?.token ?? "") : "";
   const events: JobEvent[] = [];
   ctx.events.subscribe((e) => {

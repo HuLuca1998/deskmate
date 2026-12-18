@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { DEFAULT_JOB_SETTINGS, EVENT_LINE_MAX } from "../../contract/jobs.ts";
+import { forbidden } from "./activity.ts";
 import { accept, wrap } from "./checks.ts";
 import { classify } from "./health.ts";
 import type { Job } from "./model.ts";
@@ -259,10 +261,77 @@ test("报告里引的路径和行号核一遍在不在", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "refs-"));
   fs.mkdirSync(path.join(dir, "src"));
   fs.writeFileSync(path.join(dir, "src", "a.go"), "1\n2\n3\n");
-  const got = checkRefs(dir, "see src/a.go:2 and src/a.go:233 and src/nope.go");
+  fs.mkdirSync(path.join(dir, "src", "lib"));
+  const got = checkRefs(
+    dir,
+    "see src/a.go:2 and src/a.go:233 and src/nope.go, src/lib, and/or n/a",
+  );
   assert.deepEqual(got, [
     { ref: "src/a.go:2", exists: true },
     { ref: "src/a.go:233", exists: false },
     { ref: "src/nope.go", exists: false },
+    { ref: "src/lib", exists: true },
   ]);
+});
+
+test("验收的基线对比：基线上过、现在不过是回归；基线上也不过是本来就失败（不算它的）", async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "base-"));
+  const g = (...a: string[]) => execFileSync("git", a, { cwd: repo });
+  g("init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(repo, "a.txt"), "a\n");
+  g("add", "-A");
+  g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+  const base = String(g("rev-parse", "HEAD")).trim();
+  const j = (cmd: string) =>
+    job({
+      acceptance: {
+        checks: [{ name: "c", cmd, baseline: true, timeoutS: 5 }],
+        items: [],
+        requireCommit: false,
+        autoContinue: 0,
+      },
+    });
+  // 在基线的临时工作区里（路径带 deskmate-base-）：reg 过、pre 不过；在它的工作区里两条都不过
+  const run = async (d: string, cmd: string) => ({
+    exit: d.includes("deskmate-base-") && cmd === "reg" ? 0 : 1,
+    tail: "x",
+    ms: 1,
+  });
+  const reg = await accept({
+    job: j("reg"),
+    dir: repo,
+    repo,
+    base,
+    uncommitted: 0,
+    runners: [],
+    run,
+  });
+  assert.equal(reg.checks[0]?.verdict, "regression");
+  assert.equal(reg.failures.length, 1);
+  const pre = await accept({
+    job: j("pre"),
+    dir: repo,
+    repo,
+    base,
+    uncommitted: 0,
+    runners: [],
+    run,
+  });
+  assert.equal(pre.checks[0]?.verdict, "pre_existing");
+  assert.equal(pre.failures.length, 0);
+});
+
+test("禁用命令：规则本身带 && 的整条比，单条的按 && ; || 拆开逐段比", () => {
+  const j = job({
+    perms: {
+      ...job().perms,
+      denyCommands: ["npm run build && npm publish*", "rm -rf*"],
+    },
+  });
+  assert.equal(
+    forbidden(j, "npm run build && npm publish --tag x"),
+    "npm run build && npm publish*",
+  );
+  assert.equal(forbidden(j, "cd a; rm -rf dist"), "rm -rf*");
+  assert.equal(forbidden(j, "npm run build"), undefined);
 });
