@@ -33,9 +33,18 @@ export async function route(
     );
   };
   if (ask.kind !== "permission") return owner();
+  // 管理者说过「这一轮同类的都放行」（jobs__answer 的 scope=turn）：不再问它
+  const kind = ask.toolKind ?? "other";
+  if (e.allowTurn.get(job.id)?.has(kind)) {
+    const answer = answerOf(ask, "allow");
+    if (answer) return { state: "answered", answer };
+  }
   const a = e.newAsk(job, {
     kind: "permission",
-    question: cut(`${ask.title}${ask.input ? ` · ${ask.input}` : ""}`, 380),
+    question: cut(
+      `${ask.title}${ask.input && ask.input !== ask.title ? ` · ${ask.input}` : ""}`,
+      380,
+    ),
     options: ["allow", "deny"],
     noDefault: true,
   });
@@ -61,6 +70,11 @@ export async function route(
     ]);
     return owner();
   }
+  if (allow && /\bfor this turn\b/i.test(got)) {
+    const set = e.allowTurn.get(job.id) ?? new Set<string>();
+    set.add(kind);
+    e.allowTurn.set(job.id, set);
+  }
   const answer = answerOf(ask, allow ? "allow" : "deny");
   return answer ? { state: "answered", answer } : { state: "cancelled" };
 }
@@ -73,15 +87,12 @@ export function onTool(e: Engine, sessionId: string, patch: ToolPatch): void {
   if (!job || !isLive(job.life)) return;
   job.lastActivityAt = Date.now();
   e.quiet.delete(job.id);
-  if (e.base.get(job.id) === "pending") {
-    const pid = e.d.sessions.pidOf(sessionId);
-    e.base.set(job.id, new Set());
-    if (pid) void sys.baseline(pid).then((b) => e.base.set(job.id, b));
-  }
+  // 只记真跑的命令：MCP 调用、codex 的审查这些也带 input，不是命令（实测混进来过）
+  if (patch.kind !== undefined) kinds.set(patch.id, patch.kind);
+  const kind = kinds.get(patch.id);
   if (
-    patch.kind === "execute" ||
-    patch.input !== undefined ||
-    patch.exit !== undefined
+    kind === "execute" &&
+    (patch.input !== undefined || patch.exit !== undefined || patch.title)
   ) {
     const turn = e.cmds.get(job.id) ?? new Map();
     e.cmds.set(job.id, turn);
@@ -93,8 +104,10 @@ export function onTool(e: Engine, sessionId: string, patch: ToolPatch): void {
       have.exit = patch.exit;
       have.done = Date.now();
     }
-    if (have.cmd) turn.set(patch.id, have);
-    const bad = have.cmd ? forbidden(job, have.cmd) : undefined;
+    // agy 的 MCP 调用、后台任务查询也报成 execute，输入是一段 JSON：不是命令
+    if (!have.cmd || have.cmd.trimStart().startsWith("{")) return;
+    turn.set(patch.id, have);
+    const bad = forbidden(job, have.cmd);
     if (bad)
       void violate(
         e,
@@ -104,6 +117,9 @@ export function onTool(e: Engine, sessionId: string, patch: ToolPatch): void {
       );
   }
 }
+
+/** 每个工具调用的种类（种类只在第一条更新里带） */
+const kinds = new Map<string, string>();
 
 /** 命中禁用的命令：回命中的那条规则 */
 export function forbidden(job: Job, cmd: string): string | undefined {

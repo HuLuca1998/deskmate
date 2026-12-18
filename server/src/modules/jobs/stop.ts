@@ -53,32 +53,36 @@ export async function hardStop(
     if (st) await new Promise<void>((r) => st.done.push(r));
     return;
   }
+  let stepsDone = () => {};
   const st: Stopping = {
     outcome,
     reason,
     processes: [],
     cleanup: [],
     done: [],
+    steps: new Promise<void>((r) => {
+      stepsDone = r;
+    }),
   };
   e.stopping.set(job.id, st);
   e.disarm(job.id);
   const s = currentSession(job);
   const ended = new Promise<void>((r) => st.done.push(r));
   e.settleAsks(job, "cancelled");
-  await e.d.sessions.cancel(s).catch(() => undefined);
+  // 先收它这一轮起的进程，再取消这一轮：取消后有的 agent 自己收、有的不收（codex 实测两种都见过）
   const pid = e.d.sessions.pidOf(s);
-  const base = e.base.get(job.id);
   if (pid)
-    st.processes = await sys.killNew(
-      pid,
-      base instanceof Set ? base : new Set(),
+    st.processes.push(
+      ...(await sys.killNew(pid, job.turnStartedAt ?? Date.now())),
     );
+  await e.d.sessions.cancel(s).catch(() => undefined);
   const dir =
     job.workspace?.dir ?? e.d.projectPath(job.projectId) ?? process.cwd();
   for (const cmd of job.cleanup) {
     const r = await sys.runShell(dir, cmd, 60_000);
     st.cleanup.push({ cmd, exit: r.exit });
   }
+  stepsDone();
   // 那一轮通常立刻以 cancelled 收尾；进程卡住不回的，到点自己收
   const late = setTimeout(() => e.lateEnd?.(s, "cancelled"), e.t.stopWaitMs);
   late.unref?.();

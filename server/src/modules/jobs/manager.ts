@@ -125,7 +125,7 @@ async function health(
       last_seq: e.store.lastSeq,
       watch: ctx.watch(m),
       how_to_watch:
-        "Run `watch` as a background monitor (Claude Code: the Monitor tool, timeout at most 30 min; re-arm with --after <last seq> when it expires). Each line is one event that needs you; a gap in sequence numbers means lines were dropped — read them with jobs__events.",
+        "Run `watch` as a background monitor (Claude Code: the Monitor tool, timeout at most 30 min; when it expires, re-arm with --after <the last sequence number you saw>). Each line is one event that needs you, starting with its sequence number; numbers skip over status events that only ride along. If the monitor says lines were suppressed, read them with jobs__events after your last number.",
     },
   };
 }
@@ -136,7 +136,6 @@ function catalog(e: Engine, m: Manager): Out {
   return {
     ok: {
       roles: view.roles.map((r) => {
-        const s = view.configs.filter((c) => c.agent === r.agent);
         const calls = view.calls.filter((c) => c.role === r.code);
         const ended = calls.filter((c) => c.endedAt !== undefined);
         const scored = calls.filter((c) => c.score !== undefined);
@@ -170,7 +169,6 @@ function catalog(e: Engine, m: Manager): Out {
                   60_000,
               )
             : null,
-          _configs: s.length,
         };
       }),
       rule_sets: project

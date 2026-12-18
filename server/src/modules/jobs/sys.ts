@@ -17,26 +17,40 @@ export interface Proc {
   ppid: number;
   cpu: number;
   rssKb: number;
+  /** 起了多少秒 */
+  ageS: number;
   cmd: string;
+}
+
+/** ps 的 etime（[[dd-]hh:]mm:ss）→ 秒 */
+export function etimeS(raw: string): number {
+  const [d, rest] = raw.includes("-") ? raw.split("-") : ["0", raw];
+  const parts = (rest ?? "").split(":").map(Number);
+  while (parts.length < 3) parts.unshift(0);
+  const [h = 0, m = 0, s = 0] = parts;
+  return Number(d) * 86400 + h * 3600 + m * 60 + s;
 }
 
 export function listProcs(): Promise<Proc[]> {
   return new Promise((resolve) => {
     execFile(
       "ps",
-      ["-axo", "pid=,ppid=,pcpu=,rss=,command="],
+      ["-axo", "pid=,ppid=,pcpu=,rss=,etime=,command="],
       { maxBuffer: 16 * 1024 * 1024, timeout: 10_000 },
       (_err, stdout) => {
         const out: Proc[] = [];
         for (const raw of String(stdout ?? "").split("\n")) {
-          const m = raw.match(/^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+(.*)$/);
+          const m = raw.match(
+            /^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(\d+)\s+([\d:-]+)\s+(.*)$/,
+          );
           if (m)
             out.push({
               pid: Number(m[1]),
               ppid: Number(m[2]),
               cpu: Number(m[3]),
               rssKb: Number(m[4]),
-              cmd: (m[5] ?? "").slice(0, 300),
+              ageS: etimeS(m[5] ?? ""),
+              cmd: (m[6] ?? "").slice(0, 300),
             });
         }
         resolve(out);
@@ -70,17 +84,20 @@ const KEEP =
   /mcp-bridge|node_repl|codex-darwin|codex-linux|\/codex(\s|$)|antigravity acp/;
 
 /**
- * 停一轮时收它这一轮起的进程（§8.3）：base 是这一轮开始时 agent 名下已有的，之后多出来的、还活着的都杀掉。
- * 回每个处理过的进程和怎么处理的。
+ * 停一轮时收它这一轮起的进程（§8.3）：agent 名下、这一轮开始之后才起的、还活着的都杀掉；
+ * agent 自己常驻的部件不动。按起的时间认，不按「这一轮开始时拍的快照」：快照要等第一条工具调用，
+ * 那时命令可能已经起了（实测漏杀过）。回每个处理过的进程和怎么处理的
  */
 export async function killNew(
   root: number,
-  base: ReadonlySet<number>,
+  sinceMs: number,
 ): Promise<{ pid: number; cmd: string; action: string }[]> {
-  const now = descendants(await listProcs(), root);
+  const now = Date.now();
+  const all = descendants(await listProcs(), root);
   const out: { pid: number; cmd: string; action: string }[] = [];
-  for (const p of now) {
-    if (base.has(p.pid) || KEEP.test(p.cmd)) continue;
+  for (const p of all) {
+    // etime 只到秒：留 2 秒余量
+    if (now - p.ageS * 1000 < sinceMs - 2000 || KEEP.test(p.cmd)) continue;
     try {
       process.kill(p.pid, "SIGTERM");
       out.push({ pid: p.pid, cmd: p.cmd, action: "killed" });
@@ -98,10 +115,6 @@ export async function killNew(
         }
     }, 2000).unref();
   return out;
-}
-
-export async function baseline(root: number): Promise<Set<number>> {
-  return new Set(descendants(await listProcs(), root).map((p) => p.pid));
 }
 
 // —— 负载 ——
@@ -379,8 +392,14 @@ export function checkRefs(
     } catch {
       exists = false;
     }
-    // 只认像路径的：有斜杠、或者带行号，或者真的存在
-    if (file.includes("/") || lineNo || exists) out.push({ ref, exists });
+    // 只认像文件路径的：真的存在、带行号、或者有斜杠且最后一段带扩展名（n/a、and/or 这类不算）
+    const last = file.replace(/\/$/, "").split("/").pop() ?? "";
+    if (
+      exists ||
+      lineNo ||
+      (file.includes("/") && /\.[a-z0-9]{1,8}$/i.test(last))
+    )
+      out.push({ ref, exists });
     if (out.length >= 60) break;
   }
   return out;

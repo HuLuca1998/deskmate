@@ -119,6 +119,8 @@ export function answer(e: Engine, job: Job, a: Record<string, unknown>): Out {
       pending: job.asks.filter((x) => !x.answer).map((x) => x.id),
     });
   const decision = str(a.decision);
+  // 权限请求：scope=turn 是「这一轮同类的都放行」
+  const turnWide = q.kind === "permission" && a.scope === "turn";
   if (!decision) return fail("E_ARG", "decision is required.");
   const late = q.answer !== undefined && q.by !== "default";
   if (late)
@@ -136,7 +138,7 @@ export function answer(e: Engine, job: Job, a: Record<string, unknown>): Out {
       ? `${decision} (= ${option})`
       : decision;
   const waiting = e.hasWaiter(job, q.id);
-  e.answer(job, q, text, "manager");
+  e.answer(job, q, turnWide ? `${text} (for this turn)` : text, "manager");
   // 权限请求的答复只回那张卡；提问不管它还在不在等，都再作为一句话送过去（在等的那条由 task__ask 送）
   if (q.kind === "question" && !waiting)
     void e.deliver(job, envelope(job, "answer", text, q.id));

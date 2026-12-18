@@ -282,6 +282,12 @@ const MANAGER: KernelTool[] = [
         job,
         request_id: s(""),
         decision: s("Option number, words, allow or deny"),
+        scope: {
+          type: "string",
+          enum: ["once", "turn"],
+          description:
+            "For a permission: turn = also allow the same kind of action (e.g. running commands) for the rest of its current turn",
+        },
       },
       ["job", "request_id", "decision"],
     ),

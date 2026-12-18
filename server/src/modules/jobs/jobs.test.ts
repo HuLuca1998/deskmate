@@ -509,3 +509,34 @@ test("事件按游标取；jobs__wait 等到下一条叫醒的事件就回，带
   assert.ok((ev.events as JobEvent[]).every((e) => e.seq > before));
   w.ctx.agents.release("e");
 });
+
+test("上下文快满：续派前带交接换一个新会话，活单、工作区不变", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:echo first",
+    workspace: "shared",
+  });
+  await until(() => w.events.find((e) => e.kind === "turn_ended"));
+  const raw = w.ctx.sessions.raw(String(r.session));
+  assert.ok(raw);
+  raw.usage = { used: 90, size: 100 };
+  const sent = await w.call("jobs__send", {
+    job: r.job,
+    message: "TASK:echo second",
+  });
+  assert.equal(sent.handoff, true);
+  assert.notEqual(sent.session, r.session);
+  const job = w.store.job(String(r.job));
+  assert.equal(job?.sessions.length, 2);
+  const p = await until(() =>
+    w.ctx.agents.seen.prompts.find((x) => x.includes("TASK:echo second")),
+  );
+  assert.match(p, /You are taking over a job from a previous session/);
+  // 旧会话的工具不再算数
+  const old = await w.task(String(r.session), "task__report", {
+    summary: "x",
+    items: [],
+  });
+  assert.equal(old.isError, true);
+});

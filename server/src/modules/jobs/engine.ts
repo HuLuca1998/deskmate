@@ -84,6 +84,8 @@ export interface Stopping {
   processes: { pid: number; cmd: string; action: string }[];
   cleanup: { cmd: string; exit: number }[];
   done: Array<() => void>;
+  /** 杀进程、跑收尾命令做完了（那一轮的收尾要等它，现场清单才全） */
+  steps?: Promise<void>;
 }
 
 export class Engine {
@@ -102,8 +104,6 @@ export class Engine {
     after: number;
     wake: () => void;
   }>();
-  /** 这一轮开始时 agent 名下已有的进程（§8.3） */
-  readonly base = new Map<string, Set<number> | "pending">();
   /** 这一轮跑过的命令和真实退出码（§10.1 observed.commands） */
   readonly cmds = new Map<
     string,
@@ -116,6 +116,8 @@ export class Engine {
   readonly quiet = new Set<string>();
   /** 下一张卡直接开给主人的对话（管理者没答、或放行超出它的上限） */
   readonly toOwner = new Set<string>();
+  /** 这一轮里管理者说过同类都放行的权限请求种类（jobs__answer scope=turn），开新一轮清掉 */
+  readonly allowTurn = new Map<string, Set<string>>();
 
   /** 这一张卡该不该直接开给主人（用一次就清） */
   ownerNext(session: string): boolean {
@@ -325,10 +327,10 @@ export class Engine {
     job.life = "running";
     job.turn += 1;
     job.turnStartedAt = Date.now();
+    this.allowTurn.delete(job.id);
     job.lastActivityAt = Date.now();
     delete job.report;
     this.quiet.delete(job.id);
-    this.base.set(job.id, "pending");
     this.cmds.set(job.id, new Map());
     this.arm(job);
     this.touch(job);
@@ -399,7 +401,7 @@ export class Engine {
           if (!isLive(job.life)) return;
           this.emit(job, "deadline_near", "wake", [
             `DEADLINE soon`,
-            `soft limit in ${minutes(softMs - near)} min, worked ${minutes(Date.now() - (job.turnStartedAt ?? now))} min`,
+            `soft limit in ${softMs - near < 120_000 ? `${Math.round((softMs - near) / 1000)}s` : `${minutes(softMs - near)} min`}, worked ${minutes(Date.now() - (job.turnStartedAt ?? now))} min`,
             "extend with jobs__send limits",
           ]);
         }, near),

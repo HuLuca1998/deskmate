@@ -109,6 +109,8 @@ export class Turns {
     const e = this.e;
     const st = e.stopping.get(job.id);
     e.disarm(job.id);
+    // 硬停的几步（杀进程、收尾命令）做完了再写现场
+    if (st?.steps) await st.steps;
     const now = Date.now();
     const worked = now - (job.turnStartedAt ?? now);
     const report = job.report;
@@ -117,7 +119,7 @@ export class Turns {
     if (ws && job.perms.commit === "system")
       await sys.commitAll(
         dir,
-        `${job.label}: ${report?.summary.split("\n")[0] ?? `turn ${job.turn}`}\n\nCommitted by Deskmate for job ${job.id}.`,
+        `${job.label}: ${cut(report?.summary.split(/[.\u3002\n]/)[0] || `turn ${job.turn}`, 64)}\n\n${report?.summary ?? ""}\n\nCommitted by Deskmate for job ${job.id}.`,
       );
     const obs = ws ? await sys.observe(dir, ws.base) : undefined;
     const commands = [...(e.cmds.get(job.id)?.values() ?? [])].map((c) => ({
@@ -280,7 +282,6 @@ export class Turns {
       e.stopping.delete(job.id);
       for (const done of st.done) done();
     }
-    e.base.delete(job.id);
     e.pump();
   }
 
@@ -360,8 +361,9 @@ export class Turns {
     const repo = obs
       ? `${obs.commits.length} commit(s), ${obs.uncommitted.length + obs.untracked.length} uncommitted`
       : "";
+    // 验收：每条一个词（pass / fail / regression / pre-existing：基线上也失败，不算它的）
     const checks = job.checks?.length
-      ? `checks ${job.checks.filter((c) => c.verdict === "pass").length}/${job.checks.length} pass`
+      ? `checks ${job.checks.map((c) => `${String(c.name)}:${String(c.verdict).replace("pre_existing", "pre-existing")}`).join(" ")}`
       : "";
     const r = job.report;
     if (
