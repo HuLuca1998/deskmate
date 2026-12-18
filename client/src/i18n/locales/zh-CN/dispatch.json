@@ -322,6 +322,17 @@
       "runnerName": "名字",
       "save": "保存",
       "invalid": "有一项填得不对"
+    },
+    "wait": {
+      "sep": "、",
+      "slots": "空出名额（现在 {{n}} 路在跑）",
+      "agent": "{{name}} 空出名额（现在 {{n}} 路在跑）",
+      "pool": "资源池 {{name}}（已用 {{n}}）",
+      "lock": "锁 {{name}}（{{who}} 拿着）",
+      "numbered": "编号池 {{name}}（都在用）",
+      "load": "负载降下来（{{n}}，{{m}} 核）",
+      "memory": "可用内存多一些（现在 {{n}}%）",
+      "down": "{{name}} 恢复（{{detail}}）"
     }
   }
 }

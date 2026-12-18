@@ -42,7 +42,7 @@ export function RolesJobsView() {
   const closedCount = all.length - all.filter((j) => j.life !== "closed").length;
   const managers = state?.managers ?? [];
   return (
-    <div data-roles-jobs="" className="flex flex-col gap-5">
+    <div data-roles-jobs="" className="@container flex flex-col gap-5">
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-col">

@@ -52,7 +52,7 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
   return (
     <div
       data-manager={m.id}
-      className="flex flex-col gap-2.5 rounded-xl bg-card p-3.5 shadow-tile ring-1 ring-inset ring-border sm:flex-row sm:items-center"
+      className="flex flex-col gap-2.5 rounded-xl bg-card p-3.5 shadow-tile ring-1 ring-inset ring-border @2xl:flex-row @2xl:items-center"
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground ring-1 ring-inset ring-border">

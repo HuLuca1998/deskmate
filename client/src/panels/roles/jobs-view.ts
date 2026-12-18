@@ -74,3 +74,19 @@ export function intIn(raw: string, lo: number, hi: number): number | undefined {
   const n = Number(raw.trim());
   return n >= lo && n <= hi ? n : undefined;
 }
+
+/**
+ * 排队在等什么：server 写给管理者的是英文短语（slots (2 running)、agent:codex (6 running)、pool:browser (2/2 in use)、
+ * lock:acct (held by x)、numbered:testdb (all in use)、load (…)、memory (…)、agent:codex unavailable (auth)），换成词条
+ */
+export function waitingWords(raw: string, t: (k: string, p?: Record<string, unknown>) => string): string {
+  const m = /^(\w+)(?::([^\s(]+))?(?:\s+unavailable)?\s*(?:\((.*)\))?$/.exec(raw.trim());
+  if (!m) return raw;
+  const [, kind = "", name = "", detail = ""] = m;
+  // 只取细节里的数（2 running → 2，2/2 in use → 2/2，6.1 on 12 cores → 6.1、12），人名、原因原样
+  const nums = detail.match(/\d+(?:[./]\d+)?/g) ?? [];
+  const p = { name, detail, n: nums[0] ?? "", m: nums[1] ?? "", who: detail.replace(/^held by\s+/, "") };
+  if (/\bunavailable\b/.test(raw)) return t("dispatch:jobs.wait.down", p);
+  const known = ["slots", "agent", "pool", "lock", "numbered", "load", "memory"];
+  return known.includes(kind) ? t(`dispatch:jobs.wait.${kind}`, p) : raw;
+}

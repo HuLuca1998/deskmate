@@ -1,4 +1,4 @@
-import { AlertCircle, Archive, Columns2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { AlertCircle, Archive, Columns2, MoreHorizontal, Pencil, Plug, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   DropdownMenu,
@@ -83,7 +83,7 @@ export function SessionRow(p: {
         p.active ? "bg-sidebar-accent text-sidebar-foreground" : "hover:bg-sidebar-accent/65",
       )}
     >
-      <Tip label={title} side="right" disabled={menu}>
+      <Tip label={p.session.manager ? t("chat:fromManager", { title }) : title} side="right" disabled={menu}>
         <button
           type="button"
           draggable={p.draggable}
@@ -135,6 +135,10 @@ export function SessionRow(p: {
             </>
           ) : done ? (
             <i aria-hidden data-just-finished="" className="dm-done-dot size-[6px] shrink-0 rounded-full bg-primary" />
+          ) : null}
+          {/* 外部管理者派的活单（adr-036）：一个小插头，和主人自己开的对话分开 */}
+          {p.session.manager ? (
+            <Plug aria-label={t("chat:managerJob")} className="size-3 shrink-0 text-muted-foreground" />
           ) : null}
           <span className="min-w-0 flex-1 truncate">{title}</span>
         </button>

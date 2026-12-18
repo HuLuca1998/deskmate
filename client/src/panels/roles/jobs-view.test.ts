@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JobView } from "../../../../server/src/contract/jobs.ts";
-import { intIn, jobsOf, shortDuration, sortJobs, stateKey, toneOf } from "./jobs-view.ts";
+import { intIn, jobsOf, shortDuration, sortJobs, stateKey, toneOf, waitingWords } from "./jobs-view.ts";
 
 const job = (over: Partial<JobView>): JobView => ({
   id: "j",
@@ -67,4 +67,14 @@ test("时长和数字输入", () => {
   assert.equal(intIn("0", 1, 64), undefined);
   assert.equal(intIn("2.5", 1, 64), undefined);
   assert.equal(intIn("", 1, 64), undefined);
+});
+
+test("排队原因：服务端的英文短语换成词条，认不出的原样留着", () => {
+  const t = (k: string, p?: Record<string, unknown>) =>
+    `${k.split(".").pop()}|${p?.name ?? ""}|${p?.n ?? ""}|${p?.who ?? ""}`;
+  assert.equal(waitingWords("slots (2 running)", t), "slots||2|2 running");
+  assert.equal(waitingWords("agent:codex (6 running)", t), "agent|codex|6|6 running");
+  assert.equal(waitingWords("lock:account:fg807 (held by a)", t), "lock|account:fg807||a");
+  assert.equal(waitingWords("agent:agy unavailable (auth)", t), "down|agy||auth");
+  assert.equal(waitingWords("something new", t), "something new");
 });

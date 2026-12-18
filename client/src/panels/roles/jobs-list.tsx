@@ -9,7 +9,7 @@ import { TipButton } from "../../components/tooltip.tsx";
 import { useJob, type useJobs } from "../../hooks/use-jobs.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../chat/chat-panels.ts";
-import { isLive, pendingAsks, shortDuration, stateKey, type Tone, toneOf } from "./jobs-view.ts";
+import { isLive, pendingAsks, shortDuration, stateKey, type Tone, toneOf, waitingWords } from "./jobs-view.ts";
 
 /**
  * 「外部派遣」里的活单（adr-036）：一行一路——状态点、名字、谁在干、干了多久、多久没动静；
@@ -272,7 +272,9 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
       </div>
       {job.queuedFor?.length ? (
         <span className="pl-[52px] text-caption text-muted-foreground">
-          {t("dispatch:jobs.waitingFor", { what: job.queuedFor.join(", ") })}
+          {t("dispatch:jobs.waitingFor", {
+            what: job.queuedFor.map((w) => waitingWords(w, t)).join(t("dispatch:jobs.wait.sep")),
+          })}
         </span>
       ) : null}
       {asks.length ? (

@@ -233,5 +233,7 @@
     "waitUpload": "Waiting for attachments to finish uploading",
     "count": "{{count}} attachments",
     "pastedImage": "Pasted image"
-  }
+  },
+  "fromManager": "From an outside manager: {{title}}",
+  "managerJob": "Dispatched by an outside manager"
 }

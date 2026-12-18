@@ -322,6 +322,17 @@
       "runnerName": "Name",
       "save": "Save",
       "invalid": "Something is not filled in correctly"
+    },
+    "wait": {
+      "sep": ", ",
+      "slots": "a free slot ({{n}} running)",
+      "agent": "a free {{name}} slot ({{n}} running)",
+      "pool": "pool {{name}} ({{n}} in use)",
+      "lock": "lock {{name}} (held by {{who}})",
+      "numbered": "a free value from {{name}}",
+      "load": "lower load ({{n}} on {{m}} cores)",
+      "memory": "more free memory ({{n}}% now)",
+      "down": "{{name}} to recover ({{detail}})"
     }
   }
 }

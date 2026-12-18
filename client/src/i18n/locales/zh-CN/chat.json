@@ -233,5 +233,7 @@
     "waitUpload": "等附件传完",
     "count": "{{count}} 个附件",
     "pastedImage": "粘贴的图片"
-  }
+  },
+  "fromManager": "外部管理者派来的：{{title}}",
+  "managerJob": "外部管理者派来的活"
 }
