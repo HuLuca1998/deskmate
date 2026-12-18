@@ -1,7 +1,8 @@
 import { Check, ChevronDown, Copy, RefreshCw, RotateCcw, ScrollText, TriangleAlert } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DEFAULT_CUSTOM, PALETTES } from "../../../../server/src/contract/theme/themes.ts";
+import { useCopied } from "../../hooks/use-copied.ts";
 import { applyThemeVars, DARK_QUERY } from "../../hooks/use-look.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Collapse } from "../collapse.tsx";
@@ -28,23 +29,8 @@ function formatReport(summary: string): string {
 
 /** 复制出错摘要与日志位置，并在短时间内切换成已复制勾号 */
 function useCopyReport(summary: string): { copied: boolean; copy: () => void } {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = () => {
-    void navigator.clipboard?.writeText(formatReport(summary)).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), COPIED_MS);
-      },
-      () => {
-        // 剪贴板不可用时静默
-      },
-    );
-  };
-  return { copied, copy };
+  const { copied, copy } = useCopied(COPIED_MS);
+  return { copied, copy: () => copy(formatReport(summary)) };
 }
 
 /**

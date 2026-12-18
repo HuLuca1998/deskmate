@@ -1,7 +1,6 @@
 import {
   Braces,
   Check,
-  ChevronRight,
   Code2,
   FileCheck2,
   FileDiff,
@@ -20,7 +19,7 @@ import { isProminent } from "../../../../server/src/contract/chat/dispatch-view.
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { pickView, type Receipt, type ToolView, viewSummary } from "../../../../server/src/contract/chat/tool-views.ts";
 import * as chatApi from "../../api/chat.ts";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { TipButton } from "../../components/tooltip.tsx";
 import { useAction } from "../../hooks/use-action.ts";
 import { useDuration } from "../../hooks/use-chat.ts";
@@ -250,7 +249,7 @@ function ReceiptRow({
             onClick={() => setOpen((v) => !v)}
             className="rounded-sm text-muted-foreground/70 hover:bg-secondary hover:text-foreground"
           >
-            <ChevronRight aria-hidden className={cn("transition-transform duration-(--dur-1)", open && "rotate-90")} />
+            <OpenChevron open={open} />
           </TipButton>
         </div>
       </div>
@@ -325,10 +324,7 @@ export const McpToolRow = memo(function McpToolRow({
         )}
         {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}
         <ToolStatusIcon tool={tool} />
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-        />
+        <OpenChevron open={open} className="size-3.5 shrink-0 opacity-50" />
       </button>
 
       <Collapse open={open}>

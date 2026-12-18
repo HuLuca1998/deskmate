@@ -1,7 +1,8 @@
 import { ArrowUpCircle, Check, Copy, LoaderCircle, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ToolCopy, ToolView } from "../../../../../server/src/contract/environment.ts";
+import { useCopied } from "../../../hooks/use-copied.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
@@ -19,22 +20,8 @@ import { ToolIconBtn } from "./environment-tool-parts.tsx";
 /** 单次点击复制路径，短暂切到绿勾反馈 */
 function CopyPathBtn({ path }: { path: string }) {
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = () => {
-    void navigator.clipboard.writeText(path).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1500);
-      },
-      () => {
-        // 剪贴板不可用时静默
-      },
-    );
-  };
+  const { copied, copy: copyText } = useCopied();
+  const copy = () => copyText(path);
 
   const label = t(copied ? "settings:env.copiedPath" : "settings:env.copyPath");
   return (

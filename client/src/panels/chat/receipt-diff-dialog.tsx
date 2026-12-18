@@ -14,8 +14,10 @@ import { changeKind, diffLineStats, diffLines, isMultilineChange } from "./tool-
  * 颜色全部取自主题改动色变量（--diff-add / --diff-del / --diff-mod），不写死色值。
  */
 
-function MultilineDiff({ before, after }: { before: string; after: string }) {
-  const lines = useMemo(() => diffLines(before, after), [before, after]);
+type DiffKind = "add" | "del" | "same";
+
+/** 逐行带增删记号的一块：多行 diff 和只有一侧的多行文字共用 */
+function DiffLines({ lines }: { lines: readonly { kind: DiffKind; text: string }[] }) {
   return (
     <div className="max-h-64 overflow-auto font-mono text-caption leading-[1.6] select-text">
       {lines.map((line, i) => (
@@ -46,39 +48,13 @@ function MultilineDiff({ before, after }: { before: string; after: string }) {
   );
 }
 
-function SingleSideBlock({ text, kind }: { text: string; kind: "add" | "del" | "same" }) {
+function MultilineDiff({ before, after }: { before: string; after: string }) {
+  return <DiffLines lines={useMemo(() => diffLines(before, after), [before, after])} />;
+}
+
+function SingleSideBlock({ text, kind }: { text: string; kind: DiffKind }) {
   const lines = useMemo(() => text.replace(/\r\n|\r/g, "\n").split("\n"), [text]);
-  const isMulti = lines.length > 1;
-  if (isMulti) {
-    return (
-      <div className="max-h-64 overflow-auto font-mono text-caption leading-[1.6] select-text">
-        {lines.map((line, i) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: 静态逐行展示，行号即身份
-            key={i}
-            className={cn(
-              "flex gap-2 px-3 py-px",
-              kind === "add" && "bg-diff-add-bg",
-              kind === "del" && "bg-diff-del-bg",
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                "w-3 shrink-0 select-none text-center font-medium",
-                kind === "add" && "text-diff-add",
-                kind === "del" && "text-diff-del",
-                kind === "same" && "text-muted-foreground/50",
-              )}
-            >
-              {kind === "add" ? "+" : kind === "del" ? "−" : " "}
-            </span>
-            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground">{line || " "}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
+  if (lines.length > 1) return <DiffLines lines={lines.map((line) => ({ kind, text: line }))} />;
   return (
     <div
       className={cn(

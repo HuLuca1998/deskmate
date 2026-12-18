@@ -1,6 +1,5 @@
-import { ChevronRight } from "lucide-react";
 import { memo, useMemo, useState } from "react";
-import { cn } from "@/lib/utils";
+import { OpenChevron } from "../../components/collapse.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { CopyButton } from "./markdown-view.tsx";
 
@@ -71,24 +70,12 @@ function JsonNode({ name, value, depth }: { name?: string; value: unknown; depth
   const [open, setOpen] = useState(() => depth < 2 && entries.length <= 20);
   const [limit, setLimit] = useState(PAGE_SIZE);
 
-  if (!isArray && !isObject) {
-    return (
-      <div className="flex min-w-0 items-baseline gap-1 py-px pl-4 leading-[1.55]">
-        {name !== undefined ? (
-          <span className="shrink-0 text-foreground/85">
-            {name}
-            <span className="text-muted-foreground">:</span>
-          </span>
-        ) : null}
-        <Primitive value={value} />
-      </div>
-    );
-  }
-
+  const leaf = !isArray && !isObject;
   const openBrace = isArray ? "[" : "{";
   const closeBrace = isArray ? "]" : "}";
 
-  if (entries.length === 0) {
+  // 叶子和空容器都是一行：名字后面跟值，或一对空括号
+  if (leaf || entries.length === 0) {
     return (
       <div className="flex min-w-0 items-baseline gap-1 py-px pl-4 leading-[1.55]">
         {name !== undefined ? (
@@ -97,10 +84,14 @@ function JsonNode({ name, value, depth }: { name?: string; value: unknown; depth
             <span className="text-muted-foreground">:</span>
           </span>
         ) : null}
-        <span className="text-muted-foreground">
-          {openBrace}
-          {closeBrace}
-        </span>
+        {leaf ? (
+          <Primitive value={value} />
+        ) : (
+          <span className="text-muted-foreground">
+            {openBrace}
+            {closeBrace}
+          </span>
+        )}
       </div>
     );
   }
@@ -120,13 +111,7 @@ function JsonNode({ name, value, depth }: { name?: string; value: unknown; depth
         onClick={() => setOpen((v) => !v)}
         className="dm-press-row flex w-full min-w-0 cursor-pointer items-baseline gap-1 rounded-sm px-0.5 py-px text-left leading-[1.55] outline-none hover:bg-secondary/70 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ChevronRight
-          aria-hidden
-          className={cn(
-            "size-3 shrink-0 self-center text-muted-foreground/75 transition-transform duration-(--dur-1)",
-            open && "rotate-90",
-          )}
-        />
+        <OpenChevron open={open} className="size-3 shrink-0 self-center text-muted-foreground/75" />
         {name !== undefined ? (
           <span className="shrink-0 text-foreground/90">
             {name}

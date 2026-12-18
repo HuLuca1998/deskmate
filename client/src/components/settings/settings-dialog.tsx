@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { useT } from "../../i18n/use-t.ts";
 import { DUR, EASE } from "../../lib/motion.ts";
 import { reducedMotion } from "../../lib/reduced-motion.ts";
-import { Tip, TipButton } from "../tooltip.tsx";
+import { ClearInputButton } from "../clear-input-button.tsx";
+import { TipButton } from "../tooltip.tsx";
 import {
   resolveSection,
   type SettingItem,
@@ -157,18 +158,7 @@ export function SettingsDialog(props: DialogProps) {
                 )}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
-              {query ? (
-                <Tip label={clearSearch}>
-                  <button
-                    type="button"
-                    aria-label={clearSearch}
-                    onClick={() => setQuery("")}
-                    className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </Tip>
-              ) : null}
+              {query ? <ClearInputButton label={clearSearch} onClick={() => setQuery("")} /> : null}
             </div>
             <div className="flex flex-col gap-0.5">
               {sections.map((s) => {

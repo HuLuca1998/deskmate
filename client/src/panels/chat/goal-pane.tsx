@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   CheckCheck,
   CheckCircle2,
-  ChevronRight,
   Circle,
   LoaderCircle,
   Pause,
@@ -24,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { type GoalStatus, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
 import type { GoalAction } from "../../api/dispatch.ts";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useGoal } from "../../hooks/use-dispatch.ts";
@@ -108,10 +107,7 @@ function CriterionItem({ row }: { row: CriterionRowState }) {
                     onClick={() => setShowTail((v) => !v)}
                     className="dm-press inline-flex h-5 items-center gap-0.5 rounded px-1 text-2xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <ChevronRight
-                      className={cn("size-3 transition-transform duration-(--dur-1)", showTail && "rotate-90")}
-                      aria-hidden
-                    />
+                    <OpenChevron open={showTail} className="size-3" />
                   </button>
                 </Tip>
               ) : null}

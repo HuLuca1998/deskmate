@@ -1,14 +1,4 @@
-import {
-  AlertCircle,
-  Bell,
-  ChevronDown,
-  ChevronRight,
-  CornerDownRight,
-  OctagonX,
-  Pencil,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
+import { AlertCircle, Bell, ChevronDown, CornerDownRight, OctagonX, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
@@ -20,7 +10,7 @@ import {
 import { allBlocks } from "../../../../server/src/contract/chat/blocks.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -61,12 +51,7 @@ function Thought({ item }: { item: Of<"thought"> }) {
       >
         <Sparkles aria-hidden className="size-3.5 opacity-70" />
         <span className="tabular-nums">{label}</span>
-        {text ? (
-          <ChevronRight
-            aria-hidden
-            className={cn("size-3.5 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-          />
-        ) : null}
+        {text ? <OpenChevron open={open} className="size-3.5 opacity-50" /> : null}
       </button>
       <Collapse open={open}>
         <div className="pt-1 pb-2">
@@ -100,15 +85,7 @@ function ErrorRow({ item }: { item: Of<"error"> }) {
       >
         <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 break-words">{t(`messages:${item.errorKey}`)}</span>
-        {item.detail ? (
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              "mt-0.5 size-3.5 shrink-0 opacity-60 transition-transform duration-(--dur-1)",
-              open && "rotate-90",
-            )}
-          />
-        ) : null}
+        {item.detail ? <OpenChevron open={open} className="mt-0.5 size-3.5 shrink-0 opacity-60" /> : null}
       </button>
       <Collapse open={Boolean(open && item.detail)}>
         <div className="pt-1.5">
@@ -160,10 +137,7 @@ function NoticeRow({ item }: { item: Of<"notice"> }) {
           {originLabel}
         </span>
         <span className="min-w-0 flex-1 truncate text-foreground/85">{summary}</span>
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 opacity-55 transition-transform duration-(--dur-1)", open && "rotate-90")}
-        />
+        <OpenChevron open={open} className="size-3.5 shrink-0 opacity-55" />
       </button>
       <Collapse open={open}>
         <div className="border-t border-border/80 px-3 py-2">

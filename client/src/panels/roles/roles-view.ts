@@ -19,6 +19,16 @@ export function scoreTone(score: number | undefined): ScoreTone {
   return "destructive";
 }
 
+const SCORE_CLASS: Record<ScoreTone, string> = {
+  ok: "bg-ok-soft text-ok ring-ok-border",
+  warn: "bg-warn-soft text-warn ring-warn-border",
+  destructive: "bg-destructive-soft text-destructive ring-destructive-border",
+  muted: "bg-secondary text-muted-foreground ring-border",
+};
+
+/** 分数徽标的底、字、描边三个类 */
+export const scoreClass = (score: number | undefined): string => SCORE_CLASS[scoreTone(score)];
+
 export interface ChosenChip {
   key: string;
   label: string;

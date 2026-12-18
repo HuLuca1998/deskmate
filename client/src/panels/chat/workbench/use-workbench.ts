@@ -31,7 +31,6 @@ export interface WorkbenchModel {
   setOpen(open: ReadonlySet<string>): void;
   controls: { current: WorkbenchControls | undefined };
   toggle(key: string): void;
-  reset(): void;
   /** 快捷键开关（客户端 ⌘1…⌘9，浏览器 ⌥1…⌥9） */
   onKeyDown(event: {
     metaKey: boolean;
@@ -64,7 +63,6 @@ export function useWorkbench(session: string, main = true): WorkbenchModel {
   );
   const controls = useRef<WorkbenchControls | undefined>(undefined);
   const toggle = useCallback((key: string) => controls.current?.toggle(key), []);
-  const reset = useCallback(() => controls.current?.reset(), []);
 
   const onKeyDown = useCallback<WorkbenchModel["onKeyDown"]>(
     (event) => {
@@ -97,7 +95,6 @@ export function useWorkbench(session: string, main = true): WorkbenchModel {
     setOpen,
     controls,
     toggle,
-    reset,
     onKeyDown,
   };
 }

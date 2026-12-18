@@ -1,8 +1,8 @@
-import { ChevronRight, Clock, Layers } from "lucide-react";
+import { Clock, Layers } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { ContextSource } from "../../../../server/src/contract/chat/events.ts";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
@@ -58,12 +58,7 @@ export const ContextItem = memo(function ContextItem({ sources }: { sources: rea
       >
         <Icon aria-hidden className="size-3.5 shrink-0 opacity-75" />
         <span className="min-w-0 truncate">{summary}</span>
-        {expandable ? (
-          <ChevronRight
-            aria-hidden
-            className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-          />
-        ) : null}
+        {expandable ? <OpenChevron open={open} className="size-3.5 shrink-0 opacity-50" /> : null}
       </button>
 
       {expandable ? (

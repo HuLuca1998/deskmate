@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Check, ChevronRight, Copy, LoaderCircle, RotateCw, Server, Terminal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { ProcessKind, ProcessState } from "../../../../server/src/contract/processes.ts";
+import { useCopied } from "../../hooks/use-copied.ts";
 import { useMcp, useMcpActions } from "../../hooks/use-mcp.ts";
 import { usePluginActions, usePlugins } from "../../hooks/use-plugins.ts";
 import { useProcesses } from "../../hooks/use-processes.ts";
@@ -87,10 +88,7 @@ interface ServiceRowProps {
 /** 单个进程行：状态、名称、内存 / CPU / 运行时长（等宽防抖）、重启按钮与可展开 stderr */
 function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRestart }: ServiceRowProps) {
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const { copied, copy } = useCopied(1600);
 
   const dash = t("settings:services.dash");
   const mem = formatMemoryMb(row.rssKb);
@@ -112,12 +110,7 @@ function ServiceRow({ row, name, now, expanded, restarting, onToggleStderr, onRe
     row.state === "exited" && cleanExit ? "bg-secondary text-muted-foreground" : STATE_BADGE[row.state];
 
   const handleCopy = () => {
-    if (!row.stderrTail) return;
-    void navigator.clipboard.writeText(row.stderrTail).then(() => {
-      setCopied(true);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1600);
-    });
+    if (row.stderrTail) copy(row.stderrTail);
   };
 
   return (

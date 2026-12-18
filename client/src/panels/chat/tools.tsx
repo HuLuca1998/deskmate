@@ -1,7 +1,6 @@
 import {
   ArrowRightLeft,
   Brain,
-  ChevronRight,
   FileSearch,
   FileText,
   Globe,
@@ -19,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { ToolDiff, ToolKind } from "../../../../server/src/contract/chat/events.ts";
 import { type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import { pickView } from "../../../../server/src/contract/chat/tool-views.ts";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -115,13 +114,7 @@ function Row({
               className="dm-press-row flex h-full shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {meta}
-              <ChevronRight
-                aria-hidden
-                className={cn(
-                  "size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)",
-                  open && "rotate-90",
-                )}
-              />
+              <OpenChevron open={open} className="size-3.5 shrink-0 opacity-50" />
             </button>
           </Tip>
         </div>
@@ -136,10 +129,7 @@ function Row({
           {icon}
           <span className={cn("min-w-0 truncate", mono && "font-mono text-xs")}>{title}</span>
           {meta}
-          <ChevronRight
-            aria-hidden
-            className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-          />
+          <OpenChevron open={open} className="size-3.5 shrink-0 opacity-50" />
         </button>
       )}
       <Collapse open={open}>{children}</Collapse>

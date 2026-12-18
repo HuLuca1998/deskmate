@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { ClearInputButton } from "../../components/clear-input-button.tsx";
 import { badgeOf } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
@@ -130,18 +131,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
               className={cn("h-8 pl-8 text-xs select-text md:text-xs", query && "pr-8")}
               onChange={(e) => setQuery(e.currentTarget.value)}
             />
-            {query ? (
-              <Tip label={t("shell:sessions.clearSearch")}>
-                <button
-                  type="button"
-                  aria-label={t("shell:sessions.clearSearch")}
-                  onClick={() => setQuery("")}
-                  className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </Tip>
-            ) : null}
+            {query ? <ClearInputButton label={t("shell:sessions.clearSearch")} onClick={() => setQuery("")} /> : null}
           </div>
         </div>
 

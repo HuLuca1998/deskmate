@@ -1,7 +1,8 @@
 import { Check, Copy } from "lucide-react";
-import { createElement, memo, type ReactNode, useEffect, useRef, useState } from "react";
+import { createElement, memo, type ReactNode } from "react";
 import type { Blocks } from "../../../../server/src/contract/chat/blocks.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
+import { useCopied } from "../../hooks/use-copied.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { CodeView } from "./code-view.tsx";
 import { type Block, type Inline, parseBlock, parseTail } from "./markdown.ts";
@@ -10,9 +11,7 @@ import { FileRef } from "./open-file-context.tsx";
 /** 图标按钮：复制一段文字，成功了勾一下 */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { copied, copy } = useCopied();
   const title = copied ? t("chat:copied") : label;
   return (
     <TipButton
@@ -20,13 +19,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       variant="ghost"
       size="icon-xs"
       className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => setCopied(false), 1500);
-        })
-      }
+      onClick={() => copy(text)}
     >
       {copied ? <Check className="text-ok" /> : <Copy />}
     </TipButton>

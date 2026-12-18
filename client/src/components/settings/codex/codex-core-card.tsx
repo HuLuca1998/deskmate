@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, Lock, RotateCcw, Terminal, X } from "lucide-react";
+import { Check, LoaderCircle, Lock, RotateCcw, Terminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils";
 import { EFFORTS } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { ClearInputButton } from "../../clear-input-button.tsx";
 import { Collapse } from "../../collapse.tsx";
-import { Tip, TipButton } from "../../tooltip.tsx";
+import { TipButton } from "../../tooltip.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -35,21 +36,6 @@ function LockChip({ label }: { label: string }) {
       <Lock className="size-2.5" aria-hidden />
       <span>{label}</span>
     </span>
-  );
-}
-
-function ClearInputBtn({ label, onClick }: { label: string; onClick(): void }) {
-  return (
-    <Tip label={label}>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <X className="size-3.5" />
-      </button>
-    </Tip>
   );
 }
 
@@ -158,7 +144,7 @@ export function CodexCoreCard() {
                   className={cn("h-8 font-mono text-xs select-text md:text-xs", draft.model && !modelLocked && "pr-7")}
                 />
                 {draft.model && !modelLocked ? (
-                  <ClearInputBtn
+                  <ClearInputButton
                     label={t("settings:codex.core.model.clear")}
                     onClick={() => setDraft((d) => ({ ...d, model: "" }))}
                   />
@@ -294,7 +280,7 @@ export function CodexCoreCard() {
                 )}
               />
               {draft.modelCatalogJson && !catalogLocked ? (
-                <ClearInputBtn
+                <ClearInputButton
                   label={t("settings:codex.core.catalog.clear")}
                   onClick={() => setDraft((d) => ({ ...d, modelCatalogJson: "" }))}
                 />

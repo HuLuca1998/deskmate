@@ -13,19 +13,12 @@ import { configWords } from "../chat/chat-panels.ts";
 import { RoleDialog } from "./role-dialog.tsx";
 import { RolesCallsView } from "./roles-calls.tsx";
 import { RolesConfigsView } from "./roles-configs.tsx";
-import { formatChosenEntries, type RolesTab, scoreTone } from "./roles-view.ts";
+import { formatChosenEntries, type RolesTab, scoreClass } from "./roles-view.ts";
 
 /**
  * 「子代理」菜单面板（adr-026 §3.9，product.md 第 129 条）：
  * 角色列表与增删改、按「agent + 配置 + 任务类型」切开的统计、最近调用与主人另行打分。
  */
-
-const SCORE_TONE = {
-  ok: "bg-ok-soft text-ok ring-ok-border",
-  warn: "bg-warn-soft text-warn ring-warn-border",
-  destructive: "bg-destructive-soft text-destructive ring-destructive-border",
-  muted: "bg-secondary text-muted-foreground ring-border",
-} as const;
 
 function RoleCard({
   role,
@@ -143,7 +136,7 @@ function RoleCard({
         <span
           className={cn(
             "inline-flex h-5 items-center rounded-md px-1.5 font-mono text-caption font-semibold ring-1 ring-inset",
-            SCORE_TONE[scoreTone(avg)],
+            scoreClass(avg),
           )}
         >
           {avg !== undefined ? t("dispatch:roles.avgScore", { score: avg }) : t("dispatch:roles.unrated")}

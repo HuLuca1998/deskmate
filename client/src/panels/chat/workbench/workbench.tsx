@@ -83,8 +83,6 @@ export interface WorkbenchControls {
   toggle(key: string): void;
   /** 开（已开着就切到前面） */
   show(key: string): void;
-  /** 回到只有对话：关掉所有停靠与盖层视图，位置记忆留着 */
-  reset(): void;
 }
 
 interface WorkbenchProps {
@@ -373,13 +371,6 @@ export function Workbench(props: WorkbenchProps) {
         else void show(key);
       },
       show: (key) => void show(key),
-      reset: () => {
-        autoCollapsed.current = [];
-        dismissOverlay();
-        for (const panel of [...(apiRef.current?.panels ?? [])]) {
-          if (panel.id !== WORKBENCH_CHAT) close(panel.id, { animated: false });
-        }
-      },
     };
     const off = registerWorkbench(session, {
       show: (key) => show(key),

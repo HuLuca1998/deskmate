@@ -6,27 +6,25 @@ import { AGENT_IDS } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { configWords, tokens } from "../chat/chat-panels.ts";
-import { filterConfigStats, formatChosenEntries, scoreTone, UNCLASSIFIED_TASK, uniqueTaskTypes } from "./roles-view.ts";
+import {
+  filterConfigStats,
+  formatChosenEntries,
+  scoreClass,
+  UNCLASSIFIED_TASK,
+  uniqueTaskTypes,
+} from "./roles-view.ts";
 
 /**
  * 按「agent + 配置 + 任务类型」切开的统计视图（adr-026 §3.9）：
  * 让主人一眼对比不同 ACP + 模型 + 思考深度在各类任务上的完成率、均分、四维表现、均时与上下文用量。
  */
 
-const TONE_CLASS = {
-  ok: "bg-ok-soft text-ok ring-ok-border",
-  warn: "bg-warn-soft text-warn ring-warn-border",
-  destructive: "bg-destructive-soft text-destructive ring-destructive-border",
-  muted: "bg-secondary text-muted-foreground ring-border",
-} as const;
-
 function ScorePill({ score, fallback }: { score: number | undefined; fallback: string }) {
-  const tone = scoreTone(score);
   return (
     <span
       className={cn(
         "inline-flex h-5 items-center rounded-md px-1.5 font-mono text-caption font-semibold tabular-nums ring-1 ring-inset",
-        TONE_CLASS[tone],
+        scoreClass(score),
       )}
     >
       {score !== undefined ? score : fallback}

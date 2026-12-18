@@ -1,10 +1,10 @@
 import { AlertCircle, ArrowUpRight, Check, Clock, Copy, LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { modelOptionOf } from "../../../../../server/src/contract/chat/agents.ts";
 import type { AgentId, ConfigOption } from "../../../../../server/src/contract/chat/views.ts";
 import { useAgentSettings } from "../../../hooks/use-agent-settings.ts";
 import { useMinuteClock } from "../../../hooks/use-clock.ts";
+import { useCopied } from "../../../hooks/use-copied.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
 import { Tip, TipButton } from "../../tooltip.tsx";
@@ -51,22 +51,8 @@ function pillClass(active: boolean): string {
 
 function ErrorBanner({ error }: { error: string }) {
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = () => {
-    void navigator.clipboard.writeText(error).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1500);
-      },
-      () => {
-        // 剪贴板不可用时静默
-      },
-    );
-  };
+  const { copied, copy: copyText } = useCopied();
+  const copy = () => copyText(error);
   const copyLabel = t(copied ? "settings:agent.copiedError" : "settings:agent.copyError");
 
   return (

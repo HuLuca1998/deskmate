@@ -1,4 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -29,5 +30,15 @@ export function Collapse({ open, className, children }: CollapseProps) {
         {children}
       </Collapsible.Panel>
     </Collapsible.Root>
+  );
+}
+
+/** 展开箭头：收着朝右，展开转向下。尺寸、透明度由调用处给 */
+export function OpenChevron({ open, className }: { open: boolean; className?: string }) {
+  return (
+    <ChevronRight
+      aria-hidden
+      className={cn(className, "transition-transform duration-(--dur-1)", open && "rotate-90")}
+    />
   );
 }

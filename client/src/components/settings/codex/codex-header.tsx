@@ -1,8 +1,9 @@
 import { Check, Copy, Lock, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { CodexView } from "../../../../../server/src/contract/codex.ts";
 import { useCodex } from "../../../hooks/use-codex.ts";
+import { useCopied } from "../../../hooks/use-copied.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { AgentIconById } from "../../agent-icon.tsx";
 import { Tip, TipButton } from "../../tooltip.tsx";
@@ -40,26 +41,14 @@ function catalogStatus(codex: CodexView, t: ReturnType<typeof useT>["t"]): { dot
 export function CodexHeader() {
   const { t } = useT();
   const { codex, loading, reload } = useCodex();
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopied();
   const [reloading, setReloading] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   const warn = codexNeedsAttention(codex);
   const displayDir = codex ? tildeDir(codex.dir) : "~/.codex";
 
   const copyDir = () => {
-    if (!codex) return;
-    void navigator.clipboard.writeText(codex.dir).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1500);
-      },
-      () => {
-        // 剪贴板不可用时静默
-      },
-    );
+    if (codex) copy(codex.dir);
   };
 
   const handleReload = () => {

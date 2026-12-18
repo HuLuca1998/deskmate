@@ -1,9 +1,8 @@
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useTaskTree } from "../../hooks/use-dispatch.ts";
@@ -126,10 +125,7 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
             onClick={() => setDoneOpen((v) => !v)}
             className="dm-press-row flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-2xs text-muted-foreground outline-none hover:bg-secondary/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <ChevronRight
-              className={cn("size-3 shrink-0 transition-transform duration-(--dur-1)", doneOpen && "rotate-90")}
-              aria-hidden
-            />
+            <OpenChevron open={doneOpen} className="size-3 shrink-0" />
             <span>{t("dispatch:monitor.done", { count: done.length })}</span>
           </button>
           <Collapse open={doneOpen}>

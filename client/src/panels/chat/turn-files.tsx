@@ -1,7 +1,7 @@
-import { ChevronRight, Files, FileText, Pencil } from "lucide-react";
+import { Files, FileText, Pencil } from "lucide-react";
 import { memo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Collapse } from "../../components/collapse.tsx";
+import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { fileLabels, type TurnFile } from "./open-file.ts";
@@ -31,10 +31,7 @@ export const TurnFiles = memo(function TurnFiles({ files }: { files: readonly Tu
         <span className="min-w-0 flex-1 truncate font-medium">
           {t("chat:turnFiles.title", { count: files.length })}
         </span>
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 opacity-50 transition-transform duration-(--dur-1)", open && "rotate-90")}
-        />
+        <OpenChevron open={open} className="size-3.5 shrink-0 opacity-50" />
       </button>
       <Collapse open={open}>
         <div className="flex flex-wrap gap-1.5 pt-1.5">

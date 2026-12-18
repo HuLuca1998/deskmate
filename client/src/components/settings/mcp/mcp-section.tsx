@@ -1,4 +1,4 @@
-import { Info, LoaderCircle, Plug, Plus, Search, X } from "lucide-react";
+import { Info, LoaderCircle, Plug, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,8 @@ import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { pluginTextKey } from "../../../plugins/plugin-text.ts";
-import { Tip, TipButton } from "../../tooltip.tsx";
+import { ClearInputButton } from "../../clear-input-button.tsx";
+import { TipButton } from "../../tooltip.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { Segmented } from "../segmented.tsx";
 import { AddMcpDialog } from "./add-mcp-dialog.tsx";
@@ -208,18 +209,7 @@ function McpManager() {
                 className={cn("h-8 pl-8 text-xs select-text md:text-xs", query && "pr-7")}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
-              {query ? (
-                <Tip label={clearSearchLabel}>
-                  <button
-                    type="button"
-                    aria-label={clearSearchLabel}
-                    onClick={() => setQuery("")}
-                    className="dm-press-icon absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </Tip>
-              ) : null}
+              {query ? <ClearInputButton label={clearSearchLabel} onClick={() => setQuery("")} /> : null}
             </div>
           ) : null}
         </div>

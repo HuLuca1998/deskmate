@@ -13,10 +13,6 @@ export async function reportHover(inside: boolean): Promise<void> {
   await request(ROUTES.islandReportHover, { body: { inside } });
 }
 
-export async function openClient(): Promise<void> {
-  await request(ROUTES.islandOpenClient);
-}
-
 /** ⌘W 关到只剩最后一个面板：收回岛上（页面自己 window.close() 会把窗口销毁掉，不能用） */
 export async function closeClient(): Promise<void> {
   await request(ROUTES.islandCloseClient);

@@ -13,7 +13,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -26,9 +26,11 @@ import type {
   ToolApproval,
   ToolEffect,
 } from "../../../../../server/src/contract/mcp.ts";
+import { useCopied } from "../../../hooks/use-copied.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { ClearInputButton } from "../../clear-input-button.tsx";
 import { Collapse } from "../../collapse.tsx";
-import { Tip, TipButton } from "../../tooltip.tsx";
+import { TipButton } from "../../tooltip.tsx";
 import { approvalMixed, formatMcpError, matchesToolQuery } from "./mcp-helpers.ts";
 import { McpSecretsSection } from "./mcp-secrets.tsx";
 import { McpToolRow } from "./mcp-tool-row.tsx";
@@ -79,13 +81,10 @@ interface McpServerRowProps {
 export function McpServerRow(props: McpServerRowProps) {
   const { server, sourceLabel, expanded, highlighted, pending } = props;
   const { t } = useT();
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopied(1600);
   const [restarting, setRestarting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [toolQuery, setToolQuery] = useState("");
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
 
   // 收起卡片时顺手关掉删除确认条与工具筛选词
   useEffect(() => {
@@ -109,12 +108,7 @@ export function McpServerRow(props: McpServerRowProps) {
   );
 
   const copyTarget = () => {
-    if (!server.target) return;
-    void navigator.clipboard.writeText(server.target).then(() => {
-      setCopied(true);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1600);
-    });
+    if (server.target) copy(server.target);
   };
 
   const handleRestart = async () => {
@@ -398,16 +392,7 @@ export function McpServerRow(props: McpServerRowProps) {
                     onChange={(event) => setToolQuery(event.currentTarget.value)}
                   />
                   {toolQuery ? (
-                    <Tip label={clearToolFilterLabel}>
-                      <button
-                        type="button"
-                        aria-label={clearToolFilterLabel}
-                        onClick={() => setToolQuery("")}
-                        className="dm-press-icon absolute top-1/2 right-0.5 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </Tip>
+                    <ClearInputButton label={clearToolFilterLabel} onClick={() => setToolQuery("")} tight />
                   ) : null}
                 </div>
               ) : null}

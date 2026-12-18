@@ -5,6 +5,7 @@ import {
   type DropPosition,
   MAX_GROUP_PANELS,
   type PanelDropPlan,
+  type PanelOpenPlan,
   planPanelDrop,
   planPanelOpen,
   planSplitRight,
@@ -132,99 +133,51 @@ export function openPanel(api: DockviewApi, id: string): void {
     lastViewed: tracker.viewed,
   });
 
-  switch (plan.kind) {
-    case "noop":
-      return;
-    case "activate":
-      api.getPanel(plan.panelId)?.api.setActive();
-      trackPanelView(api, plan.panelId);
-      return;
-    case "add-within":
-      api.addPanel({
-        id: plan.panelId,
-        component,
-        title: plan.panelId,
-        position: { referencePanel: plan.referencePanelId, direction: "within" },
-      });
-      trackPanelView(api, plan.panelId);
-      closeEvicted(api, plan.evict);
-      return;
-    case "add-right-of-menu":
-      api.addPanel({
-        id: plan.panelId,
-        component,
-        title: plan.panelId,
-        position: { referencePanel: MENU_PANEL, direction: "right" },
-      });
-      trackPanelView(api, plan.panelId);
-  }
+  executePlan(api, component, plan);
 }
 
 function findGroup(api: DockviewApi, id: string): DockviewGroupPanel | undefined {
   return api.groups.find((group) => group.id === id);
 }
 
-function executeDropPlan(
-  api: DockviewApi,
-  component: string,
-  plan: PanelDropPlan | { kind: "add-right-of-menu"; panelId: string },
-): void {
+/** 按算好的落位动 dockview：开面板和拖放走同一套 */
+function executePlan(api: DockviewApi, component: string, plan: PanelOpenPlan | PanelDropPlan): void {
+  if (plan.kind === "noop") return;
+  const add = (position: NonNullable<Parameters<DockviewApi["addPanel"]>[0]["position"]>) => {
+    api.addPanel({ id: plan.panelId, component, title: plan.panelId, position });
+    trackPanelView(api, plan.panelId);
+  };
+  const move = (groupId: string, position: DropPosition): boolean => {
+    const panel = api.getPanel(plan.panelId);
+    const group = findGroup(api, groupId);
+    if (!panel || !group) return false;
+    panel.api.moveTo({ group, position });
+    panel.api.setActive();
+    trackPanelView(api, plan.panelId);
+    return true;
+  };
   switch (plan.kind) {
-    case "noop":
-      return;
     case "activate":
       api.getPanel(plan.panelId)?.api.setActive();
       trackPanelView(api, plan.panelId);
       return;
     case "add-within":
-      api.addPanel({
-        id: plan.panelId,
-        component,
-        title: plan.panelId,
-        position: { referencePanel: plan.referencePanelId, direction: "within" },
-      });
-      trackPanelView(api, plan.panelId);
+      add({ referencePanel: plan.referencePanelId, direction: "within" });
       closeEvicted(api, plan.evict);
       return;
-    case "move-within": {
-      const panel = api.getPanel(plan.panelId);
-      const targetGroup = findGroup(api, plan.targetGroupId);
-      if (!panel || !targetGroup) return;
-      panel.api.moveTo({ group: targetGroup, position: "center" });
-      panel.api.setActive();
-      trackPanelView(api, plan.panelId);
-      closeEvicted(api, plan.evict);
+    case "move-within":
+      if (move(plan.targetGroupId, "center")) closeEvicted(api, plan.evict);
       return;
-    }
     case "add-split": {
-      const targetGroup = findGroup(api, plan.targetGroupId);
-      if (!targetGroup) return;
-      api.addPanel({
-        id: plan.panelId,
-        component,
-        title: plan.panelId,
-        position: { referenceGroup: targetGroup, direction: plan.direction },
-      });
-      trackPanelView(api, plan.panelId);
+      const referenceGroup = findGroup(api, plan.targetGroupId);
+      if (referenceGroup) add({ referenceGroup, direction: plan.direction });
       return;
     }
-    case "move-split": {
-      const panel = api.getPanel(plan.panelId);
-      const targetGroup = findGroup(api, plan.targetGroupId);
-      if (!panel || !targetGroup) return;
-      panel.api.moveTo({ group: targetGroup, position: plan.position });
-      panel.api.setActive();
-      trackPanelView(api, plan.panelId);
+    case "move-split":
+      move(plan.targetGroupId, plan.position);
       return;
-    }
     case "add-right-of-menu":
-      api.addPanel({
-        id: plan.panelId,
-        component,
-        title: plan.panelId,
-        position: { referencePanel: MENU_PANEL, direction: "right" },
-      });
-      trackPanelView(api, plan.panelId);
+      add({ referencePanel: MENU_PANEL, direction: "right" });
   }
 }
 
@@ -245,7 +198,7 @@ export function dropPanel(
     groups: snapshotGroupsBasic(api),
     lastViewed: tracker.viewed,
   });
-  executeDropPlan(api, component, plan);
+  executePlan(api, component, plan);
 }
 
 /** 侧栏对话右键「在右边分栏打开」 */
@@ -259,5 +212,5 @@ export function splitPanelRight(api: DockviewApi, panelId: string): void {
     activeGroupId: api.activeGroup?.id,
     lastContentPanelId: tracker.lastContentPanelId,
   });
-  executeDropPlan(api, component, plan);
+  executePlan(api, component, plan);
 }

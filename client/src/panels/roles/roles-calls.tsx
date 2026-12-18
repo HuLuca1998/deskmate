@@ -11,7 +11,7 @@ import { TipButton } from "../../components/tooltip.tsx";
 import { useAllSessions } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, configWords, tokens } from "../chat/chat-panels.ts";
-import { callMinutes, formatChosenEntries, parseScoreInput, recentCallsDescending, scoreTone } from "./roles-view.ts";
+import { callMinutes, formatChosenEntries, parseScoreInput, recentCallsDescending, scoreClass } from "./roles-view.ts";
 
 /**
  * 最近调用列表（adr-026 §3.9）：展示每一次子代理调用的角色、agent 与配置、结果、上级评分与四维、理由；
@@ -25,13 +25,6 @@ const JOB_TONE: Record<JobState, string> = {
   exhausted: "bg-warn-soft text-warn ring-warn-border",
   stopped: "bg-secondary text-muted-foreground ring-border",
 };
-
-const SCORE_TONE = {
-  ok: "bg-ok-soft text-ok ring-ok-border",
-  warn: "bg-warn-soft text-warn ring-warn-border",
-  destructive: "bg-destructive-soft text-destructive ring-destructive-border",
-  muted: "bg-secondary text-muted-foreground ring-border",
-} as const;
 
 function CallCard({
   call,
@@ -157,7 +150,7 @@ function CallCard({
             <span
               className={cn(
                 "inline-flex h-5 items-center rounded-md px-1.5 font-mono text-caption font-semibold tabular-nums ring-1 ring-inset",
-                SCORE_TONE[scoreTone(call.score)],
+                scoreClass(call.score),
               )}
             >
               {call.score !== undefined ? call.score : t("dispatch:roles.unrated")}
@@ -172,7 +165,7 @@ function CallCard({
                   data-owner-score={call.ownerScore ?? ""}
                   className={cn(
                     "inline-flex h-5 items-center rounded-md px-1.5 font-mono text-caption font-semibold tabular-nums ring-1 ring-inset",
-                    SCORE_TONE[scoreTone(call.ownerScore)],
+                    scoreClass(call.ownerScore),
                   )}
                 >
                   {call.ownerScore !== undefined ? call.ownerScore : t("dispatch:roles.unrated")}
