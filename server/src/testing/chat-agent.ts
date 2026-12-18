@@ -1,5 +1,6 @@
 import * as acp from "@agentclientprotocol/sdk";
 import type { Launch } from "../chat/acp/process.ts";
+import { callGateway } from "./chat-agent-gateway.ts";
 import { memoScene } from "./chat-agent-memo.ts";
 
 /**
@@ -122,51 +123,8 @@ const FOLLOW_UP = "Want me to add that test now?";
 
 /** 每个假会话挂上的 MCP 服务（session/new 给的） */
 const gateways = new Map<string, unknown>();
-
-/** 像真 agent 那样走 streamable HTTP：先列工具找到全名，再调；回结果的 JSON（截短） */
-async function callGateway(
-  servers: unknown,
-  name: string,
-  rawArgs: string,
-): Promise<string> {
-  const server = (Array.isArray(servers) ? servers : []).find(
-    (s) => typeof s?.url === "string",
-  ) as { url: string; headers?: { name: string; value: string }[] } | undefined;
-  if (!server) return "no http mcp server mounted";
-  let id = 0;
-  const rpc = async (method: string, params: unknown) => {
-    const res = await fetch(server.url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...Object.fromEntries(
-          (server.headers ?? []).map((h) => [h.name, h.value]),
-        ),
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-    });
-    return (await res.json()) as {
-      result?: Record<string, unknown>;
-      error?: unknown;
-    };
-  };
-  const listed = await rpc("tools/list", {});
-  const tools = (listed.result?.tools ?? []) as {
-    name: string;
-    annotations?: unknown;
-  }[];
-  const tool = tools.find((t) => t.name === name || t.name.endsWith(name));
-  if (!tool) return `not listed (have: ${tools.map((t) => t.name).join(",")})`;
-  const called = await rpc("tools/call", {
-    name: tool.name,
-    arguments: JSON.parse(rawArgs || "{}"),
-  });
-  return JSON.stringify({
-    tool: tool.name,
-    annotations: tool.annotations,
-    ...called,
-  }).slice(0, 1500);
-}
+/** 在跑「busy」的会话被取消时叫醒它 */
+const stops = new Map<string, () => void>();
 
 export const fakeChatLaunch: Launch = () => {
   const exits: ((d: string) => void)[] = [];
@@ -197,14 +155,21 @@ export const fakeChatLaunch: Launch = () => {
           : "gpt-6.2-sol",
       ),
     }))
+    .onNotification(m.agent.session.cancel, (ctx) =>
+      stops.get(ctx.params.sessionId)?.(),
+    )
     .onRequest(m.agent.session.prompt, async (ctx) => {
       const sessionId = ctx.params.sessionId;
       const first = ctx.params.prompt[0];
       const said = first?.type === "text" ? first.text : "";
       // 上级 agent 派来的活外面包着 Deskmate 的信封（adr-026 §3.8）：按里面那句话演
-      const text = (
-        said.split("not typed by the owner:\n\n").at(-1) ?? said
-      ).trim();
+      // 外部管理者派的活（adr-036）：任务书里「[Task from the manager]」下面那一段才是要演的话
+      const text =
+        (said.split("not typed by the owner:\n\n").at(-1) ?? said)
+          .split("[Task from the manager]\n\n")
+          .at(-1)
+          ?.split("\n\n")[0]
+          ?.trim() ?? "";
       const update = (u: Record<string, unknown>) =>
         ctx.client.notify(m.client.session.update, {
           sessionId,
@@ -247,6 +212,26 @@ export const fakeChatLaunch: Launch = () => {
           content: { type: "text", text: `TOOL ${name} ${out}` },
         });
         return { stopReason: "end_turn" };
+      }
+      // 「busy <秒>」：跑一条一直不完的命令（活单的「在干」），到点或被取消才收
+      if (text.startsWith("busy")) {
+        const id = `busy-${Date.now()}`;
+        await update({
+          sessionUpdate: "tool_call",
+          toolCallId: id,
+          title: "npm run build",
+          kind: "execute",
+          status: "in_progress",
+          rawInput: { command: "npm run build" },
+        });
+        const how = await Promise.race([
+          wait(Number(text.split(" ")[1] ?? 60) * 1000).then(() => "end_turn"),
+          new Promise<string>((r) =>
+            stops.set(sessionId, () => r("cancelled")),
+          ),
+        ]);
+        stops.delete(sessionId);
+        return { stopReason: how as "end_turn" };
       }
       if (text === "memo") {
         await memoScene(update);
