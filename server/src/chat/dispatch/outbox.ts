@@ -24,7 +24,6 @@ export const NOTICE_KINDS = [
   /** 下级有问题要回答 */
   "needs_answer",
 ] as const;
-export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 const record: Shape<Record<string, unknown>> = (v) =>
   isRec(v) ? v : undefined;

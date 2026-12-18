@@ -39,15 +39,3 @@ export function activeIn(s: SessionLookup, root: string): number {
   walk(root);
   return n;
 }
-
-/** 一个对话和它名下的全部，最底层的在前（归档、停止都从下往上） */
-export function subtree(s: SessionLookup, id: string): StoredSession[] {
-  const out: StoredSession[] = [];
-  const walk = (at: string) => {
-    for (const c of childrenOf(s, at)) walk(c.id);
-    const me = s.raw(at);
-    if (me) out.push(me);
-  };
-  walk(id);
-  return out;
-}

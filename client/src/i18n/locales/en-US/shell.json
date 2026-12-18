@@ -76,7 +76,6 @@
     "settings": "Project settings",
     "settingsTitle": "Settings for “{{name}}”",
     "settingsNote": "These settings apply to new conversations in this project.",
-    "close": "Close",
     "space": {
       "title": "Worktree",
       "toggle": "Give new conversations their own worktree",

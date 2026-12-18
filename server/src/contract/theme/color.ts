@@ -47,14 +47,6 @@ function linearToSrgb(c: number): number {
     : 1.055 * clamped ** (1 / 2.4) - 0.055;
 }
 
-/** 这个颜色算不算浅色——压在它上面的字要换成深色 */
-export function isLight(color: string): boolean {
-  const rgb = parseHex(color);
-  if (!rgb) return false;
-  const [r, g, b] = rgb;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
-}
-
 /** 两个颜色在 sRGB 空间按比例混在一起，amount 是第二个颜色占多少 */
 export function mix(a: string, b: string, amount: number): string {
   const ca = parseHex(a) ?? [0, 0, 0];
@@ -181,12 +173,6 @@ export function fromOklch(l: number, c: number, h: number): string {
     linearToSrgb(rgb[1]),
     linearToSrgb(rgb[2]),
   ]);
-}
-
-/** 保持色相和色度，将颜色调整到目标 OKLCH 亮度 L */
-export function withLightness(color: string, l: number): string {
-  const { c, h } = oklch(color);
-  return fromOklch(l, c, h);
 }
 
 /** 两个颜色在 OKLab 空间做感知均匀插值（用于从 bg 和 panel 推中间工具视图底） */

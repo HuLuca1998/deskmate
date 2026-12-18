@@ -61,7 +61,6 @@ export type AgentSettings = Out<typeof agentSettings>;
 export type SetAgentDefault = Out<typeof setDefault>;
 
 export const readAgentCatalog = catalog;
-export const readAgentSettings = agentSettings;
 export const readAgentSettingsList = many(agentSettings, 20);
 export const readSetAgentDefault = setDefault;
 export const readAgentRef = obj({ agent: lit(AGENT_IDS) });

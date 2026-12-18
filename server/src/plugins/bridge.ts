@@ -330,6 +330,3 @@ export async function runBridge(
   });
   return out ?? null;
 }
-
-/** 测试看表里有什么 */
-export const BRIDGE_METHODS: readonly string[] = Object.keys(METHODS);

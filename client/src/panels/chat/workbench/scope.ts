@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode } from "react";
 import type { SessionView } from "./views.ts";
 
 /**
@@ -14,5 +14,3 @@ export interface WorkbenchScope {
 }
 
 export const Scope = createContext<WorkbenchScope | null>(null);
-
-export const useWorkbenchScope = () => useContext(Scope);

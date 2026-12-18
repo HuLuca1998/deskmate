@@ -223,7 +223,6 @@
     "drop": "Drop to add to the conversation",
     "dropHint": "Images and files, up to {{max}} at a time",
     "missing": "No longer there",
-    "pasted": "Pasted text · {{lines}} lines",
     "putBack": "Put back into the message",
     "close": "Close",
     "prev": "Previous",

@@ -73,16 +73,6 @@ const receipt = obj({
   undo: bool,
 });
 
-export const VIEW_KINDS = [
-  "command",
-  "diff",
-  "receipt",
-  "json",
-  "markdown",
-  "dispatch",
-] as const;
-export type ViewKind = (typeof VIEW_KINDS)[number];
-
 /** 插件交来、或网关记下的视图数据（command、diff 是 agent 报的老样子，不从这里来） */
 const toolViewData: Shape<
   | { kind: "receipt"; summary?: string; receipt: Out<typeof receipt> }

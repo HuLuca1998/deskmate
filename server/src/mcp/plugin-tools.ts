@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readEffect, type ToolEffect } from "../contract/mcp.ts";
+import type { ToolEffect } from "../contract/mcp.ts";
 import type { ToolResult } from "./downstream.ts";
 import { readToolResult } from "./downstream.ts";
 
@@ -65,7 +65,6 @@ export interface ToolOrigin {
   resources?: string[];
 }
 
-const MAX_TOOLS = 32;
 const CALL_TIMEOUT_MS = 60_000;
 const RECEIPT_TIMEOUT_MS = 15_000;
 
@@ -73,38 +72,6 @@ function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-}
-
-/** 插件交来的一组工具：跨进程来的，逐项查，坏的整组不收 */
-export function readPluginTools(raw: unknown): PluginTool[] | undefined {
-  if (!Array.isArray(raw) || raw.length > MAX_TOOLS) return undefined;
-  const out: PluginTool[] = [];
-  for (const item of raw) {
-    const t = record(item);
-    if (
-      !t ||
-      typeof t.name !== "string" ||
-      !/^[a-z][a-z0-9_]{0,47}$/.test(t.name) ||
-      out.some((x) => x.name === t.name) ||
-      typeof t.description !== "string" ||
-      t.description.length === 0 ||
-      t.description.length > 1000
-    )
-      return undefined;
-    const schema =
-      t.inputSchema === undefined ? { type: "object" } : record(t.inputSchema);
-    if (!schema || JSON.stringify(schema).length > 8000) return undefined;
-    const title =
-      typeof t.title === "string" && t.title.length <= 40 ? t.title : undefined;
-    out.push({
-      name: t.name,
-      ...(title ? { title } : {}),
-      description: t.description,
-      inputSchema: schema,
-      effect: readEffect(t.effect) ?? "outward",
-    });
-  }
-  return out;
 }
 
 export class PluginToolHub {

@@ -82,11 +82,6 @@ export function fromFiles(files: readonly Attachment[], seed = 0): Pending[] {
   }));
 }
 
-/** 草稿里存的附件读回来：当 unknown 查，坏的整组丢掉 */
-export function readDraftFiles(raw: unknown): Attachment[] {
-  return readAttachments(raw) ?? [];
-}
-
 const MENTION = new RegExp(`(^|\\s)@([^\\s@${CJK_PUNCT}]*)$`);
 
 /** 光标前正在打的 @：start 是 @ 的位置，q 是 @ 后面已经打的字；不在打 @ 回 undefined */

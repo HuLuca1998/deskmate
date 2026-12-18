@@ -223,7 +223,6 @@
     "drop": "松手放进对话",
     "dropHint": "图片和文件都行，一次最多 {{max}} 个",
     "missing": "找不到了",
-    "pasted": "粘贴的文字 · {{lines}} 行",
     "putBack": "放回正文",
     "close": "关闭",
     "prev": "上一张",

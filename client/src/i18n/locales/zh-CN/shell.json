@@ -76,7 +76,6 @@
     "settings": "项目设置",
     "settingsTitle": "「{{name}}」的设置",
     "settingsNote": "这里的设置只对这个项目新开的对话起作用。",
-    "close": "关闭",
     "space": {
       "title": "工作区",
       "toggle": "新对话开独立工作区",
