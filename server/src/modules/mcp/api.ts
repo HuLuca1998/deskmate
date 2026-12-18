@@ -5,6 +5,7 @@ import {
   readOwnerServer,
   readPastedConfig,
 } from "../../contract/mcp.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import { SERVER_ID } from "../../mcp/store.ts";
 import type { McpService } from "./service.ts";
@@ -15,12 +16,6 @@ export interface MountEndpoints {
   base(): string;
   /** stdio 挂法：经 deskmate 命令行转到网关 */
   bridge(): { command: string; args: string[]; env: Record<string, string> };
-}
-
-function body(raw: unknown): Record<string, unknown> {
-  return typeof raw === "object" && raw !== null && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
 }
 
 function idOf(raw: unknown): string {
@@ -53,7 +48,7 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
   }) satisfies Handler,
   /** 两种加法：贴一段 {"mcpServers":{...}}（config），或填一张表（server） */
   mcpAdd: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.config === "string") {
       if (b.config.length > 100_000) throw new ApiError(ERRORS.tooLarge);
       const got = readPastedConfig(b.config);
@@ -66,7 +61,7 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     return service.addOwners([one]);
   }) satisfies Handler,
   mcpUpdateServer: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     return service.updateServer(idOf(b.id), {
       ...optionalField("enabled", bool(b.enabled, "enabled")),
       ...optionalField(
@@ -76,7 +71,7 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     });
   }) satisfies Handler,
   mcpUpdateTool: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.tool !== "string" || b.tool.length > 128)
       throw new ApiError(ERRORS.invalid, { field: "tool" });
     return service.updateTool(idOf(b.id), b.tool, {
@@ -89,7 +84,7 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     });
   }) satisfies Handler,
   mcpUpdateSecret: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.name !== "string")
       throw new ApiError(ERRORS.invalid, { field: "name" });
     if (
@@ -101,11 +96,11 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     return service.updateSecret(idOf(b.id), b.name, b.value);
   }) satisfies Handler,
   mcpRestart: (({ body: raw }) =>
-    service.restartServer(idOf(body(raw).id))) satisfies Handler,
+    service.restartServer(idOf(rec(raw).id))) satisfies Handler,
   mcpDelete: (({ body: raw }) =>
-    service.deleteServer(idOf(body(raw).id))) satisfies Handler,
+    service.deleteServer(idOf(rec(raw).id))) satisfies Handler,
   mcpCreateMount: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     const label = typeof b.label === "string" ? b.label.slice(0, 80) : "";
     const readonly = bool(b.readonly, "readonly") ?? false;
     const mount = service.createMount(label, readonly);
@@ -116,7 +111,7 @@ export const mcpApi = (service: McpService, endpoints: MountEndpoints) => ({
     };
   }) satisfies Handler,
   mcpDeleteMount: (({ body: raw }) => {
-    const token = body(raw).token;
+    const token = rec(raw).token;
     if (typeof token !== "string")
       throw new ApiError(ERRORS.invalid, { field: "token" });
     return service.deleteMount(token);

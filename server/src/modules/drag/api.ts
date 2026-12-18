@@ -1,5 +1,6 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { readDragUpdate } from "../../contract/drag.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import type { DragService } from "./service.ts";
 
@@ -12,10 +13,7 @@ export const dragApi = (service: DragService) => ({
   }) satisfies Handler,
   /** 首页报它现在缩放的倍数：{ scale } */
   dragReportScale: (({ body }) => {
-    const scale =
-      typeof body === "object" && body !== null
-        ? (body as Record<string, unknown>).scale
-        : undefined;
+    const scale = rec(body).scale;
     if (typeof scale !== "number" || !Number.isFinite(scale))
       throw new ApiError(ERRORS.invalid, { field: "scale" });
     service.reportScale(scale);

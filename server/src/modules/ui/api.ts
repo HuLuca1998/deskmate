@@ -1,15 +1,13 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { readOpenRequest } from "../../contract/open.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import type { UiService } from "./service.ts";
 
 /** 打开设置：可以交 { tab } 指定停在哪个分类（不太长的字母串） */
 export const uiApi = (service: UiService) => ({
   uiOpenSettings: (({ body }) => {
-    const tab =
-      typeof body === "object" && body !== null
-        ? (body as Record<string, unknown>).tab
-        : undefined;
+    const tab = rec(body).tab;
     if (
       tab !== undefined &&
       (typeof tab !== "string" || !/^[a-z][a-zA-Z]{0,31}$/.test(tab))
@@ -29,10 +27,7 @@ export const uiApi = (service: UiService) => ({
   uiGetEditing: (() => service.getEditing()) satisfies Handler,
   /** { editing: boolean } */
   uiSetEditing: (({ body }) => {
-    const editing =
-      typeof body === "object" && body !== null
-        ? (body as Record<string, unknown>).editing
-        : undefined;
+    const editing = rec(body).editing;
     if (typeof editing !== "boolean")
       throw new ApiError(ERRORS.invalid, { field: "editing" });
     return service.setEditing(editing);

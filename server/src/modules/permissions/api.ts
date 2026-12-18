@@ -1,14 +1,11 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { readPermissionId } from "../../contract/permissions.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import type { PermissionService } from "./service.ts";
 
 const idOf = (body: unknown) => {
-  const id = readPermissionId(
-    typeof body === "object" && body !== null
-      ? (body as Record<string, unknown>).id
-      : undefined,
-  );
+  const id = readPermissionId(rec(body).id);
   if (!id) throw new ApiError(ERRORS.invalid, { field: "id" });
   return id;
 };

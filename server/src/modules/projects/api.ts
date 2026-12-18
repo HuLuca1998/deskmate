@@ -1,12 +1,7 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import type { ProjectService } from "./service.ts";
-
-/** 项目（adr-017 §1）：路径要是字符串，存不存在由 service 查 */
-const body = (raw: unknown): Record<string, unknown> =>
-  typeof raw === "object" && raw !== null && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
 
 export function idOf(raw: unknown): string {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > 64)
@@ -18,7 +13,7 @@ export const projectsApi = (service: ProjectService) => ({
   projectsList: (() => service.list()) satisfies Handler,
   /** 不带 path 就弹系统的选文件夹框；主人取消了 project 为 null */
   projectsAdd: (async ({ body: raw }) => {
-    const p = body(raw).path;
+    const p = rec(raw).path;
     if (
       p !== undefined &&
       (typeof p !== "string" || p.length === 0 || p.length > 4096)
@@ -50,7 +45,7 @@ export const projectsApi = (service: ProjectService) => ({
    * 回的项目里只有名字、用途和「填过没有」，值不回
    */
   projectsSaveVar: (async ({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     const purpose = b.purpose ?? "";
     if (typeof b.name !== "string")
       throw new ApiError(ERRORS.invalid, { field: "name" });
@@ -66,7 +61,7 @@ export const projectsApi = (service: ProjectService) => ({
     );
   }) satisfies Handler,
   projectsDeleteVar: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.name !== "string")
       throw new ApiError(ERRORS.invalid, { field: "name" });
     return service.deleteVar(idOf(b.id), b.name);
@@ -76,22 +71,22 @@ export const projectsApi = (service: ProjectService) => ({
     service.branches(idOf(query.get("id")))) satisfies Handler,
   /** 手动选基础分支；base 为 null 回到跟远端 */
   projectsSaveBase: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (b.base !== null && typeof b.base !== "string")
       throw new ApiError(ERRORS.invalid, { field: "base" });
     return service.setBase(idOf(b.id), b.base);
   }) satisfies Handler,
   /** 新对话开不开独立工作区 */
   projectsSaveWorktree: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.worktree !== "boolean")
       throw new ApiError(ERRORS.invalid, { field: "worktree" });
     return service.setWorktree(idOf(b.id), b.worktree);
   }) satisfies Handler,
   projectsDelete: (({ body: raw }) =>
-    service.delete(idOf(body(raw).id))) satisfies Handler,
+    service.delete(idOf(rec(raw).id))) satisfies Handler,
   projectsOpen: (({ body: raw }) => {
-    service.open(idOf(body(raw).id));
+    service.open(idOf(rec(raw).id));
     return {};
   }) satisfies Handler,
 });

@@ -6,16 +6,11 @@ import {
 } from "../../contract/chat/attachments.ts";
 import { branchNameOk } from "../../contract/chat/branch-name.ts";
 import { AGENT_IDS } from "../../contract/chat/views.ts";
+import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
 import { idOf } from "../projects/api.ts";
 import type { SessionService } from "./service.ts";
 import { taskTree } from "./tree-view.ts";
-
-/** 对话（adr-017 §9）：入参逐项查，坏的回 40001 带字段名 */
-const body = (raw: unknown): Record<string, unknown> =>
-  typeof raw === "object" && raw !== null && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
 
 const MAX_PROMPT = 100_000;
 
@@ -34,7 +29,7 @@ export const sessionsApi = (service: SessionService) => ({
   sessionsListAgents: (() => service.listAgents()) satisfies Handler,
   sessionsList: (() => service.list()) satisfies Handler,
   sessionsCreate: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     const agent = AGENT_IDS.find((a) => a === b.agent);
     if (!agent) throw new ApiError(ERRORS.invalid, { field: "agent" });
     // 新对话下拉里选的（adr-031 §4）：要不要工作区、从哪个分支开；不给就是默认
@@ -55,7 +50,7 @@ export const sessionsApi = (service: SessionService) => ({
   sessionsGetEnvironment: (({ query }) =>
     service.environment(idOf(query.get("id")))) satisfies Handler,
   sessionsUpdate: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     const patch: {
       title?: string;
       config?: { id: string; value: string };
@@ -67,7 +62,7 @@ export const sessionsApi = (service: SessionService) => ({
       patch.title = b.title.trim();
     }
     if (b.config !== undefined) {
-      const c = body(b.config);
+      const c = rec(b.config);
       if (typeof c.id !== "string" || typeof c.value !== "string")
         throw new ApiError(ERRORS.invalid, { field: "config" });
       patch.config = { id: c.id, value: c.value };
@@ -84,16 +79,16 @@ export const sessionsApi = (service: SessionService) => ({
     service.keptSpaces(idOf(query.get("projectId")))) satisfies Handler,
   /** 主人看过会丢什么之后点了删除：强删那个工作区和分支 */
   sessionsDeleteKeptSpace: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.dir !== "string" || b.dir.length === 0 || b.dir.length > 4000)
       throw new ApiError(ERRORS.invalid, { field: "dir" });
     return service.deleteKeptSpace(idOf(b.projectId), b.dir);
   }) satisfies Handler,
   sessionsDelete: (({ body: raw }) =>
-    service.delete(idOf(body(raw).id))) satisfies Handler,
+    service.delete(idOf(rec(raw).id))) satisfies Handler,
   /** 有附件时文字可以空（adr-033 §4）；附件逐项查，坏一个整句不收 */
   sessionsSendPrompt: (({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     const files = b.files === undefined ? [] : readAttachments(b.files);
     if (!files || (Array.isArray(b.files) && files.length !== b.files.length))
       throw new ApiError(ERRORS.invalid, { field: "files" });
@@ -148,7 +143,7 @@ export const sessionsApi = (service: SessionService) => ({
     return service.listFiles(idOf(query.get("id")), q);
   }) satisfies Handler,
   sessionsUndoReceipt: (async ({ body: raw }) => {
-    const b = body(raw);
+    const b = rec(raw);
     if (typeof b.call !== "string" || b.call.length > 120)
       throw new ApiError(ERRORS.invalid, { field: "call" });
     if (b.action !== "undo" && b.action !== "redo")
@@ -157,7 +152,7 @@ export const sessionsApi = (service: SessionService) => ({
     return {};
   }) satisfies Handler,
   sessionsCancelTurn: (async ({ body: raw }) => {
-    await service.cancel(idOf(body(raw).id));
+    await service.cancel(idOf(rec(raw).id));
     return {};
   }) satisfies Handler,
 });
