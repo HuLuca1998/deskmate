@@ -13,6 +13,9 @@ export interface Opt<T> {
 
 export const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+/** 是普通对象就原样回（不含数组），不是回 undefined：手写逐项检查的第一步 */
+export const record = (v: unknown): Record<string, unknown> | undefined =>
+  isRec(v) ? v : undefined;
 
 export const str =
   (max = 4096): Shape<string> =>

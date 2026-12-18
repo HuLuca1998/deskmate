@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { record } from "../contract/chat/shape.ts";
 import type { McpTransport } from "../contract/mcp.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { SupervisedChild, Supervisor } from "../supervisor/supervisor.ts";
@@ -40,12 +41,6 @@ interface Rpc {
   params?: unknown;
   result?: unknown;
   error?: { code: number; message: string };
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 /** 下游给的工具清单当 unknown 查：名字、说明、参数的 schema 对才收 */

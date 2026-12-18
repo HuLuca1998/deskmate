@@ -5,6 +5,7 @@
  * 认出来，写进每道题的 `_meta.deskmate`（FormHint）；这里只读它，不认识哪一家。
  * 补充文字挂到那道题上（other），界面画在题目下面，不单独成一题。
  */
+import { isRec } from "./shape.ts";
 
 export type FieldType = "single" | "multi" | "text" | "number" | "boolean";
 
@@ -47,8 +48,6 @@ export interface FormHint {
 export const HINT_KEY = "deskmate";
 
 type Rec = Record<string, unknown>;
-const isRec = (v: unknown): v is Rec =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown, max = 2000): string | undefined =>
   typeof v === "string" ? v.slice(0, max) : undefined;
 

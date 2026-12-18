@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
   arr,
-  isRec,
   lit,
   num,
   type Out,
   obj,
-  type Shape,
+  record,
   str,
 } from "../../contract/chat/shape.ts";
 import type { JsonFile } from "../../store/json-file.ts";
@@ -25,8 +24,6 @@ export const NOTICE_KINDS = [
   "needs_answer",
 ] as const;
 
-const record: Shape<Record<string, unknown>> = (v) =>
-  isRec(v) ? v : undefined;
 const notice = obj({
   id: str(64),
   to: str(64),

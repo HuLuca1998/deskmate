@@ -1,3 +1,4 @@
+import { record } from "./chat/shape.ts";
 import { PLUGIN_ID } from "./plugins/manifest.ts";
 
 /**
@@ -28,12 +29,6 @@ export type ClearCacheInput =
 export type OpenStorageInput =
   | { target: "home" | "plugins" | "cache" }
   | { target: "pluginState" | "pluginCache"; pluginId: string };
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 function nonNegInt(value: unknown): number | undefined {
   return typeof value === "number" &&

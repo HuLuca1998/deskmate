@@ -1,4 +1,5 @@
 import type { ContextSource } from "../../contract/chat/events.ts";
+import { record } from "../../contract/chat/shape.ts";
 
 /**
  * 开场带入（adr-027 §9.1）：对话第一轮发出前，并行问所有开着 permissions.context 的插件要一段文字，
@@ -34,14 +35,9 @@ export type ContextAsk = (
   structuredContent?: unknown;
 }>;
 
-const rec = (v: unknown): Record<string, unknown> | undefined =>
-  typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
-
 function textOf(content: unknown[]): string {
   return content
-    .map((c) => rec(c))
+    .map((c) => record(c))
     .filter((c) => c?.type === "text" && typeof c.text === "string")
     .map((c) => c?.text as string)
     .join("\n")
@@ -54,11 +50,11 @@ type Answer =
   | { plugin: string; text: string; items: Item[] };
 
 function itemsOf(raw: unknown): Item[] {
-  const list = rec(raw)?.items;
+  const list = record(raw)?.items;
   if (!Array.isArray(list)) return [];
   const out: Item[] = [];
   for (const v of list.slice(0, CONTEXT_LIMITS.items)) {
-    const r = rec(v);
+    const r = record(v);
     if (
       typeof r?.id === "string" &&
       r.id.length <= 120 &&

@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, relativeTime } from "../chat/chat-panels.ts";
 import {
@@ -33,7 +34,7 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
   const [query, setQuery] = useState("");
   const [projectId, setProjectId] = useState<string | undefined>();
   const [deleting, setDeleting] = useState<{ session: SessionMeta; open: boolean }>();
-  const now = useClock();
+  const now = useMinuteClock();
 
   // 侧栏项目的「查看全部对话」带着项目过来：换成只看它、回到活跃、清掉搜索
   const applyScope = useCallback(() => {
@@ -261,14 +262,4 @@ function Row(p: {
       </span>
     </li>
   );
-}
-
-/** 相对时间每 30 秒刷一次 */
-function useClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }

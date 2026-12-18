@@ -3,6 +3,7 @@
  * 界面层照着画进设置对话框里这个插件的分类，值由宿主存。表达不了的才用插件自带的设置页。
  * 不用完整的 JSON Schema：只认下面几种，界面层每种都有现成的控件。
  */
+import { record } from "../chat/shape.ts";
 
 export type SettingsField =
   | { key: string; type: "toggle"; label: string; default: boolean }
@@ -40,12 +41,6 @@ const COLOR = /^#[0-9a-f]{6}$/;
 export const MAX_FIELDS = 32;
 const MAX_OPTIONS = 32;
 const MAX_TEXT = 2000;
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 /** 给人看的短文字：非空、不太长 */
 export function readLabel(raw: unknown, max = 60): string | undefined {

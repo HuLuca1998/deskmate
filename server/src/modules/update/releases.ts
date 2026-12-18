@@ -1,3 +1,4 @@
+import { isRec } from "../../contract/chat/shape.ts";
 import { MAX_PENDING, type ReleaseNote } from "../../contract/update-state.ts";
 
 /**
@@ -34,12 +35,8 @@ export function versionLess(a: string, b: string): boolean {
   return false;
 }
 
-type Raw = Record<string, unknown>;
-const isRaw = (v: unknown): v is Raw =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
 function readAsset(raw: unknown): ReleaseAsset | undefined {
-  if (!isRaw(raw)) return undefined;
+  if (!isRec(raw)) return undefined;
   const { name, browser_download_url: url, size } = raw;
   if (typeof name !== "string" || typeof url !== "string") return undefined;
   // 只认 https；本机地址留给自测时用本地造的发布服务（adr-006「还没验证的」）
@@ -57,7 +54,7 @@ export function readReleases(raw: unknown): Release[] {
   if (!Array.isArray(raw)) return [];
   const out: Release[] = [];
   for (const item of raw) {
-    if (!isRaw(item) || item.draft === true || item.prerelease === true)
+    if (!isRec(item) || item.draft === true || item.prerelease === true)
       continue;
     if (typeof item.tag_name !== "string") continue;
     const version = item.tag_name.replace(/^v/, "");
@@ -156,7 +153,7 @@ export function readSha256(value: unknown): string | undefined {
 }
 
 function readPackage(raw: unknown, name: string): ManifestPackage | undefined {
-  if (!isRaw(raw) || raw.name !== name) return undefined;
+  if (!isRec(raw) || raw.name !== name) return undefined;
   const { size } = raw;
   const sha256 = readSha256(raw.sha256);
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
@@ -166,7 +163,7 @@ function readPackage(raw: unknown, name: string): ManifestPackage | undefined {
 
 /** 逐项校验外部 manifest，包名必须和版本、架构吻合。 */
 export function readManifest(raw: unknown): UpdateManifest | undefined {
-  if (!isRaw(raw)) return undefined;
+  if (!isRec(raw)) return undefined;
   const { version, electron, arch } = raw;
   if (typeof version !== "string" || !VERSION.test(version)) return undefined;
   if (typeof electron !== "string" || !VERSION.test(electron)) return undefined;

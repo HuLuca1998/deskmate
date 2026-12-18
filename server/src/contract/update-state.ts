@@ -2,6 +2,7 @@
  * 更新的状态：主进程算、页面画（docs/adr-006-版本与更新.md）。
  * 页面收到的当外来数据，readUpdateState 逐项查过才用。
  */
+import { isRec } from "./chat/shape.ts";
 
 /** 一个版本的更新说明 */
 export interface ReleaseNote {
@@ -86,9 +87,6 @@ export const IDLE_PROGRESS: UpdateProgress = {
   error: null,
 };
 
-type Raw = Record<string, unknown>;
-const isRaw = (v: unknown): v is Raw =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 20_000): string | undefined =>
   typeof v === "string" && v.length <= max ? v : undefined;
 const strOrNull = (v: unknown, max = 2_000): string | null | undefined =>
@@ -99,9 +97,9 @@ const count = (v: unknown): number | undefined =>
 /** 一句话（键 + 参数）：键不太长，参数只收字符串和数字 */
 function msgOrNull(v: unknown): Msg | null | undefined {
   if (v === null) return null;
-  if (!isRaw(v)) return undefined;
+  if (!isRec(v)) return undefined;
   const key = str(v.key, 200);
-  if (key === undefined || !isRaw(v.params)) return undefined;
+  if (key === undefined || !isRec(v.params)) return undefined;
   const params: Record<string, string | number> = {};
   for (const [k, value] of Object.entries(v.params)) {
     if (typeof value === "string") params[k] = value.slice(0, 2_000);
@@ -118,7 +116,7 @@ export const msg = (
 ): Msg => ({ key, params });
 
 function readNote(raw: unknown): ReleaseNote | undefined {
-  if (!isRaw(raw)) return undefined;
+  if (!isRec(raw)) return undefined;
   const version = str(raw.version, 64);
   const notes = str(raw.notes);
   const publishedAt = str(raw.publishedAt, 64);
@@ -129,10 +127,10 @@ function readNote(raw: unknown): ReleaseNote | undefined {
 }
 
 function readInfo(raw: unknown): UpdateInfo | undefined {
-  if (!isRaw(raw) || !Array.isArray(raw.pending)) return undefined;
+  if (!isRec(raw) || !Array.isArray(raw.pending)) return undefined;
   let next: UpdateInfo["next"] = null;
   if (raw.next !== undefined && raw.next !== null) {
-    if (!isRaw(raw.next)) return undefined;
+    if (!isRec(raw.next)) return undefined;
     const { plan, size } = raw.next;
     if (plan !== "patch" && plan !== "full") return undefined;
     if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
@@ -181,7 +179,7 @@ function readInfo(raw: unknown): UpdateInfo | undefined {
 }
 
 function readProgress(raw: unknown): UpdateProgress | undefined {
-  if (!isRaw(raw)) return undefined;
+  if (!isRec(raw)) return undefined;
   const phase = UPDATE_PHASES.find((p) => p === raw.phase);
   const version = strOrNull(raw.version, 64);
   const downloaded = count(raw.downloaded);
@@ -205,7 +203,7 @@ function readProgress(raw: unknown): UpdateProgress | undefined {
 
 /** 主进程发来的更新状态；有一项不对就整份不收 */
 export function readUpdateState(raw: unknown): UpdateState | undefined {
-  if (!isRaw(raw)) return undefined;
+  if (!isRec(raw)) return undefined;
   const info = readInfo(raw.info);
   const progress = readProgress(raw.progress);
   if (!info || !progress) return undefined;

@@ -1,3 +1,4 @@
+import { record } from "../contract/chat/shape.ts";
 import {
   type McpEntry,
   readApproval,
@@ -42,12 +43,6 @@ export interface McpState {
   owners: McpEntry[];
   servers: Record<string, ServerSetting>;
   mounts: Mount[];
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 export const SERVER_ID = /^(owner|plugin)\.[a-z0-9_.-]{1,80}$/;

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { record } from "../../contract/chat/shape.ts";
 import {
   WIDGET_VIEW_MAX_BYTES,
   widgetIdOf,
@@ -41,12 +42,6 @@ export interface PluginStorageDirs {
   stateDir?: string;
   /** 每个插件隔离缓存根目录：~/.deskmate/cache/plugins/ */
   cacheDir?: string;
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 function safeId(id: string): string {

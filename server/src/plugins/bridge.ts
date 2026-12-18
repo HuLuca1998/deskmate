@@ -1,5 +1,6 @@
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import type { FileRef } from "../contract/chat/attachments.ts";
+import { record } from "../contract/chat/shape.ts";
 import { type MediaAction, readMediaAction } from "../contract/media.ts";
 import { projectPath, readOpenTarget } from "../contract/open.ts";
 import type { PluginManifest } from "../contract/plugins/manifest.ts";
@@ -78,12 +79,6 @@ const text = (value: unknown, field: string, max = 256): string => {
     throw new ApiError(ERRORS.invalid, { field });
   return value;
 };
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 /** 按键读一份：只认它自己的键（key=constructor 不回原型上的东西） */
 const own = (all: Record<string, unknown>, key: string): unknown =>

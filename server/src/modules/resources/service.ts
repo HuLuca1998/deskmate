@@ -1,4 +1,5 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
+import { record } from "../../contract/chat/shape.ts";
 import {
   type ProjectResourceGroup,
   type ResourceItem,
@@ -28,12 +29,6 @@ export interface ResourceDeps {
   plugins(): { id: string; name: string }[];
   /** 现有项目的 id */
   projects(): string[];
-}
-
-function record(v: unknown): Record<string, unknown> | undefined {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
 }
 
 function readStored(raw: unknown): Stored {

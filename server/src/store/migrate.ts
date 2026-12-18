@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { record } from "../contract/chat/shape.ts";
 import { PLUGIN_ID } from "../contract/plugins/manifest.ts";
 import {
   type DeskmateHome,
@@ -23,12 +24,6 @@ export interface MigrationReport {
   copiedPlugins: string[];
   migratedPluginSettings: string[];
   migratedPluginData: string[];
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 function writeAtomic(target: string, content: Buffer | string): void {

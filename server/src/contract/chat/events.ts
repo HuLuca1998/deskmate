@@ -4,13 +4,13 @@ import {
   bool,
   dict,
   int,
-  isRec,
   lit,
   nullable,
   num,
   type Out,
   obj,
   opt,
+  record,
   type Shape,
   str,
   tagged,
@@ -80,8 +80,6 @@ export function keepTail(text: string, max: number): string {
 }
 
 const id = str(200);
-const record: Shape<Record<string, unknown>> = (v) =>
-  isRec(v) ? v : undefined;
 
 /** 改了一个文件：新旧全文（新建的没有旧的） */
 const toolDiff = obj({

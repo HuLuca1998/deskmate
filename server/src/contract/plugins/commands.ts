@@ -4,6 +4,7 @@
  * 宿主不起插件就知道这些。清单来自外人的仓库，当 unknown 逐项检查，坏的记下字段路径。
  */
 
+import { record } from "../chat/shape.ts";
 import { readEffect, type ToolEffect } from "../mcp.ts";
 
 /** 命令名：小写字母开头，字母、数字、点、下划线、连字符（workspace 的 git.status 这类） */
@@ -53,12 +54,6 @@ export interface PluginCommands {
   triggers: PluginTrigger[];
   /** 个别命令的超时（秒）；没写的用 DEFAULT_TIMEOUT_S */
   timeouts: Record<string, number>;
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 const command = (v: unknown): string | undefined =>

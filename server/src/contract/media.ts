@@ -2,6 +2,7 @@
  * 正在播放（product.md 第 58 条、docs/adr-010-歌词插件.md §3）：系统播放器组件和插件（ctx.media）看到的都是这一份。
  * 进度不是每帧推，而是「在 atMs 那一刻播到 positionMs，按 rate 往后走」，收的一端自己推算当前位置。
  */
+import { record } from "./chat/shape.ts";
 
 export interface NowPlaying {
   /** 认一首歌的键：换歌了它就变，封面按它取 */
@@ -33,12 +34,6 @@ export type MediaAction =
   | { action: "seek"; positionMs: number };
 
 const ACTIONS = ["play", "pause", "toggle", "next", "previous"] as const;
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 const num = (v: unknown): number | undefined =>
   typeof v === "number" && Number.isFinite(v) ? v : undefined;

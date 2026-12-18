@@ -1,4 +1,6 @@
 /** 一段动画每一帧的耗时（docs/rules/08-motion.md §2），界面量完交给 server 打出来 */
+import { record } from "./chat/shape.ts";
+
 export interface FrameStats {
   label: string;
   frames: number;
@@ -26,12 +28,6 @@ export interface Endpoint {
  * 接口收到的东西逐项检查（docs/rules/05-electron.md §3、15-api.md §3）：类型、范围、认不认识，
  * 查过才收，坏的丢掉。server、界面、命令行共用这一份。
  */
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 function finite(value: unknown, min: number, max: number): number | undefined {
   return typeof value === "number" &&

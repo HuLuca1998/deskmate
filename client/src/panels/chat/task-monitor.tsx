@@ -1,10 +1,11 @@
 import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { Collapse } from "../../components/collapse.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
+import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useTaskTree } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "./chat-panels.ts";
@@ -37,16 +38,6 @@ const DOT: Record<NodeBadge, string> = {
 
 /** 上下文占用的 token 量，格式化成 k */
 const tokens = (n: number): string => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
-
-/** 运行时间每 30 秒走一次：跑着的进程计时要动，又不值得每秒重画 */
-function useClock(): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 function MonitorRow({
   node,
@@ -98,7 +89,7 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
   const { t } = useT();
   const openPanel = useOpenPanel();
   const { tree } = useTaskTree(sessionId);
-  const now = useClock();
+  const now = useMinuteClock();
   const [doneOpen, setDoneOpen] = useState(false);
 
   if (!hasTaskOverview(tree)) {

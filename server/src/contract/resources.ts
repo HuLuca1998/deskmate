@@ -3,6 +3,7 @@
  * 主人在项目设置里勾某个项目能用哪些。内核只当一张通用清单，不认识资源是什么。
  * 界面、服务端共用：类型和收的一端的检查。
  */
+import { record } from "./chat/shape.ts";
 
 export interface ResourceItem {
   /** 插件内唯一 */
@@ -32,12 +33,6 @@ export const RESOURCE_LIMITS = {
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const KIND = /^[a-z][a-z0-9-]{0,23}$/;
-
-function record(v: unknown): Record<string, unknown> | undefined {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
-}
 
 const text = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined;

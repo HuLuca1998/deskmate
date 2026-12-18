@@ -3,6 +3,7 @@
  * 插件声明的工具视图停靠在左、右、下。这里不出现任何插件的名字；只放纯函数，界面和主进程共用。
  */
 
+import { record } from "./chat/shape.ts";
 import type { OpenTarget } from "./open.ts";
 import { readLabel } from "./plugins/settings-fields.ts";
 
@@ -89,11 +90,6 @@ export const EMPTY_WORKBENCH: WorkbenchState = { v: 1, slots: {} };
 export const WORKBENCH_MAX_BYTES = 64 * 1024;
 const MAX_SLOTS = 32;
 const SIZE = { min: 120, max: 4000 };
-
-const record = (v: unknown): Record<string, unknown> | undefined =>
-  typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
 
 function readSlot(raw: unknown): WorkbenchSlot | undefined {
   const r = record(raw);

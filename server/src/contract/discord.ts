@@ -1,3 +1,4 @@
+import { record } from "./chat/shape.ts";
 import type { NowPlaying } from "./media.ts";
 
 /**
@@ -154,11 +155,6 @@ export interface DiscordActivity {
   timestamps?: { start: number; end?: number };
   assets?: { large_image?: string; large_text?: string };
 }
-
-const record = (v: unknown): Record<string, unknown> | undefined =>
-  typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
 
 const oneOf =
   <T>(list: readonly T[]) =>

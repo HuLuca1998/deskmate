@@ -2,6 +2,8 @@
  * 装好的插件、检查过等主人点头的插件：接口回的、推送带的都是这个形状（docs/adr-009-外来插件与热安装.md §4）。
  * 清单照插件仓库里的原样交出去，收的一端自己用 readManifest 再查一遍，不信 server 规整过的。
  */
+
+import { record } from "../chat/shape.ts";
 import { PLUGIN_ID, type PluginManifest, readManifest } from "./manifest.ts";
 
 /**
@@ -77,12 +79,6 @@ export function agentGrowth(
     ...(free.length ? { addedFreeTools: free } : {}),
     ...(quota > (prev.dataQuota ?? 1) ? { grewDataQuota: quota } : {}),
   };
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 const COMMIT = /^[0-9a-f]{40}$/;

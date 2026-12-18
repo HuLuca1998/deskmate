@@ -3,6 +3,8 @@
  * 接口回给界面的样子、交给 agent 的工具名。只放纯函数，server、界面、测试共用。
  * 清单和主人贴来的配置都是外来的，当 unknown 逐项检查（硬规矩 4）。
  */
+
+import { record } from "./chat/shape.ts";
 import { readLabel } from "./plugins/settings-fields.ts";
 
 export type McpTransport =
@@ -81,12 +83,6 @@ const CONTROL = {
       return c < 0x20 || c === 0x7f;
     }),
 };
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 const text = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.length > 0 && v.length <= max && !CONTROL.test(v)

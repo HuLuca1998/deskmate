@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isRec } from "../../contract/chat/shape.ts";
 
 /**
  * agent 的图标（adr-019 §3）：从主人装的那个 app 里读 macOS 菜单栏用的单色模板图，不放进仓库。
@@ -16,9 +17,6 @@ export interface AgentIcon {
 
 const MAX_BYTES = 64 * 1024;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-const isRec = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
  * 从 asar 里取一个文件（不解压）；格式不对、太大、找不到都回 undefined。

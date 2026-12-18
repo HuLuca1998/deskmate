@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { record } from "../contract/chat/shape.ts";
 import {
   MANIFEST_FILE,
   type ManifestResult,
@@ -18,12 +19,6 @@ export interface InstalledRecord {
   ref?: string;
   commit: string;
   enabled: boolean;
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 /** 存盘读回来的记录：逐项检查，坏的丢掉，id 重复的只留第一个 */

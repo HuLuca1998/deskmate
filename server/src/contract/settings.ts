@@ -1,3 +1,4 @@
+import { record } from "./chat/shape.ts";
 import { ISLAND_GRID_LIMITS, ISLAND_SIZES, type IslandSize } from "./island.ts";
 import {
   CUSTOM_ID,
@@ -164,11 +165,6 @@ function readPinnedPlugins(value: unknown): string[] | undefined {
   }
   return out;
 }
-
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 /**
  * 把一份来路不明的改动合进当前设置。认不出的字段、类型不对的值都丢掉，不报错。

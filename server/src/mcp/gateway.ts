@@ -1,4 +1,5 @@
 import type http from "node:http";
+import { record } from "../contract/chat/shape.ts";
 import type { McpService } from "../modules/mcp/service.ts";
 import { PROTOCOL_VERSION } from "./downstream.ts";
 
@@ -17,12 +18,6 @@ interface Rpc {
   id?: unknown;
   method?: unknown;
   params?: unknown;
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 function reply(res: http.ServerResponse, status: number, body?: unknown): void {

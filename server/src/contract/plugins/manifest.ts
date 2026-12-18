@@ -4,6 +4,7 @@
  * 并把哪几项不合格列给主人看（errors 里是字段路径，界面层翻译成句子）。
  */
 
+import { record } from "../chat/shape.ts";
 import { type McpEntry, readMcpEntry } from "../mcp.ts";
 import { MAX_VIEWS, readView, type ViewEntry } from "../workbench.ts";
 import {
@@ -145,12 +146,6 @@ export function pageUrl(
 export type ManifestResult =
   | { ok: true; manifest: PluginManifest }
   | { ok: false; errors: string[] };
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 const relPath = (v: unknown, ext?: string): string | undefined =>
   typeof v === "string" && REL_PATH.test(v) && (!ext || v.endsWith(ext))

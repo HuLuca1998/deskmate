@@ -3,6 +3,7 @@
  * 新加的三样（插件接口 1.11，adr-027 §9）：context 开场带入、freeTools 装时免问、dataQuota 数据配额。
  * alwaysAsk（插件接口 2.2，adr-032 §3.1）：插件要求永远每次问主人的工具，主人也设不成「直接用」。
  */
+import { record } from "../chat/shape.ts";
 
 export interface PluginPermissions {
   /** 用 ctx.tools 给 agent 提供工具（插件接口 1.5，adr-016） */
@@ -15,12 +16,6 @@ export interface PluginPermissions {
   alwaysAsk?: string[];
   /** ctx.data 的上限，单位 MB，2～16；不写是 1 MB（adr-027 §9.2） */
   dataQuota?: number;
-}
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 }
 
 export const MAX_DATA_QUOTA_MB = 16;

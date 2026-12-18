@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { record } from "../contract/chat/shape.ts";
 import type { ToolEffect } from "../contract/mcp.ts";
 import type { ToolResult } from "./downstream.ts";
 import { readToolResult } from "./downstream.ts";
@@ -67,12 +68,6 @@ export interface ToolOrigin {
 
 const CALL_TIMEOUT_MS = 60_000;
 const RECEIPT_TIMEOUT_MS = 15_000;
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 export class PluginToolHub {
   private readonly tools = new Map<string, PluginTool[]>();
