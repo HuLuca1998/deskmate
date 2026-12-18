@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { record } from "../contract/chat/shape.ts";
-import type { ToolEffect } from "../contract/mcp.ts";
+import type { PluginToolSpec } from "../contract/plugins/commands.ts";
 import type { ToolResult } from "./downstream.ts";
 import { readToolResult } from "./downstream.ts";
 
@@ -9,14 +9,8 @@ import { readToolResult } from "./downstream.ts";
  * 调用时经插件自己的推送流发一条 tool.call 过去，插件做完 POST toolResult 回来。
  */
 
-export interface PluginTool {
-  name: string;
-  title?: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-  /** 插件自己标的影响：外来插件的只用来显示（adr-009 §6） */
-  effect: ToolEffect;
-}
+/** 登记进来的一个工具：清单里那条去掉「跑哪条命令」 */
+export type PluginTool = Omit<PluginToolSpec, "command">;
 
 export interface ToolCallEvent {
   type: "tool.call";

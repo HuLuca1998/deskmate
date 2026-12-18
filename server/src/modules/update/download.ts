@@ -36,7 +36,8 @@ class StallError extends ApiError {
 const retry = (detail: string) =>
   new ApiError(ERRORS.updateDownload, { detail });
 
-function sizeOf(file: string): number {
+/** 文件现在多大；还没有就是 0 */
+export function sizeOf(file: string): number {
   try {
     return fs.statSync(file).size;
   } catch {

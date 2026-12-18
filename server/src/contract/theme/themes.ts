@@ -164,64 +164,35 @@ function normalizeCustomSurfaces(
   scheme: Scheme,
 ): { bg: string; panel: string; tile: string } {
   const dark = scheme === "dark";
+  const maxChroma = dark ? 0.055 : 0.035;
   // 合理输入（亮度与阶差均已达标且色度不过曝）原样保留，不篡改用户微调出的精准色值
-  const bgO = oklch(rawBg);
-  const panelO = oklch(rawPanel);
-  const maxSurfaceChroma = dark ? 0.055 : 0.035;
+  const clampSurface = (raw: string, minL: number, maxL: number): string => {
+    const o = oklch(raw);
+    return o.l >= minL && o.l <= maxL && o.c <= maxChroma
+      ? raw
+      : fromOklch(
+          Math.max(minL, Math.min(maxL, o.l)),
+          Math.min(o.c, maxChroma),
+          o.h,
+        );
+  };
   const minGap = THEME_RULES.surfaceStepMin * 2 + 0.004; // 0.064，保证中间工具层距两端各 ≥ 0.030
-
-  if (dark) {
-    const bgOk = bgO.l >= 0.12 && bgO.l <= 0.3 && bgO.c <= maxSurfaceChroma;
-    const bg = bgOk
-      ? rawBg
-      : fromOklch(
-          Math.max(0.12, Math.min(0.3, bgO.l)),
-          Math.min(bgO.c, maxSurfaceChroma),
-          bgO.h,
-        );
-    const bgL = oklch(bg).l;
-    const minPanelL = bgL + minGap;
-    const maxPanelL = 0.39;
-    const panelOk =
-      panelO.l >= minPanelL &&
-      panelO.l <= maxPanelL &&
-      panelO.c <= maxSurfaceChroma;
-    const panel = panelOk
-      ? rawPanel
-      : fromOklch(
-          Math.max(minPanelL, Math.min(maxPanelL, panelO.l)),
-          Math.min(panelO.c, maxSurfaceChroma),
-          panelO.h,
-        );
-    const pO = oklch(panel);
-    const tile = fromOklch(Math.min(pO.l + 0.044, 0.45), pO.c, pO.h);
-    return { bg, panel, tile };
-  }
-
-  const bgOk = bgO.l >= 0.84 && bgO.l <= 0.905 && bgO.c <= maxSurfaceChroma;
-  const bg = bgOk
-    ? rawBg
-    : fromOklch(
-        Math.max(0.84, Math.min(0.905, bgO.l)),
-        Math.min(bgO.c, maxSurfaceChroma),
-        bgO.h,
-      );
-  const bgL = oklch(bg).l;
-  const minPanelL = bgL + minGap;
-  // 留出 ≥ 0.032 到纯白卡片（L=1.0），避免卡片与面板糊在一起
-  const maxPanelL = 0.968;
-  const panelOk =
-    panelO.l >= minPanelL &&
-    panelO.l <= maxPanelL &&
-    panelO.c <= maxSurfaceChroma;
-  const panel = panelOk
-    ? rawPanel
-    : fromOklch(
-        Math.max(minPanelL, Math.min(maxPanelL, panelO.l)),
-        Math.min(panelO.c, maxSurfaceChroma),
-        panelO.h,
-      );
-  return { bg, panel, tile: "#ffffff" };
+  const bg = dark
+    ? clampSurface(rawBg, 0.12, 0.3)
+    : clampSurface(rawBg, 0.84, 0.905);
+  // 浅色的上限留出 ≥ 0.032 到纯白卡片（L=1.0），避免卡片与面板糊在一起
+  const panel = clampSurface(
+    rawPanel,
+    oklch(bg).l + minGap,
+    dark ? 0.39 : 0.968,
+  );
+  if (!dark) return { bg, panel, tile: "#ffffff" };
+  const pO = oklch(panel);
+  return {
+    bg,
+    panel,
+    tile: fromOklch(Math.min(pO.l + 0.044, 0.45), pO.c, pO.h),
+  };
 }
 
 /** 由用户调的那几样推出某种明暗下的整套颜色（对任意极端输入做稳健钳制） */

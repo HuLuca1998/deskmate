@@ -12,7 +12,7 @@ import {
 } from "../../contract/update-state.ts";
 import { logPath } from "../../store/log-file.ts";
 import type { BuildInfo } from "./build-info.ts";
-import { download } from "./download.ts";
+import { download, sizeOf } from "./download.ts";
 import { relaunchAfterExit, replace, unpack } from "./install.ts";
 import { replaceApp, type SignBundle, unpackApp } from "./patch.ts";
 import {
@@ -517,15 +517,6 @@ export class Updater {
   private emit(): void {
     this.lastEmit = Date.now();
     this.deps.onChange(this.state());
-  }
-}
-
-function sizeOf(file: string): number {
-  try {
-    return fs.statSync(file).size;
-  } catch {
-    // 没有这个文件
-    return 0;
   }
 }
 

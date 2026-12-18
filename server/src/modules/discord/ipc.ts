@@ -82,18 +82,12 @@ function socketCandidates(): string[] {
       ].filter((d): d is string => Boolean(d)),
     ),
   ];
-  const out: string[] = [];
-  for (const dir of dirs) {
-    for (let i = 0; i < 10; i++) {
-      const p = path.join(dir, `discord-ipc-${i}`);
-      try {
-        if (fs.existsSync(p)) out.push(p);
-      } catch {
-        // 忽略无权访问的路径
-      }
-    }
-  }
-  return out;
+  // existsSync 不抛：没权限看的路径当作没有
+  return dirs
+    .flatMap((dir) =>
+      Array.from({ length: 10 }, (_, i) => path.join(dir, `discord-ipc-${i}`)),
+    )
+    .filter((p) => fs.existsSync(p));
 }
 
 function parseReadyUser(raw: unknown): DiscordUser | null {

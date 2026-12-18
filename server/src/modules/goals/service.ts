@@ -1,3 +1,4 @@
+import type { KernelTool } from "../../chat/dispatch/tools.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   type CheckResult,
@@ -13,12 +14,7 @@ import { isRec } from "../../contract/chat/shape.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 import type { JsonFile } from "../../store/json-file.ts";
 import { readVerdicts, reviewPrompt } from "./review.ts";
-import {
-  continueEnvelope,
-  type GoalTool,
-  goalTools,
-  wrapUpEnvelope,
-} from "./text.ts";
+import { continueEnvelope, goalTools, wrapUpEnvelope } from "./text.ts";
 
 /**
  * 主对话的目标（adr-026 §3.14、§3.15）：主人设，Deskmate 管。主对话一轮结束、名下没人在干时来这里：
@@ -179,7 +175,7 @@ export class GoalService {
    * 主对话一直有这两个工具，不管现在有没有目标：agent 在会话建立时就取了工具清单，
    * 目标是之后才设的（真 codex 实测：只在有目标时才给，它会说「举证的工具不可用」）。子对话没有
    */
-  tools(session: string): GoalTool[] {
+  tools(session: string): KernelTool[] {
     return this.d.session(session)?.root ? goalTools() : [];
   }
 

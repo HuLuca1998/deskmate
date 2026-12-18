@@ -30,17 +30,6 @@ import type { EventHub } from "../../http/events-hub.ts";
 import type { OwnerService, Settled } from "../owner/service.ts";
 import type { ProjectService } from "../projects/service.ts";
 
-/**
- * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
- * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；单个对话的元数据变了推那一条 sessions.meta，清单增删推整张 sessions.changed（同一拍里的多次并成一次）。
- */
-
-/**
- * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
- * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
- */
-const _TOOL_ASK_MS = 45_000;
-
 /** 每个对话的 MCP 挂载（adr-016）：令牌存在对话里，app 重启后挂载没了就重发一个 */
 export interface Mounts {
   ensure(label: string, token: string | undefined): string;

@@ -1,4 +1,5 @@
 import { defuse, envelopeHead } from "../../chat/dispatch/text.ts";
+import type { KernelTool } from "../../chat/dispatch/tools.ts";
 import { type Goal, rejected, unmet } from "../../contract/chat/goal.ts";
 
 /**
@@ -6,15 +7,7 @@ import { type Goal, rejected, unmet } from "../../contract/chat/goal.ts";
  * 给模型看的，用英文。续跑的话借了 codex 自己目标功能的几条规矩：目标跨轮保留、不许缩小、完成要拿现状对证。
  */
 
-export interface GoalTool {
-  name: string;
-  title: string;
-  description: string;
-  inputSchema: Record<string, unknown>;
-  annotations: Record<string, boolean>;
-}
-
-export function goalTools(): GoalTool[] {
+export function goalTools(): KernelTool[] {
   return [
     {
       name: "goal__get",

@@ -173,46 +173,6 @@ const readClientId = (v: unknown, fallback: string): string => {
   return CLIENT_ID_RE.test(trimmed) ? trimmed : fallback;
 };
 
-export function readDiscordSettings(raw: unknown): DiscordSettings {
-  const r = record(raw);
-  if (!r) return { ...DEFAULT_DISCORD_SETTINGS };
-  return {
-    enabled:
-      typeof r.enabled === "boolean"
-        ? r.enabled
-        : DEFAULT_DISCORD_SETTINGS.enabled,
-    line1: isLine(r.line1) ? r.line1 : DEFAULT_DISCORD_SETTINGS.line1,
-    line2: isLine(r.line2) ? r.line2 : DEFAULT_DISCORD_SETTINGS.line2,
-    line3: isLine(r.line3) ? r.line3 : DEFAULT_DISCORD_SETTINGS.line3,
-    addPrefix:
-      typeof r.addPrefix === "boolean"
-        ? r.addPrefix
-        : DEFAULT_DISCORD_SETTINGS.addPrefix,
-    listeningName: isDisplay(r.listeningName)
-      ? r.listeningName
-      : DEFAULT_DISCORD_SETTINGS.listeningName,
-    statusDisplay: isDisplay(r.statusDisplay)
-      ? r.statusDisplay
-      : DEFAULT_DISCORD_SETTINGS.statusDisplay,
-    showArtwork:
-      typeof r.showArtwork === "boolean"
-        ? r.showArtwork
-        : DEFAULT_DISCORD_SETTINGS.showArtwork,
-    showProgress:
-      typeof r.showProgress === "boolean"
-        ? r.showProgress
-        : DEFAULT_DISCORD_SETTINGS.showProgress,
-    pauseBehavior: isPause(r.pauseBehavior)
-      ? r.pauseBehavior
-      : DEFAULT_DISCORD_SETTINGS.pauseBehavior,
-    hideBrowsers:
-      typeof r.hideBrowsers === "boolean"
-        ? r.hideBrowsers
-        : DEFAULT_DISCORD_SETTINGS.hideBrowsers,
-    clientId: readClientId(r.clientId, DEFAULT_DISCORD_SETTINGS.clientId),
-  };
-}
-
 export function patchDiscordSettings(
   current: DiscordSettings,
   patch: unknown,
@@ -248,6 +208,11 @@ export function patchDiscordSettings(
     clientId: readClientId(r.clientId, current.clientId),
   };
 }
+
+/** 存盘读回来的设置：就是在默认值上打一次补丁（坏的项退回默认） */
+export const readDiscordSettings = (raw: unknown): DiscordSettings => ({
+  ...patchDiscordSettings(DEFAULT_DISCORD_SETTINGS, raw),
+});
 
 export function readDiscordState(raw: unknown): DiscordState | undefined {
   const r = record(raw);
