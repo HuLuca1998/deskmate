@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { formatStamp } from "../../../lib/format-stamp.ts";
 import { TipButton } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { envSummary, installRequests, selectableMissing, updates, updating } from "./env-view.ts";
@@ -22,16 +23,6 @@ import { ConfirmJobsDialog, JobsPanel } from "./environment-jobs.tsx";
  * 终端 shell 读取状态、上次检查时间、环境健康摘要，以及刷新 / 全部更新 / 装选中项动作按钮；
  * 下方紧接后台任务队列和命令确认对话框。
  */
-
-function formatCheckedAt(at: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(at));
-}
 
 export function EnvironmentHeader() {
   const { t, locale } = useT();
@@ -96,7 +87,7 @@ export function EnvironmentHeader() {
                 {checking
                   ? t("settings:env.checking")
                   : env?.checkedAt
-                    ? t("settings:env.checkedAt", { when: formatCheckedAt(env.checkedAt, locale) })
+                    ? t("settings:env.checkedAt", { when: formatStamp(env.checkedAt, locale) })
                     : t("settings:env.notChecked")}
               </span>
             </small>

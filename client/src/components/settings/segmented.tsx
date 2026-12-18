@@ -56,3 +56,13 @@ export function Segmented<T extends string>(props: {
     </ToggleGroup>
   );
 }
+
+/** 一排可单选的小药丸按钮（思考强度这类档位）：选中的那颗用强调色 */
+export function pillClass(active: boolean): string {
+  return cn(
+    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+    active
+      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
+      : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
+  );
+}

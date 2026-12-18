@@ -11,11 +11,11 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { JobView } from "../../../../../server/src/contract/environment.ts";
+import { lastLine } from "../../../hooks/env-notices.ts";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Tip, TipButton } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
-import { lastLogLine } from "./env-view.ts";
 
 /**
  * 「环境」页的任务确认框与后台任务列表（product.md 第 91 条，adr-018 §4）：
@@ -155,7 +155,7 @@ function JobRow({ job, onCancel }: { job: JobView; onCancel(id: string): void })
   const [expanded, setExpanded] = useState(false);
   const name = t(`settings:env.tool.${job.tool}.name`);
   const live = job.state === "queued" || job.state === "running";
-  const tail = lastLogLine(job.log);
+  const tail = lastLine(job.log);
   const hasFullLog = job.log.trim().includes("\n");
   const errorText =
     (job.state === "failed" || job.state === "cancelled") && job.error

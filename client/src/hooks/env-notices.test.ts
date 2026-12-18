@@ -38,6 +38,8 @@ test("任务提示：失败带原因（没有 error 用输出最后一行）；�
   assert.deepEqual(c?.kind === "failed" && c.detail, "dependency");
   assert.deepEqual(kinds([job("d", "running")], [job("d", "cancelled")]), ["cancelled:d"]);
   assert.equal(lastLine("a\r\nb\r\n  \n"), "b");
+  assert.equal(lastLine("downloading 10%\rdownloading 80%\r"), "downloading 80%");
+  assert.equal(lastLine("   \n\r  "), "");
 });
 
 test("提示的样子：进行中不用 loading（能点叉）、不自己走、转圈；结束换回会走的、不转圈", () => {

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { UpdateState } from "../../../../server/src/contract/update-state.ts";
 import { useSessions } from "../../hooks/use-chat.ts";
 import { type Translate, useT } from "../../i18n/use-t.ts";
+import { formatStamp } from "../../lib/format-stamp.ts";
 import { TipButton } from "../tooltip.tsx";
 import { formatApplySummary, type UpdatePlan } from "./about-update.ts";
 import type { SettingItem, SettingsEnv, SettingsSection } from "./sections.ts";
@@ -19,23 +20,13 @@ const PLAN_BADGE: Record<UpdatePlan, string> = {
   full: "bg-warn-soft text-warn ring-1 ring-inset ring-warn-border",
 };
 
-function when(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(iso));
-}
-
 /** 检查那一行的说明：现在是什么情况 */
 function checkNote(s: UpdateState | undefined, t: Translate, locale: string): string {
   if (!s) return t("update:check.loading");
   const { info } = s;
   if (!info.repo) return t("update:check.unconfigured");
   if (info.checking) return t("update:check.checking");
-  const last = info.checkedAt ? ` ${t("update:check.lastChecked", { when: when(info.checkedAt, locale) })}` : "";
+  const last = info.checkedAt ? ` ${t("update:check.lastChecked", { when: formatStamp(info.checkedAt, locale) })}` : "";
   if (info.checkError)
     return t("update:check.failed", { error: t(`messages:${info.checkError.key}`, info.checkError.params) }) + last;
   if (!info.checkedAt) return t("update:check.idle", { repo: info.repo });

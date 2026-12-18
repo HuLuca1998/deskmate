@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
@@ -11,23 +10,11 @@ import rawMarket from "../../plugins/plugin-market.json";
 import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
 import { Tip, TipButton } from "../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
-import {
-  CheckErrorStrip,
-  notifyBatchOutcomes,
-  notifySingleOutcome,
-  UpdateErrorStrip,
-  UpdateStatusBadge,
-} from "./plugin-update-feedback.tsx";
-import {
-  applyUpdateOutcomes,
-  type CardFeedback,
-  type MarketUpdateSummary,
-  type PluginUpdateView,
-  resolvePluginUpdateView,
-  summarizeMarketUpdates,
-} from "./plugin-update-view.ts";
+import { CheckErrorStrip, UpdateErrorStrip, UpdateStatusBadge } from "./plugin-update-feedback.tsx";
+import { type MarketUpdateSummary, type PluginUpdateView, summarizeMarketUpdates } from "./plugin-update-view.ts";
 import { pluginSectionId } from "./plugins-section.tsx";
 import { MARKET_TAB, type SettingsEnv, type SettingsSection } from "./sections.ts";
+import { usePluginUpdateFlow } from "./use-plugin-update-flow.ts";
 
 /**
  * 插件市场（product.md 第 75、103 条）：
@@ -347,48 +334,14 @@ function MarketCard({
 function PluginMarketPanel({ env }: { env: SettingsEnv }) {
   const { t, locale } = useT();
   const { plugins } = usePlugins();
-  const updates = usePluginUpdates();
-  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
+  const flow = usePluginUpdateFlow();
+  const { updates } = flow;
 
   const installedById = useMemo(() => new Map(plugins.map((p) => [p.manifest.id, p])), [plugins]);
   const summary = useMemo(
     () => summarizeMarketUpdates(MARKET_ENTRIES, plugins, updates.checks, updates.busy, updates.reviews),
     [plugins, updates.checks, updates.busy, updates.reviews],
   );
-
-  const clearFeedback = (ids: readonly string[]) => {
-    setFeedback((prev) => {
-      const next = new Map(prev);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
-  };
-
-  const runUpdateOne = async (entry: MarketEntry) => {
-    clearFeedback([entry.id]);
-    const outcomes = await updates.update([entry.id]);
-    if (outcomes.length === 0) return;
-    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
-    const first = outcomes[0];
-    if (first) notifySingleOutcome(first, pickMarketText(entry.name, locale), t);
-  };
-
-  const runUpdateAll = async () => {
-    const targets = summary.actionableIds;
-    if (targets.length === 0) return;
-    clearFeedback(targets);
-    const outcomes = await updates.update(targets);
-    if (outcomes.length === 0) return;
-    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
-    notifyBatchOutcomes(outcomes, t);
-  };
-
-  const runApprove = async (entry: MarketEntry) => {
-    clearFeedback([entry.id]);
-    const outcome = await updates.approve(entry.id);
-    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
-    notifySingleOutcome(outcome, pickMarketText(entry.name, locale), t);
-  };
 
   if (MARKET_ENTRIES.length === 0) {
     return <p className="m-0 py-8 text-center text-xs text-muted-foreground">{t("plugins:market.empty")}</p>;
@@ -399,18 +352,12 @@ function PluginMarketPanel({ env }: { env: SettingsEnv }) {
       <MarketHeader
         summary={summary}
         checking={updates.checking}
-        onUpdateAll={() => void runUpdateAll()}
+        onUpdateAll={() => void flow.updateAll(summary.actionableIds)}
         onRecheck={updates.recheck}
       />
       {MARKET_ENTRIES.map((entry) => {
         const installed = installedById.get(entry.id);
-        const view = resolvePluginUpdateView({
-          installed,
-          check: updates.checks.get(entry.id),
-          busy: updates.busy.has(entry.id),
-          review: updates.reviews.get(entry.id),
-          feedback: feedback.get(entry.id),
-        });
+        const view = flow.viewOf(entry.id, installed);
         return (
           <MarketCard
             key={entry.id}
@@ -419,10 +366,10 @@ function PluginMarketPanel({ env }: { env: SettingsEnv }) {
             view={view}
             checkingUpdates={updates.checking}
             onOpenInstalled={() => env.openTab?.(pluginSectionId(entry.id))}
-            onUpdate={() => void runUpdateOne(entry)}
-            onApproveUpdate={() => void runApprove(entry)}
+            onUpdate={() => void flow.updateOne(entry.id, pickMarketText(entry.name, locale))}
+            onApproveUpdate={() => void flow.approve(entry.id, pickMarketText(entry.name, locale))}
             onDismissUpdate={() => updates.dismiss(entry.id)}
-            onDismissError={() => clearFeedback([entry.id])}
+            onDismissError={() => flow.clearFeedback([entry.id])}
             onRecheck={updates.recheck}
           />
         );

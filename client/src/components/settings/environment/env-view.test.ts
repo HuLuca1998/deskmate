@@ -7,7 +7,6 @@ import {
   envSummary,
   homeOf,
   installRequests,
-  lastLogLine,
   selectableMissing,
   sourceLabel,
   tilde,
@@ -153,12 +152,6 @@ test("页头总览计数：统计已装、缺失、可更新份数和进行中�
     updatableCopies: 0,
     activeJobs: 0,
   });
-});
-
-test("任务日志尾巴：忽略尾部空行并兼容回车覆盖进度", () => {
-  assert.equal(lastLogLine("line1\nline2\n   \n"), "line2");
-  assert.equal(lastLogLine("downloading 10%\rdownloading 80%\r"), "downloading 80%");
-  assert.equal(lastLogLine("   \n\r  "), "");
 });
 
 test("正在更新：按那一份、那一项、或任何一项看；只算排着和跑着的更新；全部更新跳过已经在更新的", () => {

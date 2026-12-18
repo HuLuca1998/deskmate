@@ -1,9 +1,8 @@
 import { ArrowUpCircle, ChevronRight, LoaderCircle, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
@@ -11,19 +10,9 @@ import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { TipButton } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
-import {
-  CheckErrorStrip,
-  notifyBatchOutcomes,
-  notifySingleOutcome,
-  UpdateErrorStrip,
-  UpdateStatusBadge,
-} from "./plugin-update-feedback.tsx";
-import {
-  applyUpdateOutcomes,
-  type CardFeedback,
-  hasEffectiveUpdate,
-  resolvePluginUpdateView,
-} from "./plugin-update-view.ts";
+import { CheckErrorStrip, UpdateErrorStrip, UpdateStatusBadge } from "./plugin-update-feedback.tsx";
+import { hasEffectiveUpdate } from "./plugin-update-view.ts";
+import { usePluginUpdateFlow } from "./use-plugin-update-flow.ts";
 
 /**
  * 「插件」总览页的已安装插件列表（product.md 第 69、103 条）：
@@ -33,8 +22,8 @@ import {
 export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: string): void }) {
   const { t } = useT();
   const actions = usePluginActions();
-  const updates = usePluginUpdates();
-  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
+  const flow = usePluginUpdateFlow();
+  const { updates } = flow;
 
   const actionableIds = useMemo(
     () =>
@@ -44,39 +33,6 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
     [props.plugins, updates.checks, updates.reviews],
   );
   const updatingCount = updates.busy.size;
-
-  const clearFeedback = (ids: readonly string[]) => {
-    setFeedback((prev) => {
-      const next = new Map(prev);
-      for (const id of ids) next.delete(id);
-      return next;
-    });
-  };
-
-  const runUpdateOne = async (id: string) => {
-    clearFeedback([id]);
-    const outcomes = await updates.update([id]);
-    const first = outcomes[0];
-    if (!first) return;
-    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
-    notifySingleOutcome(first, t(pluginTextKey.name(id)), t);
-  };
-
-  const runUpdateAll = async () => {
-    if (actionableIds.length === 0) return;
-    clearFeedback(actionableIds);
-    const outcomes = await updates.update(actionableIds);
-    if (outcomes.length === 0) return;
-    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
-    notifyBatchOutcomes(outcomes, t);
-  };
-
-  const approve = async (id: string) => {
-    clearFeedback([id]);
-    const outcome = await updates.approve(id);
-    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
-    notifySingleOutcome(outcome, t(pluginTextKey.name(id)), t);
-  };
 
   const recheckLabel = t("plugins:upgrade.checkAll");
   const updateAllCount = updatingCount > 0 ? updatingCount : actionableIds.length;
@@ -102,7 +58,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
               size="sm"
               aria-busy={updatingCount > 0 || undefined}
               disabled={updatingCount > 0 || actionableIds.length === 0}
-              onClick={() => void runUpdateAll()}
+              onClick={() => void flow.updateAll(actionableIds)}
               className="h-7 gap-1.5 rounded-md px-2.5"
             >
               {updatingCount > 0 ? (
@@ -133,13 +89,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
           const id = m.id;
           const name = t(pluginTextKey.name(id));
           const Icon = pluginIcon(m.menu[0]?.icon ?? "puzzle");
-          const view = resolvePluginUpdateView({
-            installed: plugin,
-            check: updates.checks.get(id),
-            busy: updates.busy.has(id),
-            review: updates.reviews.get(id),
-            feedback: feedback.get(id),
-          });
+          const view = flow.viewOf(id, plugin);
           const openLabel = t("plugins:installed.open", { name });
           const actionLabel = view.hasUpdate ? t("plugins:upgrade.updateOne", { name }) : t("plugins:upgrade.check");
           return (
@@ -181,7 +131,7 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                     size="icon-sm"
                     aria-busy={view.busy || undefined}
                     disabled={view.busy}
-                    onClick={() => void runUpdateOne(id)}
+                    onClick={() => void flow.updateOne(id, name)}
                     className="rounded-md"
                   >
                     {view.busy ? (
@@ -218,13 +168,13 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
                 />
               ) : null}
               {view.updateError ? (
-                <UpdateErrorStrip pluginId={id} error={view.updateError} onDismiss={() => clearFeedback([id])} />
+                <UpdateErrorStrip pluginId={id} error={view.updateError} onDismiss={() => flow.clearFeedback([id])} />
               ) : null}
               {view.review ? (
                 <StagedCard
                   staged={view.review}
                   pending={view.busy}
-                  onApprove={() => void approve(id)}
+                  onApprove={() => void flow.approve(id, name)}
                   onDecline={() => updates.dismiss(id)}
                 />
               ) : null}

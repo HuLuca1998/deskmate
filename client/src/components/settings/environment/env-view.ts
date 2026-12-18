@@ -124,13 +124,3 @@ export function envSummary(env: EnvironmentView | undefined): EnvSummary {
   const activeJobs = (env?.jobs ?? []).filter((j) => j.state === "queued" || j.state === "running").length;
   return { total: tools.length, installed, missing, updatableCopies, activeJobs };
 }
-
-/** 从任务日志取最后一行非空输出（兼容终端回车覆盖进度行） */
-export function lastLogLine(log: string): string {
-  const lines = log.split(/[\r\n]+/);
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i]?.trim();
-    if (line) return line;
-  }
-  return "";
-}

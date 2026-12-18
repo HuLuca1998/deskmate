@@ -9,6 +9,7 @@ import { useT } from "../../../i18n/use-t.ts";
 import { ClearInputButton } from "../../clear-input-button.tsx";
 import { Collapse } from "../../collapse.tsx";
 import { TipButton } from "../../tooltip.tsx";
+import { pillClass } from "../segmented.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
 import {
   activeProviderOf,
@@ -36,15 +37,6 @@ function LockChip({ label }: { label: string }) {
       <Lock className="size-2.5" aria-hidden />
       <span>{label}</span>
     </span>
-  );
-}
-
-function effortPillClass(active: boolean): string {
-  return cn(
-    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-    active
-      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
-      : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
   );
 }
 
@@ -193,7 +185,7 @@ export function CodexCoreCard() {
               aria-pressed={draft.reasoningEffort === ""}
               disabled={effortLocked}
               onClick={() => setDraft((d) => ({ ...d, reasoningEffort: "" }))}
-              className={effortPillClass(draft.reasoningEffort === "")}
+              className={pillClass(draft.reasoningEffort === "")}
             >
               {effortMeta.defaultEffort
                 ? t("settings:codex.core.effort.defaultWith", { effort: effortLabel(effortMeta.defaultEffort) })
@@ -207,7 +199,7 @@ export function CodexCoreCard() {
                 aria-pressed={draft.reasoningEffort === level}
                 disabled={effortLocked}
                 onClick={() => setDraft((d) => ({ ...d, reasoningEffort: level }))}
-                className={effortPillClass(draft.reasoningEffort === level)}
+                className={pillClass(draft.reasoningEffort === level)}
               >
                 {effortLabel(level)}
               </button>

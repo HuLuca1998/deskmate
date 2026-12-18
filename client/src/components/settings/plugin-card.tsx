@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
 import { usePluginActions } from "../../hooks/use-plugins.ts";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -16,13 +15,8 @@ import { Collapse } from "../collapse.tsx";
 import { Tip, TipButton } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
-import {
-  CheckErrorStrip,
-  notifySingleOutcome,
-  UpdateErrorStrip,
-  UpdateStatusBadge,
-} from "./plugin-update-feedback.tsx";
-import { applyUpdateOutcomes, type CardFeedback, resolvePluginUpdateView } from "./plugin-update-view.ts";
+import { CheckErrorStrip, UpdateErrorStrip, UpdateStatusBadge } from "./plugin-update-feedback.tsx";
+import { usePluginUpdateFlow } from "./use-plugin-update-flow.ts";
 
 /** 卸载前问一句：默认连它存的设置和数据一起删（product.md 待定第 14 条，Claude 的倾向） */
 function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void; onRemove(keepData: boolean): void }) {
@@ -83,20 +77,14 @@ function RemoveConfirm(props: { name: string; pending: boolean; onCancel(): void
 export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const { t } = useT();
   const actions = usePluginActions();
-  const updates = usePluginUpdates();
+  const flow = usePluginUpdateFlow();
+  const { updates } = flow;
   const storage = useStorage();
   const id = plugin.manifest.id;
   const name = t(pluginTextKey.name(id));
-  const [feedback, setFeedback] = useState<ReadonlyMap<string, CardFeedback>>(() => new Map());
   const [removing, setRemoving] = useState(false);
 
-  const view = resolvePluginUpdateView({
-    installed: plugin,
-    check: updates.checks.get(id),
-    busy: updates.busy.has(id),
-    review: updates.reviews.get(id),
-    feedback: feedback.get(id),
-  });
+  const view = flow.viewOf(id, plugin);
 
   const upgradeLabel = view.hasUpdate ? t("plugins:upgrade.updateOne", { name }) : t("plugins:upgrade.check");
   const restartLabel = t("plugins:error.restart");
@@ -106,31 +94,12 @@ export function PluginCard({ plugin }: { plugin: PluginInfo }) {
   const clearCacheLabel = t("plugins:storage.clearCache", { name });
   const cacheBytes = storage.summary?.pluginsCache.find((p) => p.id === id)?.bytes ?? 0;
 
-  const clearFeedback = () => {
-    setFeedback((prev) => {
-      if (!prev.has(id)) return prev;
-      const next = new Map(prev);
-      next.delete(id);
-      return next;
-    });
-  };
-
-  const runUpgrade = async () => {
+  const clearFeedback = () => flow.clearFeedback([id]);
+  const runUpgrade = () => {
     setRemoving(false);
-    clearFeedback();
-    const outcomes = await updates.update([id]);
-    const first = outcomes[0];
-    if (!first) return;
-    setFeedback((prev) => applyUpdateOutcomes(prev, outcomes, t));
-    notifySingleOutcome(first, name, t);
+    return flow.updateOne(id, name);
   };
-
-  const approve = async () => {
-    clearFeedback();
-    const outcome = await updates.approve(id);
-    setFeedback((prev) => applyUpdateOutcomes(prev, [outcome], t));
-    notifySingleOutcome(outcome, name, t);
-  };
+  const approve = () => flow.approve(id, name);
 
   const remove = async (keepData: boolean) => {
     const list = await actions.remove.run(id, keepData);

@@ -6,8 +6,10 @@ import { useAgentSettings } from "../../../hooks/use-agent-settings.ts";
 import { useMinuteClock } from "../../../hooks/use-clock.ts";
 import { useCopied } from "../../../hooks/use-copied.ts";
 import { useT } from "../../../i18n/use-t.ts";
+import { formatStamp } from "../../../lib/format-stamp.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
 import { Tip, TipButton } from "../../tooltip.tsx";
+import { pillClass } from "../segmented.tsx";
 import { AgentModelsCard } from "./agent-models-card.tsx";
 import { AgentOptionPicker } from "./agent-option-picker.tsx";
 import {
@@ -27,26 +29,6 @@ import {
 export interface AgentCatalogSectionProps {
   agentId: AgentId;
   openEnvironment(): void;
-}
-
-function formatExactTime(at: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(at));
-}
-
-function pillClass(active: boolean): string {
-  return cn(
-    "dm-press inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-    active
-      ? "bg-primary-soft text-primary-text ring-1 ring-inset ring-primary-border hover:bg-primary-hover"
-      : "bg-secondary/60 text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-secondary hover:text-foreground",
-  );
 }
 
 function ErrorBanner({ error }: { error: string }) {
@@ -219,7 +201,7 @@ export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSe
                 <span>{t("settings:agent.refreshing")}</span>
               </span>
             ) : catalog && fetchedWhen ? (
-              <Tip label={formatExactTime(catalog.fetchedAt, locale)}>
+              <Tip label={formatStamp(catalog.fetchedAt, locale, true)}>
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <Clock className="size-3 shrink-0 opacity-75" aria-hidden />
                   <span>{t("settings:agent.fetchedAt", { when: fetchedWhen })}</span>
