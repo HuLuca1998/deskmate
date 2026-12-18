@@ -29,6 +29,7 @@ import { conflicts, listRules } from "./rules.ts";
 import * as sys from "./sys.ts";
 import { cut } from "./text.ts";
 import { J } from "./tools.ts";
+import { trial } from "./trial.ts";
 
 /**
  * 管理者的工具（adr-036 §5）。出错一律回 { error: { code, message, details? } }，码见 §5 的表；
@@ -57,6 +58,7 @@ export async function managerCall(
   if (name === J.list) return list(e, m, a);
   if (name === J.events) return events(e, m, a);
   if (name === J.wait) return wait(e, m, a);
+  if (name === J.trial) return trial(e, m, a);
   const job = findJob(e, m, a.job);
   if (!job)
     return fail(

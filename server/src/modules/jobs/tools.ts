@@ -48,6 +48,7 @@ export const J = {
   result: "jobs__result",
   rate: "jobs__rate",
   close: "jobs__close",
+  trial: "jobs__trial",
 } as const;
 
 export const K = {
@@ -323,6 +324,18 @@ const MANAGER: KernelTool[] = [
       },
       ["job", "dimensions"],
     ),
+  ),
+  tool(
+    J.trial,
+    "Compare a trial",
+    "Side-by-side table of the jobs you started with the same trial id (the same task given to different models): delivered or not, checks passed / failed / regressions, turns, questions, violations, time, context used, commits, files changed, your score. Rows stay blind (A, B, …) until every job in it is rated, so rate before you look at who did what. Without trial: list your trials.",
+    o({
+      trial: s("The trial id you passed to jobs__start"),
+      reveal: b(
+        "Show role, agent and model now even if not every row is rated (later scores are then not blind)",
+      ),
+    }),
+    true,
   ),
   tool(
     J.close,
