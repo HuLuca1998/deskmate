@@ -88,3 +88,36 @@ export function containsRect(outer: Rect, inner: Rect): boolean {
     inner.y + inner.height <= outer.y + outer.height
   );
 }
+
+/** 形变的底块打开时弹簧略冲过一点；舞台比「岛 + 客户端」四周各多留这么多（点） */
+export const STAGE_MARGIN = 48;
+
+/**
+ * 舞台这次要盖多大（屏幕坐标）：岛和客户端窗口的并集，四周留 STAGE_MARGIN，不出屏幕。
+ * 舞台不再铺满整屏：画面合成交给 CPU 后，每个窗口按自己的大小留画面缓冲，整屏舞台一块就 14 MB
+ * （2560×1440 一倍屏，Retina 上四倍），开合后一直留着（adr-035 补记）。
+ */
+export function stageArea(island: Rect, target: Rect, screen: Rect): Rect {
+  const left = Math.max(
+    screen.x,
+    Math.floor(Math.min(island.x, target.x) - STAGE_MARGIN),
+  );
+  const top = Math.max(
+    screen.y,
+    Math.floor(Math.min(island.y, target.y) - STAGE_MARGIN),
+  );
+  const right = Math.min(
+    screen.x + screen.width,
+    Math.ceil(
+      Math.max(island.x + island.width, target.x + target.width) + STAGE_MARGIN,
+    ),
+  );
+  const bottom = Math.min(
+    screen.y + screen.height,
+    Math.ceil(
+      Math.max(island.y + island.height, target.y + target.height) +
+        STAGE_MARGIN,
+    ),
+  );
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}

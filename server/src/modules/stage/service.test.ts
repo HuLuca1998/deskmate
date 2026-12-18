@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readMorph } from "../../contract/stage.ts";
+import type { Rect } from "../../contract/island.ts";
+import { readMorph, stageArea, toLocal } from "../../contract/stage.ts";
 import { EventHub } from "../../http/events-hub.ts";
 import { ClientMotion, STAGE_WATCHDOG_MS } from "./service.ts";
 
 /** 假的客户端和舞台：记下做了什么 */
-function setup(
-  initial: "open" | "closed",
-  where = { x: 100, y: 100, width: 800, height: 600 },
-) {
+const CLIENT_BOUNDS = { x: 100, y: 100, width: 800, height: 600 };
+
+function setup(initial: "open" | "closed", where = CLIENT_BOUNDS) {
   const log: string[] = [];
+  const areas: Rect[] = [];
   const events = new EventHub();
   const seen: string[] = [];
   events.subscribe((e) => seen.push(e.type));
@@ -40,14 +41,17 @@ function setup(
       },
       stage: {
         bounds: () => ({ x: 0, y: 0, width: 1512, height: 982 }),
-        show: () => log.push("stage.show"),
+        show: (area) => {
+          areas.push(area);
+          log.push("stage.show");
+        },
         hide: () => log.push("stage.hide"),
       },
       island: () => ({ x: 661, y: 0, width: 190, height: 38 }),
     },
     initial,
   );
-  return { motion, log, seen, events, blur: () => (focused = false) };
+  return { motion, log, seen, events, areas, blur: () => (focused = false) };
 }
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -123,15 +127,25 @@ test("看门狗：舞台一直没报回来，到时间直接跳到终态、收�
   assert.deepEqual(log, ["stage.show", "show", "stage.hide"]);
 });
 
-test("形变：坐标换成舞台里的、带上次的画面；过期的、外形不对的页面不收", async () => {
-  const { motion, events } = setup("open");
+test("形变：舞台只盖岛和客户端那块，坐标换成那块里的、带上次的画面；过期的、外形不对的页面不收", async () => {
+  const { motion, events, areas } = setup("open");
   const got: unknown[] = [];
   events.subscribe((e) => got.push(e.payload));
   await motion.close();
   const now = Date.now();
   const morph = readMorph(got[0], now);
   assert.ok(morph);
-  assert.deepEqual(morph?.island, { x: 661, y: 0, width: 190, height: 38 });
+  const island = { x: 661, y: 0, width: 190, height: 38 };
+  const screen = { x: 0, y: 0, width: 1512, height: 982 };
+  const area = areas[0];
+  assert.ok(area);
+  assert.deepEqual(area, stageArea(island, CLIENT_BOUNDS, screen));
+  assert.ok(
+    area.width < screen.width && area.height < screen.height,
+    "不铺满整屏",
+  );
+  assert.deepEqual(morph?.island, toLocal(island, area));
+  assert.deepEqual(morph?.target, toLocal(CLIENT_BOUNDS, area));
   assert.equal(morph?.snapshot, "data:image/jpeg;base64,AAAA");
   assert.equal(readMorph(got[0], now + 5000), undefined, "过期");
   assert.equal(

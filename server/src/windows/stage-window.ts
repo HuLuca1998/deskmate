@@ -7,7 +7,7 @@ import { createOverlayWindow } from "./overlay-window.ts";
  * 排在岛下面一级，形变的底块从岛的背后长出来。只在动画期间显示，卡住了由 ClientMotion 的看门狗收起。
  */
 export function createStageWindow(): { win: BrowserWindow; ops: StageOps } {
-  return createOverlayWindow("stage", 2);
+  return createOverlayWindow("stage", 2, true);
 }
 
 /** 客户端窗口交给 ClientMotion 的那几件事 */

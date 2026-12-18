@@ -1,5 +1,10 @@
 import type { Rect } from "../../contract/island.ts";
-import { containsRect, type StageStep, toLocal } from "../../contract/stage.ts";
+import {
+  containsRect,
+  type StageStep,
+  stageArea,
+  toLocal,
+} from "../../contract/stage.ts";
 import type { EventHub } from "../../http/events-hub.ts";
 
 /** 客户端窗口要做的几件事（windows/ 里交进来，service 不碰 Electron） */
@@ -21,9 +26,10 @@ export interface ClientOps {
 }
 
 export interface StageOps {
-  /** 舞台窗口盖在哪（主屏） */
+  /** 舞台最大能盖多大（主屏） */
   bounds(): Rect;
-  show(): void;
+  /** 摆到 area（屏幕坐标，只盖这次形变用得到的那块）再露出来 */
+  show(area: Rect): void;
   hide(): void;
 }
 
@@ -122,8 +128,9 @@ export class ClientMotion {
     }
     this.state = "opening";
     this.target = target;
-    this.showStage();
-    this.events.publish("stage.open", this.morph(target, this.lastShot));
+    const area = this.area(target);
+    this.showStage(area);
+    this.events.publish("stage.open", this.morph(target, this.lastShot, area));
   }
 
   async close(): Promise<void> {
@@ -148,8 +155,9 @@ export class ClientMotion {
     const shot = await client.capture().catch(() => null);
     this.lastShot = shot;
     if (this.state !== "closing") return;
-    this.showStage();
-    this.events.publish("stage.close", this.morph(bounds, shot));
+    const area = this.area(bounds);
+    this.showStage(area);
+    this.events.publish("stage.close", this.morph(bounds, shot, area));
   }
 
   /** 舞台页面报回来走完了哪一步 */
@@ -180,18 +188,23 @@ export class ClientMotion {
     clearTimeout(this.watchdog);
   }
 
-  private morph(target: Rect, snapshot: string | null) {
-    const origin = this.deps.stage.bounds();
+  /** 这次形变舞台要盖的那块：岛和客户端的并集（contract/stage.ts 的 stageArea） */
+  private area(target: Rect): Rect {
+    return stageArea(this.deps.island(), target, this.deps.stage.bounds());
+  }
+
+  /** 形变的坐标都换成舞台窗口自己的（原点是这次盖的那块的左上角） */
+  private morph(target: Rect, snapshot: string | null, area: Rect) {
     return {
-      island: toLocal(this.deps.island(), origin),
-      target: toLocal(target, origin),
+      island: toLocal(this.deps.island(), area),
+      target: toLocal(target, area),
       snapshot,
       issuedAt: Date.now(),
     };
   }
 
-  private showStage(): void {
-    this.deps.stage.show();
+  private showStage(area: Rect): void {
+    this.deps.stage.show(area);
     clearTimeout(this.watchdog);
     this.watchdog = setTimeout(() => this.settle(), STAGE_WATCHDOG_MS);
   }

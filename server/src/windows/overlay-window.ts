@@ -2,9 +2,16 @@ import path from "node:path";
 import { BrowserWindow, screen } from "electron";
 import type { Rect } from "../contract/island.ts";
 
+/** 预热、还缓冲时露的那一小块 */
+const SMALL = { width: 64, height: 64 };
+/** 藏起来这么久还没再用：缩成一小块露一下，把大的画面缓冲还掉 */
+const RELEASE_AFTER_MS = 1_000;
+
 export interface OverlayOps {
+  /** 主屏 */
   bounds(): Rect;
-  show(): void;
+  /** 摆到 area 再露出来；不给就盖满主屏（影子层） */
+  show(area?: Rect): void;
   hide(): void;
 }
 
@@ -17,6 +24,8 @@ export interface OverlayOps {
 export function createOverlayWindow(
   view: string,
   level: number,
+  /** 藏起来后把画面缓冲还掉（舞台用；页面要在藏之前清空） */
+  release = false,
 ): { win: BrowserWindow; ops: OverlayOps } {
   const here = import.meta.dirname;
   const bounds = () => screen.getPrimaryDisplay().bounds;
@@ -53,26 +62,42 @@ export function createOverlayWindow(
   void win.loadFile(path.join(here, "../../client/index.html"), {
     query: { view },
   });
-  // 预热：页面载好后空着露一下再藏。第一次露出整屏透明窗口时显卡要建画面，
-  // 不预热的话第一次用只剩几帧（自查量到中位 93ms）。空页面、穿透，露这一下看不见也点不到
-  win.webContents.once("did-finish-load", () => {
-    if (win.isDestroyed()) return;
+  /** 正在用（show 了还没 hide） */
+  let inUse = false;
+  let flash: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * 缩成一小块、空着露一下再藏。画面合成交给 CPU 后，每个窗口按自己的大小留几块画面缓冲，
+   * 藏起来也不还；露一下小的，缓冲就换成小的（adr-035 补记）。空页面、穿透，看不见也点不到
+   */
+  const flashSmall = (holdMs: number) => {
+    if (win.isDestroyed() || inUse) return;
+    win.setBounds({ ...bounds(), ...SMALL });
     win.showInactive();
-    setTimeout(() => {
-      if (!win.isDestroyed()) win.hide();
-    }, 400);
-  });
+    flash = setTimeout(() => {
+      if (!win.isDestroyed() && !inUse) win.hide();
+    }, holdMs);
+  };
+  // 预热：页面载好后露一下再藏。第一次露出透明窗口时要建画面，
+  // 不预热的话第一次用只剩几帧（自查量到中位 93ms）
+  win.webContents.once("did-finish-load", () => flashSmall(400));
   return {
     win,
     ops: {
       bounds,
-      show: () => {
+      show: (area) => {
         if (win.isDestroyed()) return;
-        win.setBounds(bounds());
+        clearTimeout(flash);
+        inUse = true;
+        win.setBounds(area ?? bounds());
         win.showInactive();
       },
       hide: () => {
-        if (!win.isDestroyed()) win.hide();
+        if (win.isDestroyed()) return;
+        inUse = false;
+        win.hide();
+        clearTimeout(flash);
+        if (release)
+          flash = setTimeout(() => flashSmall(150), RELEASE_AFTER_MS);
       },
     },
   };
