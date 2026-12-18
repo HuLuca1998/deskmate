@@ -1,5 +1,6 @@
 import { app, type BrowserWindow } from "electron";
 import type { ClientOps, StageOps } from "../modules/stage/service.ts";
+import { idleGc } from "./idle-gc.ts";
 import { createOverlayWindow } from "./overlay-window.ts";
 
 /**
@@ -16,6 +17,7 @@ export function clientOps(
   /** 窗口关久了销毁了：重建并等它画好（index.ts） */
   rebuild?: () => Promise<void>,
 ): ClientOps {
+  const collectLater = idleGc();
   const alive = () => {
     const win = get();
     return win && !win.isDestroyed() ? win : undefined;
@@ -54,7 +56,9 @@ export function clientOps(
         width: win.getBounds().width,
         quality: "good",
       });
-      return `data:image/jpeg;base64,${small.toJPEG(80).toString("base64")}`;
+      const shot = `data:image/jpeg;base64,${small.toJPEG(80).toString("base64")}`;
+      collectLater();
+      return shot;
     },
   };
 }
