@@ -4,24 +4,15 @@
  * 查仓库里进了 git 的源码和样式（tmp/ 不进 git，自然不查）。超了逐个列出并以 1 退出；
  * 301–500 行的只提醒，不算失败。不依赖任何包。
  */
-import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { read, repoFiles } from "./repo.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LIMIT = 500;
 const WATCH = 300;
 const SOURCE = /\.(ts|tsx|cts|mts|js|mjs|cjs|css)$/;
 
-const files = execFileSync(
-  "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard"],
-  { cwd: ROOT, encoding: "utf8" },
-)
-  .split("\n")
-  .filter((f) => SOURCE.test(f) && !f.startsWith("tmp/"))
-  .filter((f) => fs.existsSync(path.join(ROOT, f)));
+const files = repoFiles().filter(
+  (f) => SOURCE.test(f) && !f.startsWith("tmp/"),
+);
 
 /** 去掉注释后剩下的非空行数。字符串里恰好有注释符号的情况不管，误差只会让数变小一点 */
 function codeLines(text, css = false) {
@@ -33,10 +24,7 @@ function codeLines(text, css = false) {
 const over = [];
 const watch = [];
 for (const file of files) {
-  const count = codeLines(
-    fs.readFileSync(path.join(ROOT, file), "utf8"),
-    file.endsWith(".css"),
-  );
+  const count = codeLines(read(file), file.endsWith(".css"));
   if (count > LIMIT)
     over.push(`${file}: ${count} 行代码，上限 ${LIMIT}，当次拆`);
   else if (count > WATCH)

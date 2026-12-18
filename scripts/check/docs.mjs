@@ -10,24 +10,14 @@
  *
  * 不依赖任何包。从仓库根目录算路径，在哪个目录下跑都一样。出错时逐条列出并以 1 退出。
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { ROOT, read, repoFiles, report } from "./repo.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const errors = [];
 const fail = (file, message) => errors.push(`${file}: ${message}`);
 
-/** 仓库里的文件（已跟踪的加上还没提交、没被忽略的） */
-const files = execFileSync(
-  "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard"],
-  { cwd: ROOT, encoding: "utf8" },
-)
-  .split("\n")
-  .filter((f) => f && fs.existsSync(path.join(ROOT, f)));
-const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const files = repoFiles();
 const lines = (text) => text.replace(/\n$/, "").split("\n").length;
 
 // 1、2：AGENTS.md 与 CLAUDE.md
@@ -96,11 +86,8 @@ for (const f of files.filter((name) =>
   }
 }
 
-if (errors.length > 0) {
-  console.error(`文档检查没通过（${errors.length} 处）：`);
-  for (const e of errors) console.error(`  ${e}`);
-  process.exit(1);
-}
-console.log(
+report(
+  "文档检查",
+  errors,
   `文档检查通过：${agents.length} 份 AGENTS.md，链接、索引、规则头都对得上`,
 );

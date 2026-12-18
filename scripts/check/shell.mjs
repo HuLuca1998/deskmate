@@ -4,23 +4,16 @@
  * 读出来是没定义的变量，`set -u` 下脚本直接退出（2026-12-01 第一次发布时实测踩到）。
  * 变量后面要接非 ASCII 的字，一律写成 `${VERSION}`。查进了 git 的 .sh 和 scripts/ 下没后缀的脚本。
  */
-import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
-import { ROOT } from "./repo.mjs";
+import { read, repoFiles } from "./repo.mjs";
 
-const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
-  cwd: ROOT,
-  encoding: "utf8",
-})
-  .split("\n")
-  .filter((f) => f && !f.startsWith("tmp/") && (f.endsWith(".sh") || /^scripts\/[^/.]+$/.test(f)))
-  .filter((f) => fs.existsSync(path.join(ROOT, f)));
+const files = repoFiles().filter(
+  (f) => !f.startsWith("tmp/") && (f.endsWith(".sh") || /^scripts\/[^/.]+$/.test(f)),
+);
 
 const BAD = /\$[A-Za-z_][A-Za-z0-9_]*(?=[^\x00-\x7F])/u;
 const problems = [];
 for (const file of files) {
-  fs.readFileSync(path.join(ROOT, file), "utf8")
+  read(file)
     .split("\n")
     .forEach((line, i) => {
       if (!line.trimStart().startsWith("#") && BAD.test(line)) problems.push(`  ${file}:${i + 1}: ${line.trim()}`);
