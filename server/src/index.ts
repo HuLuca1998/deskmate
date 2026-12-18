@@ -1,4 +1,11 @@
-import { app, type BrowserWindow, ipcMain, nativeTheme, shell } from "electron";
+import {
+  app,
+  type BrowserWindow,
+  ipcMain,
+  nativeTheme,
+  screen,
+  shell,
+} from "electron";
 import type { Channel } from "./contract/ipc.ts";
 import { type Core, createCore } from "./core/create.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
@@ -7,6 +14,7 @@ import { pickFolder } from "./shell/folders.ts";
 import { macPermissions } from "./shell/permissions.ts";
 import { keychainVault } from "./shell/vault.ts";
 import { createDeskmateHome } from "./store/home.ts";
+import { JsonFile } from "./store/json-file.ts";
 import { installLogFile } from "./store/log-file.ts";
 import { migrateLegacyUserData } from "./store/migrate.ts";
 import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
@@ -14,10 +22,12 @@ import {
   applyColorMode,
   clientDir,
   createClientWindow,
+  MIN_SIZE,
 } from "./windows/client-window.ts";
 import { createDeskWindows } from "./windows/desk-windows.ts";
 import { desktopCardWindows } from "./windows/desktop-card-window.ts";
 import { createSystemShell } from "./windows/system-shell.ts";
+import { fitBounds, readBounds } from "./windows/window-bounds.ts";
 
 /**
  * Electron 外壳（adr-030 §3）：装同一份 core（core/create.ts），再交进来只有桌面上才有的东西——
@@ -70,7 +80,7 @@ if (mode.homeDir) {
 
 let core: Core | undefined;
 let client: BrowserWindow | undefined;
-/** 客户端窗口关久了销毁前的位置大小：重建时放回原处 */
+/** 客户端窗口的位置大小：关久了销毁后重建、下次启动都放回原处（product.md 第 152 条） */
 let lastBounds: Electron.Rectangle | undefined;
 /** 关久了销毁的客户端窗口重建并等它画好（start() 里装上） */
 let rebuildClient = (): Promise<void> => Promise.resolve();
@@ -225,17 +235,40 @@ async function start(): Promise<void> {
   // 先定明暗再开窗口：窗口底色要按它取
   applyColorMode(settings.get());
   nativeTheme.on("updated", windows.syncBackgrounds);
-  /** 建客户端窗口；again 是重建（关久了销毁过，adr-035 §5.4） */
-  const buildClient = (again?: {
-    bounds: Electron.Rectangle;
-    since: number;
-  }): BrowserWindow => {
+  // 上次退出时窗口的位置大小（自查不落盘，每次都是默认大小）：放回现在的屏幕再用，屏幕换过也不会开到屏外
+  const boundsFile = new JsonFile(core.home?.configDir, "window-v1.json");
+  const saved = readBounds(boundsFile.read());
+  lastBounds =
+    saved &&
+    fitBounds(
+      saved,
+      // 主屏排第一：上次那块屏不在了就放回主屏
+      [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map(
+        (d) => d.workArea,
+      ),
+      MIN_SIZE,
+    );
+  /** 建客户端窗口；since 给了是重建（关久了销毁过，adr-035 §5.4） */
+  const buildClient = (since?: number): BrowserWindow => {
     const win = createClientWindow(
       settings.get(),
       endpoint.base,
       mode.windowTitle,
-      again,
+      { ...(lastBounds ? { bounds: lastBounds } : {}), since },
     );
+    // 主人拖过、拉过就记下（JsonFile 200 毫秒合一次写，退出时落盘）；全屏、最小化时的不是他定的大小，不记
+    const remember = (): void => {
+      if (win.isFullScreen() || win.isMinimized()) return;
+      lastBounds = win.getBounds();
+      boundsFile.write(lastBounds);
+    };
+    win.on("resize", remember);
+    win.on("move", remember);
+    // 进全屏的过渡里可能记到半路的大小：进完了改记全屏之前的
+    win.on("enter-full-screen", () => {
+      lastBounds = win.getNormalBounds();
+      boundsFile.write(lastBounds);
+    });
     // 关掉客户端是收回灵动岛：窗口藏起来，app 还开着；退出走 ⌘Q（before-quit）
     win.on("close", (event) => {
       if (quitting) return;
@@ -251,10 +284,7 @@ async function start(): Promise<void> {
   rebuildClient = () => {
     if (client && !client.isDestroyed()) return Promise.resolve();
     // 重建期间发的「打开设置」「打开文件」这类指令：新页面从这条之后补收
-    const win = buildClient({
-      bounds: lastBounds ?? { x: 0, y: 0, width: 0, height: 0 },
-      since: core?.events.lastSeq ?? 0,
-    });
+    const win = buildClient(core?.events.lastSeq ?? 0);
     return new Promise<void>((resolve) => {
       const done = (): void => {
         clearTimeout(timer);

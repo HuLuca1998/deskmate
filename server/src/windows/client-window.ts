@@ -12,7 +12,8 @@ import { logRenderer } from "./renderer-log.ts";
 
 /** 红绿灯的位置。标签栏高 44，红绿灯高约 14，y=15 正好竖着居中；横向和标签栏左边的留空（86）配套 */
 const TRAFFIC_LIGHTS = { x: 18, y: 15 };
-const MIN_SIZE = { width: 760, height: 520 };
+/** 窗口最小能缩到多大 */
+export const MIN_SIZE = { width: 760, height: 520 };
 
 /** 窗口底色。页面画出来之前看到的是它，所以设成当前主题的窗口底，免得闪一下白 */
 export function windowBackground(settings: Settings): string {
@@ -31,8 +32,11 @@ export function createClientWindow(
   settings: Settings,
   base: string,
   title = "Deskmate",
-  /** 重建时：上次的位置大小，和从哪条事件之后补收（重建期间发的「打开设置」这类指令） */
-  again?: { bounds: Electron.Rectangle; since: number },
+  /**
+   * bounds：上次的位置大小（重建、或上次退出时记下的，product.md 第 152 条），没有就按屏幕大小取默认；
+   * since：重建时从哪条事件之后补收（重建期间发的「打开设置」这类指令）
+   */
+  again?: { bounds?: Electron.Rectangle; since?: number },
 ): BrowserWindow {
   const area = screen.getPrimaryDisplay().workArea;
   const width = Math.min(1240, Math.round(area.width * 0.82));
@@ -43,7 +47,7 @@ export function createClientWindow(
   const win = new BrowserWindow({
     width: Math.max(MIN_SIZE.width, width),
     height: Math.max(MIN_SIZE.height, height),
-    ...(again && again.bounds.width > 0 ? again.bounds : {}),
+    ...(again?.bounds && again.bounds.width > 0 ? again.bounds : {}),
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
@@ -65,7 +69,9 @@ export function createClientWindow(
   });
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   logRenderer(win.webContents, "client");
-  void win.loadURL(`${base}/index.html${again ? `?since=${again.since}` : ""}`);
+  void win.loadURL(
+    `${base}/index.html${again?.since === undefined ? "" : `?since=${again.since}`}`,
+  );
   return win;
 }
 
