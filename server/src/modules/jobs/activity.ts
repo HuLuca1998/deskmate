@@ -4,7 +4,6 @@ import type { AskContent, ToolPatch } from "../../contract/chat/events.ts";
 import type { Settled } from "../owner/service.ts";
 import type { Engine } from "./engine.ts";
 import { isLive, type Job } from "./model.ts";
-import * as sys from "./sys.ts";
 import { cut } from "./text.ts";
 
 /**
