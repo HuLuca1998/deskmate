@@ -126,12 +126,15 @@ export function ConnectDialog({ open, onClose, jobs }: { open: boolean; onClose(
   const [label, setLabel] = useState("Claude Code");
   const [made, setMade] = useState<ManagerView>();
   const { copied, copy } = useCopied(1600);
+  // 只在打开那一下清空：开着的时候项目清单被推送刷新，不能把刚生成的连接命令和填了一半的字冲掉
   useEffect(() => {
     if (!open) return;
     setMade(undefined);
     setCeiling("auto");
     setLabel("Claude Code");
-    setProjectId((have) => have || projects?.[0]?.id || "");
+  }, [open]);
+  useEffect(() => {
+    if (open) setProjectId((have) => have || projects?.[0]?.id || "");
   }, [open, projects]);
   const submit = async () => {
     const m = await jobs.connect.run({ projectId, ceiling, label: label.trim() || "Claude Code" });

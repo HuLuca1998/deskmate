@@ -73,6 +73,9 @@ const SILENCE_MS = 40_000;
  * 收推送（docs/rules/15-api.md §6）：连上 /api/v1/events/socket（WebSocket），事件到了写缓存或交给外壳；
  * 断了按收到的最后一个序号续上（?since=），补不上（reset）就把缓存整个作废重取。不轮询。
  */
+/** 不是客户端主窗口的页面（岛、组件库、影子层、固定小窗、桌面卡片）不管这几条界面指令 */
+export const IGNORE_UI: UiHandlers = { openSettings() {}, closeSettings() {}, resetDock() {} };
+
 export function useEvents(handlers: UiHandlers): StreamStatus {
   const queryClient = useQueryClient();
   // 系统的「正在播放」组件在每个收推送的窗口里都可能画（首页、岛、组件库、固定的小窗口）

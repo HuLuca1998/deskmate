@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { useEditing } from "../../hooks/use-editing.ts";
-import { useEvents } from "../../hooks/use-events.ts";
+import { IGNORE_UI, useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -42,9 +42,6 @@ function useShowPreviews(editing: boolean): boolean {
   useEffect(() => linger(editing, KEEP_AFTER_EDIT_MS, setShow), [editing]);
   return editing || show;
 }
-
-/** 叫界面做事的推送归客户端窗口管，组件库不接 */
-const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
 /**
  * 组件库窗口（product.md 第 48、49 条；server/src/windows/library-window.ts）：进编辑时开。
