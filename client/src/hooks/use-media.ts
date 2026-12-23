@@ -11,6 +11,12 @@ import { mediaFeed } from "../widgets/system/media-feed.ts";
  * 由 useEvents 调：每个收推送的窗口（客户端、灵动岛、组件库、固定的小窗口）都画得出这个组件。
  * 控制失败（读不到、播放器不理）不弹提示：组件已经画成置灰的样子，弹了只是打扰。
  */
+/** 读正在播放（与 useMediaFeed 共用同一份缓存，设置里的 Discord 预览卡用） */
+export function useMedia(): MediaState {
+  const { data } = useQuery({ queryKey: qk.media, queryFn: getNowPlaying, staleTime: Number.POSITIVE_INFINITY });
+  return data ?? { available: false, nowPlaying: null };
+}
+
 export function useMediaFeed(): void {
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: qk.media, queryFn: getNowPlaying, staleTime: Number.POSITIVE_INFINITY });

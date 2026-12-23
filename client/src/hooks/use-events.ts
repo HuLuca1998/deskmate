@@ -14,6 +14,7 @@ import {
   upsertSession,
 } from "../../../server/src/contract/chat/views.ts";
 import { readCodex } from "../../../server/src/contract/codex.ts";
+import { readDiscordState } from "../../../server/src/contract/discord.ts";
 import { readDragState } from "../../../server/src/contract/drag.ts";
 import { readEnvironment } from "../../../server/src/contract/environment.ts";
 import { readIslandLayout } from "../../../server/src/contract/island.ts";
@@ -164,6 +165,11 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
         case "media.changed":
           applyMediaEvent(queryClient, event.payload);
           break;
+        case "discord.changed": {
+          const state = readDiscordState(event.payload);
+          if (state) queryClient.setQueryData(qk.discord, state);
+          break;
+        }
         case "mcp.changed": {
           const view = readMcpView(event.payload);
           if (view) queryClient.setQueryData(qk.mcp, view);

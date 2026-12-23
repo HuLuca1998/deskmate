@@ -12,6 +12,9 @@ Claude 和 Codex 的钩子协议同构（stdin 一个 JSON、exit 2 = 阻断、s
     guard.py pre-tool-use | post-tool-use
 """
 
+# 机器上的 python3 可能是系统自带的 3.9（Homebrew 升级后 python3 这个名字会掉回它）：注解不在运行时求值，Path | None 才不报错
+from __future__ import annotations
+
 import json
 import os
 import re
