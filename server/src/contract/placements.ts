@@ -100,3 +100,14 @@ export function readPlacements(
   }
   return out;
 }
+
+/**
+ * 界面取回来的摆法：没存过是 null（界面用自己的默认摆法）；回了东西却认不出要抛错，不能当成没存过——
+ * 当成没存过，首页就画默认摆法，主人一编辑，默认摆法整份存回去，原来的摆法就被盖掉了
+ */
+export function placementsFrom(raw: unknown, place: Place): Placement[] | null {
+  if (raw === null) return null;
+  const items = readPlacements(raw, place);
+  if (!items) throw new Error("placements: unreadable");
+  return items;
+}

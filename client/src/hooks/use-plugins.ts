@@ -32,12 +32,17 @@ import { useAction } from "./use-action.ts";
 
 /** 插件列表；还没取到时 loaded 为 false（这时别把「没有」当成「插件都没了」去收面板） */
 export function usePlugins(): { plugins: readonly PluginInfo[]; loaded: boolean } {
-  const { data } = useQuery({ queryKey: qk.plugins, queryFn: listPlugins, staleTime: Number.POSITIVE_INFINITY });
+  const { data, isError } = useQuery({
+    queryKey: qk.plugins,
+    queryFn: listPlugins,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   // 插件的文字登记成词条，各处照常按键翻（plugins/plugin-text.ts）；在画之前登记，同一份列表只登记一次
   useMemo(() => {
     if (data) registerPluginTexts(i18n, LOCALES, data);
   }, [data]);
-  return { plugins: data ?? [], loaded: data !== undefined };
+  // 取失败也算「有结论了」（按没有插件画）：不然等它的地方（对话的工作台）会一直空着，对话正文都出不来
+  return { plugins: data ?? [], loaded: data !== undefined || isError };
 }
 
 /**
