@@ -13,6 +13,7 @@ import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { isErrored, isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { DiscordPanel } from "./discord-section.tsx";
 import { focusMcpServer } from "./mcp/mcp-helpers.ts";
 import { MCP_SECTION_ID } from "./mcp/mcp-section.tsx";
 import { PluginCard } from "./plugin-card.tsx";
@@ -127,6 +128,20 @@ function pluginSubSection(plugin: PluginInfo, mcpServers: readonly McpServerView
       });
     }
   }
+  // 跟着「正在播放」走的插件（清单里有随换歌触发的命令，音乐、歌词类）：子菜单里挂 Discord「正在收听」面板（product.md 第 71 条）。
+  // 认的是清单里声明的触发方式，不认插件名；同步本身由 app 做（插件没有常驻进程，守不住 Discord 那条本机连接）
+  const followsMedia = m.triggers.some((trigger) => trigger.media === true);
+  if (followsMedia) {
+    items.push({
+      id: `plugin.${m.id}.discord`,
+      name: "settings:section.discord",
+      note: "settings:discord.subtitle",
+      searchExtra: nameKey,
+      group: "settings:section.discord",
+      bare: true,
+      control: () => <DiscordPanel />,
+    });
+  }
   if (m.settings.page) {
     items.push({
       id: `plugin.${m.id}.page`,
@@ -160,6 +175,7 @@ function pluginSubSection(plugin: PluginInfo, mcpServers: readonly McpServerView
     m.settings.fields.length === 0 &&
     (!isDesktop || m.desktop.length === 0) &&
     !m.settings.page &&
+    !followsMedia &&
     mcpServers.length === 0
   ) {
     items.push({
