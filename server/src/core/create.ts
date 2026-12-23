@@ -303,24 +303,43 @@ export async function createCore(host: CoreHost): Promise<Core> {
    */
   async function shutdown(code = 0): Promise<void> {
     shuttingDown ??= (async () => {
-      JsonFile.flushAll();
-      await settleWithin(async () => plugins.stopAll(), 3500);
-      await settleWithin(() => pluginHost.stopAll(), 2500);
-      JsonFile.flushAll();
-      pluginState.flush();
-      chat.shutdown();
-      environment.stop();
-      mcp.service.stopAll();
-      // 剩下的子进程整组收掉：宽限 2 秒后强杀
-      await settleWithin(() => supervisor.stopAll(2000), 3000);
-      discord.stop();
-      media.stop();
-      updater.stop();
-      server.closeAllConnections();
-      server.close();
-      removeRuntime(runtimeFile);
-      desktopParts.destroy();
-      host.exit(code);
+      // 每一步各自兜住：哪一步抛了（盘满、文件没权限）都接着收后面的，最后一定退得出去
+      const step = async (name: string, run: () => unknown): Promise<void> => {
+        try {
+          await run();
+        } catch (err) {
+          host.log(`[shutdown] ${name} 出错：${String(err)}`);
+        }
+      };
+      try {
+        await step("flush", () => JsonFile.flushAll());
+        await step("plugins", () =>
+          settleWithin(async () => plugins.stopAll(), 3500),
+        );
+        await step("pluginHost", () =>
+          settleWithin(() => pluginHost.stopAll(), 2500),
+        );
+        await step("flush", () => JsonFile.flushAll());
+        await step("pluginState", () => pluginState.flush());
+        await step("chat", () => chat.shutdown());
+        await step("environment", () => environment.stop());
+        await step("mcp", () => mcp.service.stopAll());
+        // 剩下的子进程整组收掉：宽限 2 秒后强杀
+        await step("supervisor", () =>
+          settleWithin(() => supervisor.stopAll(2000), 3000),
+        );
+        await step("discord", () => discord.stop());
+        await step("media", () => media.stop());
+        await step("updater", () => updater.stop());
+        await step("server", () => {
+          server.closeAllConnections();
+          server.close();
+        });
+        await step("runtime", () => removeRuntime(runtimeFile));
+        await step("desktop", () => desktopParts.destroy());
+      } finally {
+        host.exit(code);
+      }
     })();
     return shuttingDown;
   }

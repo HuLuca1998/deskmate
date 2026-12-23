@@ -337,6 +337,8 @@ export class LiveSession {
         });
     } finally {
       this.running = false;
+      // 这一轮中途出错时并进来的话还没等完：丢掉，别让它们的结果算到下一轮头上
+      this.merged = [];
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();

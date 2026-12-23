@@ -213,13 +213,15 @@ export class Downstream {
   }
 
   private receive(line: string): void {
-    let msg: Rpc;
+    let msg: unknown;
     try {
-      msg = JSON.parse(line) as Rpc;
+      msg = JSON.parse(line);
     } catch {
       return; // 不是 JSON 的行：有的服务往 stdout 打日志，丢掉
     }
-    this.handle(msg);
+    // 合法的 JSON 也可能不是对象（null、数字、数组）：照样丢掉，不然下面读字段就是主进程的未捕获异常
+    if (!record(msg)) return;
+    this.handle(msg as Rpc);
   }
 
   private handle(msg: Rpc): void {

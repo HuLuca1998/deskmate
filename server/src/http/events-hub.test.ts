@@ -55,3 +55,16 @@ test("同一个事件的 JSON 只序列化一次", () => {
   assert.equal(calls, 1);
   assert.deepEqual(JSON.parse(hub.json(event)).payload, { ok: true });
 });
+
+test("一个订阅者出错：别的订阅者照收，publish 不往外抛", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const hub = new EventHub();
+  const got: string[] = [];
+  hub.subscribe(() => {
+    throw new Error("boom");
+  });
+  hub.subscribe((e) => got.push(e.type));
+  const event = hub.publish("settings.changed");
+  assert.equal(event.type, "settings.changed");
+  assert.deepEqual(got, ["settings.changed"]);
+});

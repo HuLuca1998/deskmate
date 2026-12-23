@@ -85,8 +85,9 @@ export class JsonFile {
             }
           }
         })
-        .catch(() => {
-          /* 与其他存盘隔离；下一次 write/退出 flush 仍可继续。 */
+        .catch((err) => {
+          /* 与其他存盘隔离；下一次 write/退出 flush 仍可继续。记一行，不然盘满、没权限时没人知道没存上。 */
+          console.warn(`[store] ${this.name} 没写进盘：`, err);
         });
     }, 200);
   }
