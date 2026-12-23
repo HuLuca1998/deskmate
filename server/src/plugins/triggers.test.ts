@@ -166,6 +166,8 @@ test("路径变了：合一批再跑；路径还不存在不报错", async () =>
     s.triggers.arm("b", [
       { command: "scan", paths: [dir, path.join(dir, "missing")] },
     ]);
+    // macOS 的 fs.watch 刚挂上那一小会儿收不到变化：全量并行跑时这里偶尔整批漏掉，等它挂稳再写
+    await delay(200);
     fs.writeFileSync(path.join(dir, "a"), "1");
     fs.writeFileSync(path.join(dir, "b"), "2");
     for (let i = 0; i < 100 && s.runs.length === 0; i++) await delay(20);
