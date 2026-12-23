@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { AgentSettings } from "../../../../server/src/contract/chat/agents.ts";
 import type { Role, RoleStats } from "../../../../server/src/contract/chat/roles.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { TipButton } from "../../components/tooltip.tsx";
 import { useAgentSettings } from "../../hooks/use-agent-settings.ts";
@@ -150,7 +151,7 @@ function RoleCard({
 
 export function RolesPanel() {
   const { t } = useT();
-  const { view, loading, save, remove, rate } = useRoles();
+  const { view, loading, failed, retrying, retry, save, remove, rate } = useRoles();
   const agentSettings = useAgentSettings();
   const [tab, setTab] = useState<RolesTab>("roles");
   const [dialog, setDialog] = useState<{ open: boolean; role: Role | null }>({ open: false, role: null });
@@ -232,7 +233,9 @@ export function RolesPanel() {
           </div>
         </div>
 
-        {loading && !view ? (
+        {failed && !view ? (
+          <LoadFailed onRetry={retry} busy={retrying} />
+        ) : loading && !view ? (
           <div className="grid place-items-center py-16 text-muted-foreground">
             <LoaderCircle className="size-5 animate-spin" aria-hidden />
           </div>

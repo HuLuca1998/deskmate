@@ -1,5 +1,7 @@
 {
   "close": "Close",
+  "loadFailed": "Couldn't load",
+  "retry": "Retry",
   "widgetFailed": "This widget failed",
   "disabledWidget": "Disabled: {{name}}",
   "errors": {

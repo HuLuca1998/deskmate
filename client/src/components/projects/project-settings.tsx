@@ -16,6 +16,7 @@ import * as api from "../../api/projects.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
+import { LoadFailed } from "../load-failed.tsx";
 import { KeptSpaces } from "./kept-spaces.tsx";
 import { Group, Row, useProjectSaved } from "./parts.tsx";
 import { ProjectResources } from "./project-resources.tsx";
@@ -34,6 +35,12 @@ function SpaceGroup({ project }: { project: Project }) {
   const toggle = useAction(api.saveWorktree);
   const base = useAction(api.saveBase);
   const b = branches.data;
+  if (!b && branches.isError)
+    return (
+      <Group title={t("shell:projects.space.title")}>
+        <LoadFailed inline onRetry={() => void branches.refetch()} busy={branches.isFetching} />
+      </Group>
+    );
   if (!b)
     return (
       <Group title={t("shell:projects.space.title")}>{<Row name={t("shell:projects.space.loading")} last />}</Group>

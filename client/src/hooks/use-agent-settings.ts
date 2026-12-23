@@ -18,5 +18,13 @@ export function useAgentSettings() {
   };
   const refresh = useAction(async (agent: AgentId) => put(await refreshAgentCatalog(agent)));
   const setDefault = useAction(async (p: SetAgentDefault) => put(await setAgentDefault(p)));
-  return { agents: query.data, loading: query.isPending, refresh, setDefault };
+  return {
+    agents: query.data,
+    loading: query.isPending,
+    failed: query.isError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    refresh,
+    setDefault,
+  };
 }

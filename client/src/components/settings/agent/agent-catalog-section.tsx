@@ -8,6 +8,7 @@ import { useCopied } from "../../../hooks/use-copied.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { formatStamp } from "../../../lib/format-stamp.ts";
 import { type ConfigWords, configWords, relativeTime } from "../../../panels/chat/chat-panels.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import { Tip, TipButton } from "../../tooltip.tsx";
 import { pillClass } from "../segmented.tsx";
 import { AgentModelsCard } from "./agent-models-card.tsx";
@@ -123,11 +124,12 @@ function ThoughtControl({
 
 export function AgentCatalogSection({ agentId, openEnvironment }: AgentCatalogSectionProps) {
   const { t, locale } = useT();
-  const { agents, loading, refresh, setDefault } = useAgentSettings();
+  const { agents, loading, failed, retrying, retry, refresh, setDefault } = useAgentSettings();
   const now = useMinuteClock();
   const words = configWords(t);
 
   const agent = agents?.find((a) => a.id === agentId);
+  if (failed && !agents) return <LoadFailed onRetry={retry} busy={retrying} />;
   if (loading && !agent) {
     return <div className="h-[180px] rounded-xl bg-secondary/25" />;
   }

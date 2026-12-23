@@ -43,7 +43,19 @@ export function useJobs() {
   });
   const answer = useAction(async (p: { job: string; ask: string; decision: string }) => put(await answerAsk(p)));
   const stop = useAction(async (p: { job: string; mode: "graceful" | "now" }) => put(await cancelJob(p)));
-  return { state: query.data, loading: query.isPending, connect, setCeiling, revoke, saveSettings, answer, stop };
+  return {
+    state: query.data,
+    loading: query.isPending,
+    failed: query.isError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    connect,
+    setCeiling,
+    revoke,
+    saveSettings,
+    answer,
+    stop,
+  };
 }
 
 /** 一路活的详情（展开时才取） */

@@ -33,7 +33,16 @@ export function useRoles() {
   const save = useAction(async (draft: RoleDraft) => put(await saveRole(draft)));
   const remove = useAction(async (code: string) => put(await deleteRole(code)));
   const rate = useAction(async (p: { id: string; score: number }) => put(await rateCall(p.id, p.score)));
-  return { view: query.data, loading: query.isPending, save, remove, rate };
+  return {
+    view: query.data,
+    loading: query.isPending,
+    failed: query.isError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    save,
+    remove,
+    rate,
+  };
 }
 
 /** 一个主对话的目标；没有是 null。session 给 undefined 就不取 */

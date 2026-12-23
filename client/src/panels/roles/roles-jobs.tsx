@@ -1,6 +1,7 @@
 import { LoaderCircle, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { TipButton } from "../../components/tooltip.tsx";
 import { useJobs } from "../../hooks/use-jobs.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -31,6 +32,7 @@ export function RolesJobsView() {
   const [connecting, setConnecting] = useState(false);
   const [closed, setClosed] = useState(false);
   const state = jobs.state;
+  if (jobs.failed && !state) return <LoadFailed onRetry={jobs.retry} busy={jobs.retrying} />;
   if (jobs.loading && !state)
     return (
       <div className="grid place-items-center py-16 text-muted-foreground">

@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { AskView, JobView } from "../../../../server/src/contract/jobs.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
 import { TipButton } from "../../components/tooltip.tsx";
 import { useJob, type useJobs } from "../../hooks/use-jobs.ts";
@@ -99,6 +100,7 @@ function JobDetail({ id }: { id: string }) {
   const q = useJob(id);
   if (q.isPending)
     return <LoaderCircle className="mx-auto my-3 size-4 animate-spin text-muted-foreground" aria-hidden />;
+  if (q.isError) return <LoadFailed inline onRetry={() => void q.refetch()} busy={q.isFetching} />;
   const d = (q.data ?? {}) as {
     report?: {
       summary?: string;

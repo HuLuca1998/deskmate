@@ -20,6 +20,7 @@ import { checkJobs } from "./web-check-jobs.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { watchHealth } from "./web-check-health.mjs";
 import { checkIsland } from "./web-check-island.mjs";
+import { checkLoadFailed } from "./web-check-load-failed.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkProjects } from "./web-check-projects.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
@@ -440,6 +441,9 @@ if (hasFlag("themes")) {
     const projectSettings = await checkProjects({ chromium, startServer, size, out });
     for (const line of projectSettings.lines) console.log(line);
     failed += projectSettings.failed;
+    const loadFailed = await checkLoadFailed({ chromium, startServer, size, out });
+    for (const line of loadFailed.lines) console.log(line);
+    failed += loadFailed.failed;
   }
   if (!arg("size")) {
     const island = await checkIsland({ chromium, startServer, out });

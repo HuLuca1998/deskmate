@@ -8,6 +8,7 @@ import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ClearInputButton } from "../../clear-input-button.tsx";
 import { Collapse } from "../../collapse.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { TipButton } from "../../tooltip.tsx";
 import { pillClass } from "../segmented.tsx";
 import { ModelPickerMenu, ProviderPickerMenu } from "./codex-core-pickers.tsx";
@@ -42,7 +43,7 @@ function LockChip({ label }: { label: string }) {
 
 export function CodexCoreCard() {
   const { t } = useT();
-  const { codex, save } = useCodex();
+  const { codex, failed, retrying, reload, save } = useCodex();
   const [draft, setDraft] = useState<CoreDraft>(() => coreDraftFrom(codex));
   const prevServer = useRef<CoreDraft | undefined>(undefined);
 
@@ -65,6 +66,7 @@ export function CodexCoreCard() {
     });
   }, [codex]);
 
+  if (!codex && failed) return <LoadFailed onRetry={() => void reload()} busy={retrying} />;
   if (!codex) return <div className="h-[230px] rounded-xl bg-secondary/25" />;
 
   const unreadable = codex.config === "unreadable";

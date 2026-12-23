@@ -8,6 +8,7 @@ import * as api from "../../api/projects.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
+import { LoadFailed } from "../load-failed.tsx";
 import { TipButton } from "../tooltip.tsx";
 import { Group } from "./parts.tsx";
 import { sizeText } from "./size-text.ts";
@@ -165,7 +166,9 @@ export function KeptSpaces({ project }: { project: Project }) {
         </TipButton>
       }
     >
-      {kept.isPending ? (
+      {kept.isError && !kept.data ? (
+        <LoadFailed inline onRetry={() => void kept.refetch()} busy={kept.isFetching} />
+      ) : kept.isPending ? (
         <p className="m-0 py-3 text-xs text-muted-foreground">{t("shell:projects.kept.loading")}</p>
       ) : list.length === 0 ? (
         <p data-kept-empty="" className="m-0 py-3 text-xs text-muted-foreground">

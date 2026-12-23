@@ -1,5 +1,7 @@
 {
   "close": "关闭",
+  "loadFailed": "没取到",
+  "retry": "重试",
   "widgetFailed": "这个组件出错了",
   "disabledWidget": "已停用：{{name}}",
   "errors": {
