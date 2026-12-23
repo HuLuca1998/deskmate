@@ -48,7 +48,8 @@ export async function tree(
       agent: "codex",
       intro: "terse reviewer",
       scenes: ["code review"],
-      chosen: { mode: "auto" },
+      // 用 codex 真有的模式名：派活时角色的模式会按上级的档收窄，认不出的模式会被换掉
+      chosen: { mode: "read-only" },
     },
     "owner",
   );

@@ -17,9 +17,9 @@ test("派活必须带角色代码：没有、不认识的被拒并列出可选�
   const stored = t.sessions.raw(child);
   assert.ok(stored);
   assert.equal(stored.agent, "codex");
-  assert.equal(stored.chosen.mode, "auto");
+  assert.equal(stored.chosen.mode, "read-only");
   await until(() =>
-    t.agents.log.includes("set mode=auto") ? true : undefined,
+    t.agents.log.includes("set mode=read-only") ? true : undefined,
   );
   assert.match(
     t.dispatch.bridge(stored).systemPrompt,
@@ -44,7 +44,7 @@ test("每次调用记一行，上级打分：只能给自己派出去的打，�
   const call = t.roles.call(a);
   assert.equal(call?.role, "reviewer");
   assert.equal(call?.result, "done");
-  assert.deepEqual(call?.chosen, { mode: "auto" });
+  assert.deepEqual(call?.chosen, { mode: "read-only" });
   // 别人打不了、分数不对打不了
   for (const [who, score] of [
     [other, 80],
