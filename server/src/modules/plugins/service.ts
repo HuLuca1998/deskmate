@@ -111,7 +111,7 @@ function mcpJson(
 
 /**
  * 外来插件的安装、更新、开关、卸载（docs/adr-009-外来插件与热安装.md §4）。全程不重启 app：
- * 装好就起沙箱进程，推 plugins.changed，界面上的菜单、组件库、设置当场刷新。
+ * 装好就推 plugins.changed（插件的进程有调用时才起，adr-034），界面上的菜单、组件库、设置当场刷新。
  * 设置值、组件内容、插件自己的数据在 PluginState 里。
  */
 export class PluginService {

@@ -21,5 +21,8 @@ out/
 # 不进 git 的本地东西：测试客户端 spike、设计资源草稿 design 等（adr-007）
 tmp/
 
+# 各个 AI 会话的 worktree（以前只在本机 .git/info/exclude 里挡着，换台机器就成了未跟踪文件）
+.claude/worktrees/
+
 # tsc -b 的增量编译缓存
 *.tsbuildinfo

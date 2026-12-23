@@ -25,7 +25,7 @@ function idOf(raw: unknown): string {
   return raw;
 }
 
-/** 主人这一侧（客户端、命令行）管插件的接口；插件自己调的在 plugins/plugin-api.ts */
+/** 主人这一侧（客户端、命令行）管插件的接口；插件自己调的经 plugins/bridge.ts 的转接表 */
 function cardOf(raw: unknown): string {
   if (typeof raw !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(raw)) {
     throw new ApiError(ERRORS.invalid, { field: "card" });
