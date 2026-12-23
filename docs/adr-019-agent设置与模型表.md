@@ -54,3 +54,22 @@
 - 用完按 agent 声明的能力收拾：声明了 `sessionCapabilities.delete` 就 `session/delete`，只声明 `close` 就 `session/close`，都没有就不动；收拾失败不影响拉到的模型表。
 - 实测：codex-acp 2.13.0 声明了 delete，删完 `~/.codex/sessions` 里没有记录。agy 1.5.23 只声明了 close：关了之后 `~/.gemini/antigravity-cli/conversations/` 里还是留下一个空对话（0 步、约 400 KB），agy 的 `session/list` 不列它。
 - 没用「续上上次的临时会话」来避免 agy 留记录：续上的会话停在上次切到的那个模型，就看不出 agy 自己的默认模型是哪个了。拉模型表只在第一次、手动刷新、agy 升级时跑，留下的不多；agy 以后支持 delete 会自动用上。
+
+## 补记：上下文压缩线和窗口大小（2026-12-23，product.md 第 153 条）
+
+压缩一直是 agent 自己做，Deskmate 只替主人定「用到多少 token 就压」。值放在对话和角色的 `chosen` 里，键是 `compact_at`（`contract/chat/compact.ts`），角色、派活、调用记录不用另开字段；没有就是 agent 自己的默认。
+
+| | codex（codex-acp 2.14.1 / codex 0.177.4） | agy 1.5.30 |
+| --- | --- | --- |
+| 怎么设 | 起进程时在 `CODEX_CONFIG` 里带 `model_auto_compact_token_limit` | 环境变量 `AGY_CLI_AUTO_COMPACT_OVERRIDE` **只有终端版认**，`agy acp` 不理：设了 6 万，用到 21 万也没压 |
+| Deskmate 的做法 | 改了之后，下一句话前重起进程、接上同一个会话 | 发下一句话前看用量，过线先发 `/compact` |
+| 什么时候压 | 一轮当中也会压 | 只在两句话之间；一轮跑很长时，中途不会按这条线压，要等它自己的默认线（终端版 `/context` 显示 512k） |
+| `/compact` | 管用，自己出一张卡 | 管用，但什么消息都不发，Deskmate 补一张卡 |
+
+**窗口大小**用 agent 在对话里报的数（`usage_update` 的 `size`），不写死：
+
+- codex 的模型不一样大：6.2 Sol、6.1 Terra、6.1 Sol 报 475000，另外六个报 258400（都是模型表里窗口的 95%）。agy 的 Gemini 都是 1048576，Claude 是 1000000。
+- codex 切了模型，要说完一句才报新的；所以见过的按模型记在模型表缓存里（`windows`），切过去当下就按见过的显示。没见过的模型，角色里先给不挑窗口的几档。
+- 给主人挑的档不超过窗口的 85%。
+
+**注意**：主人自己发的话压缩后 codex 会留着一部分原文。把大段材料直接贴进话里、压缩线又定得很低（5 万）时，压完还在线上，会每句都压一次。界面上最低一档是 10 万，不容易碰到。
