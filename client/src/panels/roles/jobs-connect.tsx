@@ -199,6 +199,13 @@ export function ConnectDialog({ open, onClose, jobs }: { open: boolean; onClose(
                 value={label}
                 maxLength={80}
                 onChange={(e) => setLabel(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  // 填完按回车就发连接，和别的表单弹窗一样
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && projectId && !jobs.connect.pending) {
+                    e.preventDefault();
+                    void submit();
+                  }
+                }}
               />
             </label>
             {projects !== undefined && projects.length === 0 ? (

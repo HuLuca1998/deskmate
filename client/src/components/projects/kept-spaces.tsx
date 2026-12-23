@@ -9,7 +9,7 @@ import { useAction } from "../../hooks/use-action.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { LoadFailed } from "../load-failed.tsx";
-import { TipButton } from "../tooltip.tsx";
+import { Tip, TipButton } from "../tooltip.tsx";
 import { Group } from "./parts.tsx";
 import { sizeText } from "./size-text.ts";
 
@@ -37,9 +37,9 @@ function KeptRow({ project, k, last }: { project: Project; k: KeptSpace; last: b
     >
       <div className="flex min-h-7 items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <code className="truncate font-mono text-body font-medium text-foreground" title={k.dir}>
-            {branch}
-          </code>
+          <Tip label={k.dir}>
+            <code className="truncate font-mono text-body font-medium text-foreground">{branch}</code>
+          </Tip>
           <small className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <span className="truncate">
               {k.title?.trim() || t(k.session ? "chat:untitled" : "shell:projects.kept.deleted")}

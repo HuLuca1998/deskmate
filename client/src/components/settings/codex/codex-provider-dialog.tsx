@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Server, Terminal, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -96,6 +96,13 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
     }
   };
 
+  /** 填完按回车就保存，和别的表单弹窗一样（输入法选字时的回车不算） */
+  const submitOnEnter = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    void submit();
+  };
+
   const idError =
     submitted || draft.id.length > 0
       ? errors.id === "required"
@@ -149,6 +156,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
             </label>
             {isNew ? (
               <Input
+                onKeyDown={submitOnEnter}
                 id="codex-provider-id"
                 autoFocus
                 value={draft.id}
@@ -171,6 +179,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               {t("settings:codex.providers.dialog.name")}
             </label>
             <Input
+              onKeyDown={submitOnEnter}
               id="codex-provider-name"
               autoFocus={!isNew}
               value={draft.name}
@@ -190,6 +199,7 @@ export function ProviderDialog({ open, editing, existingIds, onClose }: Provider
               {t("settings:codex.providers.dialog.baseUrl")}
             </label>
             <Input
+              onKeyDown={submitOnEnter}
               id="codex-provider-url"
               value={draft.baseUrl}
               aria-invalid={Boolean(urlError)}

@@ -333,6 +333,11 @@
       "load": "lower load ({{n}} on {{m}} cores)",
       "memory": "more free memory ({{n}}% now)",
       "down": "{{name}} to recover ({{detail}})"
+    },
+    "itemStatus": {
+      "done": "Done",
+      "partial": "Partial",
+      "not_done": "Not done"
     }
   }
 }

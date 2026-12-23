@@ -6,11 +6,22 @@ import type { AskView, JobView } from "../../../../server/src/contract/jobs.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { LoadFailed } from "../../components/load-failed.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
-import { TipButton } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useJob, type useJobs } from "../../hooks/use-jobs.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../chat/chat-panels.ts";
-import { isLive, pendingAsks, shortDuration, stateKey, type Tone, toneOf, waitingWords } from "./jobs-view.ts";
+import {
+  isLive,
+  itemStatusKey,
+  pendingAsks,
+  readJobDetail,
+  shortDuration,
+  stateKey,
+  type Tone,
+  toneOf,
+  verdictKey,
+  waitingWords,
+} from "./jobs-view.ts";
 
 /**
  * 「外部派遣」里的活单（adr-036）：一行一路——状态点、名字、谁在干、干了多久、多久没动静；
@@ -101,22 +112,15 @@ function JobDetail({ id }: { id: string }) {
   if (q.isPending)
     return <LoaderCircle className="mx-auto my-3 size-4 animate-spin text-muted-foreground" aria-hidden />;
   if (q.isError) return <LoadFailed inline onRetry={() => void q.refetch()} busy={q.isFetching} />;
-  const d = (q.data ?? {}) as {
-    report?: {
-      summary?: string;
-      items?: { criterion: string; status: string; evidence?: string }[];
-      forLead?: string[];
-    } | null;
-    checks?: { name: string; verdict: string; exit: number }[];
-    scene?: {
-      why?: string;
-      reason?: string;
-      wasDoing?: { cmd: string }[];
-      processes?: { cmd: string; action: string }[];
-    } | null;
-    result?: { observed?: { commits?: { sha: string; subject: string }[]; uncommitted?: string[] } } | null;
+  const d = readJobDetail(q.data);
+  const statusWord = (status: string) => {
+    const key = itemStatusKey(status);
+    return key ? t(key) : status;
   };
-  const obs = d.result?.observed;
+  const verdictWord = (verdict: string) => {
+    const key = verdictKey(verdict);
+    return key ? t(key) : verdict;
+  };
   return (
     <div data-job-detail={id} className="flex flex-col gap-2.5 border-t border-border/70 pt-2.5 text-caption">
       {d.report ? (
@@ -124,29 +128,31 @@ function JobDetail({ id }: { id: string }) {
           <span className="font-medium text-foreground">{t("dispatch:jobs.reported")}</span>
           <p className="m-0 leading-relaxed text-foreground/90 select-text">{d.report.summary}</p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {(d.report.items ?? []).map((i) => (
+            {d.report.items.map((i) => (
               <li key={i.criterion} className="flex gap-1.5">
-                <span className={cn("font-mono", i.status === "done" ? "text-ok" : "text-warn")}>{i.status}</span>
+                <span className={cn("shrink-0", i.status === "done" ? "text-ok" : "text-warn")}>
+                  {statusWord(i.status)}
+                </span>
                 <span className="min-w-0 truncate text-muted-foreground">{i.criterion}</span>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
-      {obs ? (
+      {d.commits.length > 0 || d.uncommitted > 0 ? (
         <div className="flex flex-col gap-1">
           <span className="font-medium text-foreground">{t("dispatch:jobs.observed")}</span>
-          {(obs.commits ?? []).map((c) => (
+          {d.commits.map((c) => (
             <span key={c.sha} className="truncate font-mono text-muted-foreground">
               {c.sha} {c.subject}
             </span>
           ))}
-          {(obs.uncommitted ?? []).length ? (
-            <span className="text-warn">{t("dispatch:jobs.uncommitted", { count: obs.uncommitted?.length ?? 0 })}</span>
+          {d.uncommitted > 0 ? (
+            <span className="text-warn">{t("dispatch:jobs.uncommitted", { count: d.uncommitted })}</span>
           ) : null}
         </div>
       ) : null}
-      {d.checks?.length ? (
+      {d.checks.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {d.checks.map((c) => (
             <span
@@ -158,7 +164,7 @@ function JobDetail({ id }: { id: string }) {
                   : "bg-destructive-soft text-destructive ring-destructive-border",
               )}
             >
-              {c.name} · {t(`dispatch:jobs.verdict.${c.verdict}`)}
+              {c.name} · {verdictWord(c.verdict)}
             </span>
           ))}
         </div>
@@ -167,19 +173,19 @@ function JobDetail({ id }: { id: string }) {
         <div className="flex flex-col gap-1">
           <span className="font-medium text-foreground">{t("dispatch:jobs.scene")}</span>
           {d.scene.reason ? <span className="text-muted-foreground select-text">{d.scene.reason}</span> : null}
-          {(d.scene.wasDoing ?? []).map((w) => (
-            <span key={w.cmd} className="truncate font-mono text-muted-foreground">
-              ▸ {w.cmd}
+          {d.scene.wasDoing.map((cmd) => (
+            <span key={cmd} className="truncate font-mono text-muted-foreground">
+              ▸ {cmd}
             </span>
           ))}
-          {(d.scene.processes ?? []).map((p) => (
+          {d.scene.processes.map((p) => (
             <span key={p.cmd} className="truncate font-mono text-muted-foreground">
               {p.action}: {p.cmd}
             </span>
           ))}
         </div>
       ) : null}
-      {!d.report && !obs && !d.checks?.length && !d.scene ? (
+      {!d.report && d.commits.length === 0 && d.uncommitted === 0 && d.checks.length === 0 && !d.scene ? (
         <span className="text-muted-foreground">{t("dispatch:jobs.nothingYet")}</span>
       ) : null}
     </div>
@@ -214,9 +220,9 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
             <span className="truncate font-mono text-xs font-medium text-foreground">{job.label}</span>
             <span className="shrink-0 text-caption text-muted-foreground">{t(stateKey(job))}</span>
           </div>
-          <span className="truncate text-caption text-muted-foreground" title={job.title}>
-            {job.title}
-          </span>
+          <Tip label={job.title}>
+            <span className="truncate text-caption text-muted-foreground">{job.title}</span>
+          </Tip>
         </div>
         <span className="hidden shrink-0 items-center gap-1 text-caption text-muted-foreground sm:inline-flex">
           <AgentIconById id={job.agent === "agy" ? "agy" : "codex"} className="size-3.5" />
