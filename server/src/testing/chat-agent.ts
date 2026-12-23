@@ -344,6 +344,16 @@ export const fakeChatLaunch: Launch = () => {
         });
         return { stopReason: "end_turn" };
       }
+      // 「full」：上下文用掉大半；「/compact」：压缩之后降下来（product.md 第 153 条）
+      if (text === "full" || text === "/compact") {
+        await wait(300);
+        await update({
+          sessionUpdate: "usage_update",
+          used: text === "full" ? 330_000 : 18_400,
+          size: 400_000,
+        });
+        return { stopReason: "end_turn" };
+      }
       // 「live」：面板开着时流一段正文（几个字一推），跑一条命令，紧接着要权限：量卡片冒出来那一刻的布局
       if (text === "live") {
         // 一轮里发了计划、又停在等权限：计划钉在输入框上方

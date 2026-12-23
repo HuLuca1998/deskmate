@@ -23,7 +23,8 @@ import { type PlusHandle, PlusMenu } from "./attach/plus-menu.tsx";
 import { useAttachments } from "./attach/use-attachments.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 import { onComposerRef } from "./composer-bus.ts";
-import { Choices, ContextMeter, type QueuedMessage, QueueList } from "./composer-parts.tsx";
+import { Choices, type QueuedMessage, QueueList } from "./composer-parts.tsx";
+import { ContextMeter } from "./context-meter.tsx";
 import { loadDraft, saveDraft } from "./drafts.ts";
 
 /**
@@ -58,6 +59,8 @@ export function Composer({
   ready,
   config,
   usage,
+  compactAt,
+  onCompactAt,
   onSend,
   onCancel,
   onConfig,
@@ -72,6 +75,9 @@ export function Composer({
   ready: boolean;
   config: readonly ConfigOption[];
   usage: Usage | undefined;
+  /** 用到多少 token 就压缩上下文；没定是 agent 自己决定 */
+  compactAt: number | undefined;
+  onCompactAt(line: number | null): void;
   onSend(text: string, files: readonly Attachment[]): Promise<boolean>;
   onCancel(): void;
   onConfig(id: string, value: string): void;
@@ -342,7 +348,17 @@ export function Composer({
                 </DropdownMenu>
               ) : null}
             </div>
-            {usage ? <ContextMeter used={usage.used} size={usage.size} label={usageLabel} /> : null}
+            {usage ? (
+              <ContextMeter
+                used={usage.used}
+                size={usage.size}
+                label={usageLabel}
+                compactAt={compactAt}
+                canCompact={ready && !running}
+                onCompactAt={onCompactAt}
+                onCompact={() => void onSend("/compact", [])}
+              />
+            ) : null}
             {running ? (
               <Tip label={t("chat:composer.stop")}>
                 <InputGroupButton

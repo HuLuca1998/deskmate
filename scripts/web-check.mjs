@@ -15,6 +15,7 @@ import { checkAttachments } from "./web-check-attach.mjs";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkDismiss } from "./web-check-dismiss.mjs";
 import { checkDispatch } from "./web-check-dispatch.mjs";
+import { checkCompact } from "./web-check-compact.mjs";
 import { checkJobs } from "./web-check-jobs.mjs";
 import { checkFolderPicker } from "./web-check-folder-picker.mjs";
 import { watchHealth } from "./web-check-health.mjs";
@@ -427,6 +428,9 @@ if (hasFlag("themes")) {
     const jobsCheck = await checkJobs({ chromium, startServer, size, out });
     for (const line of jobsCheck.lines) console.log(line);
     failed += jobsCheck.failed;
+    const compact = await checkCompact({ chromium, startServer, size, out });
+    for (const line of compact.lines) console.log(line);
+    failed += compact.failed;
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;

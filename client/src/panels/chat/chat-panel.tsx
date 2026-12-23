@@ -275,6 +275,8 @@ export function ChatPanel({
           ready={meta.status !== "starting" && !actions.send.pending}
           config={meta.config}
           usage={meta.usage}
+          compactAt={meta.compactAt}
+          onCompactAt={(compactAt) => void actions.update.run(sessionId, { compactAt })}
           onSend={onSend}
           onCancel={() => void actions.cancel.run(sessionId)}
           onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}

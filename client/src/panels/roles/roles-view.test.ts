@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { AgentCatalog } from "../../../../server/src/contract/chat/agents.ts";
 import type { ConfigStats, RoleCall } from "../../../../server/src/contract/chat/roles.ts";
 import type { ConfigWords } from "../chat/chat-panels.ts";
+import { configWords } from "../chat/chat-panels.ts";
 import {
   callMinutes,
   filterConfigStats,
@@ -75,6 +76,13 @@ test("formatChosenEntries 优先翻译模型表标签，按 model→thought→mo
   ]);
   assert.deepEqual(formatChosenEntries({ model: "m1" }, undefined, words), [
     { key: "model", label: "Model", valueLabel: "m1" },
+  ]);
+});
+
+test("角色里的压缩线：显示成人话，不露键名", () => {
+  const real = configWords((key, o) => `${key}${o?.n ? `:${o.n}` : ""}`);
+  assert.deepEqual(formatChosenEntries({ compact_at: "200000" }, undefined, real), [
+    { key: "compact_at", label: "chat:compact.title", valueLabel: "chat:compact.at:200k" },
   ]);
 });
 

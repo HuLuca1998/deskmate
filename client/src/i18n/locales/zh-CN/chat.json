@@ -111,6 +111,13 @@
     "expired": "已失效：agent 进程已经退出",
     "cancelled": "已取消：这一轮被停了"
   },
+  "compact": {
+    "title": "自动压缩",
+    "auto": "自动（推荐）",
+    "at": "到 {{n}} 时",
+    "soon": "下次发话前就会压缩",
+    "now": "现在就压缩"
+  },
   "composer": {
     "placeholder": "发消息给 {{agent}}",
     "send": "发送（回车）",
@@ -123,7 +130,7 @@
     "queueRemove": "不发这条",
     "contextTitle": "上下文",
     "contextLeft": "还剩 {{left}}",
-    "contextFull": "快满了：开个新对话，或让 agent 先总结一下"
+    "contextFull": "快满了：在下面压缩一下，或者开个新对话"
   },
   "env": {
     "title": "环境信息",

@@ -1,15 +1,12 @@
 import { CornerDownLeft, ListOrdered, Paperclip, X } from "lucide-react";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
 import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
-import { type configWords, percent, tokens } from "./chat-panels.ts";
+import type { configWords } from "./chat-panels.ts";
 
-/** 输入框的几块零件：排着的几句、上下文用量、配置项的取值 */
+/** 输入框的几块零件：排着的几句、配置项的取值 */
 
 /** 排着等这一轮跑完再发的一句（带着它的附件） */
 export interface QueuedMessage {
@@ -83,57 +80,6 @@ export function QueueList({
         </div>
       ))}
     </section>
-  );
-}
-
-/**
- * 上下文用量（AI Elements 的 Context）：一根短条 + 百分比，悬停摊开用了多少、还剩多少；
- * 原来的小圆环在 10% 时像一个在转的加载圈（找茬 C28），换成横条。
- */
-export function ContextMeter({ used, size, label }: { used: number; size: number; label: string }) {
-  const { t } = useT();
-  const pct = percent(used, size);
-  const tone = pct >= 90 ? "text-destructive" : pct >= 75 ? "text-warn" : "text-muted-foreground";
-  return (
-    <HoverCard>
-      <HoverCardTrigger
-        delay={150}
-        closeDelay={100}
-        render={
-          <button
-            type="button"
-            data-composer-usage=""
-            aria-label={label}
-            className={cn(
-              "flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-full px-2 text-caption tabular-nums outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring",
-              tone,
-            )}
-          />
-        }
-      >
-        <span className="relative h-1 w-5 overflow-hidden rounded-full bg-current/20" aria-hidden>
-          <span
-            className="absolute inset-y-0 left-0 rounded-full bg-current"
-            style={{ width: `${Math.max(4, pct)}%` }}
-          />
-        </span>
-        {t("chat:composer.context", { percent: pct })}
-      </HoverCardTrigger>
-      <HoverCardContent side="top" align="end" sideOffset={8} className="flex w-64 flex-col gap-2.5 rounded-xl p-3">
-        <div className="flex items-baseline justify-between gap-3 text-body">
-          <span className="font-medium">{t("chat:composer.contextTitle")}</span>
-          <span className="text-caption text-muted-foreground tabular-nums">
-            {tokens(used)} / {tokens(size)}
-          </span>
-        </div>
-        <Progress value={pct} aria-label={label} />
-        <div className="flex justify-between text-caption text-muted-foreground tabular-nums">
-          <span>{pct}%</span>
-          <span>{t("chat:composer.contextLeft", { left: tokens(Math.max(0, size - used)) })}</span>
-        </div>
-        {pct >= 75 ? <p className="m-0 text-caption leading-snug text-warn">{t("chat:composer.contextFull")}</p> : null}
-      </HoverCardContent>
-    </HoverCard>
   );
 }
 

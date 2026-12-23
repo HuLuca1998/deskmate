@@ -99,10 +99,10 @@ export async function getEnvironment(id: string): Promise<Environment> {
   return must(readEnvironment(await request(ROUTES.sessionsGetEnvironment, { query: { id } })));
 }
 
-/** 改标题、改一个配置项（模型、模式、思考深度……，值要是这个配置项给的选项之一），或者归档 / 取消归档 */
+/** 改标题、改压缩线（null 回到自动）、改一个配置项（模型、模式、思考深度……，值要是这个配置项给的选项之一），或者归档 / 取消归档 */
 export async function updateSession(
   id: string,
-  patch: { title?: string; config?: { id: string; value: string }; archived?: boolean },
+  patch: { title?: string; config?: { id: string; value: string }; archived?: boolean; compactAt?: number | null },
 ): Promise<SessionMeta> {
   return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch } })));
 }

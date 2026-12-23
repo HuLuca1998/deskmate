@@ -111,6 +111,13 @@
     "expired": "Expired: the agent process exited",
     "cancelled": "Cancelled: the turn was stopped"
   },
+  "compact": {
+    "title": "Auto-compact",
+    "auto": "Automatic (recommended)",
+    "at": "At {{n}}",
+    "soon": "Compacts before your next message",
+    "now": "Compact now"
+  },
   "composer": {
     "placeholder": "Message {{agent}}",
     "send": "Send (Return)",
@@ -123,7 +130,7 @@
     "queueRemove": "Don't send this",
     "contextTitle": "Context",
     "contextLeft": "{{left}} left",
-    "contextFull": "Almost full: start a new chat, or ask the agent to summarize first"
+    "contextFull": "Almost full: compact it below, or start a new chat"
   },
   "env": {
     "title": "Environment",

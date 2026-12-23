@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { type AgentSettings, modelOptionOf } from "../../../../server/src/contract/chat/agents.ts";
+import { COMPACT_KEY, compactChoices } from "../../../../server/src/contract/chat/compact.ts";
 import type { Role } from "../../../../server/src/contract/chat/roles.ts";
 import { AGENT_IDS, type AgentId, type ConfigOption } from "../../../../server/src/contract/chat/views.ts";
 import type { RoleDraft } from "../../api/dispatch.ts";
@@ -35,6 +36,15 @@ interface RoleDialogProps {
   onClose(): void;
   onSave(draft: RoleDraft): Promise<boolean>;
 }
+
+/** 压缩线不是 agent 报的配置项，拼成一样的形状好用同一个下拉；拉没拉到模型表都能选 */
+const COMPACT_OPTION: ConfigOption = {
+  id: COMPACT_KEY,
+  name: COMPACT_KEY,
+  category: COMPACT_KEY,
+  value: "",
+  choices: compactChoices().map((n) => ({ value: String(n), name: String(n) })),
+};
 
 function ConfigField({
   label,
@@ -296,6 +306,16 @@ export function RoleDialog({
                 ))}
               </div>
             )}
+            <div data-role-compact="">
+              <ConfigField
+                label={words.name(COMPACT_OPTION)}
+                option={COMPACT_OPTION}
+                value={chosen[COMPACT_KEY]}
+                words={words}
+                disabled={pending}
+                onChange={(v) => setOption(COMPACT_KEY, v)}
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5">

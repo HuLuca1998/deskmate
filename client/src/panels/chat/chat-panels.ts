@@ -1,3 +1,4 @@
+import { COMPACT_KEY } from "../../../../server/src/contract/chat/compact.ts";
 import type { FormValue, PlanEntry } from "../../../../server/src/contract/chat/events.ts";
 import { type ChatItem, type ToolItem, toolSettled } from "../../../../server/src/contract/chat/fold.ts";
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
@@ -223,11 +224,18 @@ export interface ConfigWords {
 }
 
 export const configWords = (t: Translate): ConfigWords => ({
-  name: (o) => (o.category !== undefined && Object.hasOwn(ORDER, o.category) ? t(`chat:config.${o.category}`) : o.name),
+  name: (o) =>
+    o.category === COMPACT_KEY
+      ? t("chat:compact.title")
+      : o.category !== undefined && Object.hasOwn(ORDER, o.category)
+        ? t(`chat:config.${o.category}`)
+        : o.name,
   value: (o, v) =>
-    (o.category === "mode" || o.category === "thought_level") && VALUES.has(v)
-      ? t(`chat:config.value.${v}`)
-      : (o.choices.find((c) => c.value === v)?.name ?? v),
+    o.category === COMPACT_KEY
+      ? t("chat:compact.at", { n: tokens(Number(v)) })
+      : (o.category === "mode" || o.category === "thought_level") && VALUES.has(v)
+        ? t(`chat:config.value.${v}`)
+        : (o.choices.find((c) => c.value === v)?.name ?? v),
 });
 
 /**
