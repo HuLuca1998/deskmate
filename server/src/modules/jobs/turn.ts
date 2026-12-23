@@ -116,7 +116,8 @@ export class Turns {
     const report = job.report;
     const ws = job.workspace;
     const dir = ws?.dir ?? e.d.projectPath(job.projectId) ?? process.cwd();
-    if (ws && job.perms.commit === "system")
+    // 只在它自己的工作区里替它提交：共用主人的主检出时 git add -A 会把主人手头没提交的改动、没跟踪的文件一起提交掉
+    if (ws?.own && job.perms.commit === "system")
       await sys.commitAll(
         dir,
         `${job.label}: ${cut(report?.summary.split(/[.\u3002\n]/)[0] || `turn ${job.turn}`, 64)}\n\n${report?.summary ?? ""}\n\nCommitted by Deskmate for job ${job.id}.`,
