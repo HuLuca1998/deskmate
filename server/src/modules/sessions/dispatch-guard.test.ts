@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agy } from "../../chat/agents/agy.ts";
 import { codex } from "../../chat/agents/codex.ts";
-import { accessOf, covers, needed } from "../../chat/dispatch/access.ts";
+import {
+  accessOf,
+  capChosen,
+  covers,
+  needed,
+} from "../../chat/dispatch/access.ts";
 import { tick, tree } from "./dispatch-harness.test.ts";
 import { until } from "./harness.test.ts";
 
@@ -194,4 +199,36 @@ test("中间一层的档不够：它的放行交给它的上级定，不直接�
   assert.deepEqual(t.owner.list(), []);
   t.agents.release("g");
   t.sessions.shutdown();
+});
+
+test("下级的权限模式不能比上级高：高了、认不出的压到上级那一档；本来就不高的、没写的原样", () => {
+  const cap = (
+    mode: string | undefined,
+    lead: Parameters<typeof capChosen>[1],
+    a = codex,
+  ) =>
+    capChosen(
+      { model: "m", ...(mode === undefined ? {} : { mode }) },
+      lead,
+      a.access,
+      a.modeFor,
+    );
+  // 只读档的上级建一个「全都不问」的角色派出去：压回只读
+  assert.deepEqual(cap("agent-full-access", "ask"), {
+    model: "m",
+    mode: "read-only",
+  });
+  assert.deepEqual(cap("agent", "edit"), {
+    model: "m",
+    mode: "workspace-write",
+  });
+  // 认不出的模式不能当成最低一档放过去
+  assert.deepEqual(cap("yolo", "auto"), { model: "m", mode: "agent" });
+  // 不高于上级的不动；没写模式的不替它加
+  assert.deepEqual(cap("read-only", "full"), { model: "m", mode: "read-only" });
+  assert.deepEqual(cap("agent", "auto"), { model: "m", mode: "agent" });
+  assert.deepEqual(cap(undefined, "ask"), { model: "m" });
+  // agy 没有「全都不问」的模式：上级是 full 时退到它有的最高一档
+  assert.deepEqual(cap("nope", "full", agy), { model: "m", mode: "auto" });
+  assert.deepEqual(cap("auto", "ask", agy), { model: "m", mode: "default" });
 });

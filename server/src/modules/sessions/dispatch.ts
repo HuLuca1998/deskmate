@@ -1,3 +1,5 @@
+import { AGENTS } from "../../chat/agents/index.ts";
+import { capChosen } from "../../chat/dispatch/access.ts";
 import { jobOf, planOf } from "../../chat/dispatch/answer.ts";
 import {
   lastReply,
@@ -282,10 +284,17 @@ export class DispatchService {
         error:
           "Could not create a separate workspace (is the project a git repository with at least one commit?). Start the helper without workspace, or fix that first.",
       };
+    // 角色里写的权限模式不能比上级现在的档高（角色是 agent 自己能建的）
+    const chosen = capChosen(
+      role.chosen,
+      this.d.sessions.access(me),
+      AGENTS[role.agent].access,
+      AGENTS[role.agent].modeFor,
+    );
     const meta = await this.d.sessions.create(lead.projectId, role.agent, {
       parent: me,
       role: role.code,
-      chosen: role.chosen,
+      chosen,
       ...(step ? { step } : {}),
       ...space,
     });
@@ -295,7 +304,7 @@ export class DispatchService {
       id: child.id,
       role: role.code,
       agent: role.agent,
-      chosen: role.chosen,
+      chosen,
       parent: me,
     });
     // 标题用任务书的开头：不然会取到第一句话，那是 Deskmate 的信封

@@ -41,3 +41,26 @@ export function needed(
     kind === "edit" || kind === "delete" || kind === "move" ? "edit" : "auto";
   return covers(asker, base) ? "full" : base;
 }
+
+/**
+ * 下级的权限档只能逐级收窄（adr-026 §3.1）：角色配置里写的模式比上级现在的档高、或者认不出是哪一档的，
+ * 换成这家不超过上级那一档的最高模式；这家连那样的模式都没有，就去掉这一项、用它自己的默认。
+ * 角色是 agent 自己能建的（agents__role_new），不压的话只读档的上级建一个「全都不问」的角色派出去，就绕过了主人设的权限。
+ */
+export function capChosen(
+  chosen: Readonly<Record<string, string>>,
+  lead: Access,
+  read: ((mode: string) => Access | undefined) | undefined,
+  modeFor: ((tier: Access) => string | undefined) | undefined,
+): Record<string, string> {
+  const mode = chosen.mode;
+  if (mode === undefined) return { ...chosen };
+  const tier = read?.(mode);
+  if (tier && covers(lead, tier)) return { ...chosen };
+  const { mode: _over, ...rest } = chosen;
+  for (let i = rank(lead); i >= 0; i--) {
+    const fit = modeFor?.(ACCESS[i] as Access);
+    if (fit !== undefined) return { ...rest, mode: fit };
+  }
+  return rest;
+}
