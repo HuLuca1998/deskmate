@@ -213,9 +213,6 @@ const MANAGER: KernelTool[] = [
         trial: s(
           "Comparison id: jobs with the same id are the same task given to different models",
         ),
-        handoff: b(
-          "Default true: when its context is nearly full, continue in a fresh session with a handoff",
-        ),
       },
       ["role"],
     ),

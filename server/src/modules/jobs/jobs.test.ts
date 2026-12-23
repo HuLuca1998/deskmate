@@ -365,7 +365,7 @@ test("事件按游标取；jobs__wait 等到下一条叫醒的事件就回，带
   w.ctx.agents.release("e");
 });
 
-test("上下文快满：续派前带交接换一个新会话，活单、工作区不变", async () => {
+test("上下文快满、撞上限：续派一直是同一个会话，压缩交给 agent 自己", async () => {
   const w = await world();
   const r = await w.call("jobs__start", {
     role: "worker",
@@ -375,25 +375,27 @@ test("上下文快满：续派前带交接换一个新会话，活单、工作�
   await until(() => w.events.find((e) => e.kind === "turn_ended"));
   const raw = w.ctx.sessions.raw(String(r.session));
   assert.ok(raw);
-  raw.usage = { used: 90, size: 100 };
-  const sent = await w.call("jobs__send", {
-    job: r.job,
-    message: "TASK:echo second",
-  });
-  assert.equal(sent.handoff, true);
-  assert.notEqual(sent.session, r.session);
-  const job = w.store.job(String(r.job));
-  assert.equal(job?.sessions.length, 2);
+  raw.usage = { used: 99, size: 100 };
+  const before = w.store.job(String(r.job));
+  assert.ok(before);
+  before.reason = "its context or turn limit was reached";
+  await w.call("jobs__send", { job: r.job, message: "TASK:echo second" });
   const p = await until(() =>
     w.ctx.agents.seen.prompts.find((x) => x.includes("TASK:echo second")),
   );
-  assert.match(p, /You are taking over a job from a previous session/);
-  // 旧会话的工具不再算数
-  const old = await w.task(String(r.session), "task__report", {
+  assert.doesNotMatch(p, /taking over|接手/);
+  assert.deepEqual(w.store.job(String(r.job))?.sessions, [String(r.session)]);
+  await until(
+    () => w.events.filter((e) => e.kind === "turn_ended").length === 2,
+  );
+  // 用量高不是要管理者管的事
+  assert.equal(kinds(w).includes("context_high"), false);
+  // 会话没换，它往上的工具照样算数
+  const tell = await w.task(String(r.session), "task__report", {
     summary: "x",
     items: [],
   });
-  assert.equal(old.isError, true);
+  assert.equal(tell.isError, false);
 });
 
 test("管理者放行超出它自己的上限：这次放行转给主人", async () => {

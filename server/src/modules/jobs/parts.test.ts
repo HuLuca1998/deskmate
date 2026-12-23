@@ -37,7 +37,6 @@ const job = (over: Partial<Job> = {}): Job => ({
   limits: { softS: 60, graceS: 10, minWorkS: 0 },
   cleanup: [],
   ruleSets: [],
-  handoff: true,
   priority: 0,
   sessions: ["s1"],
   life: "idle",

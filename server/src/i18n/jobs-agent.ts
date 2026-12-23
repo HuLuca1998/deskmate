@@ -65,7 +65,6 @@ export const ZH = {
     directive: "指示",
     rework: "验收意见（返工）",
     time: "时限",
-    handoff: "交接",
   },
   head: (what: string) =>
     `[Deskmate · 来自你的上级（管理者）· 自动送达 · ${what}]`,
@@ -76,16 +75,6 @@ export const ZH = {
   reworkHead: "交付没有通过验收，接着做。没过的：",
   reworkTail:
     "授权表不变：动公共接口、范围外的东西之前先用 task__ask 问。做完再调 task__report。",
-  noReport: "（没有交过报告）",
-  handoff: (report: string, decided: string[]) =>
-    [
-      "你在接手一件活：前一个会话停了，你没有它的记忆。它最后交的报告：",
-      report,
-      decided.length ? `管理者已经给过的决定：\n${decided.join("\n")}` : "",
-      "先调 task__brief 读完整的任务书和授权表；自己去核仓库的实际状态（git log、git status、测试），不要只信摘要；把没做完的做完、提交，用 task__report 交活。",
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
   tooEarly: (worked: number, min: number, left: number) =>
     `你只干了 ${worked} 分钟就交了，这件活预计至少要 ${min} 分钟。清单里没做完的接着做（还剩约 ${left} 分钟）；真做不到的写清试过什么，再调 task__report。`,
   /** 「等着」一类的默认做法（task__ask 拒收） */

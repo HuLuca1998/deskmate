@@ -350,7 +350,6 @@ async function start(
       : {}),
     ...(str(a.trial) ? { trial: str(a.trial).slice(0, 64) } : {}),
     ...(a.workspace === "shared" ? { shared: true } : {}),
-    handoff: a.handoff !== false,
     priority: num(a.priority, -100, 100, 0),
     sessions: [],
     life: "idle",

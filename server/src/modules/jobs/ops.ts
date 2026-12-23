@@ -2,9 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fail, num, type Out, rec, str } from "./args.ts";
 import type { Engine } from "./engine.ts";
-import { currentSession, isLive, type Job, type Manager } from "./model.ts";
+import { isLive, type Job, type Manager } from "./model.ts";
 import * as sys from "./sys.ts";
-import { cut, envelope, handoffText, minutes } from "./text.ts";
+import { cut, envelope, minutes } from "./text.ts";
 
 /** 管理者动活单（adr-036 §5）：送话、答复、停、评分、关单 */
 
@@ -43,72 +43,16 @@ export async function send(
   }
   const kind = a.kind === "rework" ? "rework" : "directive";
   const mode = a.mode === "queue" || a.mode === "interrupt" ? a.mode : "steer";
-  // 上下文快满了、要开新一轮：先带交接换会话（§8.7）
-  let handoff = false;
-  if (
-    !isLive(job.life) &&
-    job.life !== "queued" &&
-    job.handoff &&
-    job.sessions.length > 0
-  ) {
-    const raw = e.d.sessions.raw(currentSession(job));
-    const full =
-      raw?.usage && raw.usage.size > 0 ? raw.usage.used / raw.usage.size : 0;
-    if (full > 0.85 || job.reason === "its context or turn limit was reached") {
-      const got = await handover(e, job);
-      if (got) return got;
-      handoff = true;
-    }
-  }
   if (kind === "rework") job.autoLeft = job.acceptance?.autoContinue ?? 0;
   const text = envelope(job, kind, message);
-  const delivery = await e.deliver(
-    job,
-    handoff ? `${handoffText(job, job.report)}\n\n${text}` : text,
-    mode,
-  );
+  const delivery = await e.deliver(job, text, mode);
   return {
     ok: {
       delivery,
       turn: job.turn,
       state: job.life,
-      ...(handoff ? { handoff: true, session: currentSession(job) } : {}),
     },
   };
-}
-
-/** 换一个新会话接着干：同一家 agent、同一个工作区；旧的留着给人看 */
-async function handover(e: Engine, job: Job): Promise<Out | undefined> {
-  try {
-    const old = e.d.sessions.raw(currentSession(job));
-    const meta = await e.d.sessions.create(job.projectId, job.agent, {
-      manager: job.manager,
-      role: job.role,
-      chosen: old?.chosen ?? {},
-      ...(job.workspace?.own
-        ? {
-            cwd: job.workspace.dir,
-            ...(job.workspace.branch ? { branch: job.workspace.branch } : {}),
-          }
-        : {}),
-    });
-    job.sessions = [...job.sessions, meta.id];
-    await e.d.sessions.update(meta.id, { title: `${job.title} (continued)` });
-    e.d.roles.began({
-      id: meta.id,
-      role: job.role,
-      agent: job.agent,
-      chosen: old?.chosen ?? {},
-      parent: `manager:${job.manager}`,
-    });
-    e.touch(job);
-    return undefined;
-  } catch (err) {
-    return fail(
-      "E_CONTEXT_FULL",
-      `Could not start a fresh session: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
 }
 
 export function answer(e: Engine, job: Job, a: Record<string, unknown>): Out {

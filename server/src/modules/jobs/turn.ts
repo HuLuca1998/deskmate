@@ -161,7 +161,8 @@ export class Turns {
         "the turn was cancelled (by the owner in the app, or by the agent)";
     } else if (stop === "max_tokens" || stop === "max_turn_requests") {
       outcome = "interrupted";
-      reason = "its context or turn limit was reached";
+      reason =
+        "its context or turn limit was reached; send again to continue in the same session";
     } else if (stop !== "end_turn") {
       const detail = events.findLast((x) => x.type === "error");
       const text =
@@ -267,17 +268,6 @@ export class Turns {
         worked,
       ),
     );
-    if (
-      raw?.usage &&
-      raw.usage.size > 0 &&
-      raw.usage.used / raw.usage.size > 0.8
-    )
-      e.emit(job, "context_high", "carry", [
-        `CONTEXT ${Math.round((raw.usage.used / raw.usage.size) * 100)}% used`,
-        job.handoff
-          ? "the next jobs__send continues in a fresh session with a handoff"
-          : "consider a new job",
-      ]);
     if (st) {
       e.stopping.delete(job.id);
       for (const done of st.done) done();

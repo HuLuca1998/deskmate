@@ -127,20 +127,13 @@ export function briefOf(job: Job, extra: { leases?: string[] }): string {
   return parts.join("\n\n");
 }
 
-export type EnvelopeKind =
-  | "task"
-  | "answer"
-  | "directive"
-  | "rework"
-  | "time"
-  | "handoff";
+export type EnvelopeKind = "task" | "answer" | "directive" | "rework" | "time";
 
 const EN_KINDS: Record<Exclude<EnvelopeKind, "answer">, string> = {
   task: "task",
   directive: "instruction",
   rework: "review of your delivery · rework",
   time: "time limit",
-  handoff: "handoff",
 };
 
 /** 管理者发来的一句话套上信封（§4.4）：固定开头，写明来自上级、是哪一种、对应哪条请求 */
@@ -196,30 +189,6 @@ export function tooEarlyText(
   return zhOf(job)
     ? ZH.tooEarly(worked, min, left)
     : `You handed in after ${worked} minutes; this task is expected to take at least ${min}. Keep working on what is not done (about ${left} more minutes); for anything truly impossible, say what you tried, then call task__report again.`;
-}
-
-/** 换会话接手的第一句话（§8.7，实测过跨 agent 接手） */
-export function handoffText(job: Job, from: Report | undefined): string {
-  const zh = zhOf(job);
-  const decided = job.asks
-    .filter((a) => a.answer && a.by !== "default")
-    .map((a) => `- ${a.question} → ${a.answer}`);
-  const report = from
-    ? JSON.stringify(from, null, 1)
-    : zh
-      ? ZH.noReport
-      : "(none)";
-  if (zh) return ZH.handoff(report, decided);
-  return [
-    "You are taking over a job from a previous session, which had to stop. You have none of its memory. What it handed in last:",
-    report,
-    decided.length
-      ? `Decisions the manager already gave:\n${decided.join("\n")}`
-      : "",
-    "Call task__brief now to read the full brief and your authority. Check the actual state of the repository yourself (git log, git status, the test suite) instead of trusting the summary, finish what is unfinished, commit, and hand in with task__report.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 }
 
 /** 「等着」一类的默认做法（task__ask 拒收） */

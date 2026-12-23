@@ -158,7 +158,6 @@ export interface Job {
   ruleSets: string[];
   rulesText?: string;
   trial?: string;
-  handoff: boolean;
   priority: number;
   sessions: string[];
   workspace?: { dir: string; branch?: string; base?: string; own: boolean };
@@ -328,7 +327,6 @@ const readJobRaw = obj({
   ruleSets: strs(20, 64),
   rulesText: opt(str(50_000)),
   trial: opt(str(64)),
-  handoff: bool,
   priority: int,
   sessions: strs(50, 64),
   shared: opt(bool),
