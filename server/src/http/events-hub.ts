@@ -48,7 +48,7 @@ export class EventHub {
       try {
         listener(event);
       } catch (err) {
-        console.warn(`[events] ${type} 的一个订阅者出错：`, err);
+        console.warn(`[events] ${type} listener failed:`, err);
       }
     }
     return event;

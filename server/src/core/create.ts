@@ -308,7 +308,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
         try {
           await run();
         } catch (err) {
-          host.log(`[shutdown] ${name} 出错：${String(err)}`);
+          host.log(`[shutdown] ${name} failed: ${String(err)}`);
         }
       };
       try {
