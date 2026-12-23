@@ -133,7 +133,7 @@ export function readWorkbenchState(
   known?: readonly string[],
 ): WorkbenchState {
   const r = record(raw);
-  if (!r || r.v !== 1) return EMPTY_WORKBENCH;
+  if (r?.v !== 1) return EMPTY_WORKBENCH;
   const slots: Record<string, WorkbenchSlot> = {};
   for (const [key, value] of Object.entries(record(r.slots) ?? {})) {
     if (Object.keys(slots).length >= MAX_SLOTS) break;

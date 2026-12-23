@@ -190,6 +190,7 @@ export async function deleteKeptSpace(
   project: { id: string; path: string },
   dir: string,
 ): Promise<void> {
+  // biome-ignore lint/complexity/useOptionalChain: 写成可选链 TypeScript 就不把后面的 spaces 收窄了
   if (!spaces || !spaces.dirs(project.id).includes(dir))
     throw new ApiError(ERRORS.invalid, { field: "dir" });
   const s = sessions.find((x) => x.cwd === dir && !x.parent);

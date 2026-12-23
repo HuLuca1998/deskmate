@@ -7,7 +7,7 @@ import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { inertDesktop } from "../core/desktop.ts";
 import { testCore } from "../testing/core.ts";
-import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
+import { REPLAY_WINDOW } from "./events-hub.ts";
 import { mountAll } from "./mount.ts";
 import { BODY_LIMIT, createApiServer, listen } from "./server.ts";
 
