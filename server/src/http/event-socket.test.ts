@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import net from "node:net";
 import { after, before, test } from "node:test";
 import { readEvent, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
@@ -118,4 +119,24 @@ test("拒绝：令牌不对 401，Host 不是本机 403，别的网页来的（O
   );
   assert.equal(await upgrade({ Host: `evil.example:${port}` }), 403);
   assert.equal(await upgrade({ Origin: "https://evil.example" }), 403);
+});
+
+test("升级请求的地址解析不了（//、不成形的）：回 400，主进程不抛未捕获异常，之后照常能连", async () => {
+  const raw = (target: string) =>
+    new Promise<string>((resolve, reject) => {
+      const socket = net.connect(port, "127.0.0.1", () => {
+        socket.write(
+          `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n`,
+        );
+      });
+      let got = "";
+      socket.on("data", (c) => {
+        got += c;
+      });
+      socket.on("close", () => resolve(got.split("\r\n")[0] ?? ""));
+      socket.on("error", reject);
+    });
+  assert.match(await raw("//"), /400/);
+  assert.match(await raw("http://[::"), /400/);
+  assert.equal(await upgrade({}), 101);
 });

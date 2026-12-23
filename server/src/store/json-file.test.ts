@@ -232,3 +232,17 @@ test("旧写完成时重建的空目录被清理，renameSync 失败也清理临
   assert.deepEqual(fs.readdirSync(dir), []);
   next.discard();
 });
+
+test("存盘读坏了：回 null 让调用方退回默认值，但先把坏文件留一份（不然下一次写就盖掉了）；不存在的不留", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jf-bad-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "settings.json"), '{"theme": "da');
+  assert.equal(new JsonFile(dir, "settings.json").read(), null);
+  assert.equal(
+    fs.readFileSync(path.join(dir, "settings.json.corrupt"), "utf8"),
+    '{"theme": "da',
+  );
+  assert.equal(new JsonFile(dir, "nope.json").read(), null);
+  assert.equal(fs.existsSync(path.join(dir, "nope.json.corrupt")), false);
+});

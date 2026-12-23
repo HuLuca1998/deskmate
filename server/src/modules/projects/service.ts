@@ -229,7 +229,8 @@ export class ProjectService {
     this.changed();
     this.deps.values?.drop(id);
     this.deps.onRemoved(id);
-    return this.projects;
+    // 回的清单要和 list() 一个样（带上每个变量填没填）：界面拿它盖缓存，少了这一项，其余项目的变量全显示成没填
+    return this.list();
   }
 
   /** 项目里的路径是什么；跑出项目根的一律当不存在（不替别处探路） */

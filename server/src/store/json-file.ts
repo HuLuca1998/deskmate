@@ -29,12 +29,27 @@ export class JsonFile {
 
   read(): unknown {
     if (!this.dir) return null;
+    const file = path.join(this.dir, this.name);
+    let text: string;
     try {
-      return JSON.parse(
-        fs.readFileSync(path.join(this.dir, this.name), "utf8"),
-      );
+      text = fs.readFileSync(file, "utf8");
     } catch {
-      return null; /* 不存在或损坏的存盘由调用方回退默认值。 */
+      return null; /* 不存在（或读不了）：调用方回退默认值。 */
+    }
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      // 文件在、但读坏了：调用方会退回默认值，下一次写就把原文件盖掉。先留一份，主人（或我们）还能捞回来
+      try {
+        fs.copyFileSync(file, `${file}.corrupt`);
+        console.warn(
+          `[store] ${this.name} is not valid JSON, kept a copy as ${this.name}.corrupt:`,
+          err,
+        );
+      } catch {
+        /* 留不下备份也不挡启动 */
+      }
+      return null;
     }
   }
 
