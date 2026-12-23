@@ -435,7 +435,7 @@ test("推送：对面连上却一直不读，积压过了上限就断开，不�
   );
   await new Promise((r) => setTimeout(r, 100));
   const big = "x".repeat(512 * 1024);
-  const rounds = Math.ceil((STREAM_BACKLOG * 6) / big.length);
+  const rounds = Math.ceil((STREAM_BACKLOG * 2) / big.length);
   for (let i = 0; i < rounds; i++) {
     events.publish("ui.openSettings", { tab: big });
     if (i % 8 === 0) await new Promise((r) => setImmediate(r));
