@@ -121,6 +121,8 @@ const sessionMeta = obj({
   branch: opt(str(500)),
   /** 外部管理者派来的活单（adr-036）：管理者的编号 */
   manager: opt(str(64)),
+  /** 用到多少 token 就压缩上下文（contract/chat/compact.ts）；没有就是 agent 自己定 */
+  compactAt: opt(num),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

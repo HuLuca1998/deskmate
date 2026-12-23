@@ -67,6 +67,10 @@ export const agy: AgentAdapter = {
 
   whenBusy: "merge",
 
+  // 1.5.30 实测：AGY_CLI_AUTO_COMPACT_OVERRIDE 只有终端版认，acp 下不理它，所以不写 compactEnv；
+  // `/compact` 在 acp 下管用，但不发任何消息
+  compactSilent: true,
+
   // 1.5.27 实测的四个模式；plan 只做计划，按最低一档；agy 没有「全都不问」的模式
   access: (mode) => AGY_ACCESS[mode],
   // plan 只做计划不干活，ask 一档用 default

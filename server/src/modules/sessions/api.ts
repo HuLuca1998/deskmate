@@ -5,6 +5,7 @@ import {
   STORED_NAME,
 } from "../../contract/chat/attachments.ts";
 import { branchNameOk } from "../../contract/chat/branch-name.ts";
+import { readCompactAt } from "../../contract/chat/compact.ts";
 import { AGENT_IDS } from "../../contract/chat/views.ts";
 import { rec } from "../../http/input.ts";
 import type { Handler } from "../../http/router.ts";
@@ -55,6 +56,7 @@ export const sessionsApi = (service: SessionService) => ({
       title?: string;
       config?: { id: string; value: string };
       archived?: boolean;
+      compactAt?: number | null;
     } = {};
     if (b.title !== undefined) {
       if (typeof b.title !== "string" || b.title.length > 200)
@@ -71,6 +73,12 @@ export const sessionsApi = (service: SessionService) => ({
       if (typeof b.archived !== "boolean")
         throw new ApiError(ERRORS.invalid, { field: "archived" });
       patch.archived = b.archived;
+    }
+    if (b.compactAt !== undefined) {
+      const line = b.compactAt === null ? null : readCompactAt(b.compactAt);
+      if (line === undefined)
+        throw new ApiError(ERRORS.invalid, { field: "compactAt" });
+      patch.compactAt = line;
     }
     return service.update(idOf(b.id), patch);
   }) satisfies Handler,

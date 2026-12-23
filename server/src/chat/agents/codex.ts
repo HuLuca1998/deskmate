@@ -23,6 +23,16 @@ const CODEX_ACCESS: Record<string, Access | undefined> = {
   "agent-full-access": "full",
 };
 
+/** 主人自己设过 CODEX_CONFIG 的：只加我们那一项，别的原样留着；读不懂就当没设过 */
+function codexConfig(base: Readonly<Record<string, string | undefined>>): Rec {
+  try {
+    const have: unknown = JSON.parse(base.CODEX_CONFIG ?? "{}");
+    return isRec(have) ? have : {};
+  } catch {
+    return {};
+  }
+}
+
 export const codex: AgentAdapter = {
   id: "codex",
   name: "Codex",
@@ -37,15 +47,16 @@ export const codex: AgentAdapter = {
   whenBusy: "queue",
   steerMethod: "_session/steering",
 
+  // 0.177 实测：用到这条线它自己压，一轮当中也压
+  compactEnv: (tokens, base) => ({
+    CODEX_CONFIG: JSON.stringify({
+      ...codexConfig(base),
+      model_auto_compact_token_limit: tokens,
+    }),
+  }),
+
   noNativeAgentsEnv(base) {
-    // 主人自己设过 CODEX_CONFIG 的：只加这一项，别的原样留着
-    let config: Rec = {};
-    try {
-      const have: unknown = JSON.parse(base.CODEX_CONFIG ?? "{}");
-      if (isRec(have)) config = have;
-    } catch {
-      // 读不懂就当没设过
-    }
+    const config = codexConfig(base);
     const agents = isRec(config.agents) ? config.agents : {};
     return {
       CODEX_CONFIG: JSON.stringify({

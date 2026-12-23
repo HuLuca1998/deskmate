@@ -50,6 +50,8 @@ export interface LiveDeps {
   bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
   /** 起进程时多放进环境的（项目环境变量的值，adr-031 §2）；不放进对话、不进系统提示词 */
   env?(): Promise<Record<string, string> | undefined> | undefined;
+  /** 主人给这个对话定的压缩线（token 数）；没定回 undefined，由 agent 自己定 */
+  compactAt?(): number | undefined;
   /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
   nativeAgent?(): void;
   /** 一轮结束了（含轮外的话说完）：记录已经记好 */
@@ -64,6 +66,8 @@ export interface LiveDeps {
 }
 
 const QUIET_MS = 3000;
+/** 两家都认的压缩命令 */
+const COMPACT = "/compact";
 
 export class LiveSession {
   private readonly d: LiveDeps;
@@ -92,6 +96,8 @@ export class LiveSession {
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
+  /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
+  private compactAt: number | undefined;
 
   constructor(deps: LiveDeps) {
     this.d = deps;
@@ -139,10 +145,13 @@ export class LiveSession {
     const native = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
     // 项目环境变量：只差进环境（以找 agent 时读到的 shell 环境为底，process.ts 再并）
     const project = await d.env?.();
-    const env =
-      native || (project && Object.keys(project).length > 0)
-        ? { ...project, ...native }
-        : undefined;
+    this.compactAt = d.compactAt?.();
+    const compact =
+      this.compactAt === undefined
+        ? undefined
+        : agent.compactEnv?.(this.compactAt, { ...process.env, ...native });
+    const extra = { ...project, ...native, ...compact };
+    const env = Object.keys(extra).length > 0 ? extra : undefined;
     await loadAcp();
     const link = await AgentLink.open(
       d.launch(
@@ -292,8 +301,10 @@ export class LiveSession {
     clearTimeout(this.idle);
     let stop = "error";
     try {
+      this.refresh();
       const link = await this.ensure();
       this.report();
+      if (!this.stopAsked && this.overLine()) await this.compact(link);
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
       const preface = this.preface;
       this.preface = undefined;
@@ -301,11 +312,13 @@ export class LiveSession {
       const said = `${text}${extra?.tail ?? ""}`;
       stop = this.stopAsked
         ? "cancelled"
-        : await link.prompt(
-            this.acpId,
-            preface === undefined ? said : `${preface}\n\n${said}`,
-            extra?.blocks,
-          );
+        : text.trim() === COMPACT && !preface
+          ? await this.compact(link)
+          : await link.prompt(
+              this.acpId,
+              preface === undefined ? said : `${preface}\n\n${said}`,
+              extra?.blocks,
+            );
       // 并进来的话（adr-036 §4.4）：agy 收到一轮中途的话时上一轮先以正常结束收场，再接着干；等它们都回来才算这一轮结束
       while (this.merged.length > 0) {
         const next = this.merged.shift();
@@ -328,6 +341,57 @@ export class LiveSession {
       this.report();
       this.armIdle();
       d.turnEnd?.(stop);
+    }
+  }
+
+  /** 压缩线改过、而这家只在起进程时读它：放掉旧进程，马上会重新接上同一个会话 */
+  private refresh(): void {
+    if (
+      !this.link ||
+      !this.agent.compactEnv ||
+      this.compactAt === this.d.compactAt?.()
+    )
+      return;
+    const old = this.link;
+    this.link = undefined;
+    old.close();
+  }
+
+  /** 自己不会按主人的线压缩的那家（没有 compactEnv）：用量过线了没有 */
+  private overLine(): boolean {
+    const line = this.d.compactAt?.();
+    const used = this.d.stored().usage?.used;
+    return (
+      !this.agent.compactEnv &&
+      line !== undefined &&
+      used !== undefined &&
+      used >= line
+    );
+  }
+
+  /** 让 agent 压缩上下文；这家自己不出卡的补一张 */
+  private async compact(link: AgentLink): Promise<string> {
+    const card = (status: "in_progress" | "completed" | "failed") => {
+      if (this.agent.compactSilent)
+        this.d.record({
+          t: Date.now(),
+          type: "tool",
+          tool: { ...tool, status },
+        });
+    };
+    const tool = {
+      id: `compact-${randomUUID()}`,
+      title: "Compact conversation",
+      kind: "think" as const,
+    };
+    card("in_progress");
+    try {
+      const stop = await link.prompt(this.acpId, COMPACT);
+      card(stop === "end_turn" ? "completed" : "failed");
+      return stop;
+    } catch (err) {
+      card("failed");
+      throw err;
     }
   }
 

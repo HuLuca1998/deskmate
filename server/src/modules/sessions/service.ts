@@ -7,6 +7,7 @@ import { message } from "../../chat/live.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
+import { withCompact } from "../../contract/chat/compact.ts";
 import {
   type AskContent,
   type ChatEvent,
@@ -456,6 +457,8 @@ export class SessionService extends SessionCore {
       title?: string;
       config?: { id: string; value: string };
       archived?: boolean;
+      /** 压缩线（token 数）；null 是回到自动 */
+      compactAt?: number | null;
     },
   ): Promise<SessionMeta> {
     if (patch.archived === true && this.stored(id).archivedAt === undefined)
@@ -475,6 +478,8 @@ export class SessionService extends SessionCore {
       const { archivedAt: _, ...rest } = s;
       s = rest;
     }
+    if (patch.compactAt !== undefined)
+      s = { ...s, chosen: withCompact(s.chosen, patch.compactAt) };
     const c = patch.config;
     if (c) {
       // 按主人看到的那份查：没连着进程时是模型表里最新的选项，选中的记进 chosen，进程起来后照着设

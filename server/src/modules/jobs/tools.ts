@@ -130,7 +130,7 @@ const MANAGER: KernelTool[] = [
         options: {
           type: "object",
           description:
-            'Agent settings by config id, e.g. {"model":"…","reasoning_effort":"high"}',
+            'Agent settings by config id, e.g. {"model":"…","reasoning_effort":"high"}. "compact_at":"200000" sets how many tokens it uses before it compacts its own context (default: the agent decides)',
         },
         like: s("Code of an existing role to clone"),
       },

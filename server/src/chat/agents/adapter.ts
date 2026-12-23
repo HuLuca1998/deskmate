@@ -85,6 +85,16 @@ export interface AgentAdapter extends Command {
    * 目标的验收角色优先用有这种模式的一家（adr-026 §3.14）：既改不了东西，又不用为每条 ls、cat 找人放行
    */
   readOnlyMode?: string;
+  /**
+   * 「用到 tokens 就压缩上下文」这家怎么设：起进程要多带的环境变量（base 同上，已有的设置要合并）。
+   * 不写的，由 live 在发下一句话之前看用量，过了线先替主人发一次 `/compact`
+   */
+  compactEnv?(
+    tokens: number,
+    base: Readonly<Record<string, string | undefined>>,
+  ): Record<string, string>;
+  /** 压缩时这家自己不出工具卡：由 Deskmate 补一张，不然主人只看到它停了十几秒 */
+  compactSilent?: boolean;
   /** 这次工具调用是不是在用这家自带的子 agent：硬开关漏了的，对话那一层凭它认出来 */
   nativeAgentCall?(raw: Rec): boolean;
 }

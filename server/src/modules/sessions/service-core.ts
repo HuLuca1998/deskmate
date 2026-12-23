@@ -17,6 +17,7 @@ import type {
   FileHit,
   FileRef,
 } from "../../contract/chat/attachments.ts";
+import { COMPACT_KEY, readCompactAt } from "../../contract/chat/compact.ts";
 import type {
   AskContent,
   ChatEvent,
@@ -294,6 +295,8 @@ export class SessionCore {
       config: this.configOf(s),
       status: e?.status ?? "idle",
     };
+    const line = readCompactAt(s.chosen[COMPACT_KEY]);
+    if (line !== undefined) meta.compactAt = line;
     if (e?.error) meta.error = e.error;
     return meta;
   }
@@ -354,6 +357,7 @@ export class SessionCore {
         cwd: () => this.cwdOf(id),
         ready: () => this.spaceReady(id),
         idleMs: this.d.idleMs,
+        compactAt: () => readCompactAt(this.stored(id).chosen[COMPACT_KEY]),
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
