@@ -74,7 +74,8 @@
       "addScene": "Add scenario",
       "removeScene": "Remove scenario",
       "intro": "Role description",
-      "introPlaceholder": "Describe the role, rules, and expected output (appended to its system prompt)"
+      "introPlaceholder": "Describe the role, rules, and expected output (appended to its system prompt)",
+      "codeTaken": "Another role already uses this code. Pick a different one."
     },
     "configs": {
       "allAgents": "All agents",

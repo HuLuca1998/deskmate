@@ -90,16 +90,25 @@ export function parseScoreInput(raw: string): number | undefined {
 export interface RoleDraftCheck {
   ok: boolean;
   codeError: boolean;
+  /** 新建时填的代码已经有角色在用（存下去会把那个角色盖掉） */
+  codeTaken: boolean;
 }
 
 /** 校验新建/编辑角色表单：名称必填且 ≤100；新建时代码可留空（由后端生成），填了必须符合 ROLE_CODE */
-export function validateRoleDraft(name: string, code: string, editing: boolean): RoleDraftCheck {
+export function validateRoleDraft(
+  name: string,
+  code: string,
+  editing: boolean,
+  taken: readonly string[] = [],
+): RoleDraftCheck {
   const trimmedName = name.trim();
   const trimmedCode = code.trim();
   const codeError = !editing && trimmedCode.length > 0 && !ROLE_CODE.test(trimmedCode);
+  const codeTaken = !editing && trimmedCode.length > 0 && taken.includes(trimmedCode);
   return {
-    ok: trimmedName.length > 0 && trimmedName.length <= 100 && !codeError,
+    ok: trimmedName.length > 0 && trimmedName.length <= 100 && !codeError && !codeTaken,
     codeError,
+    codeTaken,
   };
 }
 

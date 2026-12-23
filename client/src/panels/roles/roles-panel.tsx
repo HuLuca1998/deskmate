@@ -277,6 +277,7 @@ export function RolesPanel() {
         open={dialog.open}
         initial={dialog.role}
         pending={save.pending}
+        taken={roles.map((r) => r.code)}
         agentSettings={agentSettings.agents}
         refreshingAgent={agentSettings.refresh.pending}
         onRefreshCatalog={(agent) => void agentSettings.refresh.run(agent)}

@@ -16,6 +16,8 @@ export const listRoles = async () => rolesOf(await request(ROUTES.rolesList));
 export interface RoleDraft {
   /** 带 code 是改（没有这个 code 就按它建），不带是新建 */
   code?: string;
+  /** 新建时带上：代码撞了已有的角色就被拒绝，不会把那个角色盖掉 */
+  create?: true;
   name: string;
   agent: string;
   /** 这家 agent 的配置项 id → 值（模型、思考深度、权限模式……） */

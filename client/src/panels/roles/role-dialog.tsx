@@ -30,6 +30,8 @@ interface RoleDialogProps {
   open: boolean;
   initial: Role | null;
   pending: boolean;
+  /** 已有角色的代码：新建时撞了要当场说，不能存下去把那个角色盖掉 */
+  taken: readonly string[];
   agentSettings: readonly AgentSettings[] | undefined;
   refreshingAgent: boolean;
   onRefreshCatalog(agent: AgentId): void;
@@ -73,6 +75,7 @@ export function RoleDialog({
   open,
   initial,
   pending,
+  taken,
   agentSettings,
   refreshingAgent,
   onRefreshCatalog,
@@ -149,7 +152,7 @@ export function RoleDialog({
     setSceneInput("");
   };
 
-  const check = validateRoleDraft(name, code, editing);
+  const check = validateRoleDraft(name, code, editing, taken);
 
   const submit = async () => {
     if (!check.ok || pending) return;
@@ -162,7 +165,7 @@ export function RoleDialog({
       chosen,
       scenes: finalScenes,
       intro: intro.trim(),
-      ...(editing ? { code: initial.code } : code.trim() ? { code: code.trim() } : {}),
+      ...(editing ? { code: initial.code } : { create: true as const, ...(code.trim() ? { code: code.trim() } : {}) }),
     };
     const saved = await onSave(draft);
     if (saved) onClose();
@@ -218,6 +221,8 @@ export function RoleDialog({
               />
               {check.codeError ? (
                 <span className="text-caption text-destructive">{t("dispatch:roles.dialog.codeInvalid")}</span>
+              ) : check.codeTaken ? (
+                <span className="text-caption text-destructive">{t("dispatch:roles.dialog.codeTaken")}</span>
               ) : (
                 <span className="text-caption text-muted-foreground">{t("dispatch:roles.dialog.codeHint")}</span>
               )}

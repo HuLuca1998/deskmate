@@ -98,12 +98,24 @@ test("parseScoreInput 只接受 0–100 的整数字符串", () => {
 });
 
 test("validateRoleDraft 校验名称与角色代码规则", () => {
-  assert.deepEqual(validateRoleDraft("Code Explorer", "", false), { ok: true, codeError: false });
-  assert.deepEqual(validateRoleDraft("Code Explorer", "code-explorer", false), { ok: true, codeError: false });
-  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", false), { ok: false, codeError: true });
-  assert.deepEqual(validateRoleDraft("  ", "valid-code", false), { ok: false, codeError: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "", false), { ok: true, codeError: false, codeTaken: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "code-explorer", false), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", false), {
+    ok: false,
+    codeError: true,
+    codeTaken: false,
+  });
+  assert.deepEqual(validateRoleDraft("  ", "valid-code", false), { ok: false, codeError: false, codeTaken: false });
   // 编辑态代码只读，不再报代码格式错
-  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", true), { ok: true, codeError: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", true), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
 });
 
 test("配置统计筛选、任务类型提取与调用倒序、用时计算", () => {
@@ -129,4 +141,19 @@ test("配置统计筛选、任务类型提取与调用倒序、用时计算", ()
   assert.equal(calls[0]?.id, "c1", "不修改原数组");
   assert.equal(callMinutes(calls[0] as RoleCall), 1.5);
   assert.equal(callMinutes(calls[1] as RoleCall), undefined);
+});
+
+test("新建角色时代码撞了已有的：不让存（存下去会把那个角色盖掉）；编辑自己不算撞", () => {
+  const taken = ["explorer", "doc-writer"];
+  assert.deepEqual(validateRoleDraft("New", "explorer", false, taken), {
+    ok: false,
+    codeError: false,
+    codeTaken: true,
+  });
+  assert.deepEqual(validateRoleDraft("New", "fresh", false, taken), { ok: true, codeError: false, codeTaken: false });
+  assert.deepEqual(validateRoleDraft("Explorer", "explorer", true, taken), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
 });
