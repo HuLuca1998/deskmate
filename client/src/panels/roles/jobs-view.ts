@@ -1,4 +1,4 @@
-import type { JobView, ManagerView } from "../../../../server/src/contract/jobs.ts";
+import type { JobView } from "../../../../server/src/contract/jobs.ts";
 
 /**
  * 「外部派遣」页的纯推导（adr-036）：活单排在哪、亮哪种状态点、多久、等着谁。
@@ -61,11 +61,6 @@ export function shortDuration(ms: number, t: (k: string, p?: Record<string, unkn
 /** 一个连接下的活单（关了的默认不算） */
 export function jobsOf(jobs: readonly JobView[], manager: string, withClosed = false): JobView[] {
   return jobs.filter((j) => j.manager === manager && (withClosed || j.life !== "closed"));
-}
-
-/** 连接多久没出现：管理者最近一次调工具是什么时候；没调过回 undefined */
-export function lastSeen(m: ManagerView, now: number): number | undefined {
-  return m.lastSeenAt ? now - m.lastSeenAt : undefined;
 }
 
 /** 数字输入：空的、不是整数的、超出范围的都不收 */

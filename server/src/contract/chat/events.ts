@@ -194,6 +194,3 @@ export const readChatEvent = chatEvent;
 export const readAskContent = askContent;
 /** 主人的答复：接口收到的、存盘读回的都过这里 */
 export const readAskAnswer = askAnswer;
-/** 一串事件：坏的一条丢掉，不连累别的 */
-export const readChatEvents = (raw: unknown): ChatEvent[] =>
-  arr(chatEvent, Number.POSITIVE_INFINITY)(raw) ?? [];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readAskAnswer, readChatEvent, readChatEvents } from "./events.ts";
+import { readAskAnswer, readChatEvent } from "./events.ts";
 import {
   arr,
   bool,
@@ -136,8 +136,6 @@ test("事件：各种都认，超长、坏形状的不认", () => {
       tool: { id: "a" },
     },
   );
-  assert.equal(readChatEvents([ok[0], bad[0], ok[5]]).length, 2);
-  assert.deepEqual(readChatEvents("nope"), []);
 });
 
 test("主人的答复：表单的值只认字符串、数、布尔、字符串列表", () => {

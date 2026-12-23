@@ -7,7 +7,6 @@ import {
   createDeskmateHome,
   ensureHomeDirs,
   pluginCacheDir,
-  pluginCacheFile,
   pluginDataFile,
   pluginInstallDir,
   pluginSettingFile,
@@ -71,12 +70,8 @@ test("createDeskmateHome 与 ensureHomeDirs：生成标准目录树并隔离插�
     pluginCacheDir(home, "lyrics"),
     path.join(home.pluginsCacheDir, "lyrics"),
   );
-  assert.equal(
-    pluginCacheFile(home, "lyrics"),
-    path.join(home.pluginsCacheDir, "lyrics", "cache.json"),
-  );
 
   // 非法插件 id（路径穿越）直接拒绝
   assert.throws(() => pluginStateDir(home, "../evil"));
-  assert.throws(() => pluginCacheFile(home, "Bad_Id"));
+  assert.throws(() => pluginCacheDir(home, "Bad_Id"));
 });

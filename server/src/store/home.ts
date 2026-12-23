@@ -139,7 +139,3 @@ export function pluginDataFile(home: DeskmateHome, id: string): string {
 export function pluginCacheDir(home: DeskmateHome, id: string): string {
   return path.join(home.pluginsCacheDir, assertPluginId(id));
 }
-
-export function pluginCacheFile(home: DeskmateHome, id: string): string {
-  return path.join(pluginCacheDir(home, id), "cache.json");
-}
