@@ -34,6 +34,11 @@ export async function inspectChatSpace(
   base: string,
   /** 清单里一个项目只拉一次远端：后面几个传 false */
   fetch = true,
+  /**
+   * 开工作区时记下的那个分支（归档时要删的是它）。工作区现在不在它上面时（agent 切走了、分离了 HEAD），
+   * 光看 HEAD 干净不够：它自己还有没进基础分支的提交就算没合并，不然删分支就把提交丢了
+   */
+  recorded?: string,
 ): Promise<SpaceReport> {
   if (!fs.existsSync(dir)) return { state: "gone", changes: [], commits: [] };
   try {
@@ -71,6 +76,46 @@ export async function inspectChatSpace(
         );
     if (!merged && commits.length > 0 && branch)
       merged = await squashMerged(dir, branch);
+    if (
+      recorded &&
+      recorded !== branch &&
+      branchNameOk(recorded) &&
+      (await ok(repo, [
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        `refs/heads/${recorded}^{commit}`,
+      ]))
+    ) {
+      let inBase = false;
+      for (const t of have)
+        if (
+          await ok(repo, [
+            "merge-base",
+            "--is-ancestor",
+            `refs/heads/${recorded}`,
+            t,
+          ])
+        )
+          inBase = true;
+      if (!inBase) {
+        const left = lines(
+          await out(repo, [
+            "log",
+            "--format=%s",
+            `${have[0]}..refs/heads/${recorded}`,
+            `-${LIST_MAX}`,
+          ]),
+        );
+        if (left.length > 0)
+          return {
+            state: changes.length > 0 ? "dirty" : "unmerged",
+            branch: recorded,
+            changes: changes.slice(0, LIST_MAX),
+            commits: left,
+          };
+      }
+    }
     const report = {
       ...(branch ? { branch } : {}),
       changes: changes.slice(0, LIST_MAX),
@@ -122,11 +167,22 @@ export async function removeChatSpace(
         { cwd: repo },
       );
     await runGit("write", ["worktree", "prune"], { cwd: repo });
-    if (branch && branchNameOk(branch))
+    if (
+      branch &&
+      branchNameOk(branch) &&
+      // 分支已经不在了（agent 自己改了名、删了）：没什么可删的，不算删失败
+      (await ok(repo, [
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        `refs/heads/${branch}`,
+      ]))
+    )
       await runGit("write", ["branch", force ? "-D" : "-d", branch], {
         cwd: repo,
       }).catch(async () => {
-        // 不强删时 -d 会因「没合进当前 HEAD」拒绝；能走到这里说明已按基础分支查过是干净的
+        // 不强删时 -d 会因「没合进当前 HEAD」拒绝。调用方要保证这个分支本身按基础分支查过是干净的
+        //（inspectChatSpace 的 recorded 参数）：只查过 HEAD 就来这里，会把切走之前的提交强删掉
         if (!force)
           await runGit("write", ["branch", "-D", branch], { cwd: repo });
       });

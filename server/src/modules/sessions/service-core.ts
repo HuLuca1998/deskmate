@@ -108,6 +108,7 @@ export interface ChatSpaces {
     dir: string,
     base: string,
     fetch?: boolean,
+    recorded?: string,
   ): Promise<SpaceReport>;
   /** 删工作区和它的分支；force 是主人看过会丢什么之后点的 */
   remove(

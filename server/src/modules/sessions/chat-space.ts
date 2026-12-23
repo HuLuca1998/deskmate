@@ -93,10 +93,11 @@ export async function closeChatSpace(
 ): Promise<void> {
   if (!spaces || !s || s.parent || !s.cwd || !s.base) return;
   const r = await spaces
-    .inspect(repo, s.cwd, s.base)
+    .inspect(repo, s.cwd, s.base, true, s.branch)
     .catch((): SpaceReport => ({ state: "failed", changes: [], commits: [] }));
   if (r.state === "gone") return;
-  const branch = r.branch ?? s.branch;
+  // 删的只能是开工作区时记下的那个分支（查的也是它）：工作区现在所在的分支可能是 agent 切过去的主人自己的分支
+  const branch = s.branch ?? r.branch;
   if (r.state === "clean") {
     if (await spaces.remove(repo, s.cwd, branch, false))
       note(
@@ -160,7 +161,7 @@ export async function keptSpaces(
   const rows = await Promise.all(
     dirs.map(async ({ dir, s, base }) => {
       const [r, size] = await Promise.all([
-        spaces.inspect(project.path, dir, base, false).catch(fail),
+        spaces.inspect(project.path, dir, base, false, s?.branch).catch(fail),
         spaces.size(dir).catch(() => undefined),
       ]);
       if (r.state === "gone") return undefined;
