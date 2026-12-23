@@ -22,7 +22,16 @@ test("压缩线的读法和给主人挑的几档", () => {
     assert.equal(readCompactAt(bad), undefined);
   // 25.8 万的窗口：30 万、40 万不给
   assert.deepEqual(compactChoices(258_400), [100_000, 150_000, 200_000]);
-  assert.equal(compactChoices(1_048_576).length, 5);
+  // 100 万窗口的：够得着大的几档；475k 的给到 400k
+  assert.deepEqual(
+    compactChoices(1_048_576),
+    [200_000, 300_000, 400_000, 500_000, 800_000],
+  );
+  assert.deepEqual(
+    compactChoices(475_000),
+    [100_000, 150_000, 200_000, 300_000, 400_000],
+  );
+  assert.equal(compactChoices().at(-1), 400_000);
   // 角色里按数写的也列出来，不重复、按大小排
   assert.deepEqual(
     compactChoices(258_400, 120_000),
@@ -124,4 +133,36 @@ test("agy 不认压缩线：用量过线时，发下一句话之前先替主人�
   assert.ok(cards().length > before);
   assert.equal(h.agents.seen.prompts.filter((t) => t === "/compact").length, 2);
   assert.equal(h.agents.seen.prompts.at(-1), "/compact");
+});
+
+test("切了模型：见过它的窗口就马上按见过的显示，不等下一句；没见过的照 agent 上次报的", async () => {
+  let windows: Record<string, number> = {};
+  const seen: unknown[] = [];
+  const h = setup(undefined, undefined, undefined, {
+    chosenFor: () => ({}),
+    observe: () => {},
+    icon: () => undefined,
+    catalogOf: () => ({ fetchedAt: 1, options: [], efforts: [], windows }),
+    observeWindow: (agent, _config, size) => seen.push([agent, size]),
+  });
+  const p = await h.projects.add();
+  assert.ok(p);
+  const { id } = await h.sessions.create(p.id, "codex");
+  await until(() => h.sessions.list()[0]?.status === "ready");
+  h.sessions.send(id, "hello");
+  await until(() => turns(h, id) === 1);
+  assert.deepEqual(seen, [["codex", 1000]]);
+  assert.equal(h.sessions.get(id).meta.usage?.size, 1000);
+  // 假 agent 没有模型这一项：补上，当作主人刚切到 sol
+  h.sessions.raw(id)?.config.push({
+    id: "model",
+    name: "Model",
+    category: "model",
+    value: "sol",
+    choices: [],
+  });
+  windows = { astra: 258_400 };
+  assert.equal(h.sessions.get(id).meta.usage?.size, 1000);
+  windows = { astra: 258_400, sol: 475_000 };
+  assert.equal(h.sessions.get(id).meta.usage?.size, 475_000);
 });

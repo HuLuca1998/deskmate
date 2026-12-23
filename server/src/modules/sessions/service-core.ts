@@ -11,7 +11,7 @@ import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
-import type { AgentCatalog } from "../../contract/chat/agents.ts";
+import { type AgentCatalog, windowOf } from "../../contract/chat/agents.ts";
 import type {
   Attachment,
   FileHit,
@@ -67,6 +67,12 @@ export interface SessionDeps {
       agent: AgentId,
       config: SessionMeta["config"],
       version?: string,
+    ): void;
+    /** 这家眼下用的模型窗口多大（token 数） */
+    observeWindow?(
+      agent: AgentId,
+      config: SessionMeta["config"],
+      size: number,
     ): void;
     icon(agent: AgentId): string | undefined;
   };
@@ -295,6 +301,12 @@ export class SessionCore {
       config: this.configOf(s),
       status: e?.status ?? "idle",
     };
+    // 切了模型，有的 agent 要等下一句才报新窗口（codex）：见过这个模型就先按见过的显示
+    const size = windowOf(
+      this.d.agentSettings?.catalogOf?.(s.agent),
+      meta.config,
+    );
+    if (meta.usage && size) meta.usage = { ...meta.usage, size };
     const line = readCompactAt(s.chosen[COMPACT_KEY]);
     if (line !== undefined) meta.compactAt = line;
     if (e?.error) meta.error = e.error;
@@ -337,6 +349,12 @@ export class SessionCore {
               this.stored(id).agent,
               patch.config,
               entry.live.hello?.version,
+            );
+          if (patch.usage)
+            this.d.agentSettings?.observeWindow?.(
+              this.stored(id).agent,
+              this.stored(id).config,
+              patch.usage.size,
             );
           this.changed(id);
         },

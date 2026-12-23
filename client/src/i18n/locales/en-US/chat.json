@@ -112,6 +112,7 @@
     "cancelled": "Cancelled: the turn was stopped"
   },
   "compact": {
+    "window": "This model has a {{n}} window",
     "title": "Auto-compact",
     "auto": "Automatic (recommended)",
     "at": "At {{n}}",

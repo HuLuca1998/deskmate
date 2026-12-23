@@ -7,6 +7,7 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
   type AgentCatalog,
   type AgentSettings,
+  modelOptionOf,
   readAgentCatalog,
   type SetAgentDefault,
 } from "../../contract/chat/agents.ts";
@@ -97,7 +98,9 @@ export class AgentSettingsService {
     const job = this.d
       .probe(agent)
       .then((cat) => {
-        this.catalogs.set(agent, cat);
+        // 窗口是对话里一点点见来的，重拉模型表时留着
+        const windows = this.catalogs.get(agent)?.windows;
+        this.catalogs.set(agent, windows ? { ...cat, windows } : cat);
         this.errors.delete(agent);
         this.saveCatalogs();
         // 模型表变了，对不上的默认值去掉
@@ -160,6 +163,23 @@ export class AgentSettingsService {
     const merged = mergeObserved(cat, config);
     if (JSON.stringify(merged) === JSON.stringify(cat)) return;
     this.catalogs.set(agent, merged);
+    this.saveCatalogs();
+    this.changed();
+  }
+
+  /** 对话里 agent 报了窗口大小：记到它眼下用的模型名下，新的盖掉旧的（没缓存不建） */
+  observeWindow(
+    agent: AgentId,
+    config: readonly ConfigOption[],
+    size: number,
+  ): void {
+    const cat = this.catalogs.get(agent);
+    const model = modelOptionOf(config)?.value;
+    if (!cat || !model || size <= 0 || cat.windows?.[model] === size) return;
+    this.catalogs.set(agent, {
+      ...cat,
+      windows: { ...cat.windows, [model]: size },
+    });
     this.saveCatalogs();
     this.changed();
   }

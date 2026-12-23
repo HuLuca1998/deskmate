@@ -189,6 +189,8 @@ export function createChatWith(opts: {
       catalogOf: (agent) => agents.catalogOf(agent),
       observe: (agent, config, version) =>
         agents.observe(agent, config, version),
+      observeWindow: (agent, config, size) =>
+        agents.observeWindow(agent, config, size),
       icon,
     },
     mounts: {

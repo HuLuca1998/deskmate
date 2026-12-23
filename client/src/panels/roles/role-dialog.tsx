@@ -3,8 +3,8 @@ import { useEffect, useId, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type AgentSettings, modelOptionOf } from "../../../../server/src/contract/chat/agents.ts";
-import { COMPACT_KEY, compactChoices } from "../../../../server/src/contract/chat/compact.ts";
+import { type AgentSettings, modelOptionOf, windowOf } from "../../../../server/src/contract/chat/agents.ts";
+import { COMPACT_KEY, compactChoices, readCompactAt } from "../../../../server/src/contract/chat/compact.ts";
 import type { Role } from "../../../../server/src/contract/chat/roles.ts";
 import { AGENT_IDS, type AgentId, type ConfigOption } from "../../../../server/src/contract/chat/views.ts";
 import type { RoleDraft } from "../../api/dispatch.ts";
@@ -17,7 +17,7 @@ import {
 } from "../../components/settings/agent/agent-view.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
-import { type ConfigWords, configWords } from "../chat/chat-panels.ts";
+import { type ConfigWords, configWords, tokens } from "../chat/chat-panels.ts";
 import { validateRoleDraft } from "./roles-view.ts";
 
 /**
@@ -43,7 +43,7 @@ const COMPACT_OPTION: ConfigOption = {
   name: COMPACT_KEY,
   category: COMPACT_KEY,
   value: "",
-  choices: compactChoices().map((n) => ({ value: String(n), name: String(n) })),
+  choices: [],
 };
 
 function ConfigField({
@@ -107,6 +107,15 @@ export function RoleDialog({
   const catalog = currentAgentInfo?.catalog;
   const modelOpt = catalog ? modelOptionOf(catalog.options) : undefined;
   const thoughtId = catalog ? thoughtOptionId(catalog) : undefined;
+  // 窗口按选着的模型算；换成窗口小的模型，原来选的值照样列着
+  const window = catalog ? windowOf(catalog, catalog.options, chosen) : undefined;
+  const compactOption: ConfigOption = {
+    ...COMPACT_OPTION,
+    choices: compactChoices(window, readCompactAt(chosen[COMPACT_KEY])).map((n) => ({
+      value: String(n),
+      name: String(n),
+    })),
+  };
   const thoughtState = catalog ? thoughtStateForDefaults(catalog, chosen) : undefined;
   const restOptions = catalog ? otherCatalogOptions(catalog) : [];
 
@@ -309,12 +318,17 @@ export function RoleDialog({
             <div data-role-compact="">
               <ConfigField
                 label={words.name(COMPACT_OPTION)}
-                option={COMPACT_OPTION}
+                option={compactOption}
                 value={chosen[COMPACT_KEY]}
                 words={words}
                 disabled={pending}
                 onChange={(v) => setOption(COMPACT_KEY, v)}
               />
+              {window ? (
+                <p className="m-0 mt-1 text-right text-2xs text-muted-foreground tabular-nums">
+                  {t("chat:compact.window", { n: tokens(window) })}
+                </p>
+              ) : null}
             </div>
           </div>
 

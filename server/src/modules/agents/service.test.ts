@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ApiError } from "../../contract/api/errors.ts";
-import type { AgentCatalog } from "../../contract/chat/agents.ts";
+import { type AgentCatalog, windowOf } from "../../contract/chat/agents.ts";
 import type { AgentId, ConfigOption } from "../../contract/chat/views.ts";
 import { AgentSettingsService } from "./service.ts";
 
@@ -213,4 +213,29 @@ test("同一家同时只拉一次：连点刷新等同一次；拉完对不上�
   t.release();
   await tick();
   assert.deepEqual(t.defaults.value, { codex: { mode: "auto" } });
+});
+
+test("窗口大小按模型记：agent 报过才有，新的盖旧的，重拉模型表留着；没模型表不记", async () => {
+  const h = setup({ catalogs: { codex: CAT() } });
+  const using = (model: string) => [
+    opt("model", "model", model, ["big", "small"]),
+  ];
+  const at = (chosen = {}) =>
+    windowOf(h.service.catalogOf("codex"), CAT().options, chosen);
+  assert.equal(at(), undefined);
+  h.service.observeWindow("codex", using("big"), 258_400);
+  h.service.observeWindow("codex", using("small"), 475_000);
+  assert.equal(at(), 258_400);
+  assert.equal(at({ model: "small" }), 475_000);
+  const writes = h.catalogs.writes;
+  h.service.observeWindow("codex", using("small"), 475_000);
+  h.service.observeWindow("codex", using("small"), 0);
+  assert.equal(h.catalogs.writes, writes);
+  h.service.observeWindow("codex", using("big"), 1_000_000);
+  const job = h.service.start("codex");
+  h.release();
+  await job;
+  assert.equal(at(), 1_000_000);
+  h.service.observeWindow("agy", using("big"), 1);
+  assert.equal(h.service.catalogOf("agy"), undefined);
 });

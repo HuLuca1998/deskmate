@@ -25,14 +25,21 @@ export function withCompact(
   return line === null ? rest : { ...rest, [COMPACT_KEY]: String(line) };
 }
 
-const STEPS = [100_000, 150_000, 200_000, 300_000, 400_000] as const;
+const STEPS = [
+  100_000, 150_000, 200_000, 300_000, 400_000, 500_000, 800_000,
+] as const;
+/** 最多给几档：窗口大的（100 万）从大的留起 */
+const MOST = 5;
 
 /**
- * 给主人挑的几档。size 是这个模型的窗口（还不知道就全给）：超过窗口 85% 的不给，agent 自己先压了，选了没用；
+ * 给主人挑的几档。size 是这个模型的窗口（还不知道就只给不挑窗口的几档）：超过窗口 85% 的不给，agent 自己先压了，选了没用；
  * 现在选着的值不在里面（角色里按数写的）也要列出来
  */
 export function compactChoices(size?: number, now?: number): number[] {
-  const fit = STEPS.filter((n) => size === undefined || n <= size * 0.85);
+  const fit =
+    size === undefined
+      ? STEPS.slice(0, MOST)
+      : STEPS.filter((n) => n <= size * 0.85).slice(-MOST);
   return [...new Set(now === undefined ? fit : [...fit, now])].sort(
     (a, b) => a - b,
   );

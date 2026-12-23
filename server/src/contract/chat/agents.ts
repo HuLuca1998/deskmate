@@ -31,6 +31,8 @@ const catalog = obj({
   version: opt(str(100)),
   options: many(configOption, 100),
   efforts: many(effort),
+  /** 模型 → 上下文窗口（token 数）：agent 在对话里报过的才有，不写死、不猜（同一家的几个模型也不一样大） */
+  windows: opt(dict(num, 500)),
 });
 
 /** 设置页上的一家：icon 是本机装的那个 app 里读出来的单色图（data: 地址），读不到就没有 */
@@ -71,6 +73,16 @@ export const modelOptionOf = (options: readonly Out<typeof configOption>[]) =>
   options.find((o) => o.id === "model");
 export const thoughtOptionOf = (options: readonly Out<typeof configOption>[]) =>
   options.find((o) => o.category === "thought_level");
+
+/** 照这几项配置，用的那个模型窗口多大；agent 还没报过就不知道 */
+export function windowOf(
+  cat: AgentCatalog | undefined,
+  options: readonly Out<typeof configOption>[],
+  chosen: Readonly<Record<string, string>> = {},
+): number | undefined {
+  const model = modelOptionOf(options);
+  return model && cat?.windows?.[chosen[model.id] ?? model.value];
+}
 
 /** 某个模型能选的思考等级那一项：null 是这个模型没有；undefined 是不知道（缓存里没这个模型） */
 export function effortOf(
