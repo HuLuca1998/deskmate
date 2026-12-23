@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 引用边界（adr-007，docs/rules/03-layout.md）：
+ * 引用边界（adr-007，docs/rules/03-code.md）：
  *   1. client 只能引用 server/src/contract/，不引 server 的别处
  *   2. client 的界面代码不引 electron、不引 node:*（测试文件可以引 node:test 一类）
  *   3. server/src/contract/ 只放纯函数：不引 electron、不引 node:*，不引 contract 以外的文件
