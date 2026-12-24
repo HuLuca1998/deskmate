@@ -340,6 +340,13 @@ export class SessionService extends SessionCore {
     this.entry(id).recorder.add(event, true);
   }
 
+  /** 记下这个已归档的对话是跟着哪个上级一起归档的（恢复上级时一起恢复） */
+  sweptWith(id: string, lead: string): void {
+    const s = this.d.store.get(id);
+    if (s?.archivedAt !== undefined)
+      this.d.store.put({ ...s, archivedWith: lead });
+  }
+
   /** 这个对话现在的权限档（adr-026 §3.5） */
   access(id: string): Access {
     const s = this.d.store.get(id);
@@ -475,7 +482,7 @@ export class SessionService extends SessionCore {
     const archiving = patch.archived === true && s.archivedAt === undefined;
     if (archiving) s = { ...s, archivedAt: Date.now() };
     else if (patch.archived === false) {
-      const { archivedAt: _, ...rest } = s;
+      const { archivedAt: _, archivedWith: _with, ...rest } = s;
       s = rest;
     }
     if (patch.compactAt !== undefined)
@@ -503,7 +510,14 @@ export class SessionService extends SessionCore {
       this.park(id);
       await this.hooks?.archived?.(id);
       await this.closeSpace(id);
-    } else if (patch.archived === false) await this.reopenSpace(id);
+    } else if (patch.archived === false) {
+      await this.reopenSpace(id);
+      // 跟着它一起被归档的下级一起回来：不然上级恢复了，底下整棵树还归档着，「已归档」里又只列顶层对话，找不回来。
+      // 主人在那之前单独归档过的下级（没有这个标记）不动
+      for (const c of this.d.store.list())
+        if (c.archivedWith === id && c.archivedAt !== undefined)
+          await this.update(c.id, { archived: false }).catch(() => undefined);
+    }
     if (c)
       await this.entries
         .get(id)

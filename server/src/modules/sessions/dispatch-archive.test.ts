@@ -149,3 +149,20 @@ test("第一次就都评完了：不再请第二次", async () => {
   assert.equal(asked(t), 1);
   t.sessions.shutdown();
 });
+
+test("恢复主对话：跟着它一起被归档的下级一起回来；主人在那之前单独归档过的不动", async () => {
+  const t = await tree({ rateMs: 200 });
+  const { a, b } = await twoDone(t);
+  // 主人先单独归档了 b
+  await t.sessions.update(b, { archived: true });
+  await t.sessions.update(t.lead, { archived: true });
+  assert.notEqual(archivedAt(t, a), undefined);
+  assert.equal(t.sessions.raw(a)?.archivedWith, t.lead);
+  assert.equal(t.sessions.raw(b)?.archivedWith, undefined);
+  await t.sessions.update(t.lead, { archived: false });
+  assert.equal(archivedAt(t, t.lead), undefined);
+  assert.equal(archivedAt(t, a), undefined, "跟着归档的下级一起恢复");
+  assert.equal(t.sessions.raw(a)?.archivedWith, undefined);
+  assert.notEqual(archivedAt(t, b), undefined, "单独归档的那个还归档着");
+  t.sessions.shutdown();
+});

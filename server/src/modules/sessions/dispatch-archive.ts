@@ -44,6 +44,8 @@ export async function archiveTree(
     );
   }
   for (const c of childrenOf(d.sessions, id))
-    if (c.archivedAt === undefined)
+    if (c.archivedAt === undefined) {
       await d.sessions.update(c.id, { archived: true }).catch(() => undefined);
+      d.sessions.sweptWith(c.id, id);
+    }
 }
