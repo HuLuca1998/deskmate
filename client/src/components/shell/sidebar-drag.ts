@@ -11,10 +11,28 @@ export const SIDEBAR_DRAG_MIME = "application/x-deskmate-panel";
 
 let activePanelId: string | undefined;
 
+/** 这次拖动的兜底复位（见 setDockDragging） */
+let release: (() => void) | undefined;
+
 export function setDockDragging(dragging: boolean): void {
   const dock = document.querySelector<HTMLElement>("[data-dock]");
-  if (!dock) return;
-  dock.toggleAttribute("data-dragging-panel", dragging);
+  dock?.toggleAttribute("data-dragging-panel", dragging);
+  release?.();
+  release = undefined;
+  if (!dragging) return;
+  // 复位不能只靠拖动源自己的 dragend：把一栏拖进另一栏时源那一栏会被拆掉，已经不在文档里的元素上的 dragend 冒不到这里，
+  // 标记就一直留着——所有插件页面的 iframe 都收不到鼠标，主人只会觉得「插件卡死了」。在 window 上兜一层：拖动一结束就复位
+  // 晚一拍再复位：这里是捕获阶段、排在 dockview 自己处理 drop 之前，它还要读正在拖的是哪个面板
+  const reset = () =>
+    setTimeout(() => {
+      activePanelId = undefined;
+      setDockDragging(false);
+    }, 0);
+  const types = ["dragend", "drop"] as const;
+  for (const type of types) window.addEventListener(type, reset, true);
+  release = () => {
+    for (const type of types) window.removeEventListener(type, reset, true);
+  };
 }
 
 export function startSidebarDrag(event: ReactDragEvent<HTMLElement>, panelId: string): void {
