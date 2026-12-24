@@ -3,7 +3,7 @@ import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AgentLink, type SessionSetup, type SteerOutcome } from "./acp/link.ts";
+import { AgentLink, type SteerOutcome } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
@@ -15,6 +15,7 @@ import type { Launch } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
+import { agentCommand, type Bridge, sessionSetup } from "./start.ts";
 import type { StoredSession } from "./store.ts";
 
 /**
@@ -47,7 +48,7 @@ export interface LiveDeps {
    * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
    * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
    */
-  bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
+  bridge?(): Bridge | undefined;
   /** 起进程时多放进环境的（项目环境变量的值，adr-031 §2）；不放进对话、不进系统提示词 */
   env?(): Promise<Record<string, string> | undefined> | undefined;
   /** 主人给这个对话定的压缩线（token 数）；没定回 undefined，由 agent 自己定 */
@@ -141,21 +142,14 @@ export class LiveSession {
     let opened: AgentLink | undefined;
     const agent = this.agent;
     const bridge = d.bridge?.();
-    // 不许用自带子 agent 的进程级开关（有的话）：只在走 Deskmate 派活时带
-    const native = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
     // 项目环境变量：只差进环境（以找 agent 时读到的 shell 环境为底，process.ts 再并）
     const project = await d.env?.();
-    this.compactAt = d.compactAt?.();
-    const compact =
-      this.compactAt === undefined
-        ? undefined
-        : agent.compactEnv?.(this.compactAt, { ...process.env, ...native });
-    const extra = { ...project, ...native, ...compact };
-    const env = Object.keys(extra).length > 0 ? extra : undefined;
+    const line = d.compactAt?.();
+    this.compactAt = line;
     await loadAcp();
     const link = await AgentLink.open(
       d.launch(
-        env ? { command: agent.command, args: agent.args, env } : agent,
+        agentCommand(agent, { project, line, noNative: bridge !== undefined }),
         d.cwd(),
       ),
       {
@@ -175,7 +169,7 @@ export class LiveSession {
     try {
       alive();
       const servers = d.mcpServers(link.hello.http);
-      const setup = this.setupFor(bridge);
+      const setup = sessionSetup(agent, bridge);
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
         this.replaying = true;
@@ -229,27 +223,6 @@ export class LiveSession {
     this.report();
     this.armIdle();
     return link;
-  }
-
-  /** 建会话、接会话要多带的：系统提示词按这家的写法放，拦自带子 agent 的目录让适配写好再挂 */
-  private setupFor(
-    bridge: ReturnType<NonNullable<LiveDeps["bridge"]>>,
-  ): SessionSetup | undefined {
-    if (!bridge) return undefined;
-    const agent = this.agent;
-    const setup: SessionSetup = {};
-    if (bridge.systemPrompt !== undefined) {
-      setup.systemPrompt = bridge.systemPrompt;
-      const meta = agent.systemPromptMeta?.(bridge.systemPrompt);
-      if (meta) setup.meta = meta;
-    }
-    if (bridge.agentDir !== undefined && agent.noNativeAgentsDir)
-      try {
-        setup.dirs = [agent.noNativeAgentsDir(bridge.agentDir)];
-      } catch {
-        // 目录写不了：少一道硬拦，系统提示词和事件流里的认定还在
-      }
-    return setup;
   }
 
   /** 这个对话用的那家 agent 的适配（怎么起、标准之外的写法） */

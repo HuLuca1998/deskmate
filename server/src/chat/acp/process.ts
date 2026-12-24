@@ -15,6 +15,19 @@ export interface Command {
   command: string;
   args: readonly string[];
   env?: Readonly<Record<string, string>>;
+  /** 要和主人已有的设置并在一起的环境变量：拿进程真正的环境（盖好 env 之后的）去算 */
+  merge?(
+    base: Readonly<Record<string, string | undefined>>,
+  ): Record<string, string>;
+}
+
+/** 进程最后拿到的环境：底是主人的，这一次要多带的盖在上面 */
+export function childEnv(
+  spec: Command,
+  base: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const env = { ...base, ...spec.env };
+  return { ...env, ...spec.merge?.(env) };
 }
 
 const STDERR_KEEP = 4000;
@@ -41,7 +54,7 @@ export const processLauncher =
   (spec, cwd) => {
     const found = resolve(spec.command);
     const command = found?.file ?? spec.command;
-    const env = { ...(found?.env ?? process.env), ...spec.env };
+    const env = childEnv(spec, found?.env ?? process.env);
     const child = supervisor?.spawn({
       key: `agent:${spec.command}:${randomBytes(3).toString("hex")}`,
       kind: "agent",
