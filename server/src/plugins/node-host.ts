@@ -60,6 +60,8 @@ interface Proc {
   /** 保温到什么时候：页面、agent 调过之后 30 秒；只有后台定时调的不保温 */
   warmUntil: number;
   gone: boolean;
+  /** 该让它退了（缓存清了），但手上还有命令在跑：等跑完再退 */
+  retireWhenIdle?: true;
 }
 
 export interface RunOptions {
@@ -101,6 +103,13 @@ export class NodePluginHosts implements PluginHosts {
   private readonly mediaWatchers = new Map<string, Set<string>>();
   private mediaOff: (() => void) | undefined;
   private nextCall = 1;
+  /** 正在停的插件：等旧进程退的这一段不接新调用 */
+  private readonly stopping = new Set<string>();
+  /**
+   * 正在收尾的旧进程（说了 bye，等它把手上的命令、写盘做完）。新调用要等它退了再起新的：
+   * 看护器对同一个 key 是「顶替」，这时就起新进程会把还在收尾的旧进程当场强杀，在途的命令回「进程退了」、可能丢一次写盘
+   */
+  private readonly retiring = new Map<string, Promise<void>>();
 
   constructor(deps: NodeHostDeps) {
     this.d = deps;
@@ -131,8 +140,13 @@ export class NodePluginHosts implements PluginHosts {
     deps.state.subscribeAll((id, e) => {
       deps.events.publish("plugins.event", { id, ...e });
       if (e.type === "settings.changed") this.triggers.settingsChanged(id);
-      // 缓存清了：保温中的进程里的内存缓存跟着作废
-      if (e.type === "cache.cleared") this.retire(id);
+      // 缓存清了：保温中的进程里的内存缓存跟着作废。手上还有命令在跑的（常见写法是命令自己先清缓存再重建，
+      // 或者主人点清理缓存时它正在推送）不能现在就让它退——2 秒后会被整组杀掉——记下来，等跑完再退
+      if (e.type === "cache.cleared") {
+        const p = this.procs.get(id);
+        if (p && p.inflight > 0) p.retireWhenIdle = true;
+        else void this.retire(id);
+      }
     });
   }
 
@@ -198,6 +212,7 @@ export class NodePluginHosts implements PluginHosts {
 
   /** 插件关了、卸了、要更新：撤工具和触发器，关掉进程 */
   async stop(id: string, _opts?: { graceful?: boolean }): Promise<void> {
+    this.stopping.add(id);
     this.armed.get(id)?.();
     this.armed.delete(id);
     this.triggers.disarm(id);
@@ -207,7 +222,11 @@ export class NodePluginHosts implements PluginHosts {
     this.paths.forget(id);
     this.mediaWatchers.delete(id);
     this.syncMedia();
-    await this.retire(id);
+    try {
+      await this.retire(id);
+    } finally {
+      this.stopping.delete(id);
+    }
   }
 
   /**
@@ -221,9 +240,11 @@ export class NodePluginHosts implements PluginHosts {
     opts: RunOptions = {},
   ): Promise<unknown> {
     const active = this.d.service.active(id);
-    if (!active?.manifest.main)
+    // 正在停（停用、升级、卸载等旧进程退的那一小段）：这时再起进程，起的是旧代码，还会被一直保温用下去
+    if (!active?.manifest.main || this.stopping.has(id))
       throw new ApiError(ERRORS.pluginNotFound, { id });
     const m = active.manifest;
+    await this.retiring.get(id);
     const p = this.ensure(id, path.resolve(active.dir, m.main ?? ""));
     p.inflight += 1;
     clearTimeout(p.idle);
@@ -252,9 +273,13 @@ export class NodePluginHosts implements PluginHosts {
         });
     } finally {
       p.inflight -= 1;
-      if (!opts.background)
-        p.warmUntil = Date.now() + (this.d.warmMs ?? WARM_MS);
-      this.scheduleIdle(id, p);
+      if (p.retireWhenIdle && p.inflight === 0 && this.procs.get(id) === p)
+        void this.retire(id);
+      else {
+        if (!opts.background)
+          p.warmUntil = Date.now() + (this.d.warmMs ?? WARM_MS);
+        this.scheduleIdle(id, p);
+      }
     }
   }
 
@@ -375,22 +400,28 @@ export class NodePluginHosts implements PluginHosts {
    * 关掉这个插件的进程：先说 bye，它把正在跑的命令、还没回的写盘做完自己退（管道这时还通，照常答它）；
    * 2 秒不退再关 stdin、杀整组
    */
-  private async retire(id: string): Promise<void> {
+  private retire(id: string): Promise<void> {
     const p = this.procs.get(id);
-    if (!p) return;
+    if (!p) return this.retiring.get(id) ?? Promise.resolve();
     this.procs.delete(id);
     p.gone = true;
     clearTimeout(p.idle);
     p.peer.notify("bye");
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await new Promise<void>((done) => {
-      timer = setTimeout(done, RETIRE_GRACE_MS);
-      p.child.onExit(() => done());
-      if (p.child.info().state === "exited") done();
+    const leaving = (async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await new Promise<void>((done) => {
+        timer = setTimeout(done, RETIRE_GRACE_MS);
+        p.child.onExit(() => done());
+        if (p.child.info().state === "exited") done();
+      });
+      clearTimeout(timer);
+      p.child.proc.stdin?.end();
+      await p.child.stop(500);
+    })().finally(() => {
+      if (this.retiring.get(id) === leaving) this.retiring.delete(id);
     });
-    clearTimeout(timer);
-    p.child.proc.stdin?.end();
-    await p.child.stop(500);
+    this.retiring.set(id, leaving);
+    return leaving;
   }
 
   private watchMedia(id: string, frame?: string): void {

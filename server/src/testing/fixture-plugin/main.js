@@ -61,6 +61,12 @@ export const commands = {
     return n;
   },
   ticks: async (_params, ctx) => Number((await ctx.data.get()).ticks ?? 0),
+  // 先清自己的缓存再接着干 2.6 秒（比宿主让进程退的宽限长）：清缓存不能让正在跑的这条命令被杀
+  clearThenWork: async (_params, ctx) => {
+    await ctx.cache.clear();
+    await new Promise((r) => setTimeout(r, 2600));
+    return "rebuilt";
+  },
   // 慢慢写：跑到一半宿主让进程退，也要写完再退
   slowSave: async (_params, ctx) => {
     await new Promise((r) => setTimeout(r, 300));
