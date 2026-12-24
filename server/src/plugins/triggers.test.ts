@@ -351,3 +351,23 @@ test("按对话的页面状态：报的页面关了就清它报的那几条；�
   s.closed("w", "f4");
   assert.equal(s.get("w", "s2", "view.tree"), null);
 });
+
+test("路径一直在变（日志、构建在写）：不等它安静下来，攒够最长等待就先跑一次", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trig-busy-"));
+  const s = setup();
+  try {
+    s.triggers.arm("b", [{ command: "scan", paths: [dir] }]);
+    await delay(200);
+    let during = 0;
+    // 每 100 毫秒写一次，连写 3 秒：间隔一直小于去抖的 300 毫秒
+    for (let i = 0; i < 30; i++) {
+      fs.writeFileSync(path.join(dir, "busy.log"), String(i));
+      await delay(100);
+      during = s.runs.length;
+    }
+    assert.ok(during >= 1, `还在写的时候就该跑过了，实际 ${during} 次`);
+  } finally {
+    s.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -43,11 +43,18 @@ interface Armed {
   /** 路径还不存在时的重试 */
   retries: ReturnType<typeof setTimeout>[];
   debounce?: ReturnType<typeof setTimeout>;
+  /** 这一批变化是从什么时候开始攒的 */
+  pendingSince?: number;
   mediaOff?: () => void;
 }
 
 /** 路径里的东西变了，合一批再跑 */
 const PATH_DEBOUNCE_MS = 300;
+/**
+ * 一批变化最多攒多久：去抖只等「安静下来」的话，一直有东西在写的目录（日志、构建、下载）永远安静不下来，
+ * 触发器一次都不跑。攒到这么久就先跑一次，后面的变化算下一批
+ */
+const PATH_MAX_WAIT_MS = 2000;
 /** 要听的路径还不存在：隔多久再看一次（只在触发器开着时） */
 export const PATH_RETRY_MS = 5_000;
 /** 过了点的定时触发器开起来后等多久补跑：别挤在 app 刚启动那一下 */
@@ -184,7 +191,16 @@ export class Triggers {
     try {
       const w = fs.watch(dir, { recursive: true }, () => {
         clearTimeout(a.debounce);
-        a.debounce = setTimeout(() => this.fire(id, a), PATH_DEBOUNCE_MS);
+        const now = Date.now();
+        a.pendingSince ??= now;
+        const left = PATH_MAX_WAIT_MS - (now - a.pendingSince);
+        a.debounce = setTimeout(
+          () => {
+            delete a.pendingSince;
+            this.fire(id, a);
+          },
+          Math.max(0, Math.min(PATH_DEBOUNCE_MS, left)),
+        );
       });
       w.on("error", () => {
         w.close();

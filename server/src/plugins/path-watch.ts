@@ -12,6 +12,8 @@ const MAX_PATH_LEN = 1024;
 /** 一批最多报几个路径，多了只说 overflow（装依赖、切分支时一下改几万个） */
 const MAX_REPORTED = 200;
 const DEBOUNCE_MS = 100;
+/** 一批变化最多攒多久：一直有东西在写的目录永远等不到「安静下来」，攒到这么久就先报一次（倍数是相对去抖时间的） */
+const MAX_WAIT_FACTOR = 10;
 
 /** 页面给的路径：绝对路径、不太多不太长；坏的整份不收 */
 export function readWatchPaths(raw: unknown): string[] | undefined {
@@ -33,6 +35,8 @@ export function readWatchPaths(raw: unknown): string[] | undefined {
 
 interface Watch {
   watchers: fs.FSWatcher[];
+  /** 这一批变化是从什么时候开始攒的 */
+  since?: number;
   changed: Set<string>;
   overflow: boolean;
   timer?: ReturnType<typeof setTimeout>;
@@ -74,12 +78,19 @@ export class PathWatch {
           if (w.changed.size < MAX_REPORTED) w.changed.add(full);
           else w.overflow = true;
           clearTimeout(w.timer);
-          w.timer = setTimeout(() => {
-            const batch = { paths: [...w.changed], overflow: w.overflow };
-            w.changed.clear();
-            w.overflow = false;
-            if (this.watches.get(key) === w) this.report(id, frame, batch);
-          }, this.debounceMs);
+          const now = Date.now();
+          w.since ??= now;
+          const left = this.debounceMs * MAX_WAIT_FACTOR - (now - w.since);
+          w.timer = setTimeout(
+            () => {
+              const batch = { paths: [...w.changed], overflow: w.overflow };
+              w.changed.clear();
+              w.overflow = false;
+              delete w.since;
+              if (this.watches.get(key) === w) this.report(id, frame, batch);
+            },
+            Math.max(0, Math.min(this.debounceMs, left)),
+          );
         });
         watcher.on("error", () => watcher.close());
         w.watchers.push(watcher);
