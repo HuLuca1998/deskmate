@@ -19,6 +19,7 @@ import { useEditing } from "./hooks/use-editing.ts";
 import { useEnvNotices } from "./hooks/use-env-notices.ts";
 import { useEvents } from "./hooks/use-events.ts";
 import { useLook } from "./hooks/use-look.ts";
+import { useOfflineNotice } from "./hooks/use-offline-notice.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
@@ -178,6 +179,8 @@ export function App({ initial, savedDock }: AppProps) {
     },
     closePanel: handleClosePanel,
   });
+
+  useOfflineNotice(stream);
 
   const openPanel = useCallback((id: string) => {
     setSettingsTab(undefined);

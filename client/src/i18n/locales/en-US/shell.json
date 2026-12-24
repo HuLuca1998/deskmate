@@ -131,7 +131,8 @@
       "deleteAsk": "Delete this worktree and branch {{branch}}? The changes and commits listed above are lost for good.",
       "deleteConfirm": "Delete",
       "cancel": "Cancel"
-    }
+    },
+    "removeProjectNoteCount": "Only removes it from Deskmate; your folder stays untouched. Conversations in this project that will be deleted and cannot be recovered: {{count}}."
   },
   "closePanel": "Close {{name}}",
   "closePane": "Close pane",
@@ -144,7 +145,10 @@
     "connected": "Connected",
     "disconnected": "Not connected",
     "mode": "Mode",
-    "palette": "Theme"
+    "palette": "Theme",
+    "reconnected": "Reconnected to Deskmate",
+    "offlineTitle": "Lost the connection to Deskmate",
+    "offlineNote": "Reconnecting automatically. Messages and setting changes will not go through until it is back."
   },
   "pin": {
     "pin": "Pin to desktop",
