@@ -87,8 +87,6 @@ export class SessionService extends SessionCore {
   /** 开场带入（adr-027 §9.1）：开着 permissions.context 的插件、怎么问它们；装配时填 */
   contextPlugins: (() => string[]) | undefined;
   askContext: ContextAsk | undefined;
-  /** 正在问插件要开场文字的对话：这时再发话算忙 */
-  private readonly starting = new Set<string>();
 
   /** 这个对话还没说过话：只在记录短的时候读一遍 */
   private isFirstTurn(id: string): boolean {
@@ -377,7 +375,7 @@ export class SessionService extends SessionCore {
   ): SessionMeta {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
-    if (live.busy || this.starting.has(id)) throw new ApiError(ERRORS.chatBusy);
+    if (live.busy) throw new ApiError(ERRORS.chatBusy);
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
@@ -418,9 +416,8 @@ export class SessionService extends SessionCore {
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
       const name = this.projectName(s.projectId);
-      // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发
-      this.starting.add(id);
-      void gatherContext(plugins, this.askContext, {
+      // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发；等的时候这一轮已经算在跑
+      const opening = gatherContext(plugins, this.askContext, {
         session: id,
         project: s.projectId,
         ...(name ? { projectName: name } : {}),
@@ -429,14 +426,16 @@ export class SessionService extends SessionCore {
       })
         .catch(() => undefined)
         .then((got) => {
-          this.starting.delete(id);
-          if (got)
+          // 等的时候归档、删除了的不再记
+          const at = this.d.store.get(id);
+          if (got && at && at.archivedAt === undefined)
             recorder.add(
               { t: Date.now(), type: "context", sources: got.sources },
               true,
             );
-          return live.prompt(text, attach, `${got?.prefix ?? ""}${before}`);
+          return `${got?.prefix ?? ""}${before}`;
         });
+      void live.prompt(text, attach, opening);
     } else void live.prompt(text, attach, before);
     this.changed(id);
     return this.view(this.stored(id));

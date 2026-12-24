@@ -102,8 +102,8 @@ export class LiveSession {
   private blank: string | undefined;
   /** 上次压缩之后用量怎么样了 */
   private readonly gate = new CompactGate();
-  /** 正在压缩（到主人那句话发出去为止）；这时来的插话先放在 held，发进去会并进 /compact 那一轮 */
-  private compacting = false;
+  /** 主人那句还没发出去（在等开场文字、正在压缩）：这时来的插话先放在 held，不抢到前面、不并进 /compact 那一轮 */
+  private holding = false;
   private held: string[] = [];
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
@@ -269,23 +269,31 @@ export class LiveSession {
 
   /**
    * 跑一轮：调用方已经记了用户的话和 turnStart。
-   * before：附在这句话前面、主人看不到的（撤回的附言、开场带入）。
+   * before：附在这句话前面、主人看不到的（撤回的附言、开场带入）；还在问插件的交 Promise 进来，等的时候这一轮已经算在跑。
    * attach：附件按这家报的能力转成内容块（adr-033 §5），握完手才知道能力，所以交一个函数进来
    */
   async prompt(
     text: string,
     attach?: (caps: PromptCaps) => { blocks: ContentBlock[]; tail: string },
-    before = "",
+    before: string | Promise<string> = "",
   ): Promise<void> {
     const d = this.d;
     this.running = true;
     this.ended = false;
     this.stopAsked = false;
     this.exited = false;
-    this.notes += before;
+    this.closing = false;
     clearTimeout(this.idle);
     let stop = "error";
     try {
+      if (typeof before === "string") this.notes += before;
+      else {
+        this.holding = true;
+        if (this.link) this.report();
+        this.notes += await before;
+        // 等的时候归档、删除了：不再起进程
+        if (this.closing) throw new Error("closed while waiting");
+      }
       const link = await this.fresh();
       this.report();
       const asked = isCompact(text);
@@ -322,7 +330,7 @@ export class LiveSession {
         });
     } finally {
       this.running = false;
-      this.compacting = false;
+      this.holding = false;
       this.held = [];
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
@@ -346,7 +354,7 @@ export class LiveSession {
 
   /** 压缩完、主人那句也发出去了：把压缩途中来的插话送进去 */
   private release(link: AgentLink): void {
-    this.compacting = false;
+    this.holding = false;
     for (const text of this.held.splice(0)) this.merge(link, text);
   }
 
@@ -398,7 +406,7 @@ export class LiveSession {
           this.d.record({ t: Date.now(), type: "tool", tool }),
         )
       : undefined;
-    this.compacting = true;
+    this.holding = true;
     this.blank = undefined;
     card?.("in_progress");
     let stop = "error";
@@ -424,7 +432,7 @@ export class LiveSession {
     if (method) return this.link.steer(this.acpId, text, method);
     // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
     if (this.agent.whenBusy === "merge") {
-      if (this.compacting) this.held.push(text);
+      if (this.holding) this.held.push(text);
       else this.merge(this.link, text);
       return "injected";
     }
