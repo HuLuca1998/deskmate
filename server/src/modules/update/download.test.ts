@@ -180,3 +180,15 @@ test("暂停：取消之后停下，半成品留着", async () => {
   s.close();
   assert.equal(fs.statSync(part).size, 4000);
 });
+
+test("写不进盘（目录不在、磁盘满）：下载失败回给调用方，不是主进程的未捕获异常", async () => {
+  const s = await serve([{}]);
+  const nowhere = path.join(
+    os.tmpdir(),
+    `dl-missing-${process.pid}`,
+    "sub",
+    "part",
+  );
+  await assert.rejects(download(s.url, nowhere, options({ maxRetries: 1 })));
+  s.close();
+});

@@ -105,6 +105,11 @@ async function downloadRange(
     }
     if (!response.body) throw retry("empty response body");
     const out = fs.createWriteStream(part, { flags: start > 0 ? "a" : "w" });
+    // 写流出错（磁盘满、没权限）会发 error 事件：没人接就是主进程的未捕获异常，而不是「下载失败、可以重试」
+    let writeError: Error | undefined;
+    out.on("error", (err) => {
+      writeError ??= err;
+    });
     let downloaded = start;
     try {
       for await (const chunk of response.body) {
@@ -112,12 +117,17 @@ async function downloadRange(
         await new Promise<void>((resolve, reject) =>
           out.write(chunk, (err) => (err ? reject(err) : resolve())),
         );
+        if (writeError) throw writeError;
         downloaded += chunk.length;
         opts.onProgress(downloaded, total);
       }
     } finally {
-      await new Promise<void>((resolve) => out.end(resolve));
+      await new Promise<void>((resolve) => {
+        if (out.destroyed) resolve();
+        else out.end(() => resolve());
+      });
     }
+    if (writeError) throw writeError;
     if (total > 0 && sizeOf(part) > total) {
       // 比说好的还长：半成品已经不可信，扔掉从头来（不扔的话每轮都「有进展」，会一直重试下去）
       fs.rmSync(part, { force: true });

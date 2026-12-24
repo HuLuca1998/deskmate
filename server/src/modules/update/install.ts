@@ -35,19 +35,33 @@ export async function unpack(zip: string, dir: string): Promise<string> {
   return bundle;
 }
 
-/** 原地替换：旧的先挪开，拷进新的；拷失败就把旧的挪回来 */
+/**
+ * 原地替换：新的先整份拷到旁边（要几秒的是这一步，这时旧的还原样在用），拷完再两次改名换进去。
+ * 以前是先把旧的挪开再拷：拷的那几秒里断电、被强退，留下的是半个 .app，旧的又不在原位，app 就打不开了。
+ * 现在只有两次改名之间那一瞬间旧的不在原位；哪一步失败都把旧的放回去。
+ */
 export async function replace(fresh: string, bundle: string): Promise<void> {
   const old = `${bundle}.old-${process.pid}`;
-  fs.rmSync(old, { recursive: true, force: true });
-  fs.renameSync(bundle, old);
-  try {
-    await run("/usr/bin/ditto", [fresh, bundle]);
-  } catch (err) {
-    fs.rmSync(bundle, { recursive: true, force: true });
-    fs.renameSync(old, bundle);
-    throw new ApiError(ERRORS.updateReplace, {
+  const next = `${bundle}.new-${process.pid}`;
+  const fail = (err: unknown) =>
+    new ApiError(ERRORS.updateReplace, {
       detail: err instanceof Error ? err.message : String(err),
     });
+  fs.rmSync(old, { recursive: true, force: true });
+  fs.rmSync(next, { recursive: true, force: true });
+  try {
+    await run("/usr/bin/ditto", [fresh, next]);
+  } catch (err) {
+    fs.rmSync(next, { recursive: true, force: true });
+    throw fail(err);
+  }
+  fs.renameSync(bundle, old);
+  try {
+    fs.renameSync(next, bundle);
+  } catch (err) {
+    fs.renameSync(old, bundle);
+    fs.rmSync(next, { recursive: true, force: true });
+    throw fail(err);
   }
   fs.rmSync(old, { recursive: true, force: true });
 }

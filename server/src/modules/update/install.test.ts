@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { bundleOf, relaunchAfterExit } from "./install.ts";
+import { bundleOf, relaunchAfterExit, replace } from "./install.ts";
 
 test("认得出自己在不在 .app 里", () => {
   assert.equal(
@@ -101,4 +101,31 @@ test("拉起新版：open 失败、新版没起来就再开；开了 5 次都起
   assert.match(gaveUp, /open try 5 exit 1/);
   assert.match(gaveUp, /gave up: new version did not start/);
   assert.equal(fs.readFileSync(dead.count, "utf8").trim(), "5");
+});
+
+test("换进新版：成功后原位是新的、旁边不留半成品；新版拷不出来时旧的原样留在原位", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dm-replace-"));
+  const bundle = path.join(root, "Deskmate.app");
+  const fresh = path.join(root, "unpacked", "Deskmate.app");
+  for (const [dir, mark] of [
+    [bundle, "old"],
+    [fresh, "new"],
+  ] as const) {
+    fs.mkdirSync(path.join(dir, "Contents"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "Contents", "mark"), mark);
+  }
+  await replace(fresh, bundle);
+  assert.equal(
+    fs.readFileSync(path.join(bundle, "Contents", "mark"), "utf8"),
+    "new",
+  );
+  assert.deepEqual(fs.readdirSync(root).sort(), ["Deskmate.app", "unpacked"]);
+  // 新版拷不出来（来源不在）：旧的一步都没被挪动
+  fs.writeFileSync(path.join(bundle, "Contents", "mark"), "current");
+  await assert.rejects(replace(path.join(root, "nope.app"), bundle));
+  assert.equal(
+    fs.readFileSync(path.join(bundle, "Contents", "mark"), "utf8"),
+    "current",
+  );
+  assert.deepEqual(fs.readdirSync(root).sort(), ["Deskmate.app", "unpacked"]);
 });
