@@ -47,6 +47,8 @@ export interface PluginTrigger {
   paths?: string[];
   /** 主人改了这个插件的设置 */
   settings?: true;
+  /** 主人删了对话（插件接口 3.2）：命令收 { sessions: 对话 id[] }，清自己按对话存的东西 */
+  chatDeleted?: true;
 }
 
 export interface PluginCommands {
@@ -145,12 +147,17 @@ function readTrigger(
     if (r.settings !== true) return undefined;
     out.settings = true;
   }
+  if (r.chatDeleted !== undefined) {
+    if (r.chatDeleted !== true) return undefined;
+    out.chatDeleted = true;
+  }
   // 什么事都没写的触发器不跑；只写了 visible 的是「露出来时跑一次」
   const fires =
     out.everyMs !== undefined ||
     out.media ||
     out.paths !== undefined ||
     out.settings ||
+    out.chatDeleted ||
     out.visible !== undefined;
   return fires ? out : undefined;
 }

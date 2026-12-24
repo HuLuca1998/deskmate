@@ -349,3 +349,34 @@ test("按对话的页面状态：报的页面关了就清它报的那几条；�
   s.closed("w", "f4");
   assert.equal(s.get("w", "s2", "view.tree"), null);
 });
+
+test("chatDeleted：命令收删掉的对话；上一次没跑完时攒着，一个不丢", async () => {
+  const presence = new Presence();
+  const got: unknown[] = [];
+  let finish = () => {};
+  const triggers = new Triggers({
+    presence,
+    run: (_id, command, background, params) => {
+      got.push([command, background, params]);
+      return new Promise<void>((r) => {
+        finish = r;
+      });
+    },
+    log: () => {},
+  });
+  try {
+    triggers.arm("board", [{ command: "forget", chatDeleted: true }]);
+    triggers.arm("other", [{ command: "x", settings: true }]);
+    triggers.chatDeleted("a");
+    triggers.chatDeleted("b");
+    triggers.chatDeleted("c");
+    assert.deepEqual(got, [["forget", true, { sessions: ["a"] }]]);
+    finish();
+    await delay(0);
+    assert.deepEqual(got[1], ["forget", true, { sessions: ["b", "c"] }]);
+    assert.equal(got.length, 2);
+  } finally {
+    triggers.stop();
+    presence.stop();
+  }
+});

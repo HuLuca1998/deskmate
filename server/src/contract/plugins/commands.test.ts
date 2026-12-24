@@ -101,6 +101,7 @@ test("3.0 触发器和命令超时：visible 只认固定样式组件；没人�
       { command: "prune", every: "6h" },
       { command: "scan", paths: ["~/.agent-browser"], visible: ["two-lines"] },
       { command: "apply", settings: true },
+      { command: "forget", chatDeleted: true },
     ],
     commands: { scan: { timeout: 120 } },
   });
@@ -111,12 +112,14 @@ test("3.0 触发器和命令超时：visible 只认固定样式组件；没人�
     { command: "prune", everyMs: 6 * 3600_000 },
     { command: "scan", visible: ["two-lines"], paths: ["~/.agent-browser"] },
     { command: "apply", settings: true },
+    { command: "forget", chatDeleted: true },
   ]);
   assert.deepEqual(ok.timeouts, { scan: 120 });
   for (const [on, field] of [
     [[{ command: "tick", visible: "cover" }], "on.0"], // 页面组件不行
     [[{ command: "tick", every: "30s" }], "on.0"], // 没人看最短 1 分钟
     [[{ command: "tick" }], "on.0"], // 什么事都没写
+    [[{ command: "tick", chatDeleted: "yes" }], "on.0"],
     [[{ command: "tick", paths: ["rel/path"] }], "on.0"],
     [[{ command: "Bad Name", every: "1h" }], "on.0"],
   ] as const)

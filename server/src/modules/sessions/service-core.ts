@@ -206,11 +206,15 @@ export class SessionCore {
     this.d.store.flush();
   }
 
+  /** 删掉一个对话之后告诉谁（插件清按对话存的东西，adr-037 §7）；装配时填 */
+  onDrop: ((id: string) => void) | undefined;
+
   protected drop(s: StoredSession): void {
     this.park(s.id);
     if (s.mount) this.d.mounts.remove(s.mount);
     this.d.store.remove(s.id);
     this.attachments.remove(s.id);
+    this.onDrop?.(s.id);
   }
 
   /** 收一个传上来的附件（adr-033 §4） */

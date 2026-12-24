@@ -2,6 +2,7 @@ import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { MAX_TIMEOUT_S } from "../../../server/src/contract/plugins/commands.ts";
 import { ApiError, request } from "../lib/http.ts";
+import { deliverChatAction } from "../panels/chat/chat-bus.ts";
 import { deliverComposerRef } from "../panels/chat/composer-bus.ts";
 
 /**
@@ -65,6 +66,9 @@ export function relayFrame(
       .then((data) => {
         // 往对话里加引用（adr-033 §8）：服务端认好了，插进这个窗口里那个对话的输入框；没开着就当找不到
         if (method === "chat.addRef" && !deliverComposerRef(data))
+          throw new ApiError(ERRORS.chatSessionNotFound.code, ERRORS.chatSessionNotFound.key);
+        // 在对话里滚到一处、往输入框里放一段话（adr-037 §7）：也只在这个窗口里做
+        if ((method === "chat.reveal" || method === "chat.draft") && !deliverChatAction(method, data))
           throw new ApiError(ERRORS.chatSessionNotFound.code, ERRORS.chatSessionNotFound.key);
         return data;
       })

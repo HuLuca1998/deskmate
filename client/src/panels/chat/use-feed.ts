@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
+import { revealIndex } from "./chat-bus.ts";
 import { keepFollowing } from "./chat-panels.ts";
 
 const PAGE = 80;
@@ -112,7 +113,35 @@ export function useFeed(folded: Folded | undefined) {
     setAtBottom(true);
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   };
+  /** 滚到一处（插件视图的「在对话里看」）：不再跟着底；还没画出来的先补够页数，画好了再滚 */
+  const target = useRef<string | null>(null);
+  const [asked, setAsked] = useState(0);
+  const latest = useRef(folded);
+  latest.current = folded;
+  const reveal = useCallback((at: { t: number; id?: string }) => {
+    const now = latest.current;
+    const i = now ? revealIndex(now, at) : -1;
+    const item = now?.items[i];
+    if (!now || !item) return false;
+    stick.current = false;
+    target.current = item.key;
+    setLimit((l) => Math.max(l, now.items.length - i + 5));
+    setAsked((n) => n + 1);
+    return true;
+  }, []);
+  useLayoutEffect(() => {
+    const key = target.current;
+    if (asked === 0 || key === null) return;
+    target.current = null;
+    const el = content.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(key)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.remove("dm-just-added");
+    // 重新触发一次亮一下
+    void el.offsetWidth;
+    el.classList.add("dm-just-added");
+  }, [asked]);
   const items = folded ? folded.items.slice(-limit) : [];
   const fresh = (key: string) => !initial.current?.has(key);
-  return { attach, content, onScroll, atBottom, follow, items, fresh, stick };
+  return { attach, content, onScroll, atBottom, follow, items, fresh, stick, reveal };
 }

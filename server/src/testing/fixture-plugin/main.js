@@ -61,6 +61,8 @@ export const commands = {
     return n;
   },
   ticks: async (_params, ctx) => Number((await ctx.data.get()).ticks ?? 0),
+  // 触发器：主人删了对话（插件接口 3.2）
+  forget: (params, ctx) => ctx.data.write("forgot", params),
   // 慢慢写：跑到一半宿主让进程退，也要写完再退
   slowSave: async (_params, ctx) => {
     await new Promise((r) => setTimeout(r, 300));

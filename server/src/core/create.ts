@@ -20,6 +20,7 @@ import { settleWithin } from "../modules/plugins/restart.ts";
 import { PluginService } from "../modules/plugins/service.ts";
 import { PluginState } from "../modules/plugins/state.ts";
 import { ResourceService } from "../modules/resources/service.ts";
+import { chatFacts, treeBelow } from "../modules/sessions/facts-view.ts";
 import { SettingsService } from "../modules/settings/service.ts";
 import { StorageService } from "../modules/storage/service.ts";
 import { UiService } from "../modules/ui/service.ts";
@@ -226,6 +227,9 @@ export async function createCore(host: CoreHost): Promise<Core> {
     resources: () => resources,
     open,
     refOf: (session, p) => chat.sessions.refOf(session, p),
+    chatFacts: (session, since) => chatFacts(chat.sessions, session, since),
+    chatTree: (session) =>
+      chat.sessions.raw(session) ? treeBelow(chat.sessions, session) : [],
     media: () => media,
     projects: () =>
       chat.projects
@@ -238,6 +242,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
     ...(host.pluginWarmMs !== undefined ? { warmMs: host.pluginWarmMs } : {}),
     lastRun: lastRunStore(new JsonFile(home?.pluginsDir, "triggers.json")),
   });
+  chat.sessions.onDrop = (id) => pluginHost.chatDeleted(id);
   const services: Services = {
     app: new AppService(
       () => ({ owner: os.userInfo().username, version: host.version }),
