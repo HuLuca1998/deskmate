@@ -8,12 +8,7 @@ import type { StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
 import { withCompact } from "../../contract/chat/compact.ts";
-import {
-  type AskContent,
-  type ChatEvent,
-  keepTail,
-  LIMITS,
-} from "../../contract/chat/events.ts";
+import type { AskContent, ChatEvent } from "../../contract/chat/events.ts";
 import type { McpCall } from "../../contract/chat/tool-views.ts";
 import {
   AGENT_IDS,
@@ -61,6 +56,12 @@ import {
   type SessionDeps,
   type SessionHooks,
 } from "./service-core.ts";
+import {
+  type GatewayTool,
+  type ToolAnswer,
+  toolAnswer,
+  toolAsk,
+} from "./tool-ask.ts";
 
 export type { Mounts, SessionDeps, SessionHooks };
 
@@ -179,46 +180,16 @@ export class SessionService extends SessionCore {
    */
   async askTool(
     token: string,
-    tool: {
-      title: string;
-      effect: "read" | "local" | "outward";
-      args: unknown;
-      noAlways?: boolean;
-    },
+    tool: GatewayTool,
     waitMs = TOOL_ASK_MS,
-  ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
+  ): Promise<ToolAnswer | undefined> {
     const session = this.originOfMount(token)?.session;
     const live = session ? this.entries.get(session)?.live : undefined;
     if (!live) return undefined;
-    const got = await live.askOwner(
-      {
-        kind: "permission",
-        title: tool.title.slice(0, LIMITS.title),
-        toolKind: tool.effect === "read" ? "read" : "other",
-        input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
-        options: [
-          { id: "once", name: "Allow once", kind: "allow_once" },
-          ...(tool.noAlways
-            ? []
-            : [
-                {
-                  id: "always",
-                  name: "Always allow",
-                  kind: "allow_always" as const,
-                },
-              ]),
-          { id: "deny", name: "Reject", kind: "reject_once" },
-        ],
-      },
-      AbortSignal.timeout(waitMs),
+    return toolAnswer(
+      await live.askOwner(toolAsk(tool), AbortSignal.timeout(waitMs)),
+      tool.noAlways === true,
     );
-    if (got.state !== "answered")
-      return got.state === "cancelled" ? "timeout" : "deny";
-    return got.answer.kind === "permission" &&
-      (got.answer.optionId === "once" ||
-        (got.answer.optionId === "always" && !tool.noAlways))
-      ? got.answer.optionId
-      : "deny";
   }
 
   /** 新建：先查装没装，再起进程（后台，拿到模型、模式这些配置项给界面选） */
