@@ -3,11 +3,12 @@ import { useCallback } from "react";
 import { patchSettings, type Settings } from "../../../server/src/contract/settings.ts";
 import { getSettings, updateSettings } from "../api/settings.ts";
 import { qk } from "../lib/query-keys.ts";
+import { notifySaveFailed } from "../lib/save-failed.ts";
 
 /**
  * 界面里的设置。改的时候先按本地算的画（乐观更新，手感），同时交给 server；
  * server 检查、存盘后回来的那份为准（硬规矩 4）。别处改的经推送 settings.changed 写进缓存（useEvents）。
- * 没改上（连不上之类）就作废缓存、重取一次，不弹提示：拖颜色这类一秒改很多次的，弹提示会刷屏。
+ * 没改上（连不上之类）就改回原来的值、说一声「没存上」（限速，拖颜色这类一秒改很多次的不刷屏），再重取一次。
  */
 export function useSettings(initial: Settings): { settings: Settings; patch(patch: unknown): void } {
   const queryClient = useQueryClient();
@@ -24,7 +25,12 @@ export function useSettings(initial: Settings): { settings: Settings; patch(patc
       queryClient.setQueryData(qk.settings, patchSettings(current, raw));
       updateSettings(raw).then(
         (saved) => queryClient.setQueryData(qk.settings, saved),
-        () => void queryClient.invalidateQueries({ queryKey: qk.settings }),
+        () => {
+          // 没存上：改回动之前的值并说一声，再向 server 取一次真值（取不到就停在改回去的那份上）
+          queryClient.setQueryData(qk.settings, current);
+          notifySaveFailed();
+          void queryClient.invalidateQueries({ queryKey: qk.settings });
+        },
       );
     },
     [queryClient, initial],

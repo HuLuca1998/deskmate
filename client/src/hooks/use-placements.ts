@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import type { Place, Placement } from "../../../server/src/contract/placements.ts";
 import { getPlacements, savePlacements } from "../api/placements.ts";
 import { qk } from "../lib/query-keys.ts";
+import { notifySaveFailed } from "../lib/save-failed.ts";
 
 /**
  * 某一处（首页、灵动岛）的摆法。改的时候先按本地的画（拖完立刻落位），同时交给主进程存；
@@ -35,7 +36,11 @@ export function usePlacements(
       queryClient.setQueryData(key, items);
       savePlacements(place, items).then(
         (saved) => queryClient.setQueryData(key, saved),
-        () => void queryClient.invalidateQueries({ queryKey: key }),
+        () => {
+          // 没存上：说一声并重取，格子会回到存着的那份摆法（以前是不声不响地自己跳回去）
+          notifySaveFailed();
+          void queryClient.invalidateQueries({ queryKey: key });
+        },
       );
     },
     [queryClient, place, key, isSuccess],

@@ -22,6 +22,7 @@ import {
 import { i18n } from "../i18n/index.ts";
 import { LOCALES } from "../i18n/language.ts";
 import { qk } from "../lib/query-keys.ts";
+import { notifySaveFailed } from "../lib/save-failed.ts";
 import { registerPluginTexts } from "../plugins/plugin-text.ts";
 import { useAction } from "./use-action.ts";
 
@@ -47,7 +48,7 @@ export function usePlugins(): { plugins: readonly PluginInfo[]; loaded: boolean 
 
 /**
  * 一个插件的设置。改的时候先按本地算的画（乐观更新），回复到了以回复为准；
- * 没改上就作废重取，不弹提示（和 useSettings 一样，拖滑杆一秒改很多次）。
+ * 没改上就改回原来的值、限速提示一次，再重取（和 useSettings 一样）。
  */
 export function usePluginSettings(id: string): {
   settings: PluginSettings | undefined;
@@ -69,7 +70,11 @@ export function usePluginSettings(id: string): {
       queryClient.setQueryData<PluginSettings>(k, { ...current, values: { ...current.values, [field]: value } });
       updatePluginSettings(id, { [field]: value }).then(
         (saved) => queryClient.setQueryData(k, saved),
-        () => void queryClient.invalidateQueries({ queryKey: k }),
+        () => {
+          queryClient.setQueryData(k, current);
+          notifySaveFailed();
+          void queryClient.invalidateQueries({ queryKey: k });
+        },
       );
     },
     [queryClient, id],

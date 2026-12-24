@@ -17,5 +17,6 @@
     "hideDetails": "收起出错说明",
     "noMessage": "没有附带具体说明",
     "logLabel": "运行日志"
-  }
+  },
+  "saveFailed": "没存上，已改回原来的值"
 }

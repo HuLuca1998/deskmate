@@ -17,5 +17,6 @@
     "hideDetails": "Hide error details",
     "noMessage": "No additional details provided",
     "logLabel": "Logs"
-  }
+  },
+  "saveFailed": "Couldn't save. The previous value was restored."
 }
