@@ -79,3 +79,5 @@
 codex、agy 各审了一遍上一篇补记的实现，复现出来的都改了（`chat/live.ts`，测试在 `modules/sessions/compact-turns.test.ts`）。定下来的做法：
 
 - **`CODEX_CONFIG` 以进程真正的环境为底**：登录 shell 里的，再盖上项目环境变量，在 `process.ts` 起进程那一刻才并；关自带子 agent 的那一项同样处理。原来读的是 Deskmate 自己的环境，主人只写在 shell 里的会被冲掉。
+- **起进程途中改了线**：起好之后再比一次，旧线的放掉重起。
+- **没说过话的会话不去接**：真 codex-acp 实测，`session/new` 之后没发过话就重起，`session/resume` 回 `no rollout found`，会误报「之前的上下文不记得了」。这种直接开新会话。

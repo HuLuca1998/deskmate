@@ -220,19 +220,23 @@ for (const [name, can, expect] of [
     const p = await projects.add();
     const meta = await sessions.create(p?.id ?? "", "codex");
     await until(() => sessions.list()[0]?.status === "ready");
+    const turns = () =>
+      sessions.get(meta.id).events.filter((e) => e.type === "turnEnd").length;
+    // 先说过一句：没说过话的会话不去接（compact-turns.test.ts）
+    sessions.send(meta.id, "hello");
+    await until(() => turns() === 1);
     agents.killAll();
     await until(() => sessions.list()[0]?.status === "idle");
     const before = agents.log.length;
+    const said = items(sessions, meta.id).length;
     sessions.send(meta.id, "hello");
-    await until(() =>
-      sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
-    );
+    await until(() => turns() === 2);
     const reopened = agents.log.slice(before);
     assert.ok(
       reopened.some((l) => l.startsWith(expect)),
       reopened.join(" | "),
     );
-    const got = items(sessions, meta.id);
+    const got = items(sessions, meta.id).slice(said);
     assert.equal(textOf(got.find((i) => i.kind === "text")), "Hi (ask)");
     assert.equal(
       got.some(

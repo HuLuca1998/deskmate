@@ -97,6 +97,8 @@ export class LiveSession {
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
+  /** 新开的、一句话还没说过的会话：codex 接不上这种（没落盘），重起进程时直接再开一个 */
+  private blank: string | undefined;
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
 
@@ -171,7 +173,7 @@ export class LiveSession {
       const servers = d.mcpServers(link.hello.http);
       const setup = sessionSetup(agent, bridge);
       let config: ConfigOption[] | undefined;
-      if (s.acpId) {
+      if (s.acpId && s.acpId !== this.blank) {
         this.replaying = true;
         config = await link
           .reopen(s.acpId, d.cwd(), servers, setup)
@@ -192,6 +194,7 @@ export class LiveSession {
         alive();
         // 新会话里系统提示词没处放：拼进第一句话（接上的旧会话当初已经拼过，在它的上下文里）
         if (!link.carries(setup)) this.preface = setup?.systemPrompt;
+        this.blank = got.sessionId;
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
@@ -274,11 +277,11 @@ export class LiveSession {
     clearTimeout(this.idle);
     let stop = "error";
     try {
-      this.refresh();
-      const link = await this.ensure();
+      const link = await this.fresh();
       this.report();
       if (!this.stopAsked && this.overLine()) await this.compact(link);
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
+      if (!this.stopAsked) this.blank = undefined;
       const preface = this.preface;
       this.preface = undefined;
       const extra = this.stopAsked ? undefined : attach?.(link.hello);
@@ -317,17 +320,30 @@ export class LiveSession {
     }
   }
 
-  /** 压缩线改过、而这家只在起进程时读它：放掉旧进程，马上会重新接上同一个会话 */
+  /** 连上，并且进程带的是现在的压缩线：起进程的途中也可能改，起好了再比一次 */
+  private async fresh(): Promise<AgentLink> {
+    for (;;) {
+      this.refresh();
+      const link = await this.ensure();
+      if (this.stopAsked || !this.stale) return link;
+    }
+  }
+
+  /** 压缩线改过、而这家只在起进程时读它 */
+  private get stale(): boolean {
+    return (
+      this.link !== undefined &&
+      this.agent.compactEnv !== undefined &&
+      this.compactAt !== this.d.compactAt?.()
+    );
+  }
+
+  /** 带着旧压缩线的进程放掉，马上会重新接上同一个会话 */
   private refresh(): void {
-    if (
-      !this.link ||
-      !this.agent.compactEnv ||
-      this.compactAt === this.d.compactAt?.()
-    )
-      return;
+    if (!this.stale) return;
     const old = this.link;
     this.link = undefined;
-    old.close();
+    old?.close();
   }
 
   /** 自己不会按主人的线压缩的那家（没有 compactEnv）：用量过线了没有 */
