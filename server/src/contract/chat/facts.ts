@@ -46,6 +46,8 @@ export interface FactLane {
   title: string;
   agent: string;
   role?: string;
+  /** 在自己的工作区里干时的目录（adr-031）；在项目目录里就没有 */
+  cwd?: string;
   startedAt: number;
   /** 这一路活的结果；还在做是 working，视图所在的那条没有 */
   job?: "working" | "done" | "failed" | "exhausted" | "stopped";

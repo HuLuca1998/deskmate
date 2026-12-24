@@ -54,6 +54,7 @@ export function chatFacts(
       title: meta.title,
       agent: meta.agent,
       ...(meta.role ? { role: meta.role } : {}),
+      ...(meta.cwd ? { cwd: meta.cwd } : {}),
       startedAt: meta.createdAt,
       ...(meta.id !== id && meta.job ? { job: meta.job } : {}),
       ...(ended === undefined ? {} : { endedAt: ended }),
