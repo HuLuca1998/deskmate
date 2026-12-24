@@ -10,6 +10,7 @@ import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { OpenTarget } from "../../../../server/src/contract/open.ts";
 import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
@@ -61,7 +62,7 @@ export function ChatPanel({
   const { t } = useT();
   const projects = useProjects();
   const agents = useAgents();
-  const { meta, listed, folded } = useChat(sessionId);
+  const { meta, listed, folded, failed, retrying, retry } = useChat(sessionId);
   const actions = useChatActions();
   const feed = useFeed(folded);
   const panel = useRef<HTMLDivElement>(null);
@@ -195,7 +196,9 @@ export function ChatPanel({
               empty && "min-h-full justify-end",
             )}
           >
-            {!folded ? (
+            {!folded && failed ? (
+              <LoadFailed onRetry={retry} busy={retrying} className="my-6" />
+            ) : !folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : folded.items.length === 0 && !running ? (
               <p

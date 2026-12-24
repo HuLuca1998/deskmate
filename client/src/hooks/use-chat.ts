@@ -68,6 +68,10 @@ export function useChat(id: string): {
   /** 对话清单取到没有：没取到时「找不到这个对话」还不能下结论 */
   listed: boolean;
   folded: Folded | undefined;
+  /** 正文没取到（不是空对话）：界面画「没取到 + 重试」，不能一直转圈 */
+  failed: boolean;
+  retrying: boolean;
+  retry(): void;
 } {
   // 只订自己那一条：清单每次推送都是新数组，但没变的那几条还是原来的对象（react-query 的结构共享），
   // 别的对话在跑、在改标题时这个面板不跟着重画
@@ -75,14 +79,21 @@ export function useChat(id: string): {
   const found = useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: pick }).data;
   const meta = found ?? undefined;
   const listed = found !== undefined;
-  const { data: folded } = useQuery({
+  const content = useQuery({
     queryKey: qk.session(id),
     queryFn: async () => foldChat((await api.getSession(id)).events, EMPTY_FOLD),
     staleTime: forever,
     // 叠的结果没变的条目本来就原样复用；默认的深比较每推一批都把几百条连正文走一遍（100 轮时 12 µs → 2.5 µs）
     structuralSharing: false,
   });
-  return { meta, listed, folded };
+  return {
+    meta,
+    listed,
+    folded: content.data,
+    failed: content.isError && content.data === undefined,
+    retrying: content.isFetching,
+    retry: () => void content.refetch(),
+  };
 }
 
 /** 环境信息：只在浮层打开时取；对话的配置、用量变了会作废重取 */

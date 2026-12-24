@@ -65,7 +65,16 @@ export function useGoal(session: string | undefined) {
   const act = useAction(async (p: { action: GoalAction; note?: string }) =>
     put(await updateGoal(session ?? "", p.action, p.note)),
   );
-  return { goal: query.data ?? null, loading: query.isPending, save, act };
+  return {
+    goal: query.data ?? null,
+    loading: query.isPending,
+    // 没取到 ≠ 没设目标：界面要分开画，不然主人以为没有、新设一个就把原来的盖掉了
+    failed: query.isError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    save,
+    act,
+  };
 }
 
 /** 一个对话所在的整棵任务树（从主对话起）；id 给 undefined 就不取 */

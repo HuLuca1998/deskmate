@@ -310,6 +310,9 @@ export function useEvents(handlers: UiHandlers): StreamStatus {
           setStatus("open");
           attempt = 0;
           watch();
+          // 连上了（含断线重连）：把取失败的查询都再取一次。请求不自动重试、多数又是「取一次用到底」，
+          // 启动时接口抖一下、断着的时候开过的面板，不这样就永远停在转圈或空着
+          void queryClient.refetchQueries({ predicate: (q) => q.state.status === "error" });
         };
         ws.onmessage = (message) => {
           watch();

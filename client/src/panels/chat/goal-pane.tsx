@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { type GoalStatus, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
 import type { GoalAction } from "../../api/dispatch.ts";
 import { Collapse, OpenChevron } from "../../components/collapse.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useGoal } from "../../hooks/use-dispatch.ts";
@@ -213,7 +214,7 @@ function GoalEmpty({ onSet }: { onSet(): void }) {
  */
 export function GoalPane({ sessionId }: { sessionId: string }) {
   const { t } = useT();
-  const { goal, loading, save, act } = useGoal(sessionId);
+  const { goal, loading, failed, retrying, retry, save, act } = useGoal(sessionId);
   const [dialog, setDialog] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
@@ -231,6 +232,7 @@ export function GoalPane({ sessionId }: { sessionId: string }) {
     />
   );
 
+  if (!goal && failed) return <LoadFailed onRetry={retry} busy={retrying} className="m-3" />;
   if (!goal) {
     return loading ? (
       <div className="grid h-full place-items-center">
