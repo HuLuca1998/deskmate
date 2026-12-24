@@ -228,7 +228,9 @@ export function createChatWith(opts: {
     events: opts.events,
     sessions: () => all,
     projects: () => projects,
-    run: (cwd, command) => runCheck(cwd, command),
+    // 用主人 shell 的环境跑（和 agent 进程同一份，adr-018）：app 自己的环境里 PATH 只有系统那几个目录，
+    // npm、pnpm、cargo 这些装在 homebrew / nvm 下的命令会找不到，检查就永远不过
+    run: async (cwd, command) => runCheck(cwd, command, await readyChildEnv()),
     fingerprint,
     review: async (session, prompt) => dispatch?.review(session, prompt),
   });

@@ -31,6 +31,8 @@ async function goalTree(o: {
   let goals: GoalService | undefined;
   const t = await tree({ idle: (id, stop) => void goals?.idle(id, stop) });
   const ran: string[] = [];
+  /** 检查和指纹各是在哪个目录跑的 */
+  const ranIn: string[] = [];
   let prints = 0;
   const reviews: string[] = [];
   goals = createGoals({
@@ -38,12 +40,16 @@ async function goalTree(o: {
     events: t.events,
     sessions: () => t.sessions,
     projects: () => t.projects,
-    run: async (_cwd, command) => {
+    run: async (cwd, command) => {
       ran.push(command);
+      ranIn.push(cwd);
       const ok = o.run?.(ran.length, command) ?? false;
       return { ok, tail: ok ? "all good" : "2 tests failed" };
     },
-    fingerprint: async () => o.print?.(++prints) ?? `p${++prints}`,
+    fingerprint: async (cwd) => {
+      ranIn.push(cwd);
+      return o.print?.(++prints) ?? `p${++prints}`;
+    },
     ...(o.review
       ? {
           review: async (_s: string, prompt: string) => {
@@ -65,7 +71,7 @@ async function goalTree(o: {
   /** Deskmate 自动发给主对话的续跑、收尾的话 */
   const pushed = () =>
     t.told(t.lead).flatMap((e) => (e.type === "notice" ? [e.text] : []));
-  return { ...t, goals: g, ran, reviews, say, status, pushed };
+  return { ...t, goals: g, ran, ranIn, reviews, say, status, pushed };
 }
 
 test("设目标：只能设给主对话，完成标准按顺序编号；主对话一直有两个目标工具（没目标时调用得到明确的提示），子对话没有", async () => {
@@ -448,5 +454,33 @@ test("返工没完没了：同一条被验收角色打回超过上限就停下�
   assert.equal(t.reviews.length, 3);
   assert.equal(t.pushed().length, 2);
   assert.deepEqual(t.goals.act(t.lead, "resume")?.rejections, {});
+  t.sessions.shutdown();
+});
+
+test("检查和指纹在对话真正干活的目录里跑：开了工作区的主对话是它的工作区，不是项目的主检出", async () => {
+  const t = await goalTree({ run: () => true });
+  // 另开一个带工作区的主对话（目录和项目的主检出不是同一个）
+  const space = fs.mkdtempSync(path.join(os.tmpdir(), "goal-space-"));
+  const main = (
+    await t.sessions.create(t.sessions.raw(t.lead)?.projectId ?? "", "codex", {
+      cwd: space,
+      branch: "deskmate/x",
+    })
+  ).id;
+  assert.equal(t.sessions.cwdOf(main), space);
+  t.goals.save({
+    session: main,
+    objective: "make the tests pass",
+    criteria: [{ text: "unit tests pass", command: "make test" }],
+  });
+  t.sessions.send(main, "go");
+  await until(() =>
+    t.goals.get(main)?.status === "claimed" ? true : undefined,
+  );
+  assert.ok(t.ranIn.length > 0);
+  assert.ok(
+    t.ranIn.every((dir) => dir === space),
+    `都该在工作区里跑：${t.ranIn.join(", ")}`,
+  );
   t.sessions.shutdown();
 });
