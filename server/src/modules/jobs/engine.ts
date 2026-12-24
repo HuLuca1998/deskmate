@@ -249,6 +249,14 @@ export class Engine {
       this.queue(job, text);
       return "queued until it can start";
     }
+    // 还在起（开工作区、起进程）或在验收：会话这时不忙，但现在开一轮会再开一次工作区 / 会话，
+    // 或者开出一轮验收结束后没人收的活。先排着：起好后的第一轮结束、验收收完时接着发
+    if (job.life === "starting" || job.life === "verifying") {
+      this.queue(job, text);
+      return job.life === "starting"
+        ? "queued until it has started"
+        : "queued until acceptance checks finish";
+    }
     if (this.d.sessions.busy(s)) {
       if (mode === "interrupt") {
         this.queue(job, text, true);
@@ -469,8 +477,17 @@ export class Engine {
       if (key.startsWith(`${job.id}:`)) w("");
   }
 
+  /** 回到空着之后：排着的话接着发（验收期间排进来的） */
+  resume(job: Job): void {
+    if (job.life !== "idle") return;
+    const next = this.pending.get(job.id)?.shift();
+    if (next !== undefined) void this.begin(job, next);
+  }
+
   newAsk(job: Job, a: Omit<Ask, "id" | "at">): Ask {
-    const ask: Ask = { ...a, id: `r${job.asks.length + 1}`, at: Date.now() };
+    // 编号用只增的计数，不用数组长度：请求只留最近 100 条，过了 100 条长度就不变了，新请求全叫 r101，答复会落到别的请求上
+    job.askSeq = Math.max(job.askSeq ?? 0, job.asks.length) + 1;
+    const ask: Ask = { ...a, id: `r${job.askSeq}`, at: Date.now() };
     job.asks = [...job.asks, ask].slice(-100);
     if (isLive(job.life) && job.life !== "wrapping") job.life = "needs_input";
     this.touch(job);

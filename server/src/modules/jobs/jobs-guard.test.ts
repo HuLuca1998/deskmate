@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { until } from "../sessions/harness.test.ts";
 import { world } from "./jobs-harness.test.ts";
+import { runShell } from "./sys.ts";
 
 /** 对外派遣的护栏和异常收尾（adr-036）：不替主人提交、沙箱外的命令要过关、对话没了也收得了尾 */
 
@@ -105,4 +106,70 @@ test("主人把这一路的对话删了：硬停照样返回，活单回到空�
     workspace: "shared",
   });
   assert.notEqual(next.state, "queued");
+});
+
+test("验收和收尾命令：超时把整个进程组杀掉、话多不算超时、等输入的不挂着", async () => {
+  const cwd = fs.mkdtempSync("/tmp/dm-shell-");
+  const env = { ...process.env };
+  // 孙进程攥着管道：只杀 shell 的话要等 30 秒
+  const t0 = Date.now();
+  const slow = await runShell(cwd, "sleep 30 & wait", 1000, env);
+  assert.equal(slow.exit, 124);
+  assert.match(slow.tail, /timed out/);
+  assert.ok(
+    Date.now() - t0 < 4000,
+    `超时后要马上回来，实际 ${Date.now() - t0}ms`,
+  );
+  // 输出 20MB：照常结束，只留尾巴
+  const loud = await runShell(
+    cwd,
+    "yes | head -c 20000000; echo END",
+    20_000,
+    env,
+  );
+  assert.equal(loud.exit, 0);
+  assert.doesNotMatch(loud.tail, /timed out/);
+  assert.match(loud.tail, /END$/);
+  assert.ok(loud.tail.length <= 3100);
+  // 等输入的命令：没有输入可读，马上结束
+  const t1 = Date.now();
+  const asking = await runShell(cwd, "read x; echo got=$x", 10_000, env);
+  assert.ok(Date.now() - t1 < 3000);
+  assert.match(asking.tail, /got=/);
+  assert.equal((await runShell(cwd, "exit 7", 5000, env)).exit, 7);
+  fs.rmSync(cwd, { recursive: true, force: true });
+});
+
+test("请求的编号只增：过了 100 条也各不相同；还在起、在验收时发来的话先排着", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold n",
+    workspace: "shared",
+  });
+  await until(() =>
+    w.ctx.agents.seen.prompts.some((p) => p.includes("TASK:hold n")),
+  );
+  const job = w.store.jobs.find((j) => j.id === r.job);
+  assert.ok(job);
+  const engine = w.jobs.engine;
+  const ids = new Set<string>();
+  for (let i = 0; i < 130; i++)
+    ids.add(
+      engine.newAsk(job, {
+        kind: "permission",
+        question: `q${i}`,
+        options: ["allow", "deny"],
+        noDefault: true,
+      }).id,
+    );
+  assert.equal(ids.size, 130, "编号不重复");
+  assert.equal(job.asks.length, 100, "只留最近 100 条");
+  // 活单还在起 / 在验收：会话不忙，但不能现在就开一轮
+  for (const life of ["starting", "verifying"] as const) {
+    job.life = life;
+    const said = await engine.deliver(job, `while ${life}`);
+    assert.match(said, /^queued until/, life);
+  }
+  job.life = "running";
 });

@@ -99,7 +99,11 @@ export async function accept(opts: {
           ? "fail"
           : baseline.exit === 0
             ? "regression"
-            : "pre_existing";
+            : // 基线是在一个干净的检出里跑的（没有 node_modules、构建产物、.env）：超时、不能执行、找不到命令
+              // 说明它在那里根本跑不起来，不是「本来就失败」。当成没过，不替这次改动担保
+              [124, 126, 127].includes(baseline.exit)
+              ? "fail"
+              : "pre_existing";
     checks.push({
       name: c.name,
       cmd: c.cmd,

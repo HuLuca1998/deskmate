@@ -310,6 +310,7 @@ export class Turns {
       for (const done of waiting.done) done();
     }
     e.pump();
+    e.resume(job);
   }
 
   /** 最短工作时长没到、活没做完：送回去接着干，时限接着原来的（§8.2） */

@@ -318,6 +318,24 @@ test("验收的基线对比：基线上过、现在不过是回归；基线上�
   });
   assert.equal(pre.checks[0]?.verdict, "pre_existing");
   assert.equal(pre.failures.length, 0);
+  // 基线上根本跑不起来（找不到命令 127、不能执行 126、超时 124）：不是「本来就失败」，照没过算
+  for (const code of [127, 126, 124]) {
+    const broken = await accept({
+      job: j(`broken${code}`),
+      dir: repo,
+      repo,
+      base,
+      uncommitted: 0,
+      runners: [],
+      run: async (d: string) => ({
+        exit: d.includes("deskmate-base-") ? code : 1,
+        tail: "x",
+        ms: 1,
+      }),
+    });
+    assert.equal(broken.checks[0]?.verdict, "fail", String(code));
+    assert.equal(broken.failures.length, 1, String(code));
+  }
 });
 
 test("禁用命令：规则本身带 && 的整条比，单条的按 && ; || 拆开逐段比", () => {
