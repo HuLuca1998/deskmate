@@ -18,9 +18,15 @@ import { useAction } from "./use-action.ts";
  * MCP 登记表（docs/adr-016-MCP集中管理.md）。别处改的（命令行、插件开关、服务启动出错）经推送 mcp.changed
  * 整张写进缓存（hooks/use-events.ts）。取一次会顺带把开着、还没连过的服务连上，好列出工具。
  */
-export function useMcp(): { view: McpView | undefined } {
-  const { data } = useQuery({ queryKey: qk.mcp, queryFn: listMcp, staleTime: Number.POSITIVE_INFINITY });
-  return { view: data };
+export function useMcp(): { view: McpView | undefined; failed: boolean; retrying: boolean; retry(): void } {
+  const query = useQuery({ queryKey: qk.mcp, queryFn: listMcp, staleTime: Number.POSITIVE_INFINITY });
+  // 没取到要和「还在取」分开：不然登记表那里一直转圈，主人看不出是出错了
+  return {
+    view: query.data,
+    failed: query.isError && query.data === undefined,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+  };
 }
 
 /** 写操作：失败由 useAction 提示；成功回的整张表直接写进缓存 */

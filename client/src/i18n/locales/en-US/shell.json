@@ -212,5 +212,6 @@
   "open": {
     "noHandler": "No plugin can open this yet",
     "findPlugin": "Click to install one from Plugin Market"
-  }
+  },
+  "settingsLoadFailed": "Couldn't open Settings: the connection to Deskmate is down. Try again once it is back."
 }

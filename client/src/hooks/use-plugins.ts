@@ -32,8 +32,15 @@ import { useAction } from "./use-action.ts";
  */
 
 /** 插件列表；还没取到时 loaded 为 false（这时别把「没有」当成「插件都没了」去收面板） */
-export function usePlugins(): { plugins: readonly PluginInfo[]; loaded: boolean } {
-  const { data, isError } = useQuery({
+export function usePlugins(): {
+  plugins: readonly PluginInfo[];
+  loaded: boolean;
+  /** 清单没取到（不是一个都没装） */
+  failed: boolean;
+  retrying: boolean;
+  retry(): void;
+} {
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: qk.plugins,
     queryFn: listPlugins,
     staleTime: Number.POSITIVE_INFINITY,
@@ -43,7 +50,13 @@ export function usePlugins(): { plugins: readonly PluginInfo[]; loaded: boolean 
     if (data) registerPluginTexts(i18n, LOCALES, data);
   }, [data]);
   // 取失败也算「有结论了」（按没有插件画）：不然等它的地方（对话的工作台）会一直空着，对话正文都出不来
-  return { plugins: data ?? [], loaded: data !== undefined || isError };
+  return {
+    plugins: data ?? [],
+    loaded: data !== undefined || isError,
+    failed: isError && data === undefined,
+    retrying: isFetching,
+    retry: () => void refetch(),
+  };
 }
 
 /**

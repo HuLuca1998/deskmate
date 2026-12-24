@@ -33,5 +33,18 @@ export function useEnvironment() {
     put(await openTerminal(tool, action)),
   );
   const remove = useAction(async (tool: ToolId) => put(await deleteTool(tool)));
-  return { env: query.data, check, choose, plan, run, cancel, terminal, remove };
+  return {
+    env: query.data,
+    // 没取到：环境页要明说，不能照默认值画成「已读到你的终端环境」加一排永远不结束的骨架
+    failed: query.isError && query.data === undefined,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    check,
+    choose,
+    plan,
+    run,
+    cancel,
+    terminal,
+    remove,
+  };
 }

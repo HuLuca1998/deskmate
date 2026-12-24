@@ -3,10 +3,11 @@ import { useMemo } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginActions } from "../../hooks/use-plugins.ts";
+import { usePluginActions, usePlugins } from "../../hooks/use-plugins.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { pluginIcon } from "../../plugins/plugin-icons.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
+import { LoadFailed } from "../load-failed.tsx";
 import { TipButton } from "../tooltip.tsx";
 import { StagedCard, shortCommit } from "./plugin-staged.tsx";
 import { STATUS_DOT, statusText } from "./plugin-status.ts";
@@ -34,9 +35,14 @@ export function PluginList(props: { plugins: readonly PluginInfo[]; onOpen(id: s
   );
   const updatingCount = updates.busy.size;
 
+  const { failed, retrying, retry } = usePlugins();
+
   const recheckLabel = t("plugins:upgrade.checkAll");
   const updateAllCount = updatingCount > 0 ? updatingCount : actionableIds.length;
   const updateAllLabel = t("plugins:upgrade.updateAll", { count: updateAllCount });
+
+  // 清单没取到：不能画成「0 个插件」，主人会以为装的都没了
+  if (failed) return <LoadFailed onRetry={retry} busy={retrying} />;
 
   return (
     <div className="flex flex-col gap-2.5">

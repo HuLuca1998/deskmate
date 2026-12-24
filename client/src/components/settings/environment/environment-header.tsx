@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useEnvironment } from "../../../hooks/use-environment.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { formatStamp } from "../../../lib/format-stamp.ts";
+import { LoadFailed } from "../../load-failed.tsx";
 import { TipButton } from "../../tooltip.tsx";
 import { envStore, useEnvStore } from "./env-store.ts";
 import { envSummary, installRequests, selectableMissing, updates, updating } from "./env-view.ts";
@@ -26,7 +27,7 @@ import { ConfirmJobsDialog, JobsPanel } from "./environment-jobs.tsx";
 
 export function EnvironmentHeader() {
   const { t, locale } = useT();
-  const { env, check } = useEnvironment();
+  const { env, failed, retrying, retry, check } = useEnvironment();
   const { selected } = useEnvStore();
 
   const installs = installRequests(env, selected);
@@ -52,6 +53,8 @@ export function EnvironmentHeader() {
       if (!selected.has(id)) envStore.toggle(id);
     }
   };
+
+  if (!env && failed) return <LoadFailed onRetry={retry} busy={retrying} />;
 
   return (
     <div className="flex flex-col gap-2.5">

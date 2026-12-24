@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { OpenRequest } from "../../server/src/contract/open.ts";
 import type { PermissionId } from "../../server/src/contract/permissions.ts";
 import type { PluginInfo } from "../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../server/src/contract/settings.ts";
 import { closeClient } from "./api/island.ts";
 import { openTargetElsewhere } from "./api/ui.ts";
+import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
 import { PermissionDialog } from "./components/permissions/permission-dialog.tsx";
 import { MARKET_TAB } from "./components/settings/sections.ts";
 import { type DockControls, DockShell } from "./components/shell/dock.tsx";
@@ -23,6 +25,7 @@ import { useOfflineNotice } from "./hooks/use-offline-notice.ts";
 import { usePins } from "./hooks/use-pins.ts";
 import { useSettings } from "./hooks/use-settings.ts";
 import { useUpdate } from "./hooks/use-update.ts";
+import { useT } from "./i18n/use-t.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { inClient, isDesktop } from "./lib/platform.ts";
 import { qk } from "./lib/query-keys.ts";
@@ -33,7 +36,20 @@ import { usePluginPanelSync } from "./plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "./widgets/home-widgets.ts";
 
 /** 设置对话框连同十来个分类页：第一次打开设置时才加载，不占首屏 */
-const SettingsHost = lazy(() => import("./components/settings/settings-host.tsx"));
+const loadSettingsHost = () => lazy(() => import("./components/settings/settings-host.tsx"));
+
+/**
+ * 设置的代码是用到才加载的。网页端连接断着时加载不到，以前这个错一路冒到根上，整个界面变成「界面出错了」——
+ * 明明只是设置打不开。接住它：说一声、把设置关掉，下次点开再重新加载。
+ */
+function SettingsLoadFailed({ onGiveUp }: { onGiveUp(): void }) {
+  const { t } = useT();
+  useEffect(() => {
+    toast.error(t("shell:settingsLoadFailed"), { id: "deskmate-settings-load" });
+    onGiveUp();
+  }, [t, onGiveUp]);
+  return null;
+}
 
 /** 入场动画放多久之后把记号摘掉（最长那一串播完） */
 const ENTER_MS = 1500;
@@ -75,6 +91,13 @@ export function App({ initial, savedDock }: AppProps) {
   const lastTab = useRef("");
   /** 设置开过没有：开过才挂上对话框（它是按需加载的），之后留着，关闭的退场动画才播得完 */
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  /** 设置的懒加载组件：加载失败过就换一个新的，下次点开重新去取（React.lazy 会记住失败） */
+  const [SettingsHost, setSettingsHost] = useState(loadSettingsHost);
+  const dropSettings = useCallback(() => {
+    setSettingsTab(undefined);
+    setSettingsLoaded(false);
+    setSettingsHost(loadSettingsHost);
+  }, []);
   const enterTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const home = useHomeWidgets();
@@ -225,24 +248,30 @@ export function App({ initial, savedDock }: AppProps) {
         </OpenPanel.Provider>
         <PermissionDialog id={needed} onClose={closeNeeded} />
         {settingsLoaded ? (
-          <Suspense fallback={null}>
-            <SettingsHost
-              open={settingsTab !== undefined}
-              env={{
-                settings,
-                patch,
-                scheme,
-                update,
-                resetDock: () => controls.current?.reset(),
-              }}
-              tab={settingsTab ?? lastTab.current}
-              onTab={(tab) => {
-                lastTab.current = tab;
-                setSettingsTab(tab);
-              }}
-              onClose={() => setSettingsTab(undefined)}
-            />
-          </Suspense>
+          <ErrorBoundary
+            scope="settings"
+            resetKeys={[SettingsHost]}
+            fallback={<SettingsLoadFailed onGiveUp={dropSettings} />}
+          >
+            <Suspense fallback={null}>
+              <SettingsHost
+                open={settingsTab !== undefined}
+                env={{
+                  settings,
+                  patch,
+                  scheme,
+                  update,
+                  resetDock: () => controls.current?.reset(),
+                }}
+                tab={settingsTab ?? lastTab.current}
+                onTab={(tab) => {
+                  lastTab.current = tab;
+                  setSettingsTab(tab);
+                }}
+                onClose={() => setSettingsTab(undefined)}
+              />
+            </Suspense>
+          </ErrorBoundary>
         ) : null}
       </Shell.Provider>
     </div>

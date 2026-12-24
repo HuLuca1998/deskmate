@@ -212,5 +212,6 @@
   "open": {
     "noHandler": "还没有能打开它的插件",
     "findPlugin": "点此去「插件市场」装一个"
-  }
+  },
+  "settingsLoadFailed": "设置没打开：和 Deskmate 的连接断着，连上后再试"
 }
