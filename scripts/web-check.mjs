@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkAskVisible } from "./web-check-ask-visible.mjs";
 import { checkAttachments } from "./web-check-attach.mjs";
 import { checkControlsAndSettings, checkEditInterruptible, checkHomeLayout } from "./web-check-controls.mjs";
 import { checkDismiss } from "./web-check-dismiss.mjs";
@@ -441,6 +442,9 @@ if (hasFlag("themes")) {
     const projectSettings = await checkProjects({ chromium, startServer, size, out });
     for (const line of projectSettings.lines) console.log(line);
     failed += projectSettings.failed;
+    const askVisible = await checkAskVisible({ chromium, startServer, size, out });
+    for (const line of askVisible.lines) console.log(line);
+    failed += askVisible.failed;
     const loadFailed = await checkLoadFailed({ chromium, startServer, size, out });
     for (const line of loadFailed.lines) console.log(line);
     failed += loadFailed.failed;

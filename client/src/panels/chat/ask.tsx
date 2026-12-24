@@ -14,20 +14,28 @@ import { CodeView } from "./code-view.tsx";
 import { toolIcon } from "./tools.tsx";
 
 /**
- * 卡冒出来时把焦点交给它（找茬 C10）：主人没在打字（焦点在页面上、或在空着的输入框里）才接，正打着字不抢。
- * 这样回车就是「允许一次」/ 提交，不用 Shift+Tab 五下找过去。
+ * 卡冒出来时先让它露出来，再把焦点交给它（找茬 C10）。
+ * - 露出来：主人往上翻着、或者列表没在跟随时，卡会出现在输入框底下看不见，只剩一行「等你答复」——等主人拍板的卡一定要滚到眼前；
+ * - 交焦点：主人没在打字（焦点在页面上、或在这个面板空着的输入框里）才接，正打着字不抢。这样回车就是「允许一次」/ 提交。
+ *   面板没露着（被别的面板盖着的缓存面板）、焦点在别的面板里时不接：不然主人按空格、回车，批掉的是一张看不见的卡。
  */
 function useTakeFocus(target: React.RefObject<HTMLElement | null>, when: boolean) {
   useEffect(() => {
-    if (!when) return;
+    const el = target.current;
+    if (!when || !el) return;
+    // 这个面板没在画（offsetParent 为空）：什么都不做，等它露出来主人自己看
+    if (el.offsetParent === null) return;
+    el.scrollIntoView({ block: "nearest" });
+    const panel = el.closest("[data-chat-panel]");
     const a = document.activeElement;
     const idle =
       !a ||
       a === document.body ||
       ((a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement) &&
         a.value === "" &&
-        a.closest("[data-composer]") !== null);
-    if (idle) target.current?.focus({ preventScroll: true });
+        a.closest("[data-composer]") !== null &&
+        (panel === null || panel.contains(a)));
+    if (idle) el.focus({ preventScroll: true });
   }, [when, target]);
 }
 
