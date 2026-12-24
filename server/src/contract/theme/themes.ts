@@ -19,6 +19,8 @@ export type Scheme = "dark" | "light";
 export const THEME_RULES = {
   /** 相邻表面层级最小 OKLCH 感知亮度差（ΔL） */
   surfaceStepMin: 0.03,
+  /** 浅色的同一条线：浅色各层另有细边和落影分开，窗口底才提得到接近纸白（内置方案用；自定义主题的钳制仍按上面那条） */
+  surfaceStepMinLight: 0.015,
   /** 正文与次要文字对所有层底色的最低对比度（硬规矩 6，WCAG AA） */
   textContrastMin: 4.5,
   /** 占位文字对所有层底色的最低对比度（清晰可辨且弱于次要文字） */
@@ -107,6 +109,13 @@ const STATUS = {
 import { PALETTES } from "./palettes.ts";
 
 export { PALETTES };
+
+/** 某种明暗下相邻表面至少差多少亮度 */
+export function surfaceStepMin(scheme: Scheme): number {
+  return scheme === "light"
+    ? THEME_RULES.surfaceStepMinLight
+    : THEME_RULES.surfaceStepMin;
+}
 
 export const DEFAULT_CUSTOM: CustomTheme = {
   accent: "#ff8a5c",

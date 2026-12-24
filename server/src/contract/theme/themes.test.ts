@@ -21,6 +21,7 @@ import {
   patchCustom,
   resolveTheme,
   type Scheme,
+  surfaceStepMin,
   THEME_RULES,
 } from "./themes.ts";
 
@@ -141,7 +142,7 @@ test("混色与 OKLCH 往返、对比度求解工具函数准确", () => {
   }
 });
 
-test("每个方案深浅两套的原始表面满足层次阶梯（L0→L1→L2→L3 每阶 ΔL ≥ 0.03）", () => {
+test("每个方案深浅两套的原始表面满足层次阶梯（L0→L1→L2→L3 每阶 ΔL：深色 ≥ 0.03、浅色 ≥ 0.015）", () => {
   const themes = allThemes();
   assert.equal(themes.length, (PALETTES.length + 1) * 2);
   for (const theme of themes) {
@@ -151,15 +152,15 @@ test("每个方案深浅两套的原始表面满足层次阶梯（L0→L1→L2�
     const l2 = oklch(theme.panel).l;
     const l3 = oklch(theme.tile).l;
     assert.ok(
-      l1 - l0 >= THEME_RULES.surfaceStepMin,
+      l1 - l0 >= surfaceStepMin(theme.scheme),
       `${theme.id}/${theme.scheme} L1-L0 = ${(l1 - l0).toFixed(4)}`,
     );
     assert.ok(
-      l2 - l1 >= THEME_RULES.surfaceStepMin,
+      l2 - l1 >= surfaceStepMin(theme.scheme),
       `${theme.id}/${theme.scheme} L2-L1 = ${(l2 - l1).toFixed(4)}`,
     );
     assert.ok(
-      l3 - l2 >= THEME_RULES.surfaceStepMin,
+      l3 - l2 >= surfaceStepMin(theme.scheme),
       `${theme.id}/${theme.scheme} L3-L2 = ${(l3 - l2).toFixed(4)}`,
     );
   }

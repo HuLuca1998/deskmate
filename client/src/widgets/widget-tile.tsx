@@ -76,7 +76,7 @@ function Body({ view, size }: { view: WidgetView; size: CellSize }) {
     >
       <b
         className={cn(
-          "font-mono leading-none font-semibold tracking-[-0.03em] tabular-nums",
+          "leading-none font-semibold tracking-[-0.03em] tabular-nums",
           longFigure
             ? compactSquare
               ? "text-[14px]"

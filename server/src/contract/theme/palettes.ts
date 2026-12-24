@@ -1,13 +1,44 @@
 import type { Palette } from "./themes.ts";
 
 /**
- * 内置方案：全部照 shadcn/ui 官方主题（product.md 第 144 条）——五个底色 + Neutral 底上的五个主题色，都不带光晕。
+ * 内置方案，第一个是默认（存着认不出的方案也落到它）：ink 是 Deskmate 自己调的一套（product.md 第 154 条）；
+ * 其余照 shadcn/ui 官方主题（第 144 条）——五个底色 + Neutral 底上的五个主题色。都不带光晕。
  * 每个方案的深浅两套均满足：
- * - L0(bg) → L1(tool，中点推导) → L2(panel) → L3(tile) → L4(popover，深色抬升) 相邻 ΔL ≥ 0.030；
+ * - L0(bg) → L1(tool，中点推导) → L2(panel) → L3(tile) → L4(popover，深色抬升) 相邻 ΔL：深色 ≥ 0.030、浅色 ≥ 0.015；
  * - 正文与次要文字对所有层底色对比度 ≥ 4.5:1；
  * - 语义色对主面板与工具视图底色对比度 ≥ 4.5:1。
  */
 export const PALETTES: Palette[] = [
+  {
+    id: "ink",
+    // Deskmate 自己的一套，默认主题（product.md 第 154 条）：灰阶带一点冷色相（OKLCH 色相 268），
+    // 深色不用纯黑、浅色的窗口底提亮到接近纸白；强调色是深浅通用的一支靛蓝，按钮上配白字
+    radius: 13,
+    dark: {
+      bg: "#0a0c11",
+      panel: "#191b20",
+      tile: "#22242a",
+      text: "#eff0f3",
+      muted: "#a4a8b1",
+      accent: "#5966ec",
+      ok: "#4ade80",
+      warn: "#fbbf24",
+      danger: "#f87171",
+      info: "#60a5fa",
+    },
+    light: {
+      bg: "#ebedf1",
+      panel: "#f8f9fb",
+      tile: "#ffffff",
+      text: "#151821",
+      muted: "#565b65",
+      accent: "#4859dd",
+      ok: "#166534",
+      warn: "#854d0e",
+      danger: "#b91c1c",
+      info: "#1d4ed8",
+    },
+  },
   {
     id: "neutral",
     // shadcn/ui 的底色「Neutral」（Tailwind neutral 色阶：深色 950/900/800，浅色 100/白，次要字 400/600）

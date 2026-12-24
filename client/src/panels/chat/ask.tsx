@@ -260,7 +260,7 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
     <section
       data-ask-pending
       aria-label={label}
-      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-xl bg-card p-4 shadow-tile"
     >
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />

@@ -28,11 +28,11 @@ export function Suggestions({ onPick }: { onPick(text: string): void }) {
           style={{ animationDelay: `${120 + i * 40}ms` }}
         >
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             data-chat-suggestion=""
             onClick={() => onPick(t(key))}
-            className="dm-press h-8 rounded-full border-border/70 bg-card/60 px-3 text-body font-normal text-muted-foreground shadow-none hover:bg-secondary hover:text-foreground"
+            className="dm-press h-8 rounded-full px-3 text-body font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-foreground"
           >
             <Icon aria-hidden className="size-3.5 opacity-70" />
             {t(key)}

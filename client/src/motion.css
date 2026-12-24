@@ -518,3 +518,21 @@
     opacity: 1;
   }
 }
+
+/*
+ * 对话的输入框是这一屏的主角（第 154 条）：卡片底（每个主题里最亮的那层）加两层落影浮在画布上，
+ * 不用 InputGroup 原样那层压暗的灰底和聚焦时的粗环。聚焦只把描边提亮、落影抬高一档。
+ * 落影换档不做过渡（box-shadow 不在只动 transform / opacity 之列，08-motion §1），聚焦本来就该立刻有反应。
+ * 写在层外面：比 shadcn 生成物里那串 has-[…]:ring-3 的工具类优先，生成的文件不手改。
+ */
+[data-slot="input-group"][data-composer] {
+  border-color: transparent;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow-composer);
+  transition: none;
+}
+[data-slot="input-group"][data-composer]:focus-within {
+  border-color: transparent;
+  box-shadow: var(--shadow-composer-focus);
+}
