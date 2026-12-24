@@ -186,6 +186,23 @@ export function Composer({
       if (!ok) putBack(head.text, head.files);
     });
   }, [free, queue]);
+  /**
+   * 停止这一轮：排着队的话不跟着发出去。主人点停是要刹车，这一轮一停、排头那句立刻作为新一轮发出去正好相反；
+   * 排着的都放回框里（字按顺序接上，附件并在一起），发不发由主人再定
+   */
+  const stop = () => {
+    if (queue.length > 0) {
+      const words = queue
+        .map((q) => q.text)
+        .filter(Boolean)
+        .join("\n");
+      const back = queue.flatMap((q) => q.files);
+      setQueue([]);
+      setText((now) => (now && words ? `${words}\n${now}` : words || now));
+      if (back.length) att.replace([...back, ...readyFiles(att.list)]);
+    }
+    onCancel();
+  };
   const takeBack = (id: number) => {
     const q = queue.find((x) => x.id === id);
     if (!q) return;
@@ -365,7 +382,7 @@ export function Composer({
                   variant="secondary"
                   size="icon-sm"
                   aria-label={t("chat:composer.stop")}
-                  onClick={onCancel}
+                  onClick={stop}
                   className="dm-press rounded-full"
                 >
                   <Square className="size-3 fill-current" />
