@@ -70,6 +70,8 @@ export class Consults {
           parent: under,
           role: CONSULT,
           ...(mode ? { chosen: { mode } } : {}),
+          // 验收的人要看的是上级真正干活的地方：上级在自己的工作区里时，它也在那里看
+          ...(lead.cwd ? { cwd: this.sessions.cwdOf(under) } : {}),
         })
       ).id;
     } catch {

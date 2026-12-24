@@ -296,7 +296,9 @@ export class DispatchService {
       role: role.code,
       chosen,
       ...(step ? { step } : {}),
-      ...space,
+      // 「共用」是和上级共用：上级在自己的工作区里干活时，下级也要在那里（adr-031 §5「子 agent 跟着走」），
+      // 不然它落在项目的主检出，上下级互相看不到对方的改动。不带分支：这个目录不是它的，归档时不收
+      ...(space ?? sharedWith(this.d.sessions, me)),
     });
     const child = this.d.sessions.raw(meta.id);
     if (!child) return { error: "Could not start the helper." };
@@ -578,3 +580,11 @@ export class DispatchService {
 }
 
 const markOf = (s: StoredSession) => s.mark ?? s.id.slice(0, 8);
+
+/** 上级有自己的工作区（还在）：回那个目录，下级共用它；上级就在项目目录里：什么都不带 */
+function sharedWith(
+  sessions: SessionService,
+  lead: string,
+): { cwd: string } | Record<string, never> {
+  return sessions.raw(lead)?.cwd ? { cwd: sessions.cwdOf(lead) } : {};
+}

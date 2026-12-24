@@ -172,3 +172,29 @@ test("项目不是 git 仓库、没配工作区：要独立工作区的派不出
     t.sessions.shutdown();
   }
 });
+
+test("上级在自己的工作区里干活：默认「共用」的下级跟着在那里，不落到项目的主检出；归档下级不收这个目录", async () => {
+  const t = await tree({ spaces: helperSpaces(tmp()) });
+  // 给主对话一个自己的工作区
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lead-space-"));
+  const lead = (
+    await t.sessions.create(t.project.id, "codex", {
+      cwd: dir,
+      branch: "deskmate/lead",
+    })
+  ).id;
+  assert.equal(t.sessions.cwdOf(lead), dir);
+  const waiting = t.call(lead, "wait", { timeout_s: 5 });
+  const shared = await t.call(lead, "start", {
+    role: "worker",
+    task: "TASK:echo shared",
+  });
+  await waiting;
+  const child = String(shared.id);
+  assert.equal(t.sessions.cwdOf(child), dir, "下级在上级的工作区里");
+  assert.equal(t.sessions.raw(child)?.branch, undefined, "这个目录不是它的");
+  await t.sessions.update(child, { archived: true });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(fs.existsSync(dir), "归档下级不动上级的工作区");
+  t.sessions.shutdown();
+});
