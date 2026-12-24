@@ -334,6 +334,10 @@ export function setValue(
     doc.lines.splice(at, 0, line);
     return true;
   }
+  // 这张表其实已经有了，只是不是用 [表头] 写的（点分键、内联表、数组表）：TOML 不许同一张表再用 [表头] 定义一次，
+  // 在末尾新开一张就把整份配置写成了非法的，codex 起不来。这种写法这里改不了，让调用方照「这项改不了」报
+  if (definedOtherwise(items, doc, table))
+    throw new ComplexValueError([...table, key].join("."));
   // 表还没有：在末尾新开一张，和前面隔一个空行
   const last = doc.lines.length - 1;
   if (doc.lines[last] === "") doc.lines.pop();
@@ -341,6 +345,36 @@ export function setValue(
     doc.lines.push(nl);
   doc.lines.push(`[${table.map(formatKey).join(".")}]${nl}`, line, "");
   return true;
+}
+
+/** 目标表有没有被别的写法定义过：上层表里的点分键（x.name = …、model_providers.x.name = …）、内联表（x = { … }）、数组表（[[…]]） */
+function definedOtherwise(
+  items: Item[],
+  doc: TomlDoc,
+  table: string[],
+): boolean {
+  if (table.length === 0) return false;
+  const prefix = (a: readonly string[], b: readonly string[]) =>
+    a.length <= b.length && a.every((x, i) => x === b[i]);
+  for (const it of items) {
+    if (it.kind !== "entry" || it.table === undefined) continue;
+    // 只看写在目标表上层的键
+    if (it.table.length >= table.length || !prefix(it.table, table)) continue;
+    const full = [...it.table, ...it.key];
+    if (prefix(full, table) || prefix(table, full)) return true;
+  }
+  const name = table.map(formatKey).join(".");
+  return doc.lines.some((raw) => {
+    const s = raw.trim();
+    if (!s.startsWith("[[")) return false;
+    const inner = s.slice(2, s.indexOf("]]") < 0 ? undefined : s.indexOf("]]"));
+    const path = inner.replace(/\s+/g, "");
+    return (
+      path === name ||
+      path.startsWith(`${name}.`) ||
+      name.startsWith(`${path}.`)
+    );
+  });
 }
 
 /** 表里该插在哪一行；表不存在回 undefined（顶层总是存在） */
