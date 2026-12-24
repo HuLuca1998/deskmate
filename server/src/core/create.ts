@@ -135,6 +135,12 @@ export async function createCore(host: CoreHost): Promise<Core> {
     state: pluginState,
     lifecycle: {
       stopped: (id) => desktop.closePlugin(id),
+      // 卸掉不留数据、或同一个 id 换了来源重装：MCP 那边的「直接用」和密钥、项目里的资源勾选一起清，
+      // 不然别的来源的同名插件一装上就继承（mcp、resources 在下面才建，卸载只会发生在装配完之后）
+      removed: (id) => {
+        mcp.service.forgetPlugin(id);
+        resources.forgetPlugin(id);
+      },
     },
     log: host.log,
   });

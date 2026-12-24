@@ -79,3 +79,18 @@ test("插件停了：项目设置里不列它；勾选留着，开回来照旧",
   plugins.push(...all);
   assert.deepEqual(s.list("p1")[0]?.selected, ["web-1"]);
 });
+
+test("忘掉一个插件：它报的资源和各项目里对它的勾选都清掉，同名的再报清单不继承以前的勾选", () => {
+  const { s } = setup();
+  s.provide("infra", items);
+  s.save("p1", "infra", ["db-1"]);
+  s.forgetPlugin("infra");
+  assert.deepEqual(s.allowed("infra", "p1"), []);
+  s.provide("infra", items);
+  assert.deepEqual(
+    s.allowed("infra", "p1"),
+    [],
+    "重新报清单也不带回以前的勾选",
+  );
+  assert.deepEqual(s.list("p1")[0]?.selected, []);
+});

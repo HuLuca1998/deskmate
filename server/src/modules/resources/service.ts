@@ -117,6 +117,21 @@ export class ResourceService {
       throw new ApiError(ERRORS.notFound);
   }
 
+  /** 插件卸掉了（不留数据）或换了来源重装：它报过的资源和各项目里对它的勾选都清掉，同名插件不继承 */
+  forgetPlugin(plugin: string): void {
+    let changed = false;
+    if (this.state.catalog[plugin]) {
+      delete this.state.catalog[plugin];
+      changed = true;
+    }
+    for (const picks of Object.values(this.state.projects))
+      if (picks[plugin]) {
+        delete picks[plugin];
+        changed = true;
+      }
+    if (changed) this.persist();
+  }
+
   private persist(): void {
     const alive = new Set(this.d.projects());
     for (const id of Object.keys(this.state.projects))
