@@ -414,7 +414,7 @@ export class SessionService extends SessionCore {
     // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
     const notes = this.notes.get(id);
     this.notes.delete(id);
-    const said = notes ? `${notes.join("\n")}\n\n${text}` : text;
+    const before = notes ? `${notes.join("\n")}\n\n` : "";
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
       const name = this.projectName(s.projectId);
@@ -435,9 +435,9 @@ export class SessionService extends SessionCore {
               { t: Date.now(), type: "context", sources: got.sources },
               true,
             );
-          return live.prompt(`${got?.prefix ?? ""}${said}`, attach);
+          return live.prompt(text, attach, `${got?.prefix ?? ""}${before}`);
         });
-    } else void live.prompt(said, attach);
+    } else void live.prompt(text, attach, before);
     this.changed(id);
     return this.view(this.stored(id));
   }

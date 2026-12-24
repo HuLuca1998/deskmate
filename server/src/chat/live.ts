@@ -15,6 +15,7 @@ import type { Launch } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
+import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
 import { agentCommand, type Bridge, sessionSetup } from "./start.ts";
 import type { StoredSession } from "./store.ts";
 
@@ -67,8 +68,6 @@ export interface LiveDeps {
 }
 
 const QUIET_MS = 3000;
-/** 两家都认的压缩命令 */
-const COMPACT = "/compact";
 
 export class LiveSession {
   private readonly d: LiveDeps;
@@ -97,8 +96,15 @@ export class LiveSession {
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
+  /** 要附在主人下一句话前面的（撤回的附言、开场带入）：这一句是 /compact 时留给下一句 */
+  private notes = "";
   /** 新开的、一句话还没说过的会话：codex 接不上这种（没落盘），重起进程时直接再开一个 */
   private blank: string | undefined;
+  /** 上次压缩之后用量怎么样了 */
+  private readonly gate = new CompactGate();
+  /** 正在压缩（到主人那句话发出去为止）；这时来的插话先放在 held，发进去会并进 /compact 那一轮 */
+  private compacting = false;
+  private held: string[] = [];
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
 
@@ -263,38 +269,41 @@ export class LiveSession {
 
   /**
    * 跑一轮：调用方已经记了用户的话和 turnStart。
+   * before：附在这句话前面、主人看不到的（撤回的附言、开场带入）。
    * attach：附件按这家报的能力转成内容块（adr-033 §5），握完手才知道能力，所以交一个函数进来
    */
   async prompt(
     text: string,
     attach?: (caps: PromptCaps) => { blocks: ContentBlock[]; tail: string },
+    before = "",
   ): Promise<void> {
     const d = this.d;
     this.running = true;
     this.ended = false;
     this.stopAsked = false;
     this.exited = false;
+    this.notes += before;
     clearTimeout(this.idle);
     let stop = "error";
     try {
       const link = await this.fresh();
       this.report();
-      if (!this.stopAsked && this.overLine()) await this.compact(link);
-      // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
-      if (!this.stopAsked) this.blank = undefined;
-      const preface = this.preface;
-      this.preface = undefined;
-      const extra = this.stopAsked ? undefined : attach?.(link.hello);
-      const said = `${text}${extra?.tail ?? ""}`;
-      stop = this.stopAsked
-        ? "cancelled"
-        : text.trim() === COMPACT && !preface
-          ? await this.compact(link)
-          : await link.prompt(
-              this.acpId,
-              preface === undefined ? said : `${preface}\n\n${said}`,
-              extra?.blocks,
-            );
+      const asked = isCompact(text);
+      if (!this.stopAsked && (asked || this.overLine()))
+        stop = await this.compact(link, asked);
+      // 进程还在起、正在压缩的时候主人就点了停止：这里接住，不把这句话发出去
+      if (this.stopAsked) stop = "cancelled";
+      if (stop !== "cancelled") {
+        const extra = attach?.(link.hello);
+        const said = `${asked ? "" : text}${extra?.tail ?? ""}`;
+        // 只是压缩的话已经做完了；带着附件的，附件接着发过去
+        const sent =
+          !asked || said || extra?.blocks.length
+            ? this.send(link, said, extra?.blocks)
+            : undefined;
+        this.release(link);
+        if (sent) stop = await sent;
+      }
       // 并进来的话（adr-036 §4.4）：agy 收到一轮中途的话时上一轮先以正常结束收场，再接着干；等它们都回来才算这一轮结束
       while (this.merged.length > 0) {
         const next = this.merged.shift();
@@ -313,11 +322,36 @@ export class LiveSession {
         });
     } finally {
       this.running = false;
+      this.compacting = false;
+      this.held = [];
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
       d.turnEnd?.(stop);
     }
+  }
+
+  /** 发主人的话：没处放的系统提示词、要附的几句拼在前面，只拼一次 */
+  private send(
+    link: AgentLink,
+    said: string,
+    blocks?: ContentBlock[],
+  ): Promise<string> {
+    const head = `${this.preface === undefined ? "" : `${this.preface}\n\n`}${this.notes}`;
+    this.preface = undefined;
+    this.notes = "";
+    this.blank = undefined;
+    return link.prompt(this.acpId, `${head}${said}`, blocks);
+  }
+
+  /** 压缩完、主人那句也发出去了：把压缩途中来的插话送进去 */
+  private release(link: AgentLink): void {
+    this.compacting = false;
+    for (const text of this.held.splice(0)) this.merge(link, text);
+  }
+
+  private merge(link: AgentLink, text: string): void {
+    this.merged.push(link.prompt(this.acpId, text).catch(() => "error"));
   }
 
   /** 连上，并且进程带的是现在的压缩线：起进程的途中也可能改，起好了再比一次 */
@@ -346,42 +380,41 @@ export class LiveSession {
     old?.close();
   }
 
-  /** 自己不会按主人的线压缩的那家（没有 compactEnv）：用量过线了没有 */
+  /** 自己不会按主人的线压缩的那家（没有 compactEnv）：该不该先替主人压一次 */
   private overLine(): boolean {
-    const line = this.d.compactAt?.();
-    const used = this.d.stored().usage?.used;
     return (
       !this.agent.compactEnv &&
-      line !== undefined &&
-      used !== undefined &&
-      used >= line
+      this.gate.due(this.d.stored().usage?.used, this.d.compactAt?.())
     );
   }
 
-  /** 让 agent 压缩上下文；这家自己不出卡的补一张 */
-  private async compact(link: AgentLink): Promise<string> {
-    const card = (status: "in_progress" | "completed" | "failed") => {
-      if (this.agent.compactSilent)
-        this.d.record({
-          t: Date.now(),
-          type: "tool",
-          tool: { ...tool, status },
-        });
-    };
-    const tool = {
-      id: `compact-${randomUUID()}`,
-      title: "Compact conversation",
-      kind: "think" as const,
-    };
-    card("in_progress");
+  /**
+   * 让 agent 压缩上下文；这家自己不出卡的补一张。
+   * 替主人压的（asked 为假）报了错、进程还在：卡片标失败，主人那句照发，不能因为压不动就说不了话
+   */
+  private async compact(link: AgentLink, asked: boolean): Promise<string> {
+    const card = this.agent.compactSilent
+      ? compactCard((tool) =>
+          this.d.record({ t: Date.now(), type: "tool", tool }),
+        )
+      : undefined;
+    this.compacting = true;
+    this.blank = undefined;
+    card?.("in_progress");
+    let stop = "error";
     try {
-      const stop = await link.prompt(this.acpId, COMPACT);
-      card(stop === "end_turn" ? "completed" : "failed");
-      return stop;
+      stop = await link.prompt(this.acpId, COMPACT);
     } catch (err) {
-      card("failed");
-      throw err;
+      if (asked || this.link !== link) {
+        card?.("failed");
+        throw err;
+      }
     }
+    card?.(stop === "end_turn" ? "completed" : "failed");
+    // 被停下的不算压过：下一句再压
+    if (stop !== "cancelled" && !this.stopAsked)
+      this.gate.done(this.d.compactAt?.());
+    return stop;
   }
 
   /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
@@ -391,7 +424,8 @@ export class LiveSession {
     if (method) return this.link.steer(this.acpId, text, method);
     // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
     if (this.agent.whenBusy === "merge") {
-      this.merged.push(this.link.prompt(this.acpId, text).catch(() => "error"));
+      if (this.compacting) this.held.push(text);
+      else this.merge(this.link, text);
       return "injected";
     }
     return "failed";
@@ -497,6 +531,7 @@ export class LiveSession {
       this.report();
     }
     for (const e of events) this.d.record(e);
+    if (meta.usage) this.gate.used(meta.usage.used, this.d.compactAt?.());
     if (Object.keys(meta).length > 0) this.d.meta(meta);
   }
 
