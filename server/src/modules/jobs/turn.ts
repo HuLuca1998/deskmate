@@ -82,13 +82,47 @@ export class Turns {
     this.busy.add(job.id);
     try {
       await this.finish(job, session, stop);
+    } catch (err) {
+      this.bail(job, session, err);
     } finally {
       this.busy.delete(job.id);
     }
   }
 
+  /**
+   * 收尾的哪一步抛了（主人删了这一路的对话、移除了项目，读不到会话是最常见的）：不能就这么停在「在跑」——
+   * 计时器已经撤了，名额、锁、编号都还占着，等着硬停返回的调用也永远等不到，只有重启才恢复。
+   * 走一条最小的收尾：记成失败并写明原因、放掉占着的东西、回到空着、叫醒等硬停的人、让排队的往下走。
+   */
+  private bail(job: Job, session: string, err: unknown): void {
+    const e = this.e;
+    const text = err instanceof Error ? err.message : String(err);
+    try {
+      this.release(job);
+    } catch {
+      /* 放不掉也要往下走 */
+    }
+    job.life = "idle";
+    job.outcome = "failed";
+    job.reason = cut(`Deskmate could not close this turn: ${text}`, 400);
+    e.touch(job);
+    e.emit(job, "turn_ended", "wake", [
+      `TURN ENDED ${job.label}: failed`,
+      job.reason,
+      `session ${session}`,
+    ]);
+    const waiting = e.stopping.get(job.id);
+    if (waiting) {
+      e.stopping.delete(job.id);
+      for (const done of waiting.done) done();
+    }
+    e.pump();
+  }
+
   /** 不是管理者开的一轮（主人直接在对话里说了话）：告诉管理者 */
   private untracked(job: Job, session: string): void {
+    // 对话已经被删了：没什么可告诉管理者的
+    if (!this.e.d.sessions.raw(session)) return;
     const events = this.e.d.sessions.get(session).events;
     let start = -1;
     for (let i = events.length - 1; i >= 0; i--)
@@ -269,9 +303,11 @@ export class Turns {
         worked,
       ),
     );
-    if (st) {
+    // 取现在的那条：验收在跑的时候才来的硬停，开头取的 st 里没有它，不叫醒它那次调用就永远不返回
+    const waiting = e.stopping.get(job.id) ?? st;
+    if (waiting) {
       e.stopping.delete(job.id);
-      for (const done of st.done) done();
+      for (const done of waiting.done) done();
     }
     e.pump();
   }

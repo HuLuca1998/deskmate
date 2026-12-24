@@ -322,7 +322,8 @@ export class JobService {
   }
 
   turnEnd(session: string, stop: string): void {
-    void this.turns.end(session, stop);
+    // 兜住：这里没人等结果，抛出来就是未处理的拒绝
+    void this.turns.end(session, stop).catch(() => undefined);
   }
 
   spun(session: string, why: string): void {
