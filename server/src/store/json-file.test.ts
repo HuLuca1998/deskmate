@@ -246,3 +246,22 @@ test("存盘读坏了：回 null 让调用方退回默认值，但先把坏文�
   assert.equal(new JsonFile(dir, "nope.json").read(), null);
   assert.equal(fs.existsSync(path.join(dir, "nope.json.corrupt")), false);
 });
+
+test("一起落盘时一个存盘写不进：后面的照样写，最后把错误报出来", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const good = fs.mkdtempSync(path.join(os.tmpdir(), "jf-good-"));
+  t.after(() => fs.rmSync(good, { recursive: true, force: true }));
+  // 目录的位置上是一个文件：往里建目录、写文件都会失败
+  const blocker = path.join(good, "not-a-dir");
+  fs.writeFileSync(blocker, "x");
+  const bad = new JsonFile(path.join(blocker, "sub"), "bad.json");
+  const ok = new JsonFile(good, "ok.json");
+  bad.write({ a: 1 });
+  ok.write({ b: 2 });
+  assert.throws(() => JsonFile.flushAll());
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(good, "ok.json"), "utf8")),
+    { b: 2 },
+  );
+  bad.discard();
+});

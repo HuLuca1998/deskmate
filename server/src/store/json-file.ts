@@ -56,7 +56,16 @@ export class JsonFile {
   /** 写过东西的存盘：退出时一起落盘，新加一个存盘不用记得去退出流程里登记 */
   private static readonly written = new Set<JsonFile>();
   static flushAll(): void {
-    for (const file of JsonFile.written) file.flush();
+    // 一个写不进（那个目录没权限、被删了）不能连累后面的：以前第一个抛了，排在它后面的存盘全都不写了
+    let first: unknown;
+    for (const file of JsonFile.written)
+      try {
+        file.flush();
+      } catch (err) {
+        first ??= err;
+        console.warn(`[store] ${file.name} flush failed:`, err);
+      }
+    if (first !== undefined) throw first;
   }
 
   /** 200ms 内只落最后一份；同一个文件的异步写串行。 */
@@ -80,9 +89,11 @@ export class JsonFile {
           if (generation !== this.generation) return;
           fs.mkdirSync(path.dirname(file), { recursive: true });
           try {
+            // flush：写完先落盘再改名。只改名不落盘，这时断电，新名字下可能是一个空文件（旧内容也没了）
             await fs.promises.writeFile(
               temp,
               JSON.stringify(value, null, this.compact ? undefined : 2),
+              { flush: true },
             );
             if (generation !== this.generation) return;
             // 代数检查和改名同步完成，discard / flush 不能在中间插入。
@@ -128,6 +139,7 @@ export class JsonFile {
     fs.writeFileSync(
       temp,
       JSON.stringify(this.latest, null, this.compact ? undefined : 2),
+      { flush: true },
     );
     fs.renameSync(temp, file);
     this.pending = undefined;
