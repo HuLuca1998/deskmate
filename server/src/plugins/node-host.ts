@@ -239,12 +239,18 @@ export class NodePluginHosts implements PluginHosts {
     params: unknown,
     opts: RunOptions = {},
   ): Promise<unknown> {
-    const active = this.d.service.active(id);
+    let active = this.d.service.active(id);
     // 正在停（停用、升级、卸载等旧进程退的那一小段）：这时再起进程，起的是旧代码，还会被一直保温用下去
     if (!active?.manifest.main || this.stopping.has(id))
       throw new ApiError(ERRORS.pluginNotFound, { id });
+    if (this.retiring.has(id)) {
+      await this.retiring.get(id);
+      // 等旧进程退的这一小段里，插件可能被停了、换了版本：重新看一遍，不拿等之前读到的那份去起进程
+      active = this.d.service.active(id);
+      if (!active?.manifest.main || this.stopping.has(id))
+        throw new ApiError(ERRORS.pluginNotFound, { id });
+    }
     const m = active.manifest;
-    await this.retiring.get(id);
     const p = this.ensure(id, path.resolve(active.dir, m.main ?? ""));
     p.inflight += 1;
     clearTimeout(p.idle);

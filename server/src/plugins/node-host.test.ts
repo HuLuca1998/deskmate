@@ -370,6 +370,28 @@ test("让进程退时它手上的命令先做完：跑到一半清缓存（宿�
   }
 });
 
+test("等旧进程退的那一小段里插件被停了：等完不再起新进程", async () => {
+  const p = await withPlugin({ warmMs: 5_000 });
+  try {
+    await p.ping();
+    // retire 是私有的：这里要的就是「旧进程正在退」这一小段，别的路都要靠掐时间才撞得上
+    const host = p.core.services.pluginHost as unknown as {
+      retire(id: string): Promise<void>;
+      run(id: string, command: string, params: unknown): Promise<unknown>;
+      stop(id: string): Promise<void>;
+    };
+    const leaving = host.retire("bench");
+    const late = host.run("bench", "ping", 1);
+    const stopped = host.stop("bench");
+    // 以前：等之前查过「没在停」，等完就直接起了新进程——插件已经停了，起的还是它的代码
+    await assert.rejects(late);
+    await Promise.all([leaving, stopped]);
+    assert.equal(p.running(), false);
+  } finally {
+    await p.dispose();
+  }
+});
+
 test("页面按路径订文件变化（3.1）：宿主替它听，变了只推给它；页面关了就停；路径不对不收", async () => {
   const p = await withPlugin();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-"));
