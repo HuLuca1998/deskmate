@@ -10,6 +10,17 @@ import { TipButton } from "../../tooltip.tsx";
 import { Segmented } from "../segmented.tsx";
 import { type KeyValueRow, parseArgsLines, parseKeyValues } from "./mcp-helpers.ts";
 
+/**
+ * 贴的配置哪里不对，说成一句话。以前不管什么错都是同一句「格式暂时无法解析」：
+ * JSON 坏了、里面一个服务都没有、某一个服务既没有命令也没有网址，主人分不出是哪种
+ */
+function pasteProblem(bad: readonly string[], t: ReturnType<typeof useT>["t"]): string {
+  if (bad.length === 0) return t("mcp:add.pasteTooMany");
+  if (bad.length === 1 && bad[0] === "json") return t("mcp:add.pasteBadJson");
+  if (bad.length === 1 && bad[0] === "mcpServers") return t("mcp:add.pasteEmpty");
+  return t("mcp:add.pasteBadServers", { names: bad.join(", ") });
+}
+
 type AddMode = "paste" | "form";
 type TransportKind = "stdio" | "http";
 
@@ -137,7 +148,8 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
 
   const canSubmit =
     mode === "paste"
-      ? pasteText.trim().length > 0
+      ? // 贴的配置读不懂时不让提交：以前按钮照样亮着，点了才由服务拒绝
+        parsedPaste?.ok === true
       : name.trim().length > 0 && (transport === "stdio" ? command.trim().length > 0 : url.trim().length > 0);
 
   const addPair = () => {
@@ -256,7 +268,7 @@ export function AddMcpDialog(props: AddMcpDialogProps) {
                           count: parsedPaste.servers.length,
                           names: parsedPaste.servers.map((s) => s.name).join(", "),
                         })
-                      : t("mcp:add.pasteInvalid")}
+                      : pasteProblem(parsedPaste.bad, t)}
                   </p>
                 ) : null}
               </div>
