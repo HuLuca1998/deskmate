@@ -1,5 +1,6 @@
 import type { AskContent } from "../../contract/chat/events.ts";
-import { keepTail, LIMITS } from "../../contract/chat/events.ts";
+import { LIMITS } from "../../contract/chat/events.ts";
+import { redactSecrets } from "../../contract/chat/tool-views.ts";
 import type { Settled } from "../owner/service.ts";
 
 /**
@@ -24,7 +25,11 @@ export function toolAsk(
     kind: "permission",
     title: tool.title.slice(0, LIMITS.title),
     toolKind: tool.effect === "read" ? "read" : "other",
-    input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
+    // 参数里的密码、令牌先打码再上卡、进存盘（product.md 第 151 条）。太长留开头：要紧的目标、路径在前面
+    input: clipHead(
+      JSON.stringify(redactSecrets(tool.args ?? {})),
+      LIMITS.input,
+    ),
     options: [
       { id: "once", name: "Allow once", kind: "allow_once" },
       ...(tool.noAlways
@@ -50,4 +55,8 @@ export function toolAnswer(got: Settled, noAlways: boolean): ToolAnswer {
       (got.answer.optionId === "always" && !noAlways))
     ? got.answer.optionId
     : "deny";
+}
+
+function clipHead(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
