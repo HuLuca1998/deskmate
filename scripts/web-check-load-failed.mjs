@@ -31,6 +31,14 @@ export async function checkLoadFailed({ chromium, startServer, size, out }) {
       asked++;
       return route.abort();
     });
+    // 示例数据还在往里灌时，roles.changed 推送会把整份清单直接送到界面，失败的样子就看不到了：
+    // 这一条拦在页面外面，别的推送照常过
+    await page.routeWebSocket(/./, (ws) => {
+      const upstream = ws.connectToServer();
+      upstream.onMessage((message) => {
+        if (!String(message).includes('"roles.changed"')) ws.send(message);
+      });
+    });
 
     const url = await server.url;
     await page.goto(size.shell ? url.replace("/#", `/?shell=${size.shell}#`) : url);
@@ -57,7 +65,7 @@ export async function checkLoadFailed({ chromium, startServer, size, out }) {
       await page.emulateMedia({ colorScheme: "dark" });
     }
 
-    // 接口还断着时点重试：真的又去取了一次。推送也会把清单送来（那时提示自己收掉），所以点不到不算错
+    // 接口还断着时点重试：真的又去取了一次
     const before = asked;
     const clicked = await block
       .locator("button")
@@ -65,7 +73,7 @@ export async function checkLoadFailed({ chromium, startServer, size, out }) {
       .then(() => true)
       .catch(() => false);
     await settle();
-    step("点重试会再取一次", !clicked || asked > before, clicked ? `${before} → ${asked} 次请求` : "推送先到，提示已收掉");
+    step("点重试会再取一次", clicked && asked > before, clicked ? `${before} → ${asked} 次请求` : "没点到重试键");
 
     await page.unroute(ROLES);
     await block.locator("button").click({ timeout: 1500 }).catch(() => {});
