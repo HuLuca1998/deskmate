@@ -76,6 +76,9 @@ test("装 npm 包：没有 node 就先排上自己装 node，npm 包等它", () 
   assert.deepEqual(jobs[1]?.after, [node?.id]);
   assert.deepEqual(jobs[2]?.after, [node?.id]);
   assert.match(jobs[1]?.command ?? "", /tools\/node\/bin\/npm install/);
+  // 两个包装进同一个前缀：排在同一条队里，不同时跑
+  assert.ok(jobs[1]?.lane?.startsWith("npm:"));
+  assert.equal(jobs[1]?.lane, jobs[2]?.lane);
 });
 
 test("Homebrew 的项：有 brew 才排，排进同一条队；没有就不排", () => {

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import {
   childEnvFrom,
   compareVersions,
   joinPath,
   parseEnvBlock,
+  readShellEnv,
   shellCommand,
 } from "./shell-env.ts";
 
@@ -31,6 +35,14 @@ test("版本号比大小：按数字段比，v 前缀不算", () => {
   assert.ok(compareVersions("v22.10.0", "v22.9.1") > 0);
   assert.ok(compareVersions("2.13.0", "2.13") === 0);
   assert.ok(compareVersions("0.155.0", "0.174.0") < 0);
+  // 预发布版比同号的正式版旧；两个预发布逐段比；构建信息和 brew 的修订号不算
+  assert.ok(compareVersions("1.2.3-beta.1", "1.2.3") < 0);
+  assert.ok(compareVersions("0.50.0", "0.50.0-alpha.3") > 0);
+  assert.ok(compareVersions("0.50.0-alpha.10", "0.50.0-alpha.3") > 0);
+  assert.ok(compareVersions("0.50.0-beta.1", "0.50.0-alpha.9") > 0);
+  assert.ok(compareVersions("0.51.0-alpha.1", "0.50.0") > 0);
+  assert.equal(compareVersions("1.2.3+build.7", "1.2.3"), 0);
+  assert.equal(compareVersions("3.4.1_2", "3.4.1"), 0);
 });
 
 test("拼 PATH：去重、去空，先到先得", () => {
@@ -69,4 +81,24 @@ test("子进程环境：没读到 shell 就用 app 的 PATH 加常见目录兜�
     tail: ["/tools/node/bin"],
   });
   assert.equal(env.PATH, "/usr/bin:/opt/homebrew/bin:/tools/node/bin");
+});
+
+test("读 shell 环境：rc 里起过后台进程占着管道时不等它，一对标记到了就用；到点时已经读全的也用", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dm-shell-"));
+  // 假 shell：照要求打出环境，然后留一个后台进程占着 stdout 再退出
+  const fake = path.join(dir, "fake-shell");
+  fs.writeFileSync(fake, '#!/bin/sh\n/bin/sh -c "$2"\nsleep 4 &\nexit 0\n', {
+    mode: 0o755,
+  });
+  const t0 = Date.now();
+  const env = await readShellEnv(fake, 8000);
+  assert.ok(env?.PATH, "读到了 PATH");
+  assert.ok(
+    Date.now() - t0 < 2500,
+    `没有等后台进程退出（用了 ${Date.now() - t0}ms）`,
+  );
+  // 一直不退也不出第二个标记的：到点回没读到
+  const hang = path.join(dir, "hang-shell");
+  fs.writeFileSync(hang, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
+  assert.equal(await readShellEnv(hang, 300), undefined);
 });

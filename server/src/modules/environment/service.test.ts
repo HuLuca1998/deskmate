@@ -189,3 +189,24 @@ test("环境：更新完重扫，版本追上了新版就不再标「有新版�
   await m.svc.refresh(false);
   assert.deepEqual([old()?.version, old()?.latest], ["2.13.0", undefined]);
 });
+
+test("环境：查新版没查到（断网）时，上次标的「有新版」留着、「上次检查」不记成现在", async () => {
+  let online = true;
+  const m = machine(async (url) => {
+    if (!online) throw new Error("offline");
+    return Response.json({
+      version: url.includes("codex-acp") ? "2.13.0" : "0.170.0",
+    });
+  });
+  await m.svc.refresh(true);
+  const old = () =>
+    tool(m.svc, "codexAcp")?.copies.find((c) => c.real.includes("v22."));
+  assert.equal(old()?.latest, "2.13.0");
+  const checked = m.svc.view().checkedAt;
+  assert.ok(checked);
+  online = false;
+  await new Promise((r) => setTimeout(r, 5));
+  await m.svc.refresh(true);
+  assert.equal(old()?.latest, "2.13.0", "没查到不等于已经是最新");
+  assert.equal(m.svc.view().checkedAt, checked, "这次没查成，不算检查过");
+});

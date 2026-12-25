@@ -24,8 +24,8 @@ export interface JobSpec {
   after: string[];
   /** 更新的是哪一份（真实路径）：界面在那一行上转圈 */
   copy?: string;
-  /** 同一条队里的一个接一个跑 */
-  lane?: "brew";
+  /** 同一条队里的一个接一个跑（brew 整体一条；npm 按装进哪个前缀分） */
+  lane?: string;
   run(ctx: JobContext): Promise<void>;
 }
 

@@ -221,21 +221,41 @@ export class EnvironmentService {
     const npm = new Map(
       npmList.filter((e): e is readonly [string, string] => Boolean(e[1])),
     );
+    // 没查到（断网、源不通、brew 超时）和「已经是最新」要分开：没查到的那一份留着上次的结果，
+    // 一份都没查到就不把「上次检查」记成现在。以前一律清空再记时间：离线时「有新版」全消失，界面还写着刚刚检查过
+    const before = this.latest;
     this.latest = new Map();
+    let asked = 0;
+    let answered = 0;
     for (const f of all) {
       const now = this.versions.get(f.real);
-      const next =
+      const kind =
         f.source === "brew" && f.formula
-          ? brewMap.get(f.formula)
+          ? "brew"
           : f.pkg
-            ? npm.get(f.pkg)
+            ? "npm"
             : f.source === "deskmate"
-              ? lts?.version
+              ? "node"
               : undefined;
-      if (now && next && compareVersions(next, now) > 0)
+      if (!kind) continue;
+      asked += 1;
+      const next =
+        kind === "brew"
+          ? brewMap.get(f.formula ?? "")
+          : kind === "npm"
+            ? npm.get(f.pkg ?? "")
+            : lts?.version;
+      if (next === undefined) {
+        const kept = before.get(f.real);
+        if (kept && now && compareVersions(kept, now) > 0)
+          this.latest.set(f.real, kept);
+        continue;
+      }
+      answered += 1;
+      if (now && compareVersions(next, now) > 0)
         this.latest.set(f.real, next.replace(/^v/, ""));
     }
-    this.checkedAt = Date.now();
+    if (asked === 0 || answered > 0) this.checkedAt = Date.now();
     if (publish) this.publish();
   }
 
