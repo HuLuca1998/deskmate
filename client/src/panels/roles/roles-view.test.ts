@@ -10,6 +10,7 @@ import {
   formatChosenEntries,
   parseScoreInput,
   recentCallsDescending,
+  roleFormDirty,
   scoreTone,
   UNCLASSIFIED_TASK,
   uniqueTaskTypes,
@@ -156,4 +157,28 @@ test("新建角色时代码撞了已有的：不让存（存下去会把那个�
     codeError: false,
     codeTaken: false,
   });
+});
+
+test("角色表单动过没有：和打开时逐项比；没动过的不算（关的时候不用问）", () => {
+  const empty = { name: "", code: "", agent: "codex", chosen: {}, scenes: [], sceneInput: "", intro: "" };
+  assert.equal(roleFormDirty(empty, null), false, "新建：刚打开什么都没填");
+  assert.equal(roleFormDirty({ ...empty, intro: "写了半页" }, null), true);
+  assert.equal(roleFormDirty({ ...empty, sceneInput: "半句" }, null), true, "场景框里没加进去的半句也算");
+  assert.equal(roleFormDirty({ ...empty, sceneInput: "   " }, null), false);
+  assert.equal(roleFormDirty({ ...empty, agent: "agy" }, null), true);
+  const role = {
+    name: "审查",
+    code: "reviewer",
+    agent: "codex",
+    chosen: { model: "a" },
+    scenes: ["x", "y"],
+    intro: "i",
+  };
+  const same = { ...role, chosen: { model: "a" }, scenes: ["x", "y"], sceneInput: "" };
+  assert.equal(roleFormDirty(same, role), false, "编辑：原样打开");
+  assert.equal(roleFormDirty({ ...same, scenes: ["y", "x"] }, role), true, "场景换了顺序");
+  assert.equal(roleFormDirty({ ...same, scenes: ["x"] }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: { model: "b" } }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: {} }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: { model: "a", effort: "high" } }, role), true);
 });

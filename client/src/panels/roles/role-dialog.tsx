@@ -15,10 +15,11 @@ import {
   thoughtOptionId,
   thoughtStateForDefaults,
 } from "../../components/settings/agent/agent-view.ts";
+import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { type ConfigWords, configWords, tokens } from "../chat/chat-panels.ts";
-import { validateRoleDraft } from "./roles-view.ts";
+import { roleFormDirty, validateRoleDraft } from "./roles-view.ts";
 
 /**
  * 新建 / 编辑子代理角色弹窗（adr-026 §3.9，product.md 第 129 条）：
@@ -94,9 +95,12 @@ export function RoleDialog({
   const [scenes, setScenes] = useState<string[]>([]);
   const [sceneInput, setSceneInput] = useState("");
   const [intro, setIntro] = useState("");
+  /** 动过表单又要关：先问一句 */
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setAsking(false);
     setName(initial?.name ?? "");
     setCode(initial?.code ?? "");
     setAgent(initial?.agent ?? "codex");
@@ -171,12 +175,19 @@ export function RoleDialog({
     if (saved) onClose();
   };
 
+  // 关之前：保存还在路上不让关（失败了表单要留着改）；动过的先问一句，没动过的直接关
+  const requestClose = () => {
+    if (pending) return;
+    if (roleFormDirty({ name, code, agent, chosen, scenes, sceneInput, intro }, initial)) setAsking(true);
+    else onClose();
+  };
+
   const cancelLabel = t("dispatch:roles.cancel");
   const saveLabel = t("dispatch:roles.save");
   const refreshLabel = t("dispatch:roles.dialog.refreshCatalog");
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && requestClose()}>
       <DialogContent
         showCloseButton={false}
         data-role-dialog=""
@@ -411,7 +422,7 @@ export function RoleDialog({
             variant="secondary"
             size="icon"
             disabled={pending}
-            onClick={onClose}
+            onClick={requestClose}
             className="rounded-lg"
           >
             <X />
@@ -430,6 +441,18 @@ export function RoleDialog({
           </TipButton>
         </DialogFooter>
       </DialogContent>
+      <ConfirmDialog
+        open={asking}
+        pending={false}
+        title={t("dispatch:roles.dialog.discardTitle")}
+        note={t("dispatch:roles.dialog.discardNote")}
+        confirm={t("dispatch:roles.dialog.discard")}
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onClose();
+        }}
+      />
     </Dialog>
   );
 }

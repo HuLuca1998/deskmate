@@ -112,6 +112,35 @@ export function validateRoleDraft(
   };
 }
 
+/** 角色表单里现在填着的东西 */
+export interface RoleFormFields {
+  name: string;
+  code: string;
+  agent: string;
+  chosen: Readonly<Record<string, string>>;
+  scenes: readonly string[];
+  /** 场景输入框里还没按回车加进去的那半句 */
+  sceneInput: string;
+  intro: string;
+}
+
+/**
+ * 表单和打开时比，主人动过没有。动过的，关之前要先问一句：介绍最长 4000 字，手滑按一下 Esc 就全没了（06-ui §1.1「东西不悄悄丢」）。
+ * initial 是 null 表示新建（打开时全是空的，agent 是 codex）
+ */
+export function roleFormDirty(
+  now: RoleFormFields,
+  initial: Pick<RoleFormFields, "name" | "code" | "agent" | "chosen" | "scenes" | "intro"> | null,
+): boolean {
+  const was = initial ?? { name: "", code: "", agent: "codex", chosen: {}, scenes: [], intro: "" };
+  if (now.name !== was.name || now.code !== was.code || now.agent !== was.agent || now.intro !== was.intro) return true;
+  if (now.sceneInput.trim() !== "") return true;
+  if (now.scenes.length !== was.scenes.length || now.scenes.some((s, i) => s !== was.scenes[i])) return true;
+  const a = Object.keys(now.chosen);
+  const b = Object.keys(was.chosen);
+  return a.length !== b.length || a.some((k) => now.chosen[k] !== was.chosen[k]);
+}
+
 /** 提取配置统计里出现过的所有任务类型（去重排序，不含 undefined） */
 export function uniqueTaskTypes(configs: readonly ConfigStats[]): string[] {
   const set = new Set<string>();

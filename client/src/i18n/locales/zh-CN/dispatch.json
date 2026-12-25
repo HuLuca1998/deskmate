@@ -75,7 +75,10 @@
       "removeScene": "移除场景",
       "intro": "角色介绍",
       "introPlaceholder": "描述这个子代理要扮演的角色、工作原则和输出要求（会追加进它的系统提示）",
-      "codeTaken": "这个代码已经有角色在用了，换一个"
+      "codeTaken": "这个代码已经有角色在用了，换一个",
+      "discardTitle": "放弃这些改动？",
+      "discardNote": "这张表单里填的东西还没保存，关掉就没了。",
+      "discard": "放弃改动"
     },
     "configs": {
       "allAgents": "全部 Agent",
