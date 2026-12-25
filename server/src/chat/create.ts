@@ -234,6 +234,8 @@ export function createChatWith(opts: {
     fingerprint,
     review: async (session, prompt) => dispatch?.review(session, prompt),
   });
+  // 对话删了（连带下级、移除项目），它的目标一起清：不然一直留在 goals-v1.json 里
+  sessions.onRemoved = (id) => goals.forget(id);
   dispatch = new DispatchService({
     sessions,
     roles,

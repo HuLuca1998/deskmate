@@ -96,3 +96,48 @@ test("移除项目：项目里的主对话和它们的下级都删，在干活�
   assert.equal(t.roles.call(id)?.result, "stopped");
   t.sessions.shutdown();
 });
+
+test("移除项目：上级在项目目录里、下级有自己的工作区——项目和对话都删干净，干净的工作区一起清", async () => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "space-")),
+  );
+  const t = await tree({ spaces: helperSpaces(root) });
+  repoAt(t.project.path);
+  const removed: string[] = [];
+  t.sessions.onRemoved = (id) => removed.push(id);
+  const busy = await t.call(t.lead, "start", {
+    role: "worker",
+    task: "TASK:hold rp",
+    workspace: "own",
+  });
+  await t.holding("rp");
+  const id = String(busy.id);
+  const dir = t.sessions.raw(id)?.cwd ?? "";
+  assert.ok(dir && fs.existsSync(dir), "下级开出了自己的工作区");
+  // 以前这里抛「找不到项目」：项目先从清单里拿掉了，收下级的工作区时再去查它
+  t.projects.delete(t.project.id);
+  assert.equal(t.projects.list().length, 0);
+  assert.equal(t.sessions.raw(t.lead), undefined, "主对话删了");
+  assert.equal(t.sessions.raw(id), undefined, "下级也删了，不留孤儿");
+  assert.deepEqual(removed.sort(), [id, t.lead].sort());
+  assert.ok(
+    await until(() => !fs.existsSync(dir), 5000),
+    "下级干净的工作区清掉了",
+  );
+  t.sessions.shutdown();
+});
+
+test("收下级那一步抛了错：记录照样删完，不停在半路", async () => {
+  const t = await tree();
+  const id = await t.start(t.lead, "TASK:hold rq");
+  await t.holding("rq");
+  const hooks = t.sessions.hooks;
+  assert.ok(hooks, "派遣接上了对话的钩子");
+  hooks.removing = (): Promise<void> => {
+    throw new Error("boom");
+  };
+  t.sessions.delete(t.lead);
+  assert.equal(t.sessions.raw(t.lead), undefined);
+  assert.equal(t.sessions.raw(id), undefined);
+  t.sessions.shutdown();
+});

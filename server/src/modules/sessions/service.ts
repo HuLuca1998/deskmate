@@ -536,7 +536,13 @@ export class SessionService extends SessionCore {
    */
   private removeTree(gone: StoredSession): void {
     const below = descendants(this.d.store.list(), gone.id);
-    const helpers = this.hooks?.removing?.(gone.id, below);
+    // 收下级那一步出了岔子也要把记录删完：删到一半停下，留下的是没有上级、没有项目的孤儿
+    let helpers: Promise<void> | undefined;
+    try {
+      helpers = this.hooks?.removing?.(gone.id, below) ?? undefined;
+    } catch {
+      helpers = undefined;
+    }
     // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到。等下级的先收完
     if (!gone.parent && gone.cwd) {
       const closing = this.spaces.closer(gone);

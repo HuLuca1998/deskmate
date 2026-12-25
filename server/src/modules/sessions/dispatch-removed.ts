@@ -26,11 +26,20 @@ export function removeHelpers(o: {
   for (const s of o.below) if (s.parent === o.id) o.stop(s.id);
   for (const s of [...o.below, { id: o.id }]) o.forget(s.id);
   // 工作区是从上级干活的目录开出来的：趁记录还在，先把「从哪开的」读出来
-  const jobs = o.below.flatMap((s) =>
-    s.parent && s.cwd && s.branch
-      ? [{ repo: o.sessions.cwdOf(s.parent), dir: s.cwd, branch: s.branch }]
-      : [],
-  );
+  // 读不出来的（上级的项目已经查不到了）跳过这一个：工作区留在磁盘上，不能因为它让整次删除半途而废
+  const repoOf = (parent: string): string | undefined => {
+    try {
+      return o.sessions.cwdOf(parent);
+    } catch {
+      return undefined;
+    }
+  };
+  const jobs = o.below.flatMap((s) => {
+    const repo = s.parent && s.cwd && s.branch ? repoOf(s.parent) : undefined;
+    return repo && s.cwd && s.branch
+      ? [{ repo, dir: s.cwd, branch: s.branch }]
+      : [];
+  });
   const spaces = o.spaces;
   if (!spaces || jobs.length === 0) return Promise.resolve();
   return (async () => {
