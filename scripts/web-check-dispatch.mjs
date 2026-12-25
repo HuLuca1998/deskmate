@@ -241,6 +241,20 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       `${taskNodeCount} 个进程行，当前 ${current}`,
     );
     step("任务总览不出横向滚动", (await overflow()) <= 0, `多出 ${await overflow()}px`);
+    // 旁边开着视图时输入框变窄：下面那排配置一项都不能被切掉（以前「推理强度」会被停止按钮盖住半截）
+    const pills = await page
+      .locator("[data-composer-pills]")
+      .first()
+      .evaluate((row) => {
+        const edge = row.getBoundingClientRect().right;
+        const last = Math.max(...[...row.querySelectorAll("button")].map((b) => b.getBoundingClientRect().right));
+        return { room: Math.round(row.clientWidth), over: Math.round(last - edge), n: row.querySelectorAll("button").length };
+      });
+    step(
+      "输入框变窄时那排配置都露全",
+      pills.n >= 3 && pills.over <= 0,
+      `${pills.n} 项，可用宽 ${pills.room}px，多出 ${pills.over}px`,
+    );
     await shot("dispatch-monitor-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await settle();

@@ -312,7 +312,11 @@ export function Composer({
               onFolder={att.addFolder}
               onMention={mention.start}
             />
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
+            {/* 窄的时候（旁边开着视图）先收起「推理强度」这类前缀，再把长名字截成省略号，每一项都点得到；还放不下才横着滑 */}
+            <div
+              data-composer-pills=""
+              className="@container/pills flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+            >
               {pills
                 .filter((p) => !p.extra)
                 .map(({ option, label, prefix }) => (
@@ -321,9 +325,9 @@ export function Composer({
                       <DropdownMenuTrigger
                         disabled={option.choices.length === 0}
                         aria-label={words.name(option)}
-                        className="dm-press flex h-7 max-w-52 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground"
+                        className="dm-press flex h-7 max-w-52 min-w-11 items-center gap-1 rounded-full px-2.5 @max-xs/pills:px-2 text-xs font-normal text-muted-foreground transition-colors duration-(--dur-1) outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-secondary data-[popup-open]:text-foreground"
                       >
-                        {prefix ? <span className="shrink-0 opacity-70">{prefix}</span> : null}
+                        {prefix ? <span className="shrink-0 opacity-70 @max-xs/pills:hidden">{prefix}</span> : null}
                         <span className="truncate text-foreground/85">{label}</span>
                         <ChevronDown className="size-3 shrink-0 opacity-55" aria-hidden />
                       </DropdownMenuTrigger>
