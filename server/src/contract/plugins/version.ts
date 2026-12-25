@@ -27,7 +27,9 @@
 //   activate、ctx.handle、onPresence、onMessage、media.onChange、tools.register、context.provide、receipts.handle 去掉，
 //   工具和触发器（on）、命令超时（commands）静态写进清单；页面 ctx.call 跑命令，后台 ctx.emit 推给页面
 // 3.1.0（2026-12-17）：页面 ctx.watchPaths 按路径订文件变化（宿主替它听，只推给它）；页面关了清掉它报的 session 状态
-export const PLUGIN_API_VERSION = "3.1.0";
+// 3.2.0（2026-12-24）：会话插件的视图能看对话里发生的事（adr-037 §7）——页面 ctx.chat.facts / onFacts / reveal / draft；
+//   触发器 chatDeleted（主人删了对话，清按对话存的东西）
+export const PLUGIN_API_VERSION = "3.2.0";
 
 /** 新安装只接受限定主版本的版本范围。 */
 export function isStrictRange(range: string): boolean {

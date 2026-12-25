@@ -124,6 +124,8 @@ export async function checkJobs({ chromium, startServer, size, out }) {
 
     // 4. 马上停在干的那一路
     await page.locator('[data-job-kill="build-all"]').click();
+    // 不能撤销的动作先问一句：在弹出来的确认里点「马上停」才真的停
+    await page.getByRole("dialog").getByRole("button", { name: "马上停", exact: true }).click({ timeout: 5000 });
     await page.waitForTimeout(2500);
     const stopped = await page.locator('[data-job="build-all"] >> text=被停了').count();
     step("马上停之后显示被停了", stopped === 1);

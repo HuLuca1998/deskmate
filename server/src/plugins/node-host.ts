@@ -11,6 +11,7 @@ import type { PluginToolHub } from "../mcp/plugin-tools.ts";
 import type { PluginHosts } from "../modules/plugins/service.ts";
 import type { SupervisedChild, Supervisor } from "../supervisor/supervisor.ts";
 import { type BridgeDeps, type Caller, runBridge } from "./bridge.ts";
+import { ChatWatch } from "./chat-watch.ts";
 import { PathWatch } from "./path-watch.ts";
 import { Presence } from "./presence.ts";
 import { createPeer, type Peer, RemoteError } from "./rpc.ts";
@@ -33,8 +34,11 @@ export interface NodeHostDeps
     | "session"
     | "watchMedia"
     | "watchPaths"
+    | "watchChat"
   > {
   supervisor: Supervisor;
+  /** 这个对话和它派出去的整棵（视图页面订对话的推送时认哪些有关） */
+  chatTree?(session: string): string[];
   events: EventHub;
   tools?: () => PluginToolHub | undefined;
   /** 插件自己的文件放哪：data 跟着插件留、cache 可随时清 */
@@ -99,6 +103,8 @@ export class NodePluginHosts implements PluginHosts {
       to: frame,
     }),
   );
+  /** 视图页面订的「对话有新事」：只推给订的那个页面 */
+  private readonly chats: ChatWatch;
   /** 页面订的正在播放：插件 → 订着的页面 */
   private readonly mediaWatchers = new Map<string, Set<string>>();
   private mediaOff: (() => void) | undefined;
@@ -113,6 +119,18 @@ export class NodePluginHosts implements PluginHosts {
 
   constructor(deps: NodeHostDeps) {
     this.d = deps;
+    this.chats = new ChatWatch({
+      events: deps.events,
+      tree: (session) => deps.chatTree?.(session) ?? [],
+      notify: (id, frame) =>
+        deps.events.publish("plugins.event", {
+          id,
+          type: "message",
+          topic: "deskmate.chat",
+          data: null,
+          to: frame,
+        }),
+    });
     this.bridge = {
       ...deps,
       session: this.sessions,
@@ -120,13 +138,14 @@ export class NodePluginHosts implements PluginHosts {
         this.broadcast(id, topic, data, from, frame),
       watchMedia: (id, frame) => this.watchMedia(id, frame),
       watchPaths: (id, frame, paths) => this.paths.set(id, frame, paths),
+      watchChat: (id, frame, session) => this.chats.set(id, frame, session),
       callBackend: (id, method, params) =>
         this.run(id, method, params).catch(callFailed),
     };
     this.triggers = new Triggers({
       presence: this.presence,
-      run: (id, command, background) =>
-        this.run(id, command, null, { kind: "trigger", background }),
+      run: (id, command, background, params) =>
+        this.run(id, command, params ?? null, { kind: "trigger", background }),
       media: () => deps.media?.(),
       ...(deps.lastRun ? { lastRun: deps.lastRun } : {}),
       log: deps.log,
@@ -135,6 +154,7 @@ export class NodePluginHosts implements PluginHosts {
       this.unwatchMedia(id, frame);
       this.sessions.closed(id, frame);
       this.paths.stop(id, frame);
+      this.chats.stop(id, frame);
     });
     // 设置、数据变了：页面收推送；设置变了还要跑写了 settings 的触发器
     deps.state.subscribeAll((id, e) => {
@@ -289,6 +309,11 @@ export class NodePluginHosts implements PluginHosts {
     }
   }
 
+  /** 主人删了对话：跑写了 chatDeleted 的触发器 */
+  chatDeleted(session: string): void {
+    this.triggers.chatDeleted(session);
+  }
+
   /** 父页面转来的调用（插件的页面没有令牌，见 adr-030 补记） */
   page(id: string, method: string, params: unknown, frame?: string) {
     return runBridge(this.bridge, id, method, params, "page", frame);
@@ -314,6 +339,7 @@ export class NodePluginHosts implements PluginHosts {
     this.triggers.stop();
     this.presence.stop();
     this.paths.stopAll();
+    this.chats.stopAll();
     await Promise.all([...this.procs.keys()].map((id) => this.retire(id)));
   }
 

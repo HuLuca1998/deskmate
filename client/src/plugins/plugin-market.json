@@ -88,5 +88,35 @@
     "author": "HuLuca1998",
     "icon": "server",
     "tags": ["server", "database", "redis", "mcp"]
+  },
+  {
+    "id": "flow",
+    "name": {
+      "zh-CN": "流程图",
+      "en-US": "Flow Map"
+    },
+    "summary": {
+      "zh-CN": "会话插件，停在对话旁边，画出这件活是怎么一步步走到这儿的：派出子代理、收回来、等你决定、计划都从对话记录自动长出来，老对话也有；agent 只追加它才知道的——为什么做、结论是什么、因为哪一步返工，写下的不能改。点一步看详情、跳回对话那一处，拖时间轴回看全过程。",
+      "en-US": "A session plugin beside the chat that draws how the work got here: sub-agents going out and coming back, questions waiting for you and plans grow from the conversation itself, old chats included; agents only append what it cannot know, such as why a step was done, what came of it and which step it redoes, and nothing written can be changed. Click a step for details or to jump back to that point in the chat, and drag the timeline to replay it all."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-flow",
+    "author": "HuLuca1998",
+    "icon": "git-branch",
+    "tags": ["agent", "workflow", "mcp"]
+  },
+  {
+    "id": "board",
+    "name": {
+      "zh-CN": "面板",
+      "en-US": "Board"
+    },
+    "summary": {
+      "zh-CN": "会话插件，停在对话旁边，看得到这件活现在怎么样：agent 干大活时用十种固定的卡片拼一块面板，有数字、清单、进度、对比表、走势图、等你定的问题，边干边更新。版面你能自己拖动、换宽窄、隐藏，agent 更新时不会冲掉；拖时间轴回看每次变化。",
+      "en-US": "A session plugin beside the chat that shows how the job stands right now: on larger jobs the agent builds a board from ten fixed card types, including numbers, lists, progress, comparison tables, charts and questions for you, and updates it as it works. Move, resize or hide cards yourself and the agent's updates will not undo it; drag the timeline to replay each change."
+    },
+    "repo": "https://github.com/HuLuca1998/deskmate-plugin-board",
+    "author": "HuLuca1998",
+    "icon": "activity",
+    "tags": ["agent", "dashboard", "mcp"]
   }
 ]

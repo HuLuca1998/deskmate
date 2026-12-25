@@ -61,6 +61,8 @@ export const commands = {
     return n;
   },
   ticks: async (_params, ctx) => Number((await ctx.data.get()).ticks ?? 0),
+  // 触发器：主人删了对话（插件接口 3.2）
+  forget: (params, ctx) => ctx.data.write("forgot", params),
   // 先清自己的缓存再接着干 2.6 秒（比宿主让进程退的宽限长）：清缓存不能让正在跑的这条命令被杀
   clearThenWork: async (_params, ctx) => {
     await ctx.cache.clear();

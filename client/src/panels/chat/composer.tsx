@@ -37,6 +37,8 @@ import { type Draft, loadDraft, saveDraft, withQueued } from "./drafts.ts";
 export interface ComposerHandle {
   fill(text: string, files?: readonly Attachment[]): void;
   drop(files: File[], folders: string[]): void;
+  /** 接在已经写着的后面，不盖掉 */
+  append(text: string): void;
 }
 
 const FIELD = "px-4 pt-3.5 pb-1 text-read leading-[1.6]";
@@ -102,6 +104,11 @@ export function Composer({
         setText(value);
         att.replace(files);
         focusAt(area.current, value.length);
+      },
+      append(value: string) {
+        const next = latest.current.text.trim() ? `${latest.current.text}\n${value}` : value;
+        setText(next);
+        focusAt(area.current, next.length);
       },
       drop(files: File[], folders: string[]) {
         for (const name of folders) att.rejectFolder(name);

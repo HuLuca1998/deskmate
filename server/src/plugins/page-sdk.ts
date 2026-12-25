@@ -288,6 +288,66 @@ function readView() {
   return id && session && project ? { id, session, project } : undefined;
 }
 
+/** 形状见 contract/chat/facts.ts（这份文件什么都不许引，页面用到的只抄这几样） */
+interface ChatFacts {
+  epoch: string;
+  lanes: Record<string, unknown>[];
+  facts: Record<string, unknown>[];
+  cursor: Record<string, number>;
+  full: boolean;
+}
+
+/** 对话里发生的事：留着已经拿到的，有新事时只取新增的接上 */
+function factsFeed(session: string | undefined) {
+  const fns = listeners<ChatFacts>();
+  let have: ChatFacts | undefined;
+  let busy: Promise<ChatFacts> | undefined;
+  let again = false;
+  const fetchOnce = async () => {
+    if (!session) throw new Error("no session");
+    const got = await request<ChatFacts>("chat.facts", {
+      session,
+      ...(have ? { epoch: have.epoch, cursor: have.cursor } : {}),
+    });
+    have =
+      got.full || !have
+        ? got
+        : { ...got, facts: [...have.facts, ...got.facts] };
+    return have;
+  };
+  const load = (): Promise<ChatFacts> => {
+    if (busy) {
+      again = true;
+      return busy;
+    }
+    busy = (async () => {
+      let all = await fetchOnce();
+      while (again) {
+        again = false;
+        all = await fetchOnce();
+      }
+      return all;
+    })().finally(() => {
+      busy = undefined;
+    });
+    return busy;
+  };
+  const pull = () =>
+    void load().then(
+      (all) => fns.emit(all),
+      () => {},
+    );
+  return {
+    load,
+    pull,
+    on: fns.on,
+    watch() {
+      // 先订再取：中间发生的不会漏
+      void request("chat.watch", { session }).then(pull, () => {});
+    },
+  };
+}
+
 export async function connect() {
   const info = await request<{
     id: string;
@@ -302,6 +362,7 @@ export async function connect() {
   let watchFn:
     | ((changes: { paths: string[]; overflow: boolean }) => void)
     | undefined;
+  let onChat: (() => void) | undefined;
   const messages = new Map<string, ReturnType<typeof listeners<unknown>>>();
   eventFns.on((e) => {
     if (
@@ -321,10 +382,13 @@ export async function connect() {
           paths: d.paths.filter((x): x is string => typeof x === "string"),
           overflow: d.overflow === true,
         });
-    } else if (e.type === "message" && typeof e.topic === "string")
+    } else if (e.type === "message" && e.topic === "deskmate.chat") onChat?.();
+    else if (e.type === "message" && typeof e.topic === "string")
       messages.get(e.topic)?.emit(e.data ?? null);
   });
   const view = readView();
+  const chatFacts = factsFeed(view?.session);
+  onChat = () => chatFacts.pull();
   return {
     id: info.id,
     apiVersion: info.apiVersion,
@@ -446,6 +510,20 @@ export async function connect() {
           { session, path },
         );
       },
+      /** 这个对话和它派出去的每一路里发生的事（插件接口 3.2，adr-037 §7）：整份 */
+      facts: () => chatFacts.load(),
+      /** 有新事时给整份（约半秒合一批），登记时先给一次；回的函数停听 */
+      onFacts(fn: (all: ChatFacts) => void) {
+        const off = chatFacts.on(fn);
+        chatFacts.watch();
+        return off;
+      },
+      /** 在对话里滚到那一处：id 是工具或提问的，认不得就找 t 那时候的 */
+      reveal: (at: { t: number; id?: string }) =>
+        request<void>("chat.reveal", { session: view?.session, ...at }),
+      /** 往对话的输入框里放一段话，不发送 */
+      draft: (text: string) =>
+        request<void>("chat.draft", { session: view?.session, text }),
     },
     theme: () => theme,
     onTheme: themeFns.on,

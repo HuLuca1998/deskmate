@@ -50,6 +50,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     env: [] as Record<string, string>[],
     setups: [] as Record<string, unknown>[],
     prompts: [] as string[],
+    /** 和 prompts 一一对应：那句话带的内容块种类 */
+    blocks: [] as string[][],
     cwds: [] as unknown[],
   };
   const setupOf = (method: string, p: Record<string, unknown>) => {
@@ -72,6 +74,10 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
   /** agent 收到的每一轮原话（含内核附在前面的） */
   const prompts: string[] = [];
   let exitAll: (() => void)[] = [];
+  /** 下一次 /compact 怎么收场：不设就是正常结束 */
+  const compact: { next?: () => Promise<string> } = {};
+  /** 新建会话停在半路，等它放行：测「进程还在起」 */
+  const opening: { gate?: Promise<void> } = {};
   const launch: Launch = (spec) => {
     seen.env.push({ ...spec.env });
     let mode = "ask";
@@ -96,7 +102,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
           agentInfo: { name: "fake-agent", version: "1.2.3" },
         };
       })
-      .onRequest(m.agent.session.new, (ctx) => {
+      .onRequest(m.agent.session.new, async (ctx) => {
+        await opening.gate;
         log.push(`new mcp=${JSON.stringify(ctx.params.mcpServers)}`);
         setupOf("new", ctx.params as Record<string, unknown>);
         if (faults.newSession)
@@ -138,6 +145,7 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
         const first = ctx.params.prompt[0];
         const text = first?.type === "text" ? first.text : "";
         seen.prompts.push(text);
+        seen.blocks.push(ctx.params.prompt.map((b) => b.type));
         prompts.push(text);
         const say = (t: string) =>
           ctx.client.notify(m.client.session.update, {
@@ -307,6 +315,21 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
           });
           return { stopReason: "cancelled" };
         }
+        if (text === "/compact" && compact.next)
+          return { stopReason: (await compact.next()) as "end_turn" };
+        // 「use <数>」：什么都不干，只报用了多少
+        const use = /^use (\d+)$/.exec(text);
+        if (use) {
+          await ctx.client.notify(m.client.session.update, {
+            sessionId: sid,
+            update: {
+              sessionUpdate: "usage_update",
+              used: Number(use[1]),
+              size: 1_000_000,
+            },
+          });
+          return { stopReason: "end_turn" };
+        }
         if (text === "hello") {
           await say("Hi");
           await say(` (${mode})`);
@@ -412,6 +435,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     launch,
     log,
     seen,
+    compact,
+    opening,
     /** 放行一个 TASK:hold <名字> */
     release: (name: string) => holds.get(name)?.(),
     prompts,

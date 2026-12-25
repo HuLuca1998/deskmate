@@ -20,6 +20,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { qk } from "../../lib/query-keys.ts";
 import { DropOverlay, useDropZone } from "./attach/drop-zone.tsx";
 import { ArchivedBar, ChatTitle, StatusLine } from "./chat-bars.tsx";
+import { onChatAction } from "./chat-bus.ts";
 import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
 import { ItemView, RefillComposer, Resend } from "./items.tsx";
@@ -73,6 +74,12 @@ export function ChatPanel({
     meta !== undefined && meta.archivedAt === undefined,
   );
   const refill = useCallback((text: string, files: readonly Attachment[]) => composer.current?.fill(text, files), []);
+  // 插件视图请它滚到一处、往输入框里放一段话（adr-037 §7）
+  const reveal = feed.reveal;
+  useEffect(
+    () => onChatAction(sessionId, { reveal, draft: (text) => composer.current?.append(text) }),
+    [sessionId, reveal],
+  );
   const isMain = meta !== undefined && meta.parent === undefined;
   const workbench = useWorkbench(sessionId, isMain);
   const openPanel = useOpenPanel();
@@ -219,6 +226,7 @@ export function ChatPanel({
                         item === pinned ? null : (
                           <div
                             key={item.key}
+                            data-item={item.key}
                             className={cn(
                               // 不在视口里的条目不排版、不画：长对话里版面变宽变窄（菜单换档、拉窗口）只排看得见的几条
                               // （最小窗口 720 条换档中位 40ms/帧 → 13.3ms、0 慢帧，2026-12-04 实测）。

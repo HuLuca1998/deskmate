@@ -256,16 +256,21 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--tile-surface": cardBg,
     "--lyrics-scrim": dark ? darkScrim(0.46) : "rgb(255 255 255 / 0.56)",
     "--lyrics-shadow": dark ? "0 1px 8px rgb(0 0 0 / 0.62)" : "0 1px 6px rgb(255 255 255 / 0.78)",
-    "--shadow-tile": `inset 0 0 0 1px ${alphaInk(dark ? 0.1 : 0.05)}, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`,
-    "--shadow-tile-hover": `inset 0 0 0 1px ${alphaInk(dark ? 0.18 : 0.12)}, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`,
+    // 卡片不描整圈硬边：深色是顶上一线高光加一圈极淡的边，浅色是一圈极淡的边；都配一近一远两层柔影把它托起来（第 154 条）
+    "--shadow-tile": dark
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.5)"
+      : `0 0 0 1px ${lightShadow(0.06)}, 0 1px 2px ${lightShadow(0.05)}, 0 8px 20px -10px ${lightShadow(0.16)}`,
+    "--shadow-tile-hover": dark
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.5)"
+      : `0 0 0 1px ${lightShadow(0.13)}, 0 1px 2px ${lightShadow(0.05)}, 0 8px 20px -10px ${lightShadow(0.16)}`,
     // 输入框：照 Claude 客户端的 float / lifted 两档阴影（细描边 + 两层落影），聚焦时描边换成强调色的淡环
     "--shadow-composer": dark
-      ? "0 0 0 0.5px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.25)"
-      : `0 0 0 0.5px ${lightShadow(0.05)}, 0 2px 8px ${lightShadow(0.04)}, 0 12px 32px ${lightShadow(0.03)}`,
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.05), 0 2px 8px rgb(0 0 0 / 0.30), 0 12px 32px rgb(0 0 0 / 0.25)"
+      : `0 0 0 1px ${lightShadow(0.07)}, 0 2px 8px ${lightShadow(0.05)}, 0 12px 32px ${lightShadow(0.06)}`,
     // 聚焦不再套强调色的粗环（截图里一圈橙太抢眼，2026-12-14）：描边提亮一点、落影抬高一档，像被拿起来
     "--shadow-composer-focus": dark
-      ? "0 0 0 0.5px rgb(255 255 255 / 0.10), 0 4px 12px rgb(0 0 0 / 0.34), 0 16px 40px rgb(0 0 0 / 0.32)"
-      : `0 0 0 0.5px ${lightShadow(0.08)}, 0 4px 12px ${lightShadow(0.06)}, 0 16px 40px ${lightShadow(0.07)}`,
+      ? "inset 0 1px 0 rgb(255 255 255 / 0.09), 0 0 0 1px rgb(255 255 255 / 0.11), 0 4px 12px rgb(0 0 0 / 0.34), 0 16px 40px rgb(0 0 0 / 0.32)"
+      : `0 0 0 1px ${lightShadow(0.14)}, 0 4px 12px ${lightShadow(0.07)}, 0 16px 40px ${lightShadow(0.09)}`,
     // 内容画布：浮在窗口底上的那一块，一圈极淡的边 + 柔和落影
     "--shadow-canvas": dark
       ? "0 0 0 1px rgb(255 255 255 / 0.055), 0 1px 2px rgb(0 0 0 / 0.30), 0 10px 30px rgb(0 0 0 / 0.32)"

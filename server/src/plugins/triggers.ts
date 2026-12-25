@@ -14,7 +14,12 @@ export interface TriggerDeps {
   presence: Presence;
   /** 跑一条命令（宿主起进程、等结果）；错误只记日志 */
   /** background：没写 visible 的（没人看着也跑）：跑完不必保温 */
-  run(id: string, command: string, background: boolean): Promise<unknown>;
+  run(
+    id: string,
+    command: string,
+    background: boolean,
+    params?: unknown,
+  ): Promise<unknown>;
   /** 正在播放：订一份，回退订 */
   media?(): { subscribe(fn: (s: unknown) => void): () => void } | undefined;
   /**
@@ -46,6 +51,8 @@ interface Armed {
   /** 这一批变化是从什么时候开始攒的 */
   pendingSince?: number;
   mediaOff?: () => void;
+  /** 还没告诉插件的：删掉的对话（chatDeleted），攒着一次交 */
+  gone: string[];
 }
 
 /** 路径里的东西变了，合一批再跑 */
@@ -106,6 +113,7 @@ export class Triggers {
         again: false,
         watchers: [],
         retries: [],
+        gone: [],
       })),
     );
     this.sync(id);
@@ -120,6 +128,16 @@ export class Triggers {
   settingsChanged(id: string): void {
     for (const a of this.armed.get(id) ?? [])
       if (a.spec.settings && a.active) this.fire(id, a);
+  }
+
+  /** 主人删了一个对话：命令收 { sessions }；上一次还没跑完就攒着，一个不丢 */
+  chatDeleted(session: string): void {
+    for (const [id, list] of this.armed)
+      for (const a of list)
+        if (a.spec.chatDeleted && a.active) {
+          a.gone.push(session);
+          this.fire(id, a);
+        }
   }
 
   stop(): void {
@@ -236,8 +254,14 @@ export class Triggers {
     a.busy = true;
     if (a.spec.everyMs !== undefined && !a.spec.visible)
       this.d.lastRun?.set(a.key, Date.now());
+    const gone = a.gone.splice(0);
     this.d
-      .run(id, a.spec.command, !a.spec.visible)
+      .run(
+        id,
+        a.spec.command,
+        !a.spec.visible,
+        gone.length > 0 ? { sessions: gone } : undefined,
+      )
       .catch((err: unknown) =>
         this.d.log(
           `[plugin ${id}] trigger ${a.spec.command}: ${err instanceof Error ? err.message : String(err)}`,

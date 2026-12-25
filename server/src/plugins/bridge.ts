@@ -1,5 +1,6 @@
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import type { FileRef } from "../contract/chat/attachments.ts";
+import type { ChatFacts } from "../contract/chat/facts.ts";
 import { record } from "../contract/chat/shape.ts";
 import { type MediaAction, readMediaAction } from "../contract/media.ts";
 import { projectPath, readOpenTarget } from "../contract/open.ts";
@@ -34,6 +35,13 @@ export interface BridgeDeps {
   session?: SessionState;
   /** 对话里认一个路径（adr-033 §8）：对话不在时抛错，路径不认得回 undefined */
   refOf?(session: string, path: string): FileRef | undefined;
+  /** 对话里发生的事（插件接口 3.2，adr-037 §7）：对话不在时抛错 */
+  chatFacts?(
+    session: string,
+    since: { epoch?: unknown; cursor?: unknown },
+  ): ChatFacts;
+  /** 视图页面要这个对话有新事时的推送；页面关了就停 */
+  watchChat?(id: string, frame: string, session: string): void;
   /** 项目资源（插件接口 2.3，adr-032 §4）：插件报清单，项目设置里勾 */
   resources?: () =>
     | { provide(plugin: string, items: unknown): void }
@@ -233,6 +241,49 @@ const METHODS: Record<string, Method> = {
   },
   open: { run: openTarget },
   "chat.addRef": { only: "page", run: addRef },
+  // 对话里发生的事、有新事时的推送（插件接口 3.2，adr-037 §7）：只给会话插件的视图
+  "chat.facts": {
+    only: "page",
+    run: (c) => {
+      const session = viewSession(c);
+      if (!c.deps.chatFacts) throw new ApiError(ERRORS.notFound);
+      return c.deps.chatFacts(session, {
+        epoch: c.p.epoch,
+        cursor: c.p.cursor,
+      });
+    },
+  },
+  "chat.watch": {
+    only: "page",
+    run: (c) => {
+      const session = viewSession(c);
+      if (!c.frame) throw new ApiError(ERRORS.invalid, { field: "frame" });
+      c.deps.watchChat?.(c.id, c.frame, session);
+      return null;
+    },
+  },
+  // 在对话里滚到一处、往输入框里放一段话：这里只查参数，动作由界面转接在主人点的那个窗口里做
+  "chat.reveal": {
+    only: "page",
+    run: (c) => {
+      const session = viewSession(c);
+      const t = c.p.t;
+      if (typeof t !== "number" || !Number.isFinite(t))
+        throw new ApiError(ERRORS.invalid, { field: "t" });
+      return {
+        session,
+        t,
+        ...(c.p.id === undefined ? {} : { id: text(c.p.id, "id", 200) }),
+      };
+    },
+  },
+  "chat.draft": {
+    only: "page",
+    run: (c) => ({
+      session: viewSession(c),
+      text: text(c.p.text, "text", 4000),
+    }),
+  },
   broadcast: {
     run: (c) => {
       c.deps.broadcast(
@@ -299,6 +350,12 @@ function addRef(c: BridgeCall): unknown {
   const ref = refOf(session, text(c.p.path, "path", 4096));
   if (!ref) throw new ApiError(ERRORS.invalid, { field: "path" });
   return { session, ...ref };
+}
+
+/** 对话那几样只给会话插件（清单里有 views 的） */
+function viewSession(c: BridgeCall): string {
+  if (!c.m.views?.length) throw new ApiError(ERRORS.notFound);
+  return text(c.p.session, "session", 128);
 }
 
 /** 调一个方法；插件得装着、开着。method 不在表里或这一边不许调都回 notFound */

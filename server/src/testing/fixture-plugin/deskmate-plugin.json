@@ -22,6 +22,12 @@
       "command": "whoami"
     }
   ],
+  "on": [
+    {
+      "command": "forget",
+      "chatDeleted": true
+    }
+  ],
   "commands": {
     "slow": {
       "timeout": 1

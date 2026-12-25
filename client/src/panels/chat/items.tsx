@@ -114,10 +114,7 @@ function NoticeRow({ item }: { item: Of<"notice"> }) {
   const Icon = parsed.source === "lead" ? CornerDownRight : Bell;
 
   return (
-    <div
-      data-chat-notice={parsed.kind}
-      className="rounded-lg bg-surface-tool/75 text-xs text-muted-foreground ring-1 ring-inset ring-border"
-    >
+    <div data-chat-notice={parsed.kind} className="rounded-lg bg-secondary text-xs text-muted-foreground">
       <button
         type="button"
         aria-expanded={open}
@@ -140,7 +137,7 @@ function NoticeRow({ item }: { item: Of<"notice"> }) {
         <OpenChevron open={open} className="size-3.5 shrink-0 opacity-55" />
       </button>
       <Collapse open={open}>
-        <div className="border-t border-border/80 px-3 py-2">
+        <div className="px-3 pt-0.5 pb-2">
           <pre className="m-0 max-h-60 overflow-auto font-mono text-caption leading-relaxed break-words whitespace-pre-wrap text-muted-foreground select-text">
             {item.text}
           </pre>

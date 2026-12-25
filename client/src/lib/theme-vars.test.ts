@@ -9,6 +9,7 @@ import {
   PALETTES,
   resolveTheme,
   type Scheme,
+  surfaceStepMin,
   THEME_RULES,
   type Theme,
 } from "../../../server/src/contract/theme/themes.ts";
@@ -58,8 +59,8 @@ function assertThemeInvariants(label: string, theme: Theme, fillMin?: number): v
       ];
   for (const [name, delta] of steps as Array<[string, number]>) {
     assert.ok(
-      delta >= THEME_RULES.surfaceStepMin,
-      `${label} ${name} = ${delta.toFixed(4)} < ${THEME_RULES.surfaceStepMin}`,
+      delta >= surfaceStepMin(theme.scheme),
+      `${label} ${name} = ${delta.toFixed(4)} < ${surfaceStepMin(theme.scheme)}`,
     );
   }
   if (!dark) {

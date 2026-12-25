@@ -233,7 +233,7 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <section aria-label={title} className="mt-2 flex flex-col border-t border-sidebar-border/70 pt-2">
+        <section aria-label={title} className="mt-4 flex flex-col">
           {list}
         </section>
       )}
