@@ -164,3 +164,67 @@ test("活单空着时主人自己在那个对话里说话：agent 要权限直�
     "没有交给管理者",
   );
 });
+
+test("同一个角色同时开两路：各自的规矩里是各自的分支，不串", async () => {
+  const w = await world({ git: true, total: 4 });
+  const [a, b] = await Promise.all([
+    w.call("jobs__start", {
+      role: "worker",
+      task: "TASK:hold p1",
+      label: "one",
+    }),
+    w.call("jobs__start", {
+      role: "worker",
+      task: "TASK:hold p2",
+      label: "two",
+    }),
+  ]);
+  await holding(w, "p1");
+  await holding(w, "p2");
+  for (const [r, name] of [
+    [a, "p1"],
+    [b, "p2"],
+  ] as const) {
+    const branch = jobOf(w, r?.job).workspace?.branch;
+    assert.ok(branch, "开了自己的分支");
+    const prompt = w.ctx.agents.seen.prompts.find((p) =>
+      p.includes(`TASK:hold ${name}`),
+    );
+    assert.ok(prompt?.includes(branch), `${name} 的规矩里应该是 ${branch}`);
+  }
+  assert.notEqual(
+    jobOf(w, a?.job).workspace?.branch,
+    jobOf(w, b?.job).workspace?.branch,
+  );
+  // 两路都还在起、会话还没记到活单上的那一刻（进程起得比记账快）：凭会话带的活单号认，不是猜「正在起的第一路」
+  const one = jobOf(w, a?.job);
+  const two = jobOf(w, b?.job);
+  one.life = "starting";
+  two.life = "starting";
+  const fresh = {
+    id: "not-recorded-yet",
+    manager: two.manager,
+    role: two.role,
+    jobId: two.id,
+  };
+  const got = w.jobs.bridge(fresh as never)?.systemPrompt ?? "";
+  assert.ok(
+    got.includes(String(two.workspace?.branch)),
+    "第二路拿到的是它自己的规矩",
+  );
+  assert.ok(!got.includes(String(one.workspace?.branch)));
+  one.life = "running";
+  two.life = "running";
+});
+
+test("任务书太长：当场回错并说明怎么办，不是收下之后重启时整张活单消失", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "x".repeat(100_001),
+    workspace: "shared",
+  });
+  assert.match(JSON.stringify(r), /E_ARG/);
+  assert.match(JSON.stringify(r), /too long/);
+  assert.equal(w.store.jobs.length, 0);
+});

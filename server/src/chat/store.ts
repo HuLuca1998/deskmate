@@ -61,6 +61,8 @@ const stored = obj({
   mark: opt(str(64)),
   /** 外部管理者派来的活单的对话（adr-036）：值是管理者的编号 */
   manager: opt(str(64)),
+  /** 是哪张活单的对话（adr-036）：建会话那一刻就定了，起进程时凭它取这张活单自己的系统提示词 */
+  jobId: opt(str(64)),
 });
 export type StoredSession = Out<typeof stored>;
 

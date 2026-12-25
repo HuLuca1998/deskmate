@@ -43,6 +43,9 @@ export interface ManagerCtx {
   watch(m: Manager): string;
 }
 
+/** 任务书最长这么多字（和 model.ts 读回时认的长度一致） */
+const TASK_MAX = 100_000;
+
 export async function managerCall(
   e: Engine,
   ctx: ManagerCtx,
@@ -259,6 +262,12 @@ async function start(
     }
   }
   if (!task) return fail("E_ARG", "task (or task_file) is required.");
+  // 存盘读回时超过这么长的整张活单不认：一张在跑的活单重启后会从清单里消失，工作区还锁着
+  if (task.length > TASK_MAX)
+    return fail(
+      "E_ARG",
+      `task is too long (${task.length} characters, the limit is ${TASK_MAX}). Put the long material in a file in the project and point to it, or shorten the task.`,
+    );
   const role = e.d.roles.get(str(a.role));
   if (!role)
     return fail(

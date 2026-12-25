@@ -215,7 +215,21 @@ test("认错：鉴权和额度认得出，别的不熔断", () => {
     "quota",
   );
   assert.equal(classify("429 Too Many Requests"), "quota");
+  assert.equal(classify("You exceeded your current quota"), "quota");
+  assert.equal(classify("Insufficient credits to continue"), "quota");
+  assert.equal(classify("HTTP 401 Unauthorized"), "auth");
+  assert.equal(classify("Not logged in. Please log in first."), "auth");
   assert.equal(classify("process exited with code 1"), undefined);
+  // 散词不算：这些以前都会把整家 agent 熔断
+  for (const benign of [
+    "context length exceeded",
+    "timeout exceeded while waiting for the tool",
+    "ENOENT: no such file or directory, open '/Users/me/.codex/login.json'",
+    "see the credits page for attribution",
+    "exit status 1401",
+    "listening on port 4290",
+  ])
+    assert.equal(classify(benign), undefined, benign);
 });
 
 test("给管理者的一行不超过 480 字；请求把有没有默认放在问题前面", () => {

@@ -24,14 +24,16 @@ const RETRY_MS = 5 * 60_000;
 
 /** 一段错误文字是鉴权还是额度（认得出的几种；认不出的不熔断） */
 export function classify(detail: string): Reason | undefined {
+  // 只认整词和固定的说法。以前 exceeded、login、credits 这样的散词也算：
+  // 「context length exceeded」「ENOENT …/login.json」都会把整家 agent 熔断五分钟，新派的回不可用、排着的不放
   if (
-    /authentication required|unauthori[sz]ed|not logged in|login|auth(entication)? (failed|expired)|401\b/i.test(
+    /authentication required|\bunauthori[sz]ed\b|not logged in|please (log ?in|sign ?in)|\bauth(entication)? (failed|expired)|(?<![\d.])401(?![\d.])|"code":\s*-32000/i.test(
       detail,
     )
   )
     return "auth";
   if (
-    /quota|rate.?limit|usage limit|too many requests|429\b|exceeded|credits?/i.test(
+    /\bquota\b|rate.?limit|usage limit|too many requests|(?<![\d.])429(?![\d.])|insufficient (credits?|balance|funds)|out of credits?|(credits?|quota|limit) (is |are |has been |have been )?(exhausted|used up|exceeded)|exceeded (your|the) (current )?(quota|usage|rate|limit)/i.test(
       detail,
     )
   )

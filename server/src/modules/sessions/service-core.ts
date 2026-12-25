@@ -456,6 +456,7 @@ export class SessionCore {
 export function childFields(child?: {
   parent?: string;
   manager?: string;
+  jobId?: string;
   role?: string;
   step?: string;
   cwd?: string;
@@ -466,6 +467,7 @@ export function childFields(child?: {
   if (child.parent)
     Object.assign(out, { parent: child.parent, job: "working" });
   if (child.manager) out.manager = child.manager;
+  if (child.jobId) out.jobId = child.jobId;
   if (child.role) out.role = child.role;
   if (child.step) out.step = child.step;
   if (child.cwd)

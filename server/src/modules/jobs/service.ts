@@ -311,13 +311,11 @@ export class JobService {
 
   /** 建会话时追加的系统提示词（§4.6） */
   bridge(s: StoredSession): { systemPrompt: string } | undefined {
-    // 建会话时进程马上就起，可能先于活单记下这个会话：认「这个管理者正在开、角色一样」的那一路
+    // 建会话时进程马上就起，可能先于活单记下这个会话：凭会话上带的活单号认。
+    // 以前是猜「这个管理者正在开、角色一样的那一路」：同一个角色同时开两路时，第二路拿到的是第一路的分支名和授权
     const job =
       this.store.bySession(s.id) ??
-      this.store.jobs.find(
-        (j) =>
-          j.manager === s.manager && j.role === s.role && j.life === "starting",
-      );
+      this.store.jobs.find((j) => j.id === s.jobId && j.manager === s.manager);
     return job ? { systemPrompt: jobRules(job) } : undefined;
   }
 

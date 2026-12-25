@@ -205,6 +205,7 @@ export class SessionService extends SessionCore {
       /** 别的 agent 派的下级（adr-026）；外部管理者派的活单没有上级，带 manager（adr-036） */
       parent?: string;
       manager?: string;
+      jobId?: string;
       role?: string;
       step?: string;
       chosen?: Record<string, string>;

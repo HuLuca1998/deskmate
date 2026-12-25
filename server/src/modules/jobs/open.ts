@@ -41,6 +41,7 @@ export async function openJob(
   const chosen = { ...role?.chosen, ...(mode ? { mode } : {}) };
   const meta = await e.d.sessions.create(job.projectId, job.agent, {
     manager: job.manager,
+    jobId: job.id,
     role: job.role,
     chosen,
     ...(job.workspace.own
