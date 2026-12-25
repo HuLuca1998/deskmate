@@ -288,6 +288,7 @@ export class Downstream {
     t: Extract<McpTransport, { kind: "http" }>,
     msg: Rpc,
   ): Promise<void> {
+    const sentWith = this.session;
     const res = await fetch(t.url, {
       method: "POST",
       headers: {
@@ -306,6 +307,12 @@ export class Downstream {
     if (sid) this.session = sid;
     if (res.status === 401 || res.status === 403)
       throw new Error("err.mcp.unauthorized");
+    // 带着会话号却回 404：对面重启过、会话过期了（规范要客户端重新握手）。当成掉线交给上面按退避重连，
+    // 不然状态一直是「就绪」、agent 每次调都失败，要主人自己想到去点重启
+    if (res.status === 404 && sentWith) {
+      this.gone("err.mcp.sessionExpired");
+      throw new Error("err.mcp.sessionExpired");
+    }
     if (!res.ok && res.status !== 202)
       throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
     const type = res.headers.get("content-type") ?? "";

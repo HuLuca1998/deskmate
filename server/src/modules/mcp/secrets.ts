@@ -68,6 +68,8 @@ export async function openTransport(
 /** 下游出错时给界面的是词条键，给 agent 的换成一句英文 */
 const AGENT_TEXT: Record<string, string> = {
   "err.mcp.unreachable": "cannot reach the server (not running, or wrong URL)",
+  "err.mcp.sessionExpired":
+    "the server restarted and dropped the session; reconnecting",
   "err.mcp.timeout": "the server took too long to answer",
   "err.mcp.unauthorized": "the server refused the request (bad or expired key)",
 };

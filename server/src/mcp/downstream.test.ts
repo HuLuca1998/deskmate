@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import { test } from "node:test";
 import { Downstream, describeFetchError, parseSseData } from "./downstream.ts";
 
@@ -66,5 +67,54 @@ test("stdio 下游往 stdout 打不是对象的 JSON（null、数字、数组）
     assert.equal(exited, undefined);
   } finally {
     d.close();
+  }
+});
+
+test("HTTP 下游的会话过期（带着会话号回 404）：当成掉线报上去，好让上面重连", async () => {
+  let live = "s1";
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => {
+      body += c;
+    });
+    req.on("end", () => {
+      const m = JSON.parse(body) as { id?: number; method: string };
+      const sid = req.headers["mcp-session-id"];
+      if (m.method !== "initialize" && sid !== live) {
+        res.writeHead(404).end();
+        return;
+      }
+      if (m.id === undefined) {
+        res.writeHead(202).end();
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "mcp-session-id": live,
+      });
+      res.end(
+        JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { tools: [] } }),
+      );
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as { port: number };
+  let exited: string | undefined;
+  const d = new Downstream(
+    { kind: "http", url: `http://127.0.0.1:${port}/mcp`, headers: {} },
+    (reason) => {
+      exited = reason;
+    },
+  );
+  try {
+    await d.start();
+    assert.deepEqual(await d.listTools(), []);
+    assert.equal(exited, undefined, "正常时不算掉线");
+    live = "s2"; // 对面重启了，老会话作废
+    await assert.rejects(d.listTools(), /sessionExpired/);
+    assert.equal(exited, "err.mcp.sessionExpired");
+  } finally {
+    d.close();
+    server.close();
   }
 });
