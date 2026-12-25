@@ -439,13 +439,19 @@ export function hasTable(doc: TomlDoc, path: string[]): boolean {
 export function removeTables(doc: TomlDoc, prefix: string[]): boolean {
   const heads = scan(doc).filter((it): it is Header => it.kind === "header");
   const cut: [number, number][] = [];
+  const going = (h: Header | undefined): boolean =>
+    h?.path !== undefined &&
+    h.path.length >= prefix.length &&
+    same(h.path.slice(0, prefix.length), prefix);
   heads.forEach((h, i) => {
-    if (
-      h.path &&
-      h.path.length >= prefix.length &&
-      same(h.path.slice(0, prefix.length), prefix)
-    )
-      cut.push([h.line, tableEnd(doc, heads[i + 1]?.line)]);
+    if (!going(h)) return;
+    const next = heads[i + 1];
+    // 下一张表也要删：贴在它表头上方的注释是它的，跟着一起删（留着的话会挂到再下一张不相干的表头上）；
+    // 下一张表留着：那几行注释归它，不动
+    cut.push([
+      h.line,
+      going(next) ? (next?.line ?? 0) : tableEnd(doc, next?.line),
+    ]);
   });
   for (const [from, to] of cut.reverse()) doc.lines.splice(from, to - from);
   if (cut.length > 0 && doc.lines.length === 0) doc.lines.push("");

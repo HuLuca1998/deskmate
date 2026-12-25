@@ -211,3 +211,24 @@ test("删一组表：下一张表头上方紧贴着的注释归下一张表，�
     ].join("\n"),
   );
 });
+
+test("连着的两张表都删：夹在中间、写在第二张表头上方的注释跟着删，不挂到后面不相干的表头上", () => {
+  const doc = parseDoc(
+    [
+      "[model_providers.x]",
+      'name = "x"',
+      "# auth for x",
+      "[model_providers.x.auth]",
+      'token = "t"',
+      "# keep me",
+      "[other]",
+      "k = 1",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(removeTables(doc, ["model_providers", "x"]), true);
+  assert.equal(
+    renderDoc(doc),
+    ["# keep me", "[other]", "k = 1", ""].join("\n"),
+  );
+});
