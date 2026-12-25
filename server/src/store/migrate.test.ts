@@ -104,3 +104,33 @@ test("migrateLegacyUserData：把旧配置、插件源码和拆包后的插件�
     "删掉的设置没有复活",
   );
 });
+
+test("有旧文件没拷成（读不了）：这次不写「迁过了」的标记，下次启动再试，拷成了才写", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "dm-migrate-"));
+  const legacy = path.join(base, "Application Support", "Deskmate");
+  fs.mkdirSync(legacy, { recursive: true });
+  const settings = path.join(legacy, "settings-v2.json");
+  fs.writeFileSync(settings, JSON.stringify({ appearance: { mode: "dark" } }));
+  fs.writeFileSync(path.join(legacy, "dock-v1.json"), JSON.stringify({ a: 1 }));
+  // 这一个读不了（权限）
+  fs.chmodSync(settings, 0o000);
+  const home = createDeskmateHome(path.join(base, ".deskmate"));
+  try {
+    const first = migrateLegacyUserData(legacy, home);
+    assert.deepEqual(first.copiedFiles, ["dock-v1.json"], "读得了的照常迁");
+    assert.equal(
+      fs.existsSync(path.join(home.root, MIGRATED_MARK)),
+      false,
+      "有没拷成的：不能标成迁过了",
+    );
+  } finally {
+    fs.chmodSync(settings, 0o644);
+  }
+  const second = migrateLegacyUserData(legacy, home);
+  assert.deepEqual(second.copiedFiles, ["settings-v2.json"], "下次补上这一个");
+  assert.ok(fs.existsSync(path.join(home.root, MIGRATED_MARK)));
+  assert.deepEqual(JSON.parse(fs.readFileSync(home.files.settings, "utf8")), {
+    appearance: { mode: "dark" },
+  });
+  fs.rmSync(base, { recursive: true, force: true });
+});
