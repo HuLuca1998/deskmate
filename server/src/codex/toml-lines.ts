@@ -189,14 +189,33 @@ function bracketEnd(
   col: number,
 ): number | undefined {
   let depth = 0;
-  for (let l = line; l < lines.length; l++) {
+  let l = line;
+  let j = col;
+  while (l < lines.length) {
     const s = strip(lines[l] ?? "");
-    for (let j = l === line ? col : 0; j < s.length; j++) {
+    let jumped = false;
+    for (; j < s.length; j++) {
       const c = s[j];
       if (c === "#") break;
+      // 数组里的多行字符串：跨行找到它的收尾，中间那些像「键 = 值」「[表头]」的行都是字符串的内容
+      if (s.startsWith('"""', j) || s.startsWith("'''", j)) {
+        const q = s.slice(j, j + 3);
+        let at = l;
+        let close = -1;
+        for (let from = j + 3; at < lines.length; at++, from = 0) {
+          close = findClose(strip(lines[at] ?? ""), from, q);
+          if (close >= 0) break;
+        }
+        if (close < 0) return lines.length - 1;
+        l = at;
+        j = close + 3;
+        jumped = true;
+        break;
+      }
       if (c === '"' || c === "'") {
         const got = c === '"' ? basicString(s, j) : literalString(s, j);
-        if (!got) return undefined;
+        // 数不清了（字符串没收口）：到文件末尾都算这个值。宁可整段锁住，也不把后面的行当成普通行往里改
+        if (!got) return lines.length - 1;
         j = got.end - 1;
       } else if (c === "[" || c === "{") depth++;
       else if (c === "]" || c === "}") {
@@ -204,6 +223,9 @@ function bracketEnd(
         if (depth === 0) return l;
       }
     }
+    if (jumped) continue;
+    l++;
+    j = 0;
   }
   return undefined;
 }
@@ -423,9 +445,26 @@ export function removeTables(doc: TomlDoc, prefix: string[]): boolean {
       h.path.length >= prefix.length &&
       same(h.path.slice(0, prefix.length), prefix)
     )
-      cut.push([h.line, heads[i + 1]?.line ?? doc.lines.length]);
+      cut.push([h.line, tableEnd(doc, heads[i + 1]?.line)]);
   });
   for (const [from, to] of cut.reverse()) doc.lines.splice(from, to - from);
   if (cut.length > 0 && doc.lines.length === 0) doc.lines.push("");
   return cut.length > 0;
+}
+
+/**
+ * 一张表切到哪一行为止（不含）：到下一个表头，但紧贴在下一个表头上方的那几行注释归下一张表，不跟着删。
+ * 主人习惯在表头上方写说明（「# main provider, do not touch」）
+ */
+function tableEnd(doc: TomlDoc, nextHead: number | undefined): number {
+  if (nextHead === undefined) return doc.lines.length;
+  let end = nextHead;
+  while (
+    end > 0 &&
+    strip(doc.lines[end - 1] ?? "")
+      .trimStart()
+      .startsWith("#")
+  )
+    end--;
+  return end;
 }
