@@ -1,6 +1,6 @@
 import path from "node:path";
 import { covers } from "../../chat/dispatch/access.ts";
-import { forbidden } from "./activity.ts";
+import { backToRunning, forbidden, settleAsk } from "./activity.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job, type ReportItem } from "./model.ts";
 import * as sys from "./sys.ts";
@@ -151,10 +151,9 @@ async function ask(
       ok: { request_id: q.id, answered: true, from: "your lead", answer: got },
     };
   }
-  if (!noDefault) {
-    q.by = "default";
-    e.touch(job);
-  }
+  if (!noDefault) q.by = "default";
+  // 等不到答复、它接着往下干了：活单回到在跑（请求本身还留着，晚到的答复照样送进去）
+  backToRunning(e, job);
   return {
     ok: {
       request_id: q.id,
@@ -268,6 +267,7 @@ async function service(
       noDefault: true,
     });
     const got = await e.waitAnswer(job, asked, e.t.permWaitMs);
+    if (!got) settleAsk(e, job, asked, "no answer");
     if (!got || !/^(1|allow|yes|approve|ok)/i.test(got.trim()))
       return {
         error:

@@ -4,6 +4,7 @@ import type { JobOutcome } from "../../contract/jobs.ts";
 import { accept } from "./checks.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job } from "./model.ts";
+import { takeWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import {
   cut,
@@ -141,7 +142,7 @@ export class Turns {
 
   private async finish(job: Job, session: string, stop: string): Promise<void> {
     const e = this.e;
-    const st = e.stopping.get(job.id);
+    const st = e.stopping.get(job.id) ?? takeWinding(e, job);
     e.disarm(job.id);
     // 硬停的几步（杀进程、收尾命令）做完了再写现场
     if (st?.steps) await st.steps;
@@ -310,6 +311,8 @@ export class Turns {
       for (const done of waiting.done) done();
     }
     e.pump();
+    // 被管理者取消的：排着的话不再发（取消的那句指示插不进去时也是排着的，发出去等于又开一轮）
+    if (st?.outcome === "cancelled") e.pending.delete(job.id);
     e.resume(job);
   }
 

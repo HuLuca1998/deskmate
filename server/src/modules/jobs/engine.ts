@@ -107,7 +107,10 @@ export class Engine {
   /** 这一轮跑过的命令和真实退出码（§10.1 observed.commands） */
   readonly cmds = new Map<
     string,
-    Map<string, { cmd: string; exit?: number; at: number; done?: number }>
+    Map<
+      string,
+      { cmd: string; exit?: number; at: number; done?: number; flagged?: true }
+    >
   >();
   readonly stopping = new Map<string, Stopping>();
   /** 这一轮开始时主仓库的分支快照（§9.2 事后查） */

@@ -20,9 +20,39 @@ export async function soft(e: Engine, job: Job): Promise<void> {
   );
 }
 
+/** 被温和取消、正在收尾的活单（按引擎记） */
+const winding = new WeakMap<Engine, Set<string>>();
+const windingOf = (e: Engine): Set<string> => {
+  let set = winding.get(e);
+  if (!set) {
+    set = new Set();
+    winding.set(e, set);
+  }
+  return set;
+};
+export const isWinding = (e: Engine, job: Job): boolean =>
+  winding.get(e)?.has(job.id) === true;
+
+/**
+ * 被温和取消的那一轮自己收了尾（交了报告、结束了这一轮）：照取消来收。
+ * 不这样的话，带了最短工作时长或自动返工的活单会被送回去接着干到原来的时限，
+ * 而管理者已经收到「已告诉它收尾」。回 undefined：这一轮不是被温和取消的
+ */
+export function takeWinding(e: Engine, job: Job): Stopping | undefined {
+  if (!windingOf(e).delete(job.id)) return undefined;
+  return {
+    outcome: "cancelled",
+    reason: "cancelled by the manager; it wrapped up within the grace time",
+    processes: [],
+    cleanup: [],
+    done: [],
+  };
+}
+
 /** 温和地停：给收尾时间，到点硬停（jobs__cancel 默认） */
 export async function graceful(e: Engine, job: Job): Promise<void> {
   if (!isLive(job.life)) return;
+  windingOf(e).add(job.id);
   job.life = "wrapping";
   e.disarm(job.id);
   const x = setTimeout(
@@ -53,6 +83,7 @@ export async function hardStop(
     if (st) await new Promise<void>((r) => st.done.push(r));
     return;
   }
+  windingOf(e).delete(job.id);
   let stepsDone = () => {};
   const st: Stopping = {
     outcome,

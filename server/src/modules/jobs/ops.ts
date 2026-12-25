@@ -3,6 +3,7 @@ import path from "node:path";
 import { fail, num, type Out, rec, str } from "./args.ts";
 import type { Engine } from "./engine.ts";
 import { isLive, type Job, type Manager } from "./model.ts";
+import { isWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import { cut, envelope, minutes } from "./text.ts";
 
@@ -34,11 +35,19 @@ export async function send(
   if (!message) return fail("E_ARG", "message (or message_file) is required.");
   const limits = rec(a.limits);
   if (limits.soft_s !== undefined || limits.grace_s !== undefined) {
+    // 正在被温和取消的不改时限：改了会把「到点硬停」换成普通时限，取消就悄悄失效了
+    if (isWinding(e, job))
+      return fail(
+        "E_BUSY",
+        "It is being cancelled and wrapping up; limits cannot be changed now. Wait for the turn to end, then send again.",
+      );
     job.limits = {
       ...job.limits,
       softS: num(limits.soft_s, 60, 24 * 3600, job.limits.softS),
       graceS: num(limits.grace_s, 15, 3600, job.limits.graceS),
     };
+    // 软时限到了、已经在收尾的：续了时限就回到接着干，新的软时限到了才会再提醒收尾
+    if (job.life === "wrapping") job.life = "running";
     e.rearm(job);
   }
   const kind = a.kind === "rework" ? "rework" : "directive";
@@ -119,6 +128,10 @@ export async function cancel(
       },
     };
   }
+  // 还在起（工作区、agent 进程都还没好，没有会话可停）：等它起好再停。
+  // 以前直接去停一个不存在的会话，这次调用一直挂到这路活自己做完，活照干，最后还被记成取消
+  for (let i = 0; job.life === "starting" && i < 600; i++)
+    await new Promise((r) => setTimeout(r, 100));
   if (!isLive(job.life))
     return {
       ok: {

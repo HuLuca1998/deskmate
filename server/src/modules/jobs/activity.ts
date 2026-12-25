@@ -3,7 +3,7 @@ import { answerOf } from "../../chat/dispatch/answer.ts";
 import type { AskContent, ToolPatch } from "../../contract/chat/events.ts";
 import type { Settled } from "../owner/service.ts";
 import type { Engine } from "./engine.ts";
-import { isLive, type Job } from "./model.ts";
+import { type Ask, isLive, type Job } from "./model.ts";
 import { cut } from "./text.ts";
 
 /**
@@ -32,6 +32,9 @@ export async function route(
     );
   };
   if (ask.kind !== "permission") return owner();
+  // 这一轮不是管理者开的（主人自己在这个对话里说话）、或管理者的连接已经撤了：直接问主人。
+  // 以前照样先交给管理者，要等 10 分钟没人答才轮到主人
+  if (!isLive(job.life) || !e.store.manager(job.manager)) return owner();
   // 管理者说过「这一轮同类的都放行」（jobs__answer 的 scope=turn）：不再问它
   const kind = ask.toolKind ?? "other";
   if (e.allowTurn.get(job.id)?.has(kind)) {
@@ -53,11 +56,15 @@ export async function route(
       signal.addEventListener("abort", () => r(undefined), { once: true }),
     ),
   ]);
-  if (signal.aborted) return { state: "cancelled" };
+  if (signal.aborted) {
+    settleAsk(e, job, a, "withdrawn");
+    return { state: "cancelled" };
+  }
   if (!got) {
     e.emit(job, "permission", "carry", [
       `PERMISSION ${a.id} went to the owner (no answer)`,
     ]);
+    settleAsk(e, job, a, "sent to the owner");
     return owner();
   }
   const allow = /^(1|allow|yes|approve|ok)/i.test(got.trim());
@@ -76,6 +83,31 @@ export async function route(
   }
   const answer = answerOf(ask, allow ? "allow" : "deny");
   return answer ? { state: "answered", answer } : { state: "cancelled" };
+}
+
+/**
+ * 这条权限请求不会再有管理者的答复了（agent 撤回了、转给主人了）：记下来，不然它一直算「没答的权限请求」，
+ * 活单永远回不到在跑
+ */
+export function settleAsk(e: Engine, job: Job, ask: Ask, how: string): void {
+  if (!ask.answer) {
+    ask.answer = `(${how})`;
+    ask.answeredAt = Date.now();
+  }
+  backToRunning(e, job);
+}
+
+/**
+ * 没有哪条请求还真的在等答复了（等不到就按默认做法走了、被撤回了）：把活单从「等答复」改回在跑。
+ * 不改回的话清单上一直显示在等、卡住了不报安静、没人答的提醒也不发
+ */
+export function backToRunning(e: Engine, job: Job): void {
+  if (
+    job.life === "needs_input" &&
+    !job.asks.some((x) => !x.answer && e.hasWaiter(job, x.id))
+  )
+    job.life = "running";
+  e.touch(job);
 }
 
 // —— 活动 ——
@@ -107,13 +139,17 @@ export function onTool(e: Engine, sessionId: string, patch: ToolPatch): void {
     if (!have.cmd || have.cmd.trimStart().startsWith("{")) return;
     turn.set(patch.id, have);
     const bad = forbidden(job, have.cmd);
-    if (bad)
+    // 同一个调用会来好几次更新：只处理一次。按「这一轮的这个调用」认，不按文字认——
+    // 以前按文字去重，返工那一轮再跑同一条禁用的命令就既不停也不报
+    if (bad && !have.flagged) {
+      have.flagged = true;
       void violate(
         e,
         job,
         `ran a forbidden command: ${cut(have.cmd, 160)} (matches ${bad})`,
         true,
       );
+    }
   }
 }
 
@@ -151,8 +187,9 @@ export async function violate(
   what: string,
   stop: boolean,
 ): Promise<void> {
-  if (job.violations.includes(what)) return;
-  job.violations = [...job.violations, what].slice(-50);
+  // 清单里同一句只留一条；该报、该停的每次都做（去重由调用方按「哪一次」来做）
+  if (!job.violations.includes(what))
+    job.violations = [...job.violations, what].slice(-50);
   e.touch(job);
   e.emit(job, "violation", "wake", [
     `VIOLATION`,
