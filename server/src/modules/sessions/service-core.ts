@@ -6,7 +6,8 @@ import {
   promptBlocks,
 } from "../../chat/attachments.ts";
 import { freshConfig } from "../../chat/catalog.ts";
-import { LiveSession, message } from "../../chat/live.ts";
+import { LiveSession } from "../../chat/live.ts";
+import { message } from "../../chat/live-launch.ts";
 import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";

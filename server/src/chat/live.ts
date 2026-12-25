@@ -1,23 +1,30 @@
 import { randomUUID } from "node:crypto";
-import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
+import type { AskContent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
-import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
+import type { ConfigOption } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
-import type { OwnerService, Settled } from "../modules/owner/service.ts";
+import type { Settled } from "../modules/owner/service.ts";
 import { AgentLink, type SteerOutcome } from "./acp/link.ts";
 import {
   formAsk,
-  type MetaPatch,
   normalizeUpdate,
   permissionAsk,
   toolPatch,
 } from "./acp/normalize.ts";
-import type { Launch, Transport } from "./acp/process.ts";
+import type { Transport } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
-import { launchEnv, sessionSetup } from "./live-launch.ts";
-import type { StoredSession } from "./store.ts";
+import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
+import type { LiveDeps } from "./live-deps.ts";
+import {
+  elicitReply,
+  gatewayAllow,
+  launchEnv,
+  message,
+  permissionReply,
+  sessionSetup,
+} from "./live-launch.ts";
 
 /**
  * 一个对话正连着的 agent 进程（adr-017 §3、§5、§7）：起进程、握手、新建或接上会话、跑一轮、
@@ -28,50 +35,7 @@ import type { StoredSession } from "./store.ts";
  * 界面照常显示「工作中」，不会出现没有着落的半截内容（2026-12-04 真 codex 实测）。
  */
 
-export interface LiveDeps {
-  launch: Launch;
-  version: string;
-  owner: OwnerService;
-  /** 存盘里的这个对话（每次取最新的） */
-  stored(): StoredSession;
-  /** 记一条事件；now 要马上推 */
-  record(event: ChatEvent, now?: boolean): void;
-  meta(patch: MetaPatch & { acpId?: string }): void;
-  status(status: SessionStatus): void;
-  /** 这个对话的 MCP 挂载（ACP mcpServers 的写法），按 agent 支不支持 http 挑 */
-  mcpServers(http: boolean): unknown[];
-  cwd(): string;
-  /** 起进程前要备好的（工作目录被清掉了就重开，adr-031 §5）；出错不挡起进程 */
-  ready?(): Promise<void>;
-  idleMs: number;
-  quietMs?: number;
-  /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
-  stopGraceMs?: number;
-  /**
-   * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
-   * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
-   */
-  bridge?(): { systemPrompt?: string; agentDir?: string } | undefined;
-  /** 起进程时多放进环境的（项目环境变量的值，adr-031 §2）；不放进对话、不进系统提示词 */
-  env?(): Promise<Record<string, string> | undefined> | undefined;
-  /** 主人给这个对话定的压缩线（token 数）；没定回 undefined，由 agent 自己定 */
-  compactAt?(): number | undefined;
-  /** 硬开关漏了：这家 agent 还是用了自带的子 agent（适配认出来的） */
-  nativeAgent?(): void;
-  /** 一轮结束了（含轮外的话说完）：记录已经记好 */
-  turnEnd?(stop: string): void;
-  /**
-   * 这个请求不找主人、改交给别人答（adr-026 §3.5：子对话的决策交给上级 agent）：回那个答复；
-   * 回 undefined 照旧开卡片等主人。卡片和答复照样记在这个对话里
-   */
-  route?(ask: AskContent, signal: AbortSignal): Promise<Settled> | undefined;
-  /** 名下没答的请求一并作废（这一轮停了、进程没了）：改交出去的那些由接手的一方收掉 */
-  settle?(state: "expired" | "cancelled"): void;
-}
-
 const QUIET_MS = 3000;
-/** 两家都认的压缩命令 */
-const COMPACT = "/compact";
 /** 点了停止之后给 agent 自己收尾的时间 */
 const STOP_GRACE_MS = 10_000;
 
@@ -107,6 +71,15 @@ export class LiveSession {
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
+  /** 要附在主人下一句话前面的（撤回的附言、开场带入）：这一句是 /compact 时留给下一句 */
+  private notes = "";
+  /** 新开的、一句话还没说过的会话：codex 接不上这种（没落盘），重起进程时直接再开一个 */
+  private blank: string | undefined;
+  /** 上次压缩之后用量怎么样了 */
+  private readonly gate = new CompactGate();
+  /** 主人那句还没发出去（在等开场文字、正在压缩）：这时来的插话先放在 held，不抢到前面、不并进 /compact 那一轮 */
+  private holding = false;
+  private held: string[] = [];
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
 
@@ -155,10 +128,12 @@ export class LiveSession {
     const agent = this.agent;
     const bridge = d.bridge?.();
     // 项目环境变量、不许用自带子 agent 的开关、压缩线：只差进环境（以主人 shell 的那份为底，process.ts 再并）
+    const base = await readyChildEnv();
+    const project = await d.env?.();
     this.compactAt = d.compactAt?.();
     const env = launchEnv(agent, {
-      base: await readyChildEnv(),
-      project: await d.env?.(),
+      base,
+      project,
       bridged: bridge !== undefined,
       compactAt: this.compactAt,
     });
@@ -195,7 +170,7 @@ export class LiveSession {
       const servers = d.mcpServers(link.hello.http);
       const setup = sessionSetup(agent, bridge);
       let config: ConfigOption[] | undefined;
-      if (s.acpId) {
+      if (s.acpId && s.acpId !== this.blank) {
         this.replaying = true;
         config = await link
           .reopen(s.acpId, d.cwd(), servers, setup)
@@ -219,6 +194,7 @@ export class LiveSession {
         alive();
         // 新会话里系统提示词没处放：拼进第一句话（接上的旧会话当初已经拼过，在它的上下文里）
         if (!link.carries(setup)) this.preface = setup?.systemPrompt;
+        this.blank = got.sessionId;
         config = got.config;
         d.meta({ acpId: got.sessionId, config });
       }
@@ -288,11 +264,13 @@ export class LiveSession {
 
   /**
    * 跑一轮：调用方已经记了用户的话和 turnStart。
+   * before：附在这句话前面、主人看不到的（撤回的附言、开场带入）；还在问插件的交 Promise 进来，等的时候这一轮已经算在跑。
    * attach：附件按这家报的能力转成内容块（adr-033 §5），握完手才知道能力，所以交一个函数进来
    */
   async prompt(
     text: string,
     attach?: (caps: PromptCaps) => { blocks: ContentBlock[]; tail: string },
+    before: string | Promise<string> = "",
   ): Promise<void> {
     const d = this.d;
     this.running = true;
@@ -300,32 +278,36 @@ export class LiveSession {
     this.stopAsked = false;
     this.stopForced = false;
     this.exited = false;
+    this.closing = false;
     clearTimeout(this.idle);
     let stop = "error";
     try {
-      this.refresh();
-      const link = await this.ensure();
+      if (typeof before === "string") this.notes += before;
+      else {
+        this.holding = true;
+        if (this.link) this.report();
+        this.notes += await before;
+        // 等的时候归档、删除了：不再起进程
+        if (this.closing) throw new Error("closed while waiting");
+      }
+      const link = await this.fresh();
       this.report();
-      if (!this.stopAsked && this.overLine()) await this.compact(link);
-      // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
-      // 这一句真发出去了才算拼过：途中点了停止、发的时候出错都留着，下一句还带
-      const preface = this.preface;
-      const extra = this.stopAsked ? undefined : attach?.(link.hello);
-      const said = `${text}${extra?.tail ?? ""}`;
-      stop = this.stopAsked
-        ? "cancelled"
-        : text.trim() === COMPACT && !preface
-          ? await this.compact(link)
-          : await link
-              .prompt(
-                this.acpId,
-                preface === undefined ? said : `${preface}\n\n${said}`,
-                extra?.blocks,
-              )
-              .then((r) => {
-                if (preface !== undefined) this.preface = undefined;
-                return r;
-              });
+      const asked = isCompact(text);
+      if (!this.stopAsked && (asked || this.overLine()))
+        stop = await this.compact(link, asked);
+      // 进程还在起、正在压缩的时候主人就点了停止：这里接住，不把这句话发出去
+      if (this.stopAsked) stop = "cancelled";
+      if (stop !== "cancelled") {
+        const extra = attach?.(link.hello);
+        const said = `${asked ? "" : text}${extra?.tail ?? ""}`;
+        // 只是压缩的话已经做完了；带着附件的，附件接着发过去
+        const sent =
+          !asked || said || extra?.blocks.length
+            ? this.send(link, said, extra?.blocks)
+            : undefined;
+        this.release(link);
+        if (sent) stop = await sent;
+      }
       // 并进来的话（adr-036 §4.4）：agy 收到一轮中途的话时上一轮先以正常结束收场，再接着干；等它们都回来才算这一轮结束
       while (this.merged.length > 0) {
         const next = this.merged.shift();
@@ -347,6 +329,8 @@ export class LiveSession {
       clearTimeout(this.stopGuard);
       // 这一轮中途出错时并进来的话还没等完：丢掉，别让它们的结果算到下一轮头上
       this.merged = [];
+      this.holding = false;
+      this.held = [];
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
@@ -354,55 +338,94 @@ export class LiveSession {
     }
   }
 
-  /** 压缩线改过、而这家只在起进程时读它：放掉旧进程，马上会重新接上同一个会话 */
-  private refresh(): void {
-    if (
-      !this.link ||
-      !this.agent.compactEnv ||
-      this.compactAt === this.d.compactAt?.()
-    )
-      return;
-    const old = this.link;
-    this.link = undefined;
-    old.close();
+  /**
+   * 发主人的话：没处放的系统提示词、要附的几句拼在前面，只拼一次。
+   * 真发出去了才算拼过：发的时候出错都留着，下一句还带
+   */
+  private async send(
+    link: AgentLink,
+    said: string,
+    blocks?: ContentBlock[],
+  ): Promise<string> {
+    const head = `${this.preface === undefined ? "" : `${this.preface}\n\n`}${this.notes}`;
+    this.blank = undefined;
+    const stop = await link.prompt(this.acpId, `${head}${said}`, blocks);
+    this.preface = undefined;
+    this.notes = "";
+    return stop;
   }
 
-  /** 自己不会按主人的线压缩的那家（没有 compactEnv）：用量过线了没有 */
-  private overLine(): boolean {
-    const line = this.d.compactAt?.();
-    const used = this.d.stored().usage?.used;
+  /** 压缩完、主人那句也发出去了：把压缩途中来的插话送进去 */
+  private release(link: AgentLink): void {
+    this.holding = false;
+    for (const text of this.held.splice(0)) this.merge(link, text);
+  }
+
+  private merge(link: AgentLink, text: string): void {
+    this.merged.push(link.prompt(this.acpId, text).catch(() => "error"));
+  }
+
+  /** 连上，并且进程带的是现在的压缩线：起进程的途中也可能改，起好了再比一次 */
+  private async fresh(): Promise<AgentLink> {
+    for (;;) {
+      this.refresh();
+      const link = await this.ensure();
+      if (this.stopAsked || !this.stale) return link;
+    }
+  }
+
+  /** 压缩线改过、而这家只在起进程时读它 */
+  private get stale(): boolean {
     return (
-      !this.agent.compactEnv &&
-      line !== undefined &&
-      used !== undefined &&
-      used >= line
+      this.link !== undefined &&
+      this.agent.compactEnv !== undefined &&
+      this.compactAt !== this.d.compactAt?.()
     );
   }
 
-  /** 让 agent 压缩上下文；这家自己不出卡的补一张 */
-  private async compact(link: AgentLink): Promise<string> {
-    const card = (status: "in_progress" | "completed" | "failed") => {
-      if (this.agent.compactSilent)
-        this.d.record({
-          t: Date.now(),
-          type: "tool",
-          tool: { ...tool, status },
-        });
-    };
-    const tool = {
-      id: `compact-${randomUUID()}`,
-      title: "Compact conversation",
-      kind: "think" as const,
-    };
-    card("in_progress");
+  /** 带着旧压缩线的进程放掉，马上会重新接上同一个会话 */
+  private refresh(): void {
+    if (!this.stale) return;
+    const old = this.link;
+    this.link = undefined;
+    old?.close();
+  }
+
+  /** 自己不会按主人的线压缩的那家（没有 compactEnv）：该不该先替主人压一次 */
+  private overLine(): boolean {
+    return (
+      !this.agent.compactEnv &&
+      this.gate.due(this.d.stored().usage?.used, this.d.compactAt?.())
+    );
+  }
+
+  /**
+   * 让 agent 压缩上下文；这家自己不出卡的补一张。
+   * 替主人压的（asked 为假）报了错、进程还在：卡片标失败，主人那句照发，不能因为压不动就说不了话
+   */
+  private async compact(link: AgentLink, asked: boolean): Promise<string> {
+    const card = this.agent.compactSilent
+      ? compactCard((tool) =>
+          this.d.record({ t: Date.now(), type: "tool", tool }),
+        )
+      : undefined;
+    this.holding = true;
+    this.blank = undefined;
+    card?.("in_progress");
+    let stop = "error";
     try {
-      const stop = await link.prompt(this.acpId, COMPACT);
-      card(stop === "end_turn" ? "completed" : "failed");
-      return stop;
+      stop = await link.prompt(this.acpId, COMPACT);
     } catch (err) {
-      card("failed");
-      throw err;
+      if (asked || this.link !== link) {
+        card?.("failed");
+        throw err;
+      }
     }
+    card?.(stop === "end_turn" ? "completed" : "failed");
+    // 被停下的不算压过：下一句再压
+    if (stop !== "cancelled" && !this.stopAsked)
+      this.gate.done(this.d.compactAt?.());
+    return stop;
   }
 
   /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
@@ -412,7 +435,8 @@ export class LiveSession {
     if (method) return this.link.steer(this.acpId, text, method);
     // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
     if (this.agent.whenBusy === "merge") {
-      this.merged.push(this.link.prompt(this.acpId, text).catch(() => "error"));
+      if (this.holding) this.held.push(text);
+      else this.merge(this.link, text);
       return "injected";
     }
     return "failed";
@@ -538,6 +562,7 @@ export class LiveSession {
       this.report();
     }
     for (const e of events) this.d.record(e);
+    if (meta.usage) this.gate.used(meta.usage.used, this.d.compactAt?.());
     if (Object.keys(meta).length > 0) this.d.meta(meta);
   }
 
@@ -576,44 +601,24 @@ export class LiveSession {
   }
 
   private async onPermission(params: unknown, signal: AbortSignal) {
-    const cancelled = { outcome: { outcome: "cancelled" } };
     const ask = permissionAsk(params, this.agent);
-    if (!ask || this.foreign(params)) return cancelled;
+    if (!ask || this.foreign(params))
+      return permissionReply({ state: "cancelled" });
     // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
-    if (
-      isRec(params) &&
-      isRec(params.toolCall) &&
-      this.agent.gatewayTool?.(params.toolCall)
-    ) {
-      const allow =
-        ask.kind === "permission"
-          ? ask.options.find((o) => o.kind === "allow_once")
-          : undefined;
-      if (allow)
-        return { outcome: { outcome: "selected", optionId: allow.id } };
-    }
+    const allow = gatewayAllow(params, ask, this.agent);
+    if (allow) return { outcome: { outcome: "selected", optionId: allow } };
     // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
     const tool =
       isRec(params) && isRec(params.toolCall)
         ? toolPatch(params.toolCall, this.agent)
         : undefined;
     if (tool) this.d.record({ t: Date.now(), type: "tool", tool });
-    const got = await this.ask(ask, signal);
-    return got.state === "answered" && got.answer.kind === "permission"
-      ? { outcome: { outcome: "selected", optionId: got.answer.optionId } }
-      : cancelled;
+    return permissionReply(await this.ask(ask, signal));
   }
 
   private async onElicit(params: unknown, signal: AbortSignal) {
     const ask = formAsk(params, this.agent);
     if (!ask || this.foreign(params)) return { action: "decline" };
-    const got = await this.ask(ask, signal);
-    if (got.state !== "answered" || got.answer.kind !== "form")
-      return { action: "cancel" };
-    const { action, content } = got.answer;
-    return content && action === "accept" ? { action, content } : { action };
+    return elicitReply(await this.ask(ask, signal));
   }
 }
-
-export const message = (err: unknown) =>
-  err instanceof Error ? err.message : String(err);

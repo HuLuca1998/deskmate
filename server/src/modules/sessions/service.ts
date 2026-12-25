@@ -3,7 +3,7 @@ import { hintAsks } from "../../chat/acp/normalize.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
 import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
-import { message } from "../../chat/live.ts";
+import { message } from "../../chat/live-launch.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
@@ -86,8 +86,6 @@ export class SessionService extends SessionCore {
   /** 开场带入（adr-027 §9.1）：开着 permissions.context 的插件、怎么问它们；装配时填 */
   contextPlugins: (() => string[]) | undefined;
   askContext: ContextAsk | undefined;
-  /** 正在问插件要开场文字的对话：这时再发话算忙 */
-  private readonly starting = new Set<string>();
   private readonly spaces = new SessionSpaces({
     store: this.d.store,
     projects: this.d.projects,
@@ -256,11 +254,10 @@ export class SessionService extends SessionCore {
     const e = this.entries.get(id);
     e?.recorder.flush();
     // 记录里有一轮没收尾、进程却没在跑（app 重启、进程被关时正好在跑）：补记停下，界面不再一直「工作中」。
-    // 第一轮还在问插件要开场文字的那一小会儿（starting）也算在这一轮里：那时话还没发给 agent，不能补
+    // 第一轮还在问插件要开场文字的那一小会儿也算在跑（live.busy）：那时话还没发给 agent，不能补
     const inTurn =
-      this.starting.has(id) ||
-      (e !== undefined &&
-        (e.live.busy || e.status === "running" || e.status === "waiting"));
+      e !== undefined &&
+      (e.live.busy || e.status === "running" || e.status === "waiting");
     if (!inTurn && openTurn(this.d.store.read(id)))
       this.append(id, [{ t: Date.now(), type: "turnEnd", stop: "cancelled" }]);
     const events = hintAsks(this.d.store.read(id), AGENTS[s.agent]);
@@ -368,7 +365,7 @@ export class SessionService extends SessionCore {
   ): SessionMeta {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
-    if (live.busy || this.starting.has(id)) throw new ApiError(ERRORS.chatBusy);
+    if (live.busy) throw new ApiError(ERRORS.chatBusy);
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
@@ -405,13 +402,12 @@ export class SessionService extends SessionCore {
     // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
     const notes = this.notes.get(id);
     this.notes.delete(id);
-    const said = notes ? `${notes.join("\n")}\n\n${text}` : text;
+    const before = notes ? `${notes.join("\n")}\n\n` : "";
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
       const name = this.projectName(s.projectId);
-      // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发
-      this.starting.add(id);
-      void gatherContext(plugins, this.askContext, {
+      // 第一轮：先问插件要开场文字（每家限时 800 毫秒），再发；等的时候这一轮已经算在跑
+      const opening = gatherContext(plugins, this.askContext, {
         session: id,
         project: s.projectId,
         ...(name ? { projectName: name } : {}),
@@ -420,15 +416,17 @@ export class SessionService extends SessionCore {
       })
         .catch(() => undefined)
         .then((got) => {
-          this.starting.delete(id);
-          if (got)
+          // 等的时候归档、删除了的不再记
+          const at = this.d.store.get(id);
+          if (got && at && at.archivedAt === undefined)
             recorder.add(
               { t: Date.now(), type: "context", sources: got.sources },
               true,
             );
-          return live.prompt(`${got?.prefix ?? ""}${said}`, attach);
+          return `${got?.prefix ?? ""}${before}`;
         });
-    } else void live.prompt(said, attach);
+      void live.prompt(text, attach, opening);
+    } else void live.prompt(text, attach, before);
     this.changed(id);
     return this.view(this.stored(id));
   }

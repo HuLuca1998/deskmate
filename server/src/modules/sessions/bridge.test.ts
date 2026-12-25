@@ -79,6 +79,9 @@ test("进程重开接上旧会话：系统提示词和建的时候带同一份",
     { resume: true, systemPrompt: true },
     () => ({ systemPrompt: RULES }),
   );
+  // 先说过一句：没说过话的会话不去接
+  sessions.send(id, "hello");
+  await until(() => agents.prompts.length === 1 && !sessions.busy(id));
   agents.killAll();
   await until(() => (sessions.list()[0]?.status === "idle" ? true : undefined));
   sessions.send(id, "hello");

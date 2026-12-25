@@ -1,9 +1,18 @@
+import type { AskContent } from "../contract/chat/events.ts";
+import { isRec } from "../contract/chat/shape.ts";
+import type { Settled } from "../modules/owner/service.ts";
 import type { SessionSetup } from "./acp/link.ts";
 import type { AgentAdapter } from "./agents/index.ts";
 
 /**
- * 起 agent 进程、建会话时要多带的东西（live.ts 用）：纯函数，不碰连接。
+ * 起 agent 进程、建会话时要多带的东西，网关工具的自动放行、主人的答复怎么回（live.ts 用）：纯函数，不碰连接。
  */
+
+/** 派活走 Deskmate 时多带的（adr-026 §3.2） */
+export interface Bridge {
+  systemPrompt?: string;
+  agentDir?: string;
+}
 
 /**
  * 起进程时多放进环境的：项目环境变量、不许用自带子 agent 的开关、压缩线。
@@ -33,7 +42,7 @@ export function launchEnv(
 /** 建会话、接会话要多带的：系统提示词按这家的写法放，拦自带子 agent 的目录让适配写好再挂 */
 export function sessionSetup(
   agent: AgentAdapter,
-  bridge: { systemPrompt?: string; agentDir?: string } | undefined,
+  bridge: Bridge | undefined,
 ): SessionSetup | undefined {
   if (!bridge) return undefined;
   const setup: SessionSetup = {};
@@ -50,3 +59,33 @@ export function sessionSetup(
     }
   return setup;
 }
+
+/** 这次权限请求是不是在问我们网关的工具：是就回「允许这一次」那一项的 id */
+export function gatewayAllow(
+  params: unknown,
+  ask: AskContent,
+  agent: AgentAdapter,
+): string | undefined {
+  if (!isRec(params) || !isRec(params.toolCall)) return undefined;
+  if (!agent.gatewayTool?.(params.toolCall) || ask.kind !== "permission")
+    return undefined;
+  return ask.options.find((o) => o.kind === "allow_once")?.id;
+}
+
+/** 主人填完（或没填）提问表单，按 ACP 的写法回给 agent */
+export function elicitReply(got: Settled) {
+  if (got.state !== "answered" || got.answer.kind !== "form")
+    return { action: "cancel" };
+  const { action, content } = got.answer;
+  return content && action === "accept" ? { action, content } : { action };
+}
+
+/** 主人对权限请求的答复，按 ACP 的写法回给 agent；没答就是取消 */
+export function permissionReply(got: Settled) {
+  return got.state === "answered" && got.answer.kind === "permission"
+    ? { outcome: { outcome: "selected", optionId: got.answer.optionId } }
+    : { outcome: { outcome: "cancelled" } };
+}
+
+export const message = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
