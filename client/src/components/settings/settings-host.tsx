@@ -9,8 +9,8 @@ import { ISLAND_SECTION } from "./island-section.tsx";
 import { LOOK_SECTION } from "./look-section.tsx";
 import { MCP_SECTION } from "./mcp/mcp-section.tsx";
 import { PERMISSIONS_SECTION } from "./permissions-section.tsx";
-import { PLUGIN_MARKET_SECTION } from "./plugin-market-section.tsx";
-import { usePluginsSection } from "./plugins-section.tsx";
+import { PLUGIN_MARKET_SECTION } from "./plugins/plugin-market-section.tsx";
+import { usePluginsSection } from "./plugins/plugins-section.tsx";
 import { SERVICES_SECTION } from "./services-section.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 

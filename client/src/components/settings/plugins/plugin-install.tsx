@@ -2,10 +2,10 @@ import { LoaderCircle, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginActions } from "../../hooks/use-plugins.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { TipButton } from "../tooltip.tsx";
+import type { StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
+import { usePluginActions } from "../../../hooks/use-plugins.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { TipButton } from "../../tooltip.tsx";
 import { StagedCard } from "./plugin-staged.tsx";
 
 /**

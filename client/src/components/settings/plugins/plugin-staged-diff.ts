@@ -1,4 +1,4 @@
-import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import type { StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
 
 export interface StagedUpgradeDiff {
   moreAsked: boolean;

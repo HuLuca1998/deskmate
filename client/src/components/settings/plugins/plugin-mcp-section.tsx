@@ -1,8 +1,8 @@
 import { ArrowRight, ChevronRight, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { McpServerView } from "../../../../server/src/contract/mcp.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { Tip, TipButton } from "../tooltip.tsx";
+import type { McpServerView } from "../../../../../server/src/contract/mcp.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { Tip, TipButton } from "../../tooltip.tsx";
 
 interface PluginMcpSectionProps {
   servers: readonly McpServerView[];

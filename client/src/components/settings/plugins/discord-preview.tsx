@@ -6,9 +6,9 @@ import {
   type DiscordSettings,
   type DiscordStatus,
   playerMetaOf,
-} from "../../../../server/src/contract/discord.ts";
-import type { NowPlaying } from "../../../../server/src/contract/media.ts";
-import { type Translate, useT } from "../../i18n/use-t.ts";
+} from "../../../../../server/src/contract/discord.ts";
+import type { NowPlaying } from "../../../../../server/src/contract/media.ts";
+import { type Translate, useT } from "../../../i18n/use-t.ts";
 
 interface PreviewProps {
   settings: DiscordSettings;

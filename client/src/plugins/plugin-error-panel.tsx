@@ -2,7 +2,7 @@ import { ChevronDown, LoaderCircle, RotateCw, Settings, TriangleAlert } from "lu
 import { useContext, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Collapse } from "../components/collapse.tsx";
-import { pluginSectionId } from "../components/settings/plugins-section.tsx";
+import { pluginSectionId } from "../components/settings/plugins/plugins-section.tsx";
 import { Shell } from "../components/shell/shell-context.ts";
 import { TipButton } from "../components/tooltip.tsx";
 import { usePluginActions } from "../hooks/use-plugins.ts";

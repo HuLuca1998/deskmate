@@ -2,9 +2,9 @@ import { ArrowUpCircle, Check, CloudOff, LoaderCircle, RefreshCw, ShieldAlert, T
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { type Translate, useT } from "../../i18n/use-t.ts";
-import type { UpdateOutcome } from "../../plugins/plugin-updates.ts";
-import { Tip, TipButton } from "../tooltip.tsx";
+import { type Translate, useT } from "../../../i18n/use-t.ts";
+import type { UpdateOutcome } from "../../../plugins/plugin-updates.ts";
+import { Tip, TipButton } from "../../tooltip.tsx";
 import {
   type FormattedUpdateError,
   formatUpdateError,

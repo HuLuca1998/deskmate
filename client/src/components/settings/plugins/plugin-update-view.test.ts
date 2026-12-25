@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import type { PluginUpdateCheck } from "../../../../server/src/contract/plugins/updates.ts";
-import type { MarketEntry } from "../../plugins/plugin-market.ts";
-import type { UpdateOutcome } from "../../plugins/plugin-updates.ts";
+import type { PluginInfo, StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
+import type { PluginUpdateCheck } from "../../../../../server/src/contract/plugins/updates.ts";
+import type { MarketEntry } from "../../../plugins/plugin-market.ts";
+import type { UpdateOutcome } from "../../../plugins/plugin-updates.ts";
 import {
   applyUpdateOutcomes,
   type CardFeedback,

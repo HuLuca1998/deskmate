@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginUpdates } from "../../hooks/use-plugin-updates.ts";
-import { useT } from "../../i18n/use-t.ts";
+import type { PluginInfo } from "../../../../../server/src/contract/plugins/info.ts";
+import { usePluginUpdates } from "../../../hooks/use-plugin-updates.ts";
+import { useT } from "../../../i18n/use-t.ts";
 import { notifyBatchOutcomes, notifySingleOutcome } from "./plugin-update-feedback.tsx";
 import {
   applyUpdateOutcomes,

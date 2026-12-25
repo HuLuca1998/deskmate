@@ -17,12 +17,12 @@ import {
   type DiscordDisplayField,
   type DiscordLineField,
   type DiscordPauseBehavior,
-} from "../../../../server/src/contract/discord.ts";
-import { useDiscord } from "../../hooks/use-discord.ts";
-import { useMedia } from "../../hooks/use-media.ts";
-import { useT } from "../../i18n/use-t.ts";
+} from "../../../../../server/src/contract/discord.ts";
+import { useDiscord } from "../../../hooks/use-discord.ts";
+import { useMedia } from "../../../hooks/use-media.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { Segmented } from "../segmented.tsx";
 import { DiscordPreview } from "./discord-preview.tsx";
-import { Segmented } from "./segmented.tsx";
 
 type DiscordTab = "content" | "appearance" | "privacy";
 

@@ -10,12 +10,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import type { SettingsField, SettingsValue } from "../../../../server/src/contract/plugins/settings-fields.ts";
-import { usePluginSettings } from "../../hooks/use-plugins.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { pluginTextKey } from "../../plugins/plugin-text.ts";
-import { Tip } from "../tooltip.tsx";
-import { Segmented } from "./segmented.tsx";
+import type { SettingsField, SettingsValue } from "../../../../../server/src/contract/plugins/settings-fields.ts";
+import { usePluginSettings } from "../../../hooks/use-plugins.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { pluginTextKey } from "../../../plugins/plugin-text.ts";
+import { Tip } from "../../tooltip.tsx";
+import { Segmented } from "../segmented.tsx";
 
 /**
  * 插件设置项的控件：清单里的五种（contract/plugins/settings-fields.ts）各对一种现成的控件。

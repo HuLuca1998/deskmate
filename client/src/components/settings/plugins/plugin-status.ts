@@ -1,5 +1,5 @@
-import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
-import type { Translate } from "../../i18n/use-t.ts";
+import type { PluginInfo } from "../../../../../server/src/contract/plugins/info.ts";
+import type { Translate } from "../../../i18n/use-t.ts";
 
 /** 插件状态小圆点的主题色类：列表、侧栏子菜单和详情卡共用一份 */
 export const STATUS_DOT: Record<PluginInfo["status"], string> = {

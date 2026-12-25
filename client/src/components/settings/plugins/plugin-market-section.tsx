@@ -2,18 +2,18 @@ import { ArrowRight, ArrowUpCircle, Check, Download, ExternalLink, LoaderCircle,
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import { usePluginActions, usePlugins } from "../../hooks/use-plugins.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { pluginIcon } from "../../plugins/plugin-icons.ts";
-import rawMarket from "../../plugins/plugin-market.json";
-import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../plugins/plugin-market.ts";
-import { Tip, TipButton } from "../tooltip.tsx";
+import type { PluginInfo, StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
+import { usePluginActions, usePlugins } from "../../../hooks/use-plugins.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { pluginIcon } from "../../../plugins/plugin-icons.ts";
+import rawMarket from "../../../plugins/plugin-market.json";
+import { type MarketEntry, pickMarketText, readMarketRegistry } from "../../../plugins/plugin-market.ts";
+import { Tip, TipButton } from "../../tooltip.tsx";
+import { MARKET_TAB, type SettingsEnv, type SettingsSection } from "../sections.ts";
 import { StagedCard } from "./plugin-staged.tsx";
 import { CheckErrorStrip, UpdateErrorStrip, UpdateStatusBadge } from "./plugin-update-feedback.tsx";
 import { type MarketUpdateSummary, type PluginUpdateView, summarizeMarketUpdates } from "./plugin-update-view.ts";
 import { pluginSectionId } from "./plugins-section.tsx";
-import { MARKET_TAB, type SettingsEnv, type SettingsSection } from "./sections.ts";
 import { usePluginUpdateFlow } from "./use-plugin-update-flow.ts";
 
 /**

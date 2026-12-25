@@ -12,11 +12,11 @@ import {
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { transportTarget } from "../../../../server/src/contract/mcp.ts";
-import type { StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import { useT } from "../../i18n/use-t.ts";
-import { Tip } from "../tooltip.tsx";
-import { isUnpinnedRunner } from "./mcp/mcp-helpers.ts";
+import { transportTarget } from "../../../../../server/src/contract/mcp.ts";
+import type { StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { Tip } from "../../tooltip.tsx";
+import { isUnpinnedRunner } from "../mcp/mcp-helpers.ts";
 import { stagedUpgradeDiff } from "./plugin-staged-diff.ts";
 
 /** 提交号只露前 7 位，悬停看全的 */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { placeholderManifest, type StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
+import { placeholderManifest, type StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
 import { stagedUpgradeDiff } from "./plugin-staged-diff.ts";
 
 function makeStaged(overrides: Partial<StagedPlugin> = {}): StagedPlugin {

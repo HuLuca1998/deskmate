@@ -1,8 +1,8 @@
-import type { PluginInfo, StagedPlugin } from "../../../../server/src/contract/plugins/info.ts";
-import type { PluginUpdateCheck } from "../../../../server/src/contract/plugins/updates.ts";
-import type { Translate } from "../../i18n/use-t.ts";
-import type { MarketEntry } from "../../plugins/plugin-market.ts";
-import type { UpdateOutcome } from "../../plugins/plugin-updates.ts";
+import type { PluginInfo, StagedPlugin } from "../../../../../server/src/contract/plugins/info.ts";
+import type { PluginUpdateCheck } from "../../../../../server/src/contract/plugins/updates.ts";
+import type { Translate } from "../../../i18n/use-t.ts";
+import type { MarketEntry } from "../../../plugins/plugin-market.ts";
+import type { UpdateOutcome } from "../../../plugins/plugin-updates.ts";
 
 /**
  * 插件市场与插件详情页共用的更新状态推导（product.md 第 103 条）：
