@@ -16,7 +16,7 @@
     "active": "{{count}} sessions mounted",
     "none": "No mounted sessions"
   },
-  "askNote": "“Ask every time” currently blocks tool calls and instructs the agent to ask you to switch it to “Auto” here; interactive approval prompts will replace this once available.",
+  "askNote": "Tools set to \"Ask me each time\": when an agent calls one, a card appears in that conversation and waits for your decision. To skip that step, set the tool to \"Use directly\".",
   "empty": {
     "title": "No MCP servers yet",
     "note": "Tools provided by plugins and MCP servers you add will appear here."

@@ -342,6 +342,9 @@
     },
     "closeTitle": "Close \"{{name}}\"?",
     "closeNote": "Its conversation is archived. Its worktree is removed only if it has no uncommitted changes and no unmerged commits; otherwise it is kept as it is. The manager can't send it more work after this.",
-    "closeConfirm": "Close"
+    "closeConfirm": "Close",
+    "fullTitle": "Raise the ceiling of \"{{name}}\" to Full access?",
+    "fullNote": "After this, work dispatched by this manager can run any command, change any file and use the network without asking you, and its approvals for helpers are no longer passed to you. You can lower it again at any time.",
+    "fullConfirm": "Raise to Full access"
   }
 }

@@ -47,6 +47,7 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
   const projects = useProjects();
   const tiers = useTierOptions();
   const [revoking, setRevoking] = useState(false);
+  const [opening, setOpening] = useState(false);
   const project = projects?.find((p) => p.id === m.projectId);
   const seen = m.lastSeenAt ? shortDuration(now - m.lastSeenAt, t) : undefined;
   return (
@@ -72,7 +73,12 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
           label={t("dispatch:jobs.ceiling")}
           value={m.ceiling}
           options={tiers}
-          onChange={(ceiling) => void jobs.setCeiling.run({ id: m.id, ceiling })}
+          // 调到「全放」先问一句：从此这个管理者派的活什么都不用问主人。往回收不用问
+          onChange={(ceiling) =>
+            ceiling === "full" && m.ceiling !== "full"
+              ? setOpening(true)
+              : void jobs.setCeiling.run({ id: m.id, ceiling })
+          }
         />
         <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
         <CopyButton text={m.connect} label={t("dispatch:jobs.copyConnect")} icon={<Copy />} data="connect" />
@@ -89,6 +95,17 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
           <Trash2 />
         </TipButton>
       </div>
+      <ConfirmDialog
+        open={opening}
+        pending={jobs.setCeiling.pending}
+        title={t("dispatch:jobs.fullTitle", { name: m.label })}
+        note={t("dispatch:jobs.fullNote")}
+        confirm={t("dispatch:jobs.fullConfirm")}
+        onClose={() => setOpening(false)}
+        onConfirm={async () => {
+          if ((await jobs.setCeiling.run({ id: m.id, ceiling: "full" })) !== undefined) setOpening(false);
+        }}
+      />
       <ConfirmDialog
         open={revoking}
         pending={jobs.revoke.pending}
