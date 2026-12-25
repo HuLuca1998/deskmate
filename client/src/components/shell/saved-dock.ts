@@ -51,7 +51,7 @@ function cleanGroupData(
   return next;
 }
 
-/** 按比例把剩余子节点的 size 拉回到父分支的总尺寸（避免删掉一块后尺寸和严重失衡） */
+/** 把一串节点的 size 按比例缩到合计等于 target（比例不变；target 不是正数就原样） */
 function rescaleChildren(children: PlainObject[], targetSize: unknown): PlainObject[] {
   if (typeof targetSize !== "number" || !Number.isFinite(targetSize) || targetSize <= 0) return children;
   const sum = children.reduce((acc, c) => acc + (typeof c.size === "number" && c.size > 0 ? c.size : 0), 0);
@@ -61,17 +61,19 @@ function rescaleChildren(children: PlainObject[], targetSize: unknown): PlainObj
 }
 
 /**
- * 递归清理 dockview grid 节点树：
- * - leaf 里分组空了就返回 null
- * - branch 过滤掉空子节点；空了返回 null
- * - 非根 branch 只剩一个子节点时直接拆包，保持 dockview 树横竖交替不变形
+ * 递归清理 dockview grid 节点树。dockview 的网格按层数交替方向（根横、下一层竖、再下一层横……），
+ * 所以拿掉节点之后不能让任何一个节点换层，不然那一段分栏会转 90°：
+ * - 叶子里的分组空了：返回 null
+ * - 分支逐个清子节点，空的丢掉；一个都不剩返回 null
+ * - 子分支只剩一个孩子时把这层收掉：孩子是叶子，叶子顶替它（叶子不分方向）；
+ *   孩子是分支（隔了一层，和当前节点同向），把那个分支的孩子摊平到当前节点里，按比例占原来那一格
+ * 清完之后，除了根，分支的孩子不是叶子就是至少两个孩子的分支。
  */
 function cleanGridNode(
   node: unknown,
   retired: ReadonlySet<string>,
   removedGroups: Set<string>,
   remainingGroups: string[],
-  isRoot: boolean,
 ): PlainObject | null {
   if (!isRecord(node)) return null;
   if (node.type === "leaf") {
@@ -79,51 +81,26 @@ function cleanGridNode(
     const cleaned = cleanGroupData(node.data, retired, removedGroups, remainingGroups);
     return cleaned ? { ...node, data: cleaned } : null;
   }
-  if (node.type === "branch" && Array.isArray(node.data)) {
-    const out: PlainObject[] = [];
-    let dropped = false;
-    for (const child of node.data) {
-      const cleaned = cleanGridNode(child, retired, removedGroups, remainingGroups, false);
-      if (!cleaned) {
-        dropped = true;
-        continue;
-      }
-      // 子分支拆包后若本身仍是同向分支（子分支的子节点原来是同向），把它的子节点平铺上来
-      if (cleaned.type === "branch" && Array.isArray(cleaned.data) && cleaned.data.length === 1) {
-        const inner = cleaned.data[0];
-        if (isRecord(inner)) {
-          out.push({ ...inner, size: cleaned.size });
-          continue;
-        }
-      }
+  if (node.type !== "branch" || !Array.isArray(node.data)) return node;
+  const out: PlainObject[] = [];
+  for (const child of node.data) {
+    const cleaned = cleanGridNode(child, retired, removedGroups, remainingGroups);
+    if (!cleaned) continue;
+    const only =
+      cleaned.type === "branch" && Array.isArray(cleaned.data) && cleaned.data.length === 1
+        ? cleaned.data[0]
+        : undefined;
+    if (!isRecord(only)) {
       out.push(cleaned);
+      continue;
     }
-    if (out.length === 0) return null;
-    if (!isRoot && out.length === 1) {
-      const only = out[0];
-      if (only) {
-        // 单个叶节点直接顶替这一层子分支，继承子分支原来的尺寸
-        if (only.type === "leaf") return { ...only, size: node.size };
-        // 单个孙分支（与祖父同向）标记保留，由上层平铺或保留尺寸
-        return { ...node, data: rescaleChildren(out, node.size) };
-      }
+    if (only.type === "branch" && Array.isArray(only.data)) {
+      out.push(...rescaleChildren(only.data.filter(isRecord), cleaned.size));
+      continue;
     }
-    const finalChildren = dropped ? rescaleChildren(out, node.size) : out;
-    // 若非根子节点里出现嵌套的单子分支（两层都只剩一层）再铺平一次
-    const flattened: PlainObject[] = [];
-    for (const item of finalChildren) {
-      if (item.type === "branch" && Array.isArray(item.data) && item.data.length === 1) {
-        const onlyChild = item.data[0];
-        if (isRecord(onlyChild) && onlyChild.type === "branch" && Array.isArray(onlyChild.data)) {
-          flattened.push(...rescaleChildren(onlyChild.data.filter(isRecord), item.size));
-          continue;
-        }
-      }
-      flattened.push(item);
-    }
-    return { ...node, data: flattened };
+    out.push({ ...only, size: cleaned.size });
   }
-  return node;
+  return out.length === 0 ? null : { ...node, data: out };
 }
 
 function cleanFloatingList(
@@ -142,7 +119,7 @@ function cleanFloatingList(
       continue;
     }
     if (isRecord(entry.grid) && isRecord(entry.grid.root)) {
-      const root = cleanGridNode(entry.grid.root, retired, removedGroups, remainingGroups, true);
+      const root = cleanGridNode(entry.grid.root, retired, removedGroups, remainingGroups);
       if (root) out.push({ ...entry, grid: { ...entry.grid, root } });
       continue;
     }
@@ -168,7 +145,7 @@ export function pruneRetiredPanels(raw: unknown, retired: ReadonlySet<string> = 
 
   const removedGroups = new Set<string>();
   const remainingGroups: string[] = [];
-  const root = cleanGridNode(raw.grid.root, retired, removedGroups, remainingGroups, true);
+  const root = cleanGridNode(raw.grid.root, retired, removedGroups, remainingGroups);
   if (!root) return null;
 
   const next: PlainObject = {
@@ -187,6 +164,16 @@ export function pruneRetiredPanels(raw: unknown, retired: ReadonlySet<string> = 
   delete next[LEGACY_PINNED_TABS_KEY];
 
   return next;
+}
+
+/**
+ * 存盘里这台 Deskmate 不认识的面板（换回旧版本后留下的新面板、改了名的面板）：只收掉它们，别的原样留着。
+ * 以前是有一个不认识的就整份版面作废、回到默认版面，并且马上被默认版面盖掉存盘——主人摆好的分栏全没了。
+ */
+export function pruneUnknownPanels(raw: unknown, isKnown: (id: string) => boolean): unknown {
+  if (!isRecord(raw) || !isRecord(raw.panels)) return raw;
+  const unknown = Object.keys(raw.panels).filter((id) => !isKnown(id));
+  return unknown.length === 0 ? raw : pruneRetiredPanels(raw, new Set(unknown));
 }
 
 /** 交给 dockview.fromJSON 之前剥掉老版存盘里残留的扩展字段（如 pinnedTabs），安静忽略不报错 */
