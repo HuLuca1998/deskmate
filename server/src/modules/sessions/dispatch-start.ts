@@ -130,13 +130,20 @@ export async function startHelper(
         : "Could not start the helper.",
     };
   } finally {
-    // 刚开的工作区没人用上（没建成）：收掉，不然目录和分支留在那里，哪个清单里都没有它
-    if (space)
-      void c.spaces
-        ?.drop(c.sessions.cwdOf(me), space.cwd, space.branch)
-        .catch(() => undefined);
+    // 名额先还：下面收工作区那一步可能抛（上级在这中间被删了，查不到它在哪干活），抛了名额也不能留着占
     const left = (c.starting.get(root) ?? 1) - 1;
     if (left > 0) c.starting.set(root, left);
     else c.starting.delete(root);
+    // 刚开的工作区没人用上（没建成）：收掉，不然目录和分支留在那里，哪个清单里都没有它
+    if (space) {
+      const unused = space;
+      try {
+        void c.spaces
+          ?.drop(c.sessions.cwdOf(me), unused.cwd, unused.branch)
+          .catch(() => undefined);
+      } catch {
+        /* 上级已经不在了：工作区留在磁盘上 */
+      }
+    }
   }
 }

@@ -67,6 +67,52 @@ test("下级没建成（那家 agent 没装）：回一句 agent 看得懂的话
   t.sessions.shutdown();
 });
 
+test("下级没建成、收刚开的工作区那一步又抛了错（上级在这中间没了）：名额照样还回去", async () => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "space-")),
+  );
+  const t = await tree({ spaces: helperSpaces(root), maxActive: 1 });
+  const git = (...args: string[]) =>
+    execFileSync("git", args, { cwd: t.project.path, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.test");
+  git("config", "user.name", "t");
+  fs.writeFileSync(path.join(t.project.path, "a.txt"), "a\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  t.roles.save(
+    { code: "ghost", name: "Ghost", agent: "agy", intro: "x" },
+    "owner",
+  );
+  // 建下级的那一步开始之后，查「上级在哪干活」就抛错——等于上级在这中间被删了
+  const cwdOf = t.sessions.cwdOf.bind(t.sessions);
+  const create = t.sessions.create.bind(t.sessions);
+  let gone = false;
+  t.sessions.cwdOf = (id: string) => {
+    if (gone) throw new Error("lead is gone");
+    return cwdOf(id);
+  };
+  t.sessions.create = (...args: Parameters<typeof create>) => {
+    gone = true;
+    return create(...args);
+  };
+  const r = await t.call(t.lead, "start", {
+    role: "ghost",
+    task: "TASK:echo x",
+    workspace: "own",
+  });
+  assert.match(String(r.error), /not installed/);
+  t.sessions.cwdOf = cwdOf;
+  t.sessions.create = create;
+  // 上限是 1：名额要是没还，这一个会被「太多下级在干活」拒掉
+  const ok = await t.call(t.lead, "start", {
+    role: "worker",
+    task: "TASK:echo y",
+  });
+  assert.equal(typeof ok.id, "string", JSON.stringify(ok));
+  t.sessions.shutdown();
+});
+
 test("上级挂在等待里时这一轮被停了：那个等待空着结掉，之后下级交活的通知不被它吃掉，上级照常被叫醒", async () => {
   const t = await tree();
   const child = await t.start(t.lead, "TASK:hold c");
