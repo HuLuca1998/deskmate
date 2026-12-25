@@ -33,6 +33,9 @@ export class FrameMeter {
   }
 }
 
+/** 一帧超过这么久不管别的帧怎样都算慢（60Hz 下丢了半帧以上，相当于不到 40 帧） */
+export const SLOW_FRAME_MS = 25;
+
 /** 一串帧间隔的统计，纯函数，测试直接喂数 */
 export function frameStats(label: string, deltas: readonly number[], waitMs = 0): FrameStats {
   const sorted = [...deltas].sort((a, b) => a - b);
@@ -43,7 +46,9 @@ export function frameStats(label: string, deltas: readonly number[], waitMs = 0)
     frames: deltas.length,
     medianMs: round(median),
     maxMs: round(sorted.at(-1) ?? 0),
-    slowFrames: deltas.filter((d) => d > median * 1.5).length,
+    // 比这段自己的中位数慢一半算慢帧；另有一条不看中位数的线——整段都在掉帧时中位数本身就很大，
+    // 只和它比会报 0 个慢帧，「流畅」这个硬指标就被绕过去了
+    slowFrames: deltas.filter((d) => d > Math.min(median * 1.5, SLOW_FRAME_MS)).length,
     waitMs: round(waitMs),
   };
 }

@@ -60,11 +60,13 @@ function getLanguage(language: string) {
     return name;
   }
 
-  if (name in languages) {
+  // Own keys only: a code block tagged `constructor` or `__proto__` would
+  // otherwise match what every object inherits and fail to load.
+  if (Object.hasOwn(languages, name)) {
     return name as keyof typeof languages;
   }
 
-  return aliases[name] ?? null;
+  return Object.hasOwn(aliases, name) ? (aliases[name] ?? null) : null;
 }
 
 // Loads a language and returns a highlighter for it, or null for a language

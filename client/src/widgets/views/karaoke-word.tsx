@@ -30,7 +30,20 @@ export const KaraokeWord = memo(function KaraokeWord({ index, word, clock, promo
     const fromX = (plan.from - 1) * 100;
     el.style.transform = `translateX(${fromX}%)`;
     if (inner) inner.style.transform = `translateX(${-fromX}%)`;
-    if (!plan.animate || reducedMotion()) return;
+    if (!plan.animate) return;
+    if (reducedMotion()) {
+      // 「减少动态效果」：不做逐字扫过，到这个字该唱的时候整字一下亮起来。
+      // 以前这里直接不动：整句一直是没唱到的那种淡字，也不报「这个字唱完了」
+      const show = setTimeout(() => {
+        el.style.transform = "translateX(0%)";
+        if (inner) inner.style.transform = "translateX(0%)";
+      }, plan.delayMs);
+      const end = setTimeout(() => onEndRef.current(index), plan.delayMs + plan.durationMs);
+      return () => {
+        clearTimeout(show);
+        clearTimeout(end);
+      };
+    }
     const outerAnim = el.animate([{ transform: `translateX(${fromX}%)` }, { transform: "translateX(0%)" }], {
       delay: plan.delayMs,
       duration: plan.durationMs,

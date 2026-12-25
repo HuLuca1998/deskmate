@@ -26,6 +26,8 @@ interface Live {
   valid: boolean;
   raf: number;
   meter?: FrameMeter;
+  /** 开着「减少动态效果」：按下那一刻读一次 */
+  calm: boolean;
 }
 
 /**
@@ -64,7 +66,11 @@ export function useTileDrag(opts: {
     l.tilt += (l.push - l.tilt) * 0.2;
     l.push *= 0.85;
     const ghost = ghostRef.current;
-    if (ghost) ghost.style.transform = `translate(${l.left}px, ${l.top}px) rotate(${l.tilt.toFixed(2)}deg) scale(1.04)`;
+    // 「减少动态效果」（08-motion §6）：影子只跟着手走，不倾斜、不放大
+    if (ghost)
+      ghost.style.transform = l.calm
+        ? `translate(${l.left}px, ${l.top}px)`
+        : `translate(${l.left}px, ${l.top}px) rotate(${l.tilt.toFixed(2)}deg) scale(1.04)`;
     const frame = frameRef.current;
     if (frame) {
       frame.style.transform = `translate(${l.cell.x * step}px, ${l.cell.y * step}px)`;
@@ -177,6 +183,7 @@ export function useTileDrag(opts: {
         cell: { x: item.x, y: item.y },
         valid: true,
         raf: 0,
+        calm: reducedMotion(),
       };
     },
     [toPage, step],
