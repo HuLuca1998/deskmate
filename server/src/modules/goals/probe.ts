@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 
 /**
  * 目标那一套要在项目目录里做的两件事（adr-026 §3.14、§3.15）：跑一条检查命令、取工作区的指纹。
@@ -46,17 +48,36 @@ const git = (cwd: string, args: string[]): Promise<string> =>
  * 用来认「一轮一轮没进展」和「改过来又改回去」。不是 git 仓库的回固定值（那就只看检查过了几条）
  */
 export async function fingerprint(cwd: string): Promise<string> {
-  const [head, status, diff] = await Promise.all([
+  const [head, status, diff, fresh] = await Promise.all([
     git(cwd, ["rev-parse", "HEAD"]),
     git(cwd, ["status", "--porcelain"]),
     git(cwd, ["diff", "HEAD"]),
+    git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
   ]);
-  return createHash("sha256")
+  const hash = createHash("sha256")
     .update(head)
     .update("\0")
     .update(status)
     .update("\0")
-    .update(diff)
-    .digest("hex")
-    .slice(0, 24);
+    .update(diff);
+  // 没进 git 的新文件 diff 里看不到内容：从零新建功能的任务，后面几轮都在改自己新建的文件，
+  // 不把内容算进来的话指纹一直不变，会被判成「连续几轮没有进展」
+  for (const rel of fresh.split("\0").filter(Boolean).slice(0, FRESH_MAX)) {
+    hash.update("\0").update(rel).update("\0");
+    try {
+      const file = path.join(cwd, rel);
+      const st = fs.statSync(file);
+      if (!st.isFile()) continue;
+      // 大文件不读内容，认大小和改的时间
+      if (st.size > FRESH_BYTES) hash.update(`${st.size}:${st.mtimeMs}`);
+      else hash.update(fs.readFileSync(file));
+    } catch {
+      // 读的时候正好被删了、没权限：当它没有内容
+    }
+  }
+  return hash.digest("hex").slice(0, 24);
 }
+
+/** 没进 git 的新文件最多算这么多个；单个超过这么大的只认大小和时间 */
+const FRESH_MAX = 2000;
+const FRESH_BYTES = 2 * 1024 * 1024;

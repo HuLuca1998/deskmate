@@ -75,7 +75,7 @@ export async function inspectChatSpace(
           ]),
         );
     if (!merged && commits.length > 0 && branch)
-      merged = await squashMerged(dir, branch);
+      merged = await squashMerged(dir, branch, have);
     if (
       recorded &&
       recorded !== branch &&
@@ -131,8 +131,17 @@ export async function inspectChatSpace(
   }
 }
 
-/** 推送过（设了上游）、远端那个分支又没了：当 PR 合进去了（squash 合并看不出祖先关系） */
-async function squashMerged(dir: string, branch: string): Promise<boolean> {
+/**
+ * squash 合并看不出祖先关系，只能推断：推送过（设了上游）、远端那个分支没了，
+ * **并且**这段改动确实已经在基础分支里（把它并进基础分支什么都不变）。
+ * 只看前两条不够：PR 被关掉没合、合并之后又在本地加了提交没推，也是「推送过、远端分支没了」，
+ * 当成合并了就会在启动补清时悄悄删掉主人的提交。拿不准的一律留着，让主人在「留着的工作区」里点
+ */
+async function squashMerged(
+  dir: string,
+  branch: string,
+  bases: readonly string[],
+): Promise<boolean> {
   const upstream = await out(dir, [
     "config",
     "--get",
@@ -145,9 +154,22 @@ async function squashMerged(dir: string, branch: string): Promise<boolean> {
       ["ls-remote", "--heads", "origin", upstream],
       10_000,
     );
-    return heads === "";
+    if (heads !== "") return false;
   } catch {
     // 连不上远端：不当合进了，留着
+    return false;
+  }
+  for (const base of bases) if (await contained(dir, base)) return true;
+  return false;
+}
+
+/** HEAD 上的改动是不是已经都在 base 里：试着把 HEAD 并进 base，结果和 base 一模一样才算。git 太老、有冲突都算不在 */
+async function contained(dir: string, base: string): Promise<boolean> {
+  try {
+    const merged = await out(dir, ["merge-tree", "--write-tree", base, "HEAD"]);
+    const tree = await out(dir, ["rev-parse", `${base}^{tree}`]);
+    return tree !== "" && merged.split("\n")[0] === tree;
+  } catch {
     return false;
   }
 }

@@ -253,13 +253,20 @@ test("主人点了停止、暂停了目标：不续跑；打回带着主人的�
   await until(() => (t.sessions.busy(t.lead) ? undefined : true));
   await tick();
   assert.deepEqual(t.pushed(), []);
-  // 打回：举证清掉，带着主人的话发下一轮
+  // 继续：真的发出一轮，不是只把状态改回「进行中」
   t.goals.act(t.lead, "resume");
+  await until(() => (t.pushed().length >= 1 ? true : undefined));
+  assert.equal(t.goals.get(t.lead)?.turns, 1);
+  // 打回：举证清掉，带着主人的话发下一轮。这时上一轮可能还在跑：话先记着，等它结束后的续跑带上，不丢
   t.goals.call(t.lead, "goal__claim", { evidence: { c1: "trust me" } });
   const back = t.goals.act(t.lead, "reject", "the report is missing section 3");
   assert.deepEqual(back?.evidence, {});
-  await until(() => (t.pushed().length >= 1 ? true : undefined));
-  assert.match(t.pushed()[0] ?? "", /the report is missing section 3/);
+  await until(() =>
+    t.pushed().some((p) => /the report is missing section 3/.test(p))
+      ? true
+      : undefined,
+  );
+  assert.equal(t.goals.get(t.lead)?.pendingNote, undefined, "发出去了就清掉");
   assert.equal(t.goals.act(t.lead, "clear"), undefined);
   assert.equal(t.goals.get(t.lead), undefined);
   t.sessions.shutdown();
@@ -343,6 +350,13 @@ test("跑检查和取指纹（真的）：退出码决定过没过、超时算�
   // 文件清单没变、只有内容变了：指纹也要变
   fs.writeFileSync(path.join(dir, "a.txt"), "3\n");
   assert.notEqual(await fingerprint(dir), three);
+  // 还没进 git 的新文件：只改内容也要变（从零新建功能的任务一直在改这种文件）；改回去指纹也回去
+  fs.writeFileSync(path.join(dir, "new.txt"), "draft 1\n");
+  const four = await fingerprint(dir);
+  fs.writeFileSync(path.join(dir, "new.txt"), "draft 2\n");
+  assert.notEqual(await fingerprint(dir), four);
+  fs.writeFileSync(path.join(dir, "new.txt"), "draft 1\n");
+  assert.equal(await fingerprint(dir), four);
 });
 
 const verdicts = (...v: [string, boolean | null, string][]) =>

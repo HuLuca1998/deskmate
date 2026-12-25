@@ -85,6 +85,8 @@ const goal = obj({
   rejections: (v: unknown) => dict(int, 51)(v) ?? {},
   /** 最近一次验收角色逐条的判定（第三道）；没验过、没验成就没有 */
   review: opt(arr(verdict, 51)),
+  /** 主人打回时写的话还没发出去（那时对话正忙）：下一次续跑带上再清 */
+  pendingNote: opt(str(4000)),
 });
 export type Goal = Out<typeof goal>;
 export const readGoals = (raw: unknown): Goal[] => arr(goal, 2000)(raw) ?? [];
