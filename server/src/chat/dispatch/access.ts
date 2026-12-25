@@ -46,9 +46,14 @@ export function needed(
 }
 
 /**
- * 下级的权限档只能逐级收窄（adr-026 §3.1）：角色配置里写的模式比上级现在的档高、或者认不出是哪一档的，
+ * 下级的权限档只能逐级收窄（adr-026 §3.1）：下级要用的模式比上级现在的档高、或者认不出是哪一档的，
  * 换成这家不超过上级那一档的最高模式；这家连那样的模式都没有，就去掉这一项、用它自己的默认。
  * 角色是 agent 自己能建的（agents__role_new），不压的话只读档的上级建一个「全都不问」的角色派出去，就绕过了主人设的权限。
+ *
+ * chosen 要传「下级实际会用的」：主人给这家设的默认值、被角色里写的盖掉之后的那一份——只压角色里明写的不够，
+ * 角色不写模式时下级用的是主人给这家设的默认模式（可能是「全都不问」），或者 agent 自己的初始模式。
+ * 所以两样里都没写模式时也要替它写上：不知道它自己默认哪一档，上级不是最高档就明写成上级那一档
+ * （上级已经是最高档时不用写，哪一档都不比它高）。
  */
 export function capChosen(
   chosen: Readonly<Record<string, string>>,
@@ -57,8 +62,8 @@ export function capChosen(
   modeFor: ((tier: Access) => string | undefined) | undefined,
 ): Record<string, string> {
   const mode = chosen.mode;
-  if (mode === undefined) return { ...chosen };
-  const tier = read?.(mode);
+  if (mode === undefined && lead === "full") return { ...chosen };
+  const tier = mode === undefined ? undefined : read?.(mode);
   if (tier && covers(lead, tier)) return { ...chosen };
   const { mode: _over, ...rest } = chosen;
   for (let i = rank(lead); i >= 0; i--) {

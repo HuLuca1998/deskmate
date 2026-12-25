@@ -78,9 +78,10 @@ export async function startHelper(
         error:
           "Could not create a separate workspace (is the project a git repository with at least one commit?). Start the helper without workspace, or fix that first.",
       };
-    // 角色里写的权限模式不能比上级现在的档高（角色是 agent 自己能建的）
+    // 下级的权限模式不能比上级现在的档高（角色是 agent 自己能建的）。压的是它实际会用的那一份：
+    // 主人给这家设的默认值、被角色里写的盖掉之后的——角色不写模式时，默认值里的模式一样要压
     const chosen = capChosen(
-      role.chosen,
+      { ...c.sessions.defaultChosen(role.agent), ...role.chosen },
       c.sessions.access(me),
       AGENTS[role.agent].access,
       AGENTS[role.agent].modeFor,

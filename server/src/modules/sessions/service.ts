@@ -326,6 +326,11 @@ export class SessionService extends SessionCore {
       this.d.store.put({ ...s, archivedWith: lead });
   }
 
+  /** 主人给这家 agent 设的默认配置（新对话会用的那一份）；派下级时要和角色里写的合起来看 */
+  defaultChosen(agent: AgentId): Record<string, string> {
+    return { ...this.d.agentSettings?.chosenFor(agent) };
+  }
+
   /** 这个对话现在的权限档（adr-026 §3.5） */
   access(id: string): Access {
     const s = this.d.store.get(id);

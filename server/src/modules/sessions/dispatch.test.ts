@@ -73,7 +73,8 @@ test("下级要权限：不找主人，交给上级；上级答允许 / 拒绝�
   ] as const) {
     const t = await tree();
     const waiting = t.call(t.lead, "wait", { timeout_s: 5 });
-    const child = await t.start(t.lead, "TASK:perm");
+    // 用只读的角色：下级的档比上级低，上级这一档够替它点头（没写模式的角色派出去和上级同一档，同档的要过主人）
+    const child = await t.start(t.lead, "TASK:perm", "reviewer");
     const got = (await waiting) as { events: Record<string, unknown>[] };
     const ev = got.events[0];
     assert.equal(ev?.type, "needs_decision");
