@@ -27,16 +27,19 @@ export function accessOf(
 }
 
 /**
- * 放行这一类动作，放行的人自己至少要在哪一档；不用核的（只读）回 undefined。
+ * 放行这一类动作，放行的人自己至少要在哪一档；不用核的（只是想一想）回 undefined。
  * - 改、删、挪文件：edit；跑命令、上网、换模式、说不清的：auto。
+ * - 读、搜：auto。下级平常读项目里的文件不用问；它来问，说明这次读超出了平常的范围（项目外的文件，
+ *   比如 ~/.ssh、~/.aws 下的）。自己要读这种文件都得问主人的上级（ask、edit 档）不能替它点头——
+ *   权限只能逐级收窄；种类还是下级 agent 自己报的。
  * - 请求的人自己那一档本来就够、它还来问：说明这一件超出了平常的范围（项目外的文件、被判成危险的命令），要 full。
  */
 export function needed(
   kind: ToolKind | undefined,
   asker: Access,
 ): Access | undefined {
-  if (kind === "read" || kind === "search" || kind === "think")
-    return undefined;
+  if (kind === "think") return undefined;
+  if (kind === "read" || kind === "search") return "auto";
   const base: Access =
     kind === "edit" || kind === "delete" || kind === "move" ? "edit" : "auto";
   return covers(asker, base) ? "full" : base;

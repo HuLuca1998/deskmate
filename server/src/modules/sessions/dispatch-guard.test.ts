@@ -24,9 +24,11 @@ async function asking(t: Awaited<ReturnType<typeof tree>>, from = t.lead) {
   return { child, request: got.events[0]?.request_id };
 }
 
-test("权限档：只读不用核；改文件要 edit、跑命令要 auto；请求的人自己那一档本来就够还来问的要 full", () => {
-  assert.equal(needed("read", "ask"), undefined);
-  assert.equal(needed("search", "ask"), undefined);
+test("权限档：想一想不用核；读和搜要 auto（来问就是超出了平常的范围）；改文件要 edit、跑命令要 auto；请求的人自己那一档本来就够还来问的要 full", () => {
+  assert.equal(needed("think", "ask"), undefined);
+  assert.equal(needed("read", "ask"), "auto");
+  assert.equal(needed("search", "edit"), "auto");
+  assert.equal(needed("read", "full"), "auto");
   assert.equal(needed("edit", "ask"), "edit");
   assert.equal(needed("delete", "ask"), "edit");
   assert.equal(needed("edit", "edit"), "full");
