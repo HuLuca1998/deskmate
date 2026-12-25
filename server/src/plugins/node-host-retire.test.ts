@@ -34,3 +34,26 @@ test("命令自己清了缓存再接着干（先清再重建）：等它跑完�
     await p.dispose();
   }
 });
+
+test("没起好的进程不留着复用：下一次调用起一个新的，不是一直拿着坏的那个秒失败", async () => {
+  // 第一次加载就抛错、第二次起正常的插件（机器忙时初始化超时、加载时网络盘卡一下就是这样）
+  const main = `
+    import fs from "node:fs";
+    import path from "node:path";
+    const mark = path.join(import.meta.dirname, "booted-once");
+    if (!fs.existsSync(mark)) {
+      fs.writeFileSync(mark, "1");
+      throw new Error("first boot fails");
+    }
+    export const commands = { ping: (params) => ({ pong: params ?? null, pid: process.pid }) };
+  `;
+  const p = await withPlugin({ main });
+  try {
+    assert.notEqual((await p.call("ping", 1)).code, 0, "第一次起不来");
+    await delay(200);
+    const again = await p.call("ping", 1);
+    assert.equal(again.code, 0, JSON.stringify(again));
+  } finally {
+    await p.dispose();
+  }
+});

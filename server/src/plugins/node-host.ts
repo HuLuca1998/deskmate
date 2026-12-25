@@ -372,7 +372,10 @@ export class NodePluginHosts implements PluginHosts {
         INIT_TIMEOUT_MS,
       )
       .then(() => undefined);
-    p.ready.catch(() => {});
+    // 没起好的进程不留着：不然保温期里的调用都拿到它、立刻再失败，每次失败还给它续保温，插件一直起不来
+    p.ready.catch(() => {
+      if (this.procs.get(id) === p) void this.retire(id);
+    });
     child.onExit((detail) => {
       p.gone = true;
       clearTimeout(p.idle);
