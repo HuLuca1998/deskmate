@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAX_DRAFT_CHARS, MAX_DRAFTS, parseDrafts, putDraft } from "./drafts.ts";
+import { MAX_DRAFT_CHARS, MAX_DRAFTS, parseDrafts, putDraft, withQueued } from "./drafts.ts";
 
 describe("草稿存盘", () => {
   it("读回来逐项检查，坏的丢掉", () => {
@@ -43,4 +43,19 @@ it("草稿带着传好的附件：只有附件也留着；附件坏了整组丢�
   const bad = parseDrafts(JSON.stringify({ a: { text: "hi", at: 1, files: [{ kind: "image", name: "x" }] } }));
   assert.deepEqual(bad.a, { text: "hi", at: 1 });
   assert.equal(parseDrafts(JSON.stringify({ a: { text: "", at: 1, files: [] } })).a, undefined);
+});
+
+it("排着队没发的话跟草稿一起存：字按顺序接在草稿前面、附件并在一起；没有排队的原样", () => {
+  const f = (name: string) => ({ name, kind: "file", stored: name }) as never;
+  const draft = { text: "still typing", files: [f("c.txt")] };
+  assert.equal(withQueued(draft, []), draft);
+  assert.deepEqual(
+    withQueued(draft, [
+      { text: "after this, do X", files: [f("a.png")] },
+      { text: "", files: [f("b.png")] },
+      { text: "then Y", files: [] },
+    ]),
+    { text: "after this, do X\nthen Y\nstill typing", files: [f("a.png"), f("b.png"), f("c.txt")] },
+  );
+  assert.deepEqual(withQueued({ text: "" }, [{ text: "only queued", files: [] }]), { text: "only queued" });
 });

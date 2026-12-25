@@ -53,4 +53,9 @@ export const jobsApi = (service: JobService) => ({
     await service.ownerCancel(rec(body));
     return service.state();
   }) satisfies Handler,
+  /** 主人关一路：{ job }。在跑的先马上停；不要求评分 */
+  jobsCloseJob: (async ({ body }) => {
+    await service.ownerClose(rec(body));
+    return service.state();
+  }) satisfies Handler,
 });

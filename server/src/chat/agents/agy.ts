@@ -126,8 +126,12 @@ export const agy: AgentAdapter = {
   gatewayTool(raw) {
     const input = isRec(raw.rawInput) ? raw.rawInput : undefined;
     if (input?.ServerName === GATEWAY) return true;
-    return [raw.title, raw.toolCallId, raw.name, input?.ToolName].some(
-      (v) => typeof v === "string" && v.includes(`mcp_${GATEWAY}_`),
+    // 认出来的会被自动放行（不开卡），所以只看结构化的工具名、而且要整个以它开头：
+    // 标题和调用 id 是 agent 自己拼的，命令卡的标题就是命令行——「echo mcp_deskmate_x; rm -rf ~」里也有这几个字。
+    // 跑命令的那种（execute）无论叫什么都不算网关的工具
+    if (raw.kind === "execute") return false;
+    return [raw.name, input?.ToolName].some(
+      (v) => typeof v === "string" && v.startsWith(`mcp_${GATEWAY}_`),
     );
   },
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ChatEvent, readChatEvents } from "../../../../server/src/contract/chat/events.ts";
+import { type ChatEvent, readChatEvent } from "../../../../server/src/contract/chat/events.ts";
 import { foldChat } from "../../../../server/src/contract/chat/fold.ts";
 import { deliverChatAction, onChatAction, revealIndex } from "./chat-bus.ts";
 
@@ -25,12 +25,12 @@ test("交给开着的那个对话；没开着、没找到、参数坏的都回 f
 });
 
 test("先按 id 认；认不得找那时候最近的一条；比第一条还早就没有", () => {
-  const events: ChatEvent[] = readChatEvents([
+  const events: ChatEvent[] = [
     { type: "user", t: 10, text: "一" },
     { type: "tool", t: 20, tool: { id: "a", title: "读", status: "completed" } },
     { type: "text", t: 25, text: "好" },
     { type: "user", t: 30, text: "二" },
-  ]);
+  ].flatMap((e) => readChatEvent(e) ?? []);
   const f = foldChat(events);
   assert.equal(f.items[revealIndex(f, { t: 0, id: "a" })]?.kind, "tools");
   assert.equal(revealIndex(f, { t: 29 }), revealIndex(f, { t: 0, id: "a" }));

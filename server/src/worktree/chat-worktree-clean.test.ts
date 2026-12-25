@@ -83,7 +83,20 @@ test("有没进 main 的提交：留着，列出提交；合进 origin/main 以�
   assert.deepEqual(after.commits, []);
 });
 
-test("squash 合并的 PR：推送过、远端分支被删了就算合进；远端分支还在就留着", async () => {
+/** 在远端把这个分支 squash 合进 main（另起一个克隆做），再删掉远端分支：PR 合并后的样子 */
+function squashOnRemote(s: { root: string; origin: string }, branch: string) {
+  const other = path.join(
+    s.root,
+    `merge-${Math.random().toString(36).slice(2)}`,
+  );
+  git(s.root, "clone", "-q", s.origin, other);
+  git(other, "merge", "-q", "--squash", `origin/${branch}`);
+  git(other, "commit", "-qm", "squashed");
+  git(other, "push", "-q", "origin", "main");
+  git(s.origin, "branch", "-D", branch);
+}
+
+test("squash 合并的 PR：推送过、远端分支被删了、改动也确实进了 main 才算合进；远端分支还在就留着", async () => {
   const s = await space();
   s.commit("c.txt", "add c");
   git(s.dir, "push", "-q", "-u", "origin", "deskmate/chat-1");
@@ -91,10 +104,32 @@ test("squash 合并的 PR：推送过、远端分支被删了就算合进；远�
     (await inspectChatSpace(s.project, s.dir, "main")).state,
     "unmerged",
   );
-  git(s.origin, "branch", "-D", "deskmate/chat-1");
+  squashOnRemote(s, "deskmate/chat-1");
   assert.equal(
     (await inspectChatSpace(s.project, s.dir, "main")).state,
     "clean",
+  );
+});
+
+test("PR 被关掉没合（远端分支删了、改动没进 main）：不当成合并了，留着", async () => {
+  const s = await space();
+  s.commit("c.txt", "add c");
+  git(s.dir, "push", "-q", "-u", "origin", "deskmate/chat-1");
+  git(s.origin, "branch", "-D", "deskmate/chat-1");
+  const r = await inspectChatSpace(s.project, s.dir, "main");
+  assert.equal(r.state, "unmerged");
+  assert.deepEqual(r.commits, ["add c"]);
+});
+
+test("合并之后又在本地加了提交没推：那个提交还没进 main，留着", async () => {
+  const s = await space();
+  s.commit("c.txt", "add c");
+  git(s.dir, "push", "-q", "-u", "origin", "deskmate/chat-1");
+  squashOnRemote(s, "deskmate/chat-1");
+  s.commit("d.txt", "one more after the merge");
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "unmerged",
   );
 });
 
@@ -132,4 +167,59 @@ test("基础分支不存在：查不了（failed），不当干净", async () =>
     (await inspectChatSpace(s.project, s.dir, "nope")).state,
     "failed",
   );
+});
+
+test("提交之后把 HEAD 分离到 main：记下的那个分支还有没合并的提交，不算干净；它的分支不会被删", async () => {
+  const s = await space();
+  s.commit("b.txt", "add b");
+  git(s.dir, "switch", "-q", "--detach", "origin/main");
+  // 只看 HEAD 是干净的（旧行为）：再带上记下的分支就查得出来
+  assert.equal(
+    (await inspectChatSpace(s.project, s.dir, "main")).state,
+    "clean",
+  );
+  const r = await inspectChatSpace(
+    s.project,
+    s.dir,
+    "main",
+    true,
+    "deskmate/chat-1",
+  );
+  assert.equal(r.state, "unmerged");
+  assert.equal(r.branch, "deskmate/chat-1");
+  assert.deepEqual(r.commits, ["add b"]);
+  assert.ok(git(s.project, "branch", "--list", "deskmate/chat-1"), "分支还在");
+});
+
+test("记下的分支已经合进基础分支、工作区切到了别的分支：干净；删的是记下的那个，别的分支不动", async () => {
+  const s = await space();
+  git(s.project, "branch", "develop", "main");
+  git(s.dir, "switch", "-q", "--detach", "origin/main");
+  const r = await inspectChatSpace(
+    s.project,
+    s.dir,
+    "main",
+    true,
+    "deskmate/chat-1",
+  );
+  assert.equal(r.state, "clean");
+  assert.equal(
+    await removeChatSpace(s.project, s.dir, "deskmate/chat-1", false),
+    true,
+  );
+  assert.equal(git(s.project, "branch", "--list", "deskmate/chat-1"), "");
+  assert.ok(
+    git(s.project, "branch", "--list", "develop"),
+    "主人自己的分支还在",
+  );
+});
+
+test("要删的分支已经不在了（agent 自己改了名）：不算删失败", async () => {
+  const s = await space();
+  git(s.dir, "branch", "-m", "renamed");
+  assert.equal(
+    await removeChatSpace(s.project, s.dir, "deskmate/chat-1", false),
+    true,
+  );
+  assert.ok(!fs.existsSync(s.dir));
 });

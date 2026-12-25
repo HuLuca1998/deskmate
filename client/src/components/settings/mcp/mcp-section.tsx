@@ -9,6 +9,7 @@ import { useT } from "../../../i18n/use-t.ts";
 import { reducedMotion } from "../../../lib/reduced-motion.ts";
 import { pluginTextKey } from "../../../plugins/plugin-text.ts";
 import { ClearInputButton } from "../../clear-input-button.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { TipButton } from "../../tooltip.tsx";
 import type { SettingsSection } from "../sections.ts";
 import { Segmented } from "../segmented.tsx";
@@ -49,7 +50,7 @@ function McpBadge() {
  */
 function McpManager() {
   const { t } = useT();
-  const { view } = useMcp();
+  const { view, failed, retrying, retry } = useMcp();
   const actions = useMcpActions();
   const { plugins } = usePlugins();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -216,7 +217,9 @@ function McpManager() {
       ) : null}
 
       {/* 服务列表 / 加载 / 空状态 */}
-      {view === undefined ? (
+      {view === undefined && failed ? (
+        <LoadFailed onRetry={retry} busy={retrying} />
+      ) : view === undefined ? (
         <div className="grid place-items-center py-14 text-muted-foreground">
           <LoaderCircle className="size-5 animate-spin" aria-hidden />
         </div>

@@ -3,6 +3,7 @@ import {
   CJK_PUNCT,
   MAX_ATTACHMENTS,
   MAX_FILE_BYTES,
+  refToken,
 } from "../../../../../server/src/contract/chat/attachments.ts";
 
 /**
@@ -101,6 +102,15 @@ export function insertMention(
   const end = at.start + 1 + at.q.length;
   const rest = text.slice(end);
   const pad = dir || rest.startsWith(" ") ? "" : " ";
-  const token = `@${path}${pad}`;
+  // 路径里有空格、@、中文标点的写成带引号的：不然输入框里看着像引用了，发出去只认到第一个空格为止
+  const token = `${refToken(path)}${pad}`;
   return { text: text.slice(0, at.start) + token + rest, caret: at.start + token.length + (pad || dir ? 0 : 1) };
+}
+
+/**
+ * @ 列表上现在画着的结果是不是「上一个关键字」的：新关键字的结果回来之前列表先留着旧的（不闪），
+ * 搜的字本身也比输入慢半拍。这时回车不能直接选——打得快的人会选到别的文件，不细看就发出去了。
+ */
+export function mentionResultsStale(typed: string, searched: string, placeholder: boolean): boolean {
+  return placeholder || typed !== searched;
 }

@@ -118,6 +118,9 @@ export function planJobs(
         args.map((a) => (a === prefix ? tilde(a) : a)),
       ),
       after,
+      // 同一个前缀同时跑两次 npm 会互相弄坏（都在改同一个 lib/node_modules 和锁文件）：排成一条队。
+      // 新机器上一键「全部安装」时，两个包都只等 node，node 一装完会被同时放出来
+      lane: `npm:${prefix}`,
       run: (c) =>
         runCommand(npm, args, { env: withPath(ctx.env, ...dirs), ctx: c }),
     };

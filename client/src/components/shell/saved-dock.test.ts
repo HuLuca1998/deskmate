@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pruneRetiredPanels, RETIRED_PANELS, startupPanel, stripSavedDockExtras } from "./saved-dock.ts";
+import {
+  pruneRetiredPanels,
+  pruneUnknownPanels,
+  RETIRED_PANELS,
+  startupPanel,
+  stripSavedDockExtras,
+} from "./saved-dock.ts";
 
 const makePanel = (id: string, component = id) => ({
   id,
@@ -219,4 +225,86 @@ test("启动停在哪：没恢复出版面就停在首页；恢复了就和上�
   });
   // 恢复出来只剩菜单：补一个首页
   assert.deepEqual(startupPanel(true, ["menu"], "menu"), { addHome: true, active: "home" });
+});
+
+const leaf = (id: string, view: string, size: number) => ({
+  type: "leaf",
+  size,
+  data: { id, views: [view], activeView: view },
+});
+
+test("三层嵌套里收掉一块：隔一层的分支摊平到同向的那一层，不让它换层转 90°", () => {
+  // 根（横）→ [A, 竖向分支 → [只有 mcp 的叶, 横向分支 → [B, C]]]。B、C 本来左右并排
+  const saved = {
+    grid: {
+      orientation: "HORIZONTAL",
+      width: 1200,
+      height: 800,
+      root: {
+        type: "branch",
+        size: 800,
+        data: [
+          leaf("g-a", "menu", 200),
+          {
+            type: "branch",
+            size: 1000,
+            data: [
+              leaf("g-mcp", "mcp", 300),
+              { type: "branch", size: 500, data: [leaf("g-b", "home", 600), leaf("g-c", "chat:1", 400)] },
+            ],
+          },
+        ],
+      },
+    },
+    panels: { menu: makePanel("menu"), mcp: makePanel("mcp"), home: makePanel("home"), "chat:1": makePanel("chat:1") },
+  };
+  const cleaned = pruneRetiredPanels(saved) as {
+    grid: { root: { data: Array<{ type: string; size: number; data: { id: string } }> } };
+  };
+  const kids = cleaned.grid.root.data;
+  assert.deepEqual(
+    kids.map((k) => [k.type, k.data.id]),
+    [
+      ["leaf", "g-a"],
+      ["leaf", "g-b"],
+      ["leaf", "g-c"],
+    ],
+    "B、C 成了根的直接孩子，还是左右并排",
+  );
+  assert.deepEqual(
+    kids.map((k) => k.size),
+    [200, 600, 400],
+    "B、C 按原来的比例分那一格（1000）",
+  );
+});
+
+test("存盘里有不认识的面板：只收掉它，别的面板和分栏原样留着", () => {
+  const saved = {
+    grid: {
+      orientation: "HORIZONTAL",
+      width: 1200,
+      height: 800,
+      root: {
+        type: "branch",
+        size: 800,
+        data: [leaf("g-menu", "menu", 200), leaf("g-new", "from-the-future", 400), leaf("g-chat", "chat:1", 600)],
+      },
+    },
+    panels: { menu: makePanel("menu"), "from-the-future": makePanel("from-the-future"), "chat:1": makePanel("chat:1") },
+    activeGroup: "g-new",
+  };
+  const known = (id: string) => id === "menu" || id.startsWith("chat:");
+  const cleaned = pruneUnknownPanels(saved, known) as {
+    panels: Record<string, unknown>;
+    activeGroup: string;
+    grid: { root: { data: Array<{ data: { id: string } }> } };
+  };
+  assert.deepEqual(Object.keys(cleaned.panels), ["menu", "chat:1"]);
+  assert.deepEqual(
+    cleaned.grid.root.data.map((k) => k.data.id),
+    ["g-menu", "g-chat"],
+  );
+  assert.equal(cleaned.activeGroup, "g-menu", "激活的那组没了就落到剩下的第一组");
+  const allKnown = { ...saved, panels: { menu: makePanel("menu") } };
+  assert.equal(pruneUnknownPanels(allKnown, known), allKnown, "都认识就原样返回");
 });

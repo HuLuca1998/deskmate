@@ -22,6 +22,7 @@ import {
 import { i18n } from "../i18n/index.ts";
 import { LOCALES } from "../i18n/language.ts";
 import { qk } from "../lib/query-keys.ts";
+import { notifySaveFailed } from "../lib/save-failed.ts";
 import { registerPluginTexts } from "../plugins/plugin-text.ts";
 import { useAction } from "./use-action.ts";
 
@@ -31,18 +32,36 @@ import { useAction } from "./use-action.ts";
  */
 
 /** 插件列表；还没取到时 loaded 为 false（这时别把「没有」当成「插件都没了」去收面板） */
-export function usePlugins(): { plugins: readonly PluginInfo[]; loaded: boolean } {
-  const { data } = useQuery({ queryKey: qk.plugins, queryFn: listPlugins, staleTime: Number.POSITIVE_INFINITY });
+export function usePlugins(): {
+  plugins: readonly PluginInfo[];
+  loaded: boolean;
+  /** 清单没取到（不是一个都没装） */
+  failed: boolean;
+  retrying: boolean;
+  retry(): void;
+} {
+  const { data, isError, isFetching, refetch } = useQuery({
+    queryKey: qk.plugins,
+    queryFn: listPlugins,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   // 插件的文字登记成词条，各处照常按键翻（plugins/plugin-text.ts）；在画之前登记，同一份列表只登记一次
   useMemo(() => {
     if (data) registerPluginTexts(i18n, LOCALES, data);
   }, [data]);
-  return { plugins: data ?? [], loaded: data !== undefined };
+  // 取失败也算「有结论了」（按没有插件画）：不然等它的地方（对话的工作台）会一直空着，对话正文都出不来
+  return {
+    plugins: data ?? [],
+    loaded: data !== undefined || isError,
+    failed: isError && data === undefined,
+    retrying: isFetching,
+    retry: () => void refetch(),
+  };
 }
 
 /**
  * 一个插件的设置。改的时候先按本地算的画（乐观更新），回复到了以回复为准；
- * 没改上就作废重取，不弹提示（和 useSettings 一样，拖滑杆一秒改很多次）。
+ * 没改上就改回原来的值、限速提示一次，再重取（和 useSettings 一样）。
  */
 export function usePluginSettings(id: string): {
   settings: PluginSettings | undefined;
@@ -64,7 +83,11 @@ export function usePluginSettings(id: string): {
       queryClient.setQueryData<PluginSettings>(k, { ...current, values: { ...current.values, [field]: value } });
       updatePluginSettings(id, { [field]: value }).then(
         (saved) => queryClient.setQueryData(k, saved),
-        () => void queryClient.invalidateQueries({ queryKey: k }),
+        () => {
+          queryClient.setQueryData(k, current);
+          notifySaveFailed();
+          void queryClient.invalidateQueries({ queryKey: k });
+        },
       );
     },
     [queryClient, id],

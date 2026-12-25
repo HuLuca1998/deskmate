@@ -166,6 +166,8 @@ test("路径变了：合一批再跑；路径还不存在不报错", async () =>
     s.triggers.arm("b", [
       { command: "scan", paths: [dir, path.join(dir, "missing")] },
     ]);
+    // macOS 的 fs.watch 刚挂上那一小会儿收不到变化：全量并行跑时这里偶尔整批漏掉，等它挂稳再写
+    await delay(200);
     fs.writeFileSync(path.join(dir, "a"), "1");
     fs.writeFileSync(path.join(dir, "b"), "2");
     for (let i = 0; i < 100 && s.runs.length === 0; i++) await delay(20);
@@ -378,5 +380,25 @@ test("chatDeleted：命令收删掉的对话；上一次没跑完时攒着，一
   } finally {
     triggers.stop();
     presence.stop();
+  }
+});
+
+test("路径一直在变（日志、构建在写）：不等它安静下来，攒够最长等待就先跑一次", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trig-busy-"));
+  const s = setup();
+  try {
+    s.triggers.arm("b", [{ command: "scan", paths: [dir] }]);
+    await delay(200);
+    let during = 0;
+    // 每 100 毫秒写一次，连写 3 秒：间隔一直小于去抖的 300 毫秒
+    for (let i = 0; i < 30; i++) {
+      fs.writeFileSync(path.join(dir, "busy.log"), String(i));
+      await delay(100);
+      during = s.runs.length;
+    }
+    assert.ok(during >= 1, `还在写的时候就该跑过了，实际 ${during} 次`);
+  } finally {
+    s.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

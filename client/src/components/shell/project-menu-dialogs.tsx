@@ -57,6 +57,8 @@ export function ConfirmDialog(props: Base & { title: string; note: string; confi
 export function RenameDialog(props: Base & { initial: string; onConfirm(title: string): void }) {
   const { t } = useT();
   const [value, setValue] = useState(props.initial);
+  // 动过输入框才提示「不能空着」：还没起名的对话一打开就是空的，那时不唠叨
+  const [touched, setTouched] = useState(false);
   // 清空了不保存：悄悄变回「新对话」不是主人想要的（找茬 C20）
   const empty = value.trim() === "";
   const submit = () => {
@@ -73,14 +75,24 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
         placeholder={label}
         aria-label={label}
         className="select-text"
-        onChange={(e) => setValue(e.currentTarget.value)}
+        onChange={(e) => {
+          setTouched(true);
+          setValue(e.currentTarget.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
+            setTouched(true);
             submit();
           }
         }}
       />
+      {/* 清空了按回车没反应：说一声为什么，不让主人以为卡住了 */}
+      {empty && touched ? (
+        <p role="status" className="m-0 text-caption text-muted-foreground">
+          {t("shell:projects.renameEmpty")}
+        </p>
+      ) : null}
       <DialogFooter>
         <TipButton
           label={cancel}

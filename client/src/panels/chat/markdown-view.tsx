@@ -123,10 +123,16 @@ function block(b: Block, i: number): ReactNode {
         {
           key: i,
           start: b.ordered ? b.start : undefined,
-          className: `my-2 space-y-1 pl-5 marker:text-muted-foreground ${b.ordered ? "list-decimal" : "list-disc"}`,
+          // 子列表贴着上一项，不再留整段的上下间距
+          className: `my-2 space-y-1 pl-5 marker:text-muted-foreground [li>&]:mt-1 [li>&]:mb-0 ${b.ordered ? "list-decimal" : "list-disc"}`,
         },
-        // biome-ignore lint/suspicious/noArrayIndexKey: 块和单元格只往后加、原地变，位置就是身份
-        b.items.map((item, j) => <li key={j}>{inlines(item)}</li>),
+        b.items.map((item, j) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 块和单元格只往后加、原地变，位置就是身份
+          <li key={j}>
+            {inlines(item)}
+            {b.nested?.[j]?.map(block)}
+          </li>
+        )),
       );
     case "table":
       return (

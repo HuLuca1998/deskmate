@@ -1,7 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "../i18n/use-t.ts";
+import { actionKey } from "../lib/action-key.ts";
 import { ApiError } from "../lib/http.ts";
+import { singleFlight } from "../lib/single-flight.ts";
 
 /**
  * 写操作的唯一出口（docs/rules/15-api.md §8，照 live-relay 的 useAction）：
@@ -12,22 +14,29 @@ export function useAction<A extends unknown[], R>(
 ): { run: (...args: A) => Promise<R | undefined>; pending: boolean } {
   const { t } = useT();
   const [pending, setPending] = useState(false);
+  // 还没回来的那些调用：同一件事（参数一样）连点两下只发一次，两下拿到的是同一个结果；
+  // 几件不同的事同时在跑时，等它们都回来才算不忙（以前先回来的那个会把「进行中」提前撤掉）
+  const running = useRef(singleFlight<R | undefined>()).current;
   const run = useCallback(
-    async (...args: A) => {
+    (...args: A) => {
       setPending(true);
-      try {
-        return await action(...args);
-      } catch (err) {
-        const e = err instanceof ApiError ? err : new ApiError(50000, "err.internal");
-        toast.error(t(`messages:${e.msg}`, e.params), {
-          description: e.traceId ? t("messages:traceId", { id: e.traceId }) : undefined,
-        });
-        return undefined;
-      } finally {
-        setPending(false);
-      }
+      return running.run(
+        actionKey(args),
+        async () => {
+          try {
+            return await action(...args);
+          } catch (err) {
+            const e = err instanceof ApiError ? err : new ApiError(50000, "err.internal");
+            toast.error(t(`messages:${e.msg}`, e.params), {
+              description: e.traceId ? t("messages:traceId", { id: e.traceId }) : undefined,
+            });
+            return undefined;
+          }
+        },
+        () => setPending(false),
+      );
     },
-    [action, t],
+    [action, t, running],
   );
   return { run, pending };
 }

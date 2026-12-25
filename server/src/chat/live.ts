@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption, SessionStatus } from "../contract/chat/views.ts";
+import { readyChildEnv } from "../env/child-env.ts";
 import type { OwnerService, Settled } from "../modules/owner/service.ts";
-import { AgentLink, type SessionSetup, type SteerOutcome } from "./acp/link.ts";
+import { AgentLink, type SteerOutcome } from "./acp/link.ts";
 import {
   formAsk,
   type MetaPatch,
@@ -11,10 +12,11 @@ import {
   permissionAsk,
   toolPatch,
 } from "./acp/normalize.ts";
-import type { Launch } from "./acp/process.ts";
+import type { Launch, Transport } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
+import { launchEnv, sessionSetup } from "./live-launch.ts";
 import type { StoredSession } from "./store.ts";
 
 /**
@@ -43,6 +45,8 @@ export interface LiveDeps {
   ready?(): Promise<void>;
   idleMs: number;
   quietMs?: number;
+  /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
+  stopGraceMs?: number;
   /**
    * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
    * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子
@@ -68,6 +72,8 @@ export interface LiveDeps {
 const QUIET_MS = 3000;
 /** 两家都认的压缩命令 */
 const COMPACT = "/compact";
+/** 点了停止之后给 agent 自己收尾的时间 */
+const STOP_GRACE_MS = 10_000;
 
 export class LiveSession {
   private readonly d: LiveDeps;
@@ -77,6 +83,8 @@ export class LiveSession {
   private opening: Promise<AgentLink> | undefined;
   /** 握过手、还在接会话的那条连接（只为读 hello） */
   private handshaken: AgentLink | undefined;
+  /** 起了进程、握手还没回来的那一段：手里只有进程 */
+  private launching: Transport | undefined;
   private running = false;
   /** 一轮进行中并进来的话（whenBusy 是 merge 的那家）：先回来的那一轮不算结束，等它们都回来 */
   private merged: Promise<string>[] = [];
@@ -90,6 +98,9 @@ export class LiveSession {
   private closing = false;
   /** 这一轮里主人点过停止（进程还没起好时没有连接可通知，起好后凭它不再发话） */
   private stopAsked = false;
+  /** 点了停止、agent 到点还没停，连接是我们关掉的：不算出错 */
+  private stopForced = false;
+  private stopGuard: NodeJS.Timeout | undefined;
   /** 这一轮里进程自己退出过：出错已经记了，prompt 那头不再记一遍 */
   private exited = false;
   private waiting = 0;
@@ -135,37 +146,44 @@ export class LiveSession {
   private async open(): Promise<AgentLink> {
     const d = this.d;
     this.closing = false;
+    // 上一次握过手的连接不留到这一次：留着的话，这次握手挂住时强停会去关那条早就没了的旧连接，新起的进程没人收
+    this.handshaken = undefined;
     d.status("starting");
     await d.ready?.().catch(() => undefined);
     const s = d.stored();
     let opened: AgentLink | undefined;
     const agent = this.agent;
     const bridge = d.bridge?.();
-    // 不许用自带子 agent 的进程级开关（有的话）：只在走 Deskmate 派活时带
-    const native = bridge ? agent.noNativeAgentsEnv?.(process.env) : undefined;
-    // 项目环境变量：只差进环境（以找 agent 时读到的 shell 环境为底，process.ts 再并）
-    const project = await d.env?.();
+    // 项目环境变量、不许用自带子 agent 的开关、压缩线：只差进环境（以主人 shell 的那份为底，process.ts 再并）
     this.compactAt = d.compactAt?.();
-    const compact =
-      this.compactAt === undefined
-        ? undefined
-        : agent.compactEnv?.(this.compactAt, { ...process.env, ...native });
-    const extra = { ...project, ...native, ...compact };
-    const env = Object.keys(extra).length > 0 ? extra : undefined;
+    const env = launchEnv(agent, {
+      base: await readyChildEnv(),
+      project: await d.env?.(),
+      bridged: bridge !== undefined,
+      compactAt: this.compactAt,
+    });
     await loadAcp();
-    const link = await AgentLink.open(
-      d.launch(
-        env ? { command: agent.command, args: agent.args, env } : agent,
-        d.cwd(),
-      ),
-      {
-        update: (p) => this.onUpdate(p),
-        permission: (p, signal) => this.onPermission(p, signal),
-        elicit: (p, signal) => this.onElicit(p, signal),
-        exit: (detail) => this.onExit(opened, detail),
-      },
-      d.version,
+    // 握手回来之前连接还没交到手里：先把进程记着，握手挂住时强停、关闭才收得到它
+    const transport = d.launch(
+      env ? { command: agent.command, args: agent.args, env } : agent,
+      d.cwd(),
     );
+    this.launching = transport;
+    let link: AgentLink;
+    try {
+      link = await AgentLink.open(
+        transport,
+        {
+          update: (p) => this.onUpdate(p),
+          permission: (p, signal) => this.onPermission(p, signal),
+          elicit: (p, signal) => this.onElicit(p, signal),
+          exit: (detail) => this.onExit(opened, detail),
+        },
+        d.version,
+      );
+    } finally {
+      this.launching = undefined;
+    }
     opened = link;
     this.handshaken = link;
     // 主人在起进程途中归档、删掉了（close()）：不再往下接，进程关掉
@@ -175,7 +193,7 @@ export class LiveSession {
     try {
       alive();
       const servers = d.mcpServers(link.hello.http);
-      const setup = this.setupFor(bridge);
+      const setup = sessionSetup(agent, bridge);
       let config: ConfigOption[] | undefined;
       if (s.acpId) {
         this.replaying = true;
@@ -183,6 +201,9 @@ export class LiveSession {
           .reopen(s.acpId, d.cwd(), servers, setup)
           .catch(() => undefined);
         this.replaying = false;
+        // 卡在接旧会话时被强停（连接被关掉了）：不是接不上，上下文没丢——不记「不记得了」，这一轮照停下收
+        if (!config && this.stopForced)
+          throw new Error("stopped while opening");
         // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
         if (!config)
           d.record({
@@ -221,7 +242,8 @@ export class LiveSession {
         }
       }
     } catch (err) {
-      this.closing = true;
+      // 不动 closing：它的意思是「主人关的」。以前出错也借它，结果建会话失败（没登录、配置被拒）
+      // 被 prompt() 记成「已停止」，主人看不到出错原因
       link.close();
       throw err;
     }
@@ -229,27 +251,6 @@ export class LiveSession {
     this.report();
     this.armIdle();
     return link;
-  }
-
-  /** 建会话、接会话要多带的：系统提示词按这家的写法放，拦自带子 agent 的目录让适配写好再挂 */
-  private setupFor(
-    bridge: ReturnType<NonNullable<LiveDeps["bridge"]>>,
-  ): SessionSetup | undefined {
-    if (!bridge) return undefined;
-    const agent = this.agent;
-    const setup: SessionSetup = {};
-    if (bridge.systemPrompt !== undefined) {
-      setup.systemPrompt = bridge.systemPrompt;
-      const meta = agent.systemPromptMeta?.(bridge.systemPrompt);
-      if (meta) setup.meta = meta;
-    }
-    if (bridge.agentDir !== undefined && agent.noNativeAgentsDir)
-      try {
-        setup.dirs = [agent.noNativeAgentsDir(bridge.agentDir)];
-      } catch {
-        // 目录写不了：少一道硬拦，系统提示词和事件流里的认定还在
-      }
-    return setup;
   }
 
   /** 这个对话用的那家 agent 的适配（怎么起、标准之外的写法） */
@@ -297,6 +298,7 @@ export class LiveSession {
     this.running = true;
     this.ended = false;
     this.stopAsked = false;
+    this.stopForced = false;
     this.exited = false;
     clearTimeout(this.idle);
     let stop = "error";
@@ -306,27 +308,32 @@ export class LiveSession {
       this.report();
       if (!this.stopAsked && this.overLine()) await this.compact(link);
       // 进程还在起的时候主人就点了停止：那时没有连接可通知，这里接住，不把这句话发出去
+      // 这一句真发出去了才算拼过：途中点了停止、发的时候出错都留着，下一句还带
       const preface = this.preface;
-      this.preface = undefined;
       const extra = this.stopAsked ? undefined : attach?.(link.hello);
       const said = `${text}${extra?.tail ?? ""}`;
       stop = this.stopAsked
         ? "cancelled"
         : text.trim() === COMPACT && !preface
           ? await this.compact(link)
-          : await link.prompt(
-              this.acpId,
-              preface === undefined ? said : `${preface}\n\n${said}`,
-              extra?.blocks,
-            );
+          : await link
+              .prompt(
+                this.acpId,
+                preface === undefined ? said : `${preface}\n\n${said}`,
+                extra?.blocks,
+              )
+              .then((r) => {
+                if (preface !== undefined) this.preface = undefined;
+                return r;
+              });
       // 并进来的话（adr-036 §4.4）：agy 收到一轮中途的话时上一轮先以正常结束收场，再接着干；等它们都回来才算这一轮结束
       while (this.merged.length > 0) {
         const next = this.merged.shift();
         if (next) stop = await next;
       }
     } catch (err) {
-      // 主人那边关的（归档、删除）：这一轮算停下，不记成出错
-      if (this.closing) stop = "cancelled";
+      // 主人那边关的（归档、删除）、点了停止后被强停的：这一轮算停下，不记成出错
+      if (this.closing || this.stopForced) stop = "cancelled";
       // 进程中途退出的 onExit 已经记过一条，不再记第二条
       else if (!this.exited)
         d.record({
@@ -337,6 +344,9 @@ export class LiveSession {
         });
     } finally {
       this.running = false;
+      clearTimeout(this.stopGuard);
+      // 这一轮中途出错时并进来的话还没等完：丢掉，别让它们的结果算到下一轮头上
+      this.merged = [];
       if (!this.ended) d.record({ t: Date.now(), type: "turnEnd", stop }, true);
       this.report();
       this.armIdle();
@@ -415,6 +425,24 @@ export class LiveSession {
     this.stopAsked = true;
     this.d.owner.settleSession(this.id, "cancelled");
     this.d.settle?.("cancelled");
+    // agent 不理这条通知（卡死、握手时挂住、MCP 下游不回）就永远停不下来：给它一小会儿，到点还在跑就把连接关掉。
+    // 会话在 agent 那边还留着，主人下次说话时接上
+    clearTimeout(this.stopGuard);
+    this.stopGuard = setTimeout(() => {
+      if (!this.running) return;
+      const stuck = this.link ?? (this.opening ? this.handshaken : undefined);
+      if (stuck) {
+        this.stopForced = true;
+        stuck.close();
+        return;
+      }
+      // 握手都还没回来就挂住了：连接还没交到手里，直接收进程
+      if (this.opening && this.launching) {
+        this.stopForced = true;
+        this.launching.kill();
+      }
+    }, this.d.stopGraceMs ?? STOP_GRACE_MS);
+    this.stopGuard.unref?.();
     await this.link?.cancel(this.acpId).catch(() => undefined);
   }
 
@@ -437,6 +465,8 @@ export class LiveSession {
     this.closing = true;
     this.link?.close();
     this.link = undefined;
+    // 握手途中被关（归档、删除、退出）：进程还没交到 link 手里，这里收
+    this.launching?.kill();
     this.d.owner.settleSession(this.id, "expired");
     this.d.settle?.("expired");
   }
@@ -462,7 +492,7 @@ export class LiveSession {
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
     this.d.settle?.("expired");
-    if (!this.closing)
+    if (!this.closing && !this.stopForced)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
         true,

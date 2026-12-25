@@ -17,7 +17,7 @@ import { MetricsView } from "./views/metrics-view.tsx";
 /**
  * 一个组件格：把组件交来的数据画出来（adr-004 §8：组件只交数据，界面层来画）。
  * 只按格子排版：字号、留白按 1×1 = 44 的基准写，用 --w、--h（占几格）调，缩放由首页统一做。
- * 每一格包一层出错兜底：一个组件出错只坏它自己那一格，不连累别的（docs/rules/13-client.md）。
+ * 每一格包一层出错兜底：一个组件出错只坏它自己那一格，不连累别的（client/AGENTS.md）。
  */
 
 function useView(spec: WidgetSpec, size: CellSize): WidgetView {

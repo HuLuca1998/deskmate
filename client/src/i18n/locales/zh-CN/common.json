@@ -1,5 +1,7 @@
 {
   "close": "关闭",
+  "loadFailed": "没取到",
+  "retry": "重试",
   "widgetFailed": "这个组件出错了",
   "disabledWidget": "已停用：{{name}}",
   "errors": {
@@ -15,5 +17,7 @@
     "hideDetails": "收起出错说明",
     "noMessage": "没有附带具体说明",
     "logLabel": "运行日志"
-  }
+  },
+  "saveFailed": "没存上，已改回原来的值",
+  "copyFailed": "没复制上，可以手动选中再复制"
 }

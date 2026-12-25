@@ -43,7 +43,14 @@ export class EventHub {
       this.recent.push(event);
       if (this.recent.length > REPLAY_WINDOW) this.recent.shift();
     }
-    for (const listener of this.listeners) listener(event);
+    // 一个订阅者出错不连累别的订阅者，也不冒回发事件的业务代码
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch (err) {
+        console.warn(`[events] ${type} listener failed:`, err);
+      }
+    }
     return event;
   }
 

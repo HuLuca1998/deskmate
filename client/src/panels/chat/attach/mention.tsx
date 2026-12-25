@@ -7,7 +7,7 @@ import { listFiles } from "../../../api/chat.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { qk } from "../../../lib/query-keys.ts";
 import { insertRef } from "../composer-bus.ts";
-import { insertMention, mentionAt } from "./model.ts";
+import { insertMention, mentionAt, mentionResultsStale } from "./model.ts";
 
 /**
  * @ 引用项目里的文件（adr-033 §6）：光标前在打 @ 就在输入框上方弹出搜索，↑↓ 选、回车或 Tab 插进去、Esc 关；
@@ -34,6 +34,15 @@ export function useMention(
     placeholderData: keepPreviousData,
   });
   const list = open ? (hits.data ?? []) : [];
+  /**
+   * 画着的还是上一个关键字的结果（或者这个关键字的结果一条都还没到）。
+   * 这个关键字本来就有缓存、只是在后台重取的不算：画着的就是它的结果，主人用方向键选了第 3 条再回车，
+   * 不能因为「正在取」就改成等结果到了选第 1 条
+   */
+  const waiting = hits.isPlaceholderData || (hits.isFetching && hits.data === undefined);
+  const stale = open && mentionResultsStale(at?.q ?? "", q, waiting);
+  /** 结果还没到就按了回车：记下是哪个关键字，结果一到就选第一条 */
+  const [wantPick, setWantPick] = useState<string | null>(null);
   // 换了搜的字：选中回到第一条
   const [lastQ, setLastQ] = useState(q);
   if (lastQ !== q) {
@@ -90,11 +99,30 @@ export function useMention(
     place(pos + lead.length + 1);
   };
 
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const first = list[0];
+  useEffect(() => {
+    if (wantPick === null) return;
+    if (!open || at?.q !== wantPick || hits.isError) {
+      setWantPick(null);
+      return;
+    }
+    if (stale) return;
+    if (first) pickRef.current(first);
+    setWantPick(null);
+  }, [wantPick, open, at?.q, stale, first, hits.isError]);
+
   /** 弹出时接管上下键、回车、Tab、Esc；接管了回 true，输入框就别再处理（比如回车发送） */
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (!open || !at || e.nativeEvent.isComposing) return false;
     if (e.key === "Escape") {
       setDismissed(at.start);
+      return true;
+    }
+    const choose = (e.key === "Enter" && !e.shiftKey) || e.key === "Tab";
+    if (choose && stale) {
+      setWantPick(at?.q ?? "");
       return true;
     }
     if (list.length === 0) return false;
@@ -103,7 +131,7 @@ export function useMention(
       setIndex((i) => (i + d + list.length) % list.length);
       return true;
     }
-    if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+    if (choose) {
       const hit = list[Math.min(index, list.length - 1)];
       if (hit) pick(hit);
       return true;
@@ -218,7 +246,7 @@ export function MentionMirror({
   const parts: React.ReactNode[] = [];
   let from = 0;
   for (const r of refs) {
-    const end = r.at + 1 + r.path.length;
+    const end = r.end;
     parts.push(text.slice(from, r.at));
     parts.push(
       <mark

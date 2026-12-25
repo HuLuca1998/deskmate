@@ -7,95 +7,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import { readPluginList } from "../contract/plugins/info.ts";
 import { readProcesses } from "../contract/processes.ts";
-import { testCore } from "../testing/core.ts";
 import { callFailed } from "./node-host.ts";
+import { alive, until, withPlugin } from "./node-host-harness.test.ts";
 import { RemoteError } from "./rpc.ts";
 
 /** 插件接口 3.0 整条线（adr-034）：真 core、真子进程、经 HTTP 转来的页面调用 */
-
-const FIXTURE = path.join(
-  import.meta.dirname,
-  "..",
-  "testing",
-  "fixture-plugin",
-);
-
-/** 「取仓库」= 把本地目录拷过去 */
-const copyGit = {
-  clone: async (source: string, _ref: string | undefined, dest: string) => {
-    fs.cpSync(source, dest, { recursive: true });
-    return "0".repeat(40);
-  },
-};
-
-async function withPlugin(opts: { main?: string; warmMs?: number } = {}) {
-  const src = fs.mkdtempSync(path.join(os.tmpdir(), "plugin-src-"));
-  fs.cpSync(FIXTURE, src, { recursive: true });
-  if (opts.main) fs.writeFileSync(path.join(src, "main.js"), opts.main);
-  const core = await testCore({
-    git: copyGit,
-    ...(opts.warmMs !== undefined ? { pluginWarmMs: opts.warmMs } : {}),
-  });
-  const staged = (await core.services.plugins.inspect(src, undefined)) as {
-    token: string;
-  };
-  await core.services.plugins.install(staged.token);
-  const post = async (route: string, body: unknown) => {
-    const res = await fetch(`${core.endpoint.base}${route}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${core.endpoint.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    return (await res.json()) as {
-      code: number;
-      data: unknown;
-      params?: Record<string, unknown>;
-    };
-  };
-  const relay = (method: string, params: unknown, frame = "f1") =>
-    post("/api/v1/plugins/relayPageCall", {
-      id: "bench",
-      method,
-      params,
-      frame,
-    });
-  const call = (method: string, params?: unknown) =>
-    relay("call", { method, params: params ?? null });
-  const ping = async () => {
-    const r = await call("ping", 1);
-    assert.equal(r.code, 0, JSON.stringify(r));
-    return r.data as { pid: number; pong: unknown };
-  };
-  return {
-    core,
-    relay,
-    call,
-    post,
-    ping,
-    running: () => core.services.pluginHost.isRunning("bench"),
-    async dispose() {
-      await core.dispose();
-      fs.rmSync(src, { recursive: true, force: true });
-    },
-  };
-}
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const until = async (ok: () => boolean, ms = 3000) => {
-  for (let t = 0; t < ms && !ok(); t += 20) await delay(20);
-  return ok();
-};
 
 test("插件开着也没有进程；页面调命令时才起，闲过保温时间就退，下次再起新的", async () => {
   const p = await withPlugin({ warmMs: 200 });
@@ -454,6 +370,28 @@ test("让进程退时它手上的命令先做完：跑到一半清缓存（宿�
   }
 });
 
+test("等旧进程退的那一小段里插件被停了：等完不再起新进程", async () => {
+  const p = await withPlugin({ warmMs: 5_000 });
+  try {
+    await p.ping();
+    // retire 是私有的：这里要的就是「旧进程正在退」这一小段，别的路都要靠掐时间才撞得上
+    const host = p.core.services.pluginHost as unknown as {
+      retire(id: string): Promise<void>;
+      run(id: string, command: string, params: unknown): Promise<unknown>;
+      stop(id: string): Promise<void>;
+    };
+    const leaving = host.retire("bench");
+    const late = host.run("bench", "ping", 1);
+    const stopped = host.stop("bench");
+    // 以前：等之前查过「没在停」，等完就直接起了新进程——插件已经停了，起的还是它的代码
+    await assert.rejects(late);
+    await Promise.all([leaving, stopped]);
+    assert.equal(p.running(), false);
+  } finally {
+    await p.dispose();
+  }
+});
+
 test("页面按路径订文件变化（3.1）：宿主替它听，变了只推给它；页面关了就停；路径不对不收", async () => {
   const p = await withPlugin();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "watch-"));
@@ -473,8 +411,14 @@ test("页面按路径订文件变化（3.1）：宿主替它听，变了只推�
     );
     assert.deepEqual(r.data, { watching: 1 }, "不存在的那处听不上");
     assert.equal(p.running(), false, "听文件不用起插件进程");
-    fs.writeFileSync(path.join(dir, "a.txt"), "1");
-    assert.ok(await until(() => got.some((g) => g.topic === "deskmate.fs")));
+    // 系统的文件监听要一小会儿才真的听上（机器忙时更久），那之前写的不会报：隔一会儿再写一次，直到收到为止。
+    // 只写一次的话，全量并行跑测试时偶尔正好赶在它听上之前，就永远等不到
+    const seen = () => got.some((g) => g.topic === "deskmate.fs");
+    for (let i = 0; i < 40 && !seen(); i++) {
+      fs.writeFileSync(path.join(dir, "a.txt"), String(i));
+      await delay(250);
+    }
+    assert.ok(seen(), "写了文件，订的页面收到了");
     const ev = got.find((g) => g.topic === "deskmate.fs");
     assert.equal(ev?.to, "f1", "只推给订的那个页面");
     assert.ok(

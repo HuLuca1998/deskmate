@@ -359,6 +359,15 @@ export function readManifest(raw: unknown): ManifestResult {
   // 给 agent 工具要主人知道：有工具就得写 permissions.tools，写了就得有工具
   if (permissions.tools !== commands.tools.length > 0)
     errors.push("permissions.tools");
+  // 「永远每次问」「免问」里的名字要是清单里真有的工具：写错一个字清单照样合格的话，
+  // 那道「每次都问」的保护就悄悄没了，主人还能点「以后都直接用」
+  const toolNames = new Set(commands.tools.map((t) => t.name));
+  for (const key of ["alwaysAsk", "freeTools"] as const)
+    if (
+      (permissions[key] ?? []).some((n) => !toolNames.has(n)) &&
+      !errors.includes(`permissions.${key}`)
+    )
+      errors.push(`permissions.${key}`);
   const launcher = readList(
     c.launcher,
     "contributes.launcher",

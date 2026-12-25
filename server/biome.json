@@ -6,5 +6,21 @@
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/contract/mcp.test.ts",
+        "src/mcp/downstreams.test.ts",
+        "src/modules/mcp/service.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noTemplateCurlyInString": "off"
+          }
+        }
+      }
+    }
+  ]
 }

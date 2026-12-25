@@ -16,7 +16,7 @@
     "active": "{{count}} sessions mounted",
     "none": "No mounted sessions"
   },
-  "askNote": "“Ask every time” currently blocks tool calls and instructs the agent to ask you to switch it to “Auto” here; interactive approval prompts will replace this once available.",
+  "askNote": "Tools set to \"Ask me each time\": when an agent calls one, a card appears in that conversation and waits for your decision. To skip that step, set the tool to \"Use directly\".",
   "empty": {
     "title": "No MCP servers yet",
     "note": "Tools provided by plugins and MCP servers you add will appear here."
@@ -107,7 +107,6 @@
     "pasteLabel": "MCP Config JSON",
     "pasteHint": "Accepts standard {\"mcpServers\": {...}} format (Claude Desktop, Cursor) to add one or more servers at once.",
     "pasteParsed": "Detected {{count}} server(s): {{names}}",
-    "pasteInvalid": "Could not parse config. Check JSON syntax and make sure only stdio or HTTP servers are used.",
     "name": "Server name",
     "namePlaceholder": "e.g. filesystem or github",
     "description": "Description (optional)",
@@ -129,6 +128,10 @@
     "noticeEncrypt": "Environment variable and header values are encrypted before saving.",
     "cancel": "Cancel",
     "submit": "Add",
-    "added": "Added MCP server."
+    "added": "Added MCP server.",
+    "pasteBadJson": "This isn't valid JSON. Check the brackets, quotes and commas.",
+    "pasteEmpty": "No servers found. Expected something like {\"mcpServers\": {\"name\": {…}}}.",
+    "pasteBadServers": "Couldn't read these servers: {{names}}. Each one needs a command (local) or a url (http); the older sse type isn't supported.",
+    "pasteTooMany": "You can add at most 50 servers at once."
   }
 }

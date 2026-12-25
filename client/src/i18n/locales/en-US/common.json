@@ -1,5 +1,7 @@
 {
   "close": "Close",
+  "loadFailed": "Couldn't load",
+  "retry": "Retry",
   "widgetFailed": "This widget failed",
   "disabledWidget": "Disabled: {{name}}",
   "errors": {
@@ -15,5 +17,7 @@
     "hideDetails": "Hide error details",
     "noMessage": "No additional details provided",
     "logLabel": "Logs"
-  }
+  },
+  "saveFailed": "Couldn't save. The previous value was restored.",
+  "copyFailed": "Couldn't copy. Select the text and copy it by hand."
 }

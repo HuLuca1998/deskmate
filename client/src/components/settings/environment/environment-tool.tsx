@@ -19,7 +19,7 @@ import { MissingActions, StatusMedallion, ToolIconBtn } from "./environment-tool
  */
 export function ToolCard({ id }: { id: ToolId }) {
   const { t, locale } = useT();
-  const { env, terminal, remove } = useEnvironment();
+  const { env, failed, terminal, remove } = useEnvironment();
   const { selected } = useEnvStore();
   const tool = env?.tools.find((x) => x.id === id);
 
@@ -32,6 +32,8 @@ export function ToolCard({ id }: { id: ToolId }) {
     if (pinnedMissing) setExpanded(true);
   }, [pinnedMissing]);
 
+  // 整份没取到时上面已经说了「没取到」，这里不再摆一排永远不结束的占位
+  if (!tool && failed) return null;
   if (!tool) return <div className="-my-1.5 h-[60px] rounded-xl bg-secondary/25" />;
 
   const name = t(`settings:env.tool.${id}.name`);

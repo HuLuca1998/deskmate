@@ -33,12 +33,14 @@ export function splitBlocks(source: string): {
       }
       start = -1;
     } else {
-      if (fence === undefined && m) fence = (m[1] ?? "`")[0];
+      // 结束的围栏要同一种字、至少和开头一样长：四个反引号里套三个反引号（写 Markdown 示例的标准写法）不算结束
+      if (fence === undefined && m) fence = m[1] ?? "```";
       else if (
         fence !== undefined &&
         m &&
         (m[2] ?? "").trim() === "" &&
-        m[1]?.[0] === fence
+        m[1]?.[0] === fence[0] &&
+        (m[1]?.length ?? 0) >= fence.length
       )
         fence = undefined;
       if (start < 0) start = pos;

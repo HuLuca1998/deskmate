@@ -33,15 +33,24 @@ function writeAtomic(target: string, content: Buffer | string): void {
   fs.renameSync(temp, target);
 }
 
-function copyFileIfMissing(src: string, dest: string): boolean {
-  if (fs.existsSync(dest)) return false;
+/** 回 failed：旧文件在，但没拷成（读不了、写不进）——和「没有这个文件」「目标已经有了」不是一回事 */
+function copyFileIfMissing(
+  src: string,
+  dest: string,
+): "copied" | "skipped" | "failed" {
+  if (fs.existsSync(dest)) return "skipped";
+  let st: fs.Stats;
   try {
-    const st = fs.lstatSync(src);
-    if (!st.isFile()) return false;
-    writeAtomic(dest, fs.readFileSync(src));
-    return true;
+    st = fs.lstatSync(src);
   } catch {
-    return false;
+    return "skipped";
+  }
+  if (!st.isFile()) return "skipped";
+  try {
+    writeAtomic(dest, fs.readFileSync(src));
+    return "copied";
+  } catch {
+    return "failed";
   }
 }
 
@@ -59,6 +68,7 @@ function unpackLegacyPluginMap(
   legacyFile: string,
   targetOf: (id: string) => string,
   out: string[],
+  failed: string[],
 ): void {
   const map = readJsonRecord(legacyFile);
   if (!map) return;
@@ -68,8 +78,12 @@ function unpackLegacyPluginMap(
     if (!obj) continue;
     const dest = targetOf(id);
     if (fs.existsSync(dest)) continue;
-    writeAtomic(dest, JSON.stringify(obj, null, 2));
-    out.push(id);
+    try {
+      writeAtomic(dest, JSON.stringify(obj, null, 2));
+      out.push(id);
+    } catch {
+      failed.push(`${path.basename(legacyFile)}:${id}`);
+    }
   }
 }
 
@@ -77,6 +91,7 @@ function copyLegacyPlugins(
   legacyPluginsDir: string,
   home: DeskmateHome,
   out: string[],
+  failed: string[],
 ): void {
   let entries: fs.Dirent[];
   try {
@@ -98,25 +113,13 @@ function copyLegacyPlugins(
       out.push(entry.name);
     } catch {
       fs.rmSync(temp, { recursive: true, force: true });
+      failed.push(`plugins/${entry.name}`);
     }
   }
 }
 
-function copyLegacyUpdates(legacyUpdatesDir: string, targetDir: string): void {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(legacyUpdatesDir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
-    if (!entry.isFile() || entry.isSymbolicLink()) continue;
-    copyFileIfMissing(
-      path.join(legacyUpdatesDir, entry.name),
-      path.join(targetDir, entry.name),
-    );
-  }
-}
+/** 迁过一次的标记（放在专属数据目录的根上） */
+export const MIGRATED_MARK = "migrated-v1.json";
 
 export function migrateLegacyUserData(
   legacyDir: string,
@@ -131,6 +134,10 @@ export function migrateLegacyUserData(
   ensureHomeDirs(home);
   if (path.resolve(legacyDir) === home.root) return report;
   if (!fs.existsSync(legacyDir)) return report;
+  // 只迁一次。以前每次启动都跑、只看「目标在不在」，而旧目录是永久留着的：主人卸掉的插件、
+  // 删掉想重置的配置，下次启动又从旧目录里回来了
+  const marker = path.join(home.root, MIGRATED_MARK);
+  if (fs.existsSync(marker)) return report;
 
   const pairs: readonly [string, string][] = [
     ["settings-v2.json", home.files.settings],
@@ -139,27 +146,44 @@ export function migrateLegacyUserData(
     ["discord-v1.json", home.files.discord],
     ["plugins-v1.json", home.files.pluginRegistry],
   ];
+  // 旧文件在、却没拷成的（读不了、写不进）：记下来，有这种的这次不写「迁过了」的标记
+  const failed: string[] = [];
   for (const [legacyName, dest] of pairs) {
-    if (copyFileIfMissing(path.join(legacyDir, legacyName), dest)) {
-      report.copiedFiles.push(legacyName);
-    }
+    const got = copyFileIfMissing(path.join(legacyDir, legacyName), dest);
+    if (got === "copied") report.copiedFiles.push(legacyName);
+    else if (got === "failed") failed.push(legacyName);
   }
 
   unpackLegacyPluginMap(
     path.join(legacyDir, "plugin-settings-v1.json"),
     (id) => pluginSettingFile(home, id),
     report.migratedPluginSettings,
+    failed,
   );
   unpackLegacyPluginMap(
     path.join(legacyDir, "plugin-data-v1.json"),
     (id) => pluginDataFile(home, id),
     report.migratedPluginData,
+    failed,
   );
   copyLegacyPlugins(
     path.join(legacyDir, "plugins"),
     home,
     report.copiedPlugins,
+    failed,
   );
-  copyLegacyUpdates(path.join(legacyDir, "updates"), home.updatesCacheDir);
+  // 有没拷成的：不写标记，下次启动再试（拷的都是「目标没有才拷」，重来一遍不会盖掉什么）。
+  // 以前照样写标记：那几个文件以后再也不迁，主人的设置、版面就悄悄留在旧目录里了
+  if (failed.length > 0) return report;
+  // 更新包不迁：是能重新下载的缓存，迁过来只会把旧安装包带进新目录（主人清了缓存下次启动又回来）
+  try {
+    fs.writeFileSync(
+      marker,
+      `${JSON.stringify({ at: new Date().toISOString(), from: legacyDir, report }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+  } catch {
+    // 标记写不进去：这次照常用，下次启动会再迁一遍（和以前一样）
+  }
   return report;
 }

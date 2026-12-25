@@ -29,19 +29,43 @@ export class JsonFile {
 
   read(): unknown {
     if (!this.dir) return null;
+    const file = path.join(this.dir, this.name);
+    let text: string;
     try {
-      return JSON.parse(
-        fs.readFileSync(path.join(this.dir, this.name), "utf8"),
-      );
+      text = fs.readFileSync(file, "utf8");
     } catch {
-      return null; /* 不存在或损坏的存盘由调用方回退默认值。 */
+      return null; /* 不存在（或读不了）：调用方回退默认值。 */
+    }
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      // 文件在、但读坏了：调用方会退回默认值，下一次写就把原文件盖掉。先留一份，主人（或我们）还能捞回来
+      try {
+        fs.copyFileSync(file, `${file}.corrupt`);
+        console.warn(
+          `[store] ${this.name} is not valid JSON, kept a copy as ${this.name}.corrupt:`,
+          err,
+        );
+      } catch {
+        /* 留不下备份也不挡启动 */
+      }
+      return null;
     }
   }
 
   /** 写过东西的存盘：退出时一起落盘，新加一个存盘不用记得去退出流程里登记 */
   private static readonly written = new Set<JsonFile>();
   static flushAll(): void {
-    for (const file of JsonFile.written) file.flush();
+    // 一个写不进（那个目录没权限、被删了）不能连累后面的：以前第一个抛了，排在它后面的存盘全都不写了
+    let first: unknown;
+    for (const file of JsonFile.written)
+      try {
+        file.flush();
+      } catch (err) {
+        first ??= err;
+        console.warn(`[store] ${file.name} flush failed:`, err);
+      }
+    if (first !== undefined) throw first;
   }
 
   /** 200ms 内只落最后一份；同一个文件的异步写串行。 */
@@ -65,9 +89,12 @@ export class JsonFile {
           if (generation !== this.generation) return;
           fs.mkdirSync(path.dirname(file), { recursive: true });
           try {
+            // flush：写完先落盘再改名。只改名不落盘，这时断电，新名字下可能是一个空文件（旧内容也没了）
             await fs.promises.writeFile(
               temp,
               JSON.stringify(value, null, this.compact ? undefined : 2),
+              // 0600：存盘里有对话、项目的密钥文件名、连接配置，只给本人读写
+              { flush: true, mode: 0o600 },
             );
             if (generation !== this.generation) return;
             // 代数检查和改名同步完成，discard / flush 不能在中间插入。
@@ -85,8 +112,9 @@ export class JsonFile {
             }
           }
         })
-        .catch(() => {
-          /* 与其他存盘隔离；下一次 write/退出 flush 仍可继续。 */
+        .catch((err) => {
+          /* 与其他存盘隔离；下一次 write/退出 flush 仍可继续。记一行，不然盘满、没权限时没人知道没存上。 */
+          console.warn(`[store] ${this.name} write failed:`, err);
         });
     }, 200);
   }
@@ -112,6 +140,7 @@ export class JsonFile {
     fs.writeFileSync(
       temp,
       JSON.stringify(this.latest, null, this.compact ? undefined : 2),
+      { flush: true, mode: 0o600 },
     );
     fs.renameSync(temp, file);
     this.pending = undefined;

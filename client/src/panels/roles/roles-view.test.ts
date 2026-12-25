@@ -10,6 +10,7 @@ import {
   formatChosenEntries,
   parseScoreInput,
   recentCallsDescending,
+  roleFormDirty,
   scoreTone,
   UNCLASSIFIED_TASK,
   uniqueTaskTypes,
@@ -98,12 +99,24 @@ test("parseScoreInput 只接受 0–100 的整数字符串", () => {
 });
 
 test("validateRoleDraft 校验名称与角色代码规则", () => {
-  assert.deepEqual(validateRoleDraft("Code Explorer", "", false), { ok: true, codeError: false });
-  assert.deepEqual(validateRoleDraft("Code Explorer", "code-explorer", false), { ok: true, codeError: false });
-  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", false), { ok: false, codeError: true });
-  assert.deepEqual(validateRoleDraft("  ", "valid-code", false), { ok: false, codeError: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "", false), { ok: true, codeError: false, codeTaken: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "code-explorer", false), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", false), {
+    ok: false,
+    codeError: true,
+    codeTaken: false,
+  });
+  assert.deepEqual(validateRoleDraft("  ", "valid-code", false), { ok: false, codeError: false, codeTaken: false });
   // 编辑态代码只读，不再报代码格式错
-  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", true), { ok: true, codeError: false });
+  assert.deepEqual(validateRoleDraft("Code Explorer", "Bad_Code", true), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
 });
 
 test("配置统计筛选、任务类型提取与调用倒序、用时计算", () => {
@@ -129,4 +142,43 @@ test("配置统计筛选、任务类型提取与调用倒序、用时计算", ()
   assert.equal(calls[0]?.id, "c1", "不修改原数组");
   assert.equal(callMinutes(calls[0] as RoleCall), 1.5);
   assert.equal(callMinutes(calls[1] as RoleCall), undefined);
+});
+
+test("新建角色时代码撞了已有的：不让存（存下去会把那个角色盖掉）；编辑自己不算撞", () => {
+  const taken = ["explorer", "doc-writer"];
+  assert.deepEqual(validateRoleDraft("New", "explorer", false, taken), {
+    ok: false,
+    codeError: false,
+    codeTaken: true,
+  });
+  assert.deepEqual(validateRoleDraft("New", "fresh", false, taken), { ok: true, codeError: false, codeTaken: false });
+  assert.deepEqual(validateRoleDraft("Explorer", "explorer", true, taken), {
+    ok: true,
+    codeError: false,
+    codeTaken: false,
+  });
+});
+
+test("角色表单动过没有：和打开时逐项比；没动过的不算（关的时候不用问）", () => {
+  const empty = { name: "", code: "", agent: "codex", chosen: {}, scenes: [], sceneInput: "", intro: "" };
+  assert.equal(roleFormDirty(empty, null), false, "新建：刚打开什么都没填");
+  assert.equal(roleFormDirty({ ...empty, intro: "写了半页" }, null), true);
+  assert.equal(roleFormDirty({ ...empty, sceneInput: "半句" }, null), true, "场景框里没加进去的半句也算");
+  assert.equal(roleFormDirty({ ...empty, sceneInput: "   " }, null), false);
+  assert.equal(roleFormDirty({ ...empty, agent: "agy" }, null), true);
+  const role = {
+    name: "审查",
+    code: "reviewer",
+    agent: "codex",
+    chosen: { model: "a" },
+    scenes: ["x", "y"],
+    intro: "i",
+  };
+  const same = { ...role, chosen: { model: "a" }, scenes: ["x", "y"], sceneInput: "" };
+  assert.equal(roleFormDirty(same, role), false, "编辑：原样打开");
+  assert.equal(roleFormDirty({ ...same, scenes: ["y", "x"] }, role), true, "场景换了顺序");
+  assert.equal(roleFormDirty({ ...same, scenes: ["x"] }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: { model: "b" } }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: {} }, role), true);
+  assert.equal(roleFormDirty({ ...same, chosen: { model: "a", effort: "high" } }, role), true);
 });

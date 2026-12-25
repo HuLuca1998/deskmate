@@ -439,6 +439,13 @@ test("卸载时留下的数据：同一来源装回来接着用，别的来源�
     "同一来源接着用",
   );
   await service.remove("lyrics", true);
+  await install(`${a}/`);
+  assert.deepEqual(
+    service.settingsOf("lyrics").values,
+    { offset: 1.5 },
+    "同一个来源换个写法装回来，留着的数据还在",
+  );
+  await service.remove("lyrics", true);
   await install(makeRepo(manifest, { "dist/main.js": "" }));
   assert.deepEqual(
     service.settingsOf("lyrics").values,

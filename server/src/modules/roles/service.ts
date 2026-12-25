@@ -27,6 +27,8 @@ import type { JsonFile } from "../../store/json-file.ts";
 
 export interface RoleInput {
   code?: unknown;
+  /** true：这是新建。给的代码已经有角色在用就拒绝，不能悄悄把那个角色替换掉 */
+  create?: unknown;
   name?: unknown;
   agent?: unknown;
   chosen?: unknown;
@@ -97,6 +99,8 @@ export class RoleService {
     const intro =
       typeof input.intro === "string" ? input.intro.trim().slice(0, 4000) : "";
     const old = this.get(code);
+    if (old && input.create === true)
+      throw new ApiError(ERRORS.invalid, { field: "code" });
     const now = Date.now();
     const role: Role = {
       code,

@@ -74,7 +74,11 @@
       "addScene": "添加场景",
       "removeScene": "移除场景",
       "intro": "角色介绍",
-      "introPlaceholder": "描述这个子代理要扮演的角色、工作原则和输出要求（会追加进它的系统提示）"
+      "introPlaceholder": "描述这个子代理要扮演的角色、工作原则和输出要求（会追加进它的系统提示）",
+      "codeTaken": "这个代码已经有角色在用了，换一个",
+      "discardTitle": "放弃这些改动？",
+      "discardNote": "这张表单里填的东西还没保存，关掉就没了。",
+      "discard": "放弃改动"
     },
     "configs": {
       "allAgents": "全部 Agent",
@@ -266,7 +270,7 @@
     "noProjects": "还没有项目：先在菜单「项目」里加一个。",
     "connect": "连接",
     "cancel": "取消",
-    "close": "关闭",
+    "close": "关掉这一路",
     "copyConnect": "复制给 Claude Code 的连接命令",
     "copyWatch": "复制挂监视的命令（deskmate jobs tail）",
     "revoke": "撤掉这个连接",
@@ -333,6 +337,20 @@
       "load": "负载降下来（{{n}}，{{m}} 核）",
       "memory": "可用内存多一些（现在 {{n}}%）",
       "down": "{{name}} 恢复（{{detail}}）"
-    }
+    },
+    "itemStatus": {
+      "done": "做完",
+      "partial": "做了一部分",
+      "not_done": "没做"
+    },
+    "closeTitle": "关掉「{{name}}」？",
+    "closeNote": "它的对话会归档；工作区里没有没提交的改动、没有没合回去的提交才会删掉，有的话原样留着。关了之后管理者不能再给这一路续派。",
+    "closeConfirm": "关掉",
+    "fullTitle": "把「{{name}}」的上限调到全放？",
+    "fullNote": "调上去之后，这个管理者派的活可以跑任何命令、改任何文件、联网，都不用再问你，它放行下级的请求也不再转给你。随时可以调回来。",
+    "fullConfirm": "调到全放",
+    "killTitle": "马上停掉「{{name}}」？",
+    "killNote": "会直接杀掉它这一轮起的进程，这一轮做到一半的事就断在那里；已经写下的改动留在工作区里，不会删。想让它收个尾再停，用旁边的「让它收尾后停下」。",
+    "killConfirm": "马上停"
   }
 }

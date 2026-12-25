@@ -4,6 +4,7 @@ import type { JobOutcome } from "../../contract/jobs.ts";
 import { accept } from "./checks.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job } from "./model.ts";
+import { dropWinding, isWinding, takeWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import {
   cut,
@@ -82,13 +83,48 @@ export class Turns {
     this.busy.add(job.id);
     try {
       await this.finish(job, session, stop);
+    } catch (err) {
+      this.bail(job, session, err);
     } finally {
       this.busy.delete(job.id);
     }
   }
 
+  /**
+   * 收尾的哪一步抛了（主人删了这一路的对话、移除了项目，读不到会话是最常见的）：不能就这么停在「在跑」——
+   * 计时器已经撤了，名额、锁、编号都还占着，等着硬停返回的调用也永远等不到，只有重启才恢复。
+   * 走一条最小的收尾：记成失败并写明原因、放掉占着的东西、回到空着、叫醒等硬停的人、让排队的往下走。
+   */
+  private bail(job: Job, session: string, err: unknown): void {
+    const e = this.e;
+    const text = err instanceof Error ? err.message : String(err);
+    try {
+      this.release(job);
+    } catch {
+      /* 放不掉也要往下走 */
+    }
+    dropWinding(e, job);
+    job.life = "idle";
+    job.outcome = "failed";
+    job.reason = cut(`Deskmate could not close this turn: ${text}`, 400);
+    e.touch(job);
+    e.emit(job, "turn_ended", "wake", [
+      `TURN ENDED ${job.label}: failed`,
+      job.reason,
+      `session ${session}`,
+    ]);
+    const waiting = e.stopping.get(job.id);
+    if (waiting) {
+      e.stopping.delete(job.id);
+      for (const done of waiting.done) done();
+    }
+    e.pump();
+  }
+
   /** 不是管理者开的一轮（主人直接在对话里说了话）：告诉管理者 */
   private untracked(job: Job, session: string): void {
+    // 对话已经被删了：没什么可告诉管理者的
+    if (!this.e.d.sessions.raw(session)) return;
     const events = this.e.d.sessions.get(session).events;
     let start = -1;
     for (let i = events.length - 1; i >= 0; i--)
@@ -107,7 +143,7 @@ export class Turns {
 
   private async finish(job: Job, session: string, stop: string): Promise<void> {
     const e = this.e;
-    const st = e.stopping.get(job.id);
+    let st = e.stopping.get(job.id) ?? takeWinding(e, job);
     e.disarm(job.id);
     // 硬停的几步（杀进程、收尾命令）做完了再写现场
     if (st?.steps) await st.steps;
@@ -116,7 +152,8 @@ export class Turns {
     const report = job.report;
     const ws = job.workspace;
     const dir = ws?.dir ?? e.d.projectPath(job.projectId) ?? process.cwd();
-    if (ws && job.perms.commit === "system")
+    // 只在它自己的工作区里替它提交：共用主人的主检出时 git add -A 会把主人手头没提交的改动、没跟踪的文件一起提交掉
+    if (ws?.own && job.perms.commit === "system")
       await sys.commitAll(
         dir,
         `${job.label}: ${cut(report?.summary.split(/[.\u3002\n]/)[0] || `turn ${job.turn}`, 64)}\n\n${report?.summary ?? ""}\n\nCommitted by Deskmate for job ${job.id}.`,
@@ -195,8 +232,16 @@ export class Turns {
           runners: e.store.settings.runners,
         });
         job.checks = v.checks.map((c) => ({ ...c }));
-        if (v.failures.length === 0) outcome = "done";
-        else if (job.autoLeft > 0) {
+        // 验收在跑的时候来了硬停：照硬停来收，不再送回去返工（以前照样开出返工那一轮，等着硬停返回的调用要等到它自己跑完）
+        const halted = e.stopping.get(job.id);
+        if (halted) {
+          if (halted.steps) await halted.steps;
+          st = halted;
+          outcome = halted.outcome;
+          reason = halted.reason;
+        } else if (v.failures.length === 0) outcome = "done";
+        // 验收期间被温和取消的（isWinding）：不过也不返工，照实报不过
+        else if (job.autoLeft > 0 && !isWinding(e, job)) {
           job.autoLeft -= 1;
           job.workedMs += worked;
           job.life = "idle";
@@ -268,11 +313,17 @@ export class Turns {
         worked,
       ),
     );
-    if (st) {
+    dropWinding(e, job);
+    // 取现在的那条：验收在跑的时候才来的硬停，开头取的 st 里没有它，不叫醒它那次调用就永远不返回
+    const waiting = e.stopping.get(job.id) ?? st;
+    if (waiting) {
       e.stopping.delete(job.id);
-      for (const done of st.done) done();
+      for (const done of waiting.done) done();
     }
     e.pump();
+    // 被管理者取消的：排着的话不再发（取消的那句指示插不进去时也是排着的，发出去等于又开一轮）
+    if (st?.outcome === "cancelled") e.pending.delete(job.id);
+    e.resume(job);
   }
 
   /** 最短工作时长没到、活没做完：送回去接着干，时限接着原来的（§8.2） */

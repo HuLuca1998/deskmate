@@ -14,7 +14,7 @@
 - 时长与曲线只用 `client/src/index.css` 的五档时长和四条曲线（[08-motion](../../docs/rules/08-motion.md) §3），不写死 skill 里的自定义曲线/毫秒值。
 - 不主动引入新依赖（硬规矩 8）；使用 `pick-ui-library` / `animate` / `choreograph` 时不擅自装 `motion/react` 等包。
 - 不在仓库根建 `DESIGN.md`（会被 `make check` 拦下）；使用 `learn-taste` 时沉淀到 `docs/rules/` 或对应 skill。
-- 不在 `client/` 另建 `.css` 文件（只允许 `index.css` 与 `dockview.css`），颜色只用主题变量（硬规矩 6）。
+- 不在 `client/` 另建 `.css` 文件（只允许 `index.css`、`motion.css` 与 `dockview.css`），颜色只用主题变量（硬规矩 6）。
 
 | skill | 定位 | 触发方式 |
 | --- | --- | --- |

@@ -215,7 +215,21 @@ test("认错：鉴权和额度认得出，别的不熔断", () => {
     "quota",
   );
   assert.equal(classify("429 Too Many Requests"), "quota");
+  assert.equal(classify("You exceeded your current quota"), "quota");
+  assert.equal(classify("Insufficient credits to continue"), "quota");
+  assert.equal(classify("HTTP 401 Unauthorized"), "auth");
+  assert.equal(classify("Not logged in. Please log in first."), "auth");
   assert.equal(classify("process exited with code 1"), undefined);
+  // 散词不算：这些以前都会把整家 agent 熔断
+  for (const benign of [
+    "context length exceeded",
+    "timeout exceeded while waiting for the tool",
+    "ENOENT: no such file or directory, open '/Users/me/.codex/login.json'",
+    "see the credits page for attribution",
+    "exit status 1401",
+    "listening on port 4290",
+  ])
+    assert.equal(classify(benign), undefined, benign);
 });
 
 test("给管理者的一行不超过 480 字；请求把有没有默认放在问题前面", () => {
@@ -318,6 +332,24 @@ test("验收的基线对比：基线上过、现在不过是回归；基线上�
   });
   assert.equal(pre.checks[0]?.verdict, "pre_existing");
   assert.equal(pre.failures.length, 0);
+  // 基线上根本跑不起来（找不到命令 127、不能执行 126、超时 124）：不是「本来就失败」，照没过算
+  for (const code of [127, 126, 124]) {
+    const broken = await accept({
+      job: j(`broken${code}`),
+      dir: repo,
+      repo,
+      base,
+      uncommitted: 0,
+      runners: [],
+      run: async (d: string) => ({
+        exit: d.includes("deskmate-base-") ? code : 1,
+        tail: "x",
+        ms: 1,
+      }),
+    });
+    assert.equal(broken.checks[0]?.verdict, "fail", String(code));
+    assert.equal(broken.failures.length, 1, String(code));
+  }
 });
 
 test("禁用命令：规则本身带 && 的整条比，单条的按 && ; || 拆开逐段比", () => {

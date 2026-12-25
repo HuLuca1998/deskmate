@@ -12,7 +12,8 @@
     "source": "Git URL or local path",
     "ref": "Tag or branch (optional)",
     "check": "Check this plugin",
-    "done": "Installed “{{name}}”."
+    "done": "Installed “{{name}}”.",
+    "failed": "Couldn't check {{source}}. Make sure the address is right and the repository is public (a private one needs git access from this computer), then try again."
   },
   "staged": {
     "source": "Source",

@@ -7,9 +7,14 @@ import { parseSse, type ServerEvent } from "../contract/api/events.ts";
 import { ROUTES } from "../contract/api/routes.ts";
 import { inertDesktop } from "../core/desktop.ts";
 import { testCore } from "../testing/core.ts";
-import { EventHub, REPLAY_WINDOW } from "./events-hub.ts";
+import { REPLAY_WINDOW } from "./events-hub.ts";
 import { mountAll } from "./mount.ts";
-import { BODY_LIMIT, createApiServer, listen } from "./server.ts";
+import {
+  BODY_LIMIT,
+  createApiServer,
+  listen,
+  STREAM_BACKLOG,
+} from "./server.ts";
 
 /**
  * 起一个真的本机服务，按 docs/rules/15-api.md 把鉴权、信封、错误码、推送都真调一遍。
@@ -413,4 +418,29 @@ test("插件：列表真调得通；地址不合格回 40002，没装的回 4040
   });
   assert.equal(missing.status, 404);
   assert.equal(env(missing)?.code, 40401);
+});
+
+test("推送：对面连上却一直不读，积压过了上限就断开，不让缓冲一直涨", async () => {
+  const net = await import("node:net");
+  const { port, hostname } = new URL(core.endpoint.base);
+  const socket = net.connect(Number(port), hostname);
+  await new Promise((r) => socket.once("connect", r));
+  const closed = new Promise<boolean>((resolve) => {
+    socket.once("close", () => resolve(true));
+    setTimeout(() => resolve(false), 5000).unref();
+  });
+  socket.pause();
+  socket.write(
+    `GET /api/v1/events/stream HTTP/1.1\r\nHost: ${hostname}:${port}\r\nAuthorization: Bearer ${core.endpoint.token}\r\n\r\n`,
+  );
+  await new Promise((r) => setTimeout(r, 100));
+  const big = "x".repeat(512 * 1024);
+  const rounds = Math.ceil((STREAM_BACKLOG * 2) / big.length);
+  for (let i = 0; i < rounds; i++) {
+    events.publish("ui.openSettings", { tab: big });
+    if (i % 8 === 0) await new Promise((r) => setImmediate(r));
+  }
+  socket.resume();
+  assert.equal(await closed, true);
+  socket.destroy();
 });

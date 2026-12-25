@@ -392,6 +392,14 @@ test("1.11 的三项权限：context 要后台、freeTools 要先有 tools、dat
   assert.deepEqual(bad({ tools: true, freeTools: ["Bad-Name"] }), [
     "permissions.freeTools",
   ]);
+  // 名字合法、但清单里没有这个工具（写错了一个字）：要报出来，不能悄悄失效
+  assert.deepEqual(bad({ tools: true, freeTools: ["b"] }), [
+    "permissions.freeTools",
+  ]);
+  assert.deepEqual(bad({ tools: true, alwaysAsk: ["delete_a"] }), [
+    "permissions.alwaysAsk",
+  ]);
+  assert.deepEqual(bad({ tools: true, alwaysAsk: ["a"] }), []);
   assert.deepEqual(bad({ dataQuota: 17 }), ["permissions.dataQuota"]);
   assert.deepEqual(bad({ dataQuota: 1.5 }), ["permissions.dataQuota"]);
   assert.deepEqual(bad({ context: "yes" }), ["permissions.context"]);
@@ -421,10 +429,9 @@ test("2.3 的 alwaysAsk：要先有 tools、名字合法、不能和 freeTools �
   assert.deepEqual(bad({ tools: true, alwaysAsk: ["Bad-Name"] }), [
     "permissions.alwaysAsk",
   ]);
-  assert.deepEqual(
-    bad({ tools: true, freeTools: ["exec"], alwaysAsk: ["exec"] }),
-    ["permissions.alwaysAsk"],
-  );
+  assert.deepEqual(bad({ tools: true, freeTools: ["a"], alwaysAsk: ["a"] }), [
+    "permissions.alwaysAsk",
+  ]);
 });
 
 test("agentGrowth：新要开场带入、新加免问工具、配额变大才算多要", () => {

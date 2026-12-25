@@ -4,6 +4,7 @@ import { type ChatItem, type ToolItem, toolSettled } from "../../../../server/sr
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
+import { diffLines as lcsLines } from "./line-diff.ts";
 
 /** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
 
@@ -110,15 +111,20 @@ export function stripRoot(text: string, root: string | undefined): string {
   return text.replaceAll(base, "");
 }
 
-/** 改动的行数：按行比较，前后相同的不算 */
+/**
+ * 改动的行数：逐行对齐着数（tool-views 的 diffLines，先剥公共前后缀再做 LCS，太长时退回整段删了又加）。
+ * 以前只去公共前后缀：一个文件改了头尾两处，中间没动的几百行全算成删了又加，工具行上的 +480 −478 不是真的改动量
+ */
 export function diffStat(old: string | null, neu: string): { added: number; removed: number } {
-  const a = old ? old.split("\n") : [];
-  const b = neu.split("\n");
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) head++;
-  let tail = 0;
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
-  return { added: b.length - head - tail, removed: a.length - head - tail };
+  let added = 0;
+  let removed = 0;
+  for (const l of lcsLines(old ?? "", neu)) {
+    if (l.kind === "add") added++;
+    else if (l.kind === "del") removed++;
+  }
+  // 空文件切出来是一行空的：老文件没有内容时新文件有几行就是加了几行
+  if (!old) return { added: neu.split("\n").length, removed: 0 };
+  return { added, removed };
 }
 
 /**
@@ -137,9 +143,12 @@ export function statOf(diff: { old: string | null; new: string }): { added: numb
 }
 
 type DiffLineKind = "ctx" | "add" | "del";
+/** 两处改动之间没动的行太多时，中间收成这一行 */
+export const DIFF_GAP = "⋯";
 /**
- * 一处改动画成几行（工具卡里看改动用）：只露改了的那一段，前后各带 context 行原样的；
- * 和 diffStat 一样按「前后相同的不算」切，不做逐行对齐。start 是第一行在新文件里的行号（从 1 起）。
+ * 一处改动画成几行（工具卡里看改动用）：只露改了的那几段，每段前后各带 context 行原样的，
+ * 段与段之间没动的行多了就收成一行 ⋯（一次改同一个文件好几处是常事）。逐行对齐和 diffStat 用同一套。
+ * start 是第一行在新文件里的行号（从 1 起）；有删掉的行、有 ⋯ 时后面的行号只是大概。
  */
 export function diffLines(
   old: string | null,
@@ -148,25 +157,44 @@ export function diffLines(
 ): { start: number; lines: string[]; kinds: DiffLineKind[] } {
   // 文件末尾的换行不算一行（不然每处改动底下都多一行空的）
   const trim = (x: string) => (x.endsWith("\n") ? x.slice(0, -1) : x);
-  const a = old ? trim(old).split("\n") : [];
-  const b = trim(neu).split("\n");
-  if (a.length === 0) return { start: 1, lines: b, kinds: b.map(() => "add") };
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) head++;
-  let tail = 0;
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
-  const from = Math.max(0, head - context);
+  if (!old) {
+    const b = trim(neu).split("\n");
+    return { start: 1, lines: b, kinds: b.map(() => "add") };
+  }
+  const all = lcsLines(trim(old), trim(neu));
+  const first = all.findIndex((l) => l.kind !== "same");
+  if (first < 0) return { start: 1, lines: [], kinds: [] };
+  let last = all.length - 1;
+  while (last > first && all[last]?.kind === "same") last--;
+  const from = Math.max(0, first - context);
+  const until = Math.min(all.length, last + 1 + context);
   const lines: string[] = [];
   const kinds: DiffLineKind[] = [];
-  const push = (line: string, kind: DiffLineKind) => {
-    lines.push(line);
-    kinds.push(kind);
-  };
-  for (let i = from; i < head; i++) push(b[i] ?? "", "ctx");
-  for (let i = head; i < a.length - tail; i++) push(a[i] ?? "", "del");
-  for (let i = head; i < b.length - tail; i++) push(b[i] ?? "", "add");
-  const until = Math.min(b.length, b.length - tail + context);
-  for (let i = b.length - tail; i < until; i++) push(b[i] ?? "", "ctx");
+  for (let i = from; i < until; i++) {
+    const l = all[i];
+    if (!l) continue;
+    if (l.kind !== "same") {
+      lines.push(l.text);
+      kinds.push(l.kind);
+      continue;
+    }
+    // 一串没动的行：离改动近的 context 行留着，中间的收成一行
+    let run = i;
+    while (run < until && all[run]?.kind === "same") run++;
+    const inner = i >= first && run <= last + 1;
+    if (inner && run - i > context * 2 + 1) {
+      for (let k = i; k < i + context; k++) lines.push(all[k]?.text ?? "");
+      lines.push(DIFF_GAP);
+      for (let k = run - context; k < run; k++) lines.push(all[k]?.text ?? "");
+      for (let k = 0; k < context * 2 + 1; k++) kinds.push("ctx");
+    } else
+      for (let k = i; k < run; k++) {
+        lines.push(all[k]?.text ?? "");
+        kinds.push("ctx");
+      }
+    i = run - 1;
+  }
+  // 前面原样的行在新旧文件里行号一样
   return { start: from + 1, lines, kinds };
 }
 
@@ -329,6 +357,45 @@ export function formAnswer(fields: readonly FormField[], draft: Draft): Record<s
   return out;
 }
 
+/** 一道题现在为什么交不了：没填、不是数字、太少 / 太小、太多 / 太大（n 是那条线） */
+export interface FormProblem {
+  name: string;
+  title: string;
+  kind: "required" | "number" | "min" | "max";
+  n?: number;
+}
+
+/**
+ * 表单现在交不了的原因，一题最多一条（和 formAnswer 判的是同一套）。
+ * 以前提交钮只是灰着：三道题里有一道必填没填、数字填出了范围，主人不知道缺哪道、错在哪
+ */
+export function formProblems(fields: readonly FormField[], draft: Draft): FormProblem[] {
+  const out: FormProblem[] = [];
+  const range = (f: FormField, n: number): FormProblem | undefined =>
+    f.min !== undefined && n < f.min
+      ? { name: f.name, title: f.title, kind: "min", n: f.min }
+      : f.max !== undefined && n > f.max
+        ? { name: f.name, title: f.title, kind: "max", n: f.max }
+        : undefined;
+  for (const f of fields) {
+    if (f.noteFor || f.type === "boolean") continue;
+    const v = draftValue(f, draft);
+    const size = Array.isArray(v) ? v.length : typeof v === "string" ? v.trim().length : 0;
+    if (size === 0) {
+      if (f.required) out.push({ name: f.name, title: f.title, kind: "required" });
+      continue;
+    }
+    let bad: FormProblem | undefined;
+    if (Array.isArray(v)) bad = range(f, v.length);
+    else if (f.type === "number") {
+      const n = Number(String(v).trim());
+      bad = Number.isFinite(n) ? range(f, n) : { name: f.name, title: f.title, kind: "number" };
+    } else if (f.type === "text") bad = range(f, String(v).length);
+    if (bad) out.push(bad);
+  }
+  return out;
+}
+
 /** 答完收成一行：每题选了什么 */
 export function formSummary(
   fields: readonly FormField[],
@@ -385,4 +452,17 @@ export function blocksSource(chunks: readonly string[]): string {
     .map((c) => c.replace(/\s+$/, ""))
     .filter(Boolean)
     .join("\n\n");
+}
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: 要认的就是终端的颜色控制符（ESC 开头）
+const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+
+/**
+ * 还在跑、而且输出已经长到被截掉了开头的命令（开头是 …）：这时不上色，颜色控制符去掉，按纯文本画。
+ * 截头之后每来一段，整份输出对上色的那一层来说都是「全新的一份」（开头变了），会每 100ms 把六万多字重新切词、整块重画，
+ * 卡的正是命令在跑、主人盯着看的时候。跑完了再照常上一次色。不是这种情况回 undefined（照原来的画）
+ */
+export function plainWhileFlooding(output: string, running: boolean): string | undefined {
+  if (!running || !output.startsWith("…")) return undefined;
+  return output.replace(ANSI, "");
 }

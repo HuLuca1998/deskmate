@@ -1,15 +1,28 @@
-import { ArrowUpRight, ChevronRight, CircleStop, LoaderCircle, OctagonX, Send } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleStop, LoaderCircle, OctagonX, PackageCheck, Send } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { AskView, JobView } from "../../../../server/src/contract/jobs.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
+import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
-import { TipButton } from "../../components/tooltip.tsx";
+import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useJob, type useJobs } from "../../hooks/use-jobs.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId } from "../chat/chat-panels.ts";
-import { isLive, pendingAsks, shortDuration, stateKey, type Tone, toneOf, waitingWords } from "./jobs-view.ts";
+import {
+  isLive,
+  itemStatusKey,
+  pendingAsks,
+  readJobDetail,
+  shortDuration,
+  stateKey,
+  type Tone,
+  toneOf,
+  verdictKey,
+  waitingWords,
+} from "./jobs-view.ts";
 
 /**
  * 「外部派遣」里的活单（adr-036）：一行一路——状态点、名字、谁在干、干了多久、多久没动静；
@@ -70,7 +83,8 @@ function AskBox({ job, ask, jobs }: { job: JobView; ask: AskView; jobs: Jobs }) 
             placeholder={t("dispatch:jobs.answerPlaceholder")}
             onChange={(e) => setText(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && text.trim()) send(text.trim());
+              // 输入法选字的那一下回车不算：不然半截话就发给管理者了
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && text.trim()) send(text.trim());
             }}
             className="h-7 text-xs"
           />
@@ -99,22 +113,16 @@ function JobDetail({ id }: { id: string }) {
   const q = useJob(id);
   if (q.isPending)
     return <LoaderCircle className="mx-auto my-3 size-4 animate-spin text-muted-foreground" aria-hidden />;
-  const d = (q.data ?? {}) as {
-    report?: {
-      summary?: string;
-      items?: { criterion: string; status: string; evidence?: string }[];
-      forLead?: string[];
-    } | null;
-    checks?: { name: string; verdict: string; exit: number }[];
-    scene?: {
-      why?: string;
-      reason?: string;
-      wasDoing?: { cmd: string }[];
-      processes?: { cmd: string; action: string }[];
-    } | null;
-    result?: { observed?: { commits?: { sha: string; subject: string }[]; uncommitted?: string[] } } | null;
+  if (q.isError) return <LoadFailed inline onRetry={() => void q.refetch()} busy={q.isFetching} />;
+  const d = readJobDetail(q.data);
+  const statusWord = (status: string) => {
+    const key = itemStatusKey(status);
+    return key ? t(key) : status;
   };
-  const obs = d.result?.observed;
+  const verdictWord = (verdict: string) => {
+    const key = verdictKey(verdict);
+    return key ? t(key) : verdict;
+  };
   return (
     <div data-job-detail={id} className="flex flex-col gap-2.5 border-t border-border/70 pt-2.5 text-caption">
       {d.report ? (
@@ -122,29 +130,31 @@ function JobDetail({ id }: { id: string }) {
           <span className="font-medium text-foreground">{t("dispatch:jobs.reported")}</span>
           <p className="m-0 leading-relaxed text-foreground/90 select-text">{d.report.summary}</p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {(d.report.items ?? []).map((i) => (
+            {d.report.items.map((i) => (
               <li key={i.criterion} className="flex gap-1.5">
-                <span className={cn("font-mono", i.status === "done" ? "text-ok" : "text-warn")}>{i.status}</span>
+                <span className={cn("shrink-0", i.status === "done" ? "text-ok" : "text-warn")}>
+                  {statusWord(i.status)}
+                </span>
                 <span className="min-w-0 truncate text-muted-foreground">{i.criterion}</span>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
-      {obs ? (
+      {d.commits.length > 0 || d.uncommitted > 0 ? (
         <div className="flex flex-col gap-1">
           <span className="font-medium text-foreground">{t("dispatch:jobs.observed")}</span>
-          {(obs.commits ?? []).map((c) => (
+          {d.commits.map((c) => (
             <span key={c.sha} className="truncate font-mono text-muted-foreground">
               {c.sha} {c.subject}
             </span>
           ))}
-          {(obs.uncommitted ?? []).length ? (
-            <span className="text-warn">{t("dispatch:jobs.uncommitted", { count: obs.uncommitted?.length ?? 0 })}</span>
+          {d.uncommitted > 0 ? (
+            <span className="text-warn">{t("dispatch:jobs.uncommitted", { count: d.uncommitted })}</span>
           ) : null}
         </div>
       ) : null}
-      {d.checks?.length ? (
+      {d.checks.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {d.checks.map((c) => (
             <span
@@ -156,7 +166,7 @@ function JobDetail({ id }: { id: string }) {
                   : "bg-destructive-soft text-destructive ring-destructive-border",
               )}
             >
-              {c.name} · {t(`dispatch:jobs.verdict.${c.verdict}`)}
+              {c.name} · {verdictWord(c.verdict)}
             </span>
           ))}
         </div>
@@ -165,19 +175,19 @@ function JobDetail({ id }: { id: string }) {
         <div className="flex flex-col gap-1">
           <span className="font-medium text-foreground">{t("dispatch:jobs.scene")}</span>
           {d.scene.reason ? <span className="text-muted-foreground select-text">{d.scene.reason}</span> : null}
-          {(d.scene.wasDoing ?? []).map((w) => (
-            <span key={w.cmd} className="truncate font-mono text-muted-foreground">
-              ▸ {w.cmd}
+          {d.scene.wasDoing.map((cmd) => (
+            <span key={cmd} className="truncate font-mono text-muted-foreground">
+              ▸ {cmd}
             </span>
           ))}
-          {(d.scene.processes ?? []).map((p) => (
+          {d.scene.processes.map((p) => (
             <span key={p.cmd} className="truncate font-mono text-muted-foreground">
               {p.action}: {p.cmd}
             </span>
           ))}
         </div>
       ) : null}
-      {!d.report && !obs && !d.checks?.length && !d.scene ? (
+      {!d.report && d.commits.length === 0 && d.uncommitted === 0 && d.checks.length === 0 && !d.scene ? (
         <span className="text-muted-foreground">{t("dispatch:jobs.nothingYet")}</span>
       ) : null}
     </div>
@@ -188,6 +198,8 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
   const { t } = useT();
   const openPanel = useOpenPanel();
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [killing, setKilling] = useState(false);
   const live = isLive(job);
   const asks = pendingAsks(job);
   const idle = live && job.lastActivityAt ? now - job.lastActivityAt : undefined;
@@ -212,9 +224,9 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
             <span className="truncate font-mono text-xs font-medium text-foreground">{job.label}</span>
             <span className="shrink-0 text-caption text-muted-foreground">{t(stateKey(job))}</span>
           </div>
-          <span className="truncate text-caption text-muted-foreground" title={job.title}>
-            {job.title}
-          </span>
+          <Tip label={job.title}>
+            <span className="truncate text-caption text-muted-foreground">{job.title}</span>
+          </Tip>
         </div>
         <span className="hidden shrink-0 items-center gap-1 text-caption text-muted-foreground sm:inline-flex">
           <AgentIconById id={job.agent === "agy" ? "agy" : "codex"} className="size-3.5" />
@@ -254,6 +266,8 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
               >
                 <CircleStop />
               </TipButton>
+              {/* 危险的那一个隔开摆、点了先问（06-ui §5.4，product.md 第 124 条）：以前两个键同形相邻，误点就杀掉一路正在干的活 */}
+              <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
               <TipButton
                 label={t("dispatch:jobs.stopNow")}
                 type="button"
@@ -261,15 +275,51 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
                 size="icon-sm"
                 data-job-kill={job.label}
                 disabled={jobs.stop.pending}
-                onClick={() => void jobs.stop.run({ job: job.id, mode: "now" })}
+                onClick={() => setKilling(true)}
                 className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
               >
                 <OctagonX />
               </TipButton>
             </>
+          ) : job.life !== "closed" ? (
+            <TipButton
+              label={t("dispatch:jobs.close")}
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              data-job-close={job.label}
+              disabled={jobs.close.pending}
+              onClick={() => setClosing(true)}
+              className="rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <PackageCheck />
+            </TipButton>
           ) : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={killing}
+        pending={jobs.stop.pending}
+        title={t("dispatch:jobs.killTitle", { name: job.label })}
+        note={t("dispatch:jobs.killNote")}
+        confirm={t("dispatch:jobs.killConfirm")}
+        onClose={() => setKilling(false)}
+        onConfirm={async () => {
+          await jobs.stop.run({ job: job.id, mode: "now" });
+          setKilling(false);
+        }}
+      />
+      <ConfirmDialog
+        open={closing}
+        pending={jobs.close.pending}
+        title={t("dispatch:jobs.closeTitle", { name: job.label })}
+        note={t("dispatch:jobs.closeNote")}
+        confirm={t("dispatch:jobs.closeConfirm")}
+        onClose={() => setClosing(false)}
+        onConfirm={async () => {
+          if ((await jobs.close.run(job.id)) !== undefined) setClosing(false);
+        }}
+      />
       {job.queuedFor?.length ? (
         <span className="pl-[52px] text-caption text-muted-foreground">
           {t("dispatch:jobs.waitingFor", {

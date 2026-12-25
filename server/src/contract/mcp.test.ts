@@ -6,9 +6,12 @@ import {
   fillSecrets,
   MAX_TOOL_NAME,
   readMcpEntry,
+  readMcpUrl,
   readPastedConfig,
   readTransport,
+  scrubSecrets,
   secretNames,
+  secretValues,
 } from "./mcp.ts";
 
 test("连接方式：command 和 url 二选一，带换行的参数、以 - 开头的命令不收", () => {
@@ -130,9 +133,7 @@ test("密钥占位：列出名字；缺一个就不填", () => {
   const t = {
     kind: "stdio" as const,
     command: "x",
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: ${secret:…} 占位符本来就是字面量
     args: ["--key=${secret:K1}"],
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: 同上
     env: { TOKEN: "${secret:K2}", PLAIN: "v" },
   };
   assert.deepEqual(secretNames(t).sort(), ["K1", "K2"]);
@@ -160,4 +161,60 @@ test("交给 agent 的工具名：只留安全字符、不超长、重名加序�
   const long = exposedName("p".repeat(50), "t".repeat(50), taken);
   assert.equal(long.length, MAX_TOOL_NAME);
   assert.match(long, /^[a-z0-9_-]+$/);
+});
+
+test("网址里的密钥占位符原样留着：放在路径里的也不被编码坏，还认得出要填哪个密钥", () => {
+  const url = readMcpUrl("https://h.example/${secret:KEY}/mcp?k=${secret:Q}");
+  assert.equal(url, "https://h.example/${secret:KEY}/mcp?k=${secret:Q}");
+  assert.deepEqual(
+    secretNames({ kind: "http", url: url ?? "", headers: {} }).sort(),
+    ["KEY", "Q"],
+  );
+  assert.equal(
+    readMcpUrl("https://h.example/a b"),
+    "https://h.example/a%20b",
+    "别的照常归一",
+  );
+  assert.equal(readMcpUrl("ftp://h.example/${secret:KEY}"), undefined);
+  // 主机名、端口里的占位符不收：主机名会被转小写，标记换不回来
+  assert.equal(readMcpUrl("https://${secret:HOST}.example.com/mcp"), undefined);
+  assert.equal(readMcpUrl("https://${secret:HOST}/mcp"), undefined);
+  assert.equal(readMcpUrl("https://h.example:${secret:PORT}/mcp"), undefined);
+});
+
+test("出错文字里的密钥值盖掉：从模板和填好的那份对出密钥是哪几个字，整段和夹在别的字中间的都认", () => {
+  const tpl = {
+    kind: "stdio" as const,
+    command: "npx",
+    args: ["-y", "srv", "--key=${secret:KEY}", "plain"],
+    env: { TOKEN: "${secret:TOKEN}", MODE: "prod" },
+  };
+  const filled = {
+    ...tpl,
+    args: ["-y", "srv", "--key=sk-live-abcdef", "plain"],
+    env: { TOKEN: "ghp_0123456789", MODE: "prod" },
+  };
+  const secrets = secretValues(tpl, filled);
+  assert.deepEqual([...secrets].sort(), ["ghp_0123456789", "sk-live-abcdef"]);
+  assert.equal(
+    scrubSecrets(
+      "Invalid API key: sk-live-abcdef (token ghp_0123456789) in prod",
+      secrets,
+    ),
+    "Invalid API key: *** (token ***) in prod",
+  );
+  const http = secretValues(
+    {
+      kind: "http",
+      url: "https://h.example/${secret:K}/mcp",
+      headers: { authorization: "Bearer ${secret:T}" },
+    },
+    {
+      kind: "http",
+      url: "https://h.example/path-key-1/mcp",
+      headers: { authorization: "Bearer tok-22222" },
+    },
+  );
+  assert.deepEqual([...http].sort(), ["path-key-1", "tok-22222"]);
+  assert.deepEqual(secretValues(tpl, tpl), [], "没填密钥的没有可盖的");
 });

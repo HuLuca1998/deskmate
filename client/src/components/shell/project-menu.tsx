@@ -117,7 +117,9 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
   const existingPaths = useMemo(() => new Set(projects?.map((p) => p.path)), [projects]);
   // 客户端内走系统选文件夹框；浏览器里打开自绘选文件夹对话框（product.md 第 117 条）
   const onAddProject = () =>
-    inClient ? void actions.addProject.run().then(revealAddedProject) : show({ kind: "pickFolder" });
+    inClient
+      ? void actions.addProject.run().then((p) => revealAddedProject(p, !!p && existingPaths.has(p.path)))
+      : show({ kind: "pickFolder" });
   const addButton = (primary: boolean) =>
     primary ? (
       <TipButton
@@ -254,6 +256,7 @@ function MenuDialog({
 }) {
   const { t } = useT();
   const actions = useChatActions();
+  const sessions = useAllSessions();
   const projects = useProjects();
   if (d.kind === "pickFolder")
     return (
@@ -266,7 +269,7 @@ function MenuDialog({
           void actions.addProject.run(path).then((p) => {
             if (!p) return;
             onClose();
-            revealAddedProject(p);
+            revealAddedProject(p, !!p && existingPaths.has(p.path));
           })
         }
       />
@@ -287,13 +290,21 @@ function MenuDialog({
       />
     );
   const remove = d.kind === "remove";
+  const doomed = remove ? (sessions?.filter((s) => s.projectId === d.project.id).length ?? 0) : 0;
   const name = remove ? d.project.name : d.session.title.trim() || t("chat:untitled");
   return (
     <ConfirmDialog
       open={open}
       pending={remove ? actions.removeProject.pending : actions.remove.pending}
       title={t(remove ? "shell:projects.removeProjectTitle" : "shell:projects.deleteSessionTitle", { name })}
-      note={t(remove ? "shell:projects.removeProjectNote" : "shell:projects.deleteSessionNote")}
+      note={
+        remove
+          ? // 会删掉多少条对话写明白（含归档的）：一个项目可能有几十条，「对话记录会删掉」看不出分量
+            doomed > 0
+            ? t("shell:projects.removeProjectNoteCount", { count: doomed })
+            : t("shell:projects.removeProjectNote")
+          : t("shell:projects.deleteSessionNote")
+      }
       confirm={t(remove ? "shell:projects.removeConfirm" : "shell:projects.deleteConfirm")}
       onClose={onClose}
       onConfirm={() =>

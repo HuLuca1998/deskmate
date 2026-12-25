@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JobView } from "../../../../server/src/contract/jobs.ts";
-import { intIn, jobsOf, shortDuration, sortJobs, stateKey, toneOf, waitingWords } from "./jobs-view.ts";
+import {
+  intIn,
+  itemStatusKey,
+  jobsOf,
+  readJobDetail,
+  shortDuration,
+  sortJobs,
+  stateKey,
+  toneOf,
+  verdictKey,
+  waitingWords,
+} from "./jobs-view.ts";
 
 const job = (over: Partial<JobView>): JobView => ({
   id: "j",
@@ -77,4 +88,34 @@ test("排队原因：服务端的英文短语换成词条，认不出的原样�
   assert.equal(waitingWords("lock:account:fg807 (held by a)", t), "lock|account:fg807||a");
   assert.equal(waitingWords("agent:agy unavailable (auth)", t), "down|agy||auth");
   assert.equal(waitingWords("something new", t), "something new");
+});
+
+test("活单详情：逐项检查，坏的那一项丢掉，整份不对也不抛", () => {
+  const empty = { commits: [], uncommitted: 0, checks: [] };
+  for (const bad of [null, undefined, 1, "x", [], { report: "x", checks: {}, scene: 3, result: [] }])
+    assert.deepEqual(readJobDetail(bad), empty);
+  const d = readJobDetail({
+    report: { summary: "ok", items: [{ criterion: "a", status: "done" }, { status: "done" }, 7, { criterion: "b" }] },
+    result: { observed: { commits: [{ sha: "abc", subject: "s" }, { subject: "no sha" }], uncommitted: ["x", "y"] } },
+    checks: [{ name: "test", verdict: "pass", exit: 0 }, { verdict: "fail" }],
+    scene: { reason: "killed", wasDoing: [{ cmd: "npm test" }, {}], processes: "nope" },
+  });
+  assert.deepEqual(d.report, {
+    summary: "ok",
+    items: [
+      { criterion: "a", status: "done" },
+      { criterion: "b", status: "" },
+    ],
+  });
+  assert.deepEqual(d.commits, [{ sha: "abc", subject: "s" }]);
+  assert.equal(d.uncommitted, 2);
+  assert.deepEqual(d.checks, [{ name: "test", verdict: "pass" }]);
+  assert.deepEqual(d.scene, { reason: "killed", wasDoing: ["npm test"], processes: [] });
+});
+
+test("验收项状态和判定：认识的给词条键，不认识的回 undefined（照原样显示）", () => {
+  assert.equal(itemStatusKey("partial"), "dispatch:jobs.itemStatus.partial");
+  assert.equal(itemStatusKey("weird"), undefined);
+  assert.equal(verdictKey("pre_existing"), "dispatch:jobs.verdict.pre_existing");
+  assert.equal(verdictKey("constructor"), undefined);
 });

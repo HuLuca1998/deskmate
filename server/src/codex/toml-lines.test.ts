@@ -146,3 +146,89 @@ test("改不了的写法（数组）抛 ComplexValueError，不去动它；写�
   );
   assert.equal(getValue(doc, [], "model"), 'a"b\\c\nd');
 });
+
+test("表已经用别的写法定义过（点分键、内联表、数组表）：改不了就抛，不在末尾再开一张同名表把配置写成非法的", () => {
+  for (const text of [
+    'model_providers.x.name = "X"\n',
+    '[model_providers]\nx.name = "X"\n',
+    '[model_providers]\nx = { name = "X", base_url = "http://a" }\n',
+    '[[model_providers.x]]\nname = "X"\n',
+  ]) {
+    const doc = parseDoc(text);
+    assert.throws(
+      () => setValue(doc, ["model_providers", "x"], "name", "Y"),
+      ComplexValueError,
+      text,
+    );
+    assert.equal(renderDoc(doc), text, "抛了就一个字节都没动");
+  }
+  // 真的还没有这张表、别的 provider 用什么写法都不相干：照常在末尾新开
+  const doc = parseDoc('[model_providers]\ny.name = "Y"\n');
+  assert.equal(setValue(doc, ["model_providers", "x"], "name", "X"), true);
+  assert.match(renderDoc(doc), /\[model_providers\.x\]\nname = "X"/);
+  // 用 [表头] 写的照常改
+  const plain = parseDoc('[model_providers.x]\nname = "X"\n');
+  assert.equal(setValue(plain, ["model_providers", "x"], "name", "Z"), true);
+  assert.equal(renderDoc(plain), '[model_providers.x]\nname = "Z"\n');
+});
+
+test("数组里有多行字符串：字符串里像「键 = 值」的行不当成设置，改的是真的那一行", () => {
+  const src =
+    'notify = ["""\nmodel = "inside"\n[not.a.table]\n"""]\nmodel = "real"\n';
+  const doc = parseDoc(src);
+  assert.equal(getValue(doc, [], "model"), "real");
+  assert.equal(setValue(doc, [], "model", "new"), true);
+  assert.equal(
+    renderDoc(doc),
+    'notify = ["""\nmodel = "inside"\n[not.a.table]\n"""]\nmodel = "new"\n',
+  );
+  // 字符串没收口（数不清）：后面的行都不碰
+  const broken = parseDoc('notify = ["""\nmodel = "inside"\n');
+  assert.equal(getValue(broken, [], "model"), undefined);
+});
+
+test("删一组表：下一张表头上方紧贴着的注释归下一张表，不跟着删", () => {
+  const src = [
+    "[model_providers.a]",
+    'name = "a"',
+    "",
+    "# main provider, do not touch",
+    "# second line of the note",
+    "[model_providers.b]",
+    'name = "b"',
+    "",
+  ].join("\n");
+  const doc = parseDoc(src);
+  assert.equal(removeTables(doc, ["model_providers", "a"]), true);
+  assert.equal(
+    renderDoc(doc),
+    [
+      "# main provider, do not touch",
+      "# second line of the note",
+      "[model_providers.b]",
+      'name = "b"',
+      "",
+    ].join("\n"),
+  );
+});
+
+test("连着的两张表都删：夹在中间、写在第二张表头上方的注释跟着删，不挂到后面不相干的表头上", () => {
+  const doc = parseDoc(
+    [
+      "[model_providers.x]",
+      'name = "x"',
+      "# auth for x",
+      "[model_providers.x.auth]",
+      'token = "t"',
+      "# keep me",
+      "[other]",
+      "k = 1",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(removeTables(doc, ["model_providers", "x"]), true);
+  assert.equal(
+    renderDoc(doc),
+    ["# keep me", "[other]", "k = 1", ""].join("\n"),
+  );
+});

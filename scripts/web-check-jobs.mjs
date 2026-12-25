@@ -99,6 +99,8 @@ export async function checkJobs({ chromium, startServer, size, out }) {
 
     // 2. 替管理者答等着的权限请求
     const ask = page.locator('[data-job="clean-dist"] [data-ask]');
+    // 机器忙的时候假 agent 的请求会晚到：等它出现，不按固定的时间点数
+    await ask.first().waitFor({ timeout: 10_000 }).catch(() => {});
     const hadAsk = (await ask.count()) === 1;
     if (hadAsk) {
       await page.locator('[data-job="clean-dist"] [data-ask-option="2"]').click();
@@ -110,6 +112,12 @@ export async function checkJobs({ chromium, startServer, size, out }) {
     await page.locator('[data-job="greet-env"] button[aria-expanded]').click();
     const detail = page.locator("[data-job-detail]");
     await detail.waitFor({ timeout: 5000 }).catch(() => {});
+    // 报告同样可能晚到：详情跟着推送重取，等到看见报告里的那一条为止
+    await page
+      .waitForFunction(() => /greet reads NAME/.test(document.querySelector("[data-job-detail]")?.textContent ?? ""), null, {
+        timeout: 10_000,
+      })
+      .catch(() => {});
     const detailText = (await detail.textContent().catch(() => "")) ?? "";
     step("展开看得到它说的和 Deskmate 看见的", /greet reads NAME/.test(detailText), detailText.slice(0, 60));
     if (size.id === "wide") await shot("jobs-detail-dark");

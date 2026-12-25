@@ -22,7 +22,7 @@ import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { Tip } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
+import { plainWhileFlooding, relPath, statOf, stripRoot, toolsSummary } from "./chat-panels.ts";
 import { CodeView, DiffView, langOfOutput } from "./code-view.tsx";
 import { McpToolRow, ToolStatusIcon } from "./mcp-views.tsx";
 import { FileRef, useFileTarget } from "./open-file-context.tsx";
@@ -172,6 +172,7 @@ export const ToolRow = memo(function ToolRow({
   const [userOpen, setUserOpen] = useState<boolean>();
   const waiting = useContext(WaitingTools).has(tool.id);
   const running = !toolSettled(tool) && !waiting;
+  const flooding = plainWhileFlooding(tool.output ?? "", running);
   const time = useDuration(tool.start, tool.end, running);
   if (isMcpTool(tool)) return <McpToolRow tool={tool} sessionId={sessionId} root={root} />;
   const Icon = ICONS[tool.toolKind];
@@ -222,8 +223,8 @@ export const ToolRow = memo(function ToolRow({
           // 命令：头上是命令（复制钮复制命令），下面是输出，带颜色控制符的按终端上色
           <CodeView
             title={`$ ${tool.input}`}
-            code={tool.output}
-            lang={langOfOutput(tool.output)}
+            code={flooding ?? tool.output}
+            lang={flooding === undefined ? langOfOutput(tool.output) : "text"}
             copyText={tool.input}
             copyLabel={t("chat:tool.copy")}
             wrap

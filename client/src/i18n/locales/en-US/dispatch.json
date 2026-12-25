@@ -74,7 +74,11 @@
       "addScene": "Add scenario",
       "removeScene": "Remove scenario",
       "intro": "Role description",
-      "introPlaceholder": "Describe the role, rules, and expected output (appended to its system prompt)"
+      "introPlaceholder": "Describe the role, rules, and expected output (appended to its system prompt)",
+      "codeTaken": "Another role already uses this code. Pick a different one.",
+      "discardTitle": "Discard these changes?",
+      "discardNote": "What you've filled in here hasn't been saved. Closing will lose it.",
+      "discard": "Discard"
     },
     "configs": {
       "allAgents": "All agents",
@@ -266,7 +270,7 @@
     "noProjects": "No projects yet: add one under Projects first.",
     "connect": "Connect",
     "cancel": "Cancel",
-    "close": "Close",
+    "close": "Close this job",
     "copyConnect": "Copy the connect command for Claude Code",
     "copyWatch": "Copy the watch command (deskmate jobs tail)",
     "revoke": "Revoke this connection",
@@ -333,6 +337,20 @@
       "load": "lower load ({{n}} on {{m}} cores)",
       "memory": "more free memory ({{n}}% now)",
       "down": "{{name}} to recover ({{detail}})"
-    }
+    },
+    "itemStatus": {
+      "done": "Done",
+      "partial": "Partial",
+      "not_done": "Not done"
+    },
+    "closeTitle": "Close \"{{name}}\"?",
+    "closeNote": "Its conversation is archived. Its worktree is removed only if it has no uncommitted changes and no unmerged commits; otherwise it is kept as it is. The manager can't send it more work after this.",
+    "closeConfirm": "Close",
+    "fullTitle": "Raise the ceiling of \"{{name}}\" to Full access?",
+    "fullNote": "After this, work dispatched by this manager can run any command, change any file and use the network without asking you, and its approvals for helpers are no longer passed to you. You can lower it again at any time.",
+    "fullConfirm": "Raise to Full access",
+    "killTitle": "Stop \"{{name}}\" right now?",
+    "killNote": "This kills the processes it started this turn, so whatever it was in the middle of stops there. Changes already written stay in the workspace. To let it wrap up first, use the graceful stop next to it.",
+    "killConfirm": "Stop now"
   }
 }

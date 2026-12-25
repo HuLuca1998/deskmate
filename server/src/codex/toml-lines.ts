@@ -189,14 +189,33 @@ function bracketEnd(
   col: number,
 ): number | undefined {
   let depth = 0;
-  for (let l = line; l < lines.length; l++) {
+  let l = line;
+  let j = col;
+  while (l < lines.length) {
     const s = strip(lines[l] ?? "");
-    for (let j = l === line ? col : 0; j < s.length; j++) {
+    let jumped = false;
+    for (; j < s.length; j++) {
       const c = s[j];
       if (c === "#") break;
+      // 数组里的多行字符串：跨行找到它的收尾，中间那些像「键 = 值」「[表头]」的行都是字符串的内容
+      if (s.startsWith('"""', j) || s.startsWith("'''", j)) {
+        const q = s.slice(j, j + 3);
+        let at = l;
+        let close = -1;
+        for (let from = j + 3; at < lines.length; at++, from = 0) {
+          close = findClose(strip(lines[at] ?? ""), from, q);
+          if (close >= 0) break;
+        }
+        if (close < 0) return lines.length - 1;
+        l = at;
+        j = close + 3;
+        jumped = true;
+        break;
+      }
       if (c === '"' || c === "'") {
         const got = c === '"' ? basicString(s, j) : literalString(s, j);
-        if (!got) return undefined;
+        // 数不清了（字符串没收口）：到文件末尾都算这个值。宁可整段锁住，也不把后面的行当成普通行往里改
+        if (!got) return lines.length - 1;
         j = got.end - 1;
       } else if (c === "[" || c === "{") depth++;
       else if (c === "]" || c === "}") {
@@ -204,6 +223,9 @@ function bracketEnd(
         if (depth === 0) return l;
       }
     }
+    if (jumped) continue;
+    l++;
+    j = 0;
   }
   return undefined;
 }
@@ -334,6 +356,10 @@ export function setValue(
     doc.lines.splice(at, 0, line);
     return true;
   }
+  // 这张表其实已经有了，只是不是用 [表头] 写的（点分键、内联表、数组表）：TOML 不许同一张表再用 [表头] 定义一次，
+  // 在末尾新开一张就把整份配置写成了非法的，codex 起不来。这种写法这里改不了，让调用方照「这项改不了」报
+  if (definedOtherwise(items, doc, table))
+    throw new ComplexValueError([...table, key].join("."));
   // 表还没有：在末尾新开一张，和前面隔一个空行
   const last = doc.lines.length - 1;
   if (doc.lines[last] === "") doc.lines.pop();
@@ -341,6 +367,36 @@ export function setValue(
     doc.lines.push(nl);
   doc.lines.push(`[${table.map(formatKey).join(".")}]${nl}`, line, "");
   return true;
+}
+
+/** 目标表有没有被别的写法定义过：上层表里的点分键（x.name = …、model_providers.x.name = …）、内联表（x = { … }）、数组表（[[…]]） */
+function definedOtherwise(
+  items: Item[],
+  doc: TomlDoc,
+  table: string[],
+): boolean {
+  if (table.length === 0) return false;
+  const prefix = (a: readonly string[], b: readonly string[]) =>
+    a.length <= b.length && a.every((x, i) => x === b[i]);
+  for (const it of items) {
+    if (it.kind !== "entry" || it.table === undefined) continue;
+    // 只看写在目标表上层的键
+    if (it.table.length >= table.length || !prefix(it.table, table)) continue;
+    const full = [...it.table, ...it.key];
+    if (prefix(full, table) || prefix(table, full)) return true;
+  }
+  const name = table.map(formatKey).join(".");
+  return doc.lines.some((raw) => {
+    const s = raw.trim();
+    if (!s.startsWith("[[")) return false;
+    const inner = s.slice(2, s.indexOf("]]") < 0 ? undefined : s.indexOf("]]"));
+    const path = inner.replace(/\s+/g, "");
+    return (
+      path === name ||
+      path.startsWith(`${name}.`) ||
+      name.startsWith(`${path}.`)
+    );
+  });
 }
 
 /** 表里该插在哪一行；表不存在回 undefined（顶层总是存在） */
@@ -383,15 +439,38 @@ export function hasTable(doc: TomlDoc, path: string[]): boolean {
 export function removeTables(doc: TomlDoc, prefix: string[]): boolean {
   const heads = scan(doc).filter((it): it is Header => it.kind === "header");
   const cut: [number, number][] = [];
+  const going = (h: Header | undefined): boolean =>
+    h?.path !== undefined &&
+    h.path.length >= prefix.length &&
+    same(h.path.slice(0, prefix.length), prefix);
   heads.forEach((h, i) => {
-    if (
-      h.path &&
-      h.path.length >= prefix.length &&
-      same(h.path.slice(0, prefix.length), prefix)
-    )
-      cut.push([h.line, heads[i + 1]?.line ?? doc.lines.length]);
+    if (!going(h)) return;
+    const next = heads[i + 1];
+    // 下一张表也要删：贴在它表头上方的注释是它的，跟着一起删（留着的话会挂到再下一张不相干的表头上）；
+    // 下一张表留着：那几行注释归它，不动
+    cut.push([
+      h.line,
+      going(next) ? (next?.line ?? 0) : tableEnd(doc, next?.line),
+    ]);
   });
   for (const [from, to] of cut.reverse()) doc.lines.splice(from, to - from);
   if (cut.length > 0 && doc.lines.length === 0) doc.lines.push("");
   return cut.length > 0;
+}
+
+/**
+ * 一张表切到哪一行为止（不含）：到下一个表头，但紧贴在下一个表头上方的那几行注释归下一张表，不跟着删。
+ * 主人习惯在表头上方写说明（「# main provider, do not touch」）
+ */
+function tableEnd(doc: TomlDoc, nextHead: number | undefined): number {
+  if (nextHead === undefined) return doc.lines.length;
+  let end = nextHead;
+  while (
+    end > 0 &&
+    strip(doc.lines[end - 1] ?? "")
+      .trimStart()
+      .startsWith("#")
+  )
+    end--;
+  return end;
 }

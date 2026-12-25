@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DragState } from "../../../../server/src/contract/drag.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
 import { reportFrames } from "../../api/diag.ts";
-import { useEvents } from "../../hooks/use-events.ts";
+import { IGNORE_UI, useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
 import { dragBus } from "../../lib/drag-bus.ts";
@@ -13,7 +13,6 @@ import { WidgetTile } from "../../widgets/widget-tile.tsx";
 
 const CELL = 44;
 const GAP = 8;
-const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
 /** 影子现在该多大：首页上按首页的倍数，岛上和别处是原尺寸（product.md 第 52 条） */
 const scaleFor = (s: DragState) => (s.over === "home" ? s.homeScale : 1);

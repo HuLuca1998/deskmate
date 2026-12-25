@@ -1,5 +1,6 @@
 import { LayoutGrid, SquarePen } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { reportFrames } from "../../api/diag.ts";
 import { reportScale } from "../../api/drag.ts";
 import { TipButton } from "../../components/tooltip.tsx";
@@ -40,6 +41,8 @@ interface HomePanelProps {
   edit?: HomeEdit;
   /** 是否在桌面固定小窗口里（紧贴内容放大填满小窗；主窗口浏览器模式则按视觉居中与舒展留白排布） */
   pinned?: boolean;
+  /** 底色由外面那一层画（外面在它上方还摆了别的东西、要共用一张底时）；不给就自己画 */
+  plain?: boolean;
 }
 
 /** 退出编辑的那段淡出播多久（--dur-2 × 0.6 = 120ms，多给一点余量再卸载） */
@@ -52,7 +55,7 @@ const LEAVE_MS = 140;
  * 编辑（第 48、50、77 条）：底下正中的按钮进出；空格子画成虚线框，组件左上角冒出减号、右下角冒出弧形缩放手柄，
  * 拖着换位置或改尺寸，只能放空格子。摆法里认不出的组件画成淡格子，存的时候原样留着，装回来还在原处。
  */
-export function HomePanel({ registry, layout, edit, pinned = false }: HomePanelProps) {
+export function HomePanel({ registry, layout, edit, pinned = false, plain = false }: HomePanelProps) {
   const { t } = useT();
   const paneRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -185,7 +188,10 @@ export function HomePanel({ registry, layout, edit, pinned = false }: HomePanelP
 
   return (
     <div
-      className="relative h-full overflow-hidden bg-background text-foreground [background-image:var(--panel-glow)]"
+      className={cn(
+        "relative h-full overflow-hidden text-foreground",
+        !plain && "bg-background [background-image:var(--panel-glow)]",
+      )}
       ref={paneRef}
     >
       {/* 整页按 44 的格子排好，左上角为缩放原点；位置和缩放都只写在 transform 上（上面的 fit），只动 transform。

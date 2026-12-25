@@ -20,8 +20,11 @@ export class Patrol {
     const now = Date.now();
     const quietMs = this.e.store.settings.quietS * 1000;
     for (const job of this.e.store.jobs) {
-      if (job.life !== "running" && job.life !== "wrapping") continue;
+      // 等答复的、交了活但卡在没人答的问题上的（idle + blocked）也要巡：最需要提醒的就是它们
+      const waiting = job.life === "idle" && job.outcome === "blocked";
+      if (!isLive(job.life) && !waiting) continue;
       if (
+        isLive(job.life) &&
         quietMs > 0 &&
         job.lastActivityAt &&
         now - job.lastActivityAt > quietMs &&

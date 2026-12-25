@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Pin } from "lucide-react";
 import type { PluginInfo } from "../../../../server/src/contract/plugins/info.ts";
 import type { Settings } from "../../../../server/src/contract/settings.ts";
-import { useEvents } from "../../hooks/use-events.ts";
+import { IGNORE_UI, useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { usePins } from "../../hooks/use-pins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
@@ -15,9 +15,6 @@ import { isPluginPanelId, openerPanel } from "../../plugins/plugin-panels.ts";
 import { usePluginPanelSync } from "../../plugins/use-plugin-panels.ts";
 import { useHomeWidgets } from "../../widgets/home-widgets.ts";
 import { Tip } from "../tooltip.tsx";
-
-/** 叫界面做事的推送（打开设置之类）归客户端窗口管，小窗口不接 */
-const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
 /**
  * 固定在桌面上的小窗口（product.md 第 59、70 条）：

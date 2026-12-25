@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createCore } from "./core/create.ts";
-import { RUNTIME_FILE } from "./http/runtime-file.ts";
+import { runtimeHolder } from "./http/runtime-file.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import type { GitRunner } from "./plugins/git.ts";
 import { argValue, resolveRuntimeMode } from "./store/runtime-mode.ts";
@@ -61,21 +61,6 @@ function webDir(): string | undefined {
   return candidates.find((d) => fs.existsSync(path.join(d, "index.html")));
 }
 
-/** 同一个数据目录上已经有一个在跑（正式版或别的 serve）：不起第二个，免得两边一起写存盘 */
-function holder(home: string): number | undefined {
-  try {
-    const raw = JSON.parse(
-      fs.readFileSync(path.join(home, RUNTIME_FILE), "utf8"),
-    ) as { pid?: unknown };
-    if (typeof raw.pid !== "number" || raw.pid === process.pid)
-      return undefined;
-    process.kill(raw.pid, 0);
-    return raw.pid;
-  } catch {
-    return undefined;
-  }
-}
-
 const web = webDir();
 if (!web) die("client not built: no index.html found; run make build");
 const scratch = test
@@ -85,7 +70,8 @@ const homeDir = scratch
   ? path.join(scratch, "home")
   : (argValue(argv, "home") ?? mode.homeDir);
 if (!homeDir) die("no home directory");
-const busy = holder(homeDir);
+// 同一个数据目录上已经有一个在跑（正式版或别的 serve）：不起第二个，免得两边一起写存盘
+const busy = await runtimeHolder(homeDir);
 if (busy) die(`another Deskmate (pid ${busy}) is using ${homeDir}`);
 
 const real = process.env.DESKMATE_AGENTS === "real";

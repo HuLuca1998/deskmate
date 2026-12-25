@@ -1,4 +1,4 @@
-import { type FileRef, readFileRef } from "../../../../server/src/contract/chat/attachments.ts";
+import { type FileRef, readFileRef, refToken } from "../../../../server/src/contract/chat/attachments.ts";
 
 /**
  * 插件页面往对话输入框里加的 @ 引用（adr-033 §8）：输入框挂上时按对话登记，
@@ -35,6 +35,6 @@ export function insertRef(text: string, caret: number, path: string): { text: st
   const after = text.slice(pos);
   const lead = before && !/\s$/.test(before) ? " " : "";
   const tail = /^\s/.test(after) ? "" : " ";
-  const token = `${lead}@${path}${tail}`;
+  const token = `${lead}${refToken(path)}${tail}`;
   return { text: before + token + after, caret: pos + token.length + (tail ? 0 : 1) };
 }

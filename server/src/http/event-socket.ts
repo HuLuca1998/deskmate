@@ -45,7 +45,14 @@ export function attachEventSocket(
           `HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
         );
       };
-      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      // 地址解析排在所有检查前面，而且这里没有 handle() 那层兜底：任何网页开一个 ws://127.0.0.1:<端口>// 这样解析不了的地址，
+      // 抛出来就是主进程的未捕获异常（serve.ts 下等于把服务关掉）
+      let url: URL;
+      try {
+        url = new URL(req.url ?? "/", "http://127.0.0.1");
+      } catch {
+        return refuse("400 Bad Request");
+      }
       if (url.pathname !== ROUTES.eventsSocket.path)
         return refuse("404 Not Found");
       if (!opts.hostAllowed(req.headers.host)) return refuse("403 Forbidden");

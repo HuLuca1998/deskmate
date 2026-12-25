@@ -4,6 +4,7 @@ import {
   filterRetiredPlacements,
   isRetiredWidget,
   MAX_ITEMS,
+  placementsFrom,
   RETIRED_WIDGETS,
   readPlace,
   readPlacements,
@@ -108,4 +109,11 @@ test("已下线的 7 个占位组件在读摆法时直接滤掉；真组件与�
     ]).map((p) => p.key),
     ["keep"],
   );
+});
+
+test("界面取回来的摆法：没存过是 null；回了东西却认不出要抛错，不能当成没存过", () => {
+  assert.equal(placementsFrom(null, "home"), null);
+  assert.deepEqual(placementsFrom([], "home"), []);
+  for (const bad of ["nope", 7, { items: 1 }, undefined])
+    assert.throws(() => placementsFrom(bad, "home"), /unreadable/);
 });

@@ -1,7 +1,8 @@
 import { readEnvelope } from "../../../server/src/contract/api/envelope.ts";
-import { ERRORS, type ErrorDef } from "../../../server/src/contract/api/errors.ts";
+import { ERRORS } from "../../../server/src/contract/api/errors.ts";
 import type { RouteDef } from "../../../server/src/contract/api/routes.ts";
 import { type Endpoint, readEndpoint } from "../../../server/src/contract/checks.ts";
+import { ApiError, local } from "./api-error.ts";
 import { webToken } from "./platform.ts";
 
 /**
@@ -11,22 +12,7 @@ import { webToken } from "./platform.ts";
 
 const TIMEOUT_MS = 15_000;
 
-export class ApiError extends Error {
-  readonly code: number;
-  readonly msg: string;
-  readonly params: Record<string, string | number>;
-  readonly traceId: string;
-
-  constructor(code: number, msg: string, params: Record<string, string | number> = {}, traceId = "") {
-    super(`${code} ${msg}`);
-    this.code = code;
-    this.msg = msg;
-    this.params = params;
-    this.traceId = traceId;
-  }
-}
-
-const local = (def: ErrorDef, params: Record<string, string | number> = {}) => new ApiError(def.code, def.key, params);
+export { ApiError, understood } from "./api-error.ts";
 
 let endpoint: Promise<Endpoint> | undefined;
 
@@ -42,7 +28,12 @@ export function getEndpoint(): Promise<Endpoint> {
     if (!e) throw local(ERRORS.offline);
     return e;
   });
-  return endpoint;
+  // 没取到的不记着：不然启动时那一下没取到，之后每个请求都拿着这个失败的结果，只有重新加载才好
+  const got = endpoint;
+  got.catch(() => {
+    if (endpoint === got) endpoint = undefined;
+  });
+  return got;
 }
 
 /** 拆信封：code 0 交出 data，别的抛 ApiError；外形都不对算连不上 */

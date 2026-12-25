@@ -1,7 +1,10 @@
+import path from "node:path";
+import { covers } from "../../chat/dispatch/access.ts";
+import { backToRunning, forbidden, settleAsk } from "./activity.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job, type ReportItem } from "./model.ts";
 import * as sys from "./sys.ts";
-import { briefOf, envelope, isWaiting, jobRules } from "./text.ts";
+import { briefOf, cut, envelope, isWaiting, jobRules } from "./text.ts";
 import { K } from "./tools.ts";
 
 /**
@@ -148,10 +151,9 @@ async function ask(
       ok: { request_id: q.id, answered: true, from: "your lead", answer: got },
     };
   }
-  if (!noDefault) {
-    q.by = "default";
-    e.touch(job);
-  }
+  if (!noDefault) q.by = "default";
+  // 等不到答复、它接着往下干了：活单回到在跑（请求本身还留着，晚到的答复照样送进去）
+  backToRunning(e, job);
   return {
     ok: {
       request_id: q.id,
@@ -245,15 +247,42 @@ async function service(
     .slice(0, 40);
   const command = str(a.command);
   if (!name || !command) return { error: "name and command are required." };
+  const home = job.workspace?.dir || e.d.projectPath(job.projectId);
+  if (!home) return { error: "This job has no project directory." };
+  // 命令是在 agent 自己的沙箱外面跑的（主人的 shell），所以这里要把它本来绕过去的几道关补上：
+  // 禁用的命令照样禁；目录只能在这一路的工作区（或项目）里面；权限档不到「跑命令不用问」的，先过管理者
+  const bad = forbidden(job, command);
+  if (bad)
+    return {
+      error: `That command is not allowed for this job (matches ${bad}).`,
+    };
+  const cwd = path.resolve(home, str(a.cwd) || ".");
+  if (cwd !== home && !cwd.startsWith(home + path.sep))
+    return { error: "cwd must be inside this job's workspace." };
+  if (!covers(job.perms.tier, "auto")) {
+    const asked = e.newAsk(job, {
+      kind: "permission",
+      question: cut(`start service ${name}: ${command}`, 380),
+      options: ["allow", "deny"],
+      noDefault: true,
+    });
+    const got = await e.waitAnswer(job, asked, e.t.permWaitMs);
+    if (!got) settleAsk(e, job, asked, "no answer");
+    if (!got || !/^(1|allow|yes|approve|ok)/i.test(got.trim()))
+      return {
+        error:
+          "Your lead did not approve starting this service. Report what you need instead of starting it.",
+      };
+    const manager = e.store.manager(job.manager);
+    if (manager && !covers(manager.ceiling, "auto"))
+      return {
+        error: `Starting a service runs a command outside your sandbox, which is beyond your lead's ceiling (${manager.ceiling}). The owner has to raise it in Deskmate settings.`,
+      };
+  }
   if (!e.d.spawn)
     return {
       error: "Long-running services are not available in this Deskmate.",
     };
-  const cwd =
-    str(a.cwd) ||
-    job.workspace?.dir ||
-    e.d.projectPath(job.projectId) ||
-    process.cwd();
   const port =
     typeof a.port === "number" && a.port > 0 && a.port < 65536
       ? Math.floor(a.port)

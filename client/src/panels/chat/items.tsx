@@ -291,7 +291,7 @@ function WithRefs({ text, refs }: { text: string; refs: readonly FileRefData[] |
   let from = 0;
   for (const r of findRefs(text)) {
     if (!known.has(r.path)) continue;
-    const end = r.at + 1 + r.path.length;
+    const end = r.end;
     out.push(text.slice(from, r.at));
     const path = r.path.replace(/\/$/, "");
     const raw = text.slice(r.at, end);

@@ -8,12 +8,14 @@ import type { Settings } from "../../server/src/contract/settings.ts";
 import { getLayout } from "./api/dock.ts";
 import { getSettings } from "./api/settings.ts";
 import { ErrorBoundary } from "./components/errors/error-boundary.tsx";
+import { describeError } from "./components/errors/failure.ts";
 import { RootFallback } from "./components/errors/fallbacks.tsx";
 import { TipGroup } from "./components/tooltip.tsx";
 import { Toaster } from "./components/ui/sonner.tsx";
 import { i18n } from "./i18n/index.ts";
 import { pressOnFrameFocus } from "./lib/iframe-press.ts";
 import { shell } from "./lib/platform.ts";
+import { retrying } from "./lib/retrying.ts";
 import "@fontsource-variable/inter";
 import "./index.css";
 import "./motion.css";
@@ -86,14 +88,35 @@ async function page(settings: Settings, dock: unknown): Promise<ReactNode> {
   return <App initial={settings} savedDock={dock} />;
 }
 
+/** 启动时取设置没取到，隔这么久再试（服务刚起、端口还没听上时常见）；都没取到才算失败 */
+const BOOT_WAITS_MS = [400, 1200] as const;
+
 /** 先从本机服务拿到设置和上次的版面（同时取这个窗口的页面代码），再画；版面没拿到就用默认的 */
 async function boot(): Promise<void> {
-  const [settings, dock] = await Promise.all([
-    getSettings(),
-    pinned || island || stage || library || drag || desktop ? null : getLayout().catch(() => null),
-  ]);
-  const content = await page(settings, dock);
   const root = document.getElementById("root");
+  let settings: Settings;
+  let dock: unknown;
+  try {
+    [settings, dock] = await retrying(
+      () =>
+        Promise.all([
+          getSettings(),
+          pinned || island || stage || library || drag || desktop ? null : getLayout().catch(() => null),
+        ]),
+      BOOT_WAITS_MS,
+    );
+  } catch (err) {
+    // 设置没取到（服务还没起好、连不上）：以前这里直接抛，整页是白的，没有字也没有重试。
+    // 画出错的那一屏（带「重新加载」）；盖在桌面上的那几种窗口不画东西
+    if (root && !overlay)
+      createRoot(root).render(
+        <I18nextProvider i18n={i18n}>
+          <RootFallback failure={describeError(err)} reset={() => location.reload()} />
+        </I18nextProvider>,
+      );
+    return;
+  }
+  const content = await page(settings, dock);
   if (!root) return;
   createRoot(root).render(
     <I18nextProvider i18n={i18n}>

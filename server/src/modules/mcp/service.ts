@@ -1,7 +1,5 @@
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import {
-  exposedName,
-  fillPluginDir,
   type McpServerView,
   type McpStatus,
   type McpView,
@@ -39,9 +37,9 @@ import {
   type ServerSetting,
   type ToolSetting,
 } from "../../mcp/store.ts";
+import { descsOf, exposuresOf } from "./exposure.ts";
 import { forAgent, openTransport, sealTransport } from "./secrets.ts";
 import {
-  approvalOf,
   type Desc,
   type Exposure,
   HINTS,
@@ -54,7 +52,9 @@ import {
  */
 
 const MAX_MOUNTS = 200;
-const LIST_WAIT_MS = 20_000;
+// 取工具表时等下游连上的时间。以前等 20 秒：有一个下游启动卡住时，每个新对话拿工具表都要等满，
+// 不少 agent 的 MCP 初始化超时比这短，结果整个 deskmate 的工具都没挂上。连上之后本来就会推 list_changed
+const LIST_WAIT_MS = 3_000;
 
 const why = (error: string | undefined) => (error ? ` (${error})` : "");
 
@@ -226,6 +226,30 @@ export class McpService {
     this.changed();
     this.warmUp();
     return this.view();
+  }
+
+  /**
+   * 插件卸掉了（不留数据）、或者同一个 id 换了来源重装：它名下的工具设置（「以后都直接用」）、主人填的密钥都清掉。
+   * 不清的话，别的来源的同名插件一装上就继承免问和密钥。键是 plugin.<id> 和 plugin.<id>.<服务>
+   */
+  forgetPlugin(plugin: string): void {
+    const mine = (id: string) =>
+      id === `plugin.${plugin}` || id.startsWith(`plugin.${plugin}.`);
+    let changed = false;
+    for (const id of Object.keys(this.state.servers))
+      if (mine(id)) {
+        this.runtime.stop(id);
+        delete this.state.servers[id];
+        changed = true;
+      }
+    for (const id of Object.keys(this.secrets))
+      if (mine(id)) {
+        delete this.secrets[id];
+        changed = true;
+      }
+    if (!changed) return;
+    this.save();
+    this.changed();
   }
 
   deleteServer(id: string): McpView {
@@ -445,45 +469,11 @@ export class McpService {
   // —— 内部 ——
 
   private descs(): Desc[] {
-    const out: Desc[] = [];
-    const active = this.d.activePlugins();
-    for (const p of active) {
-      if (this.hub.list(p.id))
-        out.push({
-          id: `plugin.${p.id}`,
-          name: p.name,
-          description: "",
-          source: { kind: "plugin", plugin: p.id },
-          kind: "tools",
-          prefix: p.id,
-          ...(p.freeTools?.length ? { free: p.freeTools } : {}),
-          ...(p.alwaysAsk?.length ? { locked: p.alwaysAsk } : {}),
-        });
-      for (const m of p.mcp)
-        out.push({
-          id: `plugin.${p.id}.${m.id}`,
-          name: m.name,
-          description: m.description,
-          source: { kind: "plugin", plugin: p.id },
-          kind: m.transport.kind,
-          prefix: `${p.id}_${m.id}`,
-          transport: p.dir
-            ? fillPluginDir(m.transport, p.dir, p.env)
-            : m.transport,
-          ...(m.keepAlive ? { keepAlive: true } : {}),
-        });
-    }
-    for (const o of this.state.owners)
-      out.push({
-        id: o.id,
-        name: o.name,
-        description: o.description,
-        source: { kind: "owner" },
-        kind: o.transport.kind,
-        prefix: o.id.slice("owner.".length),
-        transport: o.transport,
-      });
-    return out;
+    return descsOf(
+      this.d.activePlugins(),
+      (plugin) => this.hub.list(plugin) !== undefined,
+      this.state.owners,
+    );
   }
 
   private require(id: string): Desc {
@@ -510,30 +500,11 @@ export class McpService {
   }
 
   private exposures(): Exposure[] {
-    const taken = new Set<string>();
-    const out: Exposure[] = [];
-    for (const desc of this.descs()) {
-      const s = this.setting(desc.id);
-      for (const tool of this.toolsOf(desc)) {
-        const ts = s.tools[tool.name] ?? {};
-        const owner = ts.approval ?? s.approval;
-        const effect =
-          ts.effect ??
-          tool.pluginEffect ??
-          (tool.readOnly ? "read" : "outward");
-        out.push({
-          exposed: exposedName(desc.prefix, tool.name, taken),
-          desc,
-          tool,
-          enabled: s.enabled && ts.enabled !== false,
-          effect,
-          ownerRead: ts.effect === "read",
-          locked: desc.locked?.includes(tool.name) === true,
-          approval: approvalOf(desc, tool.name, effect, owner),
-        });
-      }
-    }
-    return out;
+    return exposuresOf(
+      this.descs(),
+      (id) => this.setting(id),
+      (desc) => this.toolsOf(desc),
+    );
   }
 
   private visible(mount: Mount): Exposure[] {

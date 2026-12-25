@@ -65,36 +65,77 @@ export function readShellEnv(
       stdio: ["ignore", "pipe", "ignore"],
       detached: true,
     });
-    const timer = setTimeout(() => {
+    const kill = () => {
       try {
         if (proc.pid) process.kill(-proc.pid, "SIGKILL");
       } catch {
         // 已经退出
       }
-      finish(undefined);
+    };
+    const timer = setTimeout(() => {
+      kill();
+      // 到点了但其实已经读全（见下）：用读到的，不当成没读到
+      finish(parseEnvBlock(out));
     }, timeoutMs);
     proc.stdout.setEncoding("utf8");
     proc.stdout.on("data", (chunk: string) => {
       out += chunk;
       if (out.length > 4_000_000) out = "";
+      // 一对标记都到了就是读全了，不等进程退：rc 文件里起过后台进程（ssh-agent、某个 daemon &）时它们占着管道，
+      // close 要等它们都退才来——以前每次启动都多等满十秒，然后当成没读到，主人 shell 里的 PATH、API key、代理全丢
+      if (out.indexOf(MARK) !== out.lastIndexOf(MARK)) {
+        const env = parseEnvBlock(out);
+        if (env) {
+          finish(env);
+          kill();
+        }
+      }
     });
     proc.on("error", () => finish(undefined));
     proc.on("close", () => finish(parseEnvBlock(out)));
   });
 }
 
-/** 版本号比大小：按数字段逐段比，「v」前缀和非数字的尾巴不算 */
+/**
+ * 版本号比大小：主版本按数字段逐段比（「v」前缀不算，`+` 后面的构建信息、brew 的 `_N` 修订号不算）；
+ * 主版本一样时，带预发布尾巴（`-alpha.3`）的比不带的旧，两个都带就逐段比。
+ * 以前把 `-` 也当分隔符：`1.2.3-beta.1` 比 `1.2.3` 多出一段，被当成更新——本机装着预发布版时，正式版出来了也不标「有新版」
+ */
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) =>
-    v
-      .replace(/^v/, "")
-      .split(/[.\-+]/)
+  const split = (v: string): [number[], string[] | undefined] => {
+    const s = v.replace(/^v/, "").split("+")[0] ?? "";
+    const dash = s.indexOf("-");
+    const main = (dash < 0 ? s : s.slice(0, dash))
+      .split(".")
       .map((x) => Number.parseInt(x, 10))
       .map((n) => (Number.isFinite(n) ? n : 0));
-  const x = parts(a);
-  const y = parts(b);
+    return [main, dash < 0 ? undefined : s.slice(dash + 1).split(".")];
+  };
+  const [x, px] = split(a);
+  const [y, py] = split(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  if (!px || !py) return px ? -1 : py ? 1 : 0;
+  for (let i = 0; i < Math.max(px.length, py.length); i++) {
+    const p = px[i];
+    const q = py[i];
+    if (p === undefined || q === undefined) return p === undefined ? -1 : 1;
+    const np = /^\d+$/.test(p) ? Number(p) : undefined;
+    const nq = /^\d+$/.test(q) ? Number(q) : undefined;
+    const d =
+      np !== undefined && nq !== undefined
+        ? np - nq
+        : np !== undefined
+          ? -1
+          : nq !== undefined
+            ? 1
+            : p < q
+              ? -1
+              : p > q
+                ? 1
+                : 0;
     if (d !== 0) return d;
   }
   return 0;

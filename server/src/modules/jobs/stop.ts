@@ -20,9 +20,68 @@ export async function soft(e: Engine, job: Job): Promise<void> {
   );
 }
 
-/** 温和地停：给收尾时间，到点硬停（jobs__cancel 默认） */
-export async function graceful(e: Engine, job: Job): Promise<void> {
-  if (!isLive(job.life)) return;
+/** 被温和取消、正在收尾的活单（按引擎记） */
+const winding = new WeakMap<Engine, Set<string>>();
+const windingOf = (e: Engine): Set<string> => {
+  let set = winding.get(e);
+  if (!set) {
+    set = new Set();
+    winding.set(e, set);
+  }
+  return set;
+};
+export const isWinding = (e: Engine, job: Job): boolean =>
+  winding.get(e)?.has(job.id) === true;
+
+/**
+ * 被温和取消的那一轮自己收了尾（交了报告、结束了这一轮）：照取消来收。
+ * 不这样的话，带了最短工作时长或自动返工的活单会被送回去接着干到原来的时限，
+ * 而管理者已经收到「已告诉它收尾」。回 undefined：这一轮不是被温和取消的
+ */
+export function takeWinding(e: Engine, job: Job): Stopping | undefined {
+  if (!windingOf(e).delete(job.id)) return undefined;
+  return {
+    outcome: "cancelled",
+    reason: "cancelled by the manager; it wrapped up within the grace time",
+    processes: [],
+    cleanup: [],
+    done: [],
+  };
+}
+
+/** 这一路收完了（正常收尾、最小收尾都算）：温和取消的记号不留到下一轮 */
+export const dropWinding = (e: Engine, job: Job): void => {
+  winding.get(e)?.delete(job.id);
+};
+
+/**
+ * 还在起（开工作区、起 agent 进程，没有会话可停）：等它起好再停。
+ * 管理者的 jobs__cancel、主人在界面里的停和关都走这里——以前只有前者等：主人这时点「马上停」，
+ * 调用一直挂到这路活自己做完；点「收尾后停」，会另开出一个会话，先起的那个带着任务没人管地跑下去
+ */
+export async function started(job: Job): Promise<void> {
+  for (let i = 0; job.life === "starting" && i < 600; i++)
+    await new Promise((r) => setTimeout(r, 100));
+}
+
+/**
+ * 温和地停：给收尾时间，到点硬停（jobs__cancel 默认）。回它这时在哪：
+ * - wrapping：告诉它收尾了，到点硬停；
+ * - verifying：这一轮已经结束、验收在跑，没有一轮可停——只记下来，验收不过也不再送回去返工；
+ *   （以前照样改成收尾、插话：验收期间会话不忙，这句话当场另开出一轮，收尾的记号又留到下一轮，把它错记成已取消）
+ * - none：没有在跑的
+ */
+export async function graceful(
+  e: Engine,
+  job: Job,
+): Promise<"wrapping" | "verifying" | "none"> {
+  await started(job);
+  if (!isLive(job.life)) return "none";
+  if (job.life === "verifying") {
+    windingOf(e).add(job.id);
+    return "verifying";
+  }
+  windingOf(e).add(job.id);
   job.life = "wrapping";
   e.disarm(job.id);
   const x = setTimeout(
@@ -36,6 +95,7 @@ export async function graceful(e: Engine, job: Job): Promise<void> {
     job,
     envelope(job, "directive", cancelText(job, job.limits.graceS)),
   );
+  return "wrapping";
 }
 
 /**
@@ -48,11 +108,13 @@ export async function hardStop(
   outcome: Stopping["outcome"],
   reason: string,
 ): Promise<void> {
+  await started(job);
   if (!isLive(job.life) || e.stopping.has(job.id)) {
     const st = e.stopping.get(job.id);
     if (st) await new Promise<void>((r) => st.done.push(r));
     return;
   }
+  windingOf(e).delete(job.id);
   let stepsDone = () => {};
   const st: Stopping = {
     outcome,

@@ -114,6 +114,7 @@ export const ROUTES = {
   jobsSaveSettings: route("PUT", "/api/v1/jobs/saveSettings"),
   jobsAnswerAsk: route("POST", "/api/v1/jobs/answerAsk"),
   jobsCancelJob: route("POST", "/api/v1/jobs/cancelJob"),
+  jobsCloseJob: route("POST", "/api/v1/jobs/closeJob"),
   rolesList: route("GET", "/api/v1/roles/listRoles"),
   rolesSave: route("PUT", "/api/v1/roles/saveRole"),
   rolesDelete: route("DELETE", "/api/v1/roles/deleteRole"),

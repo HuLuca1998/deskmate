@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useCodex } from "../../../hooks/use-codex.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { Collapse } from "../../collapse.tsx";
+import { LoadFailed } from "../../load-failed.tsx";
 import { ConfirmDialog } from "../../shell/project-menu-dialogs.tsx";
 import { Tip, TipButton } from "../../tooltip.tsx";
 import { activeProviderOf, validateApiKeyInput } from "./codex-view.ts";
@@ -31,12 +32,13 @@ import { activeProviderOf, validateApiKeyInput } from "./codex-view.ts";
 
 export function CodexAuthCard() {
   const { t } = useT();
-  const { codex, setApiKey } = useCodex();
+  const { codex, failed, retrying, reload, setApiKey } = useCodex();
   const [editing, setEditing] = useState(false);
   const [keyInput, setKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  if (!codex && failed) return <LoadFailed onRetry={() => void reload()} busy={retrying} />;
   if (!codex) {
     return <div className="h-[150px] rounded-xl bg-secondary/25" />;
   }

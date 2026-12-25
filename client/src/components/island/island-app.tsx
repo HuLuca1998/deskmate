@@ -7,7 +7,7 @@ import { reportFrames } from "../../api/diag.ts";
 import { getIslandLayout, toggleClient } from "../../api/island.ts";
 import { useAction } from "../../hooks/use-action.ts";
 import { useEditing } from "../../hooks/use-editing.ts";
-import { useEvents } from "../../hooks/use-events.ts";
+import { IGNORE_UI, useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { usePlacements } from "../../hooks/use-placements.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
@@ -35,9 +35,6 @@ import { WidgetTile } from "../../widgets/widget-tile.tsx";
 import { Tip } from "../tooltip.tsx";
 import { IslandHead } from "./island-head.tsx";
 import { useIslandHover } from "./use-island-hover.ts";
-
-/** 叫界面做事的推送（打开设置之类）归客户端窗口管，岛不接 */
-const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
 /** 展开后组件一块接一块地浮出来，每块晚这么久 */
 const STAGGER_MS = 22;

@@ -8,12 +8,7 @@ import type { StoredSession } from "../../chat/store.ts";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
 import { withCompact } from "../../contract/chat/compact.ts";
-import {
-  type AskContent,
-  type ChatEvent,
-  keepTail,
-  LIMITS,
-} from "../../contract/chat/events.ts";
+import type { AskContent, ChatEvent } from "../../contract/chat/events.ts";
 import type { McpCall } from "../../contract/chat/tool-views.ts";
 import {
   AGENT_IDS,
@@ -26,12 +21,8 @@ import {
 } from "../../contract/chat/views.ts";
 import type { ToolOrigin } from "../../mcp/plugin-tools.ts";
 import {
-  closeChatSpace,
-  deleteKeptSpace,
-  keptSpaces,
   openChatSpace,
   renameChatSpace,
-  reopenChatSpace,
   type SpaceWish,
   slugOf,
 } from "./chat-space.ts";
@@ -42,6 +33,8 @@ import {
   reasonOf,
   receiptNote,
 } from "./receipts.ts";
+import { SessionSpaces } from "./session-spaces.ts";
+import { descendants, openTurn } from "./session-tree.ts";
 
 /**
  * 对话（内核五样里的「会话」，adr-017）：建、删、列、发一轮、停、改配置、归档；每个开着的对话一个 LiveSession。
@@ -61,6 +54,12 @@ import {
   type SessionDeps,
   type SessionHooks,
 } from "./service-core.ts";
+import {
+  type GatewayTool,
+  type ToolAnswer,
+  toolAnswer,
+  toolAsk,
+} from "./tool-ask.ts";
 
 export type { Mounts, SessionDeps, SessionHooks };
 
@@ -89,6 +88,13 @@ export class SessionService extends SessionCore {
   askContext: ContextAsk | undefined;
   /** 正在问插件要开场文字的对话：这时再发话算忙 */
   private readonly starting = new Set<string>();
+  private readonly spaces = new SessionSpaces({
+    store: this.d.store,
+    projects: this.d.projects,
+    chatSpaces: this.d.chatSpaces,
+    note: (id, event) => this.note(id, event),
+    cwdOf: (id) => this.cwdOf(id),
+  });
 
   /** 这个对话还没说过话：只在记录短的时候读一遍 */
   private isFirstTurn(id: string): boolean {
@@ -179,46 +185,16 @@ export class SessionService extends SessionCore {
    */
   async askTool(
     token: string,
-    tool: {
-      title: string;
-      effect: "read" | "local" | "outward";
-      args: unknown;
-      noAlways?: boolean;
-    },
+    tool: GatewayTool,
     waitMs = TOOL_ASK_MS,
-  ): Promise<"once" | "always" | "deny" | "timeout" | undefined> {
+  ): Promise<ToolAnswer | undefined> {
     const session = this.originOfMount(token)?.session;
     const live = session ? this.entries.get(session)?.live : undefined;
     if (!live) return undefined;
-    const got = await live.askOwner(
-      {
-        kind: "permission",
-        title: tool.title.slice(0, LIMITS.title),
-        toolKind: tool.effect === "read" ? "read" : "other",
-        input: keepTail(JSON.stringify(tool.args ?? {}), LIMITS.input),
-        options: [
-          { id: "once", name: "Allow once", kind: "allow_once" },
-          ...(tool.noAlways
-            ? []
-            : [
-                {
-                  id: "always",
-                  name: "Always allow",
-                  kind: "allow_always" as const,
-                },
-              ]),
-          { id: "deny", name: "Reject", kind: "reject_once" },
-        ],
-      },
-      AbortSignal.timeout(waitMs),
+    return toolAnswer(
+      await live.askOwner(toolAsk(tool), AbortSignal.timeout(waitMs)),
+      tool.noAlways === true,
     );
-    if (got.state !== "answered")
-      return got.state === "cancelled" ? "timeout" : "deny";
-    return got.answer.kind === "permission" &&
-      (got.answer.optionId === "once" ||
-        (got.answer.optionId === "always" && !tool.noAlways))
-      ? got.answer.optionId
-      : "deny";
   }
 
   /** 新建：先查装没装，再起进程（后台，拿到模型、模式这些配置项给界面选） */
@@ -229,6 +205,7 @@ export class SessionService extends SessionCore {
       /** 别的 agent 派的下级（adr-026）；外部管理者派的活单没有上级，带 manager（adr-036） */
       parent?: string;
       manager?: string;
+      jobId?: string;
       role?: string;
       step?: string;
       chosen?: Record<string, string>;
@@ -278,10 +255,12 @@ export class SessionService extends SessionCore {
     const s = this.stored(id);
     const e = this.entries.get(id);
     e?.recorder.flush();
-    // 记录里有一轮没收尾、进程却没在跑（app 重启、进程被关时正好在跑）：补记停下，界面不再一直「工作中」
+    // 记录里有一轮没收尾、进程却没在跑（app 重启、进程被关时正好在跑）：补记停下，界面不再一直「工作中」。
+    // 第一轮还在问插件要开场文字的那一小会儿（starting）也算在这一轮里：那时话还没发给 agent，不能补
     const inTurn =
-      e !== undefined &&
-      (e.live.busy || e.status === "running" || e.status === "waiting");
+      this.starting.has(id) ||
+      (e !== undefined &&
+        (e.live.busy || e.status === "running" || e.status === "waiting"));
     if (!inTurn && openTurn(this.d.store.read(id)))
       this.append(id, [{ t: Date.now(), type: "turnEnd", stop: "cancelled" }]);
     const events = hintAsks(this.d.store.read(id), AGENTS[s.agent]);
@@ -338,6 +317,18 @@ export class SessionService extends SessionCore {
   note(id: string, event: ChatEvent): void {
     this.stored(id);
     this.entry(id).recorder.add(event, true);
+  }
+
+  /** 记下这个已归档的对话是跟着哪个上级一起归档的（恢复上级时一起恢复） */
+  sweptWith(id: string, lead: string): void {
+    const s = this.d.store.get(id);
+    if (s?.archivedAt !== undefined)
+      this.d.store.put({ ...s, archivedWith: lead });
+  }
+
+  /** 主人给这家 agent 设的默认配置（新对话会用的那一份）；派下级时要和角色里写的合起来看 */
+  defaultChosen(agent: AgentId): Record<string, string> {
+    return { ...this.d.agentSettings?.chosenFor(agent) };
   }
 
   /** 这个对话现在的权限档（adr-026 §3.5） */
@@ -475,7 +466,7 @@ export class SessionService extends SessionCore {
     const archiving = patch.archived === true && s.archivedAt === undefined;
     if (archiving) s = { ...s, archivedAt: Date.now() };
     else if (patch.archived === false) {
-      const { archivedAt: _, ...rest } = s;
+      const { archivedAt: _, archivedWith: _with, ...rest } = s;
       s = rest;
     }
     if (patch.compactAt !== undefined)
@@ -502,8 +493,15 @@ export class SessionService extends SessionCore {
     if (archiving) {
       this.park(id);
       await this.hooks?.archived?.(id);
-      await this.closeSpace(id);
-    } else if (patch.archived === false) await this.reopenSpace(id);
+      await this.spaces.close(id);
+    } else if (patch.archived === false) {
+      await this.spaces.reopen(id);
+      // 跟着它一起被归档的下级一起回来：不然上级恢复了，底下整棵树还归档着，「已归档」里又只列顶层对话，找不回来。
+      // 主人在那之前单独归档过的下级（没有这个标记）不动
+      for (const c of this.d.store.list())
+        if (c.archivedWith === id && c.archivedAt !== undefined)
+          await this.update(c.id, { archived: false }).catch(() => undefined);
+    }
     if (c)
       await this.entries
         .get(id)
@@ -515,88 +513,59 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
-  /** 项目下「留着的工作区」（adr-031 §5） */
   keptSpaces(projectId: string): Promise<KeptSpace[]> {
-    const p = this.d.projects().get(projectId);
-    return keptSpaces(this.d.chatSpaces, this.d.store.list(), p);
+    return this.spaces.kept(projectId);
   }
 
-  /** 主人在清单里点了删除（看过会丢什么）：只认工作区根下面、对话没在用的目录 */
   deleteKeptSpace(projectId: string, dir: string): Promise<KeptSpace[]> {
-    const p = this.d.projects().get(projectId);
-    return deleteKeptSpace(this.d.chatSpaces, this.d.store.list(), p, dir).then(
-      () => this.keptSpaces(projectId),
-    );
+    return this.spaces.deleteKept(projectId, dir);
   }
 
-  /** 启动时补清：已归档对话还留着的工作区，后来变干净了（比如 PR 合了）就清掉，留着的不再重复说 */
-  async sweepSpaces(): Promise<void> {
-    for (const s of this.d.store.list())
-      if (s.archivedAt !== undefined && s.cwd && !s.parent)
-        await this.closeSpace(s.id, true).catch(() => undefined);
+  sweepSpaces(): Promise<void> {
+    return this.spaces.sweep();
   }
 
-  private async closeSpace(id: string, quiet = false): Promise<void> {
-    const s = this.d.store.get(id);
-    const project =
-      s &&
-      this.d
-        .projects()
-        .list()
-        .find((p) => p.id === s.projectId);
-    if (!s || !project) return;
-    // 删对话时也走这里：查完对话可能已经没了，就不记
-    const note = (text: string) => {
-      if (this.d.store.get(id))
-        this.note(id, { t: Date.now(), type: "notice", text });
-    };
-    await closeChatSpace(this.d.chatSpaces, s, project.path, note, quiet);
-  }
-
-  /** 起进程前（归档后直接说话也走这里）：工作区已经清掉了就重开 */
   protected override spaceReady(id: string): Promise<void> {
-    const s = this.d.store.get(id);
-    if (!s || s.archivedAt !== undefined) return Promise.resolve();
-    return this.reopenSpace(id);
-  }
-
-  /** 取消归档：工作区已经清掉了就重新开一个，对话里说明是新开的 */
-  private async reopenSpace(id: string): Promise<void> {
-    const s = this.stored(id);
-    const project = this.d.projects().get(s.projectId);
-    const fields = await reopenChatSpace(this.d.chatSpaces, project, s);
-    if (!fields) return;
-    this.d.store.put({ ...this.stored(id), ...fields });
-    this.note(id, {
-      t: Date.now(),
-      type: "notice",
-      text: `Deskmate: the earlier worktree of this conversation had been cleaned up; a new one was created from ${fields.base} (branch ${fields.branch}). Earlier uncommitted work is not in it.`,
-    });
+    return this.spaces.ready(id);
   }
 
   delete(id: string): SessionMeta[] {
-    const gone = this.stored(id);
-    // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到
-    if (!gone.parent && gone.cwd) void this.closeSpace(id, true);
-    this.drop(gone);
+    this.removeTree(this.stored(id));
     this.changed();
     return this.list();
+  }
+
+  /**
+   * 删一个对话，连同它派出去的全部下级：以前只删它自己，下级接着跑、接着花 token，
+   * 它们的工作区、调用记录、目标都没人收。
+   */
+  private removeTree(gone: StoredSession): void {
+    const below = descendants(this.d.store.list(), gone.id);
+    // 收下级那一步出了岔子也要把记录删完：删到一半停下，留下的是没有上级、没有项目的孤儿
+    let helpers: Promise<void> | undefined;
+    try {
+      helpers = this.hooks?.removing?.(gone.id, below) ?? undefined;
+    } catch {
+      helpers = undefined;
+    }
+    // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到。等下级的先收完
+    if (!gone.parent && gone.cwd) {
+      const closing = this.spaces.closer(gone);
+      void (helpers ?? Promise.resolve()).catch(() => undefined).then(closing);
+    }
+    for (const s of [...below, gone]) {
+      this.drop(s);
+      this.onRemoved?.(s.id);
+    }
   }
 
   /** 项目移除了：它的对话一起删 */
   removeProject(projectId: string): void {
     const gone = this.d.store.list().filter((s) => s.projectId === projectId);
-    for (const s of gone) this.drop(s);
+    // 从主对话删起，下级跟着它们走；剩下的（上级在别的项目里的）再单删
+    for (const s of gone)
+      if (!s.parent && this.d.store.get(s.id)) this.removeTree(s);
+    for (const s of gone) if (this.d.store.get(s.id)) this.removeTree(s);
     if (gone.length > 0) this.changed();
   }
-}
-
-/** 最后一轮开了还没收尾（从后往前找，先碰到 turnStart） */
-export function openTurn(events: readonly ChatEvent[]): boolean {
-  for (let i = events.length - 1; i >= 0; i--) {
-    const type = events[i]?.type;
-    if (type === "turnEnd") return false;
-    if (type === "turnStart") return true;
-  }
-  return false;
 }

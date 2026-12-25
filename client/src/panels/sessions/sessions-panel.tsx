@@ -5,11 +5,12 @@ import { cn } from "@/lib/utils";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { ClearInputButton } from "../../components/clear-input-button.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { badgeOf } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
 import { Tip } from "../../components/tooltip.tsx";
-import { useChatActions, useProjects, useSessions } from "../../hooks/use-chat.ts";
+import { useChatActions, useProjects, useSessionsState } from "../../hooks/use-chat.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, relativeTime } from "../chat/chat-panels.ts";
@@ -28,7 +29,7 @@ import {
  */
 export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }) {
   const { t } = useT();
-  const sessions = useSessions();
+  const { sessions, failed, retrying, retry } = useSessionsState();
   const projects = useProjects();
   const actions = useChatActions();
   const [tab, setTab] = useState<SessionsTab>("active");
@@ -135,7 +136,9 @@ export function SessionsPanel({ onOpenPanel }: { onOpenPanel(id: string): void }
           </div>
         </div>
 
-        {sessions === undefined ? (
+        {sessions === undefined && failed ? (
+          <LoadFailed onRetry={retry} busy={retrying} />
+        ) : sessions === undefined ? (
           <div className="grid place-items-center py-16 text-muted-foreground">
             <LoaderCircle className="size-5 animate-spin" aria-hidden />
           </div>
@@ -226,7 +229,7 @@ function Row(p: {
       >
         {archived ? t("shell:sessions.archivedAt", { time }) : time}
       </span>
-      <span className="absolute right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+      <span className="absolute right-2 flex items-center gap-1 opacity-0 transition-opacity duration-(--dur-1) group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none),(pointer:coarse)]:opacity-100">
         <Tip label={archiveLabel}>
           <button
             type="button"

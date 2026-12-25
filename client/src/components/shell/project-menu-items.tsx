@@ -119,7 +119,7 @@ export function SessionRow(p: {
             setMenu(true);
           }}
           className={cn(
-            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-9 pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
+            "dm-press-row flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-lg pr-2 pl-2.5 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring",
             p.active
               ? "font-medium text-sidebar-foreground"
               : p.open
@@ -141,18 +141,19 @@ export function SessionRow(p: {
             <Plug aria-label={t("chat:managerJob")} className="size-3 shrink-0 text-muted-foreground" />
           ) : null}
           <span className="min-w-0 flex-1 truncate">{title}</span>
+          {/* 相对时间排在标题后面、自己占位（不压缩）：以前是绝对定位叠在右边，只给它留了固定的一小段，
+              「10分钟」「13分钟」比那一段宽就和标题叠字。悬停或打开菜单时淡出，让位给操作钮（位置不变，不抖） */}
+          <span
+            aria-hidden
+            className={cn(
+              "min-w-6 shrink-0 pl-1.5 text-right text-caption font-normal text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
+              menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
+            )}
+          >
+            {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
+          </span>
         </button>
       </Tip>
-      {/* 平时显示相对时间，悬停或打开菜单时淡出，让位给操作钮 */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute right-2 text-caption text-muted-foreground tabular-nums transition-opacity duration-(--dur-1)",
-          menu ? "opacity-0" : "group-focus-within/session:opacity-0 group-hover/session:opacity-0",
-        )}
-      >
-        {rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count })}
-      </span>
       <Menu
         label={t("shell:projects.sessionMore")}
         icon={<MoreHorizontal className="size-3.5" />}

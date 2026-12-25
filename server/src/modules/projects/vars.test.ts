@@ -197,3 +197,26 @@ test("没有钥匙串（明文存）：项目带上 plainSecrets 让界面写明
   await safe.service.add();
   assert.equal(safe.service.list()[0]?.plainSecrets, undefined);
 });
+
+test("删一个项目回的清单和 list() 一个样：别的项目的变量还标着填没填", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vars-"));
+  const service = new ProjectService(
+    new JsonFile(root, "projects.json"),
+    new EventHub(),
+    {
+      // 每次选一个新文件夹：两个不同的项目
+      pickFolder: async () =>
+        fs.mkdtempSync(path.join(os.tmpdir(), "vars-proj-")),
+      reveal: () => {},
+      onRemoved: () => {},
+      values: new VarValues(new JsonFile(root, "secrets.json"), vault),
+    },
+  );
+  const a = await service.add();
+  const b = await service.add();
+  assert.ok(a && b && a.id !== b.id);
+  await service.setVar(a.id, "API_TOKEN", "用途", SECRET);
+  const left = service.delete(b.id);
+  assert.deepEqual(left, service.list());
+  assert.equal(left.find((p) => p.id === a.id)?.vars?.[0]?.set, true);
+});

@@ -131,7 +131,10 @@
       "deleteAsk": "Delete this worktree and branch {{branch}}? The changes and commits listed above are lost for good.",
       "deleteConfirm": "Delete",
       "cancel": "Cancel"
-    }
+    },
+    "removeProjectNoteCount": "Only removes it from Deskmate; your folder stays untouched. Conversations in this project that will be deleted and cannot be recovered: {{count}}.",
+    "alreadyAdded": "\"{{name}}\" is already in the list",
+    "renameEmpty": "The name can't be empty"
   },
   "closePanel": "Close {{name}}",
   "closePane": "Close pane",
@@ -144,7 +147,10 @@
     "connected": "Connected",
     "disconnected": "Not connected",
     "mode": "Mode",
-    "palette": "Theme"
+    "palette": "Theme",
+    "reconnected": "Reconnected to Deskmate",
+    "offlineTitle": "Lost the connection to Deskmate",
+    "offlineNote": "Reconnecting automatically. Messages and setting changes will not go through until it is back."
   },
   "pin": {
     "pin": "Pin to desktop",
@@ -165,7 +171,9 @@
     "done": "Done",
     "empty": "No widgets on Home yet",
     "remove": "Remove {{name}}",
-    "resize": "Drag to resize {{name}}, or click to cycle size"
+    "resize": "Drag to resize {{name}}, or click to cycle size",
+    "firstTitle": "No projects yet.",
+    "firstHint": "Add a project folder on this machine to start a conversation and put an agent to work in it."
   },
   "library": {
     "title": "Widgets",
@@ -208,5 +216,6 @@
   "open": {
     "noHandler": "No plugin can open this yet",
     "findPlugin": "Click to install one from Plugin Market"
-  }
+  },
+  "settingsLoadFailed": "Couldn't open Settings: the connection to Deskmate is down. Try again once it is back."
 }

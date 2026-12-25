@@ -29,7 +29,11 @@ import { systemGit } from "../plugins/git.ts";
 import { NodePluginHosts } from "../plugins/node-host.ts";
 import { pluginStatic } from "../plugins/static.ts";
 import { lastRunStore } from "../plugins/triggers.ts";
-import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
+import {
+  createDeskmateHome,
+  type DeskmateHome,
+  ensureHomeDirs,
+} from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { reapOrphans } from "../supervisor/reap.ts";
 import { Supervisor } from "../supervisor/supervisor.ts";
@@ -56,6 +60,8 @@ export interface Core {
 
 export async function createCore(host: CoreHost): Promise<Core> {
   const home = host.homeDir ? createDeskmateHome(host.homeDir) : undefined;
+  // 三个入口（外壳、纯 Node、开发态）都经过这里：标准目录建齐，根目录收紧到只给本人
+  if (home) ensureHomeDirs(home);
   const configFile = (name: string) => new JsonFile(home?.configDir, name);
   const test = host.mode === "test";
   // 测试态：子进程（插件、装依赖的命令）都看得到，不做动主人系统的事；Codex 设置页改的是临时目录里的样例
@@ -136,6 +142,12 @@ export async function createCore(host: CoreHost): Promise<Core> {
     state: pluginState,
     lifecycle: {
       stopped: (id) => desktop.closePlugin(id),
+      // 卸掉不留数据、或同一个 id 换了来源重装：MCP 那边的「直接用」和密钥、项目里的资源勾选一起清，
+      // 不然别的来源的同名插件一装上就继承（mcp、resources 在下面才建，卸载只会发生在装配完之后）
+      removed: (id) => {
+        mcp.service.forgetPlugin(id);
+        resources.forgetPlugin(id);
+      },
     },
     log: host.log,
   });
@@ -308,24 +320,43 @@ export async function createCore(host: CoreHost): Promise<Core> {
    */
   async function shutdown(code = 0): Promise<void> {
     shuttingDown ??= (async () => {
-      JsonFile.flushAll();
-      await settleWithin(async () => plugins.stopAll(), 3500);
-      await settleWithin(() => pluginHost.stopAll(), 2500);
-      JsonFile.flushAll();
-      pluginState.flush();
-      chat.shutdown();
-      environment.stop();
-      mcp.service.stopAll();
-      // 剩下的子进程整组收掉：宽限 2 秒后强杀
-      await settleWithin(() => supervisor.stopAll(2000), 3000);
-      discord.stop();
-      media.stop();
-      updater.stop();
-      server.closeAllConnections();
-      server.close();
-      removeRuntime(runtimeFile);
-      desktopParts.destroy();
-      host.exit(code);
+      // 每一步各自兜住：哪一步抛了（盘满、文件没权限）都接着收后面的，最后一定退得出去
+      const step = async (name: string, run: () => unknown): Promise<void> => {
+        try {
+          await run();
+        } catch (err) {
+          host.log(`[shutdown] ${name} failed: ${String(err)}`);
+        }
+      };
+      try {
+        await step("flush", () => JsonFile.flushAll());
+        await step("plugins", () =>
+          settleWithin(async () => plugins.stopAll(), 3500),
+        );
+        await step("pluginHost", () =>
+          settleWithin(() => pluginHost.stopAll(), 2500),
+        );
+        await step("flush", () => JsonFile.flushAll());
+        await step("pluginState", () => pluginState.flush());
+        await step("chat", () => chat.shutdown());
+        await step("environment", () => environment.stop());
+        await step("mcp", () => mcp.service.stopAll());
+        // 剩下的子进程整组收掉：宽限 2 秒后强杀
+        await step("supervisor", () =>
+          settleWithin(() => supervisor.stopAll(2000), 3000),
+        );
+        await step("discord", () => discord.stop());
+        await step("media", () => media.stop());
+        await step("updater", () => updater.stop());
+        await step("server", () => {
+          server.closeAllConnections();
+          server.close();
+        });
+        await step("runtime", () => removeRuntime(runtimeFile));
+        await step("desktop", () => desktopParts.destroy());
+      } finally {
+        host.exit(code);
+      }
     })();
     return shuttingDown;
   }

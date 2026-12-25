@@ -7,11 +7,13 @@ import {
   chatPanelId,
   configPills,
   configWords,
+  DIFF_GAP,
   diffLines,
   diffStat,
   draftValue,
   duration,
   formAnswer,
+  formProblems,
   formSummary,
   isChatPanelId,
   keepFollowing,
@@ -20,6 +22,7 @@ import {
   percent,
   permLabel,
   pinnedPlan,
+  plainWhileFlooding,
   planProgress,
   relativeTime,
   relPath,
@@ -340,8 +343,9 @@ test("改动行数记住算过的：同一处改动只切一次字符串，不�
       return "a\nB\nc\nd";
     },
   };
-  assert.deepEqual(statOf(diff), { added: 3, removed: 2 });
-  assert.deepEqual(statOf(diff), { added: 3, removed: 2 });
+  // 逐行对齐着数：改了一行（−1 +1）、末尾多一行（+1）。以前只去公共前后缀，会数成 +3 −2
+  assert.deepEqual(statOf(diff), { added: 2, removed: 1 });
+  assert.deepEqual(statOf(diff), { added: 2, removed: 1 });
   assert.equal(reads, 1);
   assert.deepEqual(statOf({ old: null, new: "x\ny" }), { added: 2, removed: 0 });
 });
@@ -408,4 +412,77 @@ test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () =>
 
 test("blocksSource：块之间空一行，去掉块尾空白", () => {
   assert.equal(blocksSource(["# 标题\n", "正文\n\n", "", "```ts\nx\n```\n"]), "# 标题\n\n正文\n\n```ts\nx\n```");
+});
+
+test("一个文件改了头尾两处：行数只算真改的，改动视图分成两段、中间没动的收成一行", () => {
+  const old = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`);
+  const neu = [...old];
+  neu[1] = "HEAD changed";
+  neu[97] = "TAIL changed";
+  assert.deepEqual(diffStat(old.join("\n"), neu.join("\n")), { added: 2, removed: 2 });
+  const d = diffLines(old.join("\n"), neu.join("\n"), 2);
+  assert.equal(d.start, 1);
+  assert.deepEqual(d.lines, [
+    "line 1",
+    "line 2",
+    "HEAD changed",
+    "line 3",
+    "line 4",
+    DIFF_GAP,
+    "line 96",
+    "line 97",
+    "line 98",
+    "TAIL changed",
+    "line 99",
+    "line 100",
+  ]);
+  assert.deepEqual(d.kinds, ["ctx", "del", "add", "ctx", "ctx", "ctx", "ctx", "ctx", "del", "add", "ctx", "ctx"]);
+  assert.equal(d.lines.length, d.kinds.length);
+  // 两处改动挨得近：中间不收
+  const near = [...old];
+  near[1] = "A";
+  near[5] = "B";
+  assert.ok(!diffLines(old.join("\n"), near.join("\n"), 2).lines.includes(DIFF_GAP));
+});
+
+test("表单交不了的原因：必填没填、不是数字、超范围各一条，和能不能提交判的是同一套", () => {
+  const f = (over: Partial<FormField>): FormField => ({
+    name: "q",
+    title: "Q",
+    type: "text",
+    required: false,
+    options: [],
+    ...over,
+  });
+  const fields = [
+    f({ name: "name", title: "Name", required: true }),
+    f({ name: "port", title: "Port", type: "number", min: 1, max: 65535 }),
+    f({ name: "tags", title: "Tags", type: "multi", min: 2, options: [] }),
+    f({ name: "skip", title: "Skip" }),
+  ];
+  assert.deepEqual(formProblems(fields, {}), [{ name: "name", title: "Name", kind: "required" }]);
+  assert.equal(formAnswer(fields, {}), undefined);
+  const bad = { name: "x", port: "70000", tags: ["a"] };
+  assert.deepEqual(
+    formProblems(fields, bad).map((p) => [p.name, p.kind, p.n]),
+    [
+      ["port", "max", 65535],
+      ["tags", "min", 2],
+    ],
+  );
+  assert.equal(formAnswer(fields, bad), undefined);
+  assert.deepEqual(
+    formProblems(fields, { name: "x", port: "abc" }).map((p) => p.kind),
+    ["number"],
+  );
+  const good = { name: "x", port: "8080", tags: ["a", "b"] };
+  assert.deepEqual(formProblems(fields, good), []);
+  assert.ok(formAnswer(fields, good), "没有问题时就交得了");
+});
+
+test("跑着的命令输出长到被截头了：按纯文本画、去掉颜色控制符；没截头的、跑完的照原样", () => {
+  const colored = "\u001b[32mok\u001b[0m 12 tests\n\u001b[1;31mFAIL\u001b[0m x";
+  assert.equal(plainWhileFlooding(colored, true), undefined, "没被截头：照常上色");
+  assert.equal(plainWhileFlooding(`…${colored}`, false), undefined, "跑完了：照常上色");
+  assert.equal(plainWhileFlooding(`…${colored}`, true), "…ok 12 tests\nFAIL x");
 });

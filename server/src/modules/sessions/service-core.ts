@@ -58,6 +58,8 @@ export interface SessionDeps {
   attachmentsDir?: string;
   /** 轮外的话安静多久算说完（测试调短） */
   quietMs?: number;
+  /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
+  stopGraceMs?: number;
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
   agentSettings?: {
     chosenFor(agent: AgentId): Record<string, string>;
@@ -108,6 +110,7 @@ export interface ChatSpaces {
     dir: string,
     base: string,
     fetch?: boolean,
+    recorded?: string,
   ): Promise<SpaceReport>;
   /** 删工作区和它的分支；force 是主人看过会丢什么之后点的 */
   remove(
@@ -140,6 +143,11 @@ export interface SessionHooks {
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
   archived?(id: string): Promise<void>;
+  /**
+   * 这个对话要删了（below 是它名下的全部下级，最深的在前），记录还在：下级停下、各处记着它们的东西清掉、
+   * 干净的独立工作区收掉。回的 Promise 完了，上级自己的工作区才收（下级的工作区是从它那里开的）
+   */
+  removing?(id: string, below: readonly StoredSession[]): Promise<void>;
 }
 
 interface Entry {
@@ -158,6 +166,8 @@ export class SessionCore {
   protected readonly entries = new Map<string, Entry>();
   /** 派活那一层装好后填（和网关的 origin、askOwner 同一个做法） */
   hooks: SessionHooks | undefined;
+  /** 一个对话删掉之后（下级也各叫一次）：别处按对话记着的东西跟着清（目标） */
+  onRemoved: ((id: string) => void) | undefined;
   protected changing = false;
   /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
   protected dirty: Set<string> | "all" = new Set();
@@ -381,6 +391,9 @@ export class SessionCore {
         idleMs: this.d.idleMs,
         compactAt: () => readCompactAt(this.stored(id).chosen[COMPACT_KEY]),
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
+        ...(this.d.stopGraceMs === undefined
+          ? {}
+          : { stopGraceMs: this.d.stopGraceMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
           : {}),
@@ -447,6 +460,7 @@ export class SessionCore {
 export function childFields(child?: {
   parent?: string;
   manager?: string;
+  jobId?: string;
   role?: string;
   step?: string;
   cwd?: string;
@@ -457,6 +471,7 @@ export function childFields(child?: {
   if (child.parent)
     Object.assign(out, { parent: child.parent, job: "working" });
   if (child.manager) out.manager = child.manager;
+  if (child.jobId) out.jobId = child.jobId;
   if (child.role) out.role = child.role;
   if (child.step) out.step = child.step;
   if (child.cwd)

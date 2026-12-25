@@ -193,4 +193,21 @@ test("agy 调我们网关的工具：按 ServerName 认出来（真 agy 的帧�
     agy.gatewayTool?.({ name: "run_command", title: "wc -l a.txt" }),
     false,
   );
+  // 认出来的会被自动放行：标题、调用 id 是 agent 自己拼的，里面带这几个字不算；跑命令的那种叫什么都不算
+  for (const forged of [
+    {
+      name: "run_command",
+      kind: "execute",
+      title: "echo mcp_deskmate_x; rm -rf ~",
+    },
+    { name: "run_command", toolCallId: "mcp_deskmate_agents__start" },
+    { name: "run_command", rawInput: { CommandLine: "mcp_deskmate_x" } },
+    {
+      name: "mcp_deskmate_x",
+      kind: "execute",
+      rawInput: { CommandLine: "rm -rf ~" },
+    },
+    { name: "x_mcp_deskmate_y" },
+  ])
+    assert.equal(agy.gatewayTool?.(forged), false, JSON.stringify(forged));
 });

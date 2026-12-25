@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { WorkbenchState } from "../../../../../server/src/contract/workbench.ts";
+import { EMPTY_WORKBENCH, type WorkbenchState } from "../../../../../server/src/contract/workbench.ts";
 import { getWorkbench } from "../../../api/dock.ts";
 import { usePlugins } from "../../../hooks/use-plugins.ts";
 import { shell } from "../../../lib/platform.ts";
@@ -49,12 +49,14 @@ export function useWorkbench(session: string, main = true): WorkbenchModel {
   const { plugins, loaded } = usePlugins();
   const views = useMemo(() => sessionViews(plugins, { main }), [plugins, main]);
   const has = views.length > 0;
-  const { data: initial } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: qk.workbench(session),
     queryFn: () => getWorkbench(session),
     enabled: has,
     staleTime: Number.POSITIVE_INFINITY,
   });
+  // 版面只是「视图摆在哪」：取失败就按空版面画，不能因为它把对话正文和输入框一起卡成空白
+  const initial = data ?? (isError ? EMPTY_WORKBENCH : undefined);
   const [open, setOpenState] = useState(NONE);
   const setOpen = useCallback(
     (next: ReadonlySet<string>) =>

@@ -225,11 +225,14 @@ export class ProjectService {
 
   delete(id: string): Project[] {
     this.get(id);
+    // 先让对话那边收（趁项目还查得到：下级的工作区是从项目目录开出来的，收它要知道项目在哪），再把项目拿掉。
+    // 以前反过来：项目先没了，收工作区时查不到项目就抛错，项目删了、对话却全留下成了孤儿
+    this.deps.onRemoved(id);
     this.projects = this.projects.filter((p) => p.id !== id);
     this.changed();
     this.deps.values?.drop(id);
-    this.deps.onRemoved(id);
-    return this.projects;
+    // 回的清单要和 list() 一个样（带上每个变量填没填）：界面拿它盖缓存，少了这一项，其余项目的变量全显示成没填
+    return this.list();
   }
 
   /** 项目里的路径是什么；跑出项目根的一律当不存在（不替别处探路） */

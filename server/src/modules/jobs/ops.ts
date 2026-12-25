@@ -3,6 +3,7 @@ import path from "node:path";
 import { fail, num, type Out, rec, str } from "./args.ts";
 import type { Engine } from "./engine.ts";
 import { isLive, type Job, type Manager } from "./model.ts";
+import { isWinding, started } from "./stop.ts";
 import * as sys from "./sys.ts";
 import { cut, envelope, minutes } from "./text.ts";
 
@@ -34,11 +35,19 @@ export async function send(
   if (!message) return fail("E_ARG", "message (or message_file) is required.");
   const limits = rec(a.limits);
   if (limits.soft_s !== undefined || limits.grace_s !== undefined) {
+    // 正在被温和取消的不改时限：改了会把「到点硬停」换成普通时限，取消就悄悄失效了
+    if (isWinding(e, job))
+      return fail(
+        "E_BUSY",
+        "It is being cancelled and wrapping up; limits cannot be changed now. Wait for the turn to end, then send again.",
+      );
     job.limits = {
       ...job.limits,
       softS: num(limits.soft_s, 60, 24 * 3600, job.limits.softS),
       graceS: num(limits.grace_s, 15, 3600, job.limits.graceS),
     };
+    // 软时限到了、已经在收尾的：续了时限就回到接着干，新的软时限到了才会再提醒收尾
+    if (job.life === "wrapping") job.life = "running";
     e.rearm(job);
   }
   const kind = a.kind === "rework" ? "rework" : "directive";
@@ -119,6 +128,9 @@ export async function cancel(
       },
     };
   }
+  // 还在起（工作区、agent 进程都还没好，没有会话可停）：等它起好再停。
+  // 以前直接去停一个不存在的会话，这次调用一直挂到这路活自己做完，活照干，最后还被记成取消
+  await started(job);
   if (!isLive(job.life))
     return {
       ok: {
@@ -129,7 +141,22 @@ export async function cancel(
       },
     };
   if (a.mode !== "now") {
-    await e.graceful(job);
+    const how = await e.graceful(job);
+    if (how === "verifying")
+      return {
+        ok: {
+          state: "verifying",
+          note: "Its turn already ended and its acceptance checks are running, so there is no turn to stop. It will not be sent back to rework if they fail. The result arrives as an event.",
+        },
+      };
+    if (how === "none")
+      return {
+        ok: {
+          state: job.life,
+          ...(job.outcome ? { outcome: job.outcome } : {}),
+          note: "No turn is running.",
+        },
+      };
     return {
       ok: {
         state: "wrapping",
@@ -188,6 +215,8 @@ export async function close(
   e: Engine,
   job: Job,
   a: Record<string, unknown>,
+  /** 主人在界面上关的：不要求先评分 */
+  byOwner = false,
 ): Promise<Out> {
   if (job.life === "closed")
     return { ok: { closed: job.id, note: "Already closed." } };
@@ -196,7 +225,7 @@ export async function close(
       "E_BUSY",
       "It is still working; stop it with jobs__cancel first.",
     );
-  if (job.turn > 0 && !job.rating)
+  if (!byOwner && job.turn > 0 && !job.rating)
     return fail("E_NOT_RATED", "Rate it with jobs__rate before closing.");
   e.pending.delete(job.id);
   e.stopServices(job);

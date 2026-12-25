@@ -27,7 +27,9 @@ export function createGoals(o: {
         return {
           root: s.parent === undefined,
           mark: s.mark ?? s.id.slice(0, 8),
-          cwd: o.projects().get(s.projectId).path,
+          // 对话真正干活的目录：默认开工作区的项目里是它自己的 worktree，不是项目的主检出。
+          // 在主检出里跑检查、取指纹，看的是没动过的旧代码：修好了判不过，或者一直「没有进展」
+          cwd: o.sessions().cwdOf(id),
         };
       } catch {
         return undefined;

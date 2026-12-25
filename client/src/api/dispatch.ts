@@ -2,12 +2,11 @@ import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { type Goal, readGoal } from "../../../server/src/contract/chat/goal.ts";
 import { type RolesView, readRolesView } from "../../../server/src/contract/chat/roles.ts";
 import { readTaskNode, type TaskNode } from "../../../server/src/contract/chat/tree.ts";
-import { request } from "../lib/http.ts";
+import { request, understood } from "../lib/http.ts";
 
 /** 派子 agent 那一套在界面这一侧的接口（adr-026）：角色和评分、主对话的目标、任务树 */
 
-const EMPTY: RolesView = { roles: [], stats: {}, configs: [], calls: [] };
-export const rolesOf = (raw: unknown): RolesView => readRolesView(raw) ?? EMPTY;
+export const rolesOf = (raw: unknown): RolesView => understood(readRolesView(raw));
 /** 接口回 { goal }：没有目标是 null */
 export const goalOf = (raw: unknown): Goal | null => readGoal((raw as { goal?: unknown } | null)?.goal) ?? null;
 
@@ -16,6 +15,8 @@ export const listRoles = async () => rolesOf(await request(ROUTES.rolesList));
 export interface RoleDraft {
   /** 带 code 是改（没有这个 code 就按它建），不带是新建 */
   code?: string;
+  /** 新建时带上：代码撞了已有的角色就被拒绝，不会把那个角色盖掉 */
+  create?: true;
   name: string;
   agent: string;
   /** 这家 agent 的配置项 id → 值（模型、思考深度、权限模式……） */

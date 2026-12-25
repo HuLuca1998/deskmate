@@ -174,6 +174,8 @@ export interface Job {
   workedMs: number;
   closedAt?: number;
   asks: Ask[];
+  /** 提过多少条请求（只增）：请求的编号从它来 */
+  askSeq?: number;
   report?: Report;
   checks?: Record<string, unknown>[];
   observed?: Record<string, unknown>;
@@ -349,6 +351,7 @@ const readJobRaw = obj({
   workedMs: num,
   closedAt: opt(num),
   asks: (v: unknown) => arr(readAsk, 200)(v) ?? [],
+  askSeq: opt(int),
   report: opt(readReport),
   checks: opt((v: unknown) => arr(rec, 20)(v)),
   observed: opt(rec),

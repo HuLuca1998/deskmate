@@ -172,3 +172,65 @@ test("项目不是 git 仓库、没配工作区：要独立工作区的派不出
     t.sessions.shutdown();
   }
 });
+
+test("上级在自己的工作区里干活：默认「共用」的下级跟着在那里，不落到项目的主检出；归档下级不收这个目录", async () => {
+  const t = await tree({ spaces: helperSpaces(tmp()) });
+  // 给主对话一个自己的工作区
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lead-space-"));
+  const lead = (
+    await t.sessions.create(t.project.id, "codex", {
+      cwd: dir,
+      branch: "deskmate/lead",
+    })
+  ).id;
+  assert.equal(t.sessions.cwdOf(lead), dir);
+  const waiting = t.call(lead, "wait", { timeout_s: 5 });
+  const shared = await t.call(lead, "start", {
+    role: "worker",
+    task: "TASK:echo shared",
+  });
+  await waiting;
+  const child = String(shared.id);
+  assert.equal(t.sessions.cwdOf(child), dir, "下级在上级的工作区里");
+  assert.equal(t.sessions.raw(child)?.branch, undefined, "这个目录不是它的");
+  await t.sessions.update(child, { archived: true });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(fs.existsSync(dir), "归档下级不动上级的工作区");
+  t.sessions.shutdown();
+});
+
+test("下级自己的工作区没了又被叫回来：改跟上级干活的目录并告诉它，不悄悄落到别处", async () => {
+  const root = tmp();
+  const t = await tree({ spaces: helperSpaces(root) });
+  repoAt(t.project.path);
+  const waiting = t.call(t.lead, "wait", { timeout_s: 5 });
+  const started = await t.call(t.lead, "start", {
+    role: "worker",
+    task: "TASK:echo one",
+    workspace: "own",
+  });
+  await waiting;
+  const child = String(started.id);
+  const own = (started.workspace as { dir: string }).dir;
+  // 进程关掉、目录被清掉（归档时清的、主人手动删的）
+  t.agents.killAll();
+  await until(() =>
+    t.sessions.list().find((s) => s.id === child)?.status === "idle"
+      ? true
+      : undefined,
+  );
+  fs.rmSync(own, { recursive: true, force: true });
+  const again = t.call(t.lead, "wait", { timeout_s: 5 });
+  await t.call(t.lead, "send", { id: child, message: "TASK:echo two" });
+  await again;
+  assert.equal(t.sessions.raw(child)?.cwd, t.sessions.cwdOf(t.lead));
+  assert.equal(t.sessions.raw(child)?.branch, undefined, "那个分支不再算它的");
+  const notes = t.sessions
+    .get(child)
+    .events.flatMap((e) => (e.type === "notice" ? [e.text] : []));
+  assert.ok(
+    notes.some((n) => n.includes("no longer exists") && n.includes(own)),
+    JSON.stringify(notes),
+  );
+  t.sessions.shutdown();
+});

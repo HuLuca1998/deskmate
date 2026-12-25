@@ -158,8 +158,11 @@ export class GoalService {
       if (action === "reject") next.evidence = {};
     }
     this.put(next);
-    if (action === "reject") this.continueWith(next, note);
-    return next;
+    // 继续也要真的发一轮：以前只把状态改回「进行中」，没有任何一轮被发出去，要等主人自己再说一句话
+    // （预算已经用完的不发：发了也只是一轮收尾，等主人加预算或自己说话）
+    if (action === "reject" || (action === "resume" && !spent(next)))
+      this.continueWith(next, note);
+    return this.get(session) ?? next;
   }
 
   /** 对话删了：目标一起清 */
@@ -286,11 +289,7 @@ export class GoalService {
       this.put(next);
       return;
     }
-    const minutes = (Date.now() - next.startedAt) / 60_000;
-    const spent =
-      (next.maxTurns !== undefined && next.turns >= next.maxTurns) ||
-      (next.maxMinutes !== undefined && minutes >= next.maxMinutes);
-    if (spent) {
+    if (spent(next)) {
       // 预算用完：只发一轮收尾，然后停
       next.status = "exhausted";
       this.put(next);
@@ -304,9 +303,12 @@ export class GoalService {
   /** 发下一轮：写明还差哪几条、预算还剩多少；发出去了才算一轮 */
   private continueWith(g: Goal, note?: string): void {
     const mark = this.d.session(g.session)?.mark ?? "";
-    if (this.d.send(g.session, continueEnvelope(mark, g, note)))
-      this.put({ ...g, turns: g.turns + 1, updatedAt: Date.now() });
-    else this.put(g);
+    // 上次没发出去的那句主人的话（那时对话正忙）这次带上
+    const words = note ?? g.pendingNote;
+    const { pendingNote: _sent, ...rest } = g;
+    if (this.d.send(g.session, continueEnvelope(mark, g, words)))
+      this.put({ ...rest, turns: g.turns + 1, updatedAt: Date.now() });
+    else this.put(words ? { ...rest, pendingNote: words.slice(0, 4000) } : g);
   }
 
   flush(): void {
@@ -349,4 +351,13 @@ function brief(g: Goal): Record<string, unknown> {
     ...(g.maxMinutes === undefined ? {} : { max_minutes: g.maxMinutes }),
     status: g.status,
   };
+}
+
+/** 预算（轮数、时间）用完了没有 */
+function spent(g: Goal): boolean {
+  const minutes = (Date.now() - g.startedAt) / 60_000;
+  return (
+    (g.maxTurns !== undefined && g.turns >= g.maxTurns) ||
+    (g.maxMinutes !== undefined && minutes >= g.maxMinutes)
+  );
 }

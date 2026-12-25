@@ -1,6 +1,7 @@
 import {
   app,
   type BrowserWindow,
+  dialog,
   ipcMain,
   nativeTheme,
   screen,
@@ -8,6 +9,7 @@ import {
 } from "electron";
 import type { Channel } from "./contract/ipc.ts";
 import { type Core, createCore } from "./core/create.ts";
+import { startupFailureText } from "./i18n/startup.ts";
 import { readBuildInfo } from "./modules/update/build-info.ts";
 import { bundleOf } from "./modules/update/install.ts";
 import { pickFolder } from "./shell/folders.ts";
@@ -354,7 +356,19 @@ if (!mode.skipSingleInstanceLock && !app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     start().catch((err: unknown) => {
       console.error("DESKMATE_FAILED", err);
-      app.exit(1);
+      // 以前只往控制台打一行就退：从访达双击的主人看到的是图标在 Dock 里跳两下然后消失，没有任何说明。
+      // 弹一个系统对话框说出了什么错、日志在哪；core 已经起来的先让它收尾（不然 runtime.json 和起过的子进程成了残留）
+      const text = startupFailureText(
+        app.getLocale(),
+        err instanceof Error ? err.message : String(err),
+        mode.homeDir
+          ? `${createDeskmateHome(mode.homeDir).logsDir}/main.log`
+          : undefined,
+      );
+      // 自查（存截图那种）没人在看屏幕：对话框会一直挡着不退，不弹
+      if (!shotsDir) dialog.showErrorBox(text.title, text.body);
+      if (core) void core.shutdown(1).catch(() => app.exit(1));
+      else app.exit(1);
     });
   });
 }

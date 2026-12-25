@@ -9,8 +9,10 @@ import type { SessionService } from "./service.ts";
  * - 上级正挂在「等待」工具里就立刻返回；空闲就攒一小会儿发一轮话叫醒；正忙就留着，它这一轮结束时再来。
  */
 
-const WAIT_DEFAULT_S = 45;
-const WAIT_MAX_S = 90;
+// 上限要短过 agent 自己的工具超时（codex、agy 都在一分钟上下）：它那头先放弃的话，
+// 这边还挂着的等待会把之后到的通知吃掉（交给一个没人听的调用，盘上也删了）
+const WAIT_DEFAULT_S = 30;
+const WAIT_MAX_S = 45;
 
 export interface Queued {
   text: string;
@@ -79,6 +81,17 @@ export class Courier {
     });
   }
 
+  /**
+   * 这个对话这一轮结束了（或被停、被忘掉）：还挂着的「等待」已经没人听，空着结掉。
+   * 不结的话，之后到的通知会被它取走、从盘上删掉，上级永远不知道下级交了活
+   */
+  release(id: string): void {
+    const waiter = this.waiters.get(id);
+    if (!waiter) return;
+    this.waiters.delete(id);
+    waiter([]);
+  }
+
   /** 攒一小会儿再发一轮话叫醒：前后脚到的并成一轮。发成功才从盘上删 */
   wake(to: string): void {
     if (this.waking.has(to)) return;
@@ -89,6 +102,8 @@ export class Courier {
         this.outbox.drop((n) => n.to === to);
         return;
       }
+      // 归档了的不叫：发话会让它自己取消归档、重新起进程跑一轮。通知留在盘上，主人恢复它之后再投
+      if (s.archivedAt !== undefined) return;
       const ns = this.outbox.pending(to);
       if (ns.length === 0 || this.sessions.busy(to)) return;
       const from = ns.every((n) => n.from === ns[0]?.from)
@@ -122,6 +137,7 @@ export class Courier {
 
   /** 这个对话不要了（被停）：排着的话、和它有关的通知都丢掉 */
   forget(id: string): void {
+    this.release(id);
     this.queued.delete(id);
     this.outbox.drop((n) => n.from === id || n.to === id);
   }

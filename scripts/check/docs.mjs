@@ -7,6 +7,7 @@
  *   3. Markdown 里的相对链接指向的文件都在，且不出仓库（仓库外的资料写成纯文字出处）
  *   4. docs/rules/INDEX.md 列出了 docs/rules/ 下的每一篇
  *   5. .claude/rules/*.md 都有 paths 头
+ *   6. 任何文件里纯文字写的 docs/rules/NN-xxx.md（代码注释、文档正文）指向的那一篇都在
  *
  * 不依赖任何包。从仓库根目录算路径，在哪个目录下跑都一样。出错时逐条列出并以 1 退出。
  */
@@ -74,6 +75,17 @@ for (const f of files.filter((name) => path.dirname(name) === RULES)) {
   const name = path.basename(f);
   if (name !== "INDEX.md" && !index.includes(`(${name})`)) {
     fail(`${RULES}/INDEX.md`, `没有列出 ${name}`);
+  }
+}
+
+// 6：纯文字写的规范出处（代码注释、文档正文里的 docs/rules/NN-xxx.md）指向的那一篇真在
+const RULE_REF = /docs\/rules\/(\d{2}-[a-z0-9-]+\.md)/g;
+const TEXT = /\.(md|ts|tsx|cts|mts|js|mjs|cjs|css|py|sh|json|rules)$/;
+for (const f of files.filter((name) => TEXT.test(name))) {
+  for (const [, name] of read(f).matchAll(RULE_REF)) {
+    if (!files.includes(`${RULES}/${name}`)) {
+      fail(f, `提到的 ${RULES}/${name} 不存在`);
+    }
   }
 }
 

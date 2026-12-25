@@ -5,7 +5,7 @@ import type { Settings as AppSettings } from "../../../../server/src/contract/se
 import { closeDesktopCard } from "../../api/plugins.ts";
 import { openSettings } from "../../api/ui.ts";
 import { useAction } from "../../hooks/use-action.ts";
-import { useEvents } from "../../hooks/use-events.ts";
+import { IGNORE_UI, useEvents } from "../../hooks/use-events.ts";
 import { useLook } from "../../hooks/use-look.ts";
 import { useDesktopCards, usePlugins } from "../../hooks/use-plugins.ts";
 import { useSettings } from "../../hooks/use-settings.ts";
@@ -15,11 +15,8 @@ import { reducedMotion } from "../../lib/reduced-motion.ts";
 import { PluginFrame } from "../../plugins/plugin-frame.tsx";
 import { isLive } from "../../plugins/plugin-panels.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
-import { pluginSectionId } from "../settings/plugins-section.tsx";
+import { pluginSectionId } from "../settings/plugins/plugins-section.tsx";
 import { Tip } from "../tooltip.tsx";
-
-/** 叫界面做事的推送归客户端窗口管，卡片不接 */
-const IGNORE_UI = { openSettings() {}, closeSettings() {}, resetDock() {} };
 
 /**
  * 插件的桌面卡片（地址带 ?view=desktop&plugin=<插件>&card=<卡片>，窗口见 server/src/windows/desktop-card-window.ts）：

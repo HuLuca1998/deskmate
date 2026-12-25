@@ -131,7 +131,10 @@
       "deleteAsk": "删除这个工作区和分支 {{branch}}？上面列出的改动和提交会一起丢掉，找不回来。",
       "deleteConfirm": "删除",
       "cancel": "取消"
-    }
+    },
+    "removeProjectNoteCount": "只从 Deskmate 里拿掉，文件夹不动；这个项目的 {{count}} 条对话记录会一起删掉，删了找不回来。",
+    "alreadyAdded": "「{{name}}」已经在清单里了",
+    "renameEmpty": "名字不能空着"
   },
   "closePanel": "关闭{{name}}",
   "closePane": "关闭这一栏",
@@ -144,7 +147,10 @@
     "connected": "已连接",
     "disconnected": "没连上",
     "mode": "明暗",
-    "palette": "主题方案"
+    "palette": "主题方案",
+    "reconnected": "已重新连上 Deskmate",
+    "offlineTitle": "和 Deskmate 的连接断了",
+    "offlineNote": "正在自动重连。连上之前发的话、改的设置都出不去。"
   },
   "pin": {
     "pin": "固定到桌面",
@@ -165,7 +171,9 @@
     "done": "完成",
     "empty": "首页还没有摆组件",
     "remove": "拿掉{{name}}",
-    "resize": "拖动调整{{name}}大小，或点击切换尺寸"
+    "resize": "拖动调整{{name}}大小，或点击切换尺寸",
+    "firstTitle": "还没有项目。",
+    "firstHint": "添加一个本机的项目文件夹，就能在里面开对话，让 agent 替你干活。"
   },
   "library": {
     "title": "组件库",
@@ -208,5 +216,6 @@
   "open": {
     "noHandler": "还没有能打开它的插件",
     "findPlugin": "点此去「插件市场」装一个"
-  }
+  },
+  "settingsLoadFailed": "设置没打开：和 Deskmate 的连接断着，连上后再试"
 }

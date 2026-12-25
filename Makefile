@@ -47,7 +47,7 @@ build: icons ## 编译：界面到 build/client，主进程和 preload 到 build
 start: build ## 编好并打开隔离开发客户端（~/.deskmate-dev、47900+ 端口、默认不开灵动岛；加 ARGS=--island 测岛、ARGS=--shots=tmp/shots 自查）
 	npm --prefix server run start -- $(ARGS)
 
-web-check: ## 界面无头自查（不起 Electron）：宽、中与客户端三档走一遍操作、存截图到 tmp/web-shots；ARGS=--size=wide|mid|client
+web-check: ## 界面无头自查（不起 Electron）：宽/中两档与客户端外壳走一遍操作、存截图到 tmp/web-shots；ARGS=--size=wide|mid|client
 	npm --prefix client run build
 	node scripts/web-check.mjs $(ARGS)
 

@@ -142,3 +142,18 @@ test("换分支名：工作区里换得了；重名就不换", async () => {
     undefined,
   );
 });
+
+test("重开：目录清掉了、分支还在，就接上原来的分支，上面没合回去的提交跟着回来", async () => {
+  const { root, project } = repos();
+  const dir = path.join(root, "spaces", "p1", "chat-9");
+  assert.ok(await openChatSpace(project, dir, "deskmate/chat-9", "main"));
+  fs.writeFileSync(path.join(dir, "wip.txt"), "x");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "work in progress");
+  const mine = git(dir, "rev-parse", "HEAD");
+  git(project, "worktree", "remove", "--force", dir);
+  assert.equal(fs.existsSync(dir), false);
+  const again = await openChatSpace(project, dir, "deskmate/chat-9", "main");
+  assert.deepEqual(again, { dir, branch: "deskmate/chat-9", base: "main" });
+  assert.equal(git(dir, "rev-parse", "HEAD"), mine, "原来的提交还在");
+});

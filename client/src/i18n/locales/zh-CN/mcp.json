@@ -16,7 +16,7 @@
     "active": "{{count}} 个会话已挂载网关",
     "none": "暂无会话挂载"
   },
-  "askNote": "「每次问我」目前会先拦下调用，并提示 agent 请你在这里改成「直接用」；确认弹窗上线后将直接向你发起确认。",
+  "askNote": "「每次问我」的工具：agent 调用时，会在那个对话里出一张卡片等你点头。想省掉这一步，把它改成「直接用」。",
   "empty": {
     "title": "还没有 MCP 服务",
     "note": "插件提供的工具和你自己加的 MCP 都会出现在这里。"
@@ -107,7 +107,6 @@
     "pasteLabel": "通用配置 JSON",
     "pasteHint": "支持 Claude Desktop、Cursor 通用的 {\"mcpServers\": {...}} 写法，可一次添加多个服务。",
     "pasteParsed": "识别到 {{count}} 个服务：{{names}}",
-    "pasteInvalid": "配置格式暂时无法解析，请检查 JSON 或确认只包含本机命令（stdio）与网址（http）。",
     "name": "服务名称",
     "namePlaceholder": "例如 filesystem 或 github",
     "description": "说明（选填）",
@@ -129,6 +128,10 @@
     "noticeEncrypt": "环境变量和请求头的值会加密保存。",
     "cancel": "取消",
     "submit": "添加",
-    "added": "已添加 MCP 服务。"
+    "added": "已添加 MCP 服务。",
+    "pasteBadJson": "这段不是合法的 JSON：检查一下括号、引号和逗号。",
+    "pasteEmpty": "里面没有找到服务：要的是 {\"mcpServers\": {\"名字\": {…}}} 这样的写法。",
+    "pasteBadServers": "这几个服务读不懂：{{names}}。每个服务要有 command（本机命令）或 url（http 网址）；sse 类型的老写法不支持。",
+    "pasteTooMany": "一次最多加 50 个服务。"
   }
 }

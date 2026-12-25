@@ -47,6 +47,7 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
   const projects = useProjects();
   const tiers = useTierOptions();
   const [revoking, setRevoking] = useState(false);
+  const [opening, setOpening] = useState(false);
   const project = projects?.find((p) => p.id === m.projectId);
   const seen = m.lastSeenAt ? shortDuration(now - m.lastSeenAt, t) : undefined;
   return (
@@ -72,7 +73,12 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
           label={t("dispatch:jobs.ceiling")}
           value={m.ceiling}
           options={tiers}
-          onChange={(ceiling) => void jobs.setCeiling.run({ id: m.id, ceiling })}
+          // 调到「全放」先问一句：从此这个管理者派的活什么都不用问主人。往回收不用问
+          onChange={(ceiling) =>
+            ceiling === "full" && m.ceiling !== "full"
+              ? setOpening(true)
+              : void jobs.setCeiling.run({ id: m.id, ceiling })
+          }
         />
         <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
         <CopyButton text={m.connect} label={t("dispatch:jobs.copyConnect")} icon={<Copy />} data="connect" />
@@ -89,6 +95,17 @@ function ManagerRow({ m, jobs, now }: { m: ManagerView; jobs: Jobs; now: number 
           <Trash2 />
         </TipButton>
       </div>
+      <ConfirmDialog
+        open={opening}
+        pending={jobs.setCeiling.pending}
+        title={t("dispatch:jobs.fullTitle", { name: m.label })}
+        note={t("dispatch:jobs.fullNote")}
+        confirm={t("dispatch:jobs.fullConfirm")}
+        onClose={() => setOpening(false)}
+        onConfirm={async () => {
+          if ((await jobs.setCeiling.run({ id: m.id, ceiling: "full" })) !== undefined) setOpening(false);
+        }}
+      />
       <ConfirmDialog
         open={revoking}
         pending={jobs.revoke.pending}
@@ -126,12 +143,15 @@ export function ConnectDialog({ open, onClose, jobs }: { open: boolean; onClose(
   const [label, setLabel] = useState("Claude Code");
   const [made, setMade] = useState<ManagerView>();
   const { copied, copy } = useCopied(1600);
+  // 只在打开那一下清空：开着的时候项目清单被推送刷新，不能把刚生成的连接命令和填了一半的字冲掉
   useEffect(() => {
     if (!open) return;
     setMade(undefined);
     setCeiling("auto");
     setLabel("Claude Code");
-    setProjectId((have) => have || projects?.[0]?.id || "");
+  }, [open]);
+  useEffect(() => {
+    if (open) setProjectId((have) => have || projects?.[0]?.id || "");
   }, [open, projects]);
   const submit = async () => {
     const m = await jobs.connect.run({ projectId, ceiling, label: label.trim() || "Claude Code" });
@@ -196,6 +216,13 @@ export function ConnectDialog({ open, onClose, jobs }: { open: boolean; onClose(
                 value={label}
                 maxLength={80}
                 onChange={(e) => setLabel(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  // 填完按回车就发连接，和别的表单弹窗一样
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && projectId && !jobs.connect.pending) {
+                    e.preventDefault();
+                    void submit();
+                  }
+                }}
               />
             </label>
             {projects !== undefined && projects.length === 0 ? (

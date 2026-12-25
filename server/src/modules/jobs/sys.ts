@@ -1,8 +1,9 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { childEnv } from "../../env/child-env.ts";
 import { runGit } from "../../worktree/git-run.ts";
 
 /**
@@ -311,36 +312,67 @@ export interface Ran {
   ms: number;
 }
 
-/** 用主人的 shell 跑一条命令：有时限，输出只留尾巴（验收、收尾命令） */
+/** 内存里只留输出的最后这么多 */
+const TAIL_KEEP = 3000;
+
+/**
+ * 用主人的 shell 跑一条命令：有时限，输出只留尾巴（验收、收尾命令）。
+ * - 环境默认是主人 shell 的那一份（和 agent 进程同一份）：app 自己的环境里 PATH 只有系统那几段，make、pnpm 这些找不到，
+ *   验收就全是 127，配上基线对比还会被当成「本来就失败」；
+ * - 自己成一个进程组，超时杀整组：只杀 shell 的话，a && b 里的孙进程还攥着管道，要等它们自己退才算完；
+ * - 不接输入：等确认的命令当场拿到文件结束，不会挂到超时；
+ * - 输出再多也只是尾巴被留下，不会因为话多被说成超时。
+ */
 export function runShell(
   cwd: string,
   command: string,
   timeoutMs: number,
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = childEnv(),
 ): Promise<Ran> {
   const t0 = Date.now();
   return new Promise((resolve) => {
-    execFile(
-      env.SHELL || "/bin/sh",
-      ["-c", command],
-      { cwd, env, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 },
-      (err, stdout, stderr) => {
-        const out = `${stdout ?? ""}${stderr ?? ""}`.trim();
-        const e = err as (Error & { code?: unknown; killed?: boolean }) | null;
-        const exit = !e
-          ? 0
-          : typeof e.code === "number"
-            ? e.code
-            : e.killed
-              ? 124
-              : 1;
-        resolve({
-          exit,
-          tail: `${out.slice(-3000)}${e?.killed ? "\n(timed out)" : ""}`,
-          ms: Date.now() - t0,
-        });
-      },
-    );
+    let tail = "";
+    let timedOut = false;
+    let settled = false;
+    const finish = (exit: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        exit,
+        tail: `${tail.trim()}${timedOut ? "\n(timed out)" : ""}`,
+        ms: Date.now() - t0,
+      });
+    };
+    const keep = (chunk: Buffer) => {
+      tail = (tail + chunk.toString("utf8")).slice(-TAIL_KEEP);
+    };
+    const child = spawn(env.SHELL || "/bin/sh", ["-c", command], {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const killGroup = () => {
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup();
+      // 整组杀了管道就关了；万一没关，也不再等
+      setTimeout(() => finish(124), 500).unref?.();
+    }, timeoutMs);
+    child.stdout?.on("data", keep);
+    child.stderr?.on("data", keep);
+    child.on("error", (err) => {
+      tail = String(err.message);
+      finish(127);
+    });
+    child.on("close", (code) => finish(timedOut ? 124 : (code ?? 1)));
   });
 }
 

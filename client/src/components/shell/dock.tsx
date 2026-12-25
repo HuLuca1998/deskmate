@@ -25,6 +25,7 @@ import {
   seedPanelViews,
   trackPanelView,
 } from "./dock-actions.ts";
+import { FirstProject } from "./first-project.tsx";
 import {
   closeContentGroup,
   EmptyTab,
@@ -49,7 +50,7 @@ import {
   subscribePluginPanels,
 } from "./panels.ts";
 import { PinGate } from "./pinned-placeholder.tsx";
-import { pruneRetiredPanels, startupPanel, stripSavedDockExtras } from "./saved-dock.ts";
+import { pruneRetiredPanels, pruneUnknownPanels, startupPanel, stripSavedDockExtras } from "./saved-dock.ts";
 import { useShell } from "./shell-context.ts";
 import { endSidebarDrag, readSidebarDrag } from "./sidebar-drag.ts";
 import "dockview-react/dist/styles/dockview.css";
@@ -59,7 +60,18 @@ function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
   return (
     <PinGate id="home">
-      <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={isDesktop ? shell.homeEdit : undefined} />
+      {/* 底色画在这一层：「还没有项目」那一条和下面的格子共用一张底，中间不出接缝 */}
+      <div className="flex h-full flex-col bg-background [background-image:var(--panel-glow)]">
+        <FirstProject />
+        <div className="min-h-0 flex-1">
+          <HomePanel
+            registry={shell.registry}
+            layout={shell.homeLayout}
+            edit={isDesktop ? shell.homeEdit : undefined}
+            plain
+          />
+        </div>
+      </div>
     </PinGate>
   );
 }
@@ -232,7 +244,12 @@ export function DockShell(props: DockShellProps) {
       apiRef.current = api;
       // 老版面里若有已下线的面板（如搬进设置的 mcp），读之前先收掉，不报错、不留空组；
       // 存下来的插件与对话面板先放行（这时清单还没到），到了再收掉已经没有的
-      const cleanedDock = pruneRetiredPanels(props.savedDock);
+      // 这台不认识的面板（换回旧版本留下的、改了名的）也只收掉它自己，不让整份版面作废
+      const builtin: readonly string[] = PANEL_IDS;
+      const cleanedDock = pruneUnknownPanels(
+        pruneRetiredPanels(props.savedDock),
+        (id) => builtin.includes(id) || isPluginPanelId(id) || isChatPanelId(id),
+      );
       const saved = readSavedDock(cleanedDock, [
         ...PANEL_IDS,
         ...savedPluginPanels(cleanedDock),

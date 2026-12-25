@@ -75,3 +75,15 @@ export function saveDraft(id: string, draft: Draft): void {
     // 隐私模式或配额满了：草稿只留在内存里，不影响打字
   }
 }
+
+/**
+ * 存草稿时把排着队还没发的话也算进去：字按顺序接在草稿前面，附件并在一起。
+ * 队列只在面板的内存里：面板被挤出缓存、页面刷新，排着的几句连同附件就悄悄没了。
+ * 存成草稿的话，回来时它们在输入框里，发不发由主人再定（不自己发出去：可能已经隔了很久）
+ */
+export function withQueued(draft: Draft, queue: readonly { text: string; files: readonly Attachment[] }[]): Draft {
+  if (queue.length === 0) return draft;
+  const words = [...queue.map((q) => q.text), draft.text].filter((t) => t.trim()).join("\n");
+  const files = [...queue.flatMap((q) => q.files), ...(draft.files ?? [])];
+  return { text: words, ...(files.length ? { files } : {}) };
+}

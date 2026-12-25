@@ -25,10 +25,20 @@ export async function tree(
     /** 主对话的权限模式（codex 的模式名）；默认 agent：平常的命令它自己能放行（adr-026 §3.5） */
     leadMode?: string;
     idle?: (id: string, stop: string) => void;
+    /** 主人给各家 agent 设的默认配置（新对话、没写这一项的角色会用它） */
+    defaults?: Record<string, string>;
   } = {},
 ) {
   let dispatch: DispatchService | undefined;
-  const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>
+  const defaults = o.defaults;
+  const settings: Parameters<typeof setup>[3] = defaults
+    ? {
+        chosenFor: () => ({ ...defaults }),
+        observe() {},
+        icon: () => undefined,
+      }
+    : undefined;
+  const ctx = setup(undefined, { resume: true }, 60_000, settings, (s) =>
     dispatch?.bridge(s),
   );
   const file = new JsonFile(path.join(ctx.root, "dispatch"), "outbox.json");
@@ -48,7 +58,8 @@ export async function tree(
       agent: "codex",
       intro: "terse reviewer",
       scenes: ["code review"],
-      chosen: { mode: "auto" },
+      // 用 codex 真有的模式名：派活时角色的模式会按上级的档收窄，认不出的模式会被换掉
+      chosen: { mode: "read-only" },
     },
     "owner",
   );
@@ -74,6 +85,12 @@ export async function tree(
   await ctx.sessions.update(lead, {
     config: { id: "mode", value: o.leadMode ?? "agent" },
   });
+  if (o.leadMode)
+    assert.equal(
+      ctx.sessions.raw(lead)?.config.find((c) => c.id === "mode")?.value,
+      o.leadMode,
+      "主对话的模式设上了",
+    );
   const d = dispatch;
   /** 调一个派活工具，回解析好的结果；出错的回 {error} */
   const call = async (

@@ -3,6 +3,7 @@ import type { JobSettings, JobsState, Tier } from "../../../server/src/contract/
 import {
   answerAsk,
   cancelJob,
+  closeJob,
   createManager,
   deleteManager,
   getJob,
@@ -43,7 +44,21 @@ export function useJobs() {
   });
   const answer = useAction(async (p: { job: string; ask: string; decision: string }) => put(await answerAsk(p)));
   const stop = useAction(async (p: { job: string; mode: "graceful" | "now" }) => put(await cancelJob(p)));
-  return { state: query.data, loading: query.isPending, connect, setCeiling, revoke, saveSettings, answer, stop };
+  const close = useAction(async (job: string) => put(await closeJob(job)));
+  return {
+    state: query.data,
+    loading: query.isPending,
+    failed: query.isError,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+    connect,
+    setCeiling,
+    revoke,
+    saveSettings,
+    answer,
+    stop,
+    close,
+  };
 }
 
 /** 一路活的详情（展开时才取） */

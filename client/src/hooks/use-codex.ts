@@ -17,5 +17,13 @@ export function useCodex() {
   };
   const save = useAction(async (patch: CodexPatch) => put(await updateCodexConfig(patch)));
   const setApiKey = useAction(async (key: string | null) => put(await updateCodexApiKey(key)));
-  return { codex: query.data, loading: query.isPending, reload: () => query.refetch(), save, setApiKey };
+  return {
+    codex: query.data,
+    loading: query.isPending,
+    failed: query.isError,
+    retrying: query.isFetching,
+    reload: () => query.refetch(),
+    save,
+    setApiKey,
+  };
 }

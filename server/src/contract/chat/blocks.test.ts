@@ -101,3 +101,11 @@ test("从旧版本接着叠：不改动别的版本看到的块", () => {
   appendBlocks(fresh, "q\n\nr");
   assert.deepEqual(newBlocks().done, [], "空的不共用");
 });
+
+test("四个反引号的围栏里套三个反引号：里面那对不算结束，整段还是一块", () => {
+  const src = "````md\n```ts\nx\n```\n\nafter inner\n````\n\ntail";
+  assert.deepEqual(splitBlocks(src).chunks, [
+    "````md\n```ts\nx\n```\n\nafter inner\n````",
+    "tail",
+  ]);
+});

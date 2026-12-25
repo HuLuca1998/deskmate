@@ -92,10 +92,22 @@ test("开场带入：只在第一轮问插件，文字包进块放在主人的�
     };
   };
   sessions.send(meta.id, "hello");
+  // 还在等插件回开场文字时有人取这个对话（第二个窗口、任务面板）：不该被补一条假的「已停止」
+  sessions.get(meta.id);
   await until(() => agents.prompts.length === 1);
   assert.match(
     agents.prompts[0] ?? "",
     /^<deskmate-context source="memory">\n用 pnpm\n<\/deskmate-context>/,
+  );
+  await until(
+    () => !/running|starting/.test(sessions.get(meta.id).meta.status),
+  );
+  assert.deepEqual(
+    sessions
+      .get(meta.id)
+      .events.filter((e) => e.type === "turnEnd")
+      .map((e) => e.type === "turnEnd" && e.stop),
+    ["end_turn"],
   );
   assert.deepEqual(asked, [
     {

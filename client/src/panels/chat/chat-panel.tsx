@@ -10,6 +10,7 @@ import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import type { OpenTarget } from "../../../../server/src/contract/open.ts";
 import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { useGroupToolsSlot } from "../../components/shell/group-tools.ts";
 import { useOpenPanel, useOpenTarget } from "../../components/shell/shell-context.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
@@ -62,7 +63,7 @@ export function ChatPanel({
   const { t } = useT();
   const projects = useProjects();
   const agents = useAgents();
-  const { meta, listed, folded } = useChat(sessionId);
+  const { meta, listed, folded, failed, retrying, retry } = useChat(sessionId);
   const actions = useChatActions();
   const feed = useFeed(folded);
   const panel = useRef<HTMLDivElement>(null);
@@ -160,7 +161,10 @@ export function ChatPanel({
     [turnSig, projectId, root],
   );
 
-  const waitingTools = useMemo(() => waitingToolIds(folded?.items ?? []), [folded?.items]);
+  // 流式时每一批都叠出新的条目数组：直接拿它算 Set 的话每批都是新对象，所有工具行都绕过 memo 重画一遍。
+  // 先收成一个稳定的键（等着的那几个工具没变，键就不变），再由键建 Set
+  const waitingKey = useMemo(() => [...waitingToolIds(folded?.items ?? [])].sort().join("\n"), [folded?.items]);
+  const waitingTools = useMemo(() => new Set(waitingKey ? waitingKey.split("\n") : []), [waitingKey]);
 
   if (!meta)
     return (
@@ -202,7 +206,9 @@ export function ChatPanel({
               empty && "min-h-full justify-end",
             )}
           >
-            {!folded ? (
+            {!folded && failed ? (
+              <LoadFailed onRetry={retry} busy={retrying} className="my-6" />
+            ) : !folded ? (
               <LoaderCircle className="mx-auto my-10 size-4 animate-spin text-muted-foreground" aria-hidden />
             ) : folded.items.length === 0 && !running ? (
               <p

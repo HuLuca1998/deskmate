@@ -21,17 +21,21 @@ export interface AgentHealth {
 
 const CACHE_MS = 60_000;
 const RETRY_MS = 5 * 60_000;
+/** 额度用尽后最久隔多久再探一次 */
+const QUOTA_MAX_MS = 60 * 60_000;
 
 /** 一段错误文字是鉴权还是额度（认得出的几种；认不出的不熔断） */
 export function classify(detail: string): Reason | undefined {
+  // 只认整词和固定的说法。以前 exceeded、login、credits 这样的散词也算：
+  // 「context length exceeded」「ENOENT …/login.json」都会把整家 agent 熔断五分钟，新派的回不可用、排着的不放
   if (
-    /authentication required|unauthori[sz]ed|not logged in|login|auth(entication)? (failed|expired)|401\b/i.test(
+    /authentication required|\bunauthori[sz]ed\b|not logged in|please (log ?in|sign ?in)|\bauth(entication)? (failed|expired)|(?<![\d.])401(?![\d.])|"code":\s*-32000/i.test(
       detail,
     )
   )
     return "auth";
   if (
-    /quota|rate.?limit|usage limit|too many requests|429\b|exceeded|credits?/i.test(
+    /\bquota\b|rate.?limit|usage limit|too many requests|(?<![\d.])429(?![\d.])|insufficient (credits?|balance|funds)|out of credits?|(credits?|quota|limit) (is |are |has been |have been )?(exhausted|used up|exceeded)|exceeded (your|the) (current )?(quota|usage|rate|limit)/i.test(
       detail,
     )
   )
@@ -48,6 +52,8 @@ export class Health {
   ) => void;
   private readonly map = new Map<AgentId, AgentHealth>();
   private timer: NodeJS.Timeout | undefined;
+  /** 每家因为额度连着熔断了几次、上一次是什么时候：决定下一次隔多久再探 */
+  private readonly quota = new Map<AgentId, { n: number; at: number }>();
 
   constructor(deps: {
     agents: () => Promise<{ id: AgentId; installed: boolean }[]>;
@@ -95,6 +101,11 @@ export class Health {
           out.push(have);
           return;
         }
+        // 额度用尽、还没到该再探的时候：握手探不出额度，探了只会把它误报成可用
+        if (have?.state === "unavailable" && Date.now() < this.dueAt(have)) {
+          out.push(have);
+          return;
+        }
         out.push(await this.probeOne(a.id));
       }),
     );
@@ -116,6 +127,16 @@ export class Health {
             ? 60
             : 1)
       : undefined;
+    // 这一家已经因为额度熔断着：同一次额度用尽，并行的几路各报一次，只算一轮
+    // （以前每报一次就加一档：四路同时报错，第一次再探就从 5 分钟跳到 40 分钟）
+    const have = this.map.get(agent);
+    const open = have?.state === "unavailable" && have.reason === "quota";
+    if (reason === "quota" && !open) {
+      // 上一次熔断过去不久又撞上：算连着的，下一次等得更久
+      const last = this.quota.get(agent);
+      const again = last && Date.now() - last.at < 2 * QUOTA_MAX_MS;
+      this.quota.set(agent, { n: again ? last.n + 1 : 1, at: Date.now() });
+    }
     this.set({
       agent,
       installed: true,
@@ -168,6 +189,19 @@ export class Health {
     if (was !== h.state) this.onChange(h, was);
   }
 
+  /**
+   * 这一家什么时候值得再探。额度用尽的不能每五分钟探一次：探测只是握手建会话（不花额度），
+   * 额度没恢复也会通过——状态回到可用、排着的全放出去、每路再撞一次额度、再熔断，这样来回抖。
+   * 对面说了多久之后再试就等那么久；没说就 5、10、20……分钟，最久一小时
+   */
+  private dueAt(h: AgentHealth): number {
+    if (h.reason !== "quota") return 0;
+    const since = h.since ?? h.checkedAt ?? 0;
+    if (h.retryAfterS) return since + h.retryAfterS * 1000;
+    const n = this.quota.get(h.agent)?.n ?? 1;
+    return since + Math.min(RETRY_MS * 2 ** (n - 1), QUOTA_MAX_MS);
+  }
+
   /** 熔断着的隔一会儿再探 */
   private arm(): void {
     if (this.timer) return;
@@ -176,7 +210,8 @@ export class Health {
       const down = [...this.map.values()].filter(
         (h) => h.state === "unavailable" && h.installed,
       );
-      for (const h of down) await this.probeOne(h.agent);
+      for (const h of down)
+        if (Date.now() >= this.dueAt(h)) await this.probeOne(h.agent);
       if (
         [...this.map.values()].some(
           (h) => h.state === "unavailable" && h.installed,

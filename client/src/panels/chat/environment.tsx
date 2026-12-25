@@ -2,8 +2,9 @@ import { FolderOpen, LoaderCircle } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AgentIconById } from "../../components/agent-icon.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { Tip } from "../../components/tooltip.tsx";
-import { useChatActions, useEnvironment } from "../../hooks/use-chat.ts";
+import { useChatActions, useEnvironmentState } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
@@ -15,7 +16,7 @@ import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 export function EnvironmentPane({ id, project }: { id: string; project: string }) {
   const { t } = useT();
   const words = configWords(t);
-  const env = useEnvironment(id, true);
+  const { env, failed, retrying, retry } = useEnvironmentState(id, true);
   const reveal = useChatActions().revealProject.run;
   const onReveal = () => void reveal(project);
   const row = (label: string, value: ReactNode, key = label) => (
@@ -31,7 +32,9 @@ export function EnvironmentPane({ id, project }: { id: string; project: string }
       data-chat-env-panel=""
       className="h-full overflow-y-auto overscroll-contain p-3 text-xs text-foreground"
     >
-      {!env ? (
+      {!env && failed ? (
+        <LoadFailed onRetry={retry} busy={retrying} />
+      ) : !env ? (
         <div className="grid h-24 place-items-center text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin" aria-label={t("chat:env.loading")} />
         </div>

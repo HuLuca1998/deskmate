@@ -1,4 +1,4 @@
-import type { JobView, ManagerView } from "../../../../server/src/contract/jobs.ts";
+import type { JobView } from "../../../../server/src/contract/jobs.ts";
 
 /**
  * 「外部派遣」页的纯推导（adr-036）：活单排在哪、亮哪种状态点、多久、等着谁。
@@ -63,11 +63,6 @@ export function jobsOf(jobs: readonly JobView[], manager: string, withClosed = f
   return jobs.filter((j) => j.manager === manager && (withClosed || j.life !== "closed"));
 }
 
-/** 连接多久没出现：管理者最近一次调工具是什么时候；没调过回 undefined */
-export function lastSeen(m: ManagerView, now: number): number | undefined {
-  return m.lastSeenAt ? now - m.lastSeenAt : undefined;
-}
-
 /** 数字输入：空的、不是整数的、超出范围的都不收 */
 export function intIn(raw: string, lo: number, hi: number): number | undefined {
   if (!/^\d+$/.test(raw.trim())) return undefined;
@@ -90,3 +85,75 @@ export function waitingWords(raw: string, t: (k: string, p?: Record<string, unkn
   const known = ["slots", "agent", "pool", "lock", "numbered", "load", "memory"];
   return known.includes(kind) ? t(`dispatch:jobs.wait.${kind}`, p) : raw;
 }
+
+/** 一路活展开后要画的那几样。接口回的是给人看的记录，形状没有约定死，所以收的一端逐项检查，坏的那一项丢掉 */
+export interface JobDetail {
+  report?: { summary: string; items: { criterion: string; status: string }[] };
+  commits: { sha: string; subject: string }[];
+  uncommitted: number;
+  checks: { name: string; verdict: string }[];
+  scene?: { reason?: string; wasDoing: string[]; processes: { cmd: string; action: string }[] };
+}
+
+const rec = (v: unknown): Record<string, unknown> | undefined =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+/** 数组里每一项过一遍 read，读不出来的丢掉；不是数组当空的 */
+function each<T>(v: unknown, read: (item: Record<string, unknown>) => T | undefined): T[] {
+  if (!Array.isArray(v)) return [];
+  const out: T[] = [];
+  for (const raw of v) {
+    const item = rec(raw);
+    const got = item ? read(item) : undefined;
+    if (got !== undefined) out.push(got);
+  }
+  return out;
+}
+
+export function readJobDetail(raw: unknown): JobDetail {
+  const d = rec(raw) ?? {};
+  const report = rec(d.report);
+  const observed = rec(rec(d.result)?.observed);
+  const scene = rec(d.scene);
+  return {
+    ...(report
+      ? {
+          report: {
+            summary: text(report.summary) ?? "",
+            items: each(report.items, (i) => {
+              const criterion = text(i.criterion);
+              return criterion === undefined ? undefined : { criterion, status: text(i.status) ?? "" };
+            }),
+          },
+        }
+      : {}),
+    commits: each(observed?.commits, (c) => {
+      const sha = text(c.sha);
+      return sha === undefined ? undefined : { sha, subject: text(c.subject) ?? "" };
+    }),
+    uncommitted: Array.isArray(observed?.uncommitted) ? observed.uncommitted.length : 0,
+    checks: each(d.checks, (c) => {
+      const name = text(c.name);
+      return name === undefined ? undefined : { name, verdict: text(c.verdict) ?? "" };
+    }),
+    ...(scene
+      ? {
+          scene: {
+            ...(text(scene.reason) ? { reason: text(scene.reason) } : {}),
+            wasDoing: each(scene.wasDoing, (w) => text(w.cmd)),
+            processes: each(scene.processes, (p) => {
+              const cmd = text(p.cmd);
+              return cmd === undefined ? undefined : { cmd, action: text(p.action) ?? "" };
+            }),
+          },
+        }
+      : {}),
+  };
+}
+
+/** 报告里一条验收项的状态词条；不认识的状态回 undefined，照原样显示 */
+export const itemStatusKey = (status: string): string | undefined =>
+  status === "done" || status === "partial" || status === "not_done" ? `dispatch:jobs.itemStatus.${status}` : undefined;
+/** 验收判定的词条：只有词条里有的几种才翻，别的照原样显示 */
+export const verdictKey = (verdict: string): string | undefined =>
+  ["pass", "fail", "regression", "pre_existing"].includes(verdict) ? `dispatch:jobs.verdict.${verdict}` : undefined;

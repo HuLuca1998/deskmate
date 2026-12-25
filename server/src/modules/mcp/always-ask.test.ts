@@ -97,3 +97,22 @@ test("工具调用的 origin 带上本项目勾了的资源", async () => {
   );
   assert.deepEqual(res, [["db-1"], []]);
 });
+
+test("忘掉一个插件：它名下的「直接用」和设置都清掉，同名的再装上回到每次问；别的插件、名字只是前缀相同的不动", () => {
+  const { service } = setup();
+  service.updateTool("plugin.infra", "peek", { approval: "auto" });
+  assert.equal(tool(service, "peek")?.approval, "auto");
+  // 名字以它开头的另一个插件不算它的
+  service.hub.set("infrared", [
+    {
+      name: "x",
+      description: "d",
+      inputSchema: { type: "object" },
+      effect: "read",
+    },
+  ]);
+  service.forgetPlugin("infrared");
+  assert.equal(tool(service, "peek")?.approval, "auto", "别的插件不动");
+  service.forgetPlugin("infra");
+  assert.equal(tool(service, "peek")?.approval, "ask", "回到默认的每次问");
+});

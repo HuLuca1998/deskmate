@@ -232,3 +232,49 @@ test("旧写完成时重建的空目录被清理，renameSync 失败也清理临
   assert.deepEqual(fs.readdirSync(dir), []);
   next.discard();
 });
+
+test("存盘读坏了：回 null 让调用方退回默认值，但先把坏文件留一份（不然下一次写就盖掉了）；不存在的不留", (t) => {
+  t.mock.method(console, "warn", () => {});
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jf-bad-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "settings.json"), '{"theme": "da');
+  assert.equal(new JsonFile(dir, "settings.json").read(), null);
+  assert.equal(
+    fs.readFileSync(path.join(dir, "settings.json.corrupt"), "utf8"),
+    '{"theme": "da',
+  );
+  assert.equal(new JsonFile(dir, "nope.json").read(), null);
+  assert.equal(fs.existsSync(path.join(dir, "nope.json.corrupt")), false);
+});
+
+test("一起落盘时一个存盘写不进：后面的照样写，最后把错误报出来", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const good = fs.mkdtempSync(path.join(os.tmpdir(), "jf-good-"));
+  t.after(() => fs.rmSync(good, { recursive: true, force: true }));
+  // 目录的位置上是一个文件：往里建目录、写文件都会失败
+  const blocker = path.join(good, "not-a-dir");
+  fs.writeFileSync(blocker, "x");
+  const bad = new JsonFile(path.join(blocker, "sub"), "bad.json");
+  const ok = new JsonFile(good, "ok.json");
+  bad.write({ a: 1 });
+  ok.write({ b: 2 });
+  assert.throws(() => JsonFile.flushAll());
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(good, "ok.json"), "utf8")),
+    { b: 2 },
+  );
+  bad.discard();
+});
+
+test("存盘文件只给本人读写（0600）：异步写和退出时的同步落盘都是", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dm-json-mode-"));
+  const a = new JsonFile(dir, "a.json");
+  a.write({ x: 1 });
+  for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, "a.json")); i++)
+    await delay(10);
+  assert.equal(fs.statSync(path.join(dir, "a.json")).mode & 0o777, 0o600);
+  const b = new JsonFile(dir, "b.json");
+  b.write({ y: 2 });
+  b.flush();
+  assert.equal(fs.statSync(path.join(dir, "b.json")).mode & 0o777, 0o600);
+});

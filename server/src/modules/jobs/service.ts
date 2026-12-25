@@ -17,6 +17,7 @@ import type { SessionService } from "../sessions/service.ts";
 import { Engine, type JobDeps } from "./engine.ts";
 import { type ManagerCtx, managerCall } from "./manager.ts";
 import { isLive, type Manager } from "./model.ts";
+import { close } from "./ops.ts";
 import { taskCall } from "./task.ts";
 import { envelope, jobRules } from "./text.ts";
 import { isManagerTool, isTaskTool, managerTools, taskTools } from "./tools.ts";
@@ -240,6 +241,19 @@ export class JobService {
     else await this.engine.graceful(job);
   }
 
+  /**
+   * 主人关一路：在跑的先马上停，再照关单收（放掉名额和锁、停它起的服务、解锁并收掉干净的工作区、对话归档）。
+   * 管理者关单要先评分，主人不用——管理者的连接撤掉之后没人能评，活单就永远留着、工作区一直锁着
+   */
+  async ownerClose(input: { job?: unknown }): Promise<void> {
+    const job =
+      typeof input.job === "string" ? this.store.job(input.job) : undefined;
+    if (!job) throw new ApiError(ERRORS.invalid, { field: "job" });
+    if (isLive(job.life))
+      await this.engine.hardStop(job, "cancelled", "closed by the owner");
+    await close(this.engine, job, {}, true);
+  }
+
   // —— MCP ——
 
   isManagerToken(token: string): boolean {
@@ -311,18 +325,17 @@ export class JobService {
 
   /** 建会话时追加的系统提示词（§4.6） */
   bridge(s: StoredSession): { systemPrompt: string } | undefined {
-    // 建会话时进程马上就起，可能先于活单记下这个会话：认「这个管理者正在开、角色一样」的那一路
+    // 建会话时进程马上就起，可能先于活单记下这个会话：凭会话上带的活单号认。
+    // 以前是猜「这个管理者正在开、角色一样的那一路」：同一个角色同时开两路时，第二路拿到的是第一路的分支名和授权
     const job =
       this.store.bySession(s.id) ??
-      this.store.jobs.find(
-        (j) =>
-          j.manager === s.manager && j.role === s.role && j.life === "starting",
-      );
+      this.store.jobs.find((j) => j.id === s.jobId && j.manager === s.manager);
     return job ? { systemPrompt: jobRules(job) } : undefined;
   }
 
   turnEnd(session: string, stop: string): void {
-    void this.turns.end(session, stop);
+    // 兜住：这里没人等结果，抛出来就是未处理的拒绝
+    void this.turns.end(session, stop).catch(() => undefined);
   }
 
   spun(session: string, why: string): void {

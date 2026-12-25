@@ -3,7 +3,6 @@ import {
   bool,
   int,
   lit,
-  nullable,
   num,
   type Out,
   obj,
@@ -203,6 +202,3 @@ export const readJobsState = obj({
   lastSeq: int,
 });
 export type JobsState = Out<typeof readJobsState>;
-
-/** 推送 jobs.event 的内容 */
-export const readJobEventPush = nullable(readJobEvent);

@@ -20,7 +20,8 @@ export type Block =
   | { kind: "heading"; level: 1 | 2 | 3 | 4; inlines: Inline[] }
   | { kind: "paragraph"; inlines: Inline[] }
   | { kind: "code"; lang: string; code: string }
-  | { kind: "list"; ordered: boolean; start: number; items: Inline[][] }
+  /** nested[j]：第 j 项里缩进着的子块（子列表、代码块……），没有就是 undefined */
+  | { kind: "list"; ordered: boolean; start: number; items: Inline[][]; nested?: (Block[] | undefined)[] }
   | { kind: "quote"; blocks: Block[] }
   | { kind: "table"; headers: Inline[][]; aligns: TableAlign[]; rows: Inline[][][] }
   | { kind: "hr" };
@@ -188,7 +189,11 @@ function closes(line: string, mark: string): boolean {
   return true;
 }
 
-export function parseMarkdown(source: string): Block[] {
+/** 引用、子列表最多套这么多层：再深的当普通文字。没有上限时一长串 > 会递归到栈溢出，对话面板每次打开都崩 */
+const MAX_DEPTH = 8;
+const indentOf = (line: string) => line.length - line.trimStart().length;
+
+export function parseMarkdown(source: string, depth = 0): Block[] {
   const lines = (source.includes("\r") ? source.replace(/\r\n?/g, "\n") : source).split("\n");
   const blocks: Block[] = [];
   let i = 0;
@@ -245,26 +250,52 @@ export function parseMarkdown(source: string): Block[] {
     if (maybe && QUOTE.test(line)) {
       const quoted: string[] = [];
       for (let m = QUOTE.exec(line); m; m = QUOTE.exec(lines[++i] ?? "")) quoted.push(m[1] ?? "");
-      blocks.push({ kind: "quote", blocks: parseMarkdown(quoted.join("\n")) });
+      const inner = quoted.join("\n");
+      blocks.push({
+        kind: "quote",
+        blocks:
+          depth >= MAX_DEPTH
+            ? [{ kind: "paragraph", inlines: [{ kind: "text", text: inner }] }]
+            : parseMarkdown(inner, depth + 1),
+      });
       continue;
     }
     const ordered = maybe ? OL.exec(line) : null;
     if (ordered || (maybe && UL.test(line))) {
       const re = ordered ? OL : UL;
       const items: Inline[][] = [];
-      for (let m = re.exec(line); m; m = re.exec(lines[i] ?? "")) {
+      const nested: (Block[] | undefined)[] = [];
+      // 比这一级至少多缩 2 格的算这一项里面的：普通字是续行，再起一个列表、代码块就是子块（两级要点是 agent 最常用的写法）
+      const inside = indentOf(line) + 2;
+      const deeper = (k: number) =>
+        k < lines.length && (lines[k] ?? "").trim() !== "" && indentOf(lines[k] ?? "") >= inside;
+      for (let m = re.exec(line); m && indentOf(lines[i] ?? "") < inside; m = re.exec(lines[i] ?? "")) {
         const parts = [(ordered ? m[2] : m[1]) ?? ""];
-        // 缩进的续行接在这一项后面
-        for (
-          i++;
-          i < lines.length && /^ {2,}\S/.test(lines[i] ?? "") && !UL.test(lines[i] ?? "") && !OL.test(lines[i] ?? "");
-          i++
-        )
+        for (i++; deeper(i) && !startsBlock([(lines[i] ?? "").trimStart()], 0); i++)
           parts.push((lines[i] ?? "").trim());
         items.push(parseInlines(parts.join("\n")));
+        if (!deeper(i)) {
+          nested.push(undefined);
+          continue;
+        }
+        const cut = indentOf(lines[i] ?? "");
+        const child: string[] = [];
+        for (; deeper(i); i++) child.push((lines[i] ?? "").slice(Math.min(cut, indentOf(lines[i] ?? ""))));
+        const src = child.join("\n");
+        nested.push(
+          depth >= MAX_DEPTH
+            ? [{ kind: "paragraph", inlines: [{ kind: "text", text: src }] }]
+            : parseMarkdown(src, depth + 1),
+        );
       }
       const start = ordered ? Math.max(1, Number.parseInt(ordered[1] ?? "1", 10) || 1) : 1;
-      blocks.push({ kind: "list", ordered: !!ordered, start, items });
+      blocks.push({
+        kind: "list",
+        ordered: !!ordered,
+        start,
+        items,
+        ...(nested.some(Boolean) ? { nested } : {}),
+      });
       continue;
     }
     const para = [line];

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { runCommand } from "../env/jobs.ts";
+import { JsonFile } from "../store/json-file.ts";
 import { testCore } from "../testing/core.ts";
 
 /** 一份装配（adr-030 §3）：纯 Node 里起得来，接口、网关、runtime.json、退出都对 */
@@ -84,5 +85,26 @@ test("退出时经看护器起的子进程整组收掉（连它的孙进程）",
   await core.shutdown(0);
   assert.ok(!alive(pid), "子进程还在");
   assert.ok(!alive(grandchild), "孙进程还在");
+  await core.dispose();
+});
+
+test("退出时某一步抛错（比如盘满写不进）：后面的照收，最后一定退得出去", async (t) => {
+  let exited: number | undefined;
+  const logs: string[] = [];
+  const core = await testCore({
+    exit: (code) => {
+      exited = code;
+    },
+    log: (line) => logs.push(line),
+  });
+  assert.ok(core.home);
+  const flush = t.mock.method(JsonFile, "flushAll", () => {
+    throw new Error("ENOSPC");
+  });
+  await core.shutdown(3);
+  flush.mock.restore();
+  assert.equal(exited, 3);
+  assert.ok(!fs.existsSync(core.home.runtimeFile));
+  assert.ok(logs.some((l) => l.includes("[shutdown]") && l.includes("ENOSPC")));
   await core.dispose();
 });

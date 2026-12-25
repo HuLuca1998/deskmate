@@ -13,12 +13,7 @@ import {
   type SendMode,
   T,
 } from "../../chat/dispatch/tools.ts";
-import {
-  activeIn,
-  childrenOf,
-  depthOf,
-  rootOf,
-} from "../../chat/dispatch/tree.ts";
+import { childrenOf, depthOf } from "../../chat/dispatch/tree.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import type { AskContent } from "../../contract/chat/events.ts";
 import { isRec } from "../../contract/chat/shape.ts";
@@ -30,14 +25,10 @@ import { archiveTree } from "./dispatch-archive.ts";
 import { Asks } from "./dispatch-asks.ts";
 import { Consults } from "./dispatch-consult.ts";
 import { Courier } from "./dispatch-courier.ts";
+import { recoverHelpers, removeHelpers } from "./dispatch-removed.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
-import {
-  closeSpace,
-  openSpace,
-  type Spaces,
-  spaceBrief,
-  spaceOf,
-} from "./dispatch-space.ts";
+import { closeSpace, type Spaces, spaceOf } from "./dispatch-space.ts";
+import { markOf, startHelper } from "./dispatch-start.ts";
 import { Watch } from "./dispatch-watch.ts";
 import type { SessionService } from "./service.ts";
 
@@ -110,6 +101,8 @@ export class DispatchService {
   private readonly guarded = new Set<string>();
   /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
   private readonly asked = new Map<string, () => void>();
+  /** 正在起、还没建出对话的下级有几个（按任务树的根记）：并行的 start 靠它不冲过上限 */
+  private readonly starting = new Map<string, number>();
 
   constructor(deps: DispatchDeps) {
     this.d = deps;
@@ -133,6 +126,19 @@ export class DispatchService {
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
       archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
+      removing: (id, below) =>
+        removeHelpers({
+          id,
+          below,
+          sessions: this.d.sessions,
+          spaces: this.d.spaces,
+          stop: (child) => this.stopTree(child),
+          forget: (who) => {
+            this.paused.delete(who);
+            this.mail.forget(who);
+            this.watch.forget(who);
+          },
+        }),
       archiving: (id) =>
         archiveTree(id, {
           sessions: this.d.sessions,
@@ -142,7 +148,7 @@ export class DispatchService {
           waitMs: this.d.rateMs ?? RATE_MS,
         }),
     };
-    this.recover();
+    recoverHelpers(deps.sessions, deps.roles, this.mail.outbox);
   }
 
   /** 给会话服务的：每次给一个对话开进程时要追加的系统提示词和留给这家 agent 的目录 */
@@ -252,68 +258,19 @@ export class DispatchService {
 
   // —— 工具 ——
 
-  private async start(me: string, a: Record<string, unknown>): Promise<Reply> {
-    const lead = this.d.sessions.raw(me);
-    if (!lead) return { error: "Your session is gone." };
-    const task = text(a.task)?.trim();
-    const role = this.d.roles.get(text(a.role) ?? "");
-    if (!role) {
-      const codes = this.d.roles.view().roles.map((r) => r.code);
-      return {
-        error: `role must be the code of an existing role (${codes.join(", ") || "none yet"}). See agents__roles, or create one for this task with agents__role_new.`,
-      };
-    }
-    if (!task) return { error: "task is required." };
-    if (!this.canDelegate(me))
-      return { error: "You are at the deepest level and cannot delegate." };
-    const root = rootOf(this.d.sessions, me);
-    if (activeIn(this.d.sessions, root) >= (this.d.maxActive ?? MAX_ACTIVE))
-      return {
-        error:
-          "Too many helpers are working in this task tree. Wait for some to finish before starting more.",
-      };
-    const step = text(a.step)?.trim().slice(0, 300);
-    const space =
-      a.workspace === "own"
-        ? await openSpace(this.d.spaces, this.d.sessions, me, role.code)
-        : undefined;
-    if (a.workspace === "own" && !space)
-      return {
-        error:
-          "Could not create a separate workspace (is the project a git repository with at least one commit?). Start the helper without workspace, or fix that first.",
-      };
-    const meta = await this.d.sessions.create(lead.projectId, role.agent, {
-      parent: me,
-      role: role.code,
-      chosen: role.chosen,
-      ...(step ? { step } : {}),
-      ...space,
-    });
-    const child = this.d.sessions.raw(meta.id);
-    if (!child) return { error: "Could not start the helper." };
-    this.d.roles.began({
-      id: child.id,
-      role: role.code,
-      agent: role.agent,
-      chosen: role.chosen,
-      parent: me,
-    });
-    // 标题用任务书的开头：不然会取到第一句话，那是 Deskmate 的信封
-    await this.d.sessions.update(child.id, {
-      title: task.replace(/\s+/g, " ").slice(0, 80),
-    });
-    const brief = space ? task + spaceBrief(space.branch) : task;
-    this.d.sessions.send(child.id, taskEnvelope(markOf(child), me, brief), {
-      from: me,
-    });
-    return {
-      ok: {
-        id: child.id,
-        state: "working",
-        ...spaceOf(child),
-        note: "It works in the background. You will be notified when it finishes or needs a decision; do not poll and do not redo its work.",
+  private start(me: string, a: Record<string, unknown>): Promise<Reply> {
+    return startHelper(
+      {
+        sessions: this.d.sessions,
+        roles: this.d.roles,
+        spaces: this.d.spaces,
+        maxActive: this.d.maxActive ?? MAX_ACTIVE,
+        canDelegate: (id) => this.canDelegate(id),
+        starting: this.starting,
       },
-    };
+      me,
+      a,
+    );
   }
 
   private look(c: StoredSession): Record<string, unknown> {
@@ -376,6 +333,7 @@ export class DispatchService {
   // —— 会话那一层来的 ——
 
   private onTurnEnd(id: string, stop: string): void {
+    this.mail.release(id);
     const s = this.d.sessions.raw(id);
     if (!s || this.consults.ended(id, stop)) return;
     this.guarded.delete(id);
@@ -393,6 +351,8 @@ export class DispatchService {
       asked();
       return;
     }
+    // 归档了的对话到此为止：不接着发排着的话、不被没投的通知叫醒（那会让它自己取消归档再跑一轮）
+    if (s.archivedAt !== undefined) return;
     // 被上级暂停的：被取消的这一轮不算交活，排着的话也先不发，等上级再发话。
     // 之后它正常跑完一轮（上级发了话，或者被它下级的通知叫醒）就算恢复了
     if (this.paused.has(id)) {
@@ -543,29 +503,4 @@ export class DispatchService {
     this.watch.forget(id);
     void this.d.sessions.cancel(id);
   }
-
-  /**
-   * app 重启后：进程都没了。还标着在干活的下级，它那一轮已经断了：记成出错并告诉上级；
-   * 等上级答的请求答不回去了，丢掉。没投出去的「交活」通知留着，等上级下次结束一轮时投
-   */
-  private recover(): void {
-    this.mail.outbox.drop((n) => n.kind !== "finished");
-    for (const s of this.d.sessions.all()) {
-      if (!s.parent || s.job !== "working") continue;
-      this.d.sessions.mark(s.id, { job: "failed" });
-      this.d.roles.ended(s.id, "failed", s.usage?.used);
-      if (this.d.sessions.raw(s.parent))
-        this.mail.outbox.add({
-          to: s.parent,
-          from: s.id,
-          kind: "finished",
-          body: {
-            result: "failed",
-            report: "Interrupted: Deskmate was restarted while it was working.",
-          },
-        });
-    }
-  }
 }
-
-const markOf = (s: StoredSession) => s.mark ?? s.id.slice(0, 8);

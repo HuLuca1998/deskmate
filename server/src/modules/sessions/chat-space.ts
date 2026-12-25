@@ -93,10 +93,11 @@ export async function closeChatSpace(
 ): Promise<void> {
   if (!spaces || !s || s.parent || !s.cwd || !s.base) return;
   const r = await spaces
-    .inspect(repo, s.cwd, s.base)
+    .inspect(repo, s.cwd, s.base, true, s.branch)
     .catch((): SpaceReport => ({ state: "failed", changes: [], commits: [] }));
   if (r.state === "gone") return;
-  const branch = r.branch ?? s.branch;
+  // 删的只能是开工作区时记下的那个分支（查的也是它）：工作区现在所在的分支可能是 agent 切过去的主人自己的分支
+  const branch = s.branch ?? r.branch;
   if (r.state === "clean") {
     if (await spaces.remove(repo, s.cwd, branch, false))
       note(
@@ -116,19 +117,22 @@ export async function closeChatSpace(
 
 /**
  * 取消归档以后再说话：工作区已经清掉了，就从同一个基础分支重新开一个（同一个目录名）。
- * 不是主对话、本来就没有工作区、目录还在：回 undefined
+ * 不是主对话、本来就没有工作区、目录还在：回 undefined。试过了但开不出来：回的东西里没有 fields
  */
 export async function reopenChatSpace(
   spaces: ChatSpaces | undefined,
   project: { id: string; path: string },
   s: StoredSession,
-): Promise<Pick<StoredSession, "cwd" | "branch" | "base"> | undefined> {
+): Promise<
+  | { fields?: Pick<StoredSession, "cwd" | "branch" | "base">; notice?: string }
+  | undefined
+> {
   if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
     return undefined;
-  const got = await openChatSpace(spaces, { ...project, base: s.base }, s.id, {
+  // 开不出来（fields 是空的）也回给调用方：它要在对话里说明，不能悄悄改在项目目录里干
+  return openChatSpace(spaces, { ...project, base: s.base }, s.id, {
     base: s.base,
   });
-  return got.fields;
 }
 
 /**
@@ -160,7 +164,7 @@ export async function keptSpaces(
   const rows = await Promise.all(
     dirs.map(async ({ dir, s, base }) => {
       const [r, size] = await Promise.all([
-        spaces.inspect(project.path, dir, base, false).catch(fail),
+        spaces.inspect(project.path, dir, base, false, s?.branch).catch(fail),
         spaces.size(dir).catch(() => undefined),
       ]);
       if (r.state === "gone") return undefined;
@@ -190,6 +194,7 @@ export async function deleteKeptSpace(
   project: { id: string; path: string },
   dir: string,
 ): Promise<void> {
+  // biome-ignore lint/complexity/useOptionalChain: 写成可选链 TypeScript 就不把后面的 spaces 收窄了
   if (!spaces || !spaces.dirs(project.id).includes(dir))
     throw new ApiError(ERRORS.invalid, { field: "dir" });
   const s = sessions.find((x) => x.cwd === dir && !x.parent);

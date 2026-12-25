@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readChatEvents } from "./events.ts";
+import { readChatEvent } from "./events.ts";
 import { factsOf, readCursor } from "./facts.ts";
 
-const EVENTS = readChatEvents([
+const EVENTS = [
   { type: "user", t: 1, text: `  做\n个 导出 ${"长".repeat(200)}` },
   { type: "turnStart", t: 2 },
   { type: "plan", t: 3, entries: [{ content: "写命令", status: "pending" }] },
@@ -45,7 +45,7 @@ const EVENTS = readChatEvents([
   },
   { type: "text", t: 10, text: "正文不给" },
   { type: "turnEnd", t: 11, stop: "end_turn" },
-]);
+].flatMap((e) => readChatEvent(e) ?? []);
 
 test("该有的都有，输出、正文不带，光吐输出的更新不算新事", () => {
   assert.equal(EVENTS.length, 11);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { agentGrowth, type PluginStatus } from "../../contract/plugins/info.ts";
 import type { PluginManifest } from "../../contract/plugins/manifest.ts";
+import { sourceKey } from "../../contract/plugins/source.ts";
 import {
   isStrictRange,
   isVersionRange,
@@ -111,7 +112,7 @@ function mcpJson(
 
 /**
  * 外来插件的安装、更新、开关、卸载（docs/adr-009-外来插件与热安装.md §4）。全程不重启 app：
- * 装好就起沙箱进程，推 plugins.changed，界面上的菜单、组件库、设置当场刷新。
+ * 装好就推 plugins.changed（插件的进程有调用时才起，adr-034），界面上的菜单、组件库、设置当场刷新。
  * 设置值、组件内容、插件自己的数据在 PluginState 里。
  */
 export class PluginService {
@@ -321,7 +322,7 @@ export class PluginService {
     const keptFrom = this.kept.get(id);
     if (keptFrom !== undefined) {
       this.kept.delete(id);
-      if (keptFrom !== s.source) {
+      if (sourceKey(keptFrom) !== sourceKey(s.source)) {
         this.d.state.forgetAll(id);
         this.d.lifecycle?.removed?.(id);
       }

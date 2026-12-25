@@ -30,6 +30,7 @@ export function seedGitRepo(project: string): void {
   git(project, "commit", "-q", "-m", "Initial commit");
   commit(
     "src/greet.ts",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: 写进示例仓库的源码，本来就是字面量
     "export const greet = (n: string) => `hi ${n}`;\n",
     "Add greet",
   );

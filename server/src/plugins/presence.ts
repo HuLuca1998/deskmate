@@ -6,6 +6,8 @@
 
 /** 多久不报就当关了 */
 const TTL_MS = 90_000;
+/** 多久清扫一次 */
+const SWEEP_MS = 30_000;
 
 interface Seen {
   visible: boolean;
@@ -19,6 +21,7 @@ export class Presence {
   private readonly listeners = new Set<(id: string) => void>();
   private readonly closed = new Set<(id: string, frame: string) => void>();
   private sweeper: ReturnType<typeof setInterval> | undefined;
+  private lastSweep = 0;
 
   /** 报一次；visible 是 null = 关了 */
   report(
@@ -104,12 +107,24 @@ export class Presence {
       return;
     }
     if (this.sweeper) return;
-    this.sweeper = setInterval(() => {
-      const now = Date.now();
-      for (const [id, set] of this.frames)
-        for (const [frame, f] of set)
-          if (now - f.at > TTL_MS) this.report(id, frame, null);
-    }, 30_000);
+    this.lastSweep = Date.now();
+    this.sweeper = setInterval(() => this.sweep(Date.now()), SWEEP_MS);
     this.sweeper.unref?.();
+  }
+
+  /**
+   * 清扫一轮。电脑睡过、进程被冻住过（上一轮清扫到现在远不止一个间隔）时，时钟照走、页面却没机会报：
+   * 这时按「太久没报」清，会把所有页面都判成关了，它们订的文件监听、正在播放、对话状态跟着全被收掉，
+   * 而页面其实都还开着、也不会重订——文件树不再刷新、歌词页不跟歌，时好时坏。
+   * 睡过的这一轮不清，把时间都记成现在，等界面下一次心跳来报；真关了的页面再过一个 TTL 照样清掉。
+   */
+  sweep(now: number): void {
+    const slept = now - this.lastSweep > SWEEP_MS * 2;
+    this.lastSweep = now;
+    for (const [id, set] of this.frames)
+      for (const [frame, f] of set) {
+        if (slept) f.at = now;
+        else if (now - f.at > TTL_MS) this.report(id, frame, null);
+      }
   }
 }

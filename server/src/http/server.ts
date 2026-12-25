@@ -26,6 +26,8 @@ export const BODY_LIMIT = 1024 * 1024;
 /** 原始字节的请求体（附件上传，adr-033）：和一个附件的上限一致 */
 export const RAW_LIMIT = MAX_FILE_BYTES;
 const MAX_STREAMS = 8;
+/** 一条 SSE 最多攒多少没发出去的字节（和 WebSocket 那条同一个数，event-socket.ts） */
+export const STREAM_BACKLOG = 4 * 1024 ** 2;
 
 export interface ApiServerOptions {
   token: string;
@@ -163,8 +165,12 @@ function openStream(
     "Cache-Control": "no-store",
     Connection: "keep-alive",
   });
-  const write = (event: Parameters<typeof formatSse>[0]) =>
+  const write = (event: Parameters<typeof formatSse>[0]) => {
+    if (res.destroyed) return;
+    // 对面卡住不读（挂起的 deskmate events）：别让发送缓冲把内存吃光，断开，它重连会补发或重取
+    if (res.writableLength > STREAM_BACKLOG) return void res.destroy();
     res.write(formatSse(event, opts.events.json(event)));
+  };
   const unsubscribe = opts.events.subscribe(write, "sse");
   if (lastRaw !== null && lastRaw !== undefined && /^\d+$/.test(lastRaw)) {
     const missed = opts.events.since(Number(lastRaw));
