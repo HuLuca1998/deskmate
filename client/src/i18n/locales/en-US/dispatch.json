@@ -348,6 +348,9 @@
     "closeConfirm": "Close",
     "fullTitle": "Raise the ceiling of \"{{name}}\" to Full access?",
     "fullNote": "After this, work dispatched by this manager can run any command, change any file and use the network without asking you, and its approvals for helpers are no longer passed to you. You can lower it again at any time.",
-    "fullConfirm": "Raise to Full access"
+    "fullConfirm": "Raise to Full access",
+    "killTitle": "Stop \"{{name}}\" right now?",
+    "killNote": "This kills the processes it started this turn, so whatever it was in the middle of stops there. Changes already written stay in the workspace. To let it wrap up first, use the graceful stop next to it.",
+    "killConfirm": "Stop now"
   }
 }

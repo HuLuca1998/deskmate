@@ -199,6 +199,7 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
   const openPanel = useOpenPanel();
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [killing, setKilling] = useState(false);
   const live = isLive(job);
   const asks = pendingAsks(job);
   const idle = live && job.lastActivityAt ? now - job.lastActivityAt : undefined;
@@ -265,6 +266,8 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
               >
                 <CircleStop />
               </TipButton>
+              {/* 危险的那一个隔开摆、点了先问（06-ui §5.4，product.md 第 124 条）：以前两个键同形相邻，误点就杀掉一路正在干的活 */}
+              <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
               <TipButton
                 label={t("dispatch:jobs.stopNow")}
                 type="button"
@@ -272,7 +275,7 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
                 size="icon-sm"
                 data-job-kill={job.label}
                 disabled={jobs.stop.pending}
-                onClick={() => void jobs.stop.run({ job: job.id, mode: "now" })}
+                onClick={() => setKilling(true)}
                 className="rounded-md text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
               >
                 <OctagonX />
@@ -294,6 +297,18 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
           ) : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={killing}
+        pending={jobs.stop.pending}
+        title={t("dispatch:jobs.killTitle", { name: job.label })}
+        note={t("dispatch:jobs.killNote")}
+        confirm={t("dispatch:jobs.killConfirm")}
+        onClose={() => setKilling(false)}
+        onConfirm={async () => {
+          await jobs.stop.run({ job: job.id, mode: "now" });
+          setKilling(false);
+        }}
+      />
       <ConfirmDialog
         open={closing}
         pending={jobs.close.pending}
