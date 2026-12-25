@@ -48,8 +48,10 @@ export function ProjectRow(p: RowProps) {
   const { t } = useT();
   // 子代理的对话挂在派它的那个对话下面（product.md 第 145 条）
   const rows = useMemo(() => nested(p.sessions), [p.sessions]);
-  const [menus, setMenus] = useState(0);
-  const track = (open: boolean) => setMenus((n) => Math.max(0, n + (open ? 1 : -1)));
+  // 「⋯」菜单自己管开合：右键项目行、⇧F10、菜单键也开它（product.md 第 90 条写的是「右键」，以前只有悬停的「⋯」）
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const menus = (moreOpen ? 1 : 0) + (adding ? 1 : 0);
   const { openSettings } = useShell();
   const newChat = t("shell:projects.newChat", { name: p.project.name });
   const more = t("shell:projects.more");
@@ -71,6 +73,16 @@ export function ProjectRow(p: RowProps) {
               name: p.project.name,
             })}
             onClick={p.onToggle}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMoreOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+                e.preventDefault();
+                setMoreOpen(true);
+              }
+            }}
             className="dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
           >
             <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -95,7 +107,13 @@ export function ProjectRow(p: RowProps) {
               : "opacity-0 group-focus-within/project:opacity-100 group-hover/project:opacity-100",
           )}
         >
-          <Menu label={more} icon={<MoreHorizontal className="size-3.5" />} onOpenChange={track} width="w-52">
+          <Menu
+            label={more}
+            icon={<MoreHorizontal className="size-3.5" />}
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            width="w-52"
+          >
             <DropdownMenuItem
               onClick={() =>
                 void copyText(p.project.name).then((ok) =>
@@ -139,7 +157,7 @@ export function ProjectRow(p: RowProps) {
               </button>
             </Tip>
           ) : (
-            <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={track} disabled={p.creating}>
+            <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={setAdding} disabled={p.creating}>
               {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>
