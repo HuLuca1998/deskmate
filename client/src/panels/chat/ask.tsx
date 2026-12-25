@@ -9,7 +9,16 @@ import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
 import { describeForm, type FormField } from "../../../../server/src/contract/chat/form.ts";
 import { Collapse } from "../../components/collapse.tsx";
 import { useT } from "../../i18n/use-t.ts";
-import { type Draft, draftValue, formAnswer, formSummary, permLabel, showsNote } from "./chat-panels.ts";
+import {
+  type Draft,
+  draftValue,
+  type FormProblem,
+  formAnswer,
+  formProblems,
+  formSummary,
+  permLabel,
+  showsNote,
+} from "./chat-panels.ts";
 import { CodeView } from "./code-view.tsx";
 import { toolIcon } from "./tools.tsx";
 
@@ -50,16 +59,26 @@ type Answer = (id: string, answer: AskAnswer) => void;
 const CHOICE =
   "dm-press-row flex cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 ring-1 focus-within:ring-2 focus-within:ring-ring has-disabled:pointer-events-none has-disabled:opacity-50";
 
+/** 一题交不了的原因写成一句（必填的只在提交钮旁边说，不在题目下面先红一片） */
+function problemText(p: FormProblem, f: FormField, t: ReturnType<typeof useT>["t"]): string {
+  if (p.kind === "required") return t("chat:ask.need");
+  if (p.kind === "number") return t("chat:ask.notNumber");
+  const unit = f.type === "multi" ? "Pick" : f.type === "number" ? "Value" : "Chars";
+  return t(`chat:ask.${p.kind}${unit}`, { n: p.n ?? 0 });
+}
+
 function Field({
   f,
   draft,
   set,
   pending,
+  problem,
 }: {
   f: FormField;
   draft: Draft;
   set(name: string, v: Draft[string]): void;
   pending: boolean;
+  problem?: FormProblem | undefined;
 }) {
   const { t } = useT();
   const v = draftValue(f, draft);
@@ -79,6 +98,9 @@ function Field({
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
       <legend className="mb-1.5 p-0 text-body font-medium">
         {f.title}
+        {f.required ? (
+          <span className="ml-1.5 text-caption font-normal text-muted-foreground">{t("chat:ask.required")}</span>
+        ) : null}
         {f.max !== undefined && f.type === "multi" ? (
           <span className="ml-2 text-caption font-normal text-muted-foreground">
             {t("chat:ask.multiMax", { max: f.max })}
@@ -139,6 +161,11 @@ function Field({
           </div>
         </Collapse>
       ) : null}
+      {problem ? (
+        <span data-ask-problem className="text-caption text-destructive">
+          {problemText(problem, f, t)}
+        </span>
+      ) : null}
     </fieldset>
   );
 }
@@ -158,6 +185,7 @@ function Form({
   const fields = useMemo(() => describeForm(ask.schema), [ask.schema]);
   const [draft, setDraft] = useState<Draft>({});
   const content = formAnswer(fields, draft);
+  const problems = formProblems(fields, draft);
   const set = (name: string, v: Draft[string]) => setDraft((d) => ({ ...d, [name]: v }));
   const shown = fields.filter((f) => !f.noteFor);
   const box = useRef<HTMLDivElement>(null);
@@ -185,10 +213,30 @@ function Form({
         <p className={cn("m-0 text-body select-text", shown.length > 0 && "text-muted-foreground")}>{ask.message}</p>
       ) : null}
       {shown.map((f) => (
-        <Field key={f.name} f={f} draft={draft} set={set} pending={pending} />
+        <Field
+          key={f.name}
+          f={f}
+          draft={draft}
+          set={set}
+          pending={pending}
+          // 填错的（超范围、不是数字）当场在题目下面说；没填的必填题只在提交钮旁边提一句
+          problem={problems.find((p) => p.name === f.name && p.kind !== "required")}
+        />
       ))}
       {/* 让主人拍板的按钮写字（06-ui §5）：跳过 / 提交 */}
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {problems[0] && !content ? (
+          <span data-ask-missing role="status" className="mr-auto min-w-0 truncate text-caption text-muted-foreground">
+            {t("chat:ask.missing", {
+              name: problems[0].title,
+              why: problemText(
+                problems[0],
+                fields.find((f) => f.name === problems[0]?.name) ?? (fields[0] as FormField),
+                t,
+              ),
+            })}
+          </span>
+        ) : null}
         <Button
           variant="outline"
           size="sm"

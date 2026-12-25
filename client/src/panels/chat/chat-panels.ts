@@ -357,6 +357,45 @@ export function formAnswer(fields: readonly FormField[], draft: Draft): Record<s
   return out;
 }
 
+/** 一道题现在为什么交不了：没填、不是数字、太少 / 太小、太多 / 太大（n 是那条线） */
+export interface FormProblem {
+  name: string;
+  title: string;
+  kind: "required" | "number" | "min" | "max";
+  n?: number;
+}
+
+/**
+ * 表单现在交不了的原因，一题最多一条（和 formAnswer 判的是同一套）。
+ * 以前提交钮只是灰着：三道题里有一道必填没填、数字填出了范围，主人不知道缺哪道、错在哪
+ */
+export function formProblems(fields: readonly FormField[], draft: Draft): FormProblem[] {
+  const out: FormProblem[] = [];
+  const range = (f: FormField, n: number): FormProblem | undefined =>
+    f.min !== undefined && n < f.min
+      ? { name: f.name, title: f.title, kind: "min", n: f.min }
+      : f.max !== undefined && n > f.max
+        ? { name: f.name, title: f.title, kind: "max", n: f.max }
+        : undefined;
+  for (const f of fields) {
+    if (f.noteFor || f.type === "boolean") continue;
+    const v = draftValue(f, draft);
+    const size = Array.isArray(v) ? v.length : typeof v === "string" ? v.trim().length : 0;
+    if (size === 0) {
+      if (f.required) out.push({ name: f.name, title: f.title, kind: "required" });
+      continue;
+    }
+    let bad: FormProblem | undefined;
+    if (Array.isArray(v)) bad = range(f, v.length);
+    else if (f.type === "number") {
+      const n = Number(String(v).trim());
+      bad = Number.isFinite(n) ? range(f, n) : { name: f.name, title: f.title, kind: "number" };
+    } else if (f.type === "text") bad = range(f, String(v).length);
+    if (bad) out.push(bad);
+  }
+  return out;
+}
+
 /** 答完收成一行：每题选了什么 */
 export function formSummary(
   fields: readonly FormField[],

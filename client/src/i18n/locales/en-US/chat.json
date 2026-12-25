@@ -109,7 +109,17 @@
     "answered": "Answered",
     "declined": "Skipped",
     "expired": "Expired: the agent process exited",
-    "cancelled": "Cancelled: the turn was stopped"
+    "cancelled": "Cancelled: the turn was stopped",
+    "required": "required",
+    "need": "is not answered yet",
+    "notNumber": "needs a number",
+    "minPick": "needs at least {{n}} choices",
+    "maxPick": "allows at most {{n}} choices",
+    "minValue": "can't be less than {{n}}",
+    "maxValue": "can't be more than {{n}}",
+    "minChars": "needs at least {{n}} characters",
+    "maxChars": "allows at most {{n}} characters",
+    "missing": "\"{{name}}\" {{why}}"
   },
   "compact": {
     "window": "This model has a {{n}} window",

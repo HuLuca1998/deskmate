@@ -109,7 +109,17 @@
     "answered": "已答复",
     "declined": "已跳过",
     "expired": "已失效：agent 进程已经退出",
-    "cancelled": "已取消：这一轮被停了"
+    "cancelled": "已取消：这一轮被停了",
+    "required": "必填",
+    "need": "还没填",
+    "notNumber": "要填数字",
+    "minPick": "至少选 {{n}} 项",
+    "maxPick": "最多选 {{n}} 项",
+    "minValue": "不能小于 {{n}}",
+    "maxValue": "不能大于 {{n}}",
+    "minChars": "至少 {{n}} 个字",
+    "maxChars": "最多 {{n}} 个字",
+    "missing": "「{{name}}」{{why}}"
   },
   "compact": {
     "window": "这个模型的窗口 {{n}}",

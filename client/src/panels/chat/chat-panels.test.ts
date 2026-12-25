@@ -13,6 +13,7 @@ import {
   draftValue,
   duration,
   formAnswer,
+  formProblems,
   formSummary,
   isChatPanelId,
   keepFollowing,
@@ -441,4 +442,39 @@ test("一个文件改了头尾两处：行数只算真改的，改动视图分�
   near[1] = "A";
   near[5] = "B";
   assert.ok(!diffLines(old.join("\n"), near.join("\n"), 2).lines.includes(DIFF_GAP));
+});
+
+test("表单交不了的原因：必填没填、不是数字、超范围各一条，和能不能提交判的是同一套", () => {
+  const f = (over: Partial<FormField>): FormField => ({
+    name: "q",
+    title: "Q",
+    type: "text",
+    required: false,
+    options: [],
+    ...over,
+  });
+  const fields = [
+    f({ name: "name", title: "Name", required: true }),
+    f({ name: "port", title: "Port", type: "number", min: 1, max: 65535 }),
+    f({ name: "tags", title: "Tags", type: "multi", min: 2, options: [] }),
+    f({ name: "skip", title: "Skip" }),
+  ];
+  assert.deepEqual(formProblems(fields, {}), [{ name: "name", title: "Name", kind: "required" }]);
+  assert.equal(formAnswer(fields, {}), undefined);
+  const bad = { name: "x", port: "70000", tags: ["a"] };
+  assert.deepEqual(
+    formProblems(fields, bad).map((p) => [p.name, p.kind, p.n]),
+    [
+      ["port", "max", 65535],
+      ["tags", "min", 2],
+    ],
+  );
+  assert.equal(formAnswer(fields, bad), undefined);
+  assert.deepEqual(
+    formProblems(fields, { name: "x", port: "abc" }).map((p) => p.kind),
+    ["number"],
+  );
+  const good = { name: "x", port: "8080", tags: ["a", "b"] };
+  assert.deepEqual(formProblems(fields, good), []);
+  assert.ok(formAnswer(fields, good), "没有问题时就交得了");
 });
