@@ -117,7 +117,9 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
   const existingPaths = useMemo(() => new Set(projects?.map((p) => p.path)), [projects]);
   // 客户端内走系统选文件夹框；浏览器里打开自绘选文件夹对话框（product.md 第 117 条）
   const onAddProject = () =>
-    inClient ? void actions.addProject.run().then(revealAddedProject) : show({ kind: "pickFolder" });
+    inClient
+      ? void actions.addProject.run().then((p) => revealAddedProject(p, !!p && existingPaths.has(p.path)))
+      : show({ kind: "pickFolder" });
   const addButton = (primary: boolean) =>
     primary ? (
       <TipButton
@@ -267,7 +269,7 @@ function MenuDialog({
           void actions.addProject.run(path).then((p) => {
             if (!p) return;
             onClose();
-            revealAddedProject(p);
+            revealAddedProject(p, !!p && existingPaths.has(p.path));
           })
         }
       />

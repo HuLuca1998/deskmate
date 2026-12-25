@@ -132,7 +132,9 @@
       "deleteConfirm": "Delete",
       "cancel": "Cancel"
     },
-    "removeProjectNoteCount": "Only removes it from Deskmate; your folder stays untouched. Conversations in this project that will be deleted and cannot be recovered: {{count}}."
+    "removeProjectNoteCount": "Only removes it from Deskmate; your folder stays untouched. Conversations in this project that will be deleted and cannot be recovered: {{count}}.",
+    "alreadyAdded": "\"{{name}}\" is already in the list",
+    "renameEmpty": "The name can't be empty"
   },
   "closePanel": "Close {{name}}",
   "closePane": "Close pane",

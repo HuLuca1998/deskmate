@@ -81,6 +81,12 @@ export function RenameDialog(props: Base & { initial: string; onConfirm(title: s
           }
         }}
       />
+      {/* 清空了按回车没反应：说一声为什么，不让主人以为卡住了 */}
+      {empty ? (
+        <p role="status" className="m-0 text-caption text-muted-foreground">
+          {t("shell:projects.renameEmpty")}
+        </p>
+      ) : null}
       <DialogFooter>
         <TipButton
           label={cancel}
