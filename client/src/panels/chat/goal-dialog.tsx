@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Plus, Terminal, Trash2, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { type Goal, OVERALL_CRITERION } from "../../../../server/src/contract/chat/goal.ts";
@@ -40,8 +40,13 @@ export function GoalDialog({ open, initial, pending, onClose, onSave }: GoalDial
   const [maxTurns, setMaxTurns] = useState("");
   const [maxMinutes, setMaxMinutes] = useState("");
 
+  // 只在打开的那一下读一次：目标在跑的时候每续一轮、每跑一次检查都会推来新的一份，
+  // 跟着它重置的话，主人改到一半的字会被清回原样
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opening) return;
     setObjective(initial?.objective ?? "");
     setRows(
       initial && initial.criteria.length > 0
