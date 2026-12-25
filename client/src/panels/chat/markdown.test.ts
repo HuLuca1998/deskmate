@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { splitBlocks } from "../../../../server/src/contract/chat/blocks.ts";
-import { parseBlock, parseInlines, parseMarkdown, parseTail } from "./markdown.ts";
+import { type Block, parseBlock, parseInlines, parseMarkdown, parseTail } from "./markdown.ts";
 
 test("块：标题、段落、围栏代码（流式没闭合的也算）、列表、表格、引用、分割线", () => {
   const md = [
@@ -153,4 +153,44 @@ test("流式时没闭合的代码块：末尾的换行不多画一行；真有�
   assert.deepEqual(parseTail("```\nx\n\n"), [{ kind: "code", lang: "", code: "x\n" }]);
   assert.deepEqual(parseTail("```\nx\n\n```"), [{ kind: "code", lang: "", code: "x\n" }]);
   assert.deepEqual(parseTail("```\n"), [{ kind: "code", lang: "", code: "" }]);
+});
+
+test("嵌套列表：缩进的子项是上一项里面的子列表，不拍平、不露横杠；有序套无序、列表里的代码块也认", () => {
+  const [list] = parseMarkdown("- a\n  - b\n    - c\n  - b2\n- d");
+  assert.ok(list?.kind === "list");
+  assert.equal(list.items.length, 2, "顶层只有 a、d 两项");
+  const sub = list.nested?.[0]?.[0];
+  assert.ok(sub?.kind === "list");
+  assert.deepEqual(
+    sub.items.map((it) => it.map((x) => (x.kind === "text" ? x.text : "")).join("")),
+    ["b", "b2"],
+  );
+  const subsub = sub.nested?.[0]?.[0];
+  assert.ok(subsub?.kind === "list" && subsub.items.length === 1, "第三级");
+  assert.equal(list.nested?.[1], undefined, "没有子块的项不占位");
+
+  const [ol] = parseMarkdown("1. 第一步\n   - 细节\n   ```sh\n   ls\n   ```\n2. 第二步");
+  assert.ok(ol?.kind === "list" && ol.ordered && ol.items.length === 2);
+  assert.deepEqual(
+    ol.nested?.[0]?.map((b) => b.kind),
+    ["list", "code"],
+  );
+  const code = ol.nested?.[0]?.[1];
+  assert.equal(code?.kind === "code" && code.code, "ls");
+
+  const [plain] = parseMarkdown("- a\n  续行\n- b");
+  assert.ok(
+    plain?.kind === "list" && plain.items.length === 2 && plain.nested === undefined,
+    "普通续行照旧接在这一项后面",
+  );
+});
+
+test("引用和子列表套得再深也不抛：超过上限的那一层当普通文字", () => {
+  const deep = parseMarkdown(`${">".repeat(3000)} x`);
+  assert.equal(deep[0]?.kind, "quote");
+  let n = 0;
+  for (let b: Block | undefined = deep[0]; b?.kind === "quote"; b = b.blocks[0]) n++;
+  assert.ok(n > 1 && n < 20, `层数有上限（${n}）`);
+  const lines = Array.from({ length: 400 }, (_, k) => `${" ".repeat(k * 2)}- x`).join("\n");
+  assert.doesNotThrow(() => parseMarkdown(lines));
 });
