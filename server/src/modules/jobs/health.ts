@@ -127,7 +127,11 @@ export class Health {
             ? 60
             : 1)
       : undefined;
-    if (reason === "quota") {
+    // 这一家已经因为额度熔断着：同一次额度用尽，并行的几路各报一次，只算一轮
+    // （以前每报一次就加一档：四路同时报错，第一次再探就从 5 分钟跳到 40 分钟）
+    const have = this.map.get(agent);
+    const open = have?.state === "unavailable" && have.reason === "quota";
+    if (reason === "quota" && !open) {
       // 上一次熔断过去不久又撞上：算连着的，下一次等得更久
       const last = this.quota.get(agent);
       const again = last && Date.now() - last.at < 2 * QUOTA_MAX_MS;

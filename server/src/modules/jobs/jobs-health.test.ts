@@ -87,3 +87,18 @@ test("鉴权出错的照旧五分钟一探", async () => {
     mock.timers.reset();
   }
 });
+
+test("同一次额度用尽、并行的四路同时报错：只算一轮，五分钟后就探，不是跳到四十分钟", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  try {
+    const { h, probes } = make();
+    for (let i = 0; i < 4; i++) h.trip("codex", "429 Too Many Requests");
+    await pass(4 * MIN);
+    assert.equal(probes.length, 0);
+    await pass(2 * MIN);
+    assert.equal(probes.length, 1, "五分钟到了就探");
+    h.stop();
+  } finally {
+    mock.timers.reset();
+  }
+});
