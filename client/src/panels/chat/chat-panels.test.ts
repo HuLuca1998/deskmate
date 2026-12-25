@@ -22,6 +22,7 @@ import {
   percent,
   permLabel,
   pinnedPlan,
+  plainWhileFlooding,
   planProgress,
   relativeTime,
   relPath,
@@ -477,4 +478,11 @@ test("表单交不了的原因：必填没填、不是数字、超范围各一�
   const good = { name: "x", port: "8080", tags: ["a", "b"] };
   assert.deepEqual(formProblems(fields, good), []);
   assert.ok(formAnswer(fields, good), "没有问题时就交得了");
+});
+
+test("跑着的命令输出长到被截头了：按纯文本画、去掉颜色控制符；没截头的、跑完的照原样", () => {
+  const colored = "\u001b[32mok\u001b[0m 12 tests\n\u001b[1;31mFAIL\u001b[0m x";
+  assert.equal(plainWhileFlooding(colored, true), undefined, "没被截头：照常上色");
+  assert.equal(plainWhileFlooding(`…${colored}`, false), undefined, "跑完了：照常上色");
+  assert.equal(plainWhileFlooding(`…${colored}`, true), "…ok 12 tests\nFAIL x");
 });

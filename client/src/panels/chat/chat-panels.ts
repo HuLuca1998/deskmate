@@ -453,3 +453,16 @@ export function blocksSource(chunks: readonly string[]): string {
     .filter(Boolean)
     .join("\n\n");
 }
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: 要认的就是终端的颜色控制符（ESC 开头）
+const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+
+/**
+ * 还在跑、而且输出已经长到被截掉了开头的命令（开头是 …）：这时不上色，颜色控制符去掉，按纯文本画。
+ * 截头之后每来一段，整份输出对上色的那一层来说都是「全新的一份」（开头变了），会每 100ms 把六万多字重新切词、整块重画，
+ * 卡的正是命令在跑、主人盯着看的时候。跑完了再照常上一次色。不是这种情况回 undefined（照原来的画）
+ */
+export function plainWhileFlooding(output: string, running: boolean): string | undefined {
+  if (!running || !output.startsWith("…")) return undefined;
+  return output.replace(ANSI, "");
+}
