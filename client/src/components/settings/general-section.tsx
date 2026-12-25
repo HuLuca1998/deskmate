@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { formatBytes, useStorage } from "../../hooks/use-storage.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { copyText } from "../../lib/copy-text.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { pluginTextKey } from "../../plugins/plugin-text.ts";
 import { ConfirmDialog } from "../shell/project-menu-dialogs.tsx";
@@ -24,12 +25,8 @@ function HomeDirControl() {
   const openLabel = t("settings:general.homeDir.open");
 
   const copyPath = async () => {
-    try {
-      await navigator.clipboard.writeText(dir);
-      toast.success(t("settings:general.homeDir.copied"));
-    } catch {
-      // 剪贴板不可用时静默
-    }
+    if (await copyText(dir)) toast.success(t("settings:general.homeDir.copied"));
+    else toast.error(t("common:copyFailed"));
   };
 
   return (

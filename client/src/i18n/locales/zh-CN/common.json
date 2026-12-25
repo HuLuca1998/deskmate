@@ -18,5 +18,6 @@
     "noMessage": "没有附带具体说明",
     "logLabel": "运行日志"
   },
-  "saveFailed": "没存上，已改回原来的值"
+  "saveFailed": "没存上，已改回原来的值",
+  "copyFailed": "没复制上，可以手动选中再复制"
 }

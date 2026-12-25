@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { AgentId, AgentInfo, Project, SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { useT } from "../../i18n/use-t.ts";
+import { copyText } from "../../lib/copy-text.ts";
 import { isDesktop } from "../../lib/platform.ts";
 import { chatPanelId } from "../../panels/chat/chat-panels.ts";
 import { AgentIcon } from "../agent-icon.tsx";
@@ -97,9 +98,9 @@ export function ProjectRow(p: RowProps) {
           <Menu label={more} icon={<MoreHorizontal className="size-3.5" />} onOpenChange={track} width="w-52">
             <DropdownMenuItem
               onClick={() =>
-                void navigator.clipboard
-                  .writeText(p.project.name)
-                  .then(() => toast.success(t("shell:projects.copiedName")))
+                void copyText(p.project.name).then((ok) =>
+                  ok ? toast.success(t("shell:projects.copiedName")) : toast.error(t("common:copyFailed")),
+                )
               }
             >
               <Copy />
