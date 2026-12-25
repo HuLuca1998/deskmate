@@ -12,7 +12,7 @@ import {
   permissionAsk,
   toolPatch,
 } from "./acp/normalize.ts";
-import type { Launch } from "./acp/process.ts";
+import type { Launch, Transport } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
@@ -83,6 +83,8 @@ export class LiveSession {
   private opening: Promise<AgentLink> | undefined;
   /** 握过手、还在接会话的那条连接（只为读 hello） */
   private handshaken: AgentLink | undefined;
+  /** 起了进程、握手还没回来的那一段：手里只有进程 */
+  private launching: Transport | undefined;
   private running = false;
   /** 一轮进行中并进来的话（whenBusy 是 merge 的那家）：先回来的那一轮不算结束，等它们都回来 */
   private merged: Promise<string>[] = [];
@@ -144,6 +146,8 @@ export class LiveSession {
   private async open(): Promise<AgentLink> {
     const d = this.d;
     this.closing = false;
+    // 上一次握过手的连接不留到这一次：留着的话，这次握手挂住时强停会去关那条早就没了的旧连接，新起的进程没人收
+    this.handshaken = undefined;
     d.status("starting");
     await d.ready?.().catch(() => undefined);
     const s = d.stored();
@@ -159,19 +163,27 @@ export class LiveSession {
       compactAt: this.compactAt,
     });
     await loadAcp();
-    const link = await AgentLink.open(
-      d.launch(
-        env ? { command: agent.command, args: agent.args, env } : agent,
-        d.cwd(),
-      ),
-      {
-        update: (p) => this.onUpdate(p),
-        permission: (p, signal) => this.onPermission(p, signal),
-        elicit: (p, signal) => this.onElicit(p, signal),
-        exit: (detail) => this.onExit(opened, detail),
-      },
-      d.version,
+    // 握手回来之前连接还没交到手里：先把进程记着，握手挂住时强停、关闭才收得到它
+    const transport = d.launch(
+      env ? { command: agent.command, args: agent.args, env } : agent,
+      d.cwd(),
     );
+    this.launching = transport;
+    let link: AgentLink;
+    try {
+      link = await AgentLink.open(
+        transport,
+        {
+          update: (p) => this.onUpdate(p),
+          permission: (p, signal) => this.onPermission(p, signal),
+          elicit: (p, signal) => this.onElicit(p, signal),
+          exit: (detail) => this.onExit(opened, detail),
+        },
+        d.version,
+      );
+    } finally {
+      this.launching = undefined;
+    }
     opened = link;
     this.handshaken = link;
     // 主人在起进程途中归档、删掉了（close()）：不再往下接，进程关掉
@@ -189,6 +201,9 @@ export class LiveSession {
           .reopen(s.acpId, d.cwd(), servers, setup)
           .catch(() => undefined);
         this.replaying = false;
+        // 卡在接旧会话时被强停（连接被关掉了）：不是接不上，上下文没丢——不记「不记得了」，这一轮照停下收
+        if (!config && this.stopForced)
+          throw new Error("stopped while opening");
         // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
         if (!config)
           d.record({
@@ -416,9 +431,16 @@ export class LiveSession {
     this.stopGuard = setTimeout(() => {
       if (!this.running) return;
       const stuck = this.link ?? (this.opening ? this.handshaken : undefined);
-      if (!stuck) return;
-      this.stopForced = true;
-      stuck.close();
+      if (stuck) {
+        this.stopForced = true;
+        stuck.close();
+        return;
+      }
+      // 握手都还没回来就挂住了：连接还没交到手里，直接收进程
+      if (this.opening && this.launching) {
+        this.stopForced = true;
+        this.launching.kill();
+      }
     }, this.d.stopGraceMs ?? STOP_GRACE_MS);
     this.stopGuard.unref?.();
     await this.link?.cancel(this.acpId).catch(() => undefined);
@@ -443,6 +465,8 @@ export class LiveSession {
     this.closing = true;
     this.link?.close();
     this.link = undefined;
+    // 握手途中被关（归档、删除、退出）：进程还没交到 link 手里，这里收
+    this.launching?.kill();
     this.d.owner.settleSession(this.id, "expired");
     this.d.settle?.("expired");
   }

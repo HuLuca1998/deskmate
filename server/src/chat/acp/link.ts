@@ -83,8 +83,15 @@ export class AgentLink {
     const sdk = await loadAcp();
     const m = sdk.methods;
     let exited = false;
+    // 握手还没回来进程就没了（自己退的、被强停收掉的）：握手那一步跟着失败，不一直等一个不会来的回复
+    let gone: (err: Error) => void = () => {};
+    const left = new Promise<never>((_, reject) => {
+      gone = reject;
+    });
+    left.catch(() => {});
     transport.onExit((detail) => {
       exited = true;
+      gone(new Error(`agent exited before the handshake: ${detail}`));
       handlers.exit(detail);
     });
     const conn = sdk
@@ -113,11 +120,14 @@ export class AgentLink {
       if (!exited) handlers.exit("closed");
     });
     try {
-      const init = await conn.agent.request(m.agent.initialize, {
-        protocolVersion: sdk.PROTOCOL_VERSION,
-        clientCapabilities: { elicitation: { form: {} } },
-        clientInfo: { name: "deskmate", version },
-      });
+      const init = await Promise.race([
+        conn.agent.request(m.agent.initialize, {
+          protocolVersion: sdk.PROTOCOL_VERSION,
+          clientCapabilities: { elicitation: { form: {} } },
+          clientInfo: { name: "deskmate", version },
+        }),
+        left,
+      ]);
       const caps = init.agentCapabilities ?? {};
       const sc = (caps as { sessionCapabilities?: Record<string, unknown> })
         .sessionCapabilities;

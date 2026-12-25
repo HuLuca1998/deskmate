@@ -96,3 +96,76 @@ test("拼在第一句话前面的系统提示词：那一句没发成，下一�
   ]);
   s.sessions.shutdown();
 });
+
+const errors = (s: Awaited<ReturnType<typeof opened>>) =>
+  s.sessions
+    .get(s.id)
+    .events.flatMap((e) => (e.type === "error" ? [e.key] : []));
+
+test("起进程时握手一直不回、主人点了停止：到点把进程收掉，这一轮记成停下，下一句照常能说", async () => {
+  const s = await opened({ stopGraceMs: 60 });
+  // 进程没了，下一句话要重新起一个
+  s.agents.killAll();
+  await until(() =>
+    s.sessions.get(s.id).meta.status === "idle" ? true : undefined,
+  );
+  const before = errors(s).length;
+  s.agents.faults.hangInit = true;
+  s.sessions.send(s.id, "TASK:echo one");
+  await until(() =>
+    /running|starting/.test(s.sessions.get(s.id).meta.status)
+      ? true
+      : undefined,
+  );
+  await s.sessions.cancel(s.id);
+  // 以前：握手没回来时手里没有连接，强停找不到东西可关，这一轮永远停不下来
+  const ends = await ended(s, 1);
+  assert.equal(
+    ends.at(-1)?.type === "turnEnd" && ends.at(-1)?.stop,
+    "cancelled",
+  );
+  assert.deepEqual(errors(s).slice(before), [], "强停不记成出错");
+  s.agents.faults.hangInit = false;
+  s.sessions.send(s.id, "TASK:echo two");
+  const after = await ended(s, 2);
+  assert.equal(
+    after.at(-1)?.type === "turnEnd" && after.at(-1)?.stop,
+    "end_turn",
+  );
+  s.sessions.shutdown();
+});
+
+test("接旧会话时卡住、被强停：不记「之前的上下文不记得了」，会话号还在，下一句接得上", async () => {
+  const s = await opened({ stopGraceMs: 60 });
+  s.sessions.send(s.id, "TASK:echo zero");
+  await ended(s, 1);
+  const acpId = s.sessions.raw(s.id)?.acpId;
+  assert.ok(acpId);
+  s.agents.killAll();
+  await until(() =>
+    s.sessions.get(s.id).meta.status === "idle" ? true : undefined,
+  );
+  const before = errors(s).length;
+  s.agents.faults.hangResume = true;
+  s.sessions.send(s.id, "TASK:echo one");
+  await until(() =>
+    s.agents.log.some((l) => l === `resume ${acpId}`) ? true : undefined,
+  );
+  await s.sessions.cancel(s.id);
+  const ends = await ended(s, 2);
+  assert.equal(
+    ends.at(-1)?.type === "turnEnd" && ends.at(-1)?.stop,
+    "cancelled",
+  );
+  assert.deepEqual(errors(s).slice(before), [], "上下文没丢，不该说丢了");
+  assert.equal(s.sessions.raw(s.id)?.acpId, acpId);
+  s.agents.faults.hangResume = false;
+  s.sessions.send(s.id, "TASK:echo two");
+  const after = await ended(s, 3);
+  assert.equal(
+    after.at(-1)?.type === "turnEnd" && after.at(-1)?.stop,
+    "end_turn",
+  );
+  assert.equal(s.sessions.raw(s.id)?.acpId, acpId, "接上的还是原来那个会话");
+  s.sessions.shutdown();
+});

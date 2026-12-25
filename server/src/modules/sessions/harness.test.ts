@@ -61,8 +61,12 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
       dirs: p.additionalDirectories,
     });
   };
-  /** 测试中途打开的故障：newSession 是建会话、接会话都报这个错 */
-  const faults: { newSession?: string } = {};
+  /** 测试中途打开的故障：newSession 是建会话、接会话都报这个错；hangInit / hangResume 是握手、接旧会话一直不回 */
+  const faults: {
+    newSession?: string;
+    hangInit?: boolean;
+    hangResume?: boolean;
+  } = {};
   /** TASK:hold <名字> 的那一轮在等的放行 */
   const holds = new Map<string, () => void>();
   /** agent 收到的每一轮原话（含内核附在前面的） */
@@ -76,19 +80,22 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
     const config = () => [{ ...MODES, currentValue: mode }];
     const app = acp
       .agent({ name: "fake" })
-      .onRequest(m.agent.initialize, () => ({
-        protocolVersion: acp.PROTOCOL_VERSION,
-        agentCapabilities: {
-          sessionCapabilities: {
-            ...(can.resume ? { resume: {} } : {}),
-            ...(can.systemPrompt ? { systemPrompt: {} } : {}),
-            ...(can.dirs ? { additionalDirectories: {} } : {}),
+      .onRequest(m.agent.initialize, async () => {
+        if (faults.hangInit) await new Promise(() => {});
+        return {
+          protocolVersion: acp.PROTOCOL_VERSION,
+          agentCapabilities: {
+            sessionCapabilities: {
+              ...(can.resume ? { resume: {} } : {}),
+              ...(can.systemPrompt ? { systemPrompt: {} } : {}),
+              ...(can.dirs ? { additionalDirectories: {} } : {}),
+            },
+            loadSession: can.load === true,
+            mcpCapabilities: { http: true },
           },
-          loadSession: can.load === true,
-          mcpCapabilities: { http: true },
-        },
-        agentInfo: { name: "fake-agent", version: "1.2.3" },
-      }))
+          agentInfo: { name: "fake-agent", version: "1.2.3" },
+        };
+      })
       .onRequest(m.agent.session.new, (ctx) => {
         log.push(`new mcp=${JSON.stringify(ctx.params.mcpServers)}`);
         setupOf("new", ctx.params as Record<string, unknown>);
@@ -98,9 +105,10 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
         known.add(sessionId);
         return { sessionId, configOptions: config() };
       })
-      .onRequest(m.agent.session.resume, (ctx) => {
+      .onRequest(m.agent.session.resume, async (ctx) => {
         log.push(`resume ${ctx.params.sessionId}`);
         setupOf("resume", ctx.params as Record<string, unknown>);
+        if (faults.hangResume) await new Promise(() => {});
         if (!known.has(ctx.params.sessionId) || faults.newSession)
           throw acp.RequestError.resourceNotFound(ctx.params.sessionId);
         mode = "ask"; // 和真 agent 一样：接上后回到默认值
