@@ -85,5 +85,12 @@ export function useTaskTree(id: string | undefined) {
     enabled: id !== undefined,
     staleTime: 0,
   });
-  return { tree: query.data ?? null, loading: query.isPending };
+  return {
+    tree: query.data ?? null,
+    loading: query.isPending,
+    // 没取到：不能画成「没派过下级」
+    failed: query.isError && query.data === undefined,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+  };
 }

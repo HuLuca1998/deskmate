@@ -100,6 +100,33 @@ export function useChat(id: string): {
 export const useEnvironment = (id: string, enabled: boolean) =>
   useQuery({ queryKey: qk.environment(id), queryFn: () => api.getEnvironment(id), enabled, staleTime: 30_000 }).data;
 
+/** 同上，另带「没取到」和重试：浮层要画出错的样子，不能一直转圈 */
+export function useEnvironmentState(id: string, enabled: boolean) {
+  const q = useQuery({
+    queryKey: qk.environment(id),
+    queryFn: () => api.getEnvironment(id),
+    enabled,
+    staleTime: 30_000,
+  });
+  return {
+    env: q.data,
+    failed: q.isError && q.data === undefined,
+    retrying: q.isFetching,
+    retry: () => void q.refetch(),
+  };
+}
+
+/** 对话清单取到没有、失败了没有（对话管理面板用） */
+export function useSessionsState() {
+  const q = useQuery({ queryKey: qk.sessions, queryFn: api.listSessions, staleTime: forever, select: topLevel });
+  return {
+    sessions: q.data,
+    failed: q.isError && q.data === undefined,
+    retrying: q.isFetching,
+    retry: () => void q.refetch(),
+  };
+}
+
 /**
  * 写操作：失败由 useAction 提示。清单类的结果直接写进缓存；一轮的进展靠推送，不在这里等。
  * addProject 不给路径就弹系统的选文件夹框，主人取消了回 null。

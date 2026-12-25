@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { Collapse, OpenChevron } from "../../components/collapse.tsx";
+import { LoadFailed } from "../../components/load-failed.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useTaskTree } from "../../hooks/use-dispatch.ts";
@@ -87,10 +88,11 @@ function MonitorRow({
 export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
   const { t } = useT();
   const openPanel = useOpenPanel();
-  const { tree } = useTaskTree(sessionId);
+  const { tree, failed, retrying, retry } = useTaskTree(sessionId);
   const now = useMinuteClock();
   const [doneOpen, setDoneOpen] = useState(false);
 
+  if (failed) return <LoadFailed onRetry={retry} busy={retrying} />;
   if (!hasTaskOverview(tree)) {
     return (
       <div className="grid h-full place-items-center p-6 text-center text-caption text-muted-foreground">
