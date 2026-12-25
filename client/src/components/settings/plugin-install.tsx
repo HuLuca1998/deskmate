@@ -18,6 +18,7 @@ export function PluginInstallControl() {
   const [source, setSource] = useState("");
   const [ref, setRef] = useState("");
   const [staged, setStaged] = useState<StagedPlugin | undefined>(undefined);
+  const [failed, setFailed] = useState<string | undefined>(undefined);
   const checking = actions.inspect.pending;
   const check = t("plugins:install.check");
 
@@ -25,8 +26,11 @@ export function PluginInstallControl() {
     const s = source.trim();
     if (!s || checking) return;
     setStaged(undefined);
+    setFailed(undefined);
     const got = await actions.inspect.run(s, ref.trim() || undefined);
     if (got) setStaged(got);
+    // 没查成：出错的提示条几秒就消失，这里在输入框下面留一行，主人回头看还知道是哪个地址没成
+    else setFailed(s);
   };
 
   const approve = async () => {
@@ -54,7 +58,10 @@ export function PluginInstallControl() {
           aria-label={t("plugins:install.source")}
           spellCheck={false}
           className="h-8 min-w-0 flex-1 font-mono text-xs select-text md:text-xs"
-          onChange={(event) => setSource(event.currentTarget.value)}
+          onChange={(event) => {
+            setSource(event.currentTarget.value);
+            setFailed(undefined);
+          }}
         />
         <Input
           value={ref}
@@ -76,6 +83,11 @@ export function PluginInstallControl() {
           {checking ? <LoaderCircle className="animate-spin" /> : <Search />}
         </TipButton>
       </form>
+      {failed ? (
+        <p role="alert" data-plugin-install-failed="" className="m-0 text-caption break-all text-destructive">
+          {t("plugins:install.failed", { source: failed })}
+        </p>
+      ) : null}
       {staged ? (
         <StagedCard
           staged={staged}
