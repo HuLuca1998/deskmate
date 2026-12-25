@@ -102,21 +102,8 @@ function copyLegacyPlugins(
   }
 }
 
-function copyLegacyUpdates(legacyUpdatesDir: string, targetDir: string): void {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(legacyUpdatesDir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const entry of entries) {
-    if (!entry.isFile() || entry.isSymbolicLink()) continue;
-    copyFileIfMissing(
-      path.join(legacyUpdatesDir, entry.name),
-      path.join(targetDir, entry.name),
-    );
-  }
-}
+/** 迁过一次的标记（放在专属数据目录的根上） */
+export const MIGRATED_MARK = "migrated-v1.json";
 
 export function migrateLegacyUserData(
   legacyDir: string,
@@ -131,6 +118,10 @@ export function migrateLegacyUserData(
   ensureHomeDirs(home);
   if (path.resolve(legacyDir) === home.root) return report;
   if (!fs.existsSync(legacyDir)) return report;
+  // 只迁一次。以前每次启动都跑、只看「目标在不在」，而旧目录是永久留着的：主人卸掉的插件、
+  // 删掉想重置的配置，下次启动又从旧目录里回来了
+  const marker = path.join(home.root, MIGRATED_MARK);
+  if (fs.existsSync(marker)) return report;
 
   const pairs: readonly [string, string][] = [
     ["settings-v2.json", home.files.settings],
@@ -160,6 +151,15 @@ export function migrateLegacyUserData(
     home,
     report.copiedPlugins,
   );
-  copyLegacyUpdates(path.join(legacyDir, "updates"), home.updatesCacheDir);
+  // 更新包不迁：是能重新下载的缓存，迁过来只会把旧安装包带进新目录（主人清了缓存下次启动又回来）
+  try {
+    fs.writeFileSync(
+      marker,
+      `${JSON.stringify({ at: new Date().toISOString(), from: legacyDir, report }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+  } catch {
+    // 标记写不进去：这次照常用，下次启动会再迁一遍（和以前一样）
+  }
   return report;
 }

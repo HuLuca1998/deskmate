@@ -28,7 +28,11 @@ import { systemGit } from "../plugins/git.ts";
 import { NodePluginHosts } from "../plugins/node-host.ts";
 import { pluginStatic } from "../plugins/static.ts";
 import { lastRunStore } from "../plugins/triggers.ts";
-import { createDeskmateHome, type DeskmateHome } from "../store/home.ts";
+import {
+  createDeskmateHome,
+  type DeskmateHome,
+  ensureHomeDirs,
+} from "../store/home.ts";
 import { JsonFile } from "../store/json-file.ts";
 import { reapOrphans } from "../supervisor/reap.ts";
 import { Supervisor } from "../supervisor/supervisor.ts";
@@ -55,6 +59,8 @@ export interface Core {
 
 export async function createCore(host: CoreHost): Promise<Core> {
   const home = host.homeDir ? createDeskmateHome(host.homeDir) : undefined;
+  // 三个入口（外壳、纯 Node、开发态）都经过这里：标准目录建齐，根目录收紧到只给本人
+  if (home) ensureHomeDirs(home);
   const configFile = (name: string) => new JsonFile(home?.configDir, name);
   const test = host.mode === "test";
   // 测试态：子进程（插件、装依赖的命令）都看得到，不做动主人系统的事；Codex 设置页改的是临时目录里的样例

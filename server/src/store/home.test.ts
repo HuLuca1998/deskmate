@@ -75,3 +75,16 @@ test("createDeskmateHome 与 ensureHomeDirs：生成标准目录树并隔离插�
   assert.throws(() => pluginStateDir(home, "../evil"));
   assert.throws(() => pluginCacheDir(home, "Bad_Id"));
 });
+
+test("ensureHomeDirs：根目录只给本人（0700）；已经用宽权限建出来的也收紧", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "dm-home-mode-"));
+  const root = path.join(base, ".deskmate");
+  // 日志、存盘先一步用默认权限把目录建出来了
+  fs.mkdirSync(root, { recursive: true, mode: 0o755 });
+  fs.chmodSync(root, 0o755);
+  ensureHomeDirs(createDeskmateHome(root));
+  assert.equal(fs.statSync(root).mode & 0o777, 0o700);
+  const fresh = path.join(base, "fresh");
+  ensureHomeDirs(createDeskmateHome(fresh));
+  assert.equal(fs.statSync(fresh).mode & 0o777, 0o700);
+});

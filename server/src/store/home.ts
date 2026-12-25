@@ -96,6 +96,14 @@ export function createDeskmateHome(root: string): DeskmateHome {
 /** 启动时确保专属目录及全部标准子目录存在；根目录仅本人可访问（0700） */
 export function ensureHomeDirs(home: DeskmateHome): void {
   fs.mkdirSync(home.root, { recursive: true, mode: 0o700 });
+  // mode 只在新建时管用：目录已经在了（日志、存盘先一步用默认权限建出来的，或者老版本留下的）要另收一次。
+  // 不收的话同一台电脑上的其他账号能进来读对话、项目的密钥文件
+  try {
+    if ((fs.statSync(home.root).mode & 0o077) !== 0)
+      fs.chmodSync(home.root, 0o700);
+  } catch {
+    // 改不了（不是自己的目录）：照常用，不为这个起不来
+  }
   for (const dir of [
     home.configDir,
     home.pluginsDir,

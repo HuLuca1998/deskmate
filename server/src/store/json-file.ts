@@ -93,7 +93,8 @@ export class JsonFile {
             await fs.promises.writeFile(
               temp,
               JSON.stringify(value, null, this.compact ? undefined : 2),
-              { flush: true },
+              // 0600：存盘里有对话、项目的密钥文件名、连接配置，只给本人读写
+              { flush: true, mode: 0o600 },
             );
             if (generation !== this.generation) return;
             // 代数检查和改名同步完成，discard / flush 不能在中间插入。
@@ -139,7 +140,7 @@ export class JsonFile {
     fs.writeFileSync(
       temp,
       JSON.stringify(this.latest, null, this.compact ? undefined : 2),
-      { flush: true },
+      { flush: true, mode: 0o600 },
     );
     fs.renameSync(temp, file);
     this.pending = undefined;

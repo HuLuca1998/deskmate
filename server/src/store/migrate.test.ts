@@ -9,7 +9,7 @@ import {
   pluginInstallDir,
   pluginSettingFile,
 } from "./home.ts";
-import { migrateLegacyUserData } from "./migrate.ts";
+import { MIGRATED_MARK, migrateLegacyUserData } from "./migrate.ts";
 
 test("migrateLegacyUserData：把旧配置、插件源码和拆包后的插件状态安全迁到 ~/.deskmate", () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "dm-migrate-"));
@@ -71,17 +71,36 @@ test("migrateLegacyUserData：把旧配置、插件源码和拆包后的插件�
     !fs.existsSync(path.join(home.pluginsInstalledDir, ".staging")),
     ".staging 不应被迁移",
   );
-  assert.ok(fs.existsSync(path.join(home.updatesCacheDir, "Deskmate.zip")));
+  assert.ok(
+    !fs.existsSync(path.join(home.updatesCacheDir, "Deskmate.zip")),
+    "更新包是能重下的缓存，不迁",
+  );
+  assert.ok(
+    fs.existsSync(path.join(home.root, MIGRATED_MARK)),
+    "迁完留一个标记",
+  );
 
   // 幂等且不覆盖：修改新目录后再跑迁移，旧文件不会盖掉新修改
   fs.writeFileSync(
     home.files.settings,
     JSON.stringify({ appearance: { mode: "light" } }),
   );
+  // 主人之后删掉的东西（卸了插件、删配置想重置）：再启动不从旧目录里回来
+  fs.rmSync(pluginInstallDir(home, "lyrics"), { recursive: true, force: true });
+  fs.rmSync(pluginSettingFile(home, "lyrics"), { force: true });
   const second = migrateLegacyUserData(legacy, home);
   assert.deepEqual(second.copiedFiles, []);
   assert.deepEqual(second.copiedPlugins, []);
+  assert.deepEqual(second.migratedPluginSettings, []);
   assert.deepEqual(JSON.parse(fs.readFileSync(home.files.settings, "utf8")), {
     appearance: { mode: "light" },
   });
+  assert.ok(
+    !fs.existsSync(pluginInstallDir(home, "lyrics")),
+    "卸掉的插件没有复活",
+  );
+  assert.ok(
+    !fs.existsSync(pluginSettingFile(home, "lyrics")),
+    "删掉的设置没有复活",
+  );
 });

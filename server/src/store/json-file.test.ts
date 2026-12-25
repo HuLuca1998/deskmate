@@ -265,3 +265,16 @@ test("一起落盘时一个存盘写不进：后面的照样写，最后把错�
   );
   bad.discard();
 });
+
+test("存盘文件只给本人读写（0600）：异步写和退出时的同步落盘都是", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dm-json-mode-"));
+  const a = new JsonFile(dir, "a.json");
+  a.write({ x: 1 });
+  for (let i = 0; i < 100 && !fs.existsSync(path.join(dir, "a.json")); i++)
+    await delay(10);
+  assert.equal(fs.statSync(path.join(dir, "a.json")).mode & 0o777, 0o600);
+  const b = new JsonFile(dir, "b.json");
+  b.write({ y: 2 });
+  b.flush();
+  assert.equal(fs.statSync(path.join(dir, "b.json")).mode & 0o777, 0o600);
+});
