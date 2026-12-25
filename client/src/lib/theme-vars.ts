@@ -1,7 +1,9 @@
 import {
+  contrast,
   deriveByContrast,
   ensureContrast,
   fromOklch,
+  mix,
   mixOklch,
   oklch,
   pickInk,
@@ -16,10 +18,26 @@ import { THEME_RULES, type Theme } from "../../../server/src/contract/theme/them
  * 规则全收口在此，组件与样式表只用变量名、不各自 color-mix（docs/rules/07-color.md）：
  * 1. 五层表面阶梯：L0(--window/--sidebar) → L1(--surface-tool) → L2(--background) → L3(--card) → L4(--popover)
  * 2. 两级分界线：--border-strong（结构块分界，对两侧底色 ≥ 1.65）与 --border（装饰/行间，≥ 1.28）
- * 3. 四档文字：--foreground / --muted-foreground（≥ 4.5）/ --text-placeholder（≥ 3.0）/ --text-disabled（≥ 2.2）
- * 4. 强调色四态：--primary-soft / --primary-hover / --primary-border / --primary（及 ≥ 4.5 的 --primary-text）
+ * 3. 四档文字：--foreground / --muted-foreground（≥ 4.5，压在悬停行的 --accent 上也是）/ --text-placeholder（≥ 3.0）/ --text-disabled（≥ 2.2）
+ * 4. 强调色四态：--primary-soft / --primary-hover / --primary-border / --primary（及 ≥ 4.5 的 --primary-text，压在 soft、hover 上也是）
+ *    状态色（ok / warn / danger / info）压在五层底和它们自己的淡底（-soft、diff 的 -bg）上都 ≥ 4.5
  * 5. 完整语义与代码改动色：ok / warn / destructive(danger) / info 及 diff 增删改重命名全套变量
  */
+/** 压在半透明淡底上的字多留一点余量：变量里的透明度只留三位小数、颜色取整到 8 位，实际叠出来会差一丁点 */
+const FILL_HEADROOM = 0.06;
+
+/**
+ * 同 ensureContrast；照主题的方向（深色往亮、浅色往暗）推到头还不够时换个方向再推，取对比度高的那个。
+ * 极端的自定义主题才会走到（比如深色方案里把强调色设成纯白：它的淡底已经很亮，字再亮也不够，只能往暗走）
+ */
+function readable(color: string, grounds: readonly string[], min: number, dir: "lighter" | "darker"): string {
+  const worst = (c: string) => Math.min(...grounds.map((g) => contrast(c, g)));
+  const first = ensureContrast(color, grounds, min, dir);
+  if (worst(first) >= min) return first;
+  const other = ensureContrast(color, grounds, min, dir === "lighter" ? "darker" : "lighter");
+  return worst(other) > worst(first) ? other : first;
+}
+
 export function themeVars(theme: Theme): Record<string, string> {
   const dark = theme.scheme === "dark";
   const dir = dark ? "lighter" : "darker";
@@ -40,9 +58,20 @@ export function themeVars(theme: Theme): Record<string, string> {
   const allGrounds = [windowBg, surfaceTool, panelBg, cardBg, popoverBg];
   const workGrounds = [windowBg, surfaceTool, panelBg];
 
-  // —— 2. 四档文字（对所有 5 层底色保底） ——
+  // 半透明的填充叠在一层面上实际是什么颜色（浏览器在 sRGB 里叠）。界面上大量文字不是直接压在五层纯色底上，
+  // 而是压在这些淡底上（悬停的那一行、开着的开关、选中的选项、状态徽标、diff 的删除行）：对比度要连它们一起保
+  const overAll = (fill: string, alpha: number) => allGrounds.map((g) => mix(g, fill, alpha));
+  const inkHex = dark ? "#ffffff" : "#000000";
+  const accentAlpha = dark ? 0.13 : 0.095;
+
+  // —— 2. 四档文字（对所有 5 层底色保底；次要字还要压得住悬停行的底 --accent） ——
   const foreground = ensureContrast(theme.text, allGrounds, THEME_RULES.textContrastMin, dir);
-  const mutedForeground = ensureContrast(theme.muted, allGrounds, THEME_RULES.textContrastMin, dir);
+  const mutedForeground = ensureContrast(
+    theme.muted,
+    [...allGrounds, ...overAll(inkHex, accentAlpha)],
+    THEME_RULES.textContrastMin + FILL_HEADROOM,
+    dir,
+  );
   const textPlaceholder = deriveByContrast(mutedForeground, allGrounds, 3.15, dir, 0.015);
   const textDisabled = deriveByContrast(mutedForeground, allGrounds, 2.3, dir, 0.012);
 
@@ -57,24 +86,44 @@ export function themeVars(theme: Theme): Record<string, string> {
   // 焦点环照 shadcn 原版用中灰（深色 #737373、浅色 #a1a1a1 那一档），不用强调色：一圈亮白边太扎眼（第 144 条）
   const ring = mixOklch(foreground, panelBg, dark ? 0.52 : 0.62);
   const primaryInk = pickInk(primary);
-  const primaryText = ensureContrast(primary, [surfaceTool, panelBg, cardBg], THEME_RULES.textContrastMin, dir);
-  const primarySoft = toRgba(primary, dark ? 0.15 : 0.11);
-  const primaryHover = toRgba(primary, dark ? 0.23 : 0.18);
+  const primarySoftAlpha = dark ? 0.15 : 0.11;
+  const primaryHoverAlpha = dark ? 0.23 : 0.18;
+  // 强调色的字：五层底上都要够（侧栏、浮层里也有链接和强调字），压在自己的淡底、悬停底上也要够
+  // （开着的开关、选中的选项——以前只保中间三层，十套主题里这些地方只有三点几）
+  const primaryText = readable(
+    primary,
+    [...allGrounds, ...overAll(primary, primarySoftAlpha), ...overAll(primary, primaryHoverAlpha)],
+    THEME_RULES.textContrastMin + FILL_HEADROOM,
+    dir,
+  );
+  const primarySoft = toRgba(primary, primarySoftAlpha);
+  const primaryHover = toRgba(primary, primaryHoverAlpha);
   const primaryBorder = toRgba(primary, dark ? 0.44 : 0.38);
   const sashHover = toRgba(primary, dark ? 0.52 : 0.48);
   const dragOverlay = toRgba(primary, dark ? 0.18 : 0.14);
 
   // —— 5. 语义状态色 + 代码改动 / Git Diff 色（宿主与插件 iframe 共用同一套） ——
-  const statusGrounds = [surfaceTool, panelBg];
-  const ok = ensureContrast(theme.ok, statusGrounds, THEME_RULES.statusContrastMin, dir);
-  const warn = ensureContrast(theme.warn, statusGrounds, THEME_RULES.statusContrastMin, dir);
-  const danger = ensureContrast(theme.danger, statusGrounds, THEME_RULES.statusContrastMin, dir);
-  const info = ensureContrast(theme.info, statusGrounds, THEME_RULES.statusContrastMin, dir);
-
   const softAlpha = dark ? 0.14 : 0.11;
   const edgeAlpha = dark ? 0.34 : 0.3;
   const diffBgAlpha = dark ? 0.14 : 0.12;
   const diffStrongAlpha = dark ? 0.28 : 0.24;
+  // 状态色当字用时常压在它自己的淡底上（徽标、提示条、diff 的增删行）：五层底、叠了淡底之后都要够。
+  // 淡底是拿状态色自己调出来的，色一变淡底跟着变，所以推两遍
+  const status = (seed: string) => {
+    let color = ensureContrast(seed, allGrounds, THEME_RULES.statusContrastMin, dir);
+    for (let pass = 0; pass < 4; pass++)
+      color = readable(
+        color,
+        [...allGrounds, ...overAll(color, Math.max(softAlpha, diffBgAlpha))],
+        THEME_RULES.statusContrastMin + FILL_HEADROOM,
+        dir,
+      );
+    return color;
+  };
+  const ok = status(theme.ok);
+  const warn = status(theme.warn);
+  const danger = status(theme.danger);
+  const info = status(theme.info);
 
   // —— 6. 底色：纯平（product.md 第 144 条照 shadcn 官网的样子，不再叠暖光冷光和顶光） ——
   const appGlow = "";
@@ -108,7 +157,7 @@ export function themeVars(theme: Theme): Record<string, string> {
     "--secondary-foreground": foreground,
     "--muted": alphaInk(dark ? 0.08 : 0.055),
     "--muted-foreground": mutedForeground,
-    "--accent": alphaInk(dark ? 0.13 : 0.095),
+    "--accent": alphaInk(accentAlpha),
     "--accent-foreground": foreground,
     "--destructive": danger,
     "--border": borderSoft,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contrast, oklch, parseHex } from "../../../server/src/contract/theme/color.ts";
+import { contrast, mix, oklch, parseHex } from "../../../server/src/contract/theme/color.ts";
 import {
   CUSTOM_ID,
   type CustomTheme,
@@ -22,7 +22,11 @@ const allThemes = (): Theme[] => [
 ];
 
 /** 供测试断言某套推出来的变量满足全部层次、分界线、四档文字、强调色与语义色规范 */
-function assertThemeInvariants(label: string, theme: Theme): void {
+/**
+ * fillMin：压在半透明淡底上的字至少多少。内置方案和默认自定义要到文字的线；
+ * 极端的自定义输入（比如深色方案里底色和强调色全设成白的）有些组合本来就凑不出来，只要求读得出
+ */
+function assertThemeInvariants(label: string, theme: Theme, fillMin?: number): void {
   const v = themeVars(theme);
   const dark = theme.scheme === "dark";
   const hex = (name: string) => {
@@ -167,6 +171,38 @@ function assertThemeInvariants(label: string, theme: Theme): void {
       assert.ok(ratio >= THEME_RULES.statusContrastMin, `${label} ${token}/${name} = ${ratio.toFixed(2)}`);
     }
   }
+
+  // 压在半透明淡底上的字（07-color §4）：界面上很多字不是直接压在五层纯色底上，而是压在这些淡底上。
+  // 淡底叠在哪一层都要够：开着的开关、选中的选项（primary-soft / hover）、悬停的那一行（accent）、状态徽标和 diff 行
+  const fill = (name: string): [string, number] => {
+    const m = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(v[name] ?? "");
+    assert.ok(m, `${label} ${name} 应该是 rgb(r g b / a)，实际是 ${v[name]}`);
+    const h = (n: string | undefined) => Number(n).toString(16).padStart(2, "0");
+    return [`#${h(m[1])}${h(m[2])}${h(m[3])}`, Number(m[4])];
+  };
+  for (const [text, on, min] of [
+    ["--primary-text", "--primary-soft", THEME_RULES.textContrastMin],
+    ["--primary-text", "--primary-hover", THEME_RULES.textContrastMin],
+    ["--muted-foreground", "--accent", THEME_RULES.textContrastMin],
+    ["--ok", "--ok-soft", THEME_RULES.statusContrastMin],
+    ["--warn", "--warn-soft", THEME_RULES.statusContrastMin],
+    ["--danger", "--danger-soft", THEME_RULES.statusContrastMin],
+    ["--info", "--info-soft", THEME_RULES.statusContrastMin],
+    ["--diff-add", "--diff-add-bg", THEME_RULES.statusContrastMin],
+    ["--diff-del", "--diff-del-bg", THEME_RULES.statusContrastMin],
+  ] as const) {
+    const [color, alpha] = fill(on);
+    for (const [i, ground] of [l0, l1, l2, l3, l4].entries()) {
+      const ratio = contrast(hex(text), mix(ground, color, alpha));
+      // 留一点余量：变量里的透明度只留三位小数、颜色取整到 8 位，和推的时候差一丁点
+      const need = fillMin ?? min - 0.03;
+      assert.ok(ratio >= need, `${label} ${text} 压在 ${on}@L${i} 上 = ${ratio.toFixed(2)} < ${need}`);
+    }
+  }
+  for (const [i, ground] of [l0, l1, l2, l3, l4].entries()) {
+    const ratio = contrast(hex("--primary-text"), ground);
+    assert.ok(ratio >= THEME_RULES.textContrastMin, `${label} --primary-text@L${i} = ${ratio.toFixed(2)}`);
+  }
 }
 
 test("每个方案、每种明暗推出来的变量表一致，保留全部旧变量并补齐插件可用的新变量", () => {
@@ -305,7 +341,8 @@ test("极端自定义主题输入下，推导出的全套变量仍满足全部�
   for (const { name, custom } of extremeInputs) {
     for (const scheme of SCHEMES) {
       const theme = resolveTheme(CUSTOM_ID, scheme, custom);
-      assertThemeInvariants(`extreme:${name}/${scheme}`, theme);
+      // 极端输入：五层纯色底上的规矩照旧全要过；压在淡底上的只要求读得出（3.0）
+      assertThemeInvariants(`extreme:${name}/${scheme}`, theme, 3);
     }
   }
 });
