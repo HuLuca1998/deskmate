@@ -1,18 +1,16 @@
 import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import {
-  DEFAULT_JOB_SETTINGS,
   type JobSettings,
   type JobsState,
   readJobsState,
   readManagerView,
   type Tier,
 } from "../../../server/src/contract/jobs.ts";
-import { request } from "../lib/http.ts";
+import { request, understood } from "../lib/http.ts";
 
 /** 外部管理者派活在界面这一侧的接口（adr-036）：连接、活单、名额；主人代答、停 */
 
-const EMPTY: JobsState = { managers: [], jobs: [], settings: DEFAULT_JOB_SETTINGS, lastSeq: 0 };
-export const jobsOf = (raw: unknown): JobsState => readJobsState(raw) ?? EMPTY;
+export const jobsOf = (raw: unknown): JobsState => understood(readJobsState(raw));
 
 export const getJobs = async () => jobsOf(await request(ROUTES.jobsGetState));
 

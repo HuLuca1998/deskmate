@@ -2,12 +2,11 @@ import { ROUTES } from "../../../server/src/contract/api/routes.ts";
 import { type Goal, readGoal } from "../../../server/src/contract/chat/goal.ts";
 import { type RolesView, readRolesView } from "../../../server/src/contract/chat/roles.ts";
 import { readTaskNode, type TaskNode } from "../../../server/src/contract/chat/tree.ts";
-import { request } from "../lib/http.ts";
+import { request, understood } from "../lib/http.ts";
 
 /** 派子 agent 那一套在界面这一侧的接口（adr-026）：角色和评分、主对话的目标、任务树 */
 
-const EMPTY: RolesView = { roles: [], stats: {}, configs: [], calls: [] };
-export const rolesOf = (raw: unknown): RolesView => readRolesView(raw) ?? EMPTY;
+export const rolesOf = (raw: unknown): RolesView => understood(readRolesView(raw));
 /** 接口回 { goal }：没有目标是 null */
 export const goalOf = (raw: unknown): Goal | null => readGoal((raw as { goal?: unknown } | null)?.goal) ?? null;
 
