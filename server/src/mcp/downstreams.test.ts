@@ -87,3 +87,46 @@ test("等着重连时被停掉：不再连；再开从头数退避", async (t) =
   assert.equal(exits.length, 1);
   assert.equal(d.get("a"), undefined);
 });
+
+test("下游启动失败把密钥打了出来：进界面的出错文字和日志里都盖掉", async () => {
+  const tpl = {
+    kind: "stdio",
+    command: "srv",
+    args: ["--key=${secret:KEY}"],
+    env: {},
+  } as McpTransport;
+  const logs: string[] = [];
+  const exits: ((reason: string) => void)[] = [];
+  let fail = true;
+  const d = new Downstreams({
+    open: async () =>
+      ({ ...tpl, args: ["--key=sk-live-abcdef"] }) as McpTransport,
+    connect: (_t, onExit): Conn => {
+      exits.push(onExit);
+      return {
+        start: async () => {
+          if (fail) throw new Error("Invalid API key: sk-live-abcdef");
+        },
+        listTools: async () => [],
+        callTool: async () => ({}) as never,
+        close: () => {},
+        lastError: () => "",
+      };
+    },
+    log: (line) => logs.push(line),
+    starting: () => {},
+    settled: () => {},
+  });
+  await d.ensure("a", "srv", tpl);
+  assert.equal(d.get("a")?.error, "Invalid API key: ***");
+  d.stop("a");
+  fail = false;
+  await d.ensure("a", "srv", tpl);
+  exits.at(-1)?.("crashed, config was --key=sk-live-abcdef");
+  assert.equal(d.get("a")?.error, "crashed, config was --key=***");
+  assert.ok(
+    logs.length > 0 && logs.every((l) => !l.includes("sk-live-abcdef")),
+    logs.join(" | "),
+  );
+  d.stop("a");
+});

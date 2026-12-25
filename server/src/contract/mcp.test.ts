@@ -9,7 +9,9 @@ import {
   readMcpUrl,
   readPastedConfig,
   readTransport,
+  scrubSecrets,
   secretNames,
+  secretValues,
 } from "./mcp.ts";
 
 test("连接方式：command 和 url 二选一，带换行的参数、以 - 开头的命令不收", () => {
@@ -174,4 +176,41 @@ test("网址里的密钥占位符原样留着：放在路径里的也不被编�
     "别的照常归一",
   );
   assert.equal(readMcpUrl("ftp://h.example/${secret:KEY}"), undefined);
+});
+
+test("出错文字里的密钥值盖掉：从模板和填好的那份对出密钥是哪几个字，整段和夹在别的字中间的都认", () => {
+  const tpl = {
+    kind: "stdio" as const,
+    command: "npx",
+    args: ["-y", "srv", "--key=${secret:KEY}", "plain"],
+    env: { TOKEN: "${secret:TOKEN}", MODE: "prod" },
+  };
+  const filled = {
+    ...tpl,
+    args: ["-y", "srv", "--key=sk-live-abcdef", "plain"],
+    env: { TOKEN: "ghp_0123456789", MODE: "prod" },
+  };
+  const secrets = secretValues(tpl, filled);
+  assert.deepEqual([...secrets].sort(), ["ghp_0123456789", "sk-live-abcdef"]);
+  assert.equal(
+    scrubSecrets(
+      "Invalid API key: sk-live-abcdef (token ghp_0123456789) in prod",
+      secrets,
+    ),
+    "Invalid API key: *** (token ***) in prod",
+  );
+  const http = secretValues(
+    {
+      kind: "http",
+      url: "https://h.example/${secret:K}/mcp",
+      headers: { authorization: "Bearer ${secret:T}" },
+    },
+    {
+      kind: "http",
+      url: "https://h.example/path-key-1/mcp",
+      headers: { authorization: "Bearer tok-22222" },
+    },
+  );
+  assert.deepEqual([...http].sort(), ["path-key-1", "tok-22222"]);
+  assert.deepEqual(secretValues(tpl, tpl), [], "没填密钥的没有可盖的");
 });

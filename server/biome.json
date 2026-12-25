@@ -11,6 +11,7 @@
     {
       "includes": [
         "src/contract/mcp.test.ts",
+        "src/mcp/downstreams.test.ts",
         "src/modules/mcp/service.test.ts"
       ],
       "linter": {

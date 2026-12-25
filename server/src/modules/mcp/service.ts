@@ -52,7 +52,9 @@ import {
  */
 
 const MAX_MOUNTS = 200;
-const LIST_WAIT_MS = 20_000;
+// 取工具表时等下游连上的时间。以前等 20 秒：有一个下游启动卡住时，每个新对话拿工具表都要等满，
+// 不少 agent 的 MCP 初始化超时比这短，结果整个 deskmate 的工具都没挂上。连上之后本来就会推 list_changed
+const LIST_WAIT_MS = 3_000;
 
 const why = (error: string | undefined) => (error ? ` (${error})` : "");
 

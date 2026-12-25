@@ -430,3 +430,48 @@ export function readMcpView(raw: unknown): McpView | undefined {
     mounts: r.mounts,
   };
 }
+
+/**
+ * 填好密钥的连接方式里，哪些字符串是密钥的值：拿模板（带 ${secret:名字} 的那份）和填好的那份逐项对出来。
+ * 下游启动失败时常把配置打出来（「Invalid API key: sk-…」）：出错文字进界面、日志、交给 agent 之前要把这些值盖掉。
+ */
+export function secretValues(
+  template: McpTransport,
+  filled: McpTransport,
+): string[] {
+  const pairs: [string, string][] = [];
+  const zip = (a: readonly string[], b: readonly string[]) => {
+    a.forEach((v, i) => {
+      pairs.push([v, b[i] ?? ""]);
+    });
+  };
+  const maps = (a: Record<string, string>, b: Record<string, string>) => {
+    for (const [k, v] of Object.entries(a)) pairs.push([v, b[k] ?? ""]);
+  };
+  if (template.kind === "stdio" && filled.kind === "stdio") {
+    zip(template.args, filled.args);
+    maps(template.env, filled.env);
+  } else if (template.kind === "http" && filled.kind === "http") {
+    pairs.push([template.url, filled.url]);
+    maps(template.headers, filled.headers);
+  }
+  const out = new Set<string>();
+  for (const [tpl, got] of pairs) {
+    if (tpl === got || !tpl.includes("${secret:")) continue;
+    // 模板里占位符之外的字照原样，占位符的位置取出来
+    const parts = tpl.split(SECRET).filter((_, i) => i % 2 === 0);
+    const re = new RegExp(
+      `^${parts.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([\\s\\S]*?)")}$`,
+    );
+    for (const v of re.exec(got)?.slice(1) ?? []) if (v.length >= 4) out.add(v);
+  }
+  // 长的先盖：一个密钥是另一个的前半截时不留尾巴
+  return [...out].sort((a, b) => b.length - a.length);
+}
+
+/** 把文字里出现的密钥值盖成 *** */
+export function scrubSecrets(text: string, secrets: readonly string[]): string {
+  let out = text;
+  for (const s of secrets) out = out.split(s).join("***");
+  return out;
+}

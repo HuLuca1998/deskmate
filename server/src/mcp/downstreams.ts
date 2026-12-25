@@ -1,4 +1,9 @@
-import type { McpStatus, McpTransport } from "../contract/mcp.ts";
+import {
+  type McpStatus,
+  type McpTransport,
+  scrubSecrets,
+  secretValues,
+} from "../contract/mcp.ts";
 import { RestartPolicy } from "../supervisor/restart-policy.ts";
 import type { Downstream, DownstreamTool } from "./downstream.ts";
 
@@ -20,6 +25,8 @@ interface Runtime {
   starting?: Promise<void>;
   /** 掉线后等着重连的定时器 */
   retry?: ReturnType<typeof setTimeout>;
+  /** 这次连接填进去的密钥的值：出错文字往外发之前盖掉 */
+  secrets?: string[];
 }
 
 export interface DownstreamsDeps {
@@ -92,6 +99,8 @@ export class Downstreams {
     }
     rt.status = "starting";
     delete rt.error;
+    rt.secrets = secretValues(transport, filled);
+    const clean = (text: string) => scrubSecrets(text, rt.secrets ?? []);
     this.d.starting();
     const conn = this.d.connect(
       filled,
@@ -99,8 +108,8 @@ export class Downstreams {
         if (rt.conn !== conn) return;
         rt.conn = undefined;
         rt.status = "error";
-        rt.error = reason.slice(0, 300) || "exited";
-        this.d.log?.(`mcp ${name} exited: ${reason}`);
+        rt.error = clean(reason).slice(0, 300) || "exited";
+        this.d.log?.(`mcp ${name} exited: ${clean(reason)}`);
         this.d.settled(id);
         this.retryLater(id, name, transport, rt);
       },
@@ -120,8 +129,8 @@ export class Downstreams {
       if (rt.conn !== conn) return;
       rt.conn = undefined;
       rt.status = "error";
-      rt.error = (
-        conn.lastError() || (err instanceof Error ? err.message : String(err))
+      rt.error = clean(
+        conn.lastError() || (err instanceof Error ? err.message : String(err)),
       ).slice(0, 300);
       this.d.settled(id);
       this.retryLater(id, name, transport, rt);
