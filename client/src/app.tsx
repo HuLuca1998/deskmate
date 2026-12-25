@@ -29,6 +29,7 @@ import { useT } from "./i18n/use-t.ts";
 import { blurAfterMouseClick } from "./lib/blur-buttons.ts";
 import { inClient, isDesktop } from "./lib/platform.ts";
 import { qk } from "./lib/query-keys.ts";
+import { topOverlay } from "./lib/top-overlay.ts";
 import { useChatPanelSync } from "./panels/chat/use-chat-panels.ts";
 import { showPluginFailedToast } from "./plugins/plugin-failed-toast.tsx";
 import { openerPanel } from "./plugins/plugin-panels.ts";
@@ -144,6 +145,15 @@ export function App({ initial, savedDock }: AppProps) {
   const handleClosePanel = useCallback(() => {
     if (settingsTab !== undefined) {
       setSettingsTab(undefined);
+      return;
+    }
+    // 别的对话框、菜单开着（新建角色、确认框、选文件夹……）：⌘W 关的是它，不是背后那一栏。
+    // 以前只认「设置」：别的对话框开着时按 ⌘W，背后的面板没了，甚至整个客户端收回了岛，对话框里填的也跟着丢
+    const top = topOverlay(document);
+    if (top) {
+      top.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }),
+      );
       return;
     }
     if (!controls.current?.closeActive() && isDesktop) void hideClient.run();
