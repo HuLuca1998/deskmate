@@ -34,8 +34,13 @@ export function useMention(
     placeholderData: keepPreviousData,
   });
   const list = open ? (hits.data ?? []) : [];
-  /** 画着的还是上一个关键字的结果 */
-  const stale = open && mentionResultsStale(at?.q ?? "", q, hits.isPlaceholderData || hits.isFetching);
+  /**
+   * 画着的还是上一个关键字的结果（或者这个关键字的结果一条都还没到）。
+   * 这个关键字本来就有缓存、只是在后台重取的不算：画着的就是它的结果，主人用方向键选了第 3 条再回车，
+   * 不能因为「正在取」就改成等结果到了选第 1 条
+   */
+  const waiting = hits.isPlaceholderData || (hits.isFetching && hits.data === undefined);
+  const stale = open && mentionResultsStale(at?.q ?? "", q, waiting);
   /** 结果还没到就按了回车：记下是哪个关键字，结果一到就选第一条 */
   const [wantPick, setWantPick] = useState<string | null>(null);
   // 换了搜的字：选中回到第一条
