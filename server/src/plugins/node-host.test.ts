@@ -389,8 +389,14 @@ test("页面按路径订文件变化（3.1）：宿主替它听，变了只推�
     );
     assert.deepEqual(r.data, { watching: 1 }, "不存在的那处听不上");
     assert.equal(p.running(), false, "听文件不用起插件进程");
-    fs.writeFileSync(path.join(dir, "a.txt"), "1");
-    assert.ok(await until(() => got.some((g) => g.topic === "deskmate.fs")));
+    // 系统的文件监听要一小会儿才真的听上（机器忙时更久），那之前写的不会报：隔一会儿再写一次，直到收到为止。
+    // 只写一次的话，全量并行跑测试时偶尔正好赶在它听上之前，就永远等不到
+    const seen = () => got.some((g) => g.topic === "deskmate.fs");
+    for (let i = 0; i < 40 && !seen(); i++) {
+      fs.writeFileSync(path.join(dir, "a.txt"), String(i));
+      await delay(250);
+    }
+    assert.ok(seen(), "写了文件，订的页面收到了");
     const ev = got.find((g) => g.topic === "deskmate.fs");
     assert.equal(ev?.to, "f1", "只推给订的那个页面");
     assert.ok(
