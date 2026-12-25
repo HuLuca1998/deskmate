@@ -32,8 +32,8 @@ export async function checkDismiss({ chromium, startServer, size }) {
     const project = page.locator("section[aria-label] >> text=deskmate-headless").first();
     await project.hover();
     await page.locator('button[aria-label^="在「"][aria-label$="中新建对话"]').first().click({ force: true });
-    const codex = page.locator('[role="menuitem"]').filter({ hasText: "Codex" }).first();
-    if (await codex.count()) await codex.click();
+    // 测试服务里有两个 agent，一定先弹菜单；click 自己会等它出来
+    await page.locator('[role="menuitem"]').filter({ hasText: "Codex" }).first().click();
     await page.locator("[data-composer] textarea").waitFor({ timeout: 8000 });
     await page.waitForTimeout(600);
 
