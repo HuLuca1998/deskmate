@@ -17,6 +17,7 @@ import type { SessionService } from "../sessions/service.ts";
 import { Engine, type JobDeps } from "./engine.ts";
 import { type ManagerCtx, managerCall } from "./manager.ts";
 import { isLive, type Manager } from "./model.ts";
+import { close } from "./ops.ts";
 import { taskCall } from "./task.ts";
 import { envelope, jobRules } from "./text.ts";
 import { isManagerTool, isTaskTool, managerTools, taskTools } from "./tools.ts";
@@ -238,6 +239,19 @@ export class JobService {
     if (input.mode === "now")
       await this.engine.hardStop(job, "cancelled", "stopped by the owner");
     else await this.engine.graceful(job);
+  }
+
+  /**
+   * 主人关一路：在跑的先马上停，再照关单收（放掉名额和锁、停它起的服务、解锁并收掉干净的工作区、对话归档）。
+   * 管理者关单要先评分，主人不用——管理者的连接撤掉之后没人能评，活单就永远留着、工作区一直锁着
+   */
+  async ownerClose(input: { job?: unknown }): Promise<void> {
+    const job =
+      typeof input.job === "string" ? this.store.job(input.job) : undefined;
+    if (!job) throw new ApiError(ERRORS.invalid, { field: "job" });
+    if (isLive(job.life))
+      await this.engine.hardStop(job, "cancelled", "closed by the owner");
+    await close(this.engine, job, {}, true);
   }
 
   // —— MCP ——

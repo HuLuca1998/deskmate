@@ -33,3 +33,4 @@ export const answerAsk = async (p: { job: string; ask: string; decision: string 
   jobsOf(await request(ROUTES.jobsAnswerAsk, { body: p }));
 export const cancelJob = async (p: { job: string; mode: "graceful" | "now" }) =>
   jobsOf(await request(ROUTES.jobsCancelJob, { body: p }));
+export const closeJob = async (job: string) => jobsOf(await request(ROUTES.jobsCloseJob, { body: { job } }));

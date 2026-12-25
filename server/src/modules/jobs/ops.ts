@@ -201,6 +201,8 @@ export async function close(
   e: Engine,
   job: Job,
   a: Record<string, unknown>,
+  /** 主人在界面上关的：不要求先评分 */
+  byOwner = false,
 ): Promise<Out> {
   if (job.life === "closed")
     return { ok: { closed: job.id, note: "Already closed." } };
@@ -209,7 +211,7 @@ export async function close(
       "E_BUSY",
       "It is still working; stop it with jobs__cancel first.",
     );
-  if (job.turn > 0 && !job.rating)
+  if (!byOwner && job.turn > 0 && !job.rating)
     return fail("E_NOT_RATED", "Rate it with jobs__rate before closing.");
   e.pending.delete(job.id);
   e.stopServices(job);

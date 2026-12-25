@@ -3,6 +3,7 @@ import type { JobSettings, JobsState, Tier } from "../../../server/src/contract/
 import {
   answerAsk,
   cancelJob,
+  closeJob,
   createManager,
   deleteManager,
   getJob,
@@ -43,6 +44,7 @@ export function useJobs() {
   });
   const answer = useAction(async (p: { job: string; ask: string; decision: string }) => put(await answerAsk(p)));
   const stop = useAction(async (p: { job: string; mode: "graceful" | "now" }) => put(await cancelJob(p)));
+  const close = useAction(async (job: string) => put(await closeJob(job)));
   return {
     state: query.data,
     loading: query.isPending,
@@ -55,6 +57,7 @@ export function useJobs() {
     saveSettings,
     answer,
     stop,
+    close,
   };
 }
 

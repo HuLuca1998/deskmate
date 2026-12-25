@@ -267,7 +267,7 @@
     "noProjects": "还没有项目：先在菜单「项目」里加一个。",
     "connect": "连接",
     "cancel": "取消",
-    "close": "关闭",
+    "close": "关掉这一路",
     "copyConnect": "复制给 Claude Code 的连接命令",
     "copyWatch": "复制挂监视的命令（deskmate jobs tail）",
     "revoke": "撤掉这个连接",
@@ -339,6 +339,9 @@
       "done": "做完",
       "partial": "做了一部分",
       "not_done": "没做"
-    }
+    },
+    "closeTitle": "关掉「{{name}}」？",
+    "closeNote": "它的对话会归档；工作区里没有没提交的改动、没有没合回去的提交才会删掉，有的话原样留着。关了之后管理者不能再给这一路续派。",
+    "closeConfirm": "关掉"
   }
 }

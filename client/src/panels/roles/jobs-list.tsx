@@ -1,10 +1,11 @@
-import { ArrowUpRight, ChevronRight, CircleStop, LoaderCircle, OctagonX, Send } from "lucide-react";
+import { ArrowUpRight, ChevronRight, CircleStop, LoaderCircle, OctagonX, PackageCheck, Send } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { AskView, JobView } from "../../../../server/src/contract/jobs.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { LoadFailed } from "../../components/load-failed.tsx";
+import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useJob, type useJobs } from "../../hooks/use-jobs.ts";
@@ -196,6 +197,7 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
   const { t } = useT();
   const openPanel = useOpenPanel();
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const live = isLive(job);
   const asks = pendingAsks(job);
   const idle = live && job.lastActivityAt ? now - job.lastActivityAt : undefined;
@@ -275,9 +277,33 @@ function JobRow({ job, jobs, now }: { job: JobView; jobs: Jobs; now: number }) {
                 <OctagonX />
               </TipButton>
             </>
+          ) : job.life !== "closed" ? (
+            <TipButton
+              label={t("dispatch:jobs.close")}
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              data-job-close={job.label}
+              disabled={jobs.close.pending}
+              onClick={() => setClosing(true)}
+              className="rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <PackageCheck />
+            </TipButton>
           ) : null}
         </div>
       </div>
+      <ConfirmDialog
+        open={closing}
+        pending={jobs.close.pending}
+        title={t("dispatch:jobs.closeTitle", { name: job.label })}
+        note={t("dispatch:jobs.closeNote")}
+        confirm={t("dispatch:jobs.closeConfirm")}
+        onClose={() => setClosing(false)}
+        onConfirm={async () => {
+          if ((await jobs.close.run(job.id)) !== undefined) setClosing(false);
+        }}
+      />
       {job.queuedFor?.length ? (
         <span className="pl-[52px] text-caption text-muted-foreground">
           {t("dispatch:jobs.waitingFor", {
