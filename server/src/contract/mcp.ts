@@ -108,10 +108,21 @@ export function readMcpUrl(raw: unknown): string | undefined {
   const s = text(raw, 500);
   if (!s) return undefined;
   try {
-    const u = new URL(s);
+    // 密钥占位符 ${secret:名字} 先换成不会被编码的标记再交给 URL：路径里的花括号会被编码成 %7B，
+    // 换回来之前占位符就认不出了——key 放在路径里的服务会一直收到字面量、一直 401，界面也不提示填密钥
+    const held: string[] = [];
+    const u = new URL(
+      s.replace(
+        /\$\{secret:[A-Za-z][A-Za-z0-9_]{0,63}\}/g,
+        (m) => `__DM_SECRET_${held.push(m) - 1}__`,
+      ),
+    );
     if (!/^https?:$/.test(u.protocol) || u.username || u.password)
       return undefined;
-    return u.href;
+    return u.href.replace(
+      /__DM_SECRET_(\d+)__/g,
+      (m, n) => held[Number(n)] ?? m,
+    );
   } catch {
     return undefined;
   }

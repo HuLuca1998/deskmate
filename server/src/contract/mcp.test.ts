@@ -6,6 +6,7 @@ import {
   fillSecrets,
   MAX_TOOL_NAME,
   readMcpEntry,
+  readMcpUrl,
   readPastedConfig,
   readTransport,
   secretNames,
@@ -158,4 +159,19 @@ test("交给 agent 的工具名：只留安全字符、不超长、重名加序�
   const long = exposedName("p".repeat(50), "t".repeat(50), taken);
   assert.equal(long.length, MAX_TOOL_NAME);
   assert.match(long, /^[a-z0-9_-]+$/);
+});
+
+test("网址里的密钥占位符原样留着：放在路径里的也不被编码坏，还认得出要填哪个密钥", () => {
+  const url = readMcpUrl("https://h.example/${secret:KEY}/mcp?k=${secret:Q}");
+  assert.equal(url, "https://h.example/${secret:KEY}/mcp?k=${secret:Q}");
+  assert.deepEqual(
+    secretNames({ kind: "http", url: url ?? "", headers: {} }).sort(),
+    ["KEY", "Q"],
+  );
+  assert.equal(
+    readMcpUrl("https://h.example/a b"),
+    "https://h.example/a%20b",
+    "别的照常归一",
+  );
+  assert.equal(readMcpUrl("ftp://h.example/${secret:KEY}"), undefined);
 });
