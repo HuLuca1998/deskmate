@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classify, fromFiles, insertMention, mentionAt, readyFiles, room, shrinkTo } from "./model.ts";
+import {
+  classify,
+  fromFiles,
+  insertMention,
+  mentionAt,
+  mentionResultsStale,
+  readyFiles,
+  room,
+  shrinkTo,
+} from "./model.ts";
 
 test("分类：图片按类型认，超过 50 MB、空文件不收", () => {
   assert.deepEqual(classify({ type: "image/png", size: 10 }), { kind: "image" });
@@ -46,4 +55,10 @@ test("@：选文件补空格，选文件夹不补好接着选；后面本来有�
   });
   assert.deepEqual(insertMention("看 @co", at, "src/", true), { text: "看 @src/", caret: 7 });
   assert.deepEqual(insertMention("看 @co 吧", at, "a.ts", false), { text: "看 @a.ts 吧", caret: 8 });
+});
+
+test("@ 列表画着的是不是旧结果：还在取、或搜的字没跟上输入，都算旧的", () => {
+  assert.equal(mentionResultsStale("comp", "comp", false), false);
+  assert.equal(mentionResultsStale("comp", "co", false), true, "搜的字比输入慢半拍");
+  assert.equal(mentionResultsStale("comp", "comp", true), true, "新结果还没回来");
 });
