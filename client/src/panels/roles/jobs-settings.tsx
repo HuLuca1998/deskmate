@@ -73,8 +73,9 @@ export function JobSettingsForm({ jobs }: { jobs: Jobs }) {
     const total = intIn(f.total ?? "", 1, 64);
     const codex = intIn(f.codex ?? "", 0, 64);
     const agy = intIn(f.agy ?? "", 0, 64);
-    const load = Number(f.load);
-    const mem = Number(f.mem);
+    // 清空了的不当成 0：Number("") 是 0，会把「负载上限」「可用内存下限」这两道保护悄悄关掉
+    const load = (f.load ?? "").trim() === "" ? Number.NaN : Number(f.load);
+    const mem = (f.mem ?? "").trim() === "" ? Number.NaN : Number(f.mem);
     const soft = intIn(f.soft ?? "", 1, 24 * 60);
     const quiet = intIn(f.quiet ?? "", 0, 24 * 60);
     if (total === undefined || codex === undefined || agy === undefined || soft === undefined || quiet === undefined)

@@ -18,7 +18,8 @@ function view(raw: unknown): EnvironmentView {
 }
 
 export const getEnvironment = async () => view(await request(ROUTES.environmentGet));
-export const checkEnvironment = async () => view(await request(ROUTES.environmentCheck));
+/** 重扫整台机器并查新版本：要起主人的 shell、问 brew 和 npm 源，比别的接口慢得多 */
+export const checkEnvironment = async () => view(await request(ROUTES.environmentCheck, { timeoutMs: 90_000 }));
 
 export const updateChoice = async (tool: ToolId, path: string | null) =>
   view(await request(ROUTES.environmentUpdateChoice, { body: { tool, path } }));

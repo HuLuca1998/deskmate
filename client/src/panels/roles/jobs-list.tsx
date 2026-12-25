@@ -83,7 +83,8 @@ function AskBox({ job, ask, jobs }: { job: JobView; ask: AskView; jobs: Jobs }) 
             placeholder={t("dispatch:jobs.answerPlaceholder")}
             onChange={(e) => setText(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && text.trim()) send(text.trim());
+              // 输入法选字的那一下回车不算：不然半截话就发给管理者了
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && text.trim()) send(text.trim());
             }}
             className="h-7 text-xs"
           />

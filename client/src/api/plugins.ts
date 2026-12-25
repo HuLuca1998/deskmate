@@ -29,27 +29,32 @@ function readStaged(raw: unknown): StagedPlugin {
   return staged;
 }
 
+/** 要拉远端仓库的那几个接口：服务那边给 git 的时间是两分钟，界面等得比它稍久。默认的 15 秒会在服务还没干完时先报「超时」 */
+const SLOW_MS = 130_000;
+
 export async function listPlugins(): Promise<PluginInfo[]> {
   return readPluginList(await request(ROUTES.pluginsList));
 }
 
 /** 已装插件有没有新版本：宿主只问远端最新提交，不下载（product.md 第 103 条） */
 export async function checkPluginUpdates(): Promise<PluginUpdateCheck[]> {
-  return readPluginUpdates(await request(ROUTES.pluginsListUpdates));
+  return readPluginUpdates(await request(ROUTES.pluginsListUpdates, { timeoutMs: SLOW_MS }));
 }
 
 /** 拉下来检查，还没装：主人看过名字、来源、提交号、权限，点头了再拿 token 去装 */
 export async function inspectPlugin(source: string, ref?: string): Promise<StagedPlugin> {
-  return readStaged(await request(ROUTES.pluginsInspect, { body: { source, ...(ref ? { ref } : {}) } }));
+  return readStaged(
+    await request(ROUTES.pluginsInspect, { body: { source, ...(ref ? { ref } : {}) }, timeoutMs: SLOW_MS }),
+  );
 }
 
 export async function installPlugin(token: string): Promise<PluginInfo[]> {
-  return readPluginList(await request(ROUTES.pluginsInstall, { body: { token } }));
+  return readPluginList(await request(ROUTES.pluginsInstall, { body: { token }, timeoutMs: SLOW_MS }));
 }
 
 /** 更新：按装的时候的来源再拉一次，回检查结果（带多要的权限）；主人点头了照样走 installPlugin */
 export async function upgradePlugin(id: string): Promise<StagedPlugin> {
-  return readStaged(await request(ROUTES.pluginsUpgrade, { body: { id } }));
+  return readStaged(await request(ROUTES.pluginsUpgrade, { body: { id }, timeoutMs: SLOW_MS }));
 }
 
 export async function setPluginEnabled(id: string, enabled: boolean): Promise<PluginInfo[]> {
