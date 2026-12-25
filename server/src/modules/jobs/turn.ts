@@ -4,7 +4,7 @@ import type { JobOutcome } from "../../contract/jobs.ts";
 import { accept } from "./checks.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job } from "./model.ts";
-import { takeWinding } from "./stop.ts";
+import { dropWinding, isWinding, takeWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import {
   cut,
@@ -103,6 +103,7 @@ export class Turns {
     } catch {
       /* 放不掉也要往下走 */
     }
+    dropWinding(e, job);
     job.life = "idle";
     job.outcome = "failed";
     job.reason = cut(`Deskmate could not close this turn: ${text}`, 400);
@@ -142,7 +143,7 @@ export class Turns {
 
   private async finish(job: Job, session: string, stop: string): Promise<void> {
     const e = this.e;
-    const st = e.stopping.get(job.id) ?? takeWinding(e, job);
+    let st = e.stopping.get(job.id) ?? takeWinding(e, job);
     e.disarm(job.id);
     // 硬停的几步（杀进程、收尾命令）做完了再写现场
     if (st?.steps) await st.steps;
@@ -231,8 +232,16 @@ export class Turns {
           runners: e.store.settings.runners,
         });
         job.checks = v.checks.map((c) => ({ ...c }));
-        if (v.failures.length === 0) outcome = "done";
-        else if (job.autoLeft > 0) {
+        // 验收在跑的时候来了硬停：照硬停来收，不再送回去返工（以前照样开出返工那一轮，等着硬停返回的调用要等到它自己跑完）
+        const halted = e.stopping.get(job.id);
+        if (halted) {
+          if (halted.steps) await halted.steps;
+          st = halted;
+          outcome = halted.outcome;
+          reason = halted.reason;
+        } else if (v.failures.length === 0) outcome = "done";
+        // 验收期间被温和取消的（isWinding）：不过也不返工，照实报不过
+        else if (job.autoLeft > 0 && !isWinding(e, job)) {
           job.autoLeft -= 1;
           job.workedMs += worked;
           job.life = "idle";
@@ -304,6 +313,7 @@ export class Turns {
         worked,
       ),
     );
+    dropWinding(e, job);
     // 取现在的那条：验收在跑的时候才来的硬停，开头取的 st 里没有它，不叫醒它那次调用就永远不返回
     const waiting = e.stopping.get(job.id) ?? st;
     if (waiting) {

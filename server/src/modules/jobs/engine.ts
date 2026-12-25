@@ -509,7 +509,7 @@ export class Engine {
     return openJob(this, job);
   }
 
-  graceful(job: Job): Promise<void> {
+  graceful(job: Job): Promise<"wrapping" | "verifying" | "none"> {
     return graceful(this, job);
   }
 

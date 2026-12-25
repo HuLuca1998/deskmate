@@ -3,7 +3,7 @@ import path from "node:path";
 import { fail, num, type Out, rec, str } from "./args.ts";
 import type { Engine } from "./engine.ts";
 import { isLive, type Job, type Manager } from "./model.ts";
-import { isWinding } from "./stop.ts";
+import { isWinding, started } from "./stop.ts";
 import * as sys from "./sys.ts";
 import { cut, envelope, minutes } from "./text.ts";
 
@@ -130,8 +130,7 @@ export async function cancel(
   }
   // 还在起（工作区、agent 进程都还没好，没有会话可停）：等它起好再停。
   // 以前直接去停一个不存在的会话，这次调用一直挂到这路活自己做完，活照干，最后还被记成取消
-  for (let i = 0; job.life === "starting" && i < 600; i++)
-    await new Promise((r) => setTimeout(r, 100));
+  await started(job);
   if (!isLive(job.life))
     return {
       ok: {
@@ -142,7 +141,22 @@ export async function cancel(
       },
     };
   if (a.mode !== "now") {
-    await e.graceful(job);
+    const how = await e.graceful(job);
+    if (how === "verifying")
+      return {
+        ok: {
+          state: "verifying",
+          note: "Its turn already ended and its acceptance checks are running, so there is no turn to stop. It will not be sent back to rework if they fail. The result arrives as an event.",
+        },
+      };
+    if (how === "none")
+      return {
+        ok: {
+          state: job.life,
+          ...(job.outcome ? { outcome: job.outcome } : {}),
+          note: "No turn is running.",
+        },
+      };
     return {
       ok: {
         state: "wrapping",

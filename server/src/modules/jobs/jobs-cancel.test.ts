@@ -228,3 +228,126 @@ test("任务书太长：当场回错并说明怎么办，不是收下之后重�
   assert.match(JSON.stringify(r), /too long/);
   assert.equal(w.store.jobs.length, 0);
 });
+
+const report = (summary: string) => ({
+  summary,
+  items: [{ criterion: "1", status: "done", evidence: "x" }],
+});
+
+test("验收在跑时温和取消：没有一轮可停，不另开一轮；验收完照实收，取消的记号不留到下一轮", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold va",
+    workspace: "shared",
+    acceptance: { checks: [{ name: "slow", cmd: "sleep 1" }] },
+  });
+  const s = String(r.session);
+  const job = jobOf(w, r.job);
+  await holding(w, "va");
+  await w.task(s, "task__report", report("done"));
+  w.ctx.agents.release("va");
+  assert.ok(await until(() => job.life === "verifying" || undefined, 3000));
+  const cancelled = await w.call("jobs__cancel", { job: r.job });
+  assert.equal(cancelled.state, "verifying", JSON.stringify(cancelled));
+  // 以前这里当场另开了一轮（验收期间会话不忙，取消的那句话直接发了出去）
+  assert.equal(job.turn, 1);
+  assert.equal(job.life, "verifying");
+  assert.ok(await until(() => job.life === "idle" || undefined, 5000));
+  assert.equal(job.outcome, "done");
+  assert.equal(job.turn, 1);
+  // 下一轮正常干完：不能被上一次的记号错记成「已取消」
+  await w.call("jobs__send", { job: r.job, message: "TASK:hold vb" });
+  await holding(w, "vb");
+  await w.task(s, "task__report", report("done again"));
+  w.ctx.agents.release("vb");
+  assert.ok(
+    await until(
+      () => (job.turn === 2 && job.life === "idle") || undefined,
+      6000,
+    ),
+  );
+  assert.equal(job.outcome, "done", String(job.reason));
+});
+
+test("验收在跑时温和取消，验收没过、本来要自动返工：不送回去返工，照实报没过", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold vc",
+    workspace: "shared",
+    acceptance: {
+      checks: [{ name: "bad", cmd: "sleep 1; exit 3" }],
+      auto_continue: 2,
+    },
+  });
+  const s = String(r.session);
+  const job = jobOf(w, r.job);
+  await holding(w, "vc");
+  await w.task(s, "task__report", report("done"));
+  w.ctx.agents.release("vc");
+  assert.ok(await until(() => job.life === "verifying" || undefined, 3000));
+  await w.call("jobs__cancel", { job: r.job });
+  assert.ok(await until(() => job.life === "idle" || undefined, 5000));
+  assert.equal(job.outcome, "rejected");
+  assert.equal(job.turn, 1, "没有开返工那一轮");
+});
+
+test("验收在跑时硬停，验收没过、本来要自动返工：照硬停收，不开返工那一轮，硬停的调用返回", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold vd",
+    workspace: "shared",
+    acceptance: {
+      checks: [{ name: "bad", cmd: "sleep 1; exit 3" }],
+      auto_continue: 2,
+    },
+  });
+  const s = String(r.session);
+  const job = jobOf(w, r.job);
+  await holding(w, "vd");
+  await w.task(s, "task__report", report("done"));
+  w.ctx.agents.release("vd");
+  assert.ok(await until(() => job.life === "verifying" || undefined, 3000));
+  const stopped = await w.call("jobs__cancel", { job: r.job, mode: "now" });
+  assert.equal(job.life, "idle", JSON.stringify(stopped));
+  assert.equal(job.outcome, "cancelled");
+  assert.equal(job.turn, 1, "没有开返工那一轮");
+});
+
+for (const mode of ["now", "graceful"] as const)
+  test(`还在起的时候主人点停（${mode === "now" ? "马上停" : "收尾后停"}）：等它起好再停，不挂着、不另开一个会话`, async () => {
+    const w = await world();
+    const starting = w.call("jobs__start", {
+      role: "worker",
+      task: `TASK:hold o${mode}`,
+      workspace: "shared",
+    });
+    assert.ok(await until(() => (w.store.jobs[0] ? true : undefined)));
+    const job = w.store.jobs[0];
+    assert.ok(job);
+    assert.equal(job.life, "starting");
+    let returned = false;
+    const stopping = w.jobs.ownerCancel({ job: job.id, mode }).then(() => {
+      returned = true;
+    });
+    await starting;
+    if (mode === "now") {
+      // 马上停：起好之后这一轮被取消，调用返回
+      assert.ok(await until(() => returned || undefined, 5000), "调用返回了");
+      assert.equal(job.life, "idle");
+      assert.equal(job.outcome, "cancelled");
+    } else {
+      // 收尾后停：话送进起好的那个会话（假 agent 不会插话，排到这一轮结束），不另开会话
+      assert.ok(await until(() => returned || undefined, 5000), "调用返回了");
+      assert.equal(job.life, "wrapping");
+      w.ctx.agents.release(`o${mode}`);
+      assert.ok(await until(() => job.life === "idle" || undefined, 5000));
+      assert.equal(job.outcome, "cancelled");
+    }
+    await stopping;
+    assert.equal(job.sessions.length, 1);
+    assert.equal(job.turn, 1);
+    assert.equal(w.ctx.sessions.all().length, 1, "没有没人管的第二个会话");
+  });
