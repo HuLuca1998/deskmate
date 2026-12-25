@@ -32,6 +32,7 @@ import { archiveTree } from "./dispatch-archive.ts";
 import { Asks } from "./dispatch-asks.ts";
 import { Consults } from "./dispatch-consult.ts";
 import { Courier } from "./dispatch-courier.ts";
+import { recoverHelpers, removeHelpers } from "./dispatch-removed.ts";
 import { type Reply, roleTool } from "./dispatch-roles.ts";
 import {
   closeSpace,
@@ -135,6 +136,19 @@ export class DispatchService {
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
       archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
+      removing: (id, below) =>
+        removeHelpers({
+          id,
+          below,
+          sessions: this.d.sessions,
+          spaces: this.d.spaces,
+          stop: (child) => this.stopTree(child),
+          forget: (who) => {
+            this.paused.delete(who);
+            this.mail.forget(who);
+            this.watch.forget(who);
+          },
+        }),
       archiving: (id) =>
         archiveTree(id, {
           sessions: this.d.sessions,
@@ -144,7 +158,7 @@ export class DispatchService {
           waitMs: this.d.rateMs ?? RATE_MS,
         }),
     };
-    this.recover();
+    recoverHelpers(deps.sessions, deps.roles, this.mail.outbox);
   }
 
   /** 给会话服务的：每次给一个对话开进程时要追加的系统提示词和留给这家 agent 的目录 */
@@ -553,29 +567,6 @@ export class DispatchService {
     this.mail.forget(id);
     this.watch.forget(id);
     void this.d.sessions.cancel(id);
-  }
-
-  /**
-   * app 重启后：进程都没了。还标着在干活的下级，它那一轮已经断了：记成出错并告诉上级；
-   * 等上级答的请求答不回去了，丢掉。没投出去的「交活」通知留着，等上级下次结束一轮时投
-   */
-  private recover(): void {
-    this.mail.outbox.drop((n) => n.kind !== "finished");
-    for (const s of this.d.sessions.all()) {
-      if (!s.parent || s.job !== "working") continue;
-      this.d.sessions.mark(s.id, { job: "failed" });
-      this.d.roles.ended(s.id, "failed", s.usage?.used);
-      if (this.d.sessions.raw(s.parent))
-        this.mail.outbox.add({
-          to: s.parent,
-          from: s.id,
-          kind: "finished",
-          body: {
-            result: "failed",
-            report: "Interrupted: Deskmate was restarted while it was working.",
-          },
-        });
-    }
   }
 }
 

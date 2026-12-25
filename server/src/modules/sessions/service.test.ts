@@ -6,7 +6,7 @@ import type { ChatEvent } from "../../contract/chat/events.ts";
 import { foldChat } from "../../contract/chat/fold.ts";
 import { describeForm } from "../../contract/chat/form.ts";
 import { items, setup, textOf, until } from "./harness.test.ts";
-import { openTurn } from "./service.ts";
+import { openTurn } from "./session-tree.ts";
 
 /**
  * 整条对话的流程（adr-017）：用进程内的假 agent（harness.test.ts）代替 codex、agy，

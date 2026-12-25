@@ -143,6 +143,11 @@ export interface SessionHooks {
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
   archived?(id: string): Promise<void>;
+  /**
+   * 这个对话要删了（below 是它名下的全部下级，最深的在前），记录还在：下级停下、各处记着它们的东西清掉、
+   * 干净的独立工作区收掉。回的 Promise 完了，上级自己的工作区才收（下级的工作区是从它那里开的）
+   */
+  removing?(id: string, below: readonly StoredSession[]): Promise<void>;
 }
 
 interface Entry {
@@ -161,6 +166,8 @@ export class SessionCore {
   protected readonly entries = new Map<string, Entry>();
   /** 派活那一层装好后填（和网关的 origin、askOwner 同一个做法） */
   hooks: SessionHooks | undefined;
+  /** 一个对话删掉之后（下级也各叫一次）：别处按对话记着的东西跟着清（目标） */
+  onRemoved: ((id: string) => void) | undefined;
   protected changing = false;
   /** 这一拍里哪些对话变了；"all" 是清单本身变了 */
   protected dirty: Set<string> | "all" = new Set();
