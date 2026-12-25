@@ -15,6 +15,8 @@ import type { ChatSpaces } from "./service-core.ts";
 function fake(state: SpaceReport["state"]) {
   const removed: { dir: string; force: boolean }[] = [];
   const opened: string[] = [];
+  /** 打开后再开就开不出来（分支重名之类） */
+  const broken = { open: false };
   let root = "";
   const report: { r: SpaceReport } = {
     r: {
@@ -26,6 +28,7 @@ function fake(state: SpaceReport["state"]) {
   };
   const s: ChatSpaces = {
     async open(repo, key, base) {
+      if (broken.open) return undefined;
       root = path.join(repo, ".spaces");
       const dir = path.join(root, key);
       fs.mkdirSync(dir, { recursive: true });
@@ -52,7 +55,7 @@ function fake(state: SpaceReport["state"]) {
     size: async () => 42,
     defaultBase: async () => "main",
   };
-  return { s, removed, opened, report };
+  return { s, removed, opened, report, broken };
 }
 
 async function archived(state: SpaceReport["state"]) {
@@ -172,5 +175,24 @@ test("归档后没点取消归档、直接说话：起进程前先把清掉的�
   assert.equal(c.opened.length, 2);
   assert.ok(fs.existsSync(c.dir));
   assert.equal(c.agents.seen.cwds.at(-1), c.dir);
+  c.sessions.shutdown();
+});
+
+test("取消归档时工作区重开不出来：对话里说清楚、记着的工作区拿掉，不是标着工作区却悄悄在项目目录里干", async () => {
+  const c = await archived("clean");
+  assert.equal(fs.existsSync(c.dir), false);
+  c.broken.open = true;
+  await c.sessions.update(c.id, { archived: false });
+  assert.ok(
+    c
+      .notices()
+      .some((t) =>
+        /could not be recreated.*works directly in the project folder/.test(t),
+      ),
+    JSON.stringify(c.notices()),
+  );
+  assert.equal(c.sessions.raw(c.id)?.cwd, undefined);
+  assert.equal(c.sessions.raw(c.id)?.branch, undefined);
+  assert.equal(c.sessions.cwdOf(c.id), c.project.path);
   c.sessions.shutdown();
 });

@@ -117,19 +117,22 @@ export async function closeChatSpace(
 
 /**
  * 取消归档以后再说话：工作区已经清掉了，就从同一个基础分支重新开一个（同一个目录名）。
- * 不是主对话、本来就没有工作区、目录还在：回 undefined
+ * 不是主对话、本来就没有工作区、目录还在：回 undefined。试过了但开不出来：回的东西里没有 fields
  */
 export async function reopenChatSpace(
   spaces: ChatSpaces | undefined,
   project: { id: string; path: string },
   s: StoredSession,
-): Promise<Pick<StoredSession, "cwd" | "branch" | "base"> | undefined> {
+): Promise<
+  | { fields?: Pick<StoredSession, "cwd" | "branch" | "base">; notice?: string }
+  | undefined
+> {
   if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
     return undefined;
-  const got = await openChatSpace(spaces, { ...project, base: s.base }, s.id, {
+  // 开不出来（fields 是空的）也回给调用方：它要在对话里说明，不能悄悄改在项目目录里干
+  return openChatSpace(spaces, { ...project, base: s.base }, s.id, {
     base: s.base,
   });
-  return got.fields;
 }
 
 /**

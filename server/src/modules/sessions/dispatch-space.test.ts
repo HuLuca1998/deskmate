@@ -198,3 +198,39 @@ test("上级在自己的工作区里干活：默认「共用」的下级跟着�
   assert.ok(fs.existsSync(dir), "归档下级不动上级的工作区");
   t.sessions.shutdown();
 });
+
+test("下级自己的工作区没了又被叫回来：改跟上级干活的目录并告诉它，不悄悄落到别处", async () => {
+  const root = tmp();
+  const t = await tree({ spaces: helperSpaces(root) });
+  repoAt(t.project.path);
+  const waiting = t.call(t.lead, "wait", { timeout_s: 5 });
+  const started = await t.call(t.lead, "start", {
+    role: "worker",
+    task: "TASK:echo one",
+    workspace: "own",
+  });
+  await waiting;
+  const child = String(started.id);
+  const own = (started.workspace as { dir: string }).dir;
+  // 进程关掉、目录被清掉（归档时清的、主人手动删的）
+  t.agents.killAll();
+  await until(() =>
+    t.sessions.list().find((s) => s.id === child)?.status === "idle"
+      ? true
+      : undefined,
+  );
+  fs.rmSync(own, { recursive: true, force: true });
+  const again = t.call(t.lead, "wait", { timeout_s: 5 });
+  await t.call(t.lead, "send", { id: child, message: "TASK:echo two" });
+  await again;
+  assert.equal(t.sessions.raw(child)?.cwd, t.sessions.cwdOf(t.lead));
+  assert.equal(t.sessions.raw(child)?.branch, undefined, "那个分支不再算它的");
+  const notes = t.sessions
+    .get(child)
+    .events.flatMap((e) => (e.type === "notice" ? [e.text] : []));
+  assert.ok(
+    notes.some((n) => n.includes("no longer exists") && n.includes(own)),
+    JSON.stringify(notes),
+  );
+  t.sessions.shutdown();
+});

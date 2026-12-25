@@ -109,9 +109,19 @@ export async function openChatSpace(
     )
       return undefined;
     fs.mkdirSync(path.dirname(dir), { recursive: true });
+    // 这个分支已经在了（工作区的目录清掉过、分支留着，现在重开）：接上它，上面没合回去的提交跟着回来。
+    // 以前一律 -b 新建，分支还在就必然失败，对话悄悄落到项目目录里
+    const had = await ok(repo, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${branch}^{commit}`,
+    ]);
     await runGit(
       "write",
-      ["worktree", "add", "--no-track", "-b", branch, dir, start],
+      had
+        ? ["worktree", "add", dir, branch]
+        : ["worktree", "add", "--no-track", "-b", branch, dir, start],
       { cwd: repo },
     );
     return { dir, branch, base };

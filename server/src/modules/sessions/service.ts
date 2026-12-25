@@ -21,12 +21,8 @@ import {
 } from "../../contract/chat/views.ts";
 import type { ToolOrigin } from "../../mcp/plugin-tools.ts";
 import {
-  closeChatSpace,
-  deleteKeptSpace,
-  keptSpaces,
   openChatSpace,
   renameChatSpace,
-  reopenChatSpace,
   type SpaceWish,
   slugOf,
 } from "./chat-space.ts";
@@ -37,6 +33,7 @@ import {
   reasonOf,
   receiptNote,
 } from "./receipts.ts";
+import { SessionSpaces } from "./session-spaces.ts";
 import { descendants, openTurn } from "./session-tree.ts";
 
 /**
@@ -91,6 +88,13 @@ export class SessionService extends SessionCore {
   askContext: ContextAsk | undefined;
   /** 正在问插件要开场文字的对话：这时再发话算忙 */
   private readonly starting = new Set<string>();
+  private readonly spaces = new SessionSpaces({
+    store: this.d.store,
+    projects: this.d.projects,
+    chatSpaces: this.d.chatSpaces,
+    note: (id, event) => this.note(id, event),
+    cwdOf: (id) => this.cwdOf(id),
+  });
 
   /** 这个对话还没说过话：只在记录短的时候读一遍 */
   private isFirstTurn(id: string): boolean {
@@ -483,9 +487,9 @@ export class SessionService extends SessionCore {
     if (archiving) {
       this.park(id);
       await this.hooks?.archived?.(id);
-      await this.closeSpace(id);
+      await this.spaces.close(id);
     } else if (patch.archived === false) {
-      await this.reopenSpace(id);
+      await this.spaces.reopen(id);
       // 跟着它一起被归档的下级一起回来：不然上级恢复了，底下整棵树还归档着，「已归档」里又只列顶层对话，找不回来。
       // 主人在那之前单独归档过的下级（没有这个标记）不动
       for (const c of this.d.store.list())
@@ -503,67 +507,20 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
-  /** 项目下「留着的工作区」（adr-031 §5） */
   keptSpaces(projectId: string): Promise<KeptSpace[]> {
-    const p = this.d.projects().get(projectId);
-    return keptSpaces(this.d.chatSpaces, this.d.store.list(), p);
+    return this.spaces.kept(projectId);
   }
 
-  /** 主人在清单里点了删除（看过会丢什么）：只认工作区根下面、对话没在用的目录 */
   deleteKeptSpace(projectId: string, dir: string): Promise<KeptSpace[]> {
-    const p = this.d.projects().get(projectId);
-    return deleteKeptSpace(this.d.chatSpaces, this.d.store.list(), p, dir).then(
-      () => this.keptSpaces(projectId),
-    );
+    return this.spaces.deleteKept(projectId, dir);
   }
 
-  /** 启动时补清：已归档对话还留着的工作区，后来变干净了（比如 PR 合了）就清掉，留着的不再重复说 */
-  async sweepSpaces(): Promise<void> {
-    for (const s of this.d.store.list())
-      if (s.archivedAt !== undefined && s.cwd && !s.parent)
-        await this.closeSpace(s.id, true).catch(() => undefined);
+  sweepSpaces(): Promise<void> {
+    return this.spaces.sweep();
   }
 
-  private async closeSpace(id: string, quiet = false): Promise<void> {
-    const s = this.d.store.get(id);
-    if (s) await this.closeSpaceOf(s, quiet)();
-  }
-
-  /** 先把对话和项目读出来，回一个之后再收的函数：删对话时要等下级的工作区先收，那时记录已经没了 */
-  private closeSpaceOf(s: StoredSession, quiet = true): () => Promise<void> {
-    const project = this.d
-      .projects()
-      .list()
-      .find((p) => p.id === s.projectId);
-    if (!project) return async () => {};
-    // 删对话时也走这里：查完对话可能已经没了，就不记
-    const note = (text: string) => {
-      if (this.d.store.get(s.id))
-        this.note(s.id, { t: Date.now(), type: "notice", text });
-    };
-    return () =>
-      closeChatSpace(this.d.chatSpaces, s, project.path, note, quiet);
-  }
-
-  /** 起进程前（归档后直接说话也走这里）：工作区已经清掉了就重开 */
   protected override spaceReady(id: string): Promise<void> {
-    const s = this.d.store.get(id);
-    if (!s || s.archivedAt !== undefined) return Promise.resolve();
-    return this.reopenSpace(id);
-  }
-
-  /** 取消归档：工作区已经清掉了就重新开一个，对话里说明是新开的 */
-  private async reopenSpace(id: string): Promise<void> {
-    const s = this.stored(id);
-    const project = this.d.projects().get(s.projectId);
-    const fields = await reopenChatSpace(this.d.chatSpaces, project, s);
-    if (!fields) return;
-    this.d.store.put({ ...this.stored(id), ...fields });
-    this.note(id, {
-      t: Date.now(),
-      type: "notice",
-      text: `Deskmate: the earlier worktree of this conversation had been cleaned up; a new one was created from ${fields.base} (branch ${fields.branch}). Earlier uncommitted work is not in it.`,
-    });
+    return this.spaces.ready(id);
   }
 
   delete(id: string): SessionMeta[] {
@@ -581,7 +538,7 @@ export class SessionService extends SessionCore {
     const helpers = this.hooks?.removing?.(gone.id, below);
     // 干净的工作区一起清；不干净的留在磁盘上，在项目的「留着的工作区」里还看得到。等下级的先收完
     if (!gone.parent && gone.cwd) {
-      const closing = this.closeSpaceOf(gone);
+      const closing = this.spaces.closer(gone);
       void (helpers ?? Promise.resolve()).catch(() => undefined).then(closing);
     }
     for (const s of [...below, gone]) {
