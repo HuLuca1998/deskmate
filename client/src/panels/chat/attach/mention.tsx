@@ -241,7 +241,7 @@ export function MentionMirror({
   const parts: React.ReactNode[] = [];
   let from = 0;
   for (const r of refs) {
-    const end = r.at + 1 + r.path.length;
+    const end = r.end;
     parts.push(text.slice(from, r.at));
     parts.push(
       <mark

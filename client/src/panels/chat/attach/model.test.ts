@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findRefs } from "../../../../../server/src/contract/chat/attachments.ts";
 import {
   classify,
   fromFiles,
@@ -61,4 +62,17 @@ test("@ 列表画着的是不是旧结果：还在取、或搜的字没跟上输
   assert.equal(mentionResultsStale("comp", "comp", false), false);
   assert.equal(mentionResultsStale("comp", "co", false), true, "搜的字比输入慢半拍");
   assert.equal(mentionResultsStale("comp", "comp", true), true, "新结果还没回来");
+});
+
+test("从 @ 列表里选带空格的文件：插进去的是带引号的引用，发出去认得回同一个路径", () => {
+  const typed = "see @My";
+  const at = mentionAt(typed, typed.length);
+  assert.ok(at);
+  const got = insertMention(typed, at, "docs/My Notes.md", false);
+  assert.equal(got.text, 'see @"docs/My Notes.md" ');
+  assert.deepEqual(
+    findRefs(got.text).map((r) => r.path),
+    ["docs/My Notes.md"],
+  );
+  assert.equal(insertMention(typed, at, "src/a.ts", false).text, "see @src/a.ts ");
 });

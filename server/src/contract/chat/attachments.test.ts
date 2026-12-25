@@ -9,6 +9,7 @@ import {
   rankPaths,
   readAttachment,
   readAttachments,
+  refToken,
   withFolders,
 } from "./attachments.ts";
 
@@ -64,12 +65,38 @@ test("相对路径：不许往上跑、不许绝对路径，文件夹可以以 /
 
 test("@ 引用：开头或空白后的 @，去掉尾巴上的标点；邮箱、往上跑的不算", () => {
   assert.deepEqual(findRefs("看 @src/a.ts，再看@b @docs/ 和 x@y.com @../up"), [
-    { at: 2, path: "src/a.ts" },
-    { at: 17, path: "docs/" },
+    { at: 2, path: "src/a.ts", end: 11 },
+    { at: 17, path: "docs/", end: 23 },
   ]);
-  assert.deepEqual(findRefs("@README.md"), [{ at: 0, path: "README.md" }]);
+  assert.deepEqual(findRefs("@README.md"), [
+    { at: 0, path: "README.md", end: 10 },
+  ]);
   // 英文句末的标点不算路径
-  assert.deepEqual(findRefs("see @docs/a.md."), [{ at: 4, path: "docs/a.md" }]);
+  assert.deepEqual(findRefs("see @docs/a.md."), [
+    { at: 4, path: "docs/a.md", end: 14 },
+  ]);
+});
+
+test("带空格、@、中文标点的路径：写成带引号的引用，写进去再认回来是同一个路径", () => {
+  for (const path of [
+    "docs/My Notes.md",
+    "packages/@scope/x.ts",
+    "\u8bbe\u8ba1\uff08\u7ec8\u7a3f\uff09.md",
+  ]) {
+    const token = refToken(path);
+    assert.equal(token, `@"${path}"`);
+    const text = `look at ${token} please`;
+    const [ref] = findRefs(text);
+    assert.equal(ref?.path, path);
+    assert.equal(
+      text.slice(ref?.at, ref?.end),
+      token,
+      "at、end 正好框住整个引用",
+    );
+  }
+  // 普通路径不加引号；往上跑的带引号也不认
+  assert.equal(refToken("src/a.ts"), "@src/a.ts");
+  assert.deepEqual(findRefs('see @"../secret file"'), []);
 });
 
 test("长文字：超过 20 行或 2000 字才折", () => {

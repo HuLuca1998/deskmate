@@ -3,6 +3,7 @@ import {
   CJK_PUNCT,
   MAX_ATTACHMENTS,
   MAX_FILE_BYTES,
+  refToken,
 } from "../../../../../server/src/contract/chat/attachments.ts";
 
 /**
@@ -101,7 +102,8 @@ export function insertMention(
   const end = at.start + 1 + at.q.length;
   const rest = text.slice(end);
   const pad = dir || rest.startsWith(" ") ? "" : " ";
-  const token = `@${path}${pad}`;
+  // 路径里有空格、@、中文标点的写成带引号的：不然输入框里看着像引用了，发出去只认到第一个空格为止
+  const token = `${refToken(path)}${pad}`;
   return { text: text.slice(0, at.start) + token + rest, caret: at.start + token.length + (pad || dir ? 0 : 1) };
 }
 

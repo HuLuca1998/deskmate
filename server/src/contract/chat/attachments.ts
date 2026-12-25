@@ -98,17 +98,38 @@ export const readFileHits = (v: unknown): FileHit[] =>
 export const CJK_PUNCT =
   "\\u3000-\\u303F\\uFF01-\\uFF0F\\uFF1A-\\uFF20\\uFF3B-\\uFF40\\uFF5B-\\uFF65";
 
-/** 引用到哪儿为止：空白、@、中文标点 */
-export const REF_PATTERN = new RegExp(`(^|\\s)@([^\\s@${CJK_PUNCT}]+)`, "g");
+/**
+ * 引用到哪儿为止：空白、@、中文标点。路径里本身有这些字的（`docs/My Notes.md`、`packages/@scope/x.ts`、
+ * 带全角括号的文件名）写成带引号的 `@"路径"`，引号里到下一个引号为止
+ */
+export const REF_PATTERN = new RegExp(
+  `(^|\\s)@(?:"([^"\\n]+)"|([^\\s@"${CJK_PUNCT}]+))`,
+  "g",
+);
 const TRAILING = /[,;:!?)"'.]+$/;
+const PLAIN_PATH = new RegExp(`^[^\\s@"${CJK_PUNCT}]+$`);
 
-/** 文字里的 @ 引用：前面是开头或空白，@ 后面一直到空白或中文标点；尾巴上的英文标点不算路径 */
-export function findRefs(text: string): { at: number; path: string }[] {
-  const out: { at: number; path: string }[] = [];
+/** 一个路径写进文字里的样子：普通的是 @路径，带空格、@、中文标点的加引号（路径里有引号的没法写，照普通的写） */
+export function refToken(path: string): string {
+  return PLAIN_PATH.test(path) || path.includes('"')
+    ? `@${path}`
+    : `@"${path}"`;
+}
+
+/**
+ * 文字里的 @ 引用：前面是开头或空白，@ 后面一直到空白或中文标点（尾巴上的英文标点不算路径），或者一对引号里的整段。
+ * at、end 是这个引用在文字里从哪到哪（含 @ 和引号）
+ */
+export function findRefs(
+  text: string,
+): { at: number; path: string; end: number }[] {
+  const out: { at: number; path: string; end: number }[] = [];
   for (const m of text.matchAll(REF_PATTERN)) {
-    const path = (m[2] ?? "").replace(TRAILING, "");
-    if (path && isRelPath(path.replace(/\/$/, "") || "."))
-      out.push({ at: (m.index ?? 0) + (m[1]?.length ?? 0), path });
+    const quoted = m[2] !== undefined;
+    const path = quoted ? (m[2] ?? "") : (m[3] ?? "").replace(TRAILING, "");
+    if (!path || !isRelPath(path.replace(/\/$/, "") || ".")) continue;
+    const at = (m.index ?? 0) + (m[1]?.length ?? 0);
+    out.push({ at, path, end: at + 1 + path.length + (quoted ? 2 : 0) });
   }
   return out;
 }
