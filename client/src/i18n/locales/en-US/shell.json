@@ -171,7 +171,9 @@
     "done": "Done",
     "empty": "No widgets on Home yet",
     "remove": "Remove {{name}}",
-    "resize": "Drag to resize {{name}}, or click to cycle size"
+    "resize": "Drag to resize {{name}}, or click to cycle size",
+    "firstTitle": "No projects yet.",
+    "firstHint": "Add a project folder on this machine to start a conversation and put an agent to work in it."
   },
   "library": {
     "title": "Widgets",

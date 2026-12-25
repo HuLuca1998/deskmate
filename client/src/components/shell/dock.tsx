@@ -25,6 +25,7 @@ import {
   seedPanelViews,
   trackPanelView,
 } from "./dock-actions.ts";
+import { FirstProject } from "./first-project.tsx";
 import {
   closeContentGroup,
   EmptyTab,
@@ -59,7 +60,18 @@ function HomeContent(_props: IDockviewPanelProps) {
   const shell = useShell();
   return (
     <PinGate id="home">
-      <HomePanel registry={shell.registry} layout={shell.homeLayout} edit={isDesktop ? shell.homeEdit : undefined} />
+      {/* 底色画在这一层：「还没有项目」那一条和下面的格子共用一张底，中间不出接缝 */}
+      <div className="flex h-full flex-col bg-background [background-image:var(--panel-glow)]">
+        <FirstProject />
+        <div className="min-h-0 flex-1">
+          <HomePanel
+            registry={shell.registry}
+            layout={shell.homeLayout}
+            edit={isDesktop ? shell.homeEdit : undefined}
+            plain
+          />
+        </div>
+      </div>
     </PinGate>
   );
 }

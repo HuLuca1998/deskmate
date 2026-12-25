@@ -171,7 +171,9 @@
     "done": "完成",
     "empty": "首页还没有摆组件",
     "remove": "拿掉{{name}}",
-    "resize": "拖动调整{{name}}大小，或点击切换尺寸"
+    "resize": "拖动调整{{name}}大小，或点击切换尺寸",
+    "firstTitle": "还没有项目。",
+    "firstHint": "添加一个本机的项目文件夹，就能在里面开对话，让 agent 替你干活。"
   },
   "library": {
     "title": "组件库",
