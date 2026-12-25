@@ -119,6 +119,9 @@ export function readMcpUrl(raw: unknown): string | undefined {
     );
     if (!/^https?:$/.test(u.protocol) || u.username || u.password)
       return undefined;
+    // 占位符只许出现在路径、查询里。写在主机名里的不收（没有这层保护之前这种写法本来就过不了 URL 的检查）：
+    // 主机名会被转成小写，标记换不回来，存下去的是一个带着标记的坏地址
+    if (/__dm_secret_\d+__/i.test(u.host)) return undefined;
     return u.href.replace(
       /__DM_SECRET_(\d+)__/g,
       (m, n) => held[Number(n)] ?? m,

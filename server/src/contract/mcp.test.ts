@@ -176,6 +176,10 @@ test("网址里的密钥占位符原样留着：放在路径里的也不被编�
     "别的照常归一",
   );
   assert.equal(readMcpUrl("ftp://h.example/${secret:KEY}"), undefined);
+  // 主机名、端口里的占位符不收：主机名会被转小写，标记换不回来
+  assert.equal(readMcpUrl("https://${secret:HOST}.example.com/mcp"), undefined);
+  assert.equal(readMcpUrl("https://${secret:HOST}/mcp"), undefined);
+  assert.equal(readMcpUrl("https://h.example:${secret:PORT}/mcp"), undefined);
 });
 
 test("出错文字里的密钥值盖掉：从模板和填好的那份对出密钥是哪几个字，整段和夹在别的字中间的都认", () => {
