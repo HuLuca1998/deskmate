@@ -25,7 +25,7 @@ import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 import { onComposerRef } from "./composer-bus.ts";
 import { Choices, type QueuedMessage, QueueList } from "./composer-parts.tsx";
 import { ContextMeter } from "./context-meter.tsx";
-import { loadDraft, saveDraft } from "./drafts.ts";
+import { type Draft, loadDraft, saveDraft, withQueued } from "./drafts.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
@@ -112,14 +112,17 @@ export function Composer({
     [att.replace, att.add, att.rejectFolder],
   );
   const files = readyFiles(att.list);
-  const latest = useRef({ text, files });
-  latest.current = { text, files };
+  const [queue, setQueue] = useState<QueuedMessage[]>([]);
+  // 存下来的草稿带着排队没发的那几句（drafts.ts 的 withQueued）：面板被挤掉、页面刷新后它们回到输入框里
+  const latest = useRef<Draft>({ text, files });
+  latest.current = withQueued({ text, files }, queue);
   const filesKey = files.map((f) => f.stored ?? f.path).join("|");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey 比，数组每次渲染都是新的
+  const queueKey = queue.map((q) => q.id).join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey、队列按 queueKey 比，数组每次渲染都是新的
   useEffect(() => {
     const id = setTimeout(() => saveDraft(sessionId, latest.current), 300);
     return () => clearTimeout(id);
-  }, [sessionId, text, filesKey]);
+  }, [sessionId, text, filesKey, queueKey]);
   useEffect(() => () => saveDraft(sessionId, latest.current), [sessionId]);
   // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。别的输入框、对话框、菜单里正有焦点时不抢。
   useEffect(() => {
@@ -137,7 +140,6 @@ export function Composer({
     });
     return () => cancelAnimationFrame(raf);
   }, [active]);
-  const [queue, setQueue] = useState<QueuedMessage[]>([]);
   const seq = useRef(0);
   // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，不然排着的会被当成回合中途发出去
   const [settling, setSettling] = useState(false);
