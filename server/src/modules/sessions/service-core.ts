@@ -58,6 +58,8 @@ export interface SessionDeps {
   attachmentsDir?: string;
   /** 轮外的话安静多久算说完（测试调短） */
   quietMs?: number;
+  /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
+  stopGraceMs?: number;
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
   agentSettings?: {
     chosenFor(agent: AgentId): Record<string, string>;
@@ -378,6 +380,9 @@ export class SessionCore {
         idleMs: this.d.idleMs,
         compactAt: () => readCompactAt(this.stored(id).chosen[COMPACT_KEY]),
         ...(this.d.quietMs === undefined ? {} : { quietMs: this.d.quietMs }),
+        ...(this.d.stopGraceMs === undefined
+          ? {}
+          : { stopGraceMs: this.d.stopGraceMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
           : {}),
