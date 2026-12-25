@@ -24,3 +24,22 @@ export function readRef(raw: unknown): string | undefined {
     ? s
     : undefined;
 }
+
+/**
+ * 两个地址是不是同一个仓库：`https://github.com/a/b`、`https://github.com/a/b.git`、`git@github.com:a/b.git`
+ * 是同一个仓库的三种写法。归一成「主机/路径」再比：主机名不分大小写，去掉协议、用户名、端口、末尾的 `.git` 和 `/`。
+ * 本机路径只去末尾的 `/`。只用来判断「是不是同一个来源」，不拿去拉代码。
+ */
+export function sourceKey(source: string): string {
+  const s = source.trim();
+  if (s.startsWith("/")) return s.replace(/\/+$/, "") || "/";
+  const url = /^(?:https|ssh):\/\/(?:[^@/]*@)?([^/:]+)(?::\d+)?\/(.*)$/.exec(s);
+  const scp = url ? null : /^[^@/]+@([^:/]+):(.*)$/.exec(s);
+  const m = url ?? scp;
+  if (!m) return s;
+  const path = (m[2] ?? "")
+    .replace(/^\/+/, "")
+    .replace(/\/+$/, "")
+    .replace(/\.git$/i, "");
+  return `${(m[1] ?? "").toLowerCase()}/${path}`;
+}

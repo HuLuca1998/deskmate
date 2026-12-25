@@ -4,6 +4,7 @@ import path from "node:path";
 import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import { agentGrowth, type PluginStatus } from "../../contract/plugins/info.ts";
 import type { PluginManifest } from "../../contract/plugins/manifest.ts";
+import { sourceKey } from "../../contract/plugins/source.ts";
 import {
   isStrictRange,
   isVersionRange,
@@ -321,7 +322,7 @@ export class PluginService {
     const keptFrom = this.kept.get(id);
     if (keptFrom !== undefined) {
       this.kept.delete(id);
-      if (keptFrom !== s.source) {
+      if (sourceKey(keptFrom) !== sourceKey(s.source)) {
         this.d.state.forgetAll(id);
         this.d.lifecycle?.removed?.(id);
       }
