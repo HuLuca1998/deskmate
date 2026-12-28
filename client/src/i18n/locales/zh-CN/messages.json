@@ -67,6 +67,7 @@
       "projectNotFound": "找不到这个项目。",
       "projectDirMissing": "项目的文件夹不在了：{{path}}。把它放回原处就能接着用。",
       "sessionNotFound": "找不到这个对话。",
+      "attachmentNotFound": "这个附件找不到了（可能已经被删掉）。",
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
       "receiptNotFound": "这张回执找不到了，或者它不能撤回。",
       "receiptFailed": "插件没能撤回或恢复这次改动：{{detail}}",

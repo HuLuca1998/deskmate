@@ -67,6 +67,7 @@
       "projectNotFound": "This project no longer exists.",
       "projectDirMissing": "The project folder is gone: {{path}}. Put it back and the project works again.",
       "sessionNotFound": "This conversation no longer exists.",
+      "attachmentNotFound": "This attachment can no longer be found (it may have been deleted).",
       "askNotFound": "This request is no longer waiting (answered, expired, or the turn was stopped).",
       "receiptNotFound": "This change can no longer be undone.",
       "receiptFailed": "The plugin could not undo or redo this change: {{detail}}",

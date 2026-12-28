@@ -252,11 +252,11 @@ export class SessionCore {
     return this.attachments.save(id, name, kind, type, bytes);
   }
 
-  /** 取一个附件的磁盘位置；没有就 404 */
+  /** 取一个附件的磁盘位置；没有就报「附件找不到了」（40411；以前报的是 40400「没有这个接口」） */
   attachmentFile(id: string, stored: string): string {
     this.stored(id);
     const file = this.attachments.file(id, stored);
-    if (!file) throw new ApiError(ERRORS.notFound);
+    if (!file) throw new ApiError(ERRORS.chatAttachmentNotFound);
     return file;
   }
 

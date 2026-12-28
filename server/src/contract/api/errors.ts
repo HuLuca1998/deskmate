@@ -217,6 +217,11 @@ export const ERRORS = {
     "err.chat.sessionNotFound",
     "No conversation has this id (params.id); list them with GET /api/v1/sessions/listSessions.",
   ),
+  chatAttachmentNotFound: def(
+    40411,
+    "err.chat.attachmentNotFound",
+    "This conversation has no stored attachment with that name (it was deleted or never uploaded).",
+  ),
   chatAskNotFound: def(
     40406,
     "err.chat.askNotFound",
