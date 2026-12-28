@@ -29,7 +29,7 @@
 | `src/store/` | 专属数据目录（`~/.deskmate/`，支持 `DESKMATE_HOME`）、开发态运行模式与端口段分配（`runtime-mode.ts`）、旧 `userData` 自动迁移与原子 JSON 存盘（adr-014） |
 | `src/preload/` | 沙箱里的 preload，只交出接口的地址和令牌 |
 | `src/selfcheck/` | 真客户端的自查：存窗口画面、量帧（会在桌面上出窗口，先问用户，09-testing §8）；浏览器能测的会迁走（adr-030 第 5 期） |
-| `src/testing/` | 测试用的：`core.ts` 的 `testCore()`（真装配 + 临时目录，接口测试都用它）、进程内的假 agent、`serve.ts --test` 预置的示例数据和自查用的会话插件 |
+| `src/testing/` | 测试用的：`core.ts` 的 `testCore()`（真装配 + 临时目录，接口测试都用它）、`real-spaces.ts`（真装配 + 真 git 仓库，对话工作区整条线的测试用）、进程内的假 agent、`serve.ts --test` 预置的示例数据和自查用的会话插件 |
 | `src/contract/` | **和界面、命令行共用的约定**：路由表、错误码表、事件表、信封（`api/`），设置、主题表、更新状态和收的一端的检查。只放纯函数，不引 Electron、不引 Node（`make check` 拦） |
 
 ## 坑
