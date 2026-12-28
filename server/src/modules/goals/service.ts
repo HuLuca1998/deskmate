@@ -218,12 +218,18 @@ export class GoalService {
 
   /**
    * 主对话一轮结束、名下没有在干的下级、没有要发给它的话时由派遣那一层来叫。
-   * stop 是这一轮怎么结束的：主人点了停止（cancelled）就不续跑，等主人再说话
+   * stop 是这一轮怎么结束的：主人点了停止（cancelled）就不续跑，等主人再说话。
+   * agent 出错收场的（error：起不来、掉了登录、进程退了）也不续跑：再发一轮只会再错一次，
+   * 以前连错几轮之后被当成「没进展」停下，说的不是真原因。直接停下并说是 agent 出错，主人修好了点继续
    */
   async idle(session: string, stop: string): Promise<void> {
     const g = this.get(session);
     const s = this.d.session(session);
     if (!s || g?.status !== "active" || stop === "cancelled") return;
+    if (stop === "error") {
+      this.put({ ...g, status: "blocked", reason: "goal.agentError" });
+      return;
+    }
     if (this.checking.has(session)) return;
     this.checking.add(session);
     try {

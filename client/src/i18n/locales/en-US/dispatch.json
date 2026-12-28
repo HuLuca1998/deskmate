@@ -141,7 +141,8 @@
     "reason": {
       "stalled": "No progress across consecutive turns; auto-continuation stopped.",
       "oscillating": "Changes went back and forth; auto-continuation stopped.",
-      "rework": "Same criterion rejected repeatedly by the reviewer; rework stopped."
+      "rework": "Same criterion rejected repeatedly by the reviewer; rework stopped.",
+      "agentError": "The agent failed this turn (see the error in the conversation); auto-continuation stopped. Fix it, then continue."
     },
     "turns": "{{turns}} turns run",
     "turnsMax": "{{turns}}/{{max}} turns",
