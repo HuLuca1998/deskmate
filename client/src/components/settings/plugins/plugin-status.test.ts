@@ -22,3 +22,16 @@ test("插件状态：出错的带原因，词条键翻成句子、英文短句�
     'plugins:status.errorWith{"reason":"not responding"}',
   );
 });
+
+test("插件状态：清单坏了的那句不剩句尾悬着的冒号（哪几项坏了服务端没带）", () => {
+  const zh = ((key: string, params?: Record<string, unknown>) =>
+    key === "messages:err.plugin.badManifest"
+      ? `插件的 deskmate-plugin.json 缺了或写错了：${String(params?.fields ?? "{{fields}}")}`
+      : key === "plugins:status.errorWith"
+        ? `出错了：${String(params?.reason)}`
+        : key) as never;
+  assert.equal(
+    statusText({ status: "error", error: "err.plugin.badManifest" }, zh),
+    "出错了：插件的 deskmate-plugin.json 缺了或写错了",
+  );
+});

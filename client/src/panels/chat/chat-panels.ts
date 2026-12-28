@@ -4,6 +4,7 @@ import { type ChatItem, type ToolItem, toolSettled } from "../../../../server/sr
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
+import { dropHangingColon } from "../../lib/hanging-colon.ts";
 import { diffLines as lcsLines } from "./line-diff.ts";
 
 /** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
@@ -471,7 +472,7 @@ export function errorLine(
   const all = detail?.trim() ?? "";
   const first = all.split("\n")[0]?.trim() ?? "";
   const head = first.length > ERROR_HEAD ? `${first.slice(0, ERROR_HEAD - 1)}…` : first;
-  const title = head ? say(head) : say("").replace(/\s*[\uFF1A:]\s*$/, "");
+  const title = head ? say(head) : dropHangingColon(say(""));
   return { title, more: all !== "" && !(head === all && title.includes(head)) };
 }
 
