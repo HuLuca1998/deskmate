@@ -70,6 +70,7 @@
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
       "receiptNotFound": "这张回执找不到了，或者它不能撤回。",
       "receiptFailed": "插件没能撤回或恢复这次改动：{{detail}}",
+      "spaceNotRemoved": "这个工作区的目录删不掉：{{path}}。看看是不是没权限或被别的程序占着，也可以手动删掉它。",
       "busy": "这一轮还在跑，等它结束或先停下。",
       "steerFailed": "这一轮现在插不进话，先留在队里，等它跑完照常发出。",
       "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",

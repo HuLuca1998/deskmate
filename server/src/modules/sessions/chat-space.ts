@@ -186,7 +186,8 @@ export async function keptSpaces(
 
 /**
  * 主人在「留着的工作区」里点了删除（已经看过会丢的文件和提交）：强删目录和分支。
- * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删
+ * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删。
+ * git 删不了的直接删目录；目录真删不掉就报错（err.chat.spaceNotRemoved），不装作删了
  */
 export async function deleteKeptSpace(
   spaces: ChatSpaces | undefined,
@@ -204,5 +205,19 @@ export async function deleteKeptSpace(
   const r = await spaces
     .inspect(project.path, dir, s?.base ?? fallback ?? "main")
     .catch(() => undefined);
-  await spaces.remove(project.path, dir, r?.branch ?? s?.branch, true);
+  const branch = r?.branch ?? s?.branch;
+  if (await spaces.remove(project.path, dir, branch, true)) return;
+  // git 那头删不了：仓库里已经没有这个工作区的登记（项目重新克隆过）、项目的文件夹挪走了。
+  // 以前回的 false 没人看，接口照回成功和原清单，这一行永远删不掉。
+  // 目录确实在这个项目的工作区根下面（上面查过），主人也看过会丢什么：直接删目录
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // 删不掉（没权限、被占着）：下面报错
+  }
+  if (fs.existsSync(dir))
+    throw new ApiError(ERRORS.chatSpaceNotRemoved, { path: dir });
+  // 目录没了，再让那一层把登记清掉、分支删掉。项目的文件夹不在时这一步做不了，不算删失败：
+  // 登记留到下次开工作区之前清（那时会 prune），分支留在仓库里
+  await spaces.remove(project.path, dir, branch, true);
 }

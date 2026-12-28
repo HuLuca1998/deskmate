@@ -232,6 +232,11 @@ export const ERRORS = {
     "err.chat.receiptFailed",
     "The plugin could not undo or redo its change; params.detail has its reason.",
   ),
+  chatSpaceNotRemoved: def(
+    50215,
+    "err.chat.spaceNotRemoved",
+    "The kept worktree folder could not be deleted (params.path); check its permissions or delete it by hand.",
+  ),
   chatBusy: def(
     40904,
     "err.chat.busy",
