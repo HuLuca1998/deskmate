@@ -74,6 +74,7 @@
       "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",
       "agentFailed": "agent 没能启动或回应：{{detail}}",
       "dirMissing": "项目的文件夹不在了：{{detail}}。把它放回原处就能接着用。",
+      "commandMissing": "{{detail}} 这个命令不在原来的地方了（卸掉了，或升级换了位置）。到设置的「环境」里重新检测或装上。",
       "agentExited": "agent 进程退出了，下一句话会重新连上。",
       "contextLost": "agent 接不上之前的会话，开了个新的：之前说过的它不记得了。"
     },

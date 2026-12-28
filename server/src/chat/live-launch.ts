@@ -2,6 +2,7 @@ import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { Settled } from "../modules/owner/service.ts";
 import type { SessionSetup } from "./acp/link.ts";
+import { CommandMissing } from "./acp/process.ts";
 import type { AgentAdapter } from "./agents/index.ts";
 
 /**
@@ -111,15 +112,13 @@ const fit = (text: string) =>
     ? text
     : `${text.slice(0, DETAIL_MAX / 2 - 1)}…${text.slice(-DETAIL_MAX / 2)}`;
 
-/** 起进程、跑一轮出的错记成哪一条：文件夹不在了的单说，别的都是「没能启动或回应」带原因 */
+/** 起进程、跑一轮出的错记成哪一条：文件夹不在了、命令不在了的单说，别的都是「没能启动或回应」带原因 */
 export function failure(err: unknown): Extract<ChatEvent, { type: "error" }> {
-  const t = Date.now();
-  return err instanceof DirMissing
-    ? { t, type: "error", key: "err.chat.dirMissing", detail: fit(err.dir) }
-    : {
-        t,
-        type: "error",
-        key: "err.chat.agentFailed",
-        detail: fit(message(err)),
-      };
+  const [key, detail] =
+    err instanceof DirMissing
+      ? ["err.chat.dirMissing", err.dir]
+      : err instanceof CommandMissing
+        ? ["err.chat.commandMissing", err.command]
+        : ["err.chat.agentFailed", message(err)];
+  return { t: Date.now(), type: "error", key, detail: fit(detail) };
 }

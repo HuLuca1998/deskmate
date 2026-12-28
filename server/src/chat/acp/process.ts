@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import type * as acp from "@agentclientprotocol/sdk";
 import type { Supervisor } from "../../supervisor/supervisor.ts";
@@ -30,6 +32,18 @@ export interface Transport {
 
 export type Launch = (spec: Command, cwd: string) => Transport;
 
+/**
+ * 「环境」里记着的那份命令已经不在了（终端里卸了、nvm 换了版本、brew 升级挪了目录）。
+ * 照常去起的话 spawn 只报一句带旧路径的 ENOENT，主人看不出是「命令没了，去环境里重新装」
+ */
+export class CommandMissing extends Error {
+  readonly command: string;
+  constructor(command: string, file: string) {
+    super(`${command} is no longer at ${file}`);
+    this.command = command;
+  }
+}
+
 /** 命令找哪个文件、用什么环境（环境服务给）；找不到回 undefined */
 export type Resolve = (
   bin: string,
@@ -41,6 +55,8 @@ export const processLauncher =
   (spec, cwd) => {
     const found = resolve(spec.command);
     const command = found?.file ?? spec.command;
+    if (path.isAbsolute(command) && !fs.existsSync(command))
+      throw new CommandMissing(spec.command, command);
     const env = { ...(found?.env ?? process.env), ...spec.env };
     const child = supervisor?.spawn({
       key: `agent:${spec.command}:${randomBytes(3).toString("hex")}`,

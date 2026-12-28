@@ -38,7 +38,7 @@ test("词条不带细节的：标题照旧，细节放在下面展开", () => {
 
 test("会记进对话的出错词条只用 {{detail}} 这一个占位符（ErrorRow 只填得了它），中英都是", () => {
   // 服务端记进对话的出错键：chat/live.ts、chat/live-launch.ts 的 failure()
-  const keys = ["agentFailed", "agentExited", "contextLost", "dirMissing"];
+  const keys = ["agentFailed", "agentExited", "contextLost", "dirMissing", "commandMissing"];
   for (const locale of ["zh-CN", "en-US"]) {
     const file = new URL(`../../i18n/locales/${locale}/messages.json`, import.meta.url);
     const chat = JSON.parse(fs.readFileSync(file, "utf8")).err.chat as Record<string, string>;

@@ -74,6 +74,7 @@
       "agentMissing": "{{command}} was not found; install it under Settings → Environment.",
       "agentFailed": "The agent failed to start or respond: {{detail}}",
       "dirMissing": "The project folder is gone: {{detail}}. Put it back and this conversation works again.",
+      "commandMissing": "The {{detail}} command is no longer where it was (uninstalled, or moved by an upgrade). Re-detect or install it in Settings → Environment.",
       "agentExited": "The agent process exited. Your next message will reconnect.",
       "contextLost": "The agent could not resume the previous session and started a new one; it no longer remembers the earlier context."
     },
