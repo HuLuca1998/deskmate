@@ -141,7 +141,8 @@
     "reason": {
       "stalled": "No progress across consecutive turns; auto-continuation stopped.",
       "oscillating": "Changes went back and forth; auto-continuation stopped.",
-      "rework": "Same criterion rejected repeatedly by the reviewer; rework stopped."
+      "rework": "Same criterion rejected repeatedly by the reviewer; rework stopped.",
+      "interrupted": "The app restart interrupted this turn, so it stopped. Click Resume to carry on."
     },
     "turns": "{{turns}} turns run",
     "turnsMax": "{{turns}}/{{max}} turns",

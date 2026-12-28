@@ -59,6 +59,7 @@ const REASON_KEYS: Record<string, string> = {
   "goal.stalled": "dispatch:goal.reason.stalled",
   "goal.oscillating": "dispatch:goal.reason.oscillating",
   "goal.rework": "dispatch:goal.reason.rework",
+  "goal.interrupted": "dispatch:goal.reason.interrupted",
 };
 
 export const goalReasonKey = (reason: string | undefined): string | undefined =>
