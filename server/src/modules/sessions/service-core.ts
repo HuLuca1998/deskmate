@@ -61,6 +61,8 @@ export interface SessionDeps {
   quietMs?: number;
   /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
   stopGraceMs?: number;
+  /** 轮外起进程最多等多久（测试调短） */
+  startMs?: number;
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
   agentSettings?: {
     chosenFor(agent: AgentId): Record<string, string>;
@@ -140,6 +142,9 @@ export interface SessionHooks {
   nativeAgent(id: string): void;
   /** 来了一条工具事件：防空转那一层要看（adr-026 §3.15） */
   tool?(id: string, patch: ToolPatch): void;
+  /** 主人点了停止（不是别的 agent、Deskmate 自己停的）/ 主人又说话了：派遣那一层据此决定叫不叫醒它 */
+  ownerStopped?(id: string): void;
+  ownerSpoke?(id: string): void;
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
@@ -422,6 +427,7 @@ export class SessionCore {
         ...(this.d.stopGraceMs === undefined
           ? {}
           : { stopGraceMs: this.d.stopGraceMs }),
+        ...(this.d.startMs === undefined ? {} : { startMs: this.d.startMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
           : {}),

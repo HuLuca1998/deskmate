@@ -31,6 +31,8 @@ export interface LiveDeps {
   quietMs?: number;
   /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
   stopGraceMs?: number;
+  /** 轮外起进程最多等多久，到点还没好就收掉报错（测试调短） */
+  startMs?: number;
   /**
    * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
    * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子

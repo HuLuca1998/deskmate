@@ -103,6 +103,13 @@ export class DirMissing extends Error {
   }
 }
 
+/** 轮外起进程（新建对话时）到点还没好：握手、建会话卡住了，已经把正在起的收掉 */
+export class StartTimeout extends Error {
+  constructor() {
+    super("agent did not finish starting in time");
+  }
+}
+
 /** 出错事件的 detail 最长这么多（contract/chat/events.ts 的 error）：超了的整项会被收的一端丢掉，原因就没了 */
 const DETAIL_MAX = 4000;
 
@@ -112,13 +119,16 @@ const fit = (text: string) =>
     ? text
     : `${text.slice(0, DETAIL_MAX / 2 - 1)}…${text.slice(-DETAIL_MAX / 2)}`;
 
-/** 起进程、跑一轮出的错记成哪一条：文件夹不在了、命令不在了的单说，别的都是「没能启动或回应」带原因 */
+/** 起进程、跑一轮出的错记成哪一条：文件夹不在了、命令不在了、迟迟没启动好的单说，别的都是「没能启动或回应」带原因 */
 export function failure(err: unknown): Extract<ChatEvent, { type: "error" }> {
+  const t = Date.now();
+  if (err instanceof StartTimeout)
+    return { t, type: "error", key: "err.chat.startTimeout" };
   const [key, detail] =
     err instanceof DirMissing
       ? ["err.chat.dirMissing", err.dir]
       : err instanceof CommandMissing
         ? ["err.chat.commandMissing", err.command]
         : ["err.chat.agentFailed", message(err)];
-  return { t: Date.now(), type: "error", key, detail: fit(detail) };
+  return { t, type: "error", key, detail: fit(detail) };
 }

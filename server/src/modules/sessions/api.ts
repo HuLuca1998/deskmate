@@ -170,7 +170,7 @@ export const sessionsApi = (service: SessionService) => ({
     return {};
   }) satisfies Handler,
   sessionsCancelTurn: (async ({ body: raw }) => {
-    await service.cancel(idOf(rec(raw).id));
+    await service.cancel(idOf(rec(raw).id), true);
     return {};
   }) satisfies Handler,
 });

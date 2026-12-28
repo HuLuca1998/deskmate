@@ -31,10 +31,18 @@ export class Courier {
   /** 等这个对话这一轮结束再发给它的话（上级排队的、打断后的新方向） */
   private readonly queued = new Map<string, Queued[]>();
   private readonly waking = new Map<string, NodeJS.Timeout>();
+  /** 这个对话现在不许叫醒（主人点了停止，等他再说话）；通知照留在盘上 */
+  private readonly muted: (id: string) => boolean;
 
-  constructor(d: { sessions: SessionService; file: JsonFile; wakeMs: number }) {
+  constructor(d: {
+    sessions: SessionService;
+    file: JsonFile;
+    wakeMs: number;
+    muted?: (id: string) => boolean;
+  }) {
     this.sessions = d.sessions;
     this.wakeMs = d.wakeMs;
+    this.muted = d.muted ?? (() => false);
     this.outbox = new Outbox(d.file);
   }
 
@@ -94,7 +102,7 @@ export class Courier {
 
   /** 攒一小会儿再发一轮话叫醒：前后脚到的并成一轮。发成功才从盘上删 */
   wake(to: string): void {
-    if (this.waking.has(to)) return;
+    if (this.waking.has(to) || this.muted(to)) return;
     const timer = setTimeout(() => {
       this.waking.delete(to);
       const s = this.sessions.raw(to);
@@ -105,7 +113,7 @@ export class Courier {
       // 归档了的不叫：发话会让它自己取消归档、重新起进程跑一轮。通知留在盘上，主人恢复它之后再投
       if (s.archivedAt !== undefined) return;
       const ns = this.outbox.pending(to);
-      if (ns.length === 0 || this.sessions.busy(to)) return;
+      if (ns.length === 0 || this.sessions.busy(to) || this.muted(to)) return;
       const from = ns.every((n) => n.from === ns[0]?.from)
         ? ns[0]?.from
         : undefined;

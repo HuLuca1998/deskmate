@@ -97,6 +97,11 @@ export class DispatchService {
   private readonly watch: Watch;
   /** 被上级暂停的：这一轮被取消不算交活，等上级再发话 */
   private readonly paused = new Set<string>();
+  /**
+   * 主人点过停止的主对话：下级的通知先不把它叫醒，等主人再说话（「停」是刹车，product.md 第 149 条的补记）。
+   * 通知留在盘上，主人下一句话那一轮结束时照常投
+   */
+  private readonly braked = new Set<string>();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
   private readonly guarded = new Set<string>();
   /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
@@ -110,6 +115,7 @@ export class DispatchService {
       sessions: deps.sessions,
       file: deps.file,
       wakeMs: deps.wakeMs ?? WAKE_MS,
+      muted: (id) => this.braked.has(id),
     });
     this.consults = new Consults(deps.sessions);
     this.watch = new Watch(deps.sessions, deps.spin);
@@ -125,6 +131,10 @@ export class DispatchService {
       settle: (id, state) => this.asks.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
+      ownerStopped: (id) => {
+        if (!this.d.sessions.raw(id)?.parent) this.braked.add(id);
+      },
+      ownerSpoke: (id) => void this.braked.delete(id),
       archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
       removing: (id, below) =>
         removeHelpers({
@@ -359,6 +369,8 @@ export class DispatchService {
       if (stop === "cancelled") return;
       this.paused.delete(id);
     }
+    // 主人刚点了停止的主对话：没投的通知不叫醒它，等主人再说话
+    if (this.braked.has(id)) return;
     // 等着发给它的话（上级排队的、打断后的新方向）：有就接着发，这一轮的结束不算交活
     const next = this.mail.next(id);
     if (next) {

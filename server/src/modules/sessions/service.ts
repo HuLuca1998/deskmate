@@ -369,6 +369,7 @@ export class SessionService extends SessionCore {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
     if (live.busy) throw new ApiError(ERRORS.chatBusy);
+    if (!notice) this.hooks?.ownerSpoke?.(id);
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
@@ -476,8 +477,10 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
-  async cancel(id: string): Promise<void> {
+  /** owner：主人自己点的停止（接口来的）；别的 agent、Deskmate 自己停的不带 */
+  async cancel(id: string, owner = false): Promise<void> {
     this.stored(id);
+    if (owner) this.hooks?.ownerStopped?.(id);
     await this.entries.get(id)?.live.cancel();
   }
 

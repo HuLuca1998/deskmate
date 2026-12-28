@@ -12,7 +12,12 @@ import type { ContentBlock, PromptCaps } from "./attachments.ts";
 import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
 import { LiveAsks } from "./live-asks.ts";
 import type { LiveDeps } from "./live-deps.ts";
-import { failure, launchEnv, sessionSetup } from "./live-launch.ts";
+import {
+  failure,
+  launchEnv,
+  StartTimeout,
+  sessionSetup,
+} from "./live-launch.ts";
 
 /**
  * 一个对话正连着的 agent 进程（adr-017 §3、§5、§7）：起进程、握手、新建或接上会话、跑一轮、
@@ -26,6 +31,8 @@ import { failure, launchEnv, sessionSetup } from "./live-launch.ts";
 const QUIET_MS = 3000;
 /** 点了停止之后给 agent 自己收尾的时间 */
 const STOP_GRACE_MS = 10_000;
+/** 轮外起进程（新建对话时）最多等这么久：这时主人没有停止键可点，卡住了只能由我们收 */
+const START_MS = 90_000;
 
 export class LiveSession {
   private readonly d: LiveDeps;
@@ -109,10 +116,32 @@ export class LiveSession {
 
   ensure(): Promise<AgentLink> {
     if (this.link) return Promise.resolve(this.link);
-    this.opening ??= this.open().finally(() => {
+    this.opening ??= this.watched().finally(() => {
       this.opening = undefined;
     });
     return this.opening;
+  }
+
+  /**
+   * 起进程、接会话，带一个看门狗：握手不回、建会话不回时，要是没有一轮在等它（新建对话那一下，界面上没有停止键），
+   * 到点就把正在起的收掉、报「没启动好」。有一轮在等的不管：主人点得了停止（cancel 的强停）
+   */
+  private async watched(): Promise<AgentLink> {
+    let slow = false;
+    const dog = setTimeout(() => {
+      if (this.running) return;
+      slow = true;
+      if (this.handshaken) this.handshaken.close();
+      else this.launching?.kill();
+    }, this.d.startMs ?? START_MS);
+    dog.unref?.();
+    try {
+      return await this.open();
+    } catch (err) {
+      throw slow ? new StartTimeout() : err;
+    } finally {
+      clearTimeout(dog);
+    }
   }
 
   private async open(): Promise<AgentLink> {
@@ -437,11 +466,15 @@ export class LiveSession {
     return "failed";
   }
 
-  /** 停下这一轮：没答的卡片回「取消」，再通知 agent */
+  /**
+   * 停下这一轮：没答的卡片回「取消」，再通知 agent。不在一轮里也可能要停：有卡在等（codex 的提问表单不挡
+   * 这一轮、网关替别人开的卡），或者 agent 在轮外接着说——一样把卡收掉、通知它停，不然停止键点了没反应
+   */
   async cancel(): Promise<void> {
+    const aside = this.quiet !== undefined;
     this.endAside();
-    if (!this.running) return;
-    this.stopAsked = true;
+    if (!this.running && !aside && this.asks.waiting === 0) return;
+    this.stopAsked = this.running;
     this.d.owner.settleSession(this.id, "cancelled");
     this.d.settle?.("cancelled");
     // agent 不理这条通知（卡死、握手时挂住、MCP 下游不回）就永远停不下来：给它一小会儿，到点还在跑就把连接关掉。
