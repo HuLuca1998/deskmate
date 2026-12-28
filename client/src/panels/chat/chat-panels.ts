@@ -198,10 +198,12 @@ export function diffLines(
   return { start: from + 1, lines, kinds };
 }
 
-/** 权限卡还没答的那些工具调用的 id：它们在等主人，不在跑 */
-export function waitingToolIds(items: readonly ChatItem[]): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const it of items) if (it.kind === "ask" && it.state === "pending" && it.ask.toolId) ids.add(it.ask.toolId);
+/** 权限卡还没答的那些工具调用：它们在等人点头，不在跑。值是等谁——主人，还是上级 agent（交给上级答的卡） */
+export function waitingToolIds(items: readonly ChatItem[]): ReadonlyMap<string, "owner" | "lead"> {
+  const ids = new Map<string, "owner" | "lead">();
+  for (const it of items)
+    if (it.kind === "ask" && it.state === "pending" && it.ask.toolId)
+      ids.set(it.ask.toolId, it.routed ? "lead" : "owner");
   return ids;
 }
 

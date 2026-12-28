@@ -177,8 +177,24 @@ export function ChatPanel({
 
   // 流式时每一批都叠出新的条目数组：直接拿它算 Set 的话每批都是新对象，所有工具行都绕过 memo 重画一遍。
   // 先收成一个稳定的键（等着的那几个工具没变，键就不变），再由键建 Set
-  const waitingKey = useMemo(() => [...waitingToolIds(folded?.items ?? [])].sort().join("\n"), [folded?.items]);
-  const waitingTools = useMemo(() => new Set(waitingKey ? waitingKey.split("\n") : []), [waitingKey]);
+  const waitingKey = useMemo(
+    () =>
+      [...waitingToolIds(folded?.items ?? [])]
+        .map(([id, who]) => `${who}\t${id}`)
+        .sort()
+        .join("\n"),
+    [folded?.items],
+  );
+  const waitingTools = useMemo(
+    () =>
+      new Map(
+        (waitingKey ? waitingKey.split("\n") : []).map((line): [string, "owner" | "lead"] => [
+          line.slice(line.indexOf("\t") + 1),
+          line.startsWith("lead\t") ? "lead" : "owner",
+        ]),
+      ),
+    [waitingKey],
+  );
 
   if (!meta)
     return (

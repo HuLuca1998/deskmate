@@ -77,6 +77,8 @@ export type ChatItem = { key: string } & (
       ask: AskContent;
       state: AskState;
       answer?: AskAnswer;
+      /** 交给上级 agent 答的（不是等主人） */
+      routed?: true;
     }
   /** 一轮没正常结束：cancelled、max_tokens、error…… */
   | { kind: "stop"; stop: string }
@@ -154,6 +156,16 @@ const sameCall = (
   mcp.server === GATEWAY_SERVER &&
   mcp.tool === call.tool &&
   (mcp.args === undefined || call.args === undefined || mcp.args === call.args);
+
+/** 有卡在等、而且等的都是上级 agent（没有一张是等主人的）：状态那一行说「等上级答复」，不说「等你答复」 */
+export function waitingOnLead(items: readonly ChatItem[]): boolean {
+  const pending = items.filter(
+    (i) => i.kind === "ask" && i.state === "pending",
+  );
+  return (
+    pending.length > 0 && pending.every((i) => i.kind === "ask" && i.routed)
+  );
+}
 
 /** 开了一轮的那句主人的话。一轮进行中引导进去的不算：往回找「这一轮」的都要越过它 */
 export const opensTurn = (item: { kind: string; steer?: true } | undefined) =>
@@ -449,6 +461,7 @@ export function foldChat(
           id: e.id,
           ask: e.ask,
           state: "pending",
+          ...(e.routed ? { routed: true as const } : {}),
         });
         break;
       case "answer": {

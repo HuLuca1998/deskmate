@@ -10,6 +10,7 @@ import {
   opensTurn,
   type ToolItem,
   toolSettled,
+  waitingOnLead,
 } from "./fold.ts";
 
 const tool = (t: number, id: string, rest: object = {}): ChatEvent => ({
@@ -335,4 +336,41 @@ test("换了 messageId 的正文、思考空一行另起一段；同一条的、
     { t: 1, type: "text", text: "b" },
   ]).items[0];
   assert.equal(plain?.kind === "text" && "msg" in plain, false);
+});
+
+test("交给上级 agent 答的卡带着标记；等的都是上级时才算「等上级答复」，有一张等主人的就不算", () => {
+  const perm = {
+    kind: "permission" as const,
+    title: "rm -rf build",
+    options: [{ id: "y", name: "Yes", kind: "allow_once" as const }],
+  };
+  const routed: ChatEvent = {
+    t: 1,
+    type: "ask",
+    id: "a1",
+    ask: perm,
+    routed: true,
+  };
+  const mine: ChatEvent = { t: 2, type: "ask", id: "a2", ask: perm };
+  const one = foldChat([routed]);
+  const card = one.items[0];
+  assert.equal(card?.kind === "ask" && card.routed, true);
+  assert.equal(waitingOnLead(one.items), true);
+  const both = foldChat([routed, mine]);
+  const own = both.items[1];
+  assert.equal(own?.kind === "ask" && own.routed, undefined);
+  assert.equal(waitingOnLead(both.items), false, "有一张是等主人的");
+  // 上级答完了：不在等了
+  const done = foldChat([
+    routed,
+    {
+      t: 3,
+      type: "answer",
+      id: "a1",
+      state: "answered",
+      answer: { kind: "permission", optionId: "y" },
+    },
+  ]);
+  assert.equal(waitingOnLead(done.items), false);
+  assert.equal(waitingOnLead([]), false);
 });

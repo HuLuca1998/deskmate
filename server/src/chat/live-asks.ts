@@ -38,7 +38,8 @@ export class LiveAsks {
     const { id, settled } = routed
       ? { id: randomUUID(), settled: routed }
       : d.owner.open(this.id, ask);
-    d.record({ t: Date.now(), type: "ask", id, ask }, true);
+    const card = { t: Date.now(), type: "ask" as const, id, ask };
+    d.record(routed ? { ...card, routed: true } : card, true);
     this.waiting += 1;
     this.host.report();
     // 改交出去的请求由接手的一方自己看 signal

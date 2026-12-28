@@ -7,6 +7,7 @@
     "running": "Working",
     "working": "Working {{duration}}",
     "waiting": "Waiting for you",
+    "waitingLead": "Waiting for the lead agent",
     "error": "Error"
   },
   "header": {
@@ -63,7 +64,8 @@
       "after": "After",
       "close": "Close"
     },
-    "waiting": "Waiting for you"
+    "waiting": "Waiting for you",
+    "waitingLead": "Waiting for the lead"
   },
   "context": {
     "items": "Included {{count}} from {{name}}",
@@ -100,6 +102,8 @@
   "ask": {
     "permission": "Needs your OK",
     "form": "Needs your answer",
+    "routed": "Waiting for the lead agent",
+    "routedForm": "It asked the lead agent a question and is waiting for the answer",
     "note": "Add a note (optional)",
     "multiMax": "Up to {{max}}",
     "submit": "Submit",

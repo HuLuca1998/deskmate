@@ -49,7 +49,7 @@ const ICONS: Record<ToolKind, typeof Terminal> = {
 export const toolIcon = (kind: ToolKind) => ICONS[kind];
 
 /** 正等主人点头的工具调用（权限卡还没答）：这些行不转圈、不计时，标「等你点头」——它们没在跑，在等你 */
-export const WaitingTools = createContext<ReadonlySet<string>>(new Set());
+export const WaitingTools = createContext<ReadonlyMap<string, "owner" | "lead">>(new Map());
 const GROUP_ICONS = { commands: Terminal, reads: FileSearch, tools: Wrench } as const;
 
 /** 改动行数：+3 −1 */
@@ -170,7 +170,7 @@ export const ToolRow = memo(function ToolRow({
 }) {
   const { t } = useT();
   const [userOpen, setUserOpen] = useState<boolean>();
-  const waiting = useContext(WaitingTools).has(tool.id);
+  const waiting = useContext(WaitingTools).get(tool.id);
   const running = !toolSettled(tool) && !waiting;
   const flooding = plainWhileFlooding(tool.output ?? "", running);
   const time = useDuration(tool.start, tool.end, running);
@@ -205,7 +205,9 @@ export const ToolRow = memo(function ToolRow({
             </span>
           ) : null}
           {waiting ? (
-            <span className="shrink-0 text-caption font-medium text-muted-foreground">{t("chat:tool.waiting")}</span>
+            <span className="shrink-0 text-caption font-medium text-muted-foreground">
+              {t(waiting === "lead" ? "chat:tool.waitingLead" : "chat:tool.waiting")}
+            </span>
           ) : (
             <>
               {time ? <span className="shrink-0 text-caption tabular-nums opacity-70">{time}</span> : null}

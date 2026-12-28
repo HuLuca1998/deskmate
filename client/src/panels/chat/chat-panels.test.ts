@@ -366,11 +366,29 @@ test("diffLines 只露改了的一段，前后带几行原样的", () => {
   assert.deepEqual(diffLines("a\n", "b\n"), { start: 1, lines: ["a", "b"], kinds: ["del", "add"] });
 });
 
-test("waitingToolIds 只认还没答的权限卡带的工具", () => {
-  const ask = (id: string, state: "pending" | "answered", toolId?: string) =>
-    ({ kind: "ask", key: id, id, state, ask: { kind: "permission", title: "t", options: [], toolId } }) as ChatItem;
-  const ids = waitingToolIds([ask("a", "pending", "t1"), ask("b", "answered", "t2"), ask("c", "pending")]);
-  assert.deepEqual([...ids], ["t1"]);
+test("waitingToolIds 只认还没答的权限卡带的工具；交给上级答的标成等上级", () => {
+  const ask = (id: string, state: "pending" | "answered", toolId?: string, routed?: true) =>
+    ({
+      kind: "ask",
+      key: id,
+      id,
+      state,
+      routed,
+      ask: { kind: "permission", title: "t", options: [], toolId },
+    }) as ChatItem;
+  const ids = waitingToolIds([
+    ask("a", "pending", "t1"),
+    ask("b", "answered", "t2"),
+    ask("c", "pending"),
+    ask("d", "pending", "t4", true),
+  ]);
+  assert.deepEqual(
+    [...ids],
+    [
+      ["t1", "owner"],
+      ["t4", "lead"],
+    ],
+  );
 });
 
 test("longMessage：超过 12 行或 900 字算长", () => {

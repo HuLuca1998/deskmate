@@ -28,6 +28,9 @@ test("不在一轮里时点停止：在等的卡收掉，状态回到就绪（�
     });
     await until(() => owner.list()[0]);
     assert.equal(sessions.list()[0]?.status, "waiting");
+    // 等主人的卡不带「交给上级」的标记
+    const card = sessions.get(meta.id).events.find((e) => e.type === "ask");
+    assert.equal(card?.type === "ask" && card.routed, undefined);
     await sessions.cancel(meta.id, true);
     // 被取消的卡对网关是「没答上」
     assert.equal(await asking, "timeout");

@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
-import { badgeOf, byProject, nested, parseCollapsed, reusableEmpty, toggled } from "./project-menu.ts";
+import {
+  badgeOf,
+  byProject,
+  nested,
+  ownerStatus,
+  parseCollapsed,
+  reusableEmpty,
+  toggled,
+  worksForLead,
+} from "./project-menu.ts";
 
 const s = (id: string, projectId: string) => ({ id, projectId }) as SessionMeta;
 
@@ -61,6 +70,14 @@ test("byProject：按项目分，组内保持原来的先后；归档的不列",
 
 test("badgeOf：在等 > 在跑（含起进程）> 出错，别的不标", () => {
   assert.equal(badgeOf("waiting"), "waiting");
+  // 正替上级干活的下级在等的是上级 agent：不亮「等你答复」，算在跑；活交了之后的卡才是等主人的
+  assert.equal(badgeOf("waiting", worksForLead({ parent: "lead", job: "working" })), "running");
+  assert.equal(badgeOf("waiting", worksForLead({ parent: "lead", job: "done" })), "waiting");
+  assert.equal(badgeOf("waiting", worksForLead({ job: "working" })), "waiting");
+  // 主人眼里的状态：等上级的算在跑，别的原样
+  assert.equal(ownerStatus({ status: "waiting", parent: "lead", job: "working" }), "running");
+  assert.equal(ownerStatus({ status: "waiting" }), "waiting");
+  assert.equal(ownerStatus({ status: "error", parent: "lead", job: "working" }), "error");
   assert.equal(badgeOf("running"), "running");
   assert.equal(badgeOf("starting"), "running");
   assert.equal(badgeOf("error"), "error");

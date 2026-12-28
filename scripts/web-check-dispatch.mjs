@@ -297,6 +297,21 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       await shot("dispatch-subchat-dark");
     }
 
+    // 等上级答权限的那个下级：卡是只读的「等上级 agent 答复」，不是主人能点的（以前画成主人的卡，点了报错）；
+    // 状态、工具那一行说的也是等上级，侧栏和标题不亮「等你答复」的点
+    await act(page.locator('[data-chat-depth]:has-text("perm")').first());
+    const routedCard = page.locator("[data-ask-routed]").first();
+    await routedCard.waitFor({ timeout: 8000 });
+    await settle();
+    step(
+      "交给上级答的卡是只读的，主人这边没有可点的卡",
+      (await routedCard.locator("button").count()) === 0 && (await page.locator("[data-ask-pending]").count()) === 0,
+    );
+    const leadWaits = await page.getByText("等上级答复").count();
+    const leadNods = await page.getByText("等上级点头").count();
+    step("状态和工具那一行说的是等上级，不是等你", leadWaits >= 1 && leadNods >= 1, `${leadWaits} / ${leadNods}`);
+    if (size.id === "wide") await shot("dispatch-ask-routed");
+
     const subNoGoal = !(await viewListed("deskmate/goal"));
     step("子对话的工作台不列目标视图（只有主对话有目标）", subNoGoal);
 

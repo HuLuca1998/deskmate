@@ -1,6 +1,7 @@
 import { MessageSquare } from "lucide-react";
 import { useEffect } from "react";
 import { type PanelMeta, setChatPanels } from "../../components/shell/panels.ts";
+import { ownerStatus } from "../../components/shell/project-menu.ts";
 import { useAllSessions } from "../../hooks/use-chat.ts";
 import { chatPanelId } from "./chat-panels.ts";
 import { cleanSessionTitle } from "./notice.ts";
@@ -19,7 +20,8 @@ export function useChatPanelSync(): void {
       chat: {
         sessionId: s.id,
         title: s.parent ? cleanSessionTitle(s.title, { step: s.step, role: s.role }) : s.title,
-        status: s.status,
+        // 标题上那颗「等你答复」的点按主人眼里的状态算：等上级 agent 的不亮
+        status: ownerStatus(s),
       },
     }));
     setChatPanels(list);

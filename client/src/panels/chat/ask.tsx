@@ -297,6 +297,41 @@ export const AskCard = memo(function AskCard({
 });
 
 /** 拒绝在左、总是允许居中、允许一次在最右（主按钮，回车就是它） */
+/**
+ * 子对话里交给上级 agent 答的那张卡（adr-026 §3.5）：只读。以前画成主人能点的样子，点了只会报
+ * 「这个请求已经不在等答复了」——它等的是上级，不是主人
+ */
+function RoutedAsk({ item }: { item: AskItem }) {
+  const { t } = useT();
+  const { ask } = item;
+  const Icon = ask.kind === "permission" && ask.toolKind ? toolIcon(ask.toolKind) : ShieldQuestion;
+  return (
+    <section
+      data-ask-routed
+      aria-label={t("chat:ask.routed")}
+      className="flex animate-[enter-fade_var(--dur-2)_var(--ease-out-soft)_backwards] flex-col gap-3 rounded-xl bg-card p-4 shadow-tile"
+    >
+      <div className="flex min-w-0 items-start gap-2.5">
+        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm font-medium">{t("chat:ask.routed")}</span>
+          <p className="m-0 text-sm break-words text-muted-foreground select-text">
+            {ask.kind === "permission" ? ask.title : t("chat:ask.routedForm")}
+          </p>
+        </div>
+      </div>
+      {ask.kind === "permission" && ask.input && ask.input !== ask.title ? (
+        <CodeView
+          code={ask.input}
+          lang={ask.toolKind === "execute" ? "bash" : /^\s*[[{]/.test(ask.input) ? "json" : "text"}
+          wrap
+          contentClassName="max-h-40"
+        />
+      ) : null}
+    </section>
+  );
+}
+
 const RANK: Record<string, number> = { reject_always: 0, reject_once: 1, allow_always: 2, allow_once: 3 };
 
 /**
@@ -307,7 +342,9 @@ function PendingAsk({ item, pending, onAnswer }: { item: AskItem; pending: boole
   const { t } = useT();
   const { ask } = item;
   const primary = useRef<HTMLButtonElement>(null);
-  useTakeFocus(primary, ask.kind === "permission" && !pending);
+  // 交给上级 agent 答的卡不抢焦点：主人答不了它
+  useTakeFocus(primary, ask.kind === "permission" && !pending && !item.routed);
+  if (item.routed) return <RoutedAsk item={item} />;
   const Icon = ask.kind === "permission" && ask.toolKind ? toolIcon(ask.toolKind) : ShieldQuestion;
   const label = t(ask.kind === "permission" ? "chat:ask.permission" : "chat:ask.form");
   const options =

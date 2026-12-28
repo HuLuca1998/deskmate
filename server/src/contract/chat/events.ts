@@ -172,7 +172,8 @@ const chatEvent = tagged("type", {
   thought: said,
   tool: obj({ t, tool: toolPatch }),
   plan: obj({ t, entries: arr(planEntry, 500, true) }),
-  ask: obj({ t, id, ask: askContent }),
+  /** routed：这张卡不是等主人，交给上级 agent 答了（adr-026 §3.5）；界面画成只读的「等上级答复」 */
+  ask: obj({ t, id, ask: askContent, routed: opt(bool) }),
   answer: obj({ t, id, state: lit(ASK_STATES), answer: opt(askAnswer) }),
   /** 网关记的一次 MCP 调用（adr-028 §5） */
   mcp: obj({ t, call: mcpCall }),
