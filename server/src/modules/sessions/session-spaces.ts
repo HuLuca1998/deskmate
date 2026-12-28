@@ -86,6 +86,10 @@ export class SessionSpaces {
     const s = this.o.store.get(id);
     if (!s) return;
     const project = this.o.projects().get(s.projectId);
+    // 项目的文件夹不在（挪走了、外接盘没挂上）：现在开不了不等于以后开不了。存着的工作区不动、也不说话——
+    // 起进程那一步自己会报「项目的文件夹不在了」；文件夹回来以后再走到这里照常重开。
+    // 以前当成「开不出来」把 cwd、branch、base 抹掉，文件夹回来后这个对话永久改在主检出里干
+    if (!folderThere(project.path)) return;
     const got = await reopenChatSpace(this.o.chatSpaces, project, s);
     const now = this.o.store.get(id);
     if (!got || !now) return;
@@ -125,5 +129,14 @@ export class SessionSpaces {
 
   private say(id: string, text: string): void {
     this.o.note(id, { t: Date.now(), type: "notice", text });
+  }
+}
+
+/** 项目的文件夹现在在不在（原处成了文件也算不在） */
+function folderThere(dir: string): boolean {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
   }
 }
