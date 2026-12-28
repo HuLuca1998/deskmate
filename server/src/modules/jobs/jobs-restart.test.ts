@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import type { JobEvent } from "../../contract/jobs.ts";
 import { items, until } from "../sessions/harness.test.ts";
@@ -186,4 +188,50 @@ test("没答的提问重启后还留着：管理者晚到的答复照样收", as
     decision: "1",
   });
   assert.equal(a.answered, "r1");
+});
+
+test("jobs__wait 的游标跟着存盘：重启后接着上次取到的地方给，不跳过没取走的事件、挂满超时回空", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold cur",
+    workspace: "shared",
+  });
+  const s = String(r.session);
+  await until(() => got(w).some((p) => p.includes("TASK:hold cur")));
+  await w.task(s, "task__tell", {
+    text: "first thing",
+    kind: "risk",
+    level: "attention",
+  });
+  // 等前面的存盘都写完：之后只有「游标往前挪了」这一件事
+  await new Promise((done) => setTimeout(done, 350));
+  const first = await w.call("jobs__wait", { after: 0, timeout_s: 1 });
+  const seen = Number(first.next);
+  assert.ok(seen > 0, "取走了第一条");
+  w.store.flush();
+  const onDisk = JSON.parse(
+    fs.readFileSync(path.join(w.ctx.root, "jobs.json"), "utf8"),
+  ) as { managers: { waitCursor?: number }[] };
+  assert.equal(onDisk.managers[0]?.waitCursor, seen, "游标落了盘");
+  // 之后又来一条要它管的，还没取就重启了
+  await w.task(s, "task__ask", {
+    question: "Which one?",
+    options: ["a", "b"],
+    no_default: true,
+  });
+  const w2 = await reboot(w);
+  const t0 = Date.now();
+  const again = await w2.call("jobs__wait", { timeout_s: 2 });
+  const events = again.events as JobEvent[];
+  assert.ok(Date.now() - t0 < 1500, "有没取走的事件：马上回，不挂到超时");
+  assert.ok(
+    events.some((e) => e.kind === "ask"),
+    "重启前没取走的那条还给",
+  );
+  assert.ok(
+    events.every((e) => e.seq > seen),
+    "取过的不再给",
+  );
+  assert.equal(w2.store.managers[0]?.waitCursor, Number(again.next));
 });

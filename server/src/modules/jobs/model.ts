@@ -33,6 +33,8 @@ export interface Manager {
   ceiling: Tier;
   createdAt: number;
   lastSeenAt?: number;
+  /** jobs__wait 上次给到第几条事件：没带游标来等时从这里接着给（跟着存盘，重启后不跳过没取走的） */
+  waitCursor?: number;
 }
 
 export interface Ask {
@@ -209,6 +211,7 @@ const readManager = obj({
   ceiling: lit(TIERS),
   createdAt: num,
   lastSeenAt: opt(num),
+  waitCursor: opt(int),
 });
 
 const readAsk = obj({

@@ -174,21 +174,24 @@ export function events(e: Engine, m: Manager, a: Record<string, unknown>): Out {
   };
 }
 
-const lastGiven = new Map<string, number>();
-
+/**
+ * 没带游标来等：接着这个管理者上次取到的地方给。游标记在管理者的连接上、跟着存盘——以前是这个文件里的一张内存表，
+ * app 重启后回到「现在」：重启前没取走的事件被跳过，这次调用挂满超时回空
+ */
 export async function wait(
   e: Engine,
   m: Manager,
   a: Record<string, unknown>,
 ): Promise<Out> {
   const after =
-    typeof a.after === "number"
-      ? a.after
-      : (lastGiven.get(m.id) ?? e.store.lastSeq);
+    typeof a.after === "number" ? a.after : (m.waitCursor ?? e.store.lastSeq);
   await e.waitFor(m.id, after, num(a.timeout_s, 1, 240, 60) * 1000);
   const got = e.store.eventsAfter(after, (x) => x.manager === m.id, 200);
   const next = got.events.at(-1)?.seq ?? after;
-  lastGiven.set(m.id, next);
+  if (m.waitCursor !== next) {
+    m.waitCursor = next;
+    e.store.saveJobs();
+  }
   const mine = e.store.jobs.filter((j) => j.manager === m.id);
   return {
     ok: {
