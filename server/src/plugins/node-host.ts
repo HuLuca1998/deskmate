@@ -6,6 +6,7 @@ import {
   TOOL_TIMEOUT_S,
 } from "../contract/plugins/commands.ts";
 import { PLUGIN_API_VERSION } from "../contract/plugins/version.ts";
+import { childEnv } from "../env/child-env.ts";
 import type { EventHub } from "../http/events-hub.ts";
 import type { PluginToolHub } from "../mcp/plugin-tools.ts";
 import type { PluginHosts } from "../modules/plugins/service.ts";
@@ -351,12 +352,9 @@ export class NodePluginHosts implements PluginHosts {
     const { dataDir, cacheDir } = this.d.dirs(id);
     fs.mkdirSync(dataDir, { recursive: true });
     fs.mkdirSync(cacheDir, { recursive: true });
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(
-        (e): e is [string, string] => typeof e[1] === "string",
-      ),
-    );
-    Object.assign(env, this.d.env?.(id));
+    // 和 agent、MCP 下游一样用主人 shell 的那份环境（adr-018 §1）。以前用的是 app 自己的：从程序坞打开时
+    // PATH 只有系统那几个目录，插件按名字起命令行工具（brew 装的 git、node、数据库客户端）找不到
+    const env = { ...childEnv(), ...this.d.env?.(id) };
     if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
     const child = this.d.supervisor.spawn({
       key: `plugin:${id}`,

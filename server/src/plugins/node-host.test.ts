@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
 import { readPluginList } from "../contract/plugins/info.ts";
 import { readProcesses } from "../contract/processes.ts";
+import { childEnv, setChildEnv } from "../env/child-env.ts";
 import { callFailed } from "./node-host.ts";
 import { alive, until, withPlugin } from "./node-host-harness.test.ts";
 import { RemoteError } from "./rpc.ts";
@@ -157,10 +158,14 @@ test("推给页面：页面 broadcast 带 from，命令 ctx.emit 不带", async 
   }
 });
 
-test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一处）和运行模式", async () => {
+test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一处）和运行模式；底子是主人 shell 的那份", async () => {
+  // 主人 shell 里才有的变量（app 自己的环境里没有）：登记成子进程环境，插件进程该拿得到
+  const before = childEnv();
+  setChildEnv({ ...before, DESKMATE_TEST_SHELL_MARK: "from-shell" });
   const p = await withPlugin();
   try {
     const e = (await p.call("env")).data as Record<string, string>;
+    assert.equal(e.shellMark, "from-shell");
     assert.ok(e.dataDir, "ctx.dataDir 是空的");
     assert.equal(e.envData, e.dataDir);
     assert.equal(e.envCache, e.cacheDir);
@@ -168,6 +173,7 @@ test("插件进程的环境带着自己的数据、缓存目录（和 ctx 同一
     assert.equal(e.mode, "test");
   } finally {
     await p.dispose();
+    setChildEnv(before);
   }
 });
 
