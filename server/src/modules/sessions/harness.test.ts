@@ -509,7 +509,9 @@ export function setup(
   };
 }
 
-export async function until<T>(fn: () => T | undefined, ms = 2000): Promise<T> {
+// 默认等 5 秒：整套测试并着跑、机器忙的时候（真 git 开工作区、起假进程）2 秒不够，隔三差五有测试超时；
+// 条件一成立就返回，平时不会多等
+export async function until<T>(fn: () => T | undefined, ms = 5000): Promise<T> {
   const end = Date.now() + ms;
   for (;;) {
     const got = fn();
