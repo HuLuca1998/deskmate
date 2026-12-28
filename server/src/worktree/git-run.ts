@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { childEnv } from "../env/child-env.ts";
 
 /** git 子进程的受控运行参数。 */
 export interface GitRunOptions {
@@ -61,7 +62,9 @@ export async function runGit(
   return new Promise((resolve, reject) => {
     const child = spawn(o.git ?? "git", [...prefix, ...args], {
       cwd: o.cwd,
-      env: gitEnv(o.env ?? process.env),
+      // 不给环境就用主人 shell 的那份（adr-018 §1，和 agent、MCP 下游、插件进程同一份）：从程序坞启动时
+      // app 自己的 PATH 只有系统的几个目录，git 只装在 Homebrew 里的机器上会打到 /usr/bin/git 的空壳
+      env: gitEnv(o.env ?? childEnv()),
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
