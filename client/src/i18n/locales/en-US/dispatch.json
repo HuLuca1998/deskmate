@@ -25,7 +25,11 @@
     "name": "Name",
     "runtime": "Runtime",
     "context": "Context",
-    "done": "Done ({{count}})"
+    "done": "Done ({{count}})",
+    "stopAll": "Stop everything: the {{count}} helpers still working in this tree, and the lead",
+    "stopAllAsk": "Stop the {{count}} helpers still working and the lead's turn? Changes already made are kept.",
+    "stopAllConfirm": "Stop all",
+    "stopAllCancel": "Not now"
   },
   "roles": {
     "title": "Sub-agents",

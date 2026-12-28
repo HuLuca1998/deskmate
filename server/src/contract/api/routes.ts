@@ -137,6 +137,7 @@ export const ROUTES = {
   sessionsQueuePrompt: route("POST", "/api/v1/sessions/queuePrompt"),
   sessionsTakeQueued: route("POST", "/api/v1/sessions/takeQueued"),
   sessionsCancelTurn: route("POST", "/api/v1/sessions/cancelTurn"),
+  sessionsStopTree: route("POST", "/api/v1/sessions/stopTree"),
   sessionsUndoReceipt: route("POST", "/api/v1/sessions/undoReceipt"),
   ownerListRequests: route("GET", "/api/v1/owner/listRequests"),
   ownerAnswerRequest: route("POST", "/api/v1/owner/answerRequest"),

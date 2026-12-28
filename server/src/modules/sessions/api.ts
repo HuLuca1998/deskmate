@@ -184,6 +184,13 @@ export const sessionsApi = (service: SessionService) => ({
     await service.undoReceipt(idOf(b.id), b.call, b.action);
     return {};
   }) satisfies Handler,
+  /** 整棵任务树停下：名下在干的下级都停，这个对话自己这一轮也停（算主人点的停止）；回停了哪几个下级 */
+  sessionsStopTree: (async ({ body: raw }) => {
+    const id = idOf(rec(raw).id);
+    const stopped = service.stopTree(id);
+    await service.cancel(id, true);
+    return { stopped };
+  }) satisfies Handler,
   sessionsCancelTurn: (async ({ body: raw }) => {
     await service.cancel(idOf(rec(raw).id), true);
     return {};

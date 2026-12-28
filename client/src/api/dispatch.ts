@@ -49,3 +49,12 @@ export const updateGoal = async (session: string, action: GoalAction, note?: str
 /** 这个对话所在的整棵任务树；读不懂回 null */
 export const getTaskTree = async (id: string): Promise<TaskNode | null> =>
   readTaskNode(await request(ROUTES.sessionsGetTree, { query: { id } })) ?? null;
+
+/**
+ * 整棵任务树停下（product.md 第 159 条）：id 这个对话名下在干的下级都停掉、标成被停，它自己这一轮也停；
+ * 回停了几个下级
+ */
+export const stopTaskTree = async (id: string): Promise<number> => {
+  const r = (await request(ROUTES.sessionsStopTree, { body: { id } })) as { stopped?: unknown } | null;
+  return Array.isArray(r?.stopped) ? r.stopped.length : 0;
+};

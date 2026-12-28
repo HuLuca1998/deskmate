@@ -25,7 +25,11 @@
     "name": "名称",
     "runtime": "运行时间",
     "context": "上下文",
-    "done": "已完成（{{count}}）"
+    "done": "已完成（{{count}}）",
+    "stopAll": "全部停下：这棵任务树里还在干的 {{count}} 个下级和主对话",
+    "stopAllAsk": "停下 {{count}} 个还在干的下级和主对话这一轮？已经做的改动都留着。",
+    "stopAllConfirm": "全部停下",
+    "stopAllCancel": "先不停"
   },
   "roles": {
     "title": "子代理",

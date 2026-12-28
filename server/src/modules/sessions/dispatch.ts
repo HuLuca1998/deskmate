@@ -31,6 +31,7 @@ import { closeSpace, type Spaces, spaceOf } from "./dispatch-space.ts";
 import { markOf, startHelper } from "./dispatch-start.ts";
 import { Watch } from "./dispatch-watch.ts";
 import type { SessionService } from "./service.ts";
+import { descendants } from "./session-tree.ts";
 
 /**
  * 派子 agent（adr-026）：一个 agent 经网关的工具启动另一个 agent 的对话当下级，可以多层。
@@ -135,6 +136,7 @@ export class DispatchService {
         if (!this.d.sessions.raw(id)?.parent) this.braked.add(id);
       },
       ownerSpoke: (id) => void this.braked.delete(id),
+      stopTree: (id) => this.stopAll(id),
       archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
       removing: (id, below) =>
         removeHelpers({
@@ -498,6 +500,15 @@ export class DispatchService {
     this.asks.settle(id, "cancelled");
     void this.d.sessions.cancel(id);
     return [...out, id];
+  }
+
+  /** 主人要整棵停下：名下每一路（连它们各自的下级）都停掉、标成被停；回这一下停掉的在干的那几个 */
+  private stopAll(root: string): string[] {
+    const working = descendants(this.d.sessions.all(), root)
+      .filter((c) => c.job === "working")
+      .map((c) => c.id);
+    for (const c of this.children(root)) this.stopTree(c.id);
+    return working;
   }
 
   /** 停掉一个下级和它名下的全部：先标成被停（它们的收尾不再往上报），再取消 */

@@ -126,3 +126,34 @@ test("别的 agent、Deskmate 自己停的不算刹车：下级交活照常叫�
     t.sessions.shutdown();
   }
 });
+
+test("整棵任务树停下：名下在干的下级（连它们各自的下级）都被停、标成被停，不往上报；回停了哪几个", async () => {
+  const t = await tree();
+  try {
+    t.sessions.send(t.lead, "TASK:hold lead");
+    await t.holding("lead");
+    const kid = await t.start(t.lead, "TASK:hold kid");
+    await t.holding("kid");
+    const grand = await t.start(kid, "TASK:hold grand");
+    await t.holding("grand");
+    // 接口做的就是这两步：先停名下的，再停这个对话自己这一轮（算主人点的）
+    const stopped = t.sessions.stopTree(t.lead);
+    await t.sessions.cancel(t.lead, true);
+    assert.deepEqual([...stopped].sort(), [kid, grand].sort());
+    await until(() =>
+      [t.lead, kid, grand].some((id) => t.sessions.busy(id)) ? undefined : true,
+    );
+    assert.equal(t.sessions.raw(kid)?.job, "stopped");
+    assert.equal(t.sessions.raw(grand)?.job, "stopped");
+    await tick(120);
+    assert.equal(
+      t.told(t.lead).filter((e) => e.type === "notice").length,
+      0,
+      "被停的不往上报、主对话没被叫醒",
+    );
+    // 没派过下级的对话：没什么可停的
+    assert.deepEqual(t.sessions.stopTree(grand), []);
+  } finally {
+    t.sessions.shutdown();
+  }
+});

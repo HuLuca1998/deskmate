@@ -146,6 +146,8 @@ export interface SessionHooks {
   /** 主人点了停止（不是别的 agent、Deskmate 自己停的）/ 主人又说话了：派遣那一层据此决定叫不叫醒它 */
   ownerStopped?(id: string): void;
   ownerSpoke?(id: string): void;
+  /** 主人要把这棵任务树整个停下：名下在干的下级都停掉，回停了哪几个（主对话自己这一轮由调用方停） */
+  stopTree?(id: string): string[];
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
@@ -214,6 +216,15 @@ export class SessionCore {
 
   /** 不是因为一轮结束而空下来的（进程起好了、轮外等着的卡答完了）；SessionService 里接上 */
   protected freed(_id: string): void {}
+
+  /**
+   * 整棵任务树停下（任务总览里的「全部停下」，product.md 第 159 条）：名下在干的下级交给派遣那一层停，
+   * 回停了哪几个；没有派遣层、没派过下级就是空的。这个对话自己那一轮由调用方接着停
+   */
+  stopTree(id: string): string[] {
+    this.stored(id);
+    return this.hooks?.stopTree?.(id) ?? [];
+  }
 
   /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
 
