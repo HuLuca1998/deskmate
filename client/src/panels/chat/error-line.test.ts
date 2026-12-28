@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { errorLine, replyEnds, turnFailed } from "./chat-panels.ts";
+import { errorLine, replyEnds, stopsAfterError, turnFailed } from "./chat-panels.ts";
 
 /** 对话里出错的那一行（items.tsx 的 ErrorRow）：标题不把没填的占位符露给主人，细节露全了就不再给展开 */
 
@@ -81,4 +81,25 @@ test("replyEnds：Deskmate 的通知叫起来的那段回答不挂「重试」�
   assert.deepEqual([...ends.keys()], ["a", "b"]);
   assert.equal(ends.get("a")?.text, "做 X");
   assert.equal(ends.get("b"), undefined, "通知之后的回答不带那句更早的话");
+});
+
+test("没正常结束的一轮：「重试」挂在那条 stop 上，前面那段正文只留「复制」；通知叫起来的不带原话", () => {
+  const items = [
+    { kind: "user", key: "u1", text: "做 X" },
+    { kind: "text", key: "a" },
+    { kind: "stop", key: "s1", stop: "cancelled" },
+    { kind: "user", key: "u2", text: "做 Y" },
+    { kind: "error", key: "e1" },
+    { kind: "stop", key: "s2", stop: "error" },
+    { kind: "notice", key: "n1", text: "helper finished" },
+    { kind: "stop", key: "s3", stop: "cancelled" },
+  ];
+  const ends = replyEnds(items, false);
+  assert.deepEqual([...ends.keys()], ["a", "s1", "s2", "s3"]);
+  assert.equal(ends.get("a"), undefined, "正文只留复制");
+  assert.equal(ends.get("s1")?.text, "做 X");
+  assert.equal(ends.get("s2")?.text, "做 Y", "一个字没回的出错轮也能重试");
+  assert.equal(ends.get("s3"), undefined);
+  // 紧跟在出错提示后面的那条不再重复一句话；被停下的照常说「已停止」
+  assert.deepEqual([...stopsAfterError(items)], ["s2"]);
 });

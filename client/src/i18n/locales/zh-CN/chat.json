@@ -94,6 +94,7 @@
     "cancelled": "已停止",
     "maxTokens": "达到输出上限，停了",
     "refusal": "agent 拒绝了这个请求",
+    "error": "这一轮出错了，没跑完",
     "other": "这一轮没正常结束（{{reason}}）"
   },
   "ask": {

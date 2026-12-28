@@ -426,7 +426,8 @@ export function longMessage(text: string): { lines: number; long: boolean } {
 /**
  * 哪几段正文是「一轮回答的最后一段」：底下挂「复制」「重试」（AI Elements 的 Message Actions）。
  * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。值是这一轮主人说的那条（「重试」带着原话和附件再发一遍；
- * 对话开头没有主人的话时为 undefined）
+ * 对话开头没有主人的话时为 undefined）。
+ * 没正常结束的一轮（被停下、出错、一个字没回）收在它那条 stop 上：「重试」挂在那一行，前面那段正文只留「复制」
  */
 export function replyEnds<T extends { kind: string; key: string; steer?: true }>(
   items: readonly T[],
@@ -443,6 +444,10 @@ export function replyEnds<T extends { kind: string; key: string; steer?: true }>
       lastText = undefined;
       // Deskmate 的通知叫起来的那一轮（下级交活之类）没有主人的原话可重发：不挂「重试」，不然发出去的是更早那句
       question = it.kind === "user" ? it : undefined;
+    } else if (it.kind === "stop") {
+      if (lastText) out.set(lastText, undefined);
+      lastText = undefined;
+      out.set(it.key, question);
     } else if (it.kind === "text") lastText = it.key;
   }
   if (lastText && !running) out.set(lastText, question);
@@ -466,6 +471,17 @@ export function errorLine(
   const head = first.length > ERROR_HEAD ? `${first.slice(0, ERROR_HEAD - 1)}…` : first;
   const title = head ? say(head) : say("").replace(/\s*[\uFF1A:]\s*$/, "");
   return { title, more: all !== "" && !(head === all && title.includes(head)) };
+}
+
+/**
+ * 紧跟在出错提示后面的那些「这一轮出错了」（stop 是 error）：上面那条已经说了怎么回事，
+ * 这一行不再重复一句话，只留「重试」
+ */
+export function stopsAfterError(items: readonly { kind: string; key: string; stop?: string }[]): Set<string> {
+  const out = new Set<string>();
+  for (const [i, it] of items.entries())
+    if (it.kind === "stop" && it.stop === "error" && items[i - 1]?.kind === "error") out.add(it.key);
+  return out;
 }
 
 /** 上一轮是出错收场的（agent 报错、进程退了）：最后一条是那一轮留下的 stop，原因是 error */

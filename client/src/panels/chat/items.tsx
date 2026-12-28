@@ -79,6 +79,7 @@ const STOPS: Record<string, string> = {
   max_tokens: "chat:stop.maxTokens",
   max_turn_requests: "chat:stop.maxTokens",
   refusal: "chat:stop.refusal",
+  error: "chat:stop.error",
 };
 
 function ErrorRow({ item }: { item: Of<"error"> }) {
@@ -166,6 +167,7 @@ export const ItemView = memo(function ItemView({
   onAnswer,
   replyEnd,
   question,
+  bare,
 }: {
   item: ChatItem;
   sessionId: string;
@@ -176,6 +178,8 @@ export const ItemView = memo(function ItemView({
   replyEnd?: boolean;
   /** 这一轮主人说的那条：回答底下的「重试」带着原话和附件再发一遍 */
   question?: Of<"user"> | undefined;
+  /** 这条 stop 紧跟在出错提示后面：不再重复一句话，只留「重试」 */
+  bare?: boolean;
 }) {
   const resend = useContext(Resend);
   const { t } = useT();
@@ -217,13 +221,30 @@ export const ItemView = memo(function ItemView({
       return <AskCard item={item} pending={answering} onAnswer={onAnswer} />;
     case "context":
       return <ContextItem sources={item.sources} />;
-    case "stop":
+    case "stop": {
+      // 没正常结束的一轮（被停下、出错）也能重试：把这一轮主人说的那句连附件再发一遍
+      const retry =
+        resend && question ? (
+          <TipButton
+            label={t("chat:reply.retry")}
+            variant="ghost"
+            size="icon-xs"
+            data-turn-retry=""
+            onClick={() => resend(question.text, question.files ?? [])}
+            className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+          >
+            <RotateCcw />
+          </TipButton>
+        ) : null;
+      if (bare) return retry ? <div className="-mt-1.5 flex h-7 items-center">{retry}</div> : null;
       return (
-        <div className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+        <div className="flex h-7 items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
           <OctagonX className="size-3.5" aria-hidden />
           {t(STOPS[item.stop] ?? "chat:stop.other", { reason: item.stop })}
+          {retry}
         </div>
       );
+    }
     case "error":
       return <ErrorRow item={item} />;
   }

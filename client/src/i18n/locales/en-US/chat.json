@@ -94,6 +94,7 @@
     "cancelled": "Stopped",
     "maxTokens": "Hit the output limit",
     "refusal": "The agent refused",
+    "error": "This turn hit an error and did not finish",
     "other": "The turn ended early ({{reason}})"
   },
   "ask": {

@@ -26,6 +26,7 @@ import {
   pinnedPlan,
   replyEnds,
   sessionIdFromPanel,
+  stopsAfterError,
   turnBusy,
   turnFailed,
   waitingToolIds,
@@ -193,6 +194,7 @@ export function ChatPanel({
   const pinned = pinnedPlan(folded, running);
   // 一遍扫过去；传给每条的是布尔，不影响条目的 memo
   const ends = replyEnds(feed.items, running);
+  const bareStops = stopsAfterError(feed.items);
   // 还没说过话：标题、输入框、建议排在正中间（上面的对话区和下面的建议条各占一半剩下的高度），
   // 输入框还是同一个、不换位置重挂；说出第一句后下面那条撤掉，输入框落回底部
   const empty =
@@ -258,6 +260,7 @@ export function ChatPanel({
                               onAnswer={answer}
                               replyEnd={ends.has(item.key)}
                               question={askedBy(ends.get(item.key))}
+                              bare={bareStops.has(item.key)}
                             />
                           </div>
                         ),
