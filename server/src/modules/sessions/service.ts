@@ -443,6 +443,8 @@ export class SessionService extends SessionCore {
     this.stored(id);
     const e = this.entries.get(id);
     if (!e?.live.busy) return this.send(id, text, undefined, files);
+    // 这一轮主人的话还没发出去（等开场文字、正在压缩）：现在送进去会并进 /compact，或压缩一停就丢了
+    if (e.live.unsent) throw new ApiError(ERRORS.chatSteerFailed);
     const { refs, attach } = this.extras(id, text, files, false);
     // 附件按这家收得下的转（adr-033 §5）：一轮在跑，握手早回来了
     const caps = e.live.hello;

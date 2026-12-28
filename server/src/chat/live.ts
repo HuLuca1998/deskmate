@@ -92,6 +92,11 @@ export class LiveSession {
     return this.running;
   }
 
+  /** 主人那句还没发给 agent（在等开场文字、正在压缩）：这时别往这一轮里送话，会并进 /compact 那一轮 */
+  get unsent(): boolean {
+    return this.holding;
+  }
+
   /** 进程连着（会话已经接上）：这时对话存的配置项就是 agent 刚报的 */
   get connected(): boolean {
     return this.link !== undefined;

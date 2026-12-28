@@ -65,3 +65,30 @@ test("引导：这家现在收不了就报 steerFailed，对话里不多记一�
   );
   sessions.shutdown();
 });
+
+test("引导：正在压缩上下文时不收，不并进 /compact 那一轮", async () => {
+  const { projects, sessions, agents } = setup(undefined, {
+    resume: true,
+    steer: true,
+  });
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  let done = (_stop: string) => {};
+  agents.compact.next = () =>
+    new Promise((res) => {
+      done = res;
+    });
+  sessions.send(meta.id, "/compact");
+  await until(() => agents.prompts.length === 1);
+  assert.equal(agents.prompts[0], "/compact", "这一轮现在是压缩");
+  await assert.rejects(sessions.steerTurn(meta.id, "also b"), /steerFailed/);
+  assert.ok(!agents.log.some((l) => l.startsWith("steer")), "没送给 agent");
+  const said = sessions.get(meta.id).events.filter((e) => e.type === "user");
+  assert.equal(said.length, 1, "对话里没多记一句");
+  done("end_turn");
+  await until(() =>
+    sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
+  );
+  sessions.shutdown();
+});
