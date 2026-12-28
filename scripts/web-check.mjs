@@ -6,6 +6,7 @@
  * 浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
  *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|client] [--themes]
+ *   DESKMATE_CHROMIUM=<浏览器可执行文件>：不用 Playwright 自带的浏览器（没装时），用机器上已有的
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -57,7 +58,11 @@ async function loadPlaywright() {
     console.error("找不到 Playwright：npm i -g playwright && npx playwright install chromium，或设 PLAYWRIGHT_MODULE");
     process.exit(2);
   }
-  return import(pathToFileURL(found).href);
+  const pw = await import(pathToFileURL(found).href);
+  // Playwright 自带的浏览器没装（装要下载）时，指一个机器上已有的 Chromium / Chrome for Testing 也能跑
+  const executablePath = process.env.DESKMATE_CHROMIUM;
+  if (!executablePath) return pw;
+  return { chromium: { launch: (opts = {}) => pw.chromium.launch({ ...opts, executablePath }) } };
 }
 
 /** 起一个无头服务，等它打出 READY <地址>；可选追加环境变量（如 DESKMATE_SEED） */
