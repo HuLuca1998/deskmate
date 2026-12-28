@@ -151,6 +151,9 @@ export interface SessionHooks {
   removing?(id: string, below: readonly StoredSession[]): Promise<void>;
 }
 
+/** 记录到了这么多条就不再数有过几轮（hadTurns）：一轮都没有过的对话没有这么长 */
+const TURN_SCAN = 200;
+
 interface Entry {
   live: LiveSession;
   recorder: Recorder;
@@ -302,6 +305,20 @@ export class SessionCore {
     return s;
   }
 
+  /**
+   * 这个对话以前有过别的轮次。正在跑的这一轮不算：它的 turnStart 在起进程之前就记了（send）。
+   * 记录长的不数，早就有过
+   */
+  private hadTurns(id: string): boolean {
+    const e = this.entries.get(id);
+    e?.recorder.flush();
+    if (this.d.store.count(id) >= TURN_SCAN) return true;
+    const turns = this.d.store
+      .read(id)
+      .filter((x) => x.type === "turnStart").length;
+    return turns > (e?.live.busy ? 1 : 0);
+  }
+
   /** 给界面看的配置项：进程连着就是存着的那份，没连着换成模型表里最新的选项（freshConfig） */
   protected configOf(s: StoredSession): SessionMeta["config"] {
     if (this.entries.get(s.id)?.live.connected) return s.config;
@@ -349,6 +366,7 @@ export class SessionCore {
         version: this.d.version,
         owner: this.d.owner,
         stored: () => this.stored(id),
+        hadTurns: () => this.hadTurns(id),
         record: (e, now) => {
           recorder.add(e, now);
           if (e.type === "tool") this.hooks?.tool?.(id, e.tool);

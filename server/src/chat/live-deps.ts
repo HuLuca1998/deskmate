@@ -13,6 +13,11 @@ export interface LiveDeps {
   owner: OwnerService;
   /** 存盘里的这个对话（每次取最新的） */
   stored(): StoredSession;
+  /**
+   * 这个对话以前有过别的轮次（正在跑的这一轮不算）。一轮都没有过的，agent 那边接不上旧会话也没丢什么：
+   * 不提「之前说过的它不记得了」
+   */
+  hadTurns(): boolean;
   /** 记一条事件；now 要马上推 */
   record(event: ChatEvent, now?: boolean): void;
   meta(patch: MetaPatch & { acpId?: string }): void;

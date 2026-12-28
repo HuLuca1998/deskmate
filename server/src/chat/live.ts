@@ -179,8 +179,10 @@ export class LiveSession {
         // 卡在接旧会话时被强停（连接被关掉了）：不是接不上，上下文没丢——不记「不记得了」，这一轮照停下收
         if (!config && this.stopForced)
           throw new Error("stopped while opening");
-        // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
-        if (!config)
+        // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了。
+        // 一轮都没有过的对话不提：没说过话的会话 codex 不落盘，blank 又只记在内存里，
+        // app 重启、归档再恢复之后照样会来接、照样接不上，可什么也没丢
+        if (!config && d.hadTurns())
           d.record({
             t: Date.now(),
             type: "error",
