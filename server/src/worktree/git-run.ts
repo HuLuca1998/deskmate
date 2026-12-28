@@ -26,6 +26,16 @@ export function gitEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 const WRITE_TIMEOUT_MS = 120_000;
 
 /**
+ * 出错那一行带回去最长这么多。git 的报错常是「fatal: 干什么 '<很长的路径>': 原因」，
+ * 只留开头会把最后的原因截掉（实测：…/.git': Per），所以太长时留头留尾
+ */
+const DETAIL_MAX = 200;
+const fit = (line: string) =>
+  line.length <= DETAIL_MAX
+    ? line
+    : `${line.slice(0, DETAIL_MAX / 2 - 1)}…${line.slice(-DETAIL_MAX / 2)}`;
+
+/**
  * 无 shell、限时限量运行独立 worktree 所需的 Git 命令。
  * write 用于创建或清理 worktree，限时更长，并禁用 ext 传输。
  */
@@ -99,13 +109,13 @@ export async function runGit(
         finish(
           new ApiError(ERRORS.gitFailed, {
             exitCode: code ?? -1,
-            detail: (
+            detail: fit(
               stderr
                 .toString()
                 .split(/\r?\n/)
                 .filter((line) => line.trim())
-                .at(-1) ?? ""
-            ).slice(0, 200),
+                .at(-1) ?? "",
+            ),
           }),
         );
     });
