@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
-import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { message } from "../../chat/live-launch.ts";
 import type { StoredSession } from "../../chat/store.ts";
@@ -9,7 +8,6 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
 import { withCompact } from "../../contract/chat/compact.ts";
 import type { AskContent, ChatEvent } from "../../contract/chat/events.ts";
-import type { McpCall } from "../../contract/chat/tool-views.ts";
 import {
   AGENT_IDS,
   type AgentId,
@@ -19,7 +17,6 @@ import {
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
-import type { ToolOrigin } from "../../mcp/plugin-tools.ts";
 import {
   openChatSpace,
   renameChatSpace,
@@ -41,29 +38,17 @@ import { descendants, openTurn } from "./session-tree.ts";
  * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；单个对话的元数据变了推那一条 sessions.meta，清单增删推整张 sessions.changed（同一拍里的多次并成一次）。
  */
 
-/**
- * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
- * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
- */
-const TOOL_ASK_MS = 45_000;
-
 import {
   childFields,
   type Mounts,
-  SessionCore,
   type SessionDeps,
   type SessionHooks,
 } from "./service-core.ts";
-import {
-  type GatewayTool,
-  type ToolAnswer,
-  toolAnswer,
-  toolAsk,
-} from "./tool-ask.ts";
+import { SessionGateway } from "./service-gateway.ts";
 
 export type { Mounts, SessionDeps, SessionHooks };
 
-export class SessionService extends SessionCore {
+export class SessionService extends SessionGateway {
   async listAgents(): Promise<AgentInfo[]> {
     return Promise.all(
       AGENT_IDS.map(async (id) => {
@@ -107,30 +92,6 @@ export class SessionService extends SessionCore {
   /** 下一轮要附给 agent 的话 */
   private readonly notes = new Map<string, string[]>();
 
-  /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
-  originOfMount(token: string): ToolOrigin | undefined {
-    const s = this.d.store.list().find((x) => x.mount === token);
-    if (!s) return undefined;
-    const name = this.projectName(s.projectId);
-    // 对等通信还没做：对话都是主人自己的（adr-027 §9.3）
-    return {
-      session: s.id,
-      project: s.projectId,
-      ...(name ? { projectName: name } : {}),
-      agent: s.agent, // 插件接口 3.0：插件没有常驻，不能再靠开场带入时记下来
-      audience: "owner",
-    };
-  }
-
-  /** 项目名给插件看（不给路径）；项目没了回 undefined */
-  private projectName(id: string): string | undefined {
-    try {
-      return this.d.projects().get(id).name;
-    } catch {
-      return undefined;
-    }
-  }
-
   /**
    * 主人点了回执的撤回 / 恢复（adr-027 §9.4）：找到那次调用的插件和回执，交给插件；
    * 做完记一条 receipt 事件，下一轮给 agent 附一句。插件没在跑、做不成回 50212。
@@ -160,42 +121,6 @@ export class SessionService extends SessionCore {
     );
     const notes = this.notes.get(id) ?? [];
     this.notes.set(id, [...notes, receiptNote(action, target.title)]);
-  }
-
-  /** 对话的 MCP 挂载令牌（还没连过进程的没有） */
-  mountOf(id: string): string | undefined {
-    return this.d.store.list().find((x) => x.id === id)?.mount;
-  }
-
-  /** 网关的一次调用记进挂载所属的对话（adr-028 §5）；不属于哪个对话的（命令行挂的）不记 */
-  recordCall(token: string, call: McpCall): void {
-    const session = this.originOfMount(token)?.session;
-    if (session)
-      this.entry(session).recorder.add(
-        { t: Date.now(), type: "mcp", call },
-        true,
-      );
-  }
-
-  /**
-   * MCP 网关要主人点头（工具没设成「直接用」）：在调用它的那个对话里开一张权限卡。
-   * 挂载不属于哪个连着进程的对话（命令行挂的）回 undefined，网关照旧让主人去设置里放行。
-   */
-  async askTool(
-    token: string,
-    tool: GatewayTool,
-    waitMs = TOOL_ASK_MS,
-  ): Promise<ToolAnswer | undefined> {
-    const session = this.originOfMount(token)?.session;
-    const live = session ? this.entries.get(session)?.live : undefined;
-    if (!live || !session) return undefined;
-    // 这个对话的权限档是「完全放开」（product.md 第 107 条 2026-12-28 补记）：不再就地问，放行这一次，
-    // 不改成「直接用」，换回别的档照旧问；插件要求永远每次问的工具不受影响
-    if (!tool.noAlways && this.access(session) === "full") return "once";
-    return toolAnswer(
-      await live.askOwner(toolAsk(tool), AbortSignal.timeout(waitMs)),
-      tool.noAlways === true,
-    );
   }
 
   /** 新建：先查装没装，再起进程（后台，拿到模型、模式这些配置项给界面选） */
@@ -329,12 +254,6 @@ export class SessionService extends SessionCore {
   /** 主人给这家 agent 设的默认配置（新对话会用的那一份）；派下级时要和角色里写的合起来看 */
   defaultChosen(agent: AgentId): Record<string, string> {
     return { ...this.d.agentSettings?.chosenFor(agent) };
-  }
-
-  /** 这个对话现在的权限档（adr-026 §3.5） */
-  access(id: string): Access {
-    const s = this.d.store.get(id);
-    return s ? accessOf(s.config, AGENTS[s.agent].access) : "ask";
   }
 
   /** 在这个对话里开一张卡：主对话的给主人，子对话的照旧交给它的上级；进程没连着回 undefined */
