@@ -1,5 +1,6 @@
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive } from "./model.ts";
+import { dequeue } from "./queue.ts";
 import * as sys from "./sys.ts";
 import { askLine, minutes } from "./text.ts";
 
@@ -115,17 +116,19 @@ export class Patrol {
         this.e.emit(job, "turn_ended", "wake", [
           `TURN_ENDED interrupted`,
           "Deskmate restarted during the turn",
+          job.pending?.length
+            ? `${job.pending.length} message(s) that were waiting for it are kept and go first`
+            : "",
           "continue with jobs__send",
         ]);
-      } else if (job.life === "queued") {
-        // 排着的那句话在内存里，重启就没了：回到空着，告诉管理者重发
-        job.life = "idle";
-        delete job.queuedFor;
-        this.e.emit(job, "turn_ended", "carry", [
-          `DEQUEUED`,
-          "Deskmate restarted while it was queued; send it again",
-        ]);
-      }
+      } else if (job.life === "queued" && !job.pending?.length && job.turn > 0)
+        // 排着的留在队里接着排（话在存盘里；第一轮还没开的由任务书起头），启动后自己放行。
+        // 放不回去的只有旧版本写的存盘（那时排着的话只在内存）：回到空着，叫醒管理者重发
+        dequeue(
+          this.e,
+          job,
+          "Deskmate restarted while it was queued and its message was not kept",
+        );
       for (const s of job.services)
         if (s.state !== "exited") s.state = "exited";
     }

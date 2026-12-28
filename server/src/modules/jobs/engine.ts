@@ -11,6 +11,7 @@ import { Health } from "./health.ts";
 import { type Ask, currentSession, isLive, type Job } from "./model.ts";
 import { openJob } from "./open.ts";
 import { Patrol } from "./patrol.ts";
+import { pump, push, resume, take } from "./queue.ts";
 import { leaseLines, Scheduler } from "./sched.ts";
 import { graceful, hardStop, soft } from "./stop.ts";
 import type { JobStore } from "./store.ts";
@@ -36,6 +37,8 @@ export interface Timing {
   nearMs: number;
   /** 没默认做法的请求没人答，提醒几次后找主人 */
   nudges: number;
+  /** 启动后多久开始放行重启前排着的（等接口、网关的端口都起好） */
+  resumeMs: number;
 }
 
 const TIMING: Timing = {
@@ -45,6 +48,7 @@ const TIMING: Timing = {
   stopWaitMs: 15_000,
   nearMs: 5 * 60_000,
   nudges: 2,
+  resumeMs: 3000,
 };
 
 export interface JobDeps {
@@ -95,8 +99,6 @@ export class Engine {
   readonly sched: Scheduler;
   readonly health: Health;
   readonly timers = new Map<string, NodeJS.Timeout[]>();
-  /** 等这一轮结束再发的话 */
-  readonly pending = new Map<string, string[]>();
   /** task__ask、权限请求挂着等答复的 */
   readonly waiters = new Map<string, (answer: string) => void>();
   private readonly eventWaiters = new Set<{
@@ -128,6 +130,7 @@ export class Engine {
   }
   private readonly patrol: Patrol;
   private tick: NodeJS.Timeout | undefined;
+  private first: NodeJS.Timeout | undefined;
   /** 硬停后那一轮迟迟不收尾时替它收（service 填 turn.ts 的收尾） */
   lateEnd: ((session: string, stop: string) => void) | undefined;
   private changing = false;
@@ -249,20 +252,20 @@ export class Engine {
   ): Promise<string> {
     const s = currentSession(job);
     if (job.life === "queued") {
-      this.queue(job, text);
+      push(this, job, text);
       return "queued until it can start";
     }
     // 还在起（开工作区、起进程）或在验收：会话这时不忙，但现在开一轮会再开一次工作区 / 会话，
     // 或者开出一轮验收结束后没人收的活。先排着：起好后的第一轮结束、验收收完时接着发
     if (job.life === "starting" || job.life === "verifying") {
-      this.queue(job, text);
+      push(this, job, text);
       return job.life === "starting"
         ? "queued until it has started"
         : "queued until acceptance checks finish";
     }
     if (this.d.sessions.busy(s)) {
       if (mode === "interrupt") {
-        this.queue(job, text, true);
+        push(this, job, text, true);
         this.settleAsks(job, "cancelled");
         await this.d.sessions.cancel(s);
         return "interrupted; continuing with your message";
@@ -272,17 +275,14 @@ export class Engine {
         const got = await this.d.sessions.steer(s, text);
         if (got === "injected") return "injected into its current turn";
       }
-      this.queue(job, text);
+      push(this, job, text);
       return "queued until its current turn ends";
     }
-    return this.begin(job, text);
-  }
-
-  private queue(job: Job, text: string, first = false): void {
-    const list = this.pending.get(job.id) ?? [];
-    if (first) list.unshift(text);
-    else list.push(text);
-    this.pending.set(job.id, list);
+    // 空着、却还有排着没发出去的（重启前排下的答复和指示）：先排的先发，这一句接在后面
+    const earlier = take(this, job);
+    if (earlier === undefined) return this.begin(job, text);
+    push(this, job, text);
+    return this.begin(job, earlier);
   }
 
   /** 开新一轮：拿不齐名额就排队（不报错，§11） */
@@ -297,7 +297,7 @@ export class Engine {
       : this.sched.grant(job);
     if (!g.ok) {
       // 空的是「只有任务书」：不用排，开第一轮时现拼
-      if (text) this.queue(job, text, true);
+      if (text) push(this, job, text, true);
       const was = job.life;
       job.life = "queued";
       job.queuedFor = g.waiting;
@@ -361,38 +361,14 @@ export class Engine {
       this.d.sessions.send(s, words, {});
     } catch {
       // 正好又忙了（被下级的通知叫醒）：排到这一轮结束
-      this.queue(job, words, true);
+      push(this, job, words, true);
     }
     return job.turn === 1 ? "started" : "started a new turn";
   }
 
-  /** 排着的按优先级、先来后到放行（名额放出来、负载降下来、这家恢复了都调一次） */
+  /** 排着的放行（queue.ts） */
   pump(): void {
-    const queued = this.store.jobs
-      .filter((j) => j.life === "queued")
-      .sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
-    for (const job of queued) {
-      const next = this.pending.get(job.id)?.shift();
-      // 没有话可发：第一轮还没开过的照样开（任务书由 begin 带），开过的没什么可发的了
-      if (next === undefined && job.turn > 0) {
-        job.life = "idle";
-        delete job.queuedFor;
-        continue;
-      }
-      const blocked = this.sched.grant(job);
-      if (!blocked.ok || this.health.blocked(job.agent)) {
-        if (next !== undefined) this.queue(job, next, true);
-        if (!blocked.ok) job.queuedFor = blocked.waiting;
-        // 卡在全局的名额、负载上：后面的也不用试了
-        if (
-          !blocked.ok &&
-          blocked.waiting.some((w) => /^(slots|load|memory)/.test(w))
-        )
-          break;
-        continue;
-      }
-      void this.begin(job, next ?? "");
-    }
+    pump(this);
   }
 
   /** 任务书：第一轮的最前面（begin 自己带；放行时拿到的资源接在后面） */
@@ -488,11 +464,9 @@ export class Engine {
       if (key.startsWith(`${job.id}:`)) w("");
   }
 
-  /** 回到空着之后：排着的话接着发（验收期间排进来的） */
+  /** 回到空着之后：排着的话接着发（queue.ts） */
   resume(job: Job): void {
-    if (job.life !== "idle") return;
-    const next = this.pending.get(job.id)?.shift();
-    if (next !== undefined) void this.begin(job, next);
+    resume(this, job);
   }
 
   newAsk(job: Job, a: Omit<Ask, "id" | "at">): Ask {
@@ -561,10 +535,14 @@ export class Engine {
     this.patrol.recover();
     this.tick = setInterval(() => void this.patrol.round(), this.t.tickMs);
     this.tick.unref?.();
+    // 重启前排着的接着排：等整个 app 起好再放行第一趟，不等到第一次巡查
+    this.first = setTimeout(() => this.pump(), this.t.resumeMs);
+    this.first.unref?.();
   }
 
   stop(): void {
     clearInterval(this.tick);
+    clearTimeout(this.first);
     for (const id of this.timers.keys()) this.disarm(id);
     this.health.stop();
     for (const list of this.services.values())

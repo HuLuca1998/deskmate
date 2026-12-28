@@ -4,6 +4,7 @@ import type { JobOutcome } from "../../contract/jobs.ts";
 import { accept } from "./checks.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job } from "./model.ts";
+import { clear, push, take } from "./queue.ts";
 import { dropWinding, isWinding, takeWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import {
@@ -65,12 +66,12 @@ export class Turns {
     const st = e.stopping.get(job.id);
     // 等着发给它的话（插不进去排着的）：接着发，这一轮的结束不算交活
     if (!st) {
-      const next = e.pending.get(job.id)?.shift();
+      const next = take(e, job);
       if (next !== undefined) {
         try {
           e.d.sessions.send(session, next, {});
         } catch {
-          e.pending.get(job.id)?.unshift(next);
+          push(e, job, next, true);
         }
         return;
       }
@@ -322,7 +323,7 @@ export class Turns {
     }
     e.pump();
     // 被管理者取消的：排着的话不再发（取消的那句指示插不进去时也是排着的，发出去等于又开一轮）
-    if (st?.outcome === "cancelled") e.pending.delete(job.id);
+    if (st?.outcome === "cancelled") clear(e, job);
     e.resume(job);
   }
 
