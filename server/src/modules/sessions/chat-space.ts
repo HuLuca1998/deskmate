@@ -147,9 +147,12 @@ export async function reopenChatSpace(
 > {
   if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
     return undefined;
-  // 开不出来（fields 是空的）也回给调用方：它要在对话里说明，不能悄悄改在项目目录里干
+  // 开不出来（fields 是空的）也回给调用方：它要在对话里说明，不能悄悄改在项目目录里干。
+  // 明说要开（worktree: true）：这个对话本来就有自己的工作区，项目后来关了「新对话开独立工作区」只管新对话——
+  // 以前把项目的开关也带了进去，关了开关的项目里老对话一重开就被当成「开不出来」，记着的工作区被抹掉
   return openChatSpace(spaces, { ...project, base: s.base }, s.id, {
     base: s.base,
+    worktree: true,
   });
 }
 

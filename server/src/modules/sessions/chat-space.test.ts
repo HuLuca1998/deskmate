@@ -188,3 +188,36 @@ test("项目关了「新对话开工作区」：不开；这一次明说要开�
   assert.equal(c.projects.setWorktree(c.project.id, true).worktree, undefined);
   c.sessions.shutdown();
 });
+
+test("项目后来关了「新对话开工作区」：已经有工作区的老对话照样重开它自己的，不被当成开不出来、不抹掉记着的", async () => {
+  const c = await chat("ok");
+  const before = c.sessions.raw(c.id);
+  assert.ok(before?.cwd && before.branch, "这个对话有自己的工作区");
+  // 说过一句话、进程闲着被收掉之后，工作区目录被清掉了；这期间主人把项目的开关关了
+  c.sessions.send(c.id, "hello");
+  await until(() =>
+    c.sessions.get(c.id).events.some((e) => e.type === "turnEnd"),
+  );
+  c.agents.killAll();
+  await until(() => c.sessions.list()[0]?.status === "idle");
+  fs.rmSync(before.cwd, { recursive: true, force: true });
+  c.projects.setWorktree(c.project.id, false);
+  c.sessions.send(c.id, "again");
+  await until(
+    () =>
+      c.sessions.get(c.id).events.filter((e) => e.type === "turnEnd").length ===
+      2,
+  );
+  const after = c.sessions.raw(c.id);
+  assert.equal(after?.cwd, before.cwd, "记着的工作区还在");
+  assert.equal(after?.branch, before.branch);
+  assert.ok(fs.existsSync(before.cwd), "重开出来了");
+  assert.equal(c.calls.length, 2, "又开了一次");
+  assert.ok(
+    !c.sessions
+      .get(c.id)
+      .events.some((e) => e.type === "notice" && /could not/.test(e.text)),
+    "没有说开不出来",
+  );
+  c.sessions.shutdown();
+});
