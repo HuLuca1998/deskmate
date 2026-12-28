@@ -84,6 +84,8 @@ export class Turns {
 
   async end(session: string, stop: string): Promise<void> {
     const e = this.e;
+    // app 在退出：对话是被关掉的，这一轮不在这里收（engine.halted）
+    if (e.halted) return;
     const job = e.store.bySession(session);
     if (!job || currentSession(job) !== session || job.life === "closed")
       return;

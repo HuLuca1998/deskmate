@@ -120,3 +120,38 @@ test("补记失效只动没着落的卡：答过的还是答过的，没有可�
   assert.equal(t.sessions.expireAsks("no-such-session"), 0);
   t.sessions.shutdown();
 });
+
+test("退出时下级正在干：关掉它那一轮不算它交了活——不标成被停、不通知上级、不把上级叫醒再跑一轮，留给下次启动收", async () => {
+  const t = await tree();
+  const id = await t.start(t.lead, "TASK:hold bye");
+  await t.holding("bye");
+  const prompts = t.agents.seen.prompts.length;
+  // 照装配的退出顺序：先告诉派遣要退出了，再关每个对话
+  t.dispatch.shutdown();
+  t.sessions.shutdown();
+  await tick(120);
+  assert.equal(t.sessions.raw(id)?.job, "working");
+  assert.deepEqual(t.boxed(t.lead), []);
+  assert.equal(t.agents.seen.prompts.length, prompts);
+  // 下次启动：按「重启打断」收
+  const t2 = reopen(t);
+  assert.equal(t2.sessions.raw(id)?.job, "failed");
+  assert.match(
+    String(t2.boxed(t.lead)[0]?.body.report),
+    /Deskmate was restarted/,
+  );
+  t2.sessions.shutdown();
+});
+
+test("退出时验收角色正在看：不当成「请不来」把回话交出去（目标会因此跳过验收直接算过）", async () => {
+  const t = await tree();
+  const reviewing = t.dispatch.review(t.lead, "check it TASK:hold rv2");
+  await t.holding("rv2");
+  t.dispatch.shutdown();
+  t.sessions.shutdown();
+  const got = await Promise.race([
+    reviewing.then((said) => `returned ${String(said)}`),
+    tick(150).then(() => "still waiting"),
+  ]);
+  assert.equal(got, "still waiting");
+});

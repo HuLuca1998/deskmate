@@ -315,7 +315,8 @@ export async function createCore(host: CoreHost): Promise<Core> {
     : undefined;
 
   /**
-   * 收尾：先把存盘落下去，等插件收尾（最多 3.5 秒），再落一遍，然后关子进程、服务、删 runtime.json。
+   * 收尾：先把存盘落下去，等插件收尾（最多 3.5 秒），再落一遍，然后关子进程、服务、删 runtime.json，
+   * 临走再落一遍（对话收尾之后才写的那些：等不到 200ms 的合批）。
    * 被强杀（关机、强制退出）也不丢 200ms 合批里的改动。
    */
   async function shutdown(code = 0): Promise<void> {
@@ -354,6 +355,7 @@ export async function createCore(host: CoreHost): Promise<Core> {
         });
         await step("runtime", () => removeRuntime(runtimeFile));
         await step("desktop", () => desktopParts.destroy());
+        await step("flush", () => JsonFile.flushAll());
       } finally {
         host.exit(code);
       }

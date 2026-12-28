@@ -133,6 +133,11 @@ export class Engine {
   private readonly patrol: Patrol;
   private tick: NodeJS.Timeout | undefined;
   private first: NodeJS.Timeout | undefined;
+  /**
+   * app 开始退出了（stop 置）。之后每个对话被关掉、那一轮以 cancelled 结束：那不是谁取消的，不收尾、不开新的一轮，
+   * 存盘留在「在跑」，下次启动统一按「重启打断」收（收尾写的东西赶不上落盘，同一件事重启后时而是被停下、时而是被打断）
+   */
+  halted = false;
   /** 硬停后那一轮迟迟不收尾时替它收（service 填 turn.ts 的收尾） */
   lateEnd: ((session: string, stop: string) => void) | undefined;
   private changing = false;
@@ -291,12 +296,18 @@ export class Engine {
   async begin(job: Job, text: string): Promise<string> {
     if (job.life === "closed") return "closed";
     const blocked = this.health.blocked(job.agent);
-    const g = blocked
+    // app 在退出：这一轮不开（放行排着的、送来的话都走到这里），留在队里，下次启动自己接着开
+    const g = this.halted
       ? {
           ok: false as const,
-          waiting: [`agent:${job.agent} unavailable (${blocked.reason})`],
+          waiting: ["Deskmate is shutting down; it starts after the restart"],
         }
-      : this.sched.grant(job);
+      : blocked
+        ? {
+            ok: false as const,
+            waiting: [`agent:${job.agent} unavailable (${blocked.reason})`],
+          }
+        : this.sched.grant(job);
     if (!g.ok) {
       // 空的是「只有任务书」：不用排，开第一轮时现拼
       if (text) push(this, job, text, true);
@@ -549,6 +560,7 @@ export class Engine {
   }
 
   stop(): void {
+    this.halted = true;
     clearInterval(this.tick);
     clearTimeout(this.first);
     for (const id of this.timers.keys()) this.disarm(id);
