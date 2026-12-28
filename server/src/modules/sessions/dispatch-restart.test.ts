@@ -7,7 +7,7 @@ import { Outbox } from "../../chat/dispatch/outbox.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { RoleService } from "../roles/service.ts";
 import { DispatchService } from "./dispatch.ts";
-import { tree } from "./dispatch-harness.test.ts";
+import { tick, tree } from "./dispatch-harness.test.ts";
 import { items, setup, until } from "./harness.test.ts";
 
 /** app 重启、退出时派遣这一层的状态对不对得上（adr-026 2026-12-28 补记） */
@@ -55,6 +55,24 @@ test("下级交给上级答的权限请求：重启后下级记录里那张卡�
   assert.equal(t2.sessions.raw(id)?.job, "failed", "它那一轮断了");
   const card = items(t2.sessions, id).find((i) => i.kind === "ask");
   assert.equal(card?.kind === "ask" ? card.state : "", "expired");
+  t2.sessions.shutdown();
+  t.sessions.shutdown();
+});
+
+test("目标的验收角色重启时正在看：直接记成失败并归档，不往主对话发「下级失败」多叫醒它一轮", async () => {
+  const t = await tree();
+  void t.dispatch.review(t.lead, "check it TASK:hold rv");
+  const rv = await until(() =>
+    t.sessions.all().find((s) => s.role === "~reviewer"),
+  );
+  await t.holding("rv");
+  assert.equal(rv.parent, t.lead);
+  const t2 = reopen(t);
+  assert.equal(t2.sessions.raw(rv.id)?.job, "failed");
+  await until(() => t2.sessions.raw(rv.id)?.archivedAt !== undefined);
+  assert.deepEqual(t2.boxed(t.lead), [], "没有给主对话的通知");
+  await tick(60);
+  assert.equal(t2.agents.seen.prompts.length, 0, "主对话没有被叫醒");
   t2.sessions.shutdown();
   t.sessions.shutdown();
 });

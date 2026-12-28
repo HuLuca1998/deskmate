@@ -1,6 +1,7 @@
 import type { Outbox } from "../../chat/dispatch/outbox.ts";
 import type { StoredSession } from "../../chat/store.ts";
 import type { RoleService } from "../roles/service.ts";
+import { CONSULT } from "./dispatch-consult.ts";
 import type { Spaces } from "./dispatch-space.ts";
 import type { SessionService } from "./service.ts";
 
@@ -51,7 +52,9 @@ export function removeHelpers(o: {
 /**
  * app 重启后：进程都没了。还标着在干活的下级，它那一轮已经断了：记成出错并告诉上级；
  * 等上级答的请求答不回去了，丢掉，下级记录里那几张卡记成失效（不然永远是待答）。
- * 没投出去的「交活」通知留着，等上级下次结束一轮时投
+ * 没投出去的「交活」通知留着，等上级下次结束一轮时投。
+ * 目标的验收角色不是上级派的（「正在等它回话」只在内存里，干完本来也不通知上级、不留在任务树上）：
+ * 凭存盘里的角色认出它，记成失败并归档就完了——照普通下级收的话，主对话会被一条「下级失败」多叫醒一轮
  */
 export function recoverHelpers(
   sessions: SessionService,
@@ -63,6 +66,10 @@ export function recoverHelpers(
     if (!s.parent || s.job !== "working") continue;
     sessions.mark(s.id, { job: "failed" });
     sessions.expireAsks(s.id);
+    if (s.role === CONSULT) {
+      void sessions.update(s.id, { archived: true }).catch(() => undefined);
+      continue;
+    }
     roles.ended(s.id, "failed", s.usage?.used);
     if (sessions.raw(s.parent))
       outbox.add({
