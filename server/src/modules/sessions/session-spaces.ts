@@ -105,9 +105,10 @@ export class SessionSpaces {
     // 把记着的工作区拿掉（界面跟着变），并在对话里说清楚
     const { cwd: _cwd, branch, base: _base, ...rest } = now;
     this.o.store.put(rest);
+    // 为什么开不出来照实带上（git 的报错在里面）：主人才知道去修什么
     this.say(
       id,
-      `Deskmate: the separate worktree of this conversation is gone and could not be recreated${branch ? ` (branch ${branch} was left as it is)` : ""}. From now on this conversation works directly in the project folder.`,
+      `Deskmate: the separate worktree of this conversation is gone and could not be recreated${got.reason ? ` (${got.reason})` : ""}.${branch ? ` Branch ${branch} was left as it is.` : ""} From now on this conversation works directly in the project folder.`,
     );
   }
 

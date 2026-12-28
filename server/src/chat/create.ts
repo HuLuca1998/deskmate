@@ -316,7 +316,11 @@ function chatSpacesAt(at: string): NonNullable<SessionDeps["chatSpaces"]> {
     async open(repo, key, base) {
       if (!(await isRepo(repo))) return "not-repo";
       const from = base ?? (await remoteDefault(repo));
-      if (!from) return undefined;
+      // 原因拼进对话里那句说明（worktree/chat-worktree.ts 的 openChatSpace 同一个做法）
+      if (!from)
+        throw new Error(
+          "no base branch could be determined (origin has no default branch and HEAD is detached); pick one in the project's settings",
+        );
       const tail = key.split("/").pop() ?? key;
       return openChatSpace(
         repo,

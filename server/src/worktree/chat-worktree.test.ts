@@ -106,22 +106,32 @@ test("开工作区：先拉远端，从 origin 上最新的基础分支开；新
   assert.equal(git(project, "rev-parse", "--abbrev-ref", "HEAD"), "main");
 });
 
-test("开不出来：基础分支不存在、分支重名、名字不对都回 undefined，不留半截目录", async () => {
+test("开不出来：抛错带原因——基础分支找不到的才提基础分支，别的带 git 自己报的那一行；不留半截目录", async () => {
   const { root, project } = repos();
   const dir = (n: string) => path.join(root, "spaces", n);
-  assert.equal(
-    await openChatSpace(project, dir("a"), "deskmate/a", "nope"),
-    undefined,
+  await assert.rejects(
+    openChatSpace(project, dir("a"), "deskmate/a", "nope"),
+    /^Error: base branch "nope" was not found/,
   );
   assert.equal(fs.existsSync(dir("a")), false);
   assert.ok(await openChatSpace(project, dir("b"), "deskmate/b", "develop"));
-  assert.equal(
-    await openChatSpace(project, dir("c"), "deskmate/b", "main"),
-    undefined,
+  // 分支被另一个工作区占着：git 的原话带回来，和基础分支没关系就不提它
+  await assert.rejects(
+    openChatSpace(project, dir("c"), "deskmate/b", "main"),
+    (err: Error) => {
+      assert.match(err.message, /^git: fatal: .*deskmate\/b.* already /);
+      assert.doesNotMatch(err.message, /base branch/);
+      return true;
+    },
   );
-  assert.equal(
-    await openChatSpace(project, dir("d"), "-bad", "main"),
-    undefined,
+  assert.equal(fs.existsSync(dir("c")), false);
+  await assert.rejects(
+    openChatSpace(project, dir("d"), "-bad", "main"),
+    /^Error: "-bad" is not a valid branch name/,
+  );
+  await assert.rejects(
+    openChatSpace(project, dir("e"), "deskmate/e", "a..b"),
+    /^Error: "a\.\.b" is not a valid branch name/,
   );
 });
 

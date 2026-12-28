@@ -19,7 +19,9 @@ const PREFIX = "chat-";
 
 /**
  * 给新主对话开：回要并进存盘的几项（cwd、branch、base），开不出来回一句给对话的说明。
- * 项目不是 git 仓库、主人关了开关：什么都不回，照旧在项目目录里干
+ * 项目不是 git 仓库、主人关了开关：什么都不回，照旧在项目目录里干。
+ * 说明里的原因是怎么开的那一层给的（open 抛的 Error 的 message，git 的报错在里面）：是什么就说什么。
+ * 以前固定一句「see the project's base branch」，分支被占、目录建不了也把主人引去看基础分支
  */
 export async function openChatSpace(
   spaces: ChatSpaces | undefined,
@@ -29,20 +31,32 @@ export async function openChatSpace(
 ): Promise<{
   fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
   notice?: string;
+  /** 开不出来的原因（一行英文）；那一层没给就没有 */
+  reason?: string;
 }> {
   // 这一次的选择优先，没说就照项目的设置（默认开）
   if (!spaces || (wish?.worktree ?? project.worktree) === false) return {};
   const key = `${project.id}/${PREFIX}${id.slice(0, 8)}`;
-  const got = await spaces
+  const tried = await spaces
     .open(project.path, key, wish?.base ?? project.base)
-    .catch(() => undefined);
-  if (got === "not-repo") return {};
-  if (!got)
+    .then(
+      (got) => ({ got, reason: undefined }),
+      (err: unknown) => ({ got: undefined, reason: reasonOf(err) }),
+    );
+  if (tried.got === "not-repo") return {};
+  if (!tried.got)
     return {
-      notice:
-        "Deskmate: could not create a separate git worktree for this conversation (see the project's base branch); working directly in the project folder instead.",
+      notice: `Deskmate: could not create a separate git worktree for this conversation${tried.reason ? ` (${tried.reason})` : ""}; working directly in the project folder instead.`,
+      ...(tried.reason ? { reason: tried.reason } : {}),
     };
-  return { fields: { cwd: got.dir, branch: got.branch, base: got.base } };
+  const { dir, branch, base } = tried.got;
+  return { fields: { cwd: dir, branch, base } };
+}
+
+/** 那一层抛的原因收成一行、不太长：要拼进对话里的一句话 */
+function reasonOf(err: unknown): string | undefined {
+  const text = err instanceof Error ? err.message : "";
+  return text.replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
 }
 
 /**
@@ -124,7 +138,11 @@ export async function reopenChatSpace(
   project: { id: string; path: string },
   s: StoredSession,
 ): Promise<
-  | { fields?: Pick<StoredSession, "cwd" | "branch" | "base">; notice?: string }
+  | {
+      fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
+      notice?: string;
+      reason?: string;
+    }
   | undefined
 > {
   if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
