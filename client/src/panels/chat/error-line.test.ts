@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { errorLine } from "./chat-panels.ts";
+import { errorLine, replyEnds, turnFailed } from "./chat-panels.ts";
 
 /** 对话里出错的那一行（items.tsx 的 ErrorRow）：标题不把没填的占位符露给主人，细节露全了就不再给展开 */
 
@@ -56,4 +56,29 @@ test("会记进对话的出错词条只用 {{detail}} 这一个占位符（Error
       assert.ok(!said.includes("{{"), said);
     }
   }
+});
+
+test("上一轮是不是出错收场：只认最后一条是 error 的 stop", () => {
+  assert.equal(turnFailed([{ kind: "user" }, { kind: "error" }, { kind: "stop", stop: "error" }]), true);
+  assert.equal(turnFailed([{ kind: "stop", stop: "cancelled" }]), false, "主人点的停不算");
+  assert.equal(
+    turnFailed([{ kind: "stop", stop: "error" }, { kind: "user" }, { kind: "text" }]),
+    false,
+    "后来又正常说过话",
+  );
+  assert.equal(turnFailed([]), false);
+  assert.equal(turnFailed(undefined), false);
+});
+
+test("replyEnds：Deskmate 的通知叫起来的那段回答不挂「重试」（没有主人的原话可重发）", () => {
+  const items = [
+    { kind: "user", key: "u1", text: "做 X" },
+    { kind: "text", key: "a" },
+    { kind: "notice", key: "n1", text: "helper finished" },
+    { kind: "text", key: "b" },
+  ];
+  const ends = replyEnds(items, false);
+  assert.deepEqual([...ends.keys()], ["a", "b"]);
+  assert.equal(ends.get("a")?.text, "做 X");
+  assert.equal(ends.get("b"), undefined, "通知之后的回答不带那句更早的话");
 });

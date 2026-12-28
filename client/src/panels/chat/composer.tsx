@@ -60,6 +60,8 @@ export function Composer({
   agent,
   running,
   ready,
+  recordOpen,
+  turnFailed,
   config,
   usage,
   compactAt,
@@ -77,6 +79,10 @@ export function Composer({
   running: boolean;
   /** 能发（不在启动、不在发送中） */
   ready: boolean;
+  /** 记录里这一轮还没收尾（状态先于记录推到时用它等一等，别抢在「怎么收场的」之前把排着的发出去） */
+  recordOpen: boolean;
+  /** 上一轮是出错收场的（agent 报错、进程退了）：排着的不再一句句自动发 */
+  turnFailed: boolean;
   config: readonly ConfigOption[];
   usage: Usage | undefined;
   /** 用到多少 token 就压缩上下文；没定是 agent 自己决定 */
@@ -104,13 +110,15 @@ export function Composer({
   useImperativeHandle(
     handle,
     () => ({
+      // 框里正写着东西、挂着附件时接在后面，不盖掉；附件并进来（不重复、正在传的不打断）
       fill(value: string, files: readonly Attachment[] = []) {
-        setText(value);
-        att.replace(files);
-        focusAt(area.current, value.length);
+        const next = typed.current.trim() ? `${typed.current}\n${value}` : value;
+        setText(next);
+        att.merge(files);
+        focusAt(area.current, next.length);
       },
       append(value: string) {
-        const next = latest.current.text.trim() ? `${latest.current.text}\n${value}` : value;
+        const next = typed.current.trim() ? `${typed.current}\n${value}` : value;
         setText(next);
         focusAt(area.current, next.length);
       },
@@ -120,10 +128,15 @@ export function Composer({
         area.current?.focus({ preventScroll: true });
       },
     }),
-    [att.replace, att.add, att.rejectFolder],
+    [att.merge, att.add, att.rejectFolder],
   );
   const files = readyFiles(att.list);
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
+  // 框里现在的字、现在排着的：给不随渲染更新的地方（外面调进来的 fill、发完回来的回调）读最新的
+  const typed = useRef(text);
+  typed.current = text;
+  const queued = useRef(queue);
+  queued.current = queue;
   // 存下来的草稿带着排队没发的那几句（drafts.ts 的 withQueued）：面板被挤掉、页面刷新后它们回到输入框里
   const latest = useRef<Draft>({ text, files });
   latest.current = withQueued({ text, files }, queue);
@@ -172,10 +185,17 @@ export function Composer({
     if (!ok) setSettling(false);
     return ok;
   };
-  /** 没发出去的放回框里：字接在前面，附件并在一起 */
-  const putBack = (value: string, back: readonly Attachment[]) => {
-    setText((now) => (now ? `${value}\n${now}` : value));
-    if (back.length) att.replace([...back, ...readyFiles(att.list)]);
+  /** 没发出去的放回框里：字按原来的顺序接在前面，附件并回去（不重复、不打断正在传的） */
+  const backToBox = (list: readonly { text: string; files: readonly Attachment[] }[]) => {
+    const words = list
+      .map((q) => q.text)
+      .filter(Boolean)
+      .join("\n");
+    if (words) setText((now) => (now ? `${words}\n${now}` : words));
+    att.merge(
+      list.flatMap((q) => q.files),
+      true,
+    );
   };
   const send = async () => {
     if (!has) return;
@@ -187,32 +207,35 @@ export function Composer({
       setQueue((q) => [...q, { id: ++seq.current, text: value, files: sending }]);
       return;
     }
-    if (!(await submit(value, sending))) putBack(value, sending);
+    if (!(await submit(value, sending))) backToBox([{ text: value, files: sending }]);
   };
-  // 空下来了就发排头那句；发不出去就放回框里，不再自己重试
-  // biome-ignore lint/correctness/useExhaustiveDependencies: submit 每次渲染都是新的，只按空闲和队列变化触发
+  // 空下来了就发排头那句。上一轮是出错收场的、或排头没发出去：整队按原来的顺序放回框里，不再一句句自己发
+  // （agent 掉了登录、断了网时，一句句发出去只会一句句都出错；后面的越过没发成的排头先发，顺序就乱了）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: submit、backToBox 每次渲染都是新的，只按空闲、收场和队列变化触发
   useEffect(() => {
     const head = queue[0];
-    if (!free || !head) return;
+    if (!free || recordOpen || !head) return;
+    if (turnFailed) {
+      setQueue([]);
+      backToBox(queue);
+      return;
+    }
     setQueue((q) => q.slice(1));
     void submit(head.text, head.files).then((ok) => {
-      if (!ok) putBack(head.text, head.files);
+      if (ok) return;
+      const rest = queued.current;
+      setQueue([]);
+      backToBox([head, ...rest]);
     });
-  }, [free, queue]);
+  }, [free, recordOpen, turnFailed, queue]);
   /**
    * 停止这一轮：排着队的话不跟着发出去。主人点停是要刹车，这一轮一停、排头那句立刻作为新一轮发出去正好相反；
    * 排着的都放回框里（字按顺序接上，附件并在一起），发不发由主人再定
    */
   const stop = () => {
     if (queue.length > 0) {
-      const words = queue
-        .map((q) => q.text)
-        .filter(Boolean)
-        .join("\n");
-      const back = queue.flatMap((q) => q.files);
       setQueue([]);
-      setText((now) => (now && words ? `${words}\n${now}` : words || now));
-      if (back.length) att.replace([...back, ...readyFiles(att.list)]);
+      backToBox(queue);
     }
     onCancel();
   };
@@ -221,7 +244,7 @@ export function Composer({
     if (!q) return;
     setQueue((all) => all.filter((x) => x.id !== id));
     setText((now) => (now ? `${now}\n${q.text}` : q.text));
-    if (q.files.length) att.replace([...readyFiles(att.list), ...q.files]);
+    att.merge(q.files);
     area.current?.focus();
   };
   /** 引导：这句先离队，当场送进这一轮；没送成放回原来的位置（编号是递增的），等这一轮跑完照常发 */
@@ -258,7 +281,7 @@ export function Composer({
           <QueueList
             queue={queue}
             onEdit={takeBack}
-            onSteer={running ? steer : undefined}
+            onSteer={running && ready ? steer : undefined}
             onRemove={(id) => setQueue((all) => all.filter((x) => x.id !== id))}
           />
         ) : null}

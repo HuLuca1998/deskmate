@@ -438,10 +438,11 @@ export function replyEnds<T extends { kind: string; key: string; steer?: true }>
   for (const it of items) {
     // 引导进这一轮的那句不是新的一问：这一轮还没说完，它前面那段正文不就此挂上「复制」「重试」
     if (it.kind === "user" && it.steer) continue;
-    if (it.kind === "user") {
+    if (it.kind === "user" || it.kind === "notice") {
       if (lastText) out.set(lastText, question);
       lastText = undefined;
-      question = it;
+      // Deskmate 的通知叫起来的那一轮（下级交活之类）没有主人的原话可重发：不挂「重试」，不然发出去的是更早那句
+      question = it.kind === "user" ? it : undefined;
     } else if (it.kind === "text") lastText = it.key;
   }
   if (lastText && !running) out.set(lastText, question);
@@ -465,6 +466,12 @@ export function errorLine(
   const head = first.length > ERROR_HEAD ? `${first.slice(0, ERROR_HEAD - 1)}…` : first;
   const title = head ? say(head) : say("").replace(/\s*[\uFF1A:]\s*$/, "");
   return { title, more: all !== "" && !(head === all && title.includes(head)) };
+}
+
+/** 上一轮是出错收场的（agent 报错、进程退了）：最后一条是那一轮留下的 stop，原因是 error */
+export function turnFailed(items: readonly { kind: string; stop?: string }[] | undefined): boolean {
+  const last = items?.at(-1);
+  return last?.kind === "stop" && last.stop === "error";
 }
 
 /** 正文整段拿回 Markdown 原文（复制用） */

@@ -4,7 +4,7 @@ import { type Attachment, MAX_ATTACHMENTS } from "../../../../../server/src/cont
 import { uploadFile } from "../../../api/chat.ts";
 import { useT } from "../../../i18n/use-t.ts";
 import { ApiError } from "../../../lib/http.ts";
-import { classify, fromFiles, type Pending, pastedName, room, shrinkTo } from "./model.ts";
+import { classify, fromFiles, mergeReady, type Pending, pastedName, room, shrinkTo } from "./model.ts";
 
 /**
  * 输入框里的附件（adr-033）：选中就开始传，传的时候图片先用本机的预览画；
@@ -156,7 +156,20 @@ export function useAttachments(sessionId: string, initial: readonly Attachment[]
     setList(fromFiles(files, ++seq.current));
   }, []);
 
-  return { list, add, addText, addFolder, rejectFolder, remove, replace };
+  /** 把传好的几个并进来（mergeReady）：不打断正在传的，不重复；装不下的说一声 */
+  const merge = useCallback(
+    (files: readonly Attachment[], front = false) => {
+      if (files.length === 0) return;
+      const seed = ++seq.current;
+      if (mergeReady(latest.current, files, front, seed).over > 0)
+        toast.info(t("chat:attach.tooMany", { max: MAX_ATTACHMENTS }));
+      // 真并的时候按当时那份算：正好有一张传完了、连着并两次，都不会被这次盖掉
+      setList((all) => mergeReady(all, files, front, seed).list);
+    },
+    [t],
+  );
+
+  return { list, add, addText, addFolder, rejectFolder, remove, replace, merge };
 }
 
 /** 图片太大就先缩：长边不超过 2000 像素，类型不变；缩不了的原样传 */

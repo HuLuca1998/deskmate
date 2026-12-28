@@ -21,7 +21,15 @@ import { qk } from "../../lib/query-keys.ts";
 import { DropOverlay, useDropZone } from "./attach/drop-zone.tsx";
 import { ArchivedBar, ChatTitle, StatusLine } from "./chat-bars.tsx";
 import { onChatAction } from "./chat-bus.ts";
-import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
+import {
+  chatPanelId,
+  pinnedPlan,
+  replyEnds,
+  sessionIdFromPanel,
+  turnBusy,
+  turnFailed,
+  waitingToolIds,
+} from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
 import { ItemView, RefillComposer, Resend } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
@@ -292,6 +300,8 @@ export function ChatPanel({
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
+          recordOpen={folded?.running ?? false}
+          turnFailed={turnFailed(folded?.items)}
           config={meta.config}
           usage={meta.usage}
           compactAt={meta.compactAt}

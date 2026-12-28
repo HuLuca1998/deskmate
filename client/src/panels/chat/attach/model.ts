@@ -82,6 +82,30 @@ export function fromFiles(files: readonly Attachment[], seed = 0): Pending[] {
   }));
 }
 
+/**
+ * 把已经传好的几个并进输入框现有的卡里（放回输入框改、排着的拿回来、没发出去的放回）：
+ * 已经在的不重复（按服务存的名字或路径认），正在传的、传坏的原样留着；front 是放在最前面。
+ * 装不下的（超过一句话能带的上限）不并，over 是没并进去的个数，由调用方告诉主人
+ */
+export function mergeReady(
+  list: readonly Pending[],
+  files: readonly Attachment[],
+  front: boolean,
+  seed = 0,
+): { list: Pending[]; over: number } {
+  const idOf = (f: Attachment) => f.stored ?? f.path;
+  const have = new Set(list.flatMap((p) => (p.state === "ready" ? [idOf(p.file)] : [])));
+  const fresh: Attachment[] = [];
+  for (const f of files) {
+    if (have.has(idOf(f))) continue;
+    have.add(idOf(f));
+    fresh.push(f);
+  }
+  const fit = fresh.slice(0, room(list));
+  const added = fromFiles(fit, seed);
+  return { list: front ? [...added, ...list] : [...list, ...added], over: fresh.length - fit.length };
+}
+
 const MENTION = new RegExp(`(^|\\s)@([^\\s@${CJK_PUNCT}]*)$`);
 
 /** 光标前正在打的 @：start 是 @ 的位置，q 是 @ 后面已经打的字；不在打 @ 回 undefined */
