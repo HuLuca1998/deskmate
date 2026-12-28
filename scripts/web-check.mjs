@@ -24,6 +24,7 @@ import { watchHealth } from "./web-check-health.mjs";
 import { checkIsland } from "./web-check-island.mjs";
 import { checkLoadFailed } from "./web-check-load-failed.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
+import { checkMissingFolder } from "./web-check-missing.mjs";
 import { checkProjects } from "./web-check-projects.mjs";
 import { checkQueue } from "./web-check-queue.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
@@ -452,6 +453,9 @@ if (hasFlag("themes")) {
     const attach = await checkAttachments({ chromium, startServer, size, out });
     for (const line of attach.lines) console.log(line);
     failed += attach.failed;
+    const missingFolder = await checkMissingFolder({ chromium, startServer, size, out });
+    for (const line of missingFolder.lines) console.log(line);
+    failed += missingFolder.failed;
     const projectSettings = await checkProjects({ chromium, startServer, size, out });
     for (const line of projectSettings.lines) console.log(line);
     failed += projectSettings.failed;

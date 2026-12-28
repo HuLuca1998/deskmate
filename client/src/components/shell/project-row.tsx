@@ -1,4 +1,14 @@
-import { Copy, Folder, FolderOpen, MessagesSquare, MoreHorizontal, Plus, Settings2, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Folder,
+  FolderOpen,
+  FolderX,
+  MessagesSquare,
+  MoreHorizontal,
+  Plus,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -53,9 +63,12 @@ export function ProjectRow(p: RowProps) {
   const [adding, setAdding] = useState(false);
   const menus = (moreOpen ? 1 : 0) + (adding ? 1 : 0);
   const { openSettings } = useShell();
-  const newChat = t("shell:projects.newChat", { name: p.project.name });
+  // 项目的文件夹不在了（被删、挪走、外接盘没挂上）：这一行标出来，说清怎么办；这时开新对话也起不来，「+」先不给点
+  const missing = p.project.missing === true;
+  const gone = t("shell:projects.missing", { path: p.project.path });
+  const newChat = missing ? gone : t("shell:projects.newChat", { name: p.project.name });
   const more = t("shell:projects.more");
-  const FolderIcon = p.collapsed ? Folder : FolderOpen;
+  const FolderIcon = missing ? FolderX : p.collapsed ? Folder : FolderOpen;
   // 只认识一家且装着才直接开；有没装的也列出来，点它去设置的「环境」装（product.md 第 91 条）
   const only = p.agents.length === 1 && p.agents[0]?.installed ? p.agents[0] : undefined;
   const firstReady = p.agents.find((a) => a.installed);
@@ -63,15 +76,16 @@ export function ProjectRow(p: RowProps) {
     <div className="flex flex-col">
       <div
         data-project-id={p.project.id}
+        data-project-missing={missing ? "" : undefined}
         className="group/project relative flex h-[30px] items-center rounded-lg transition-colors duration-(--dur-1) hover:bg-sidebar-accent/55"
       >
-        <Tip label={p.project.path} side="right" disabled={menus > 0}>
+        <Tip label={missing ? gone : p.project.path} side="right" disabled={menus > 0}>
           <button
             type="button"
             aria-expanded={!p.collapsed}
-            aria-label={t(p.collapsed ? "shell:projects.expandProject" : "shell:projects.collapseProject", {
+            aria-label={`${t(p.collapsed ? "shell:projects.expandProject" : "shell:projects.collapseProject", {
               name: p.project.name,
-            })}
+            })}${missing ? ` · ${gone}` : ""}`}
             onClick={p.onToggle}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -85,7 +99,10 @@ export function ProjectRow(p: RowProps) {
             }}
             className="dm-press-row flex h-full min-w-0 flex-1 items-center gap-2 rounded-lg pr-2 pl-2 text-left text-body font-medium text-sidebar-foreground/90 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
           >
-            <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <FolderIcon
+              className={cn("size-3.5 shrink-0", missing ? "text-warn" : "text-muted-foreground")}
+              aria-hidden
+            />
             {/* 名字平时用满整行；露出右边两个按钮时在按钮底下淡掉（只是遮罩，不重排） */}
             <span
               className={cn(
@@ -93,6 +110,7 @@ export function ProjectRow(p: RowProps) {
                 menus > 0
                   ? "[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]"
                   : "group-focus-within/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)] group-hover/project:[mask-image:linear-gradient(to_left,transparent_3.25rem,black_4.5rem)]",
+                missing && "text-muted-foreground",
               )}
             >
               {p.project.name}
@@ -149,7 +167,7 @@ export function ProjectRow(p: RowProps) {
               <button
                 type="button"
                 aria-label={newChat}
-                disabled={p.creating}
+                disabled={p.creating || missing}
                 onClick={() => p.onCreate(only.id)}
                 className={ICON_BTN}
               >
@@ -157,7 +175,12 @@ export function ProjectRow(p: RowProps) {
               </button>
             </Tip>
           ) : (
-            <Menu label={newChat} icon={<Plus className="size-3.5" />} onOpenChange={setAdding} disabled={p.creating}>
+            <Menu
+              label={newChat}
+              icon={<Plus className="size-3.5" />}
+              onOpenChange={setAdding}
+              disabled={p.creating || missing}
+            >
               {/* 组标题必须在组里：Base UI 的 GroupLabel 不在 Group 里会抛错，整个页面被卸掉、黑屏（2026-12-04） */}
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{t("shell:projects.chooseAgent")}</DropdownMenuLabel>

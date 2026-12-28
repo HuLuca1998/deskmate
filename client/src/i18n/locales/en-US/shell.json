@@ -24,6 +24,7 @@
     "chooseAgent": "Choose agent",
     "noInstalledAgents": "No installed agents",
     "more": "More actions",
+    "missing": "The folder is gone: {{path}}. Put it back and the project works again.",
     "copyName": "Copy project name",
     "copiedName": "Copied project name",
     "revealInFinder": "Reveal in Finder",
