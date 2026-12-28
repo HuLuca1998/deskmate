@@ -137,7 +137,7 @@ export async function reopenChatSpace(
 
 /**
  * 项目下「留着的工作区」（adr-031 §5）：工作区根下面的目录里，对话已经归档或删掉的那些。
- * 正在用的（对话没归档）不列
+ * 正在用的（对话没归档）不列；查不到基础分支的也列，状态是查不了（failed）
  */
 export async function keptSpaces(
   spaces: ChatSpaces | undefined,
@@ -154,17 +154,22 @@ export async function keptSpaces(
   const dirs = spaces.dirs(project.id).flatMap((dir) => {
     const s = sessions.find((x) => x.cwd === dir && !x.parent);
     if (s && s.archivedAt === undefined) return [];
-    const base = s?.base ?? fallback;
-    return base ? [{ dir, s, base }] : [];
+    // 没有基础分支可查的（对话删了没人记着，远端默认分支也查不到：项目的文件夹挪走了、仓库是分离 HEAD）
+    // 照样列出来，标成查不了。以前直接不列，目录占着磁盘却没有入口
+    return [{ dir, s, base: s?.base ?? fallback }];
   });
   // 远端只拉一次（第一个查的时候），其余的并行查本地
-  const first = dirs[0];
-  if (first)
+  const first = dirs.find((d) => d.base);
+  if (first?.base)
     await spaces.inspect(project.path, first.dir, first.base).catch(fail);
   const rows = await Promise.all(
     dirs.map(async ({ dir, s, base }) => {
       const [r, size] = await Promise.all([
-        spaces.inspect(project.path, dir, base, false, s?.branch).catch(fail),
+        base
+          ? spaces
+              .inspect(project.path, dir, base, false, s?.branch)
+              .catch(fail)
+          : fail(),
         spaces.size(dir).catch(() => undefined),
       ]);
       if (r.state === "gone") return undefined;
