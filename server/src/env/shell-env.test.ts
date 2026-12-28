@@ -87,14 +87,16 @@ test("读 shell 环境：rc 里起过后台进程占着管道时不等它，一�
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dm-shell-"));
   // 假 shell：照要求打出环境，然后留一个后台进程占着 stdout 再退出
   const fake = path.join(dir, "fake-shell");
-  fs.writeFileSync(fake, '#!/bin/sh\n/bin/sh -c "$2"\nsleep 4 &\nexit 0\n', {
+  fs.writeFileSync(fake, '#!/bin/sh\n/bin/sh -c "$2"\nsleep 30 &\nexit 0\n', {
     mode: 0o755,
   });
   const t0 = Date.now();
-  const env = await readShellEnv(fake, 8000);
+  const env = await readShellEnv(fake, 20_000);
   assert.ok(env?.PATH, "读到了 PATH");
+  // 后台进程活 30 秒、读的限时 20 秒，等了哪个都远超这条线。线放得宽：整套测试并着跑、机器忙时，
+  // 光是起这个刚写出来的脚本就用过 3 秒多（原来卡 2.5 秒，make verify 隔三差五挂在这里）
   assert.ok(
-    Date.now() - t0 < 2500,
+    Date.now() - t0 < 10_000,
     `没有等后台进程退出（用了 ${Date.now() - t0}ms）`,
   );
   // 一直不退也不出第二个标记的：到点回没读到
