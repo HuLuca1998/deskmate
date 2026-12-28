@@ -109,6 +109,11 @@ export async function openChatSpace(
     )
       return undefined;
     fs.mkdirSync(path.dirname(dir), { recursive: true });
+    // 目录被直接删掉（主人腾磁盘、清临时目录）而没经 git 的：登记还在，worktree add 会报
+    // 「missing but already registered worktree」，对话就悄悄落到项目的主检出里干。先把目录已经不在的登记清掉
+    await runGit("write", ["worktree", "prune"], { cwd: repo }).catch(
+      () => undefined,
+    );
     // 这个分支已经在了（工作区的目录清掉过、分支留着，现在重开）：接上它，上面没合回去的提交跟着回来。
     // 以前一律 -b 新建，分支还在就必然失败，对话悄悄落到项目目录里
     const had = await ok(repo, [

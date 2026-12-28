@@ -143,6 +143,22 @@ test("换分支名：工作区里换得了；重名就不换", async () => {
   );
 });
 
+test("重开：目录是被直接删掉的（没经 git，登记还在）也接得上原来的分支，不落到主检出", async () => {
+  const { root, project } = repos();
+  const dir = path.join(root, "spaces", "p1", "chat-7");
+  assert.ok(await openChatSpace(project, dir, "deskmate/chat-7", "main"));
+  fs.writeFileSync(path.join(dir, "wip.txt"), "x");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "work in progress");
+  const mine = git(dir, "rev-parse", "HEAD");
+  // 主人腾磁盘：直接删目录。git 那边的登记还留着
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.match(git(project, "worktree", "list"), /chat-7/, "登记还在");
+  const again = await openChatSpace(project, dir, "deskmate/chat-7", "main");
+  assert.deepEqual(again, { dir, branch: "deskmate/chat-7", base: "main" });
+  assert.equal(git(dir, "rev-parse", "HEAD"), mine, "原来的提交还在");
+});
+
 test("重开：目录清掉了、分支还在，就接上原来的分支，上面没合回去的提交跟着回来", async () => {
   const { root, project } = repos();
   const dir = path.join(root, "spaces", "p1", "chat-9");
