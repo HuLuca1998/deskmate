@@ -79,6 +79,28 @@ export class GoalService {
     this.goals = readGoals(
       (deps.file.read() as { goals?: unknown } | null)?.goals,
     );
+    this.recover();
+  }
+
+  /**
+   * app 重启后：还标着「进行中」的目标其实没有一轮在跑，也没有东西再来检查它（检查只在一轮结束时做），
+   * 界面这时只给「暂停」，主人没办法让它接着跑。收成停下并写明是重启打断的：界面于是给「继续」，
+   * 点了当场发出下一轮（product.md 第 128 条 2026-12-28 补记）。不自动接着跑：那一轮做到哪儿了不知道
+   */
+  private recover(): void {
+    if (!this.goals.some((g) => g.status === "active")) return;
+    const now = Date.now();
+    this.goals = this.goals.map((g) =>
+      g.status === "active"
+        ? {
+            ...g,
+            status: "blocked",
+            reason: "goal.interrupted",
+            updatedAt: now,
+          }
+        : g,
+    );
+    this.d.file.write({ goals: this.goals });
   }
 
   get(session: string): Goal | undefined {

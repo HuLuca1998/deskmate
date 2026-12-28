@@ -109,6 +109,8 @@ export class DispatchService {
   private readonly asked = new Map<string, () => void>();
   /** 正在起、还没建出对话的下级有几个（按任务树的根记）：并行的 start 靠它不冲过上限 */
   private readonly starting = new Map<string, number>();
+  /** app 开始退出了（shutdown 置）：之后的一轮结束都是对话被关掉，不算谁交了活、被停下 */
+  private halted = false;
 
   constructor(deps: DispatchDeps) {
     this.d = deps;
@@ -344,7 +346,16 @@ export class DispatchService {
 
   // —— 会话那一层来的 ——
 
+  /**
+   * app 要退出了，在关每个对话之前调。之后每个对话那一轮都以 cancelled 结束：照常收的话，在干的下级被标成「被停下」、
+   * 上级被通知叫醒再起一轮 agent 进程、验收角色算「请不来」。都不做，存盘留着原样，下次启动按「重启打断」收
+   */
+  shutdown(): void {
+    this.halted = true;
+  }
+
   private onTurnEnd(id: string, stop: string): void {
+    if (this.halted) return;
     this.mail.release(id);
     const s = this.d.sessions.raw(id);
     if (!s || this.consults.ended(id, stop)) return;

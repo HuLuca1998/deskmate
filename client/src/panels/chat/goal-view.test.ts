@@ -55,6 +55,7 @@ test("goalReasonKey 映射已知空转原因", () => {
   assert.equal(goalReasonKey("goal.oscillating"), "dispatch:goal.reason.oscillating");
   assert.equal(goalReasonKey("goal.rework"), "dispatch:goal.reason.rework");
   assert.equal(goalReasonKey("goal.agentError"), "dispatch:goal.reason.agentError");
+  assert.equal(goalReasonKey("goal.interrupted"), "dispatch:goal.reason.interrupted");
   assert.equal(goalReasonKey("unknown"), undefined);
   assert.equal(goalReasonKey(undefined), undefined);
 });

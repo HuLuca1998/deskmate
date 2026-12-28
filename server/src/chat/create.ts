@@ -284,7 +284,9 @@ export function createChatWith(opts: {
     owner,
     agents,
     shutdown() {
+      // 先告诉活单和派遣「要退出了」，再关对话：关掉对话时那一轮的结束不再当成谁取消的来收
       jobs?.shutdown();
+      dispatch?.shutdown();
       roles.flush();
       goals.flush();
       sessions?.shutdown();

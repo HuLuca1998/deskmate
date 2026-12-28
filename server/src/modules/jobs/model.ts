@@ -33,6 +33,8 @@ export interface Manager {
   ceiling: Tier;
   createdAt: number;
   lastSeenAt?: number;
+  /** jobs__wait 上次给到第几条事件：没带游标来等时从这里接着给（跟着存盘，重启后不跳过没取走的） */
+  waitCursor?: number;
 }
 
 export interface Ask {
@@ -191,6 +193,8 @@ export interface Job {
   /** 这一轮的软时限、硬时限（绝对时间） */
   softAt?: number;
   hardAt?: number;
+  /** 等着发给它的话，先排的在前（queue.ts）：跟着活单存盘，重启后还在 */
+  pending?: string[];
 }
 
 const strs =
@@ -207,6 +211,7 @@ const readManager = obj({
   ceiling: lit(TIERS),
   createdAt: num,
   lastSeenAt: opt(num),
+  waitCursor: opt(int),
 });
 
 const readAsk = obj({
@@ -366,6 +371,8 @@ const readJobRaw = obj({
   services: (v: unknown) => arr(readService, 20)(v) ?? [],
   softAt: opt(num),
   hardAt: opt(num),
+  // 一句最长是管理者一次发的 10 万字加信封、任务书；读不回来的那一句丢掉，不连累整张活单
+  pending: opt((v: unknown) => arr(str(400_000), 100)(v)),
 });
 
 export function readJob(v: unknown): Job | undefined {

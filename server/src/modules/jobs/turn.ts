@@ -4,6 +4,7 @@ import type { JobOutcome } from "../../contract/jobs.ts";
 import { accept } from "./checks.ts";
 import type { Engine } from "./engine.ts";
 import { currentSession, isLive, type Job } from "./model.ts";
+import { clear, push, take } from "./queue.ts";
 import { dropWinding, isWinding, takeWinding } from "./stop.ts";
 import * as sys from "./sys.ts";
 import {
@@ -57,20 +58,46 @@ export class Turns {
     void this.end(session, "cancelled");
   }
 
+  /**
+   * 这一路的对话被主人归档或删掉了。会话那一层这时不再往下报这一轮的结束（对话没了、归档了就到此为止），
+   * 所以活单要自己当场收尾：以前一直停在「在跑」占着名额，到软时限往不存在的对话发话；
+   * 归档的那种到时限会让对话自己取消归档再跑一轮
+   */
+  gone(session: string, how: "archived" | "deleted"): void {
+    const e = this.e;
+    const job = e.store.bySession(session);
+    if (!job || currentSession(job) !== session || !isLive(job.life)) return;
+    if (!e.stopping.has(job.id))
+      e.stopping.set(job.id, {
+        outcome: "cancelled",
+        reason:
+          how === "archived"
+            ? "the owner archived its conversation in Deskmate"
+            : "the owner deleted its conversation in Deskmate; close this job and start a new one",
+        processes: [],
+        cleanup: [],
+        done: [],
+      });
+    e.settleAsks(job, "cancelled");
+    void this.end(session, "cancelled").catch(() => undefined);
+  }
+
   async end(session: string, stop: string): Promise<void> {
     const e = this.e;
+    // app 在退出：对话是被关掉的，这一轮不在这里收（engine.halted）
+    if (e.halted) return;
     const job = e.store.bySession(session);
     if (!job || currentSession(job) !== session || job.life === "closed")
       return;
     const st = e.stopping.get(job.id);
     // 等着发给它的话（插不进去排着的）：接着发，这一轮的结束不算交活
     if (!st) {
-      const next = e.pending.get(job.id)?.shift();
+      const next = take(e, job);
       if (next !== undefined) {
         try {
           e.d.sessions.send(session, next, {});
         } catch {
-          e.pending.get(job.id)?.unshift(next);
+          push(e, job, next, true);
         }
         return;
       }
@@ -175,8 +202,9 @@ export class Turns {
         )
       : [];
     await this.checkMain(job);
-    const events = e.d.sessions.get(session).events;
+    // 对话可能刚被主人删了（gone）：没有记录可读，现场照出
     const raw = e.d.sessions.raw(session);
+    const events = raw ? e.d.sessions.get(session).events : [];
     job.observed = {
       ...(obs ?? {}),
       commands: commands.slice(-80),
@@ -322,7 +350,7 @@ export class Turns {
     }
     e.pump();
     // 被管理者取消的：排着的话不再发（取消的那句指示插不进去时也是排着的，发出去等于又开一轮）
-    if (st?.outcome === "cancelled") e.pending.delete(job.id);
+    if (st?.outcome === "cancelled") clear(e, job);
     e.resume(job);
   }
 

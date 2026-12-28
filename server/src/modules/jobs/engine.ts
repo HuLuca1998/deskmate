@@ -9,8 +9,9 @@ import type { SessionService } from "../sessions/service.ts";
 import { onTool, route, violate } from "./activity.ts";
 import { Health } from "./health.ts";
 import { type Ask, currentSession, isLive, type Job } from "./model.ts";
-import { openJob } from "./open.ts";
+import { failStart, isBusy, openJob } from "./open.ts";
 import { Patrol } from "./patrol.ts";
+import { pump, push, resume, take } from "./queue.ts";
 import { leaseLines, Scheduler } from "./sched.ts";
 import { graceful, hardStop, soft } from "./stop.ts";
 import type { JobStore } from "./store.ts";
@@ -36,6 +37,8 @@ export interface Timing {
   nearMs: number;
   /** 没默认做法的请求没人答，提醒几次后找主人 */
   nudges: number;
+  /** 启动后多久开始放行重启前排着的（等接口、网关的端口都起好） */
+  resumeMs: number;
 }
 
 const TIMING: Timing = {
@@ -45,6 +48,7 @@ const TIMING: Timing = {
   stopWaitMs: 15_000,
   nearMs: 5 * 60_000,
   nudges: 2,
+  resumeMs: 3000,
 };
 
 export interface JobDeps {
@@ -95,8 +99,6 @@ export class Engine {
   readonly sched: Scheduler;
   readonly health: Health;
   readonly timers = new Map<string, NodeJS.Timeout[]>();
-  /** 等这一轮结束再发的话 */
-  readonly pending = new Map<string, string[]>();
   /** task__ask、权限请求挂着等答复的 */
   readonly waiters = new Map<string, (answer: string) => void>();
   private readonly eventWaiters = new Set<{
@@ -121,6 +123,8 @@ export class Engine {
   readonly toOwner = new Set<string>();
   /** 这一轮里管理者说过同类都放行的权限请求种类（jobs__answer scope=turn），开新一轮清掉 */
   readonly allowTurn = new Map<string, Set<string>>();
+  /** 每路活单的 agent 进程起的时候环境里带的编号（service.envOf 记）：编号只在那一刻读 */
+  readonly procEnv = new Map<string, string>();
 
   /** 这一张卡该不该直接开给主人（用一次就清） */
   ownerNext(session: string): boolean {
@@ -128,6 +132,12 @@ export class Engine {
   }
   private readonly patrol: Patrol;
   private tick: NodeJS.Timeout | undefined;
+  private first: NodeJS.Timeout | undefined;
+  /**
+   * app 开始退出了（stop 置）。之后每个对话被关掉、那一轮以 cancelled 结束：那不是谁取消的，不收尾、不开新的一轮，
+   * 存盘留在「在跑」，下次启动统一按「重启打断」收（收尾写的东西赶不上落盘，同一件事重启后时而是被停下、时而是被打断）
+   */
+  halted = false;
   /** 硬停后那一轮迟迟不收尾时替它收（service 填 turn.ts 的收尾） */
   lateEnd: ((session: string, stop: string) => void) | undefined;
   private changing = false;
@@ -249,20 +259,20 @@ export class Engine {
   ): Promise<string> {
     const s = currentSession(job);
     if (job.life === "queued") {
-      this.queue(job, text);
+      push(this, job, text);
       return "queued until it can start";
     }
     // 还在起（开工作区、起进程）或在验收：会话这时不忙，但现在开一轮会再开一次工作区 / 会话，
     // 或者开出一轮验收结束后没人收的活。先排着：起好后的第一轮结束、验收收完时接着发
     if (job.life === "starting" || job.life === "verifying") {
-      this.queue(job, text);
+      push(this, job, text);
       return job.life === "starting"
         ? "queued until it has started"
         : "queued until acceptance checks finish";
     }
     if (this.d.sessions.busy(s)) {
       if (mode === "interrupt") {
-        this.queue(job, text, true);
+        push(this, job, text, true);
         this.settleAsks(job, "cancelled");
         await this.d.sessions.cancel(s);
         return "interrupted; continuing with your message";
@@ -272,31 +282,35 @@ export class Engine {
         const got = await this.d.sessions.steer(s, text);
         if (got === "injected") return "injected into its current turn";
       }
-      this.queue(job, text);
+      push(this, job, text);
       return "queued until its current turn ends";
     }
-    return this.begin(job, text);
-  }
-
-  private queue(job: Job, text: string, first = false): void {
-    const list = this.pending.get(job.id) ?? [];
-    if (first) list.unshift(text);
-    else list.push(text);
-    this.pending.set(job.id, list);
+    // 空着、却还有排着没发出去的（重启前排下的答复和指示）：先排的先发，这一句接在后面
+    const earlier = take(this, job);
+    if (earlier === undefined) return this.begin(job, text);
+    push(this, job, text);
+    return this.begin(job, earlier);
   }
 
   /** 开新一轮：拿不齐名额就排队（不报错，§11） */
   async begin(job: Job, text: string): Promise<string> {
     if (job.life === "closed") return "closed";
     const blocked = this.health.blocked(job.agent);
-    const g = blocked
+    // app 在退出：这一轮不开（放行排着的、送来的话都走到这里），留在队里，下次启动自己接着开
+    const g = this.halted
       ? {
           ok: false as const,
-          waiting: [`agent:${job.agent} unavailable (${blocked.reason})`],
+          waiting: ["Deskmate is shutting down; it starts after the restart"],
         }
-      : this.sched.grant(job);
+      : blocked
+        ? {
+            ok: false as const,
+            waiting: [`agent:${job.agent} unavailable (${blocked.reason})`],
+          }
+        : this.sched.grant(job);
     if (!g.ok) {
-      this.queue(job, text, true);
+      // 空的是「只有任务书」：不用排，开第一轮时现拼
+      if (text) push(this, job, text, true);
       const was = job.life;
       job.life = "queued";
       job.queuedFor = g.waiting;
@@ -332,9 +346,20 @@ export class Engine {
         return `failed: ${err}`;
       }
     }
+    // 这一轮拿到的编号和进程环境里的不一样（按轮拿的编号换了号）：先让 agent 进程重起再发话。
+    // 不然话里说的是新号，进程环境变量里还是旧号，那个号可能正被别的活单用着
+    const had = this.procEnv.get(job.id);
+    if (had !== undefined && had !== JSON.stringify(leaseEnv(job)))
+      this.d.sessions.restart(currentSession(job));
     const leasesNote = g.leases.length
       ? `\n\n${leaseLines(g.leases).join("\n")}`
       : "";
+    // 这张活单还没成功开过一轮（排着时被取消、开工作区失败、重启时还在排）：任务书放在最前。
+    // 以前任务书只随派活那一次调用发：第一轮没开成，之后管理者再发话，agent 收到的只有那一句指示
+    const words =
+      [job.turn === 0 ? this.firstText(job) : "", text]
+        .filter(Boolean)
+        .join("\n\n") + leasesNote;
     job.life = "running";
     job.turn += 1;
     job.turnStartedAt = Date.now();
@@ -351,44 +376,22 @@ export class Engine {
     if (wasQueued)
       this.emit(job, "started", "carry", [`STARTED turn ${job.turn}`]);
     try {
-      this.d.sessions.send(s, text + leasesNote, {});
-    } catch {
-      // 正好又忙了（被下级的通知叫醒）：排到这一轮结束
-      this.queue(job, text + leasesNote, true);
+      this.d.sessions.send(s, words, {});
+    } catch (err) {
+      // 正好又忙了（被下级的通知叫醒）：排到这一轮结束。别的错是这一轮根本没开成，不排
+      if (!isBusy(err)) return failStart(this, job, err);
+      push(this, job, words, true);
     }
     return job.turn === 1 ? "started" : "started a new turn";
   }
 
-  /** 排着的按优先级、先来后到放行（名额放出来、负载降下来、这家恢复了都调一次） */
+  /** 排着的放行（queue.ts） */
   pump(): void {
-    const queued = this.store.jobs
-      .filter((j) => j.life === "queued")
-      .sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
-    for (const job of queued) {
-      const next = this.pending.get(job.id)?.shift();
-      if (next === undefined) {
-        job.life = "idle";
-        delete job.queuedFor;
-        continue;
-      }
-      const blocked = this.sched.grant(job);
-      if (!blocked.ok || this.health.blocked(job.agent)) {
-        this.queue(job, next, true);
-        if (!blocked.ok) job.queuedFor = blocked.waiting;
-        // 卡在全局的名额、负载上：后面的也不用试了
-        if (
-          !blocked.ok &&
-          blocked.waiting.some((w) => /^(slots|load|memory)/.test(w))
-        )
-          break;
-        continue;
-      }
-      void this.begin(job, next);
-    }
+    pump(this);
   }
 
-  /** 第一句话：任务书（放行时拿到的资源由 begin 接在后面） */
-  firstText(job: Job): string {
+  /** 任务书：第一轮的最前面（begin 自己带；放行时拿到的资源接在后面） */
+  private firstText(job: Job): string {
     return envelope(job, "task", briefOf(job, {}));
   }
 
@@ -480,11 +483,9 @@ export class Engine {
       if (key.startsWith(`${job.id}:`)) w("");
   }
 
-  /** 回到空着之后：排着的话接着发（验收期间排进来的） */
+  /** 回到空着之后：排着的话接着发（queue.ts） */
   resume(job: Job): void {
-    if (job.life !== "idle") return;
-    const next = this.pending.get(job.id)?.shift();
-    if (next !== undefined) void this.begin(job, next);
+    resume(this, job);
   }
 
   newAsk(job: Job, a: Omit<Ask, "id" | "at">): Ask {
@@ -553,10 +554,15 @@ export class Engine {
     this.patrol.recover();
     this.tick = setInterval(() => void this.patrol.round(), this.t.tickMs);
     this.tick.unref?.();
+    // 重启前排着的接着排：等整个 app 起好再放行第一趟，不等到第一次巡查
+    this.first = setTimeout(() => this.pump(), this.t.resumeMs);
+    this.first.unref?.();
   }
 
   stop(): void {
+    this.halted = true;
     clearInterval(this.tick);
+    clearTimeout(this.first);
     for (const id of this.timers.keys()) this.disarm(id);
     this.health.stop();
     for (const list of this.services.values())
