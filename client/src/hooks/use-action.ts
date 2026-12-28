@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "../i18n/use-t.ts";
 import { actionKey } from "../lib/action-key.ts";
+import { dropHangingColon } from "../lib/hanging-colon.ts";
 import { ApiError } from "../lib/http.ts";
 import { singleFlight } from "../lib/single-flight.ts";
 
@@ -27,7 +28,8 @@ export function useAction<A extends unknown[], R>(
             return await action(...args);
           } catch (err) {
             const e = err instanceof ApiError ? err : new ApiError(50000, "err.internal");
-            toast.error(t(`messages:${e.msg}`, e.params), {
+            // 细节是空的（git 出错了却没在 stderr 说话）时不剩一个悬着的冒号
+            toast.error(dropHangingColon(t(`messages:${e.msg}`, e.params)), {
               description: e.traceId ? t("messages:traceId", { id: e.traceId }) : undefined,
             });
             return undefined;
