@@ -36,6 +36,7 @@ import {
   readSecrets,
   type ServerSetting,
   type ToolSetting,
+  touchMount,
 } from "../../mcp/store.ts";
 import { descsOf, exposuresOf } from "./exposure.ts";
 import { forAgent, openTransport, sealTransport } from "./secrets.ts";
@@ -328,6 +329,16 @@ export class McpService {
 
   mountOf(token: string): Mount | undefined {
     return this.state.mounts.find((m) => m.token === token);
+  }
+
+  /** 对话起进程时认自己的令牌：还在就记成「刚用过」（留哪些按这个算），回它；不在了回 undefined，由调用方重发一个 */
+  useMount(token: string): Mount | undefined {
+    const next = touchMount(this.state.mounts, token);
+    if (next !== this.state.mounts) {
+      this.state.mounts = next;
+      this.save();
+    }
+    return this.mountOf(token);
   }
 
   onToolsChanged(fn: () => void): () => void {

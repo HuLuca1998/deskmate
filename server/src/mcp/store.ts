@@ -149,7 +149,19 @@ export function newMount(
   return { token, label, readonly, at: Date.now(), ...(role ? { role } : {}) };
 }
 
-/** 对话的挂载只留最近的 max 个；管理者的挂载不跟着被挤掉（主人发的，撤了才没，adr-036） */
+/**
+ * 这个挂载刚被用到（对话起进程时会来认一次自己的令牌）：挪到最后面。留哪些是按这个顺序从后往前数的，
+ * 不挪的话一直在用的老对话会因为「建得早」被新对话挤掉——它的 agent 进程手里还是旧令牌，
+ * 之后调 Deskmate 的工具全是 unknown mount，要等进程重起才好。没有这个令牌回原来那份
+ */
+export function touchMount(all: Mount[], token: string): Mount[] {
+  const i = all.findIndex((m) => m.token === token);
+  if (i < 0 || i === all.length - 1) return all;
+  const hit = all[i];
+  return hit ? [...all.slice(0, i), ...all.slice(i + 1), hit] : all;
+}
+
+/** 对话的挂载只留最近用过的 max 个；管理者的挂载不跟着被挤掉（主人发的，撤了才没，adr-036） */
 export function keepMounts(all: Mount[], max: number): Mount[] {
   const others = new Set(all.filter((m) => m.role !== "manager").slice(-max));
   return all.filter((m) => m.role === "manager" || others.has(m));

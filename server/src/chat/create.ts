@@ -195,7 +195,7 @@ export function createChatWith(opts: {
     },
     mounts: {
       ensure: (label, token) =>
-        token && mcp.mountOf(token)
+        token && mcp.useMount(token)
           ? token
           : mcp.createMount(label, false).token,
       remove: (token) => {
