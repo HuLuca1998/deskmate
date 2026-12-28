@@ -9,7 +9,7 @@ import type { SessionService } from "../sessions/service.ts";
 import { onTool, route, violate } from "./activity.ts";
 import { Health } from "./health.ts";
 import { type Ask, currentSession, isLive, type Job } from "./model.ts";
-import { openJob } from "./open.ts";
+import { failStart, isBusy, openJob } from "./open.ts";
 import { Patrol } from "./patrol.ts";
 import { pump, push, resume, take } from "./queue.ts";
 import { leaseLines, Scheduler } from "./sched.ts";
@@ -359,8 +359,9 @@ export class Engine {
       this.emit(job, "started", "carry", [`STARTED turn ${job.turn}`]);
     try {
       this.d.sessions.send(s, words, {});
-    } catch {
-      // 正好又忙了（被下级的通知叫醒）：排到这一轮结束
+    } catch (err) {
+      // 正好又忙了（被下级的通知叫醒）：排到这一轮结束。别的错是这一轮根本没开成，不排
+      if (!isBusy(err)) return failStart(this, job, err);
       push(this, job, words, true);
     }
     return job.turn === 1 ? "started" : "started a new turn";

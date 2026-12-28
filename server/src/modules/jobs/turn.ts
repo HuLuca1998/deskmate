@@ -58,6 +58,30 @@ export class Turns {
     void this.end(session, "cancelled");
   }
 
+  /**
+   * 这一路的对话被主人归档或删掉了。会话那一层这时不再往下报这一轮的结束（对话没了、归档了就到此为止），
+   * 所以活单要自己当场收尾：以前一直停在「在跑」占着名额，到软时限往不存在的对话发话；
+   * 归档的那种到时限会让对话自己取消归档再跑一轮
+   */
+  gone(session: string, how: "archived" | "deleted"): void {
+    const e = this.e;
+    const job = e.store.bySession(session);
+    if (!job || currentSession(job) !== session || !isLive(job.life)) return;
+    if (!e.stopping.has(job.id))
+      e.stopping.set(job.id, {
+        outcome: "cancelled",
+        reason:
+          how === "archived"
+            ? "the owner archived its conversation in Deskmate"
+            : "the owner deleted its conversation in Deskmate; close this job and start a new one",
+        processes: [],
+        cleanup: [],
+        done: [],
+      });
+    e.settleAsks(job, "cancelled");
+    void this.end(session, "cancelled").catch(() => undefined);
+  }
+
   async end(session: string, stop: string): Promise<void> {
     const e = this.e;
     const job = e.store.bySession(session);
@@ -176,8 +200,9 @@ export class Turns {
         )
       : [];
     await this.checkMain(job);
-    const events = e.d.sessions.get(session).events;
+    // 对话可能刚被主人删了（gone）：没有记录可读，现场照出
     const raw = e.d.sessions.raw(session);
+    const events = raw ? e.d.sessions.get(session).events : [];
     job.observed = {
       ...(obs ?? {}),
       commands: commands.slice(-80),

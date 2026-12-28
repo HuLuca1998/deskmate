@@ -342,6 +342,11 @@ export class JobService {
     this.turns.spun(session, why);
   }
 
+  /** 这个对话被主人归档或删掉了：是活单在跑的那一路就当场收尾（turn.ts） */
+  sessionGone(session: string, how: "archived" | "deleted"): void {
+    this.turns.gone(session, how);
+  }
+
   route(
     session: string,
     ask: AskContent,
@@ -379,6 +384,15 @@ export function wireJobHooks(sessions: SessionService, jobs: JobService): void {
     tool: (id, patch) => {
       base.tool?.(id, patch);
       if (jobs.isJob(id)) jobs.tool(id, patch);
+    },
+    // 归档、删除：派遣那一层从此不再往下报这个对话的一轮结束，活单这一层自己听
+    archived: async (id) => {
+      await base.archived?.(id);
+      jobs.sessionGone(id, "archived");
+    },
+    removing: (id, below) => {
+      jobs.sessionGone(id, "deleted");
+      return base.removing?.(id, below) ?? Promise.resolve();
     },
   };
 }
