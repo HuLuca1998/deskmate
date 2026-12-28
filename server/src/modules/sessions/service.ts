@@ -188,7 +188,10 @@ export class SessionService extends SessionCore {
   ): Promise<ToolAnswer | undefined> {
     const session = this.originOfMount(token)?.session;
     const live = session ? this.entries.get(session)?.live : undefined;
-    if (!live) return undefined;
+    if (!live || !session) return undefined;
+    // 这个对话的权限档是「完全放开」（product.md 第 107 条 2026-12-28 补记）：不再就地问，放行这一次，
+    // 不改成「直接用」，换回别的档照旧问；插件要求永远每次问的工具不受影响
+    if (!tool.noAlways && this.access(session) === "full") return "once";
     return toolAnswer(
       await live.askOwner(toolAsk(tool), AbortSignal.timeout(waitMs)),
       tool.noAlways === true,
