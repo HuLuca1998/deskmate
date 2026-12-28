@@ -123,6 +123,8 @@ export class Engine {
   readonly toOwner = new Set<string>();
   /** 这一轮里管理者说过同类都放行的权限请求种类（jobs__answer scope=turn），开新一轮清掉 */
   readonly allowTurn = new Map<string, Set<string>>();
+  /** 每路活单的 agent 进程起的时候环境里带的编号（service.envOf 记）：编号只在那一刻读 */
+  readonly procEnv = new Map<string, string>();
 
   /** 这一张卡该不该直接开给主人（用一次就清） */
   ownerNext(session: string): boolean {
@@ -333,6 +335,11 @@ export class Engine {
         return `failed: ${err}`;
       }
     }
+    // 这一轮拿到的编号和进程环境里的不一样（按轮拿的编号换了号）：先让 agent 进程重起再发话。
+    // 不然话里说的是新号，进程环境变量里还是旧号，那个号可能正被别的活单用着
+    const had = this.procEnv.get(job.id);
+    if (had !== undefined && had !== JSON.stringify(leaseEnv(job)))
+      this.d.sessions.restart(currentSession(job));
     const leasesNote = g.leases.length
       ? `\n\n${leaseLines(g.leases).join("\n")}`
       : "";

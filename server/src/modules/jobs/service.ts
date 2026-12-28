@@ -359,10 +359,17 @@ export class JobService {
     this.engine.onTool(session, patch);
   }
 
-  /** 起 agent 进程时多放进环境的：分到的编号（§11） */
+  /** 起 agent 进程时多放进环境的：分到的编号（§11）。记下这次带的是什么，换了号时引擎凭它让进程重起 */
   envOf(session: string): Record<string, string> {
-    const job = this.store.bySession(session);
-    return job ? this.engine.leaseEnv(job) : {};
+    // 建会话时进程马上就起，可能先于活单记下这个会话：和 bridge 一样凭会话上带的活单号认
+    const s = this.deps.sessions.raw(session);
+    const job =
+      this.store.bySession(session) ??
+      this.store.jobs.find((j) => j.id === s?.jobId && j.manager === s.manager);
+    if (!job) return {};
+    const env = this.engine.leaseEnv(job);
+    this.engine.procEnv.set(job.id, JSON.stringify(env));
+    return env;
   }
 
   shutdown(): void {

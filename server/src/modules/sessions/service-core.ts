@@ -296,6 +296,14 @@ export class SessionCore {
     this.entries.delete(id);
   }
 
+  /**
+   * 关掉这个对话的 agent 进程，对话和它在 agent 那边的会话都留着：下一句话重新起进程、接上原来的会话。
+   * 给「只在起进程时读一次」的东西变了的时候用（活单分到的编号，adr-036 §11）。一轮正在跑的不动
+   */
+  restart(id: string): void {
+    if (!this.entries.get(id)?.live.busy) this.park(id);
+  }
+
   protected stored(id: string): StoredSession {
     const s = this.d.store.get(id);
     if (!s) throw new ApiError(ERRORS.chatSessionNotFound, { id });
