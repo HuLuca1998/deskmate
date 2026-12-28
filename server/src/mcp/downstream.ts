@@ -103,7 +103,7 @@ export class Downstream {
     this.options = options;
   }
 
-  /** 连上并握手；失败抛错，错误里带 stderr 的最后几行 */
+  /** 连上并握手；失败抛错：进程退了的，错误是 stderr 的最后几行；进程还活着的（超时、对面回错误）是那条错误本身 */
   async start(): Promise<void> {
     if (this.transport.kind === "stdio") {
       // 启动时主人的环境还在读：等它读完，npx、uvx 才找得到（adr-018 §1）
@@ -196,17 +196,27 @@ export class Downstream {
       this.stderr = (this.stderr + chunk).slice(-STDERR_KEEP);
     });
     // 子进程刚死、exit 还没到时往 stdin 写会冒 EPIPE：接住，不然是主进程的未捕获异常
-    proc.stdin?.on("error", (err) => this.gone(err.message));
-    proc.on("error", (err) => this.gone(err.message));
+    // stdin 写不进去（EPIPE）：对面已经把这头关了，当它退了
+    proc.stdin?.on("error", (err) => this.gone(err.message, true));
+    proc.on("error", (err) => this.gone(err.message, true));
     proc.on("exit", (code, signal) =>
-      this.gone(`exit ${code ?? signal ?? ""}`.trim()),
+      this.gone(`exit ${code ?? signal ?? ""}`.trim(), true),
     );
   }
 
-  private gone(reason: string): void {
+  /**
+   * 这条连接不能用了。exited：进程已经不在了（退了、没起来）——stderr 最后几行就是原因，没有才说 reason；
+   * 进程还活着时（一行太长、HTTP 会话过期）原因是 reason，stderr 最后几行附在后面
+   */
+  private gone(reason: string, exited = false): void {
     if (this.closed) return;
     this.closed = true;
-    const detail = this.lastError() || reason;
+    const tail = this.lastError();
+    const detail = exited
+      ? tail || reason
+      : tail
+        ? `${reason}\n${tail}`
+        : reason;
     for (const p of this.pending.values()) p.reject(new Error(detail));
     this.pending.clear();
     this.onExit(detail);

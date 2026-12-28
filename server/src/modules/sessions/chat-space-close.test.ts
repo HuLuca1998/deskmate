@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import type { StoredSession } from "../../chat/store.ts";
 import type { SpaceReport } from "../../contract/chat/views.ts";
+import { keptSpaces } from "./chat-space.ts";
 import { setup, until } from "./harness.test.ts";
 import type { ChatSpaces } from "./service-core.ts";
 
@@ -195,4 +197,60 @@ test("取消归档时工作区重开不出来：对话里说清楚、记着的�
   assert.equal(c.sessions.raw(c.id)?.branch, undefined);
   assert.equal(c.sessions.cwdOf(c.id), c.project.path);
   c.sessions.shutdown();
+});
+
+test("留着的清单：查不到基础分支的目录标成查不了、不拿空的基础分支去查；别的照常查，远端只拉一次", async () => {
+  const calls: unknown[][] = [];
+  const spaces: ChatSpaces = {
+    open: async () => undefined,
+    rename: async () => undefined,
+    async inspect(_repo, dir, base, fetch) {
+      calls.push([dir, base, fetch]);
+      return { state: "dirty", branch: "b", changes: [" M a"], commits: [] };
+    },
+    remove: async () => true,
+    // 第一个是对话已经删掉的（没人记着基础分支），第二个是归档对话留下的
+    dirs: () => ["/w/p/orphan", "/w/p/kept"],
+    size: async () => 7,
+    defaultBase: async () => undefined,
+  };
+  const archived: StoredSession = {
+    id: "s1",
+    projectId: "p",
+    agent: "codex",
+    title: "t",
+    createdAt: 1,
+    updatedAt: 1,
+    chosen: {},
+    config: [],
+    archivedAt: 2,
+    cwd: "/w/p/kept",
+    branch: "b",
+    base: "develop",
+  };
+  const rows = await keptSpaces(spaces, [archived], { id: "p", path: "/r" });
+  assert.deepEqual(rows, [
+    {
+      dir: "/w/p/orphan",
+      state: "failed",
+      changes: [],
+      commits: [],
+      sizeKb: 7,
+    },
+    {
+      dir: "/w/p/kept",
+      state: "dirty",
+      changes: [" M a"],
+      commits: [],
+      branch: "b",
+      session: "s1",
+      title: "t",
+      sizeKb: 7,
+    },
+  ]);
+  // 拉远端的那一次落在第一个有基础分支的目录上；没有基础分支的那个一次都不查
+  assert.deepEqual(calls, [
+    ["/w/p/kept", "develop", undefined],
+    ["/w/p/kept", "develop", false],
+  ]);
 });

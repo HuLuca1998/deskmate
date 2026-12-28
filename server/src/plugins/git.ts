@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { childEnv } from "../env/child-env.ts";
 
 /**
  * 用系统的 git 拉插件（docs/adr-009-外来插件与热安装.md §4）：开发机上都有 git，
@@ -31,7 +32,8 @@ function run(
         timeout,
         maxBuffer: 1024 * 1024,
         env: {
-          ...process.env,
+          // 主人 shell 的那份（adr-018 §1）：按它的 PATH 找 git，凭证助手（gh 之类）、代理也在里面
+          ...childEnv(),
           // 要凭证又没配好时直接失败，不在后台卡着等输入
           GIT_TERMINAL_PROMPT: "0",
           GIT_ASKPASS: "",

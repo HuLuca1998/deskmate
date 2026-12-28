@@ -6,6 +6,7 @@
  * 浏览器去红绿灯留白、深浅双主题截图与动效量帧）。
  *
  *   node scripts/web-check.mjs [--out=<截图目录>] [--size=wide|mid|client] [--themes]
+ *   DESKMATE_CHROMIUM=<浏览器可执行文件>：不用 Playwright 自带的浏览器（没装时），用机器上已有的
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -23,8 +24,11 @@ import { watchHealth } from "./web-check-health.mjs";
 import { checkIsland } from "./web-check-island.mjs";
 import { checkLoadFailed } from "./web-check-load-failed.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
+import { checkMissingFolder } from "./web-check-missing.mjs";
 import { checkProjects } from "./web-check-projects.mjs";
+import { checkQueue } from "./web-check-queue.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
+import { checkSteer } from "./web-check-steer.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 import { checkUpdatePlan } from "./web-check-update.mjs";
@@ -55,7 +59,11 @@ async function loadPlaywright() {
     console.error("找不到 Playwright：npm i -g playwright && npx playwright install chromium，或设 PLAYWRIGHT_MODULE");
     process.exit(2);
   }
-  return import(pathToFileURL(found).href);
+  const pw = await import(pathToFileURL(found).href);
+  // Playwright 自带的浏览器没装（装要下载）时，指一个机器上已有的 Chromium / Chrome for Testing 也能跑
+  const executablePath = process.env.DESKMATE_CHROMIUM;
+  if (!executablePath) return pw;
+  return { chromium: { launch: (opts = {}) => pw.chromium.launch({ ...opts, executablePath }) } };
 }
 
 /** 起一个无头服务，等它打出 READY <地址>；可选追加环境变量（如 DESKMATE_SEED） */
@@ -433,12 +441,21 @@ if (hasFlag("themes")) {
     const compact = await checkCompact({ chromium, startServer, size, out });
     for (const line of compact.lines) console.log(line);
     failed += compact.failed;
+    const steer = await checkSteer({ chromium, startServer, size, out });
+    for (const line of steer.lines) console.log(line);
+    failed += steer.failed;
+    const queued = await checkQueue({ chromium, startServer, size });
+    for (const line of queued.lines) console.log(line);
+    failed += queued.failed;
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;
     const attach = await checkAttachments({ chromium, startServer, size, out });
     for (const line of attach.lines) console.log(line);
     failed += attach.failed;
+    const missingFolder = await checkMissingFolder({ chromium, startServer, size, out });
+    for (const line of missingFolder.lines) console.log(line);
+    failed += missingFolder.failed;
     const projectSettings = await checkProjects({ chromium, startServer, size, out });
     for (const line of projectSettings.lines) console.log(line);
     failed += projectSettings.failed;

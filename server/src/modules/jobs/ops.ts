@@ -3,6 +3,7 @@ import path from "node:path";
 import { fail, num, type Out, rec, str } from "./args.ts";
 import type { Engine } from "./engine.ts";
 import { isLive, type Job, type Manager } from "./model.ts";
+import { clear } from "./queue.ts";
 import { isWinding, started } from "./stop.ts";
 import * as sys from "./sys.ts";
 import { cut, envelope, minutes } from "./text.ts";
@@ -114,7 +115,7 @@ export async function cancel(
   a: Record<string, unknown>,
 ): Promise<Out> {
   if (job.life === "queued") {
-    e.pending.delete(job.id);
+    clear(e, job);
     job.life = "idle";
     delete job.queuedFor;
     job.outcome = "cancelled";
@@ -227,7 +228,7 @@ export async function close(
     );
   if (!byOwner && job.turn > 0 && !job.rating)
     return fail("E_NOT_RATED", "Rate it with jobs__rate before closing.");
-  e.pending.delete(job.id);
+  clear(e, job);
   e.stopServices(job);
   job.leases = [];
   let workspace: Record<string, unknown> | undefined;

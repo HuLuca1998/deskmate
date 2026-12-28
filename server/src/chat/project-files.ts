@@ -10,6 +10,7 @@ import {
   rankPaths,
   withFolders,
 } from "../contract/chat/attachments.ts";
+import { childEnv } from "../env/child-env.ts";
 
 const run = promisify(execFile);
 
@@ -102,7 +103,13 @@ async function gitFiles(
   cwd: string,
 ): Promise<{ files: string[]; changed: string[] } | undefined> {
   try {
-    const opts = { cwd, maxBuffer: 32 * 1024 * 1024, timeout: 5000 };
+    // 环境用主人 shell 的那份（adr-018 §1）：按它的 PATH 找 git
+    const opts = {
+      cwd,
+      maxBuffer: 32 * 1024 * 1024,
+      timeout: 5000,
+      env: childEnv(),
+    };
     const ls = await run(
       "git",
       ["ls-files", "-co", "--exclude-standard", "-z"],

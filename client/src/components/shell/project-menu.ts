@@ -90,12 +90,30 @@ export function reusableEmpty(
   );
 }
 
-/** 对话行前面的小标记：有卡片在等 > 在跑（含正在起进程）> 出错；别的不标 */
+/**
+ * 对话行前面的小标记：有卡片在等 > 在跑（含正在起进程）> 出错；别的不标。
+ * forLead：正替上级干活的下级（有上级、活还没交），它的卡是交给上级 agent 答的（adr-026 §3.5），
+ * 不是等主人——标成「在跑」，不亮那颗叫主人来点头的点
+ */
 export type Badge = "waiting" | "running" | "error";
-export const badgeOf = (status: SessionStatus): Badge | undefined =>
-  status === "waiting"
+/** 这个对话正替上级 agent 干活：它要的权限、提的问题由上级答 */
+export const worksForLead = (s: { parent?: string | undefined; job?: string | undefined }): boolean =>
+  s.parent !== undefined && s.job === "working";
+
+/**
+ * 主人眼里的状态：替上级干活的下级「在等」的是上级 agent，对主人来说它就是在跑。
+ * 标题上的点、侧栏「项目」上的点这些「有东西等你点头」的提示都按这个算
+ */
+export const ownerStatus = (s: {
+  status: SessionStatus;
+  parent?: string | undefined;
+  job?: string | undefined;
+}): SessionStatus => (s.status === "waiting" && worksForLead(s) ? "running" : s.status);
+
+export const badgeOf = (status: SessionStatus, forLead = false): Badge | undefined =>
+  status === "waiting" && !forLead
     ? "waiting"
-    : status === "running" || status === "starting"
+    : status === "running" || status === "starting" || status === "waiting"
       ? "running"
       : status === "error"
         ? "error"

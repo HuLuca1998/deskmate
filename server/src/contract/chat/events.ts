@@ -152,12 +152,16 @@ const contextSource = obj({
 const said = obj({ t, text: str(LIMITS.text), msg: opt(str(200)) });
 /** 每条都带 t（毫秒时间戳）：思考计时按它算。turnEnd 的 stop 是 ACP 的停止原因，进程出错是 error；error 的 key 是词条的键 */
 const chatEvent = tagged("type", {
-  /** 主人说的话；files 是带的附件、refs 是文字里认出来的 @ 引用（adr-033），旧记录没有 */
+  /**
+   * 主人说的话；files 是带的附件、refs 是文字里认出来的 @ 引用（adr-033），旧记录没有。
+   * steer：一轮进行中引导进去的（product.md 第 156 条），没有另开一轮
+   */
   user: obj({
     t,
     text: str(LIMITS.text),
     files: opt(readAttachments),
     refs: opt(readFileRefs),
+    steer: opt(bool),
   }),
   /**
    * Deskmate 自动发给 agent 的一轮话（adr-026 §3.8）：下级完成、要决策，或上级派来的任务、改的方向。
@@ -168,7 +172,8 @@ const chatEvent = tagged("type", {
   thought: said,
   tool: obj({ t, tool: toolPatch }),
   plan: obj({ t, entries: arr(planEntry, 500, true) }),
-  ask: obj({ t, id, ask: askContent }),
+  /** routed：这张卡不是等主人，交给上级 agent 答了（adr-026 §3.5）；界面画成只读的「等上级答复」 */
+  ask: obj({ t, id, ask: askContent, routed: opt(bool) }),
   answer: obj({ t, id, state: lit(ASK_STATES), answer: opt(askAnswer) }),
   /** 网关记的一次 MCP 调用（adr-028 §5） */
   mcp: obj({ t, call: mcpCall }),

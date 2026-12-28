@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { QueuedSay } from "../../../../server/src/contract/chat/views.ts";
 import type { OpenTarget } from "../../../../server/src/contract/open.ts";
 import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
@@ -21,7 +22,15 @@ import { qk } from "../../lib/query-keys.ts";
 import { DropOverlay, useDropZone } from "./attach/drop-zone.tsx";
 import { ArchivedBar, ChatTitle, StatusLine } from "./chat-bars.tsx";
 import { onChatAction } from "./chat-bus.ts";
-import { chatPanelId, pinnedPlan, replyEnds, sessionIdFromPanel, turnBusy, waitingToolIds } from "./chat-panels.ts";
+import {
+  chatPanelId,
+  pinnedPlan,
+  replyEnds,
+  sessionIdFromPanel,
+  stopsAfterError,
+  turnBusy,
+  waitingToolIds,
+} from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
 import { ItemView, RefillComposer, Resend } from "./items.tsx";
 import { followTarget, type TurnFile, turnFiles, turnFilesKey } from "./open-file.ts";
@@ -46,6 +55,8 @@ import { WorkbenchToggle } from "./workbench/workbench-bar.tsx";
 /** 跟随 agent 的合批时间（设计稿 A 第 5 条） */
 const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
+/** 没有排着的话时给输入框的同一个空数组：每次渲染新建一个的话它的 effect 会白跑 */
+const NO_QUEUE: readonly QueuedSay[] = [];
 
 export function ChatPanel({
   sessionId,
@@ -101,6 +112,19 @@ export function ChatPanel({
     },
     [send, sessionId, feed.stick],
   );
+  const steerRun = actions.steer.run;
+  const onSteer = useCallback(
+    async (text: string, files: readonly Attachment[]) => (await steerRun(sessionId, text, files)) !== undefined,
+    [steerRun, sessionId],
+  );
+  const queueRun = actions.queue.run;
+  const onQueue = useCallback(
+    async (text: string, files: readonly Attachment[], at?: number) =>
+      (await queueRun(sessionId, text, files, at)) !== undefined,
+    [queueRun, sessionId],
+  );
+  const takeRun = actions.take.run;
+  const onTake = useCallback((item?: string) => takeRun(sessionId, item), [takeRun, sessionId]);
   const resend = useCallback((text: string, files: readonly Attachment[]) => void onSend(text, files), [onSend]);
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
@@ -163,8 +187,24 @@ export function ChatPanel({
 
   // 流式时每一批都叠出新的条目数组：直接拿它算 Set 的话每批都是新对象，所有工具行都绕过 memo 重画一遍。
   // 先收成一个稳定的键（等着的那几个工具没变，键就不变），再由键建 Set
-  const waitingKey = useMemo(() => [...waitingToolIds(folded?.items ?? [])].sort().join("\n"), [folded?.items]);
-  const waitingTools = useMemo(() => new Set(waitingKey ? waitingKey.split("\n") : []), [waitingKey]);
+  const waitingKey = useMemo(
+    () =>
+      [...waitingToolIds(folded?.items ?? [])]
+        .map(([id, who]) => `${who}\t${id}`)
+        .sort()
+        .join("\n"),
+    [folded?.items],
+  );
+  const waitingTools = useMemo(
+    () =>
+      new Map(
+        (waitingKey ? waitingKey.split("\n") : []).map((line): [string, "owner" | "lead"] => [
+          line.slice(line.indexOf("\t") + 1),
+          line.startsWith("lead\t") ? "lead" : "owner",
+        ]),
+      ),
+    [waitingKey],
+  );
 
   if (!meta)
     return (
@@ -180,6 +220,7 @@ export function ChatPanel({
   const pinned = pinnedPlan(folded, running);
   // 一遍扫过去；传给每条的是布尔，不影响条目的 memo
   const ends = replyEnds(feed.items, running);
+  const bareStops = stopsAfterError(feed.items);
   // 还没说过话：标题、输入框、建议排在正中间（上面的对话区和下面的建议条各占一半剩下的高度），
   // 输入框还是同一个、不换位置重挂；说出第一句后下面那条撤掉，输入框落回底部
   const empty =
@@ -245,6 +286,7 @@ export function ChatPanel({
                               onAnswer={answer}
                               replyEnd={ends.has(item.key)}
                               question={askedBy(ends.get(item.key))}
+                              bare={bareStops.has(item.key)}
                             />
                           </div>
                         ),
@@ -287,11 +329,16 @@ export function ChatPanel({
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
+          queued={meta.queued ?? NO_QUEUE}
+          queueHeld={meta.queueHeld ?? false}
+          onQueue={onQueue}
+          onTake={onTake}
           config={meta.config}
           usage={meta.usage}
           compactAt={meta.compactAt}
           onCompactAt={(compactAt) => void actions.update.run(sessionId, { compactAt })}
           onSend={onSend}
+          onSteer={onSteer}
           onCancel={() => void actions.cancel.run(sessionId)}
           onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
         />

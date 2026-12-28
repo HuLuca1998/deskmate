@@ -13,6 +13,11 @@ export interface LiveDeps {
   owner: OwnerService;
   /** 存盘里的这个对话（每次取最新的） */
   stored(): StoredSession;
+  /**
+   * 这个对话以前有过别的轮次（正在跑的这一轮不算）。一轮都没有过的，agent 那边接不上旧会话也没丢什么：
+   * 不提「之前说过的它不记得了」
+   */
+  hadTurns(): boolean;
   /** 记一条事件；now 要马上推 */
   record(event: ChatEvent, now?: boolean): void;
   meta(patch: MetaPatch & { acpId?: string }): void;
@@ -26,6 +31,8 @@ export interface LiveDeps {
   quietMs?: number;
   /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
   stopGraceMs?: number;
+  /** 轮外起进程最多等多久，到点还没好就收掉报错（测试调短） */
+  startMs?: number;
   /**
    * 派活走 Deskmate 时（adr-026 §3.2）每次开进程问一遍：要追加的系统提示词（规矩、角色），
    * 和留给这家 agent 写文件的目录（拦自带子 agent 的钩子之类）。不给这个函数、或回 undefined，就是老样子

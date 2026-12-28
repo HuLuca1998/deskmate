@@ -366,11 +366,29 @@ test("diffLines 只露改了的一段，前后带几行原样的", () => {
   assert.deepEqual(diffLines("a\n", "b\n"), { start: 1, lines: ["a", "b"], kinds: ["del", "add"] });
 });
 
-test("waitingToolIds 只认还没答的权限卡带的工具", () => {
-  const ask = (id: string, state: "pending" | "answered", toolId?: string) =>
-    ({ kind: "ask", key: id, id, state, ask: { kind: "permission", title: "t", options: [], toolId } }) as ChatItem;
-  const ids = waitingToolIds([ask("a", "pending", "t1"), ask("b", "answered", "t2"), ask("c", "pending")]);
-  assert.deepEqual([...ids], ["t1"]);
+test("waitingToolIds 只认还没答的权限卡带的工具；交给上级答的标成等上级", () => {
+  const ask = (id: string, state: "pending" | "answered", toolId?: string, routed?: true) =>
+    ({
+      kind: "ask",
+      key: id,
+      id,
+      state,
+      routed,
+      ask: { kind: "permission", title: "t", options: [], toolId },
+    }) as ChatItem;
+  const ids = waitingToolIds([
+    ask("a", "pending", "t1"),
+    ask("b", "answered", "t2"),
+    ask("c", "pending"),
+    ask("d", "pending", "t4", true),
+  ]);
+  assert.deepEqual(
+    [...ids],
+    [
+      ["t1", "owner"],
+      ["t4", "lead"],
+    ],
+  );
 });
 
 test("longMessage：超过 12 行或 900 字算长", () => {
@@ -378,6 +396,20 @@ test("longMessage：超过 12 行或 900 字算长", () => {
   assert.equal(longMessage(Array.from({ length: 12 }, () => "x").join("\n")).long, false);
   assert.deepEqual(longMessage(Array.from({ length: 13 }, () => "x").join("\n")), { lines: 13, long: true });
   assert.equal(longMessage("字".repeat(901)).long, true);
+});
+
+test("replyEnds：引导进这一轮的那句不算新的一问，它前面的正文不就此算说完", () => {
+  const items = [
+    { kind: "user", key: "u1", text: "第一问" },
+    { kind: "text", key: "a" },
+    { kind: "user", key: "s", text: "顺便", steer: true as const },
+    { kind: "text", key: "b" },
+  ];
+  const ends = replyEnds(items, false);
+  assert.deepEqual([...ends.keys()], ["b"]);
+  assert.equal(ends.get("b")?.text, "第一问");
+  // 引导之后没再说话就收场的：最后一段仍是它前面那段
+  assert.deepEqual([...replyEnds(items.slice(0, 3), false).keys()], ["a"]);
 });
 
 test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () => {

@@ -342,6 +342,11 @@ export class JobService {
     this.turns.spun(session, why);
   }
 
+  /** 这个对话被主人归档或删掉了：是活单在跑的那一路就当场收尾（turn.ts） */
+  sessionGone(session: string, how: "archived" | "deleted"): void {
+    this.turns.gone(session, how);
+  }
+
   route(
     session: string,
     ask: AskContent,
@@ -354,10 +359,17 @@ export class JobService {
     this.engine.onTool(session, patch);
   }
 
-  /** 起 agent 进程时多放进环境的：分到的编号（§11） */
+  /** 起 agent 进程时多放进环境的：分到的编号（§11）。记下这次带的是什么，换了号时引擎凭它让进程重起 */
   envOf(session: string): Record<string, string> {
-    const job = this.store.bySession(session);
-    return job ? this.engine.leaseEnv(job) : {};
+    // 建会话时进程马上就起，可能先于活单记下这个会话：和 bridge 一样凭会话上带的活单号认
+    const s = this.deps.sessions.raw(session);
+    const job =
+      this.store.bySession(session) ??
+      this.store.jobs.find((j) => j.id === s?.jobId && j.manager === s.manager);
+    if (!job) return {};
+    const env = this.engine.leaseEnv(job);
+    this.engine.procEnv.set(job.id, JSON.stringify(env));
+    return env;
   }
 
   shutdown(): void {
@@ -379,6 +391,15 @@ export function wireJobHooks(sessions: SessionService, jobs: JobService): void {
     tool: (id, patch) => {
       base.tool?.(id, patch);
       if (jobs.isJob(id)) jobs.tool(id, patch);
+    },
+    // 归档、删除：派遣那一层从此不再往下报这个对话的一轮结束，活单这一层自己听
+    archived: async (id) => {
+      await base.archived?.(id);
+      jobs.sessionGone(id, "archived");
+    },
+    removing: (id, below) => {
+      jobs.sessionGone(id, "deleted");
+      return base.removing?.(id, below) ?? Promise.resolve();
     },
   };
 }

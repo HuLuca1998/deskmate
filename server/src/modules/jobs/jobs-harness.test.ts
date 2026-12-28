@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after } from "node:test";
 import { AGENTS } from "../../chat/agents/index.ts";
@@ -33,11 +34,19 @@ export async function world(
     git?: boolean;
     total?: number;
     ceiling?: "ask" | "edit" | "auto" | "full";
+    /** 接着这个数据目录里的存盘装（reboot 用）：项目、管理者、活单都读回来，不新建 */
+    root?: string;
   } = {},
 ) {
   let jobs: JobService | undefined;
-  const ctx = setup(undefined, { resume: true }, 60_000, undefined, (s) =>
-    s.manager ? jobs?.bridge(s) : undefined,
+  const ctx = setup(
+    o.root,
+    { resume: true },
+    60_000,
+    undefined,
+    (s) => (s.manager ? jobs?.bridge(s) : undefined),
+    // 和正式装配一样：起 agent 进程时把活单分到的编号放进环境
+    async (s) => (s.manager ? (jobs?.envOf(s.id) ?? {}) : {}),
   );
   if (o.git) {
     const g = (...a: string[]) => execFileSync("git", a, { cwd: ctx.work });
@@ -65,8 +74,7 @@ export async function world(
     },
     spun: (id, why) => jobs?.spun(id, why),
   });
-  void dispatch;
-  const project = await ctx.projects.add();
+  const project = ctx.projects.list()[0] ?? (await ctx.projects.add());
   assert.ok(project);
   const store = new JobStore({
     jobs: new JsonFile(ctx.root, "jobs.json"),
@@ -96,6 +104,7 @@ export async function world(
       askWaitMs: 300,
       permWaitMs: 1000,
       tickMs: 60_000,
+      resumeMs: 30,
       stopWaitMs: 300,
     },
     mounts: {
@@ -110,11 +119,10 @@ export async function world(
   wireJobHooks(ctx.sessions, jobs);
   const j = jobs;
   worlds.push({ jobs: j, ctx });
-  const m = j.createManager({
-    projectId: project.id,
-    ceiling: o.ceiling ?? "auto",
-  });
-  const token = j.state().managers[0] ? (store.managers[0]?.token ?? "") : "";
+  const m =
+    j.state().managers[0] ??
+    j.createManager({ projectId: project.id, ceiling: o.ceiling ?? "auto" });
+  const token = store.managers[0]?.token ?? "";
   const events: JobEvent[] = [];
   ctx.events.subscribe((e) => {
     if (e.type === "jobs.event") events.push(e.payload as JobEvent);
@@ -150,6 +158,7 @@ export async function world(
   return {
     ctx,
     jobs: j,
+    dispatch,
     store,
     roles,
     m,
@@ -163,3 +172,27 @@ export async function world(
 }
 
 export const kinds = (w: { events: JobEvent[] }) => w.events.map((e) => e.kind);
+
+/**
+ * 模拟 app 被杀掉再打开：把这一刻该在盘上的存盘落下去，整个数据目录拷一份，在拷贝上重新装配一套。
+ * 旧的那套照旧留着（和新的互不相干，测试结束一起收）；edit 可以在装之前改拷贝里的活单存盘（装成旧版本写的样子）
+ */
+export async function reboot(
+  w: { ctx: { root: string } },
+  edit?: (file: { jobs: Record<string, unknown>[] }) => void,
+) {
+  try {
+    JsonFile.flushAll();
+  } catch {
+    // 别的测试留下的存盘目录没了：不影响这一份
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
+  fs.cpSync(w.ctx.root, root, { recursive: true });
+  if (edit) {
+    const file = path.join(root, "jobs.json");
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    edit(data);
+    fs.writeFileSync(file, JSON.stringify(data));
+  }
+  return world({ root });
+}

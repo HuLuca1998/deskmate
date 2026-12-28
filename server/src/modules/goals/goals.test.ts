@@ -272,6 +272,29 @@ test("主人点了停止、暂停了目标：不续跑；打回带着主人的�
   t.sessions.shutdown();
 });
 
+test("这一轮是 agent 出错收场的：不检查、不续跑，目标停下并说是 agent 出错；主人点继续照常发", async () => {
+  const t = await goalTree({});
+  t.goals.save({
+    session: t.lead,
+    objective: "fix it",
+    criteria: ["done"],
+  });
+  try {
+    await t.goals.idle(t.lead, "error");
+    assert.deepEqual(t.pushed(), [], "没有再发一轮");
+    const g = t.goals.get(t.lead);
+    assert.deepEqual([g?.status, g?.reason], ["blocked", "goal.agentError"]);
+    // 修好了，主人点继续：真的发出一轮
+    t.goals.act(t.lead, "resume");
+    await until(() => (t.pushed().length >= 1 ? true : undefined));
+    assert.equal(t.goals.get(t.lead)?.status, "active");
+  } finally {
+    // 收干净：目标清掉、进程关掉，不然续跑一直转下去，这份测试退不出来（断言没过时也一样）
+    t.goals.act(t.lead, "clear");
+    t.sessions.shutdown();
+  }
+});
+
 test("名下还有下级在干：主对话这一轮结束不检查目标，等下级交活、它再结束一轮才检查", async () => {
   const t = await goalTree({ run: () => true });
   t.goals.save({

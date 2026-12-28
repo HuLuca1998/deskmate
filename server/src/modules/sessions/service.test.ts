@@ -248,6 +248,38 @@ for (const [name, can, expect] of [
   });
 }
 
+test("没说过话的对话，app 重启后说第一句：不提「不记得了」；说过话之后再丢的照提", async () => {
+  const first = setup();
+  const p = await first.projects.add();
+  const meta = await first.sessions.create(p?.id ?? "", "codex");
+  await until(() => first.sessions.list()[0]?.status === "ready");
+  assert.ok(first.sessions.raw(meta.id)?.acpId);
+  first.sessions.shutdown();
+  first.projects.flush();
+  // 同一个数据目录再起一遍，agent 那边不认得那个会话（真 codex 没说过话的会话不落盘）
+  const say = async (h: ReturnType<typeof setup>, turns: number) => {
+    h.sessions.send(meta.id, "hello");
+    await until(
+      () =>
+        h.sessions.get(meta.id).events.filter((e) => e.type === "turnEnd")
+          .length === turns,
+    );
+    // 真去接过、没接上，才轮得到「提不提」
+    assert.ok(h.agents.log.some((l) => l.startsWith("resume")));
+    assert.ok(h.agents.log.some((l) => l.startsWith("new")));
+    return items(h.sessions, meta.id).filter(
+      (i) => i.kind === "error" && i.errorKey === "err.chat.contextLost",
+    ).length;
+  };
+  const again = setup(first.root);
+  assert.equal(await say(again, 1), 0);
+  again.sessions.shutdown();
+  // 这回对话里有过一轮了：接不上就是真丢了
+  const third = setup(first.root);
+  assert.equal(await say(third, 2), 1);
+  third.sessions.shutdown();
+});
+
 test("改配置项：不在选项里的拒收", async () => {
   const { projects, sessions } = setup();
   const p = await projects.add();

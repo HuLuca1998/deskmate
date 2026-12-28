@@ -1,7 +1,7 @@
 import { Archive, ArchiveRestore } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import type { Folded } from "../../../../server/src/contract/chat/fold.ts";
+import { type Folded, waitingOnLead } from "../../../../server/src/contract/chat/fold.ts";
 import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts";
 import { Tip, TipButton } from "../../components/tooltip.tsx";
 import { useDuration } from "../../hooks/use-chat.ts";
@@ -62,7 +62,7 @@ export function StatusLine({ meta, folded, agent }: { meta: SessionMeta; folded:
   const time = useDuration(running ? folded?.turnStart : undefined);
   const text =
     meta.status === "waiting"
-      ? t("chat:status.waiting")
+      ? t(folded && waitingOnLead(folded.items) ? "chat:status.waitingLead" : "chat:status.waiting")
       : meta.status === "starting"
         ? t("chat:status.starting", { agent })
         : running

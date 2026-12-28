@@ -7,7 +7,7 @@ import {
 } from "../../chat/attachments.ts";
 import { freshConfig } from "../../chat/catalog.ts";
 import { LiveSession } from "../../chat/live.ts";
-import { message } from "../../chat/live-launch.ts";
+import { DirMissing, failure } from "../../chat/live-launch.ts";
 import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
@@ -61,6 +61,8 @@ export interface SessionDeps {
   quietMs?: number;
   /** 点了停止之后等 agent 多久，到点还在跑就关连接（测试调短） */
   stopGraceMs?: number;
+  /** 轮外起进程最多等多久（测试调短） */
+  startMs?: number;
   /** 每家 agent 的设置（adr-019）：新对话的默认值、对话里回的配置项并进模型表、图标 */
   agentSettings?: {
     chosenFor(agent: AgentId): Record<string, string>;
@@ -94,7 +96,8 @@ export interface SessionDeps {
 
 /**
  * 主对话的工作区怎么开（现在是 git worktree，worktree/chat-worktree.ts）：会话这一层不认识 git。
- * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"，开不出来回 undefined
+ * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"；开不出来回 undefined，或者抛一个 Error——
+ * 它的 message 是一行英文原因（git 的报错在里面），会原样拼进对话里那句说明
  */
 export interface ChatSpaces {
   open(
@@ -140,6 +143,11 @@ export interface SessionHooks {
   nativeAgent(id: string): void;
   /** 来了一条工具事件：防空转那一层要看（adr-026 §3.15） */
   tool?(id: string, patch: ToolPatch): void;
+  /** 主人点了停止（不是别的 agent、Deskmate 自己停的）/ 主人又说话了：派遣那一层据此决定叫不叫醒它 */
+  ownerStopped?(id: string): void;
+  ownerSpoke?(id: string): void;
+  /** 主人要把这棵任务树整个停下：名下在干的下级都停掉，回停了哪几个（主对话自己这一轮由调用方停） */
+  stopTree?(id: string): string[];
   /** 这个对话要归档了，进程还没关：名下的下级先收尾（补评分、逐层归档，adr-026 §3.10） */
   archiving(id: string): Promise<void>;
   /** 归档完了，进程已经关了 */
@@ -150,6 +158,9 @@ export interface SessionHooks {
    */
   removing?(id: string, below: readonly StoredSession[]): Promise<void>;
 }
+
+/** 记录到了这么多条就不再数有过几轮（hadTurns）：一轮都没有过的对话没有这么长 */
+const TURN_SCAN = 200;
 
 interface Entry {
   live: LiveSession;
@@ -187,19 +198,50 @@ export class SessionCore {
         this.append(req.sessionId, [
           { t: Date.now(), type: "answer", id: req.id, state: "expired" },
         ]);
+    // app 重启前排着没发的话：那一轮早没了，不自己发，按住等主人回来看（product.md 第 157 条）
+    for (const s of deps.store.list())
+      if (s.queued?.length && !s.queueHeld)
+        deps.store.put({ ...s, queueHeld: true });
   }
 
-  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
   /** 起进程前：工作区被清掉了就重开（SessionService 里接上，adr-031 §5） */
   protected spaceReady(_id: string): Promise<void> {
     return Promise.resolve();
   }
+
+  /** 一轮结束了（记录已经记好）：先交给派遣、活单那一层收；SessionService 接着看主人排着的话 */
+  protected turnEnded(id: string, stop: string): void {
+    this.hooks?.turnEnd(id, stop);
+  }
+
+  /** 不是因为一轮结束而空下来的（进程起好了、轮外等着的卡答完了）；SessionService 里接上 */
+  protected freed(_id: string): void {}
+
+  /**
+   * 整棵任务树停下（任务总览里的「全部停下」，product.md 第 159 条）：名下在干的下级交给派遣那一层停，
+   * 回停了哪几个；没有派遣层、没派过下级就是空的。这个对话自己那一轮由调用方接着停
+   */
+  stopTree(id: string): string[] {
+    this.stored(id);
+    return this.hooks?.stopTree?.(id) ?? [];
+  }
+
+  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
 
   cwdOf(id: string): string {
     const s = this.stored(id);
     return s.cwd && fs.existsSync(s.cwd)
       ? s.cwd
       : this.d.projects().get(s.projectId).path;
+  }
+
+  /** 起 agent 进程用的目录：不在了就直说，不交给 spawn 去报那句让人以为命令没装的 ENOENT */
+  private launchDir(id: string): string {
+    const dir = this.cwdOf(id);
+    // 项目的文件夹也查：对话有自己的工作区时那个目录还在，可它的 .git 指着项目的仓库，仓库没了里面的 git 全是坏的
+    const home = this.d.projects().get(this.stored(id).projectId).path;
+    for (const d of [home, dir]) if (!fs.existsSync(d)) throw new DirMissing(d);
+    return dir;
   }
 
   list(): SessionMeta[] {
@@ -240,11 +282,11 @@ export class SessionCore {
     return this.attachments.save(id, name, kind, type, bytes);
   }
 
-  /** 取一个附件的磁盘位置；没有就 404 */
+  /** 取一个附件的磁盘位置；没有就报「附件找不到了」（40411；以前报的是 40400「没有这个接口」） */
   attachmentFile(id: string, stored: string): string {
     this.stored(id);
     const file = this.attachments.file(id, stored);
-    if (!file) throw new ApiError(ERRORS.notFound);
+    if (!file) throw new ApiError(ERRORS.chatAttachmentNotFound);
     return file;
   }
 
@@ -296,10 +338,56 @@ export class SessionCore {
     this.entries.delete(id);
   }
 
+  /**
+   * app 重启后：这个对话的记录里还没着落的请求卡记成失效，回补了几张。
+   * 主人自己的卡启动时有 takeOrphans 收；交给上级、交给外部管理者答的那种只记在答的那一头的内存里，
+   * 进程没了就答不回去，记录里那张卡没有 answer，折叠出来永远是待答
+   */
+  expireAsks(id: string): number {
+    if (!this.d.store.get(id)) return 0;
+    const open = new Set<string>();
+    for (const e of this.d.store.read(id))
+      if (e.type === "ask") open.add(e.id);
+      else if (e.type === "answer") open.delete(e.id);
+    if (open.size > 0)
+      this.append(
+        id,
+        [...open].map((ask) => ({
+          t: Date.now(),
+          type: "answer" as const,
+          id: ask,
+          state: "expired" as const,
+        })),
+      );
+    return open.size;
+  }
+
+  /**
+   * 关掉这个对话的 agent 进程，对话和它在 agent 那边的会话都留着：下一句话重新起进程、接上原来的会话。
+   * 给「只在起进程时读一次」的东西变了的时候用（活单分到的编号，adr-036 §11）。一轮正在跑的不动
+   */
+  restart(id: string): void {
+    if (!this.entries.get(id)?.live.busy) this.park(id);
+  }
+
   protected stored(id: string): StoredSession {
     const s = this.d.store.get(id);
     if (!s) throw new ApiError(ERRORS.chatSessionNotFound, { id });
     return s;
+  }
+
+  /**
+   * 这个对话以前有过别的轮次。正在跑的这一轮不算：它的 turnStart 在起进程之前就记了（send）。
+   * 记录长的不数，早就有过
+   */
+  private hadTurns(id: string): boolean {
+    const e = this.entries.get(id);
+    e?.recorder.flush();
+    if (this.d.store.count(id) >= TURN_SCAN) return true;
+    const turns = this.d.store
+      .read(id)
+      .filter((x) => x.type === "turnStart").length;
+    return turns > (e?.live.busy ? 1 : 0);
   }
 
   /** 给界面看的配置项：进程连着就是存着的那份，没连着换成模型表里最新的选项（freshConfig） */
@@ -349,6 +437,7 @@ export class SessionCore {
         version: this.d.version,
         owner: this.d.owner,
         stored: () => this.stored(id),
+        hadTurns: () => this.hadTurns(id),
         record: (e, now) => {
           recorder.add(e, now);
           if (e.type === "tool") this.hooks?.tool?.(id, e.tool);
@@ -375,9 +464,13 @@ export class SessionCore {
         },
         status: (status) => {
           if (status === entry.status && !entry.error) return;
+          const from = entry.status;
           entry.status = status;
           delete entry.error;
           this.changed(id);
+          // 一轮结束的那种由 turnEnded 管（那里知道是怎么收场的）
+          if (status === "ready" && (from === "starting" || from === "waiting"))
+            this.freed(id);
         },
         mcpServers: (http) => {
           const token = this.d.mounts.ensure(
@@ -387,7 +480,7 @@ export class SessionCore {
           put({ mount: token });
           return this.d.mounts.servers(token, http);
         },
-        cwd: () => this.cwdOf(id),
+        cwd: () => this.launchDir(id),
         ready: () => this.spaceReady(id),
         idleMs: this.d.idleMs,
         compactAt: () => readCompactAt(this.stored(id).chosen[COMPACT_KEY]),
@@ -395,13 +488,14 @@ export class SessionCore {
         ...(this.d.stopGraceMs === undefined
           ? {}
           : { stopGraceMs: this.d.stopGraceMs }),
+        ...(this.d.startMs === undefined ? {} : { startMs: this.d.startMs }),
         ...(this.d.bridge
           ? { bridge: () => this.d.bridge?.(this.stored(id)) }
           : {}),
         ...(this.d.projectEnv
           ? { env: () => this.d.projectEnv?.(this.stored(id)) }
           : {}),
-        turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
+        turnEnd: (stop) => this.turnEnded(id, stop),
         route: (ask, signal) => this.hooks?.route(id, ask, signal),
         settle: (state) => this.hooks?.settle(id, state),
         nativeAgent: () => this.hooks?.nativeAgent(id),
@@ -414,17 +508,10 @@ export class SessionCore {
   protected failed(id: string, err: unknown): void {
     const e = this.entries.get(id);
     if (!e) return;
+    const event = failure(err);
     e.status = "error";
-    e.error = "err.chat.agentFailed";
-    e.recorder.add(
-      {
-        t: Date.now(),
-        type: "error",
-        key: "err.chat.agentFailed",
-        detail: message(err),
-      },
-      true,
-    );
+    e.error = event.key;
+    e.recorder.add(event, true);
     this.changed(id);
   }
 

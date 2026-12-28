@@ -4,6 +4,7 @@ import { type ChatItem, type ToolItem, toolSettled } from "../../../../server/sr
 import type { FormField } from "../../../../server/src/contract/chat/form.ts";
 import type { ConfigOption, SessionStatus } from "../../../../server/src/contract/chat/views.ts";
 import type { Translate } from "../../i18n/use-t.ts";
+import { dropHangingColon } from "../../lib/hanging-colon.ts";
 import { diffLines as lcsLines } from "./line-diff.ts";
 
 /** 对话面板的纯逻辑（不引 React，有测试）：面板 id 是 `chat:<对话 id>`，以及时间、路径、工具组摘要这些显示用的推导 */
@@ -198,10 +199,12 @@ export function diffLines(
   return { start: from + 1, lines, kinds };
 }
 
-/** 权限卡还没答的那些工具调用的 id：它们在等主人，不在跑 */
-export function waitingToolIds(items: readonly ChatItem[]): ReadonlySet<string> {
-  const ids = new Set<string>();
-  for (const it of items) if (it.kind === "ask" && it.state === "pending" && it.ask.toolId) ids.add(it.ask.toolId);
+/** 权限卡还没答的那些工具调用：它们在等人点头，不在跑。值是等谁——主人，还是上级 agent（交给上级答的卡） */
+export function waitingToolIds(items: readonly ChatItem[]): ReadonlyMap<string, "owner" | "lead"> {
+  const ids = new Map<string, "owner" | "lead">();
+  for (const it of items)
+    if (it.kind === "ask" && it.state === "pending" && it.ask.toolId)
+      ids.set(it.ask.toolId, it.routed ? "lead" : "owner");
   return ids;
 }
 
@@ -426,9 +429,10 @@ export function longMessage(text: string): { lines: number; long: boolean } {
 /**
  * 哪几段正文是「一轮回答的最后一段」：底下挂「复制」「重试」（AI Elements 的 Message Actions）。
  * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。值是这一轮主人说的那条（「重试」带着原话和附件再发一遍；
- * 对话开头没有主人的话时为 undefined）
+ * 对话开头没有主人的话时为 undefined）。
+ * 没正常结束的一轮（被停下、出错、一个字没回）收在它那条 stop 上：「重试」挂在那一行，前面那段正文只留「复制」
  */
-export function replyEnds<T extends { kind: string; key: string }>(
+export function replyEnds<T extends { kind: string; key: string; steer?: true }>(
   items: readonly T[],
   running: boolean,
 ): Map<string, T | undefined> {
@@ -436,13 +440,50 @@ export function replyEnds<T extends { kind: string; key: string }>(
   let lastText: string | undefined;
   let question: T | undefined;
   for (const it of items) {
-    if (it.kind === "user") {
+    // 引导进这一轮的那句不是新的一问：这一轮还没说完，它前面那段正文不就此挂上「复制」「重试」
+    if (it.kind === "user" && it.steer) continue;
+    if (it.kind === "user" || it.kind === "notice") {
       if (lastText) out.set(lastText, question);
       lastText = undefined;
-      question = it;
+      // Deskmate 的通知叫起来的那一轮（下级交活之类）没有主人的原话可重发：不挂「重试」，不然发出去的是更早那句
+      question = it.kind === "user" ? it : undefined;
+    } else if (it.kind === "stop") {
+      if (lastText) out.set(lastText, undefined);
+      lastText = undefined;
+      out.set(it.key, question);
     } else if (it.kind === "text") lastText = it.key;
   }
   if (lastText && !running) out.set(lastText, question);
+  return out;
+}
+
+/** 出错那一行的标题里最多放这么长的细节，再长的截断、全文在下面展开 */
+const ERROR_HEAD = 200;
+
+/**
+ * 对话里出错的那一行怎么摆。词条有的带 {{detail}}（「agent 没能启动或回应：{{detail}}」），事件里细节是单独一项：
+ * 标题里填细节的第一行，一眼看得到原因；细节没在标题里露全（词条不带它、有好几行、被截了）才给下面能展开的全文。
+ * say 是「拿细节填词条」（t(键, { detail })）。没有细节时词条末尾剩下的冒号去掉，不把半句话露给主人
+ */
+export function errorLine(
+  say: (detail: string) => string,
+  detail: string | undefined,
+): { title: string; more: boolean } {
+  const all = detail?.trim() ?? "";
+  const first = all.split("\n")[0]?.trim() ?? "";
+  const head = first.length > ERROR_HEAD ? `${first.slice(0, ERROR_HEAD - 1)}…` : first;
+  const title = head ? say(head) : dropHangingColon(say(""));
+  return { title, more: all !== "" && !(head === all && title.includes(head)) };
+}
+
+/**
+ * 紧跟在出错提示后面的那些「这一轮出错了」（stop 是 error）：上面那条已经说了怎么回事，
+ * 这一行不再重复一句话，只留「重试」
+ */
+export function stopsAfterError(items: readonly { kind: string; key: string; stop?: string }[]): Set<string> {
+  const out = new Set<string>();
+  for (const [i, it] of items.entries())
+    if (it.kind === "stop" && it.stop === "error" && items[i - 1]?.kind === "error") out.add(it.key);
   return out;
 }
 

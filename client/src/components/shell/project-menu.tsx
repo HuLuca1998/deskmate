@@ -15,7 +15,7 @@ import { Tip, TipButton } from "../tooltip.tsx";
 import { FolderPickerDialog } from "./folder-picker-dialog.tsx";
 import { SESSIONS_PANEL } from "./panels.ts";
 import { revealAddedProject } from "./project-added.ts";
-import { byProject, loadCollapsed, reusableEmpty, saveCollapsed, toggled } from "./project-menu.ts";
+import { byProject, loadCollapsed, ownerStatus, reusableEmpty, saveCollapsed, toggled } from "./project-menu.ts";
 import { ConfirmDialog, RenameDialog } from "./project-menu-dialogs.tsx";
 import { ICON_BTN } from "./project-menu-items.tsx";
 import { ProjectRow } from "./project-row.tsx";
@@ -201,7 +201,7 @@ export function ProjectMenuGroup({ onOpenPanel, onSplitRight, compact, draggable
   );
 
   const chatActive = activePanel?.startsWith("chat:") ?? false;
-  const anyWaiting = sessions?.some((s) => s.status === "waiting") ?? false;
+  const anyWaiting = sessions?.some((s) => ownerStatus(s) === "waiting") ?? false;
   return (
     <>
       {compact ? (

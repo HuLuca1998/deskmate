@@ -195,7 +195,7 @@ export function createChatWith(opts: {
     },
     mounts: {
       ensure: (label, token) =>
-        token && mcp.mountOf(token)
+        token && mcp.useMount(token)
           ? token
           : mcp.createMount(label, false).token,
       remove: (token) => {
@@ -284,7 +284,9 @@ export function createChatWith(opts: {
     owner,
     agents,
     shutdown() {
+      // 先告诉活单和派遣「要退出了」，再关对话：关掉对话时那一轮的结束不再当成谁取消的来收
       jobs?.shutdown();
+      dispatch?.shutdown();
       roles.flush();
       goals.flush();
       sessions?.shutdown();
@@ -316,7 +318,11 @@ function chatSpacesAt(at: string): NonNullable<SessionDeps["chatSpaces"]> {
     async open(repo, key, base) {
       if (!(await isRepo(repo))) return "not-repo";
       const from = base ?? (await remoteDefault(repo));
-      if (!from) return undefined;
+      // 原因拼进对话里那句说明（worktree/chat-worktree.ts 的 openChatSpace 同一个做法）
+      if (!from)
+        throw new Error(
+          "no base branch could be determined (origin has no default branch and HEAD is detached); pick one in the project's settings",
+        );
       const tail = key.split("/").pop() ?? key;
       return openChatSpace(
         repo,

@@ -79,6 +79,28 @@ export class GoalService {
     this.goals = readGoals(
       (deps.file.read() as { goals?: unknown } | null)?.goals,
     );
+    this.recover();
+  }
+
+  /**
+   * app 重启后：还标着「进行中」的目标其实没有一轮在跑，也没有东西再来检查它（检查只在一轮结束时做），
+   * 界面这时只给「暂停」，主人没办法让它接着跑。收成停下并写明是重启打断的：界面于是给「继续」，
+   * 点了当场发出下一轮（product.md 第 128 条 2026-12-28 补记）。不自动接着跑：那一轮做到哪儿了不知道
+   */
+  private recover(): void {
+    if (!this.goals.some((g) => g.status === "active")) return;
+    const now = Date.now();
+    this.goals = this.goals.map((g) =>
+      g.status === "active"
+        ? {
+            ...g,
+            status: "blocked",
+            reason: "goal.interrupted",
+            updatedAt: now,
+          }
+        : g,
+    );
+    this.d.file.write({ goals: this.goals });
   }
 
   get(session: string): Goal | undefined {
@@ -218,12 +240,18 @@ export class GoalService {
 
   /**
    * 主对话一轮结束、名下没有在干的下级、没有要发给它的话时由派遣那一层来叫。
-   * stop 是这一轮怎么结束的：主人点了停止（cancelled）就不续跑，等主人再说话
+   * stop 是这一轮怎么结束的：主人点了停止（cancelled）就不续跑，等主人再说话。
+   * agent 出错收场的（error：起不来、掉了登录、进程退了）也不续跑：再发一轮只会再错一次，
+   * 以前连错几轮之后被当成「没进展」停下，说的不是真原因。直接停下并说是 agent 出错，主人修好了点继续
    */
   async idle(session: string, stop: string): Promise<void> {
     const g = this.get(session);
     const s = this.d.session(session);
     if (!s || g?.status !== "active" || stop === "cancelled") return;
+    if (stop === "error") {
+      this.put({ ...g, status: "blocked", reason: "goal.agentError" });
+      return;
+    }
     if (this.checking.has(session)) return;
     this.checking.add(session);
     try {

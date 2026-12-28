@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { OctagonX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { TaskNode } from "../../../../server/src/contract/chat/tree.ts";
+import { stopTaskTree } from "../../api/dispatch.ts";
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { Collapse, OpenChevron } from "../../components/collapse.tsx";
 import { LoadFailed } from "../../components/load-failed.tsx";
 import { useOpenPanel } from "../../components/shell/shell-context.ts";
+import { TipButton } from "../../components/tooltip.tsx";
+import { useAction } from "../../hooks/use-action.ts";
 import { useMinuteClock } from "../../hooks/use-clock.ts";
 import { useTaskTree } from "../../hooks/use-dispatch.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -91,6 +96,14 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
   const { tree, failed, retrying, retry } = useTaskTree(sessionId);
   const now = useMinuteClock();
   const [doneOpen, setDoneOpen] = useState(false);
+  // 「全部停下」先问一句（后果要主人拍板，按钮写字）；几秒没点就收回去
+  const [arming, setArming] = useState(false);
+  useEffect(() => {
+    if (!arming) return;
+    const id = setTimeout(() => setArming(false), 6000);
+    return () => clearTimeout(id);
+  }, [arming]);
+  const stopAll = useAction(stopTaskTree);
 
   if (failed) return <LoadFailed onRetry={retry} busy={retrying} />;
   if (!hasTaskOverview(tree)) {
@@ -105,6 +118,8 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
   flattenTasks(tree, 0, rows);
   const active = rows.filter((r) => isActiveTask(r.node));
   const done = rows.filter((r) => !isActiveTask(r.node));
+  // 还在干的下级（不算主对话自己）：有才给「全部停下」
+  const helpers = active.filter((r) => r.depth > 0).length;
   const open = (id: string) => openPanel(chatPanelId(id));
   const row = (r: TaskRow) => (
     <MonitorRow key={r.node.id} node={r.node} now={now} current={r.node.id === sessionId} onOpen={open} />
@@ -112,6 +127,43 @@ export function TaskMonitorPanel({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto overscroll-contain p-2">
+      {helpers > 0 ? (
+        <div data-monitor-stop-bar="" className="flex h-8 items-center justify-end gap-1.5 px-1 pb-1">
+          {arming ? (
+            <>
+              <span className="mr-auto pl-1 text-2xs text-muted-foreground">
+                {t("dispatch:monitor.stopAllAsk", { count: helpers })}
+              </span>
+              <Button size="xs" variant="ghost" onClick={() => setArming(false)}>
+                {t("dispatch:monitor.stopAllCancel")}
+              </Button>
+              <Button
+                size="xs"
+                variant="destructive"
+                data-monitor-stop-confirm=""
+                disabled={stopAll.pending}
+                onClick={() => {
+                  setArming(false);
+                  void stopAll.run(tree.id);
+                }}
+              >
+                {t("dispatch:monitor.stopAllConfirm")}
+              </Button>
+            </>
+          ) : (
+            <TipButton
+              label={t("dispatch:monitor.stopAll", { count: helpers })}
+              variant="ghost"
+              size="icon-xs"
+              data-monitor-stop=""
+              onClick={() => setArming(true)}
+              className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+            >
+              <OctagonX />
+            </TipButton>
+          )}
+        </div>
+      ) : null}
       <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-2 pb-1 text-2xs text-muted-foreground">
         <span>{t("dispatch:monitor.name")}</span>
         <span className="text-right">{t("dispatch:monitor.runtime")}</span>

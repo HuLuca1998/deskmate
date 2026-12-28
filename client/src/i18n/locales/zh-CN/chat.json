@@ -7,6 +7,7 @@
     "running": "工作中",
     "working": "工作中 {{duration}}",
     "waiting": "等你答复",
+    "waitingLead": "等上级答复",
     "error": "出错"
   },
   "header": {
@@ -63,7 +64,8 @@
       "after": "改动后",
       "close": "关闭"
     },
-    "waiting": "等你点头"
+    "waiting": "等你点头",
+    "waitingLead": "等上级点头"
   },
   "context": {
     "items": "带入{{name}} {{count}} 条",
@@ -94,11 +96,14 @@
     "cancelled": "已停止",
     "maxTokens": "达到输出上限，停了",
     "refusal": "agent 拒绝了这个请求",
+    "error": "这一轮出错了，没跑完",
     "other": "这一轮没正常结束（{{reason}}）"
   },
   "ask": {
     "permission": "要你点头",
     "form": "要你回答",
+    "routed": "等上级 agent 答复",
+    "routedForm": "它向上级 agent 提了一个问题，等那边回答",
     "note": "补充说明（可不填）",
     "multiMax": "最多选 {{max}} 项",
     "submit": "提交",
@@ -139,6 +144,7 @@
     "queueTitle": "这一轮跑完依次发出",
     "queueEdit": "拿回输入框改",
     "queueRemove": "不发这条",
+    "queueSteer": "引导：不等了，现在就送进这一轮",
     "contextTitle": "上下文",
     "contextLeft": "还剩 {{left}}",
     "contextFull": "快满了：在下面压缩一下，或者开个新对话"
@@ -206,6 +212,7 @@
   "user": {
     "copy": "复制",
     "edit": "放回输入框改一改",
+    "steered": "引导进这一轮",
     "expand": "展开全部 · {{lines}} 行",
     "collapse": "收起",
     "lines": "{{lines}} 行"

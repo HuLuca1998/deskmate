@@ -7,6 +7,7 @@
     "running": "Working",
     "working": "Working {{duration}}",
     "waiting": "Waiting for you",
+    "waitingLead": "Waiting for the lead agent",
     "error": "Error"
   },
   "header": {
@@ -63,7 +64,8 @@
       "after": "After",
       "close": "Close"
     },
-    "waiting": "Waiting for you"
+    "waiting": "Waiting for you",
+    "waitingLead": "Waiting for the lead"
   },
   "context": {
     "items": "Included {{count}} from {{name}}",
@@ -94,11 +96,14 @@
     "cancelled": "Stopped",
     "maxTokens": "Hit the output limit",
     "refusal": "The agent refused",
+    "error": "This turn hit an error and did not finish",
     "other": "The turn ended early ({{reason}})"
   },
   "ask": {
     "permission": "Needs your OK",
     "form": "Needs your answer",
+    "routed": "Waiting for the lead agent",
+    "routedForm": "It asked the lead agent a question and is waiting for the answer",
     "note": "Add a note (optional)",
     "multiMax": "Up to {{max}}",
     "submit": "Submit",
@@ -139,6 +144,7 @@
     "queueTitle": "Sends in order when this turn ends",
     "queueEdit": "Edit in the box",
     "queueRemove": "Don't send this",
+    "queueSteer": "Steer: send it into the running turn now",
     "contextTitle": "Context",
     "contextLeft": "{{left}} left",
     "contextFull": "Almost full: compact it below, or start a new chat"
@@ -206,6 +212,7 @@
   "user": {
     "copy": "Copy",
     "edit": "Edit in the composer",
+    "steered": "Steered into the turn",
     "expand": "Show all · {{lines}} lines",
     "collapse": "Collapse",
     "lines": "{{lines}} lines"

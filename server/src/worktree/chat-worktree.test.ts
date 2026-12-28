@@ -106,22 +106,32 @@ test("开工作区：先拉远端，从 origin 上最新的基础分支开；新
   assert.equal(git(project, "rev-parse", "--abbrev-ref", "HEAD"), "main");
 });
 
-test("开不出来：基础分支不存在、分支重名、名字不对都回 undefined，不留半截目录", async () => {
+test("开不出来：抛错带原因——基础分支找不到的才提基础分支，别的带 git 自己报的那一行；不留半截目录", async () => {
   const { root, project } = repos();
   const dir = (n: string) => path.join(root, "spaces", n);
-  assert.equal(
-    await openChatSpace(project, dir("a"), "deskmate/a", "nope"),
-    undefined,
+  await assert.rejects(
+    openChatSpace(project, dir("a"), "deskmate/a", "nope"),
+    /^Error: base branch "nope" was not found/,
   );
   assert.equal(fs.existsSync(dir("a")), false);
   assert.ok(await openChatSpace(project, dir("b"), "deskmate/b", "develop"));
-  assert.equal(
-    await openChatSpace(project, dir("c"), "deskmate/b", "main"),
-    undefined,
+  // 分支被另一个工作区占着：git 的原话带回来，和基础分支没关系就不提它
+  await assert.rejects(
+    openChatSpace(project, dir("c"), "deskmate/b", "main"),
+    (err: Error) => {
+      assert.match(err.message, /^git: fatal: .*deskmate\/b.* already /);
+      assert.doesNotMatch(err.message, /base branch/);
+      return true;
+    },
   );
-  assert.equal(
-    await openChatSpace(project, dir("d"), "-bad", "main"),
-    undefined,
+  assert.equal(fs.existsSync(dir("c")), false);
+  await assert.rejects(
+    openChatSpace(project, dir("d"), "-bad", "main"),
+    /^Error: "-bad" is not a valid branch name/,
+  );
+  await assert.rejects(
+    openChatSpace(project, dir("e"), "deskmate/e", "a..b"),
+    /^Error: "a\.\.b" is not a valid branch name/,
   );
 });
 
@@ -141,6 +151,22 @@ test("换分支名：工作区里换得了；重名就不换", async () => {
     await renameChatBranch(dir, "deskmate/fix-login-ab12", "main"),
     undefined,
   );
+});
+
+test("重开：目录是被直接删掉的（没经 git，登记还在）也接得上原来的分支，不落到主检出", async () => {
+  const { root, project } = repos();
+  const dir = path.join(root, "spaces", "p1", "chat-7");
+  assert.ok(await openChatSpace(project, dir, "deskmate/chat-7", "main"));
+  fs.writeFileSync(path.join(dir, "wip.txt"), "x");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "work in progress");
+  const mine = git(dir, "rev-parse", "HEAD");
+  // 主人腾磁盘：直接删目录。git 那边的登记还留着
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.match(git(project, "worktree", "list"), /chat-7/, "登记还在");
+  const again = await openChatSpace(project, dir, "deskmate/chat-7", "main");
+  assert.deepEqual(again, { dir, branch: "deskmate/chat-7", base: "main" });
+  assert.equal(git(dir, "rev-parse", "HEAD"), mine, "原来的提交还在");
 });
 
 test("重开：目录清掉了、分支还在，就接上原来的分支，上面没合回去的提交跟着回来", async () => {

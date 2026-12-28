@@ -1,3 +1,4 @@
+import { readAttachments } from "./attachments.ts";
 import { readAskContent, readChatEvent } from "./events.ts";
 import {
   arr,
@@ -71,6 +72,8 @@ const project = obj({
   worktree: opt(bool),
   /** 这台机器没有钥匙串，变量的值是明文存的（纯 Node 起的服务）；只在列出时带，不存 */
   plainSecrets: opt(bool),
+  /** 项目的文件夹现在不在这台电脑上（被删、挪走、外接盘没挂上）；列出时现查，只带 true，不存 */
+  missing: opt(bool),
 });
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
@@ -95,6 +98,21 @@ export const configOption = obj({
   choices: (raw: unknown) => arr(configChoice, 500)(raw) ?? [],
 });
 const usage = obj({ used: num, size: num });
+/** 一个对话最多排这么多句 */
+export const MAX_QUEUED = 50;
+/**
+ * 主人排着、等这一轮结束再发的一句（product.md 第 157 条）：存在服务端、由服务端发，界面关着也照发。
+ * id 是这一句的编号（拿回去改、不发、引导时用），files 是带的附件
+ */
+export const queuedSay = obj({
+  id: str(64),
+  text: str(100_000),
+  files: opt(readAttachments),
+});
+export type QueuedSay = Out<typeof queuedSay>;
+/** takeQueued 的回答：拿走的那几句 */
+export const readTaken = (v: unknown): QueuedSay[] | undefined =>
+  obj({ taken: arr(queuedSay, MAX_QUEUED) })(v)?.taken;
 /**
  * error：status 为 error 时，词条的键；archivedAt：归档的时间（侧栏不列，「会话」页的「已归档」里列）；
  * parent：上级对话（有就是别的 agent 派出来的子对话，adr-026 §3.1）；role：派它时给的角色；job：这一路活做得怎么样；
@@ -123,6 +141,13 @@ const sessionMeta = obj({
   manager: opt(str(64)),
   /** 用到多少 token 就压缩上下文（contract/chat/compact.ts）；没有就是 agent 自己定 */
   compactAt: opt(num),
+  /** 主人排着的话，按发出的先后 */
+  queued: opt(arr(queuedSay, MAX_QUEUED)),
+  /**
+   * 排着的被按住了、服务端不会自己发：这一轮是被停下或出错收场的，或者 app 重启过。
+   * 界面看到就把它们拿回输入框，发不发由主人再定
+   */
+  queueHeld: opt(bool),
 });
 /** getSession 的回答：元数据和全部事件，界面用 foldChat 叠 */
 const sessionDetail = obj({ meta: sessionMeta, events: many(readChatEvent) });

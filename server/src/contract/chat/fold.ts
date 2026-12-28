@@ -59,6 +59,8 @@ export type ChatItem = { key: string } & (
       t: number;
       files?: Attachment[];
       refs?: FileRef[];
+      /** 一轮进行中引导进去的：这一轮还是原来那一轮 */
+      steer?: true;
     }
   /** Deskmate 自动发的一轮话（下级的通知、上级派的任务）：不是主人说的 */
   | { kind: "notice"; text: string; t: number; from?: string }
@@ -75,6 +77,8 @@ export type ChatItem = { key: string } & (
       ask: AskContent;
       state: AskState;
       answer?: AskAnswer;
+      /** 交给上级 agent 答的（不是等主人） */
+      routed?: true;
     }
   /** 一轮没正常结束：cancelled、max_tokens、error…… */
   | { kind: "stop"; stop: string }
@@ -153,6 +157,20 @@ const sameCall = (
   mcp.tool === call.tool &&
   (mcp.args === undefined || call.args === undefined || mcp.args === call.args);
 
+/** 有卡在等、而且等的都是上级 agent（没有一张是等主人的）：状态那一行说「等上级答复」，不说「等你答复」 */
+export function waitingOnLead(items: readonly ChatItem[]): boolean {
+  const pending = items.filter(
+    (i) => i.kind === "ask" && i.state === "pending",
+  );
+  return (
+    pending.length > 0 && pending.every((i) => i.kind === "ask" && i.routed)
+  );
+}
+
+/** 开了一轮的那句主人的话。一轮进行中引导进去的不算：往回找「这一轮」的都要越过它 */
+export const opensTurn = (item: { kind: string; steer?: true } | undefined) =>
+  item?.kind === "user" && !item.steer;
+
 /** 这一轮（往回到主人说的那句为止）里第一个满足 pick 的工具：回条目下标和工具 */
 function findInTurn(
   items: ChatItem[],
@@ -161,7 +179,7 @@ function findInTurn(
   let found: { i: number; tool: ToolItem } | undefined;
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (!item || item.kind === "user") break;
+    if (!item || opensTurn(item)) break;
     if (item.kind !== "tools") continue;
     for (let k = item.tools.length - 1; k >= 0; k--) {
       const tool = item.tools[k];
@@ -193,7 +211,7 @@ const newTool = (id: string, t: number): ToolItem => ({
 function closeTools(items: ChatItem[], t: number): void {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (!item || item.kind === "user") return;
+    if (!item || opensTurn(item)) return;
     if (item.kind === "tools" && !item.tools.every(toolSettled))
       items[i] = {
         ...item,
@@ -257,6 +275,7 @@ export function foldChat(
           t: e.t,
           ...(e.files?.length ? { files: e.files } : {}),
           ...(e.refs?.length ? { refs: e.refs } : {}),
+          ...(e.steer ? { steer: true as const } : {}),
         });
         break;
       case "notice":
@@ -442,6 +461,7 @@ export function foldChat(
           id: e.id,
           ask: e.ask,
           state: "pending",
+          ...(e.routed ? { routed: true as const } : {}),
         });
         break;
       case "answer": {

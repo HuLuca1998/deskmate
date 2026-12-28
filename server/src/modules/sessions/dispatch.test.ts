@@ -81,6 +81,9 @@ test("下级要权限：不找主人，交给上级；上级答允许 / 拒绝�
     assert.equal(ev?.action, "rm b.txt");
     // 主人那边没有卡片
     assert.deepEqual(t.owner.list(), []);
+    // 记在下级对话里的那张卡标着「交给上级答了」：界面画成只读的，不让主人去点
+    const card = t.sessions.get(child).events.find((e) => e.type === "ask");
+    assert.equal(card?.type === "ask" && card.routed, true);
     const done = t.call(t.lead, "wait", { timeout_s: 5 });
     assert.deepEqual(
       await t.call(t.lead, "answer", {

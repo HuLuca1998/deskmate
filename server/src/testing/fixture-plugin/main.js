@@ -79,6 +79,8 @@ export const commands = {
   env: (_params, ctx) => ({
     dataDir: ctx.dataDir,
     envData: process.env.DESKMATE_PLUGIN_DATA_DIR,
+    // 主人 shell 里才有的变量（测试里登记进子进程环境的）：插件进程该拿得到
+    shellMark: process.env.DESKMATE_TEST_SHELL_MARK,
     cacheDir: ctx.cacheDir,
     envCache: process.env.DESKMATE_PLUGIN_CACHE_DIR,
     mode: process.env.DESKMATE_MODE,

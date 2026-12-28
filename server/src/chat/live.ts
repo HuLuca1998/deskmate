@@ -1,28 +1,21 @@
-import { randomUUID } from "node:crypto";
 import type { AskContent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { Settled } from "../modules/owner/service.ts";
 import { AgentLink, type SteerOutcome } from "./acp/link.ts";
-import {
-  formAsk,
-  normalizeUpdate,
-  permissionAsk,
-  toolPatch,
-} from "./acp/normalize.ts";
+import { normalizeUpdate } from "./acp/normalize.ts";
 import type { Transport } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
 import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
+import { LiveAsks } from "./live-asks.ts";
 import type { LiveDeps } from "./live-deps.ts";
 import {
-  elicitReply,
-  gatewayAllow,
+  failure,
   launchEnv,
-  message,
-  permissionReply,
+  StartTimeout,
   sessionSetup,
 } from "./live-launch.ts";
 
@@ -38,6 +31,8 @@ import {
 const QUIET_MS = 3000;
 /** 点了停止之后给 agent 自己收尾的时间 */
 const STOP_GRACE_MS = 10_000;
+/** 轮外起进程（新建对话时）最多等这么久：这时主人没有停止键可点，卡住了只能由我们收 */
+const START_MS = 90_000;
 
 export class LiveSession {
   private readonly d: LiveDeps;
@@ -67,7 +62,8 @@ export class LiveSession {
   private stopGuard: NodeJS.Timeout | undefined;
   /** 这一轮里进程自己退出过：出错已经记了，prompt 那头不再记一遍 */
   private exited = false;
-  private waiting = 0;
+  /** 开卡等主人的那一半（live-asks.ts）：有几张卡在等也在它那里 */
+  private readonly asks: LiveAsks;
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
@@ -79,17 +75,27 @@ export class LiveSession {
   private readonly gate = new CompactGate();
   /** 主人那句还没发出去（在等开场文字、正在压缩）：这时来的插话先放在 held，不抢到前面、不并进 /compact 那一轮 */
   private holding = false;
-  private held: string[] = [];
+  private held: { text: string; more: ContentBlock[] | undefined }[] = [];
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
 
   constructor(deps: LiveDeps) {
     this.d = deps;
     this.id = deps.stored().id;
+    this.asks = new LiveAsks(deps, this.id, {
+      agent: () => this.agent,
+      report: () => this.report(),
+      foreign: (params) => this.foreign(params),
+    });
   }
 
   get busy(): boolean {
     return this.running;
+  }
+
+  /** 主人那句还没发给 agent（在等开场文字、正在压缩）：这时别往这一轮里送话，会并进 /compact 那一轮 */
+  get unsent(): boolean {
+    return this.holding;
   }
 
   /** 进程连着（会话已经接上）：这时对话存的配置项就是 agent 刚报的 */
@@ -110,10 +116,32 @@ export class LiveSession {
 
   ensure(): Promise<AgentLink> {
     if (this.link) return Promise.resolve(this.link);
-    this.opening ??= this.open().finally(() => {
+    this.opening ??= this.watched().finally(() => {
       this.opening = undefined;
     });
     return this.opening;
+  }
+
+  /**
+   * 起进程、接会话，带一个看门狗：握手不回、建会话不回时，要是没有一轮在等它（新建对话那一下，界面上没有停止键），
+   * 到点就把正在起的收掉、报「没启动好」。有一轮在等的不管：主人点得了停止（cancel 的强停）
+   */
+  private async watched(): Promise<AgentLink> {
+    let slow = false;
+    const dog = setTimeout(() => {
+      if (this.running) return;
+      slow = true;
+      if (this.handshaken) this.handshaken.close();
+      else this.launching?.kill();
+    }, this.d.startMs ?? START_MS);
+    dog.unref?.();
+    try {
+      return await this.open();
+    } catch (err) {
+      throw slow ? new StartTimeout() : err;
+    } finally {
+      clearTimeout(dog);
+    }
   }
 
   private async open(): Promise<AgentLink> {
@@ -150,8 +178,8 @@ export class LiveSession {
         transport,
         {
           update: (p) => this.onUpdate(p),
-          permission: (p, signal) => this.onPermission(p, signal),
-          elicit: (p, signal) => this.onElicit(p, signal),
+          permission: (p, signal) => this.asks.permission(p, signal),
+          elicit: (p, signal) => this.asks.elicit(p, signal),
           exit: (detail) => this.onExit(opened, detail),
         },
         d.version,
@@ -179,8 +207,10 @@ export class LiveSession {
         // 卡在接旧会话时被强停（连接被关掉了）：不是接不上，上下文没丢——不记「不记得了」，这一轮照停下收
         if (!config && this.stopForced)
           throw new Error("stopped while opening");
-        // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了
-        if (!config)
+        // agent 那边接不上旧会话（不支持、或那个会话没了）：开个新的，告诉主人之前的上下文它不记得了。
+        // 一轮都没有过的对话不提：没说过话的会话 codex 不落盘，blank 又只记在内存里，
+        // app 重启、归档再恢复之后照样会来接、照样接不上，可什么也没丢
+        if (!config && d.hadTurns())
           d.record({
             t: Date.now(),
             type: "error",
@@ -242,7 +272,7 @@ export class LiveSession {
   private report(): void {
     const working = this.running || this.quiet !== undefined;
     this.d.status(
-      this.waiting > 0
+      this.asks.waiting > 0
         ? "waiting"
         : working
           ? "running"
@@ -317,13 +347,7 @@ export class LiveSession {
       // 主人那边关的（归档、删除）、点了停止后被强停的：这一轮算停下，不记成出错
       if (this.closing || this.stopForced) stop = "cancelled";
       // 进程中途退出的 onExit 已经记过一条，不再记第二条
-      else if (!this.exited)
-        d.record({
-          t: Date.now(),
-          type: "error",
-          key: "err.chat.agentFailed",
-          detail: message(err),
-        });
+      else if (!this.exited) d.record(failure(err));
     } finally {
       this.running = false;
       clearTimeout(this.stopGuard);
@@ -358,11 +382,11 @@ export class LiveSession {
   /** 压缩完、主人那句也发出去了：把压缩途中来的插话送进去 */
   private release(link: AgentLink): void {
     this.holding = false;
-    for (const text of this.held.splice(0)) this.merge(link, text);
+    for (const h of this.held.splice(0)) this.merge(link, h.text, h.more);
   }
 
-  private merge(link: AgentLink, text: string): void {
-    this.merged.push(link.prompt(this.acpId, text).catch(() => "error"));
+  private merge(link: AgentLink, text: string, more?: ContentBlock[]): void {
+    this.merged.push(link.prompt(this.acpId, text, more).catch(() => "error"));
   }
 
   /** 连上，并且进程带的是现在的压缩线：起进程的途中也可能改，起好了再比一次 */
@@ -428,25 +452,29 @@ export class LiveSession {
     return stop;
   }
 
-  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
-  async steer(text: string): Promise<SteerOutcome> {
+  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮。more 是附件转成的内容块 */
+  async steer(text: string, more?: ContentBlock[]): Promise<SteerOutcome> {
     if (!this.link || !this.running) return "idle";
     const method = this.agent.steerMethod;
-    if (method) return this.link.steer(this.acpId, text, method);
+    if (method) return this.link.steer(this.acpId, text, method, more);
     // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
     if (this.agent.whenBusy === "merge") {
-      if (this.holding) this.held.push(text);
-      else this.merge(this.link, text);
+      if (this.holding) this.held.push({ text, more });
+      else this.merge(this.link, text, more);
       return "injected";
     }
     return "failed";
   }
 
-  /** 停下这一轮：没答的卡片回「取消」，再通知 agent */
+  /**
+   * 停下这一轮：没答的卡片回「取消」，再通知 agent。不在一轮里也可能要停：有卡在等（codex 的提问表单不挡
+   * 这一轮、网关替别人开的卡），或者 agent 在轮外接着说——一样把卡收掉、通知它停，不然停止键点了没反应
+   */
   async cancel(): Promise<void> {
+    const aside = this.quiet !== undefined;
     this.endAside();
-    if (!this.running) return;
-    this.stopAsked = true;
+    if (!this.running && !aside && this.asks.waiting === 0) return;
+    this.stopAsked = this.running;
     this.d.owner.settleSession(this.id, "cancelled");
     this.d.settle?.("cancelled");
     // agent 不理这条通知（卡死、握手时挂住、MCP 下游不回）就永远停不下来：给它一小会儿，到点还在跑就把连接关掉。
@@ -501,7 +529,8 @@ export class LiveSession {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {
       // 还在跑、有卡片等着、agent 正在轮外说话：过一会儿再看，不然这个进程就再也没人回收
-      if (this.running || this.waiting > 0 || this.quiet) return this.armIdle();
+      if (this.running || this.asks.waiting > 0 || this.quiet)
+        return this.armIdle();
       this.close();
       this.report();
     }, this.d.idleMs);
@@ -516,6 +545,9 @@ export class LiveSession {
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
     this.d.settle?.("expired");
+    // 进程没了，连接也关掉：在途的那一轮请求当场失败、这一轮收尾，不指望 SDK 自己发现（它没发现的话一直是「工作中」）。
+    // 放在卡片记成失效之后：关连接会让 agent 那边的请求撤回，先关的话卡片会被记成「取消」
+    link.close();
     if (!this.closing && !this.stopForced)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },
@@ -566,59 +598,8 @@ export class LiveSession {
     if (Object.keys(meta).length > 0) this.d.meta(meta);
   }
 
-  /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
-  private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
-    const d = this.d;
-    const routed = d.route?.(ask, signal);
-    const { id, settled } = routed
-      ? { id: randomUUID(), settled: routed }
-      : d.owner.open(this.id, ask);
-    d.record({ t: Date.now(), type: "ask", id, ask }, true);
-    this.waiting += 1;
-    this.report();
-    // 改交出去的请求由接手的一方自己看 signal
-    const onAbort = () => {
-      if (!routed) d.owner.close(id, "cancelled");
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    const got = await settled;
-    signal.removeEventListener("abort", onAbort);
-    this.waiting -= 1;
-    const t = Date.now();
-    d.record(
-      got.state === "answered"
-        ? { t, type: "answer", id, state: got.state, answer: got.answer }
-        : { t, type: "answer", id, state: got.state },
-      true,
-    );
-    this.report();
-    return got;
-  }
-
   /** 替别人（MCP 网关）在这个对话里开一张卡等主人；等不到就在 signal 到点时收掉 */
   askOwner(ask: AskContent, signal: AbortSignal): Promise<Settled> {
-    return this.ask(ask, signal);
-  }
-
-  private async onPermission(params: unknown, signal: AbortSignal) {
-    const ask = permissionAsk(params, this.agent);
-    if (!ask || this.foreign(params))
-      return permissionReply({ state: "cancelled" });
-    // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
-    const allow = gatewayAllow(params, ask, this.agent);
-    if (allow) return { outcome: { outcome: "selected", optionId: allow } };
-    // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
-    const tool =
-      isRec(params) && isRec(params.toolCall)
-        ? toolPatch(params.toolCall, this.agent)
-        : undefined;
-    if (tool) this.d.record({ t: Date.now(), type: "tool", tool });
-    return permissionReply(await this.ask(ask, signal));
-  }
-
-  private async onElicit(params: unknown, signal: AbortSignal) {
-    const ask = formAsk(params, this.agent);
-    if (!ask || this.foreign(params)) return { action: "decline" };
-    return elicitReply(await this.ask(ask, signal));
+    return this.asks.ask(ask, signal);
   }
 }

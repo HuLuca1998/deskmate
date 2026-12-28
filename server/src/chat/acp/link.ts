@@ -254,13 +254,18 @@ export class AgentLink {
     sessionId: string,
     text: string,
     method: string,
+    extra: readonly ContentBlock[] = [],
   ): Promise<SteerOutcome> {
     const r: unknown = await this.conn.agent
       .request(
         method as never,
         {
           sessionId,
-          prompt: [{ type: "text", text }],
+          // 和 prompt 一样：话在前、附件转成的内容块在后，只带附件时不发空的文字块
+          prompt: [
+            ...(text || extra.length === 0 ? [{ type: "text", text }] : []),
+            ...extra,
+          ],
           _meta: { steering: { idleBehavior: "promptRequired" } },
         } as never,
       )

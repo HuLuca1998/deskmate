@@ -13,7 +13,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { chatPanelId, relativeTime } from "../../panels/chat/chat-panels.ts";
 import { AgentIconById } from "../agent-icon.tsx";
 import { Tip } from "../tooltip.tsx";
-import { badgeOf } from "./project-menu.ts";
+import { badgeOf, worksForLead } from "./project-menu.ts";
 import { endSidebarDrag, startSidebarDrag } from "./sidebar-drag.ts";
 
 /** 项目菜单里的小件：对话行、图标按钮加下拉菜单（project-menu.tsx 用） */
@@ -71,7 +71,7 @@ export function SessionRow(p: {
   const [menu, setMenu] = useState(false);
   const title = p.session.title.trim() || t("chat:untitled");
   const rel = relativeTime(p.session.updatedAt, p.now);
-  const badge = badgeOf(p.session.status);
+  const badge = badgeOf(p.session.status, worksForLead(p.session));
   const done = useJustFinished(badge);
   const depth = p.depth ?? 0;
   return (

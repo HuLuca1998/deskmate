@@ -1,6 +1,38 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setup, until } from "./harness.test.ts";
 import { toolAnswer, toolAsk } from "./tool-ask.ts";
+
+test("对话是「完全放开」时网关的工具不再就地问，放行这一次；永远每次问的照旧问；换回别的档又问", async () => {
+  const { projects, sessions, owner } = setup();
+  const p = await projects.add();
+  const meta = await sessions.create(p?.id ?? "", "codex");
+  await until(() => sessions.list()[0]?.status === "ready");
+  const token = "tok1";
+  assert.equal(sessions.originOfMount(token)?.session, meta.id);
+  const tool = { title: "Infra · add", effect: "local" as const, args: {} };
+  try {
+    await sessions.update(meta.id, {
+      config: { id: "mode", value: "agent-full-access" },
+    });
+    assert.equal(sessions.access(meta.id), "full");
+    assert.equal(await sessions.askTool(token, tool), "once");
+    assert.equal(owner.list().length, 0, "没有开卡");
+    // 插件要求永远每次问的（服务器和数据库的操作、删改连接）：照旧开卡
+    const locked = sessions.askTool(token, { ...tool, noAlways: true });
+    const req = await until(() => owner.list()[0]);
+    owner.answer(req.id, { kind: "permission", optionId: "once" });
+    assert.equal(await locked, "once");
+    // 换回要问的档：照旧就地问
+    await sessions.update(meta.id, { config: { id: "mode", value: "ask" } });
+    const asking = sessions.askTool(token, tool);
+    const again = await until(() => owner.list()[0]);
+    owner.answer(again.id, { kind: "permission", optionId: "deny" });
+    assert.equal(await asking, "deny");
+  } finally {
+    sessions.shutdown();
+  }
+});
 
 test("网关工具的问主人卡：永远每次问的工具不给「总是允许」，答了也不认；没答上不算放行", () => {
   const tool = { title: "delete", effect: "outward" as const, args: { id: 1 } };

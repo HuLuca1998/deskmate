@@ -7,6 +7,8 @@ import {
   insertMention,
   mentionAt,
   mentionResultsStale,
+  mergeReady,
+  type Pending,
   readyFiles,
   room,
   shrinkTo,
@@ -75,4 +77,33 @@ test("从 @ 列表里选带空格的文件：插进去的是带引号的引用�
     ["docs/My Notes.md"],
   );
   assert.equal(insertMention(typed, at, "src/a.ts", false).text, "see @src/a.ts ");
+});
+
+test("把传好的并进来：已经在的不重复，正在传的原样留着，可以放最前面，装不下的不并并报个数", () => {
+  const img = (n: string) => ({ kind: "image" as const, name: `${n}.png`, stored: `${n.padEnd(32, "0")}.png` });
+  const uploading: Pending = { key: "u1", name: "big.png", state: "uploading", kind: "image", size: 9 };
+  const have = [...fromFiles([img("a")], 1), uploading];
+  // 发送失败把刚发的那批放回来：这批里有一个框里已经有了（以前会变成两份）
+  const back = mergeReady(have, [img("a"), img("b")], true, 2);
+  assert.deepEqual(
+    back.list.map((p) => p.name),
+    ["b.png", "a.png", "big.png"],
+  );
+  assert.equal(back.over, 0);
+  assert.equal(back.list.at(-1), uploading, "正在传的那张没被换掉");
+  // 同一批里重复的也只并一次；默认接在后面
+  const tail = mergeReady(have, [img("c"), img("c")], false, 3);
+  assert.deepEqual(
+    tail.list.map((p) => p.name),
+    ["a.png", "big.png", "c.png"],
+  );
+  // 一句话最多带 10 个：装不下的不并，报出个数
+  const full = fromFiles(
+    Array.from({ length: 9 }, (_, i) => img(`f${i}`)),
+    4,
+  );
+  const over = mergeReady(full, [img("x"), img("y"), img("z")], false, 5);
+  assert.equal(over.list.length, 10);
+  assert.equal(over.over, 2);
+  assert.equal(readyFiles(over.list).at(-1)?.name, "x.png");
 });

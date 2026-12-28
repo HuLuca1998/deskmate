@@ -1,4 +1,14 @@
-import { AlertCircle, Bell, ChevronDown, CornerDownRight, OctagonX, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  Bell,
+  ChevronDown,
+  CornerDownRight,
+  CornerUpRight,
+  OctagonX,
+  Pencil,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
@@ -16,7 +26,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
 import { MessageFiles } from "./attach/cards.tsx";
-import { blocksSource, longMessage } from "./chat-panels.ts";
+import { blocksSource, errorLine, longMessage } from "./chat-panels.ts";
 import { ContextItem } from "./context-item.tsx";
 import { CopyButton, MarkdownView } from "./markdown-view.tsx";
 import { parseNotice } from "./notice.ts";
@@ -69,25 +79,27 @@ const STOPS: Record<string, string> = {
   max_tokens: "chat:stop.maxTokens",
   max_turn_requests: "chat:stop.maxTokens",
   refusal: "chat:stop.refusal",
+  error: "chat:stop.error",
 };
 
 function ErrorRow({ item }: { item: Of<"error"> }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const { title, more } = errorLine((detail) => t(`messages:${item.errorKey}`, { detail }), item.detail);
   return (
     <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
       <button
         type="button"
-        disabled={!item.detail}
+        disabled={!more}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="dm-press-row -mx-1 -my-0.5 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-md px-1 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 break-words">{t(`messages:${item.errorKey}`)}</span>
-        {item.detail ? <OpenChevron open={open} className="mt-0.5 size-3.5 shrink-0 opacity-60" /> : null}
+        <span className="min-w-0 flex-1 break-words">{title}</span>
+        {more ? <OpenChevron open={open} className="mt-0.5 size-3.5 shrink-0 opacity-60" /> : null}
       </button>
-      <Collapse open={Boolean(open && item.detail)}>
+      <Collapse open={open && more}>
         <div className="pt-1.5">
           <pre className="m-0 max-h-48 overflow-auto font-mono text-caption whitespace-pre-wrap break-all text-foreground/85 select-text">
             {item.detail}
@@ -155,6 +167,7 @@ export const ItemView = memo(function ItemView({
   onAnswer,
   replyEnd,
   question,
+  bare,
 }: {
   item: ChatItem;
   sessionId: string;
@@ -165,6 +178,8 @@ export const ItemView = memo(function ItemView({
   replyEnd?: boolean;
   /** 这一轮主人说的那条：回答底下的「重试」带着原话和附件再发一遍 */
   question?: Of<"user"> | undefined;
+  /** 这条 stop 紧跟在出错提示后面：不再重复一句话，只留「重试」 */
+  bare?: boolean;
 }) {
   const resend = useContext(Resend);
   const { t } = useT();
@@ -206,13 +221,30 @@ export const ItemView = memo(function ItemView({
       return <AskCard item={item} pending={answering} onAnswer={onAnswer} />;
     case "context":
       return <ContextItem sources={item.sources} />;
-    case "stop":
+    case "stop": {
+      // 没正常结束的一轮（被停下、出错）也能重试：把这一轮主人说的那句连附件再发一遍
+      const retry =
+        resend && question ? (
+          <TipButton
+            label={t("chat:reply.retry")}
+            variant="ghost"
+            size="icon-xs"
+            data-turn-retry=""
+            onClick={() => resend(question.text, question.files ?? [])}
+            className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground"
+          >
+            <RotateCcw />
+          </TipButton>
+        ) : null;
+      if (bare) return retry ? <div className="-mt-1.5 flex h-7 items-center">{retry}</div> : null;
       return (
-        <div className="flex items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
+        <div className="flex h-7 items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
           <OctagonX className="size-3.5" aria-hidden />
           {t(STOPS[item.stop] ?? "chat:stop.other", { reason: item.stop })}
+          {retry}
         </div>
       );
+    }
     case "error":
       return <ErrorRow item={item} />;
   }
@@ -266,6 +298,12 @@ function UserBubble({ sessionId, item }: { sessionId: string; item: Of<"user"> }
         </Bubble>
       ) : null}
       <div className="flex h-7 items-center gap-0.5">
+        {item.steer ? (
+          <span data-steered="" className="mr-1 inline-flex items-center gap-1 text-caption text-muted-foreground">
+            <CornerUpRight aria-hidden className="size-3.5" />
+            {t("chat:user.steered")}
+          </span>
+        ) : null}
         {text ? <CopyButton text={text} label={t("chat:user.copy")} /> : null}
         {refill ? (
           <TipButton

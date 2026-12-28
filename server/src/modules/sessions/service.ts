@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hintAsks } from "../../chat/acp/normalize.ts";
 import { AGENTS } from "../../chat/agents/index.ts";
-import { type Access, accessOf } from "../../chat/dispatch/access.ts";
 import { gitInfo, hostName, instructionFiles } from "../../chat/environment.ts";
 import { message } from "../../chat/live-launch.ts";
 import type { StoredSession } from "../../chat/store.ts";
@@ -9,17 +8,16 @@ import { ApiError, ERRORS } from "../../contract/api/errors.ts";
 import type { Attachment } from "../../contract/chat/attachments.ts";
 import { withCompact } from "../../contract/chat/compact.ts";
 import type { AskContent, ChatEvent } from "../../contract/chat/events.ts";
-import type { McpCall } from "../../contract/chat/tool-views.ts";
 import {
   AGENT_IDS,
   type AgentId,
   type AgentInfo,
   type Environment,
   type KeptSpace,
+  type QueuedSay,
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
-import type { ToolOrigin } from "../../mcp/plugin-tools.ts";
 import {
   openChatSpace,
   renameChatSpace,
@@ -27,11 +25,12 @@ import {
   slugOf,
 } from "./chat-space.ts";
 import { type ContextAsk, gatherContext } from "./context.ts";
+import { dequeue, enqueue, holdsQueue } from "./owner-queue.ts";
 import {
   findReceipt,
   type ReceiptRunner,
   reasonOf,
-  receiptNote,
+  receiptNotes,
 } from "./receipts.ts";
 import { SessionSpaces } from "./session-spaces.ts";
 import { descendants, openTurn } from "./session-tree.ts";
@@ -41,29 +40,17 @@ import { descendants, openTurn } from "./session-tree.ts";
  * 内容经 Recorder 攒 100 毫秒写进 .jsonl 并推 sessions.event；单个对话的元数据变了推那一条 sessions.meta，清单增删推整张 sessions.changed（同一拍里的多次并成一次）。
  */
 
-/**
- * 网关等主人答一张工具批准卡最多等多久：比 agent 自己的工具超时短（codex、agy 都在一分钟上下），
- * 到点先回一句「主人还没答」，不让 agent 那头超时成一条看不懂的错误
- */
-const TOOL_ASK_MS = 45_000;
-
 import {
   childFields,
   type Mounts,
-  SessionCore,
   type SessionDeps,
   type SessionHooks,
 } from "./service-core.ts";
-import {
-  type GatewayTool,
-  type ToolAnswer,
-  toolAnswer,
-  toolAsk,
-} from "./tool-ask.ts";
+import { SessionGateway } from "./service-gateway.ts";
 
 export type { Mounts, SessionDeps, SessionHooks };
 
-export class SessionService extends SessionCore {
+export class SessionService extends SessionGateway {
   async listAgents(): Promise<AgentInfo[]> {
     return Promise.all(
       AGENT_IDS.map(async (id) => {
@@ -104,33 +91,6 @@ export class SessionService extends SessionCore {
     );
   }
 
-  /** 下一轮要附给 agent 的话 */
-  private readonly notes = new Map<string, string[]>();
-
-  /** MCP 挂载属于哪个对话：插件的工具被调时宿主告诉它是谁在调（adr-022 §4） */
-  originOfMount(token: string): ToolOrigin | undefined {
-    const s = this.d.store.list().find((x) => x.mount === token);
-    if (!s) return undefined;
-    const name = this.projectName(s.projectId);
-    // 对等通信还没做：对话都是主人自己的（adr-027 §9.3）
-    return {
-      session: s.id,
-      project: s.projectId,
-      ...(name ? { projectName: name } : {}),
-      agent: s.agent, // 插件接口 3.0：插件没有常驻，不能再靠开场带入时记下来
-      audience: "owner",
-    };
-  }
-
-  /** 项目名给插件看（不给路径）；项目没了回 undefined */
-  private projectName(id: string): string | undefined {
-    try {
-      return this.d.projects().get(id).name;
-    } catch {
-      return undefined;
-    }
-  }
-
   /**
    * 主人点了回执的撤回 / 恢复（adr-027 §9.4）：找到那次调用的插件和回执，交给插件；
    * 做完记一条 receipt 事件，下一轮给 agent 附一句。插件没在跑、做不成回 50212。
@@ -157,41 +117,6 @@ export class SessionService extends SessionCore {
         state: action === "undo" ? "undone" : "redone",
       },
       true,
-    );
-    const notes = this.notes.get(id) ?? [];
-    this.notes.set(id, [...notes, receiptNote(action, target.title)]);
-  }
-
-  /** 对话的 MCP 挂载令牌（还没连过进程的没有） */
-  mountOf(id: string): string | undefined {
-    return this.d.store.list().find((x) => x.id === id)?.mount;
-  }
-
-  /** 网关的一次调用记进挂载所属的对话（adr-028 §5）；不属于哪个对话的（命令行挂的）不记 */
-  recordCall(token: string, call: McpCall): void {
-    const session = this.originOfMount(token)?.session;
-    if (session)
-      this.entry(session).recorder.add(
-        { t: Date.now(), type: "mcp", call },
-        true,
-      );
-  }
-
-  /**
-   * MCP 网关要主人点头（工具没设成「直接用」）：在调用它的那个对话里开一张权限卡。
-   * 挂载不属于哪个连着进程的对话（命令行挂的）回 undefined，网关照旧让主人去设置里放行。
-   */
-  async askTool(
-    token: string,
-    tool: GatewayTool,
-    waitMs = TOOL_ASK_MS,
-  ): Promise<ToolAnswer | undefined> {
-    const session = this.originOfMount(token)?.session;
-    const live = session ? this.entries.get(session)?.live : undefined;
-    if (!live) return undefined;
-    return toolAnswer(
-      await live.askOwner(toolAsk(tool), AbortSignal.timeout(waitMs)),
-      tool.noAlways === true,
     );
   }
 
@@ -328,12 +253,6 @@ export class SessionService extends SessionCore {
     return { ...this.d.agentSettings?.chosenFor(agent) };
   }
 
-  /** 这个对话现在的权限档（adr-026 §3.5） */
-  access(id: string): Access {
-    const s = this.d.store.get(id);
-    return s ? accessOf(s.config, AGENTS[s.agent].access) : "ask";
-  }
-
   /** 在这个对话里开一张卡：主对话的给主人，子对话的照旧交给它的上级；进程没连着回 undefined */
   askIn(id: string, ask: AskContent, signal: AbortSignal) {
     return this.entries.get(id)?.live.askOwner(ask, signal);
@@ -366,9 +285,12 @@ export class SessionService extends SessionCore {
     const s = this.stored(id);
     const { live, recorder } = this.entry(id);
     if (live.busy) throw new ApiError(ERRORS.chatBusy);
+    if (!notice) this.hooks?.ownerSpoke?.(id);
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
+    // 主人撤回过 agent 的改动、还没告诉它的：附在这一轮前面（主人在对话里看不到这几句）。从记录里推，重启也不丢
+    const notes = receiptNotes(this.d.store.read(id));
     const { refs, attach } = this.extras(id, text, files, !!notice);
     // 归档的对话再说话就回到活跃里
     const { archivedAt: _, ...rest } = s;
@@ -399,10 +321,7 @@ export class SessionService extends SessionCore {
           },
     );
     recorder.add({ t: now, type: "turnStart" }, true);
-    // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
-    const notes = this.notes.get(id);
-    this.notes.delete(id);
-    const before = notes ? `${notes.join("\n")}\n\n` : "";
+    const before = notes.length ? `${notes.join("\n")}\n\n` : "";
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
       const name = this.projectName(s.projectId);
@@ -431,8 +350,122 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
-  async cancel(id: string): Promise<void> {
+  /**
+   * 引导（product.md 第 156 条）：主人的话不等这一轮跑完，当场送进正在跑的这一轮，记成带 steer 的一句。
+   * 没有一轮在跑就是正常的一轮；这一轮现在收不了（还在起进程、正在压缩、这家不会）抛 chatSteerFailed，话没丢，界面留在队里
+   */
+  async steerTurn(
+    id: string,
+    text: string,
+    files: readonly Attachment[] = [],
+  ): Promise<SessionMeta> {
     this.stored(id);
+    const e = this.entries.get(id);
+    if (!e?.live.busy) return this.send(id, text, undefined, files);
+    // 这一轮主人的话还没发出去（等开场文字、正在压缩）：现在送进去会并进 /compact，或压缩一停就丢了
+    if (e.live.unsent) throw new ApiError(ERRORS.chatSteerFailed);
+    const { refs, attach } = this.extras(id, text, files, false);
+    // 附件按这家收得下的转（adr-033 §5）：一轮在跑，握手早回来了
+    const caps = e.live.hello;
+    const extra = caps && attach?.(caps);
+    const got = await e.live.steer(
+      `${text}${extra?.tail ?? ""}`,
+      extra?.blocks,
+    );
+    if (got !== "injected") throw new ApiError(ERRORS.chatSteerFailed);
+    const now = Date.now();
+    e.recorder.add(
+      {
+        t: now,
+        type: "user",
+        text,
+        steer: true,
+        ...(files.length ? { files: [...files] } : {}),
+        ...(refs.length ? { refs } : {}),
+      },
+      true,
+    );
+    // 等的时候被删掉的不再动存盘
+    const s = this.d.store.get(id);
+    if (s) this.d.store.put({ ...s, updatedAt: now });
+    this.changed(id);
+    return this.view(this.stored(id));
+  }
+
+  /**
+   * 主人排一句（product.md 第 157 条）：存进这个对话，这一轮正常结束、对话空下来时服务端自己发。
+   * 对话本来就空着、前面也没排着别的：不用排，直接发。at 是插到第几个（引导没送成放回原处）
+   */
+  queueSay(
+    id: string,
+    text: string,
+    files: readonly Attachment[] = [],
+    at?: number,
+  ): SessionMeta {
+    const s = this.stored(id);
+    const e = this.entries.get(id);
+    const tied =
+      e?.live.busy || e?.status === "starting" || e?.status === "waiting";
+    if (!tied && !s.queued?.length)
+      return this.send(id, text, undefined, files);
+    const next = enqueue(s, text, files, at);
+    if (!next) throw new ApiError(ERRORS.chatQueueFull);
+    this.d.store.put(next);
+    this.changed(id);
+    // 对话其实空着（前面还排着别的才走到这里）：别让它们干等，当场发排头
+    if (!tied) this.pump(id);
+    return this.view(this.stored(id));
+  }
+
+  /** 把排着的拿走（拿回输入框改、不发了、要引导）：给了编号拿那一句，不给全拿；回拿走的 */
+  takeQueued(id: string, item?: string): QueuedSay[] {
+    const { next, taken } = dequeue(this.stored(id), item);
+    if (taken.length) {
+      this.d.store.put(next);
+      this.changed(id);
+    }
+    return taken;
+  }
+
+  /** 对话空下来了：排着的没被按住就把排头那句发出去 */
+  private pump(id: string): void {
+    const s = this.d.store.get(id);
+    const head = s?.queued?.[0];
+    const e = this.entries.get(id);
+    if (!s || !head || s.queueHeld || !e || e.live.busy) return;
+    if (e.status !== "ready" && e.status !== "idle") return;
+    this.d.store.put(dequeue(s, head.id).next);
+    try {
+      this.send(id, head.text, undefined, head.files ?? []);
+    } catch {
+      // 没发出去：放回最前面并按住，等主人回来看
+      const now = this.d.store.get(id);
+      const back = now && enqueue(now, head.text, head.files ?? [], 0);
+      if (back) this.d.store.put({ ...back, queueHeld: true });
+      this.changed(id);
+    }
+  }
+
+  protected override turnEnded(id: string, stop: string): void {
+    super.turnEnded(id, stop);
+    const s = this.d.store.get(id);
+    if (!s?.queued?.length) return;
+    // 正常结束的接着发排头；被停下、出错收场的按住不发（界面在的话会把它们拿回输入框）
+    if (holdsQueue(stop)) {
+      this.d.store.put({ ...s, queueHeld: true });
+      this.changed(id);
+    } else this.pump(id);
+  }
+
+  protected override freed(id: string): void {
+    // 晚一拍：这时还在 LiveSession 报状态的那一下里
+    queueMicrotask(() => this.pump(id));
+  }
+
+  /** owner：主人自己点的停止（接口来的）；别的 agent、Deskmate 自己停的不带 */
+  async cancel(id: string, owner = false): Promise<void> {
+    this.stored(id);
+    if (owner) this.hooks?.ownerStopped?.(id);
     await this.entries.get(id)?.live.cancel();
   }
 

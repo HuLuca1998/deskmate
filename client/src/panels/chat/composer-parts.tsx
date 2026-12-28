@@ -1,32 +1,29 @@
-import { CornerDownLeft, ListOrdered, Paperclip, X } from "lucide-react";
+import { CornerDownLeft, CornerUpRight, ListOrdered, Paperclip, X } from "lucide-react";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
-import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
-import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
+import type { ConfigOption, QueuedSay } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import type { configWords } from "./chat-panels.ts";
 
 /** 输入框的几块零件：排着的几句、配置项的取值 */
 
-/** 排着等这一轮跑完再发的一句（带着它的附件） */
-export interface QueuedMessage {
-  id: number;
-  text: string;
-  files: Attachment[];
-}
-
 /**
  * 排着的几句（AI Elements 的 Queue）：贴在输入框上沿，一句一行；点字拿回框里改，叉掉就不发。
- * 只在有排着的时才出现，出现时淡入，不占平时的位置。
+ * 一轮在跑时多一个「引导」：不等这一轮跑完，当场送进去（product.md 第 156 条）。向上拐的箭头是送进上面的对话，
+ * 向下拐的是拿回下面的输入框。只在有排着的时才出现，出现时淡入，不占平时的位置。
  */
 export function QueueList({
   queue,
   onEdit,
+  onSteer,
   onRemove,
 }: {
-  queue: readonly QueuedMessage[];
-  onEdit(id: number): void;
-  onRemove(id: number): void;
+  /** 服务端排着的（product.md 第 157 条） */
+  queue: readonly QueuedSay[];
+  onEdit(id: string): void;
+  /** 一轮在跑才给：没有可引导的那一轮时不画这个按钮 */
+  onSteer: ((id: string) => void) | undefined;
+  onRemove(id: string): void;
 }) {
   const { t } = useT();
   return (
@@ -48,8 +45,8 @@ export function QueueList({
               onClick={() => onEdit(q.id)}
               className="min-w-0 flex-1 cursor-pointer truncate rounded-md text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {q.text || (q.files.length ? t("chat:attach.count", { count: q.files.length }) : "")}
-              {q.text && q.files.length ? (
+              {q.text || (q.files?.length ? t("chat:attach.count", { count: q.files.length }) : "")}
+              {q.text && q.files?.length ? (
                 <span className="ml-1.5 text-caption text-muted-foreground tabular-nums">
                   <Paperclip className="mr-0.5 inline size-3 align-[-1px]" aria-hidden />
                   {q.files.length}
@@ -67,6 +64,19 @@ export function QueueList({
               <CornerDownLeft className="size-3.5" />
             </button>
           </Tip>
+          {onSteer ? (
+            <Tip label={t("chat:composer.queueSteer")}>
+              <button
+                type="button"
+                data-queue-steer=""
+                aria-label={t("chat:composer.queueSteer")}
+                onClick={() => onSteer(q.id)}
+                className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <CornerUpRight className="size-3.5" />
+              </button>
+            </Tip>
+          ) : null}
           <Tip label={t("chat:composer.queueRemove")}>
             <button
               type="button"

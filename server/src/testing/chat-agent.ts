@@ -2,6 +2,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import type { Launch } from "../chat/acp/process.ts";
 import { callGateway } from "./chat-agent-gateway.ts";
 import { memoScene } from "./chat-agent-memo.ts";
+import { steering } from "./steering.ts";
 
 /**
  * 自查 --only=chat 用的假 agent（进程内，不起 codex、agy）：按发来的话演一段固定的戏，
@@ -11,6 +12,8 @@ import { memoScene } from "./chat-agent-memo.ts";
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
  * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
+ * - 「fail」：这一轮直接报错（一行原因）；「fail long」原因有好几行；「fail slow」跑一秒多才报错（期间排着的话该怎么办）
+ * - 一轮进行中的「引导」（_session/steering）：收下并回一句「Steered — now also: …」；话以「nosteer」开头的当成收不了
  * - 「memo」：三次 MCP 调用（codex 报成 execute + rawInput.server/tool）：查记忆（结构化结果）、存记忆、读说明（Markdown）。
  *   在 chat-agent-memo.ts；存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（testing/seed.ts）
  */
@@ -158,6 +161,15 @@ export const fakeChatLaunch: Launch = () => {
     .onNotification(m.agent.session.cancel, (ctx) =>
       stops.get(ctx.params.sessionId)?.(),
     )
+    // 一轮进行中主人「引导」进来的一句（product.md 第 156 条）：收下，回一句看得见的；「nosteer」开头的当这家收不了
+    .onRequest(
+      ...steering(async (said, say) => {
+        if (said.startsWith("nosteer")) return false;
+        // 和真 codex 一样先答应、再开口：那句话在对话里排在它的回应前面
+        setTimeout(() => void say(`Steered — now also: ${said}`), 30);
+        return true;
+      }),
+    )
     .onRequest(m.agent.session.prompt, async (ctx) => {
       const sessionId = ctx.params.sessionId;
       const first = ctx.params.prompt[0];
@@ -189,6 +201,16 @@ export const fakeChatLaunch: Launch = () => {
           content: { type: "text", text: `BLOCKS ${kinds.join(" ")}` },
         });
         return { stopReason: "end_turn" };
+      }
+      // 「fail」：这一轮报错，对话里记一条「没能启动或回应」带原因；「fail long」的原因有好几行
+      if (text.startsWith("fail")) {
+        if (text.includes("slow")) await wait(1200);
+        throw new acp.RequestError(
+          -32000,
+          text.includes("long")
+            ? "model overloaded\n  at stream (codex.js:12)\n  at turn (codex.js:40)"
+            : "model overloaded, try again in a minute",
+        );
       }
       // 「refs <路径:行> <路径>」：正文里带两种文件引用（反引号路径带行号、Markdown 链接），点了该在右边打开
       if (text.startsWith("refs ")) {

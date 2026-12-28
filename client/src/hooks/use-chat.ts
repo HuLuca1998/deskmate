@@ -18,8 +18,13 @@ import { useAction } from "./use-action.ts";
 
 const forever = Number.POSITIVE_INFINITY;
 
+/**
+ * 项目清单经推送更新（projects.changed），只有「文件夹不在了」（missing）是服务端列出时现查的、
+ * 文件夹消失或回来不会推：窗口回到前面时重取一次，放回文件夹再切回来标记就消掉
+ */
 export const useProjects = (): Project[] | undefined =>
-  useQuery({ queryKey: qk.projects, queryFn: api.listProjects, staleTime: forever }).data;
+  useQuery({ queryKey: qk.projects, queryFn: api.listProjects, staleTime: forever, refetchOnWindowFocus: "always" })
+    .data;
 
 /** 网页选文件夹：按路径列子文件夹，失败不重试以便立刻给出错误提示 */
 export function useFolderListing(path: string | undefined, enabled: boolean) {
@@ -174,6 +179,9 @@ export function useChatActions() {
       ),
     ),
     send: useAction(api.sendPrompt),
+    steer: useAction(api.steerTurn),
+    queue: useAction(api.queuePrompt),
+    take: useAction(api.takeQueued),
     cancel: useAction(api.cancelTurn),
     update: useAction(api.updateSession),
     remove: useAction(

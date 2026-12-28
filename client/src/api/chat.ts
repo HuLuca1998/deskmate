@@ -14,6 +14,7 @@ import {
   type Environment,
   type OwnerRequest,
   type Project,
+  type QueuedSay,
   readAgents,
   readEnvironment,
   readOwnerRequests,
@@ -22,6 +23,7 @@ import {
   readSessionDetail,
   readSessionMeta,
   readSessions,
+  readTaken,
   type SessionDetail,
   type SessionMeta,
 } from "../../../server/src/contract/chat/views.ts";
@@ -87,8 +89,21 @@ export async function listSessions(): Promise<SessionMeta[]> {
   return readSessions(await request(ROUTES.sessionsList));
 }
 
+/**
+ * 新建对话要等服务端拉一下远端的基础分支（限 15 秒）再开 git 工作区：默认的 15 秒不够，
+ * 界面先报「没在规定时间里回话」，过一会儿对话自己冒出来
+ */
+const CREATE_MS = 60_000;
+/**
+ * 归档要等下级收尾（请它补评分，每次最多 120 秒、最多两次）、再拉一次远端查工作区能不能清；
+ * 取消归档要重开工作区。到点前回不来的才算超时
+ */
+const ARCHIVE_MS = 300_000;
+
 export async function createSession(projectId: string, agent: AgentId): Promise<SessionMeta> {
-  return must(readSessionMeta(await request(ROUTES.sessionsCreate, { body: { projectId, agent } })));
+  return must(
+    readSessionMeta(await request(ROUTES.sessionsCreate, { body: { projectId, agent }, timeoutMs: CREATE_MS })),
+  );
 }
 
 export async function getSession(id: string): Promise<SessionDetail> {
@@ -104,7 +119,9 @@ export async function updateSession(
   id: string,
   patch: { title?: string; config?: { id: string; value: string }; archived?: boolean; compactAt?: number | null },
 ): Promise<SessionMeta> {
-  return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch } })));
+  // 只有归档、取消归档慢；改标题、改配置照旧按默认的时间算
+  const slow = patch.archived === undefined ? {} : { timeoutMs: ARCHIVE_MS };
+  return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch }, ...slow })));
 }
 
 export async function deleteSession(id: string): Promise<SessionMeta[]> {
@@ -115,6 +132,35 @@ export async function deleteSession(id: string): Promise<SessionMeta[]> {
 export async function sendPrompt(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
   const body = files.length ? { id, text, files } : { id, text };
   return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body })));
+}
+
+/**
+ * 引导（product.md 第 156 条）：这句话不等这一轮跑完，当场送进正在跑的这一轮。
+ * 这一轮现在收不了抛 err.chat.steerFailed（话没丢，调用方留在队里）；没有一轮在跑时服务按正常的一轮发
+ */
+export async function steerTurn(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
+  const body = files.length ? { id, text, files } : { id, text };
+  return must(readSessionMeta(await request(ROUTES.sessionsSteerTurn, { body })));
+}
+
+/**
+ * 排一句（product.md 第 157 条）：存在服务端，这一轮正常结束、对话空下来时服务端自己发，界面关着也照发。
+ * 对话本来就空着时服务直接当一轮发。at 是插到第几个（引导没送成放回原处）；回的元数据里带着现在排着的
+ */
+export async function queuePrompt(
+  id: string,
+  text: string,
+  files: readonly Attachment[] = [],
+  at?: number,
+): Promise<SessionMeta> {
+  const body = { id, text, ...(files.length ? { files } : {}), ...(at === undefined ? {} : { at }) };
+  return must(readSessionMeta(await request(ROUTES.sessionsQueuePrompt, { body })));
+}
+
+/** 把排着的拿走（拿回输入框改、不发了、要引导）：给了 item 拿那一句，不给全拿；回拿走的那几句 */
+export async function takeQueued(id: string, item?: string): Promise<QueuedSay[]> {
+  const body = item === undefined ? { id } : { id, item };
+  return must(readTaken(await request(ROUTES.sessionsTakeQueued, { body })));
 }
 
 // ---- 附件（adr-033） ----

@@ -13,7 +13,7 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 import { type Attachment, isLongPaste } from "../../../../server/src/contract/chat/attachments.ts";
-import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
+import type { ConfigOption, QueuedSay, Usage } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { AttachmentTray } from "./attach/cards.tsx";
@@ -23,14 +23,17 @@ import { type PlusHandle, PlusMenu } from "./attach/plus-menu.tsx";
 import { useAttachments } from "./attach/use-attachments.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 import { onComposerRef } from "./composer-bus.ts";
-import { Choices, type QueuedMessage, QueueList } from "./composer-parts.tsx";
+import { Choices, QueueList } from "./composer-parts.tsx";
 import { ContextMeter } from "./context-meter.tsx";
-import { type Draft, loadDraft, saveDraft, withQueued } from "./drafts.ts";
+import { type Draft, loadDraft, saveDraft } from "./drafts.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
- * 跑着时发送键换成停止。agent 还在起进程、这一轮还在跑、等你点头时按回车，这句排进框上方的队列（AI Elements 的 Queue），
- * 这一轮跑完依次发出；排着的能拿回框里改、能删（找茬 C03）。框里底下一排是模型、模式这些配置项、上下文用量和发送。
+ * 跑着时发送键换成停止。agent 还在起进程、这一轮还在跑、等你点头时按回车，这句排进框上方的队列（AI Elements 的 Queue）。
+ * 队列存在服务端、由服务端发（product.md 第 157 条）：这一轮正常结束就依次发出，界面关着也照发；这里只显示、增删。
+ * 排着的能拿回框里改、能删（找茬 C03），一轮在跑时还能「引导」：不等了，当场送进这一轮（第 156 条）；
+ * 这一轮被停下、出错收场时服务端按住不发，这里把它们拿回输入框。
+ * 框里底下一排是模型、模式这些配置项、上下文用量和发送。
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
 /** 外面往输入框里放东西：一段话（空对话的建议、放回输入框改）带着它的附件；拖进来的文件 */
@@ -59,11 +62,16 @@ export function Composer({
   agent,
   running,
   ready,
+  queued,
+  queueHeld,
   config,
   usage,
   compactAt,
   onCompactAt,
   onSend,
+  onSteer,
+  onQueue,
+  onTake,
   onCancel,
   onConfig,
 }: {
@@ -75,12 +83,22 @@ export function Composer({
   running: boolean;
   /** 能发（不在启动、不在发送中） */
   ready: boolean;
+  /** 服务端排着的话 */
+  queued: readonly QueuedSay[];
+  /** 排着的被服务端按住了（这一轮被停下、出错收场，或 app 重启过）：拿回输入框 */
+  queueHeld: boolean;
   config: readonly ConfigOption[];
   usage: Usage | undefined;
   /** 用到多少 token 就压缩上下文；没定是 agent 自己决定 */
   compactAt: number | undefined;
   onCompactAt(line: number | null): void;
   onSend(text: string, files: readonly Attachment[]): Promise<boolean>;
+  /** 引导：送进正在跑的这一轮；没送成回 false */
+  onSteer(text: string, files: readonly Attachment[]): Promise<boolean>;
+  /** 排一句（at 是插到第几个）；没排上回 false */
+  onQueue(text: string, files: readonly Attachment[], at?: number): Promise<boolean>;
+  /** 把排着的拿走：给了编号拿那一句，不给全拿；没拿成回 undefined */
+  onTake(item?: string): Promise<QueuedSay[] | undefined>;
   onCancel(): void;
   onConfig(id: string, value: string): void;
 }) {
@@ -100,13 +118,15 @@ export function Composer({
   useImperativeHandle(
     handle,
     () => ({
+      // 框里正写着东西、挂着附件时接在后面，不盖掉；附件并进来（不重复、正在传的不打断）
       fill(value: string, files: readonly Attachment[] = []) {
-        setText(value);
-        att.replace(files);
-        focusAt(area.current, value.length);
+        const next = typed.current.trim() ? `${typed.current}\n${value}` : value;
+        setText(next);
+        att.merge(files);
+        focusAt(area.current, next.length);
       },
       append(value: string) {
-        const next = latest.current.text.trim() ? `${latest.current.text}\n${value}` : value;
+        const next = typed.current.trim() ? `${typed.current}\n${value}` : value;
         setText(next);
         focusAt(area.current, next.length);
       },
@@ -116,20 +136,20 @@ export function Composer({
         area.current?.focus({ preventScroll: true });
       },
     }),
-    [att.replace, att.add, att.rejectFolder],
+    [att.merge, att.add, att.rejectFolder],
   );
   const files = readyFiles(att.list);
-  const [queue, setQueue] = useState<QueuedMessage[]>([]);
-  // 存下来的草稿带着排队没发的那几句（drafts.ts 的 withQueued）：面板被挤掉、页面刷新后它们回到输入框里
+  // 框里现在的字：给不随渲染更新的地方（外面调进来的 fill）读最新的
+  const typed = useRef(text);
+  typed.current = text;
   const latest = useRef<Draft>({ text, files });
-  latest.current = withQueued({ text, files }, queue);
+  latest.current = { text, files };
   const filesKey = files.map((f) => f.stored ?? f.path).join("|");
-  const queueKey = queue.map((q) => q.id).join("|");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey、队列按 queueKey 比，数组每次渲染都是新的
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey 比，数组每次渲染都是新的
   useEffect(() => {
     const id = setTimeout(() => saveDraft(sessionId, latest.current), 300);
     return () => clearTimeout(id);
-  }, [sessionId, text, filesKey, queueKey]);
+  }, [sessionId, text, filesKey]);
   useEffect(() => () => saveDraft(sessionId, latest.current), [sessionId]);
   // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。别的输入框、对话框、菜单里正有焦点时不抢。
   useEffect(() => {
@@ -147,8 +167,7 @@ export function Composer({
     });
     return () => cancelAnimationFrame(raf);
   }, [active]);
-  const seq = useRef(0);
-  // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，不然排着的会被当成回合中途发出去
+  // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，紧跟着的下一句去排队
   const [settling, setSettling] = useState(false);
   useEffect(() => {
     if (running) setSettling(false);
@@ -161,17 +180,24 @@ export function Composer({
   const uploading = isUploading(att.list);
   const has = (text.trim().length > 0 || files.length > 0) && !uploading;
   const free = ready && !running && !settling;
-  const can = free && has && queue.length === 0;
+  const can = free && has && queued.length === 0;
   const submit = async (value: string, with_: readonly Attachment[]) => {
     setSettling(true);
     const ok = await onSend(value, with_);
     if (!ok) setSettling(false);
     return ok;
   };
-  /** 没发出去的放回框里：字接在前面，附件并在一起 */
-  const putBack = (value: string, back: readonly Attachment[]) => {
-    setText((now) => (now ? `${value}\n${now}` : value));
-    if (back.length) att.replace([...back, ...readyFiles(att.list)]);
+  /** 没发出去的放回框里：字按原来的顺序接在前面，附件并回去（不重复、不打断正在传的） */
+  const backToBox = (list: readonly { text: string; files: readonly Attachment[] }[]) => {
+    const words = list
+      .map((q) => q.text)
+      .filter(Boolean)
+      .join("\n");
+    if (words) setText((now) => (now ? `${words}\n${now}` : words));
+    att.merge(
+      list.flatMap((q) => q.files),
+      true,
+    );
   };
   const send = async () => {
     if (!has) return;
@@ -179,46 +205,37 @@ export function Composer({
     const sending = files;
     setText("");
     att.replace([]);
-    if (!can) {
-      setQueue((q) => [...q, { id: ++seq.current, text: value, files: sending }]);
-      return;
-    }
-    if (!(await submit(value, sending))) putBack(value, sending);
+    const ok = can ? await submit(value, sending) : await onQueue(value, sending);
+    if (!ok) backToBox([{ text: value, files: sending }]);
   };
-  // 空下来了就发排头那句；发不出去就放回框里，不再自己重试
-  // biome-ignore lint/correctness/useExhaustiveDependencies: submit 每次渲染都是新的，只按空闲和队列变化触发
+  const boxed = (items: readonly QueuedSay[]) => backToBox(items.map((q) => ({ text: q.text, files: q.files ?? [] })));
+  // 排着的被服务端按住了（这一轮被停下、出错收场，或 app 重启过）：拿回输入框，发不发由主人再定。
+  // 同一个对话开在两处时只有一处拿得到（服务端拿走一次就没了）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onTake、boxed 每次渲染都是新的，只按「按住了没有、还有几句」触发
   useEffect(() => {
-    const head = queue[0];
-    if (!free || !head) return;
-    setQueue((q) => q.slice(1));
-    void submit(head.text, head.files).then((ok) => {
-      if (!ok) putBack(head.text, head.files);
-    });
-  }, [free, queue]);
+    if (!queueHeld || queued.length === 0) return;
+    void onTake().then((items) => items && boxed(items));
+  }, [queueHeld, queued.length]);
   /**
    * 停止这一轮：排着队的话不跟着发出去。主人点停是要刹车，这一轮一停、排头那句立刻作为新一轮发出去正好相反；
-   * 排着的都放回框里（字按顺序接上，附件并在一起），发不发由主人再定
+   * 排着的都拿回框里（字按顺序接上，附件并在一起），发不发由主人再定
    */
   const stop = () => {
-    if (queue.length > 0) {
-      const words = queue
-        .map((q) => q.text)
-        .filter(Boolean)
-        .join("\n");
-      const back = queue.flatMap((q) => q.files);
-      setQueue([]);
-      setText((now) => (now && words ? `${words}\n${now}` : words || now));
-      if (back.length) att.replace([...back, ...readyFiles(att.list)]);
-    }
+    if (queued.length > 0) void onTake().then((items) => items && boxed(items));
     onCancel();
   };
-  const takeBack = (id: number) => {
-    const q = queue.find((x) => x.id === id);
+  const takeBack = async (id: string) => {
+    const q = (await onTake(id))?.[0];
     if (!q) return;
-    setQueue((all) => all.filter((x) => x.id !== id));
     setText((now) => (now ? `${now}\n${q.text}` : q.text));
-    if (q.files.length) att.replace([...readyFiles(att.list), ...q.files]);
+    att.merge(q.files ?? []);
     area.current?.focus();
+  };
+  /** 引导：这句先离队，当场送进这一轮；没送成放回原来的位置，等这一轮跑完照常发 */
+  const steer = async (id: string) => {
+    const at = queued.findIndex((x) => x.id === id);
+    const q = (await onTake(id))?.[0];
+    if (q && !(await onSteer(q.text, q.files ?? []))) await onQueue(q.text, q.files ?? [], at < 0 ? undefined : at);
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = [...e.clipboardData.files];
@@ -243,11 +260,12 @@ export function Composer({
   return (
     <div className="shrink-0 px-4 pb-4">
       <div className="relative z-10 mx-auto w-full max-w-[760px]">
-        {queue.length > 0 ? (
+        {queued.length > 0 ? (
           <QueueList
-            queue={queue}
-            onEdit={takeBack}
-            onRemove={(id) => setQueue((all) => all.filter((x) => x.id !== id))}
+            queue={queued}
+            onEdit={(id) => void takeBack(id)}
+            onSteer={running && ready ? (id) => void steer(id) : undefined}
+            onRemove={(id) => void onTake(id)}
           />
         ) : null}
         {mention.open ? (

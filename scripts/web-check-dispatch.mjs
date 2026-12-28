@@ -297,6 +297,21 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
       await shot("dispatch-subchat-dark");
     }
 
+    // 等上级答权限的那个下级：卡是只读的「等上级 agent 答复」，不是主人能点的（以前画成主人的卡，点了报错）；
+    // 状态、工具那一行说的也是等上级，侧栏和标题不亮「等你答复」的点
+    await act(page.locator('[data-chat-depth]:has-text("perm")').first());
+    const routedCard = page.locator("[data-ask-routed]").first();
+    await routedCard.waitFor({ timeout: 8000 });
+    await settle();
+    step(
+      "交给上级答的卡是只读的，主人这边没有可点的卡",
+      (await routedCard.locator("button").count()) === 0 && (await page.locator("[data-ask-pending]").count()) === 0,
+    );
+    const leadWaits = await page.getByText("等上级答复").count();
+    const leadNods = await page.getByText("等上级点头").count();
+    step("状态和工具那一行说的是等上级，不是等你", leadWaits >= 1 && leadNods >= 1, `${leadWaits} / ${leadNods}`);
+    if (size.id === "wide") await shot("dispatch-ask-routed");
+
     const subNoGoal = !(await viewListed("deskmate/goal"));
     step("子对话的工作台不列目标视图（只有主对话有目标）", subNoGoal);
 
@@ -328,6 +343,25 @@ export async function checkDispatch({ chromium, startServer, size, out }) {
     if (size.id === "wide") await shot("dispatch-goal-empty");
     await closeView("deskmate/goal");
     step("没设目标的对话：目标视图给出设定入口", hasSet);
+
+    // ---- 5. 整棵任务树一键停下（product.md 第 159 条）----
+    // 回到主对话，任务总览里有还在干的下级（示例里那个等上级答权限的）：先问一句，写字的「全部停下」才停
+    await act(page.locator('[data-chat-depth="0"]:has-text("Refactor")').first());
+    await settle();
+    // 这个对话的任务总览前面开过、版面是按对话记的：还开着就不再点（再点是关掉）
+    if ((await page.locator('[data-workbench-view="deskmate/tasks"]:visible').count()) === 0)
+      await toggleView("deskmate/tasks");
+    const stopBar = page.locator("[data-monitor-stop-bar]");
+    await stopBar.waitFor({ timeout: 5000 });
+    await act(stopBar.locator("[data-monitor-stop]"));
+    const sure = stopBar.locator("[data-monitor-stop-confirm]");
+    await sure.waitFor({ timeout: 3000 });
+    step("全部停下先问一句、按钮写字", (await sure.textContent())?.trim() === "全部停下");
+    if (size.id === "wide") await shot("dispatch-stop-all-ask");
+    await act(sure);
+    await stopBar.waitFor({ state: "detached", timeout: 8000 }).catch(() => undefined);
+    const stoppedRows = await page.locator('[data-monitor-badge="stopped"]').count();
+    step("点了之后在干的下级都停了、标成被停下", (await stopBar.count()) === 0 && stoppedRows >= 1, `${stoppedRows} 个被停下`);
 
     step("派遣界面巡检零报错", errors.length === 0, errors.join(" | "));
   } catch (err) {

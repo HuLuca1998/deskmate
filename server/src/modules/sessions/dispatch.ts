@@ -31,6 +31,7 @@ import { closeSpace, type Spaces, spaceOf } from "./dispatch-space.ts";
 import { markOf, startHelper } from "./dispatch-start.ts";
 import { Watch } from "./dispatch-watch.ts";
 import type { SessionService } from "./service.ts";
+import { descendants } from "./session-tree.ts";
 
 /**
  * 派子 agent（adr-026）：一个 agent 经网关的工具启动另一个 agent 的对话当下级，可以多层。
@@ -97,12 +98,19 @@ export class DispatchService {
   private readonly watch: Watch;
   /** 被上级暂停的：这一轮被取消不算交活，等上级再发话 */
   private readonly paused = new Set<string>();
+  /**
+   * 主人点过停止的主对话：下级的通知先不把它叫醒，等主人再说话（「停」是刹车，product.md 第 149 条的补记）。
+   * 通知留在盘上，主人下一句话那一轮结束时照常投
+   */
+  private readonly braked = new Set<string>();
   /** 这一轮已经因为用了自带子 agent 被停过：同一轮里再认出来不重复停 */
   private readonly guarded = new Set<string>();
   /** 发了一轮话、在等这一轮结束的（归档前的补评分） */
   private readonly asked = new Map<string, () => void>();
   /** 正在起、还没建出对话的下级有几个（按任务树的根记）：并行的 start 靠它不冲过上限 */
   private readonly starting = new Map<string, number>();
+  /** app 开始退出了（shutdown 置）：之后的一轮结束都是对话被关掉，不算谁交了活、被停下 */
+  private halted = false;
 
   constructor(deps: DispatchDeps) {
     this.d = deps;
@@ -110,6 +118,7 @@ export class DispatchService {
       sessions: deps.sessions,
       file: deps.file,
       wakeMs: deps.wakeMs ?? WAKE_MS,
+      muted: (id) => this.braked.has(id),
     });
     this.consults = new Consults(deps.sessions);
     this.watch = new Watch(deps.sessions, deps.spin);
@@ -125,6 +134,11 @@ export class DispatchService {
       settle: (id, state) => this.asks.settle(id, state),
       nativeAgent: (id) => this.onNativeAgent(id),
       tool: (id, patch) => this.watch.tool(id, patch),
+      ownerStopped: (id) => {
+        if (!this.d.sessions.raw(id)?.parent) this.braked.add(id);
+      },
+      ownerSpoke: (id) => void this.braked.delete(id),
+      stopTree: (id) => this.stopAll(id),
       archived: (id) => closeSpace(this.d.spaces, this.d.sessions, id),
       removing: (id, below) =>
         removeHelpers({
@@ -332,7 +346,16 @@ export class DispatchService {
 
   // —— 会话那一层来的 ——
 
+  /**
+   * app 要退出了，在关每个对话之前调。之后每个对话那一轮都以 cancelled 结束：照常收的话，在干的下级被标成「被停下」、
+   * 上级被通知叫醒再起一轮 agent 进程、验收角色算「请不来」。都不做，存盘留着原样，下次启动按「重启打断」收
+   */
+  shutdown(): void {
+    this.halted = true;
+  }
+
   private onTurnEnd(id: string, stop: string): void {
+    if (this.halted) return;
     this.mail.release(id);
     const s = this.d.sessions.raw(id);
     if (!s || this.consults.ended(id, stop)) return;
@@ -359,6 +382,8 @@ export class DispatchService {
       if (stop === "cancelled") return;
       this.paused.delete(id);
     }
+    // 主人刚点了停止的主对话：没投的通知不叫醒它，等主人再说话
+    if (this.braked.has(id)) return;
     // 等着发给它的话（上级排队的、打断后的新方向）：有就接着发，这一轮的结束不算交活
     const next = this.mail.next(id);
     if (next) {
@@ -486,6 +511,15 @@ export class DispatchService {
     this.asks.settle(id, "cancelled");
     void this.d.sessions.cancel(id);
     return [...out, id];
+  }
+
+  /** 主人要整棵停下：名下每一路（连它们各自的下级）都停掉、标成被停；回这一下停掉的在干的那几个 */
+  private stopAll(root: string): string[] {
+    const working = descendants(this.d.sessions.all(), root)
+      .filter((c) => c.job === "working")
+      .map((c) => c.id);
+    for (const c of this.children(root)) this.stopTree(c.id);
+    return working;
   }
 
   /** 停掉一个下级和它名下的全部：先标成被停（它们的收尾不再往上报），再取消 */

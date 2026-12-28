@@ -178,7 +178,7 @@ test("传图、传文字、取回、带着发一句话：agent 收到文字、�
   assert.deepEqual(user?.refs, [{ path: "src/chat/composer.tsx" }]);
 });
 
-test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项回 40001 / 404", async () => {
+test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项回 40001，附件不在回 40411", async () => {
   const id = await newSession();
   const img = await upload(id, "a.png", "image", PNG, "image/png");
   assert.equal(
@@ -215,19 +215,126 @@ test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项
     name: "x.png",
     stored: `${"0".repeat(32)}.png`,
   };
-  assert.equal(
-    (
-      await api("sessionsSendPrompt", {
-        json: { id, text: "hi", files: [forged] },
-      })
-    )?.code,
-    40400,
+  // 附件不在：说的是附件（40411），不是「没有这个接口」（40400）
+  const gone = await api("sessionsSendPrompt", {
+    json: { id, text: "hi", files: [forged] },
+  });
+  assert.deepEqual(
+    [gone.code, gone.msg],
+    [40411, "err.chat.attachmentNotFound"],
+  );
+  const missing = await fetch(
+    `${base}${ROUTES.sessionsGetFile.path}?id=${id}&file=${forged.stored}`,
+    { headers: auth },
+  );
+  assert.equal(missing.status, 404);
+  const said = env(await missing.json());
+  assert.deepEqual(
+    [said.code, said.msg],
+    [40411, "err.chat.attachmentNotFound"],
   );
   const bad = await fetch(
     `${base}${ROUTES.sessionsGetFile.path}?id=${id}&file=../../etc.png`,
     { headers: auth },
   );
   assert.equal(env(await bad.json()).params?.field, "file");
+});
+
+test("引导：带着附件送进正在跑的这一轮，记成带 steer 的一句；坏的请求照样回错", async () => {
+  const id = await newSession();
+  const img = await upload(id, "b.png", "image", PNG, "image/png");
+  type Ev = { type: string; text?: string; steer?: boolean; files?: unknown[] };
+  const events = async () =>
+    ((await api("sessionsGet", { query: { id } })).data as { events: Ev[] })
+      .events;
+  const seen = async (hit: (e: Ev) => boolean) => {
+    for (let i = 0; i < 100; i++) {
+      if ((await events()).some(hit)) return;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    throw new Error("没等到");
+  };
+  // 「perm」那场戏一直等主人点头：这一轮一直在跑
+  await api("sessionsSendPrompt", { json: { id, text: "perm" } });
+  await seen((e) => e.type === "ask");
+  const steered = await api("sessionsSteerTurn", {
+    json: { id, text: "also this", files: [img.data] },
+  });
+  assert.equal(steered.code, 0);
+  // 假 agent 把收到的内容块原样说回来：话在前，图片跟在后面
+  await seen(
+    (e) =>
+      e.type === "text" &&
+      /Steered — now also: also this\[image\]/.test(e.text ?? ""),
+  );
+  const got = await events();
+  const said = got.filter((e) => e.type === "user");
+  assert.deepEqual(
+    said.map((e) => [e.text, e.steer, e.files?.length]),
+    [
+      ["perm", undefined, undefined],
+      ["also this", true, 1],
+    ],
+  );
+  assert.equal(got.filter((e) => e.type === "turnStart").length, 1);
+  assert.equal(
+    (await api("sessionsSteerTurn", { json: { id, text: " " } })).params?.field,
+    "text",
+  );
+  assert.equal(
+    (await api("sessionsSteerTurn", { json: { id: "nope", text: "hi" } })).code,
+    40405,
+  );
+  await api("sessionsCancelTurn", { json: { id } });
+});
+
+test("排一句、拿走（带附件）：排着的在元数据里；拿走回那几句；坏的请求照样回错", async () => {
+  const id = await newSession();
+  const img = await upload(id, "c.png", "image", PNG, "image/png");
+  type Meta = { queued?: { id: string; text: string; files?: unknown[] }[] };
+  const meta = async () =>
+    ((await api("sessionsList")).data as (Meta & { id: string })[]).find(
+      (s) => s.id === id,
+    );
+  // 「perm」那场戏一直等主人点头：这一轮一直在跑，话才排得上
+  await api("sessionsSendPrompt", { json: { id, text: "perm" } });
+  const first = await api("sessionsQueuePrompt", {
+    json: { id, text: "later", files: [img.data] },
+  });
+  assert.equal(first.code, 0);
+  await api("sessionsQueuePrompt", { json: { id, text: "front", at: 0 } });
+  const queued = (await meta())?.queued ?? [];
+  assert.deepEqual(
+    queued.map((q) => [q.text, q.files?.length]),
+    [
+      ["front", undefined],
+      ["later", 1],
+    ],
+  );
+  const one = await api("sessionsTakeQueued", {
+    json: { id, item: queued[1]?.id },
+  });
+  assert.deepEqual(
+    (one.data as { taken: { text: string }[] }).taken.map((q) => q.text),
+    ["later"],
+  );
+  const rest = await api("sessionsTakeQueued", { json: { id } });
+  assert.equal((rest.data as { taken: unknown[] }).taken.length, 1);
+  assert.equal((await meta())?.queued, undefined);
+  assert.equal(
+    (await api("sessionsQueuePrompt", { json: { id, text: "x", at: -1 } }))
+      .params?.field,
+    "at",
+  );
+  assert.equal(
+    (await api("sessionsTakeQueued", { json: { id, item: "" } })).params?.field,
+    "item",
+  );
+  assert.equal(
+    (await api("sessionsTakeQueued", { json: { id: "nope" } })).code,
+    40405,
+  );
+  await api("sessionsCancelTurn", { json: { id } });
 });
 
 test("删对话：附件夹一起删", async () => {

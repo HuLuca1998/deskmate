@@ -85,6 +85,17 @@ test("本轮涉及的文件：只算最后一条主人的话之后的，不重�
     { target: { kind: "file", project: "p", path: "a.ts" }, edited: false },
   ]);
   assert.deepEqual(turnFiles([], "p", ROOT), []);
+  // 引导进这一轮的那句不是新的一轮：它前面碰过的文件还算本轮的
+  const steered: ChatItem[] = [
+    { key: "u", kind: "user", text: "go", t: 0 },
+    tools(tool("e1", "edit", [], ["one.ts"])),
+    { key: "s", kind: "user", text: "also", t: 1, steer: true },
+    tools(tool("e2", "edit", [], ["two.ts"])),
+  ];
+  assert.deepEqual(
+    turnFiles(steered, "p", ROOT).map((f) => ("path" in f.target ? f.target.path : "")),
+    ["one.ts", "two.ts"],
+  );
 });
 
 test("本轮工具签名：流式正文和思考不影响签名；工具调用增减、改种类或路径数才变；新开一轮归空", () => {

@@ -12,7 +12,7 @@ import type { ChatSpaces } from "./service-core.ts";
  * 怎么开 git 由 chat-worktree.test.ts 测，这里用记账的假实现。
  */
 
-function spaces(result: "ok" | "not-repo" | "fail") {
+function spaces(result: "ok" | "not-repo" | "fail" | "throw") {
   const calls: { repo: string; key: string; base?: string }[] = [];
   const renames: string[][] = [];
   const s: ChatSpaces = {
@@ -22,6 +22,9 @@ function spaces(result: "ok" | "not-repo" | "fail") {
       await new Promise((r) => setTimeout(r, 40));
       if (result === "not-repo") return "not-repo";
       if (result === "fail") return undefined;
+      // 真的那一层开不出来是抛错，原因在 message 里（worktree/chat-worktree.ts）
+      if (result === "throw")
+        throw new Error("git: fatal: 'deskmate/x' is already used by worktree");
       const dir = path.join(repo, ".spaces", key);
       fs.mkdirSync(dir, { recursive: true });
       return {
@@ -44,7 +47,7 @@ function spaces(result: "ok" | "not-repo" | "fail") {
 }
 
 async function chat(
-  result: "ok" | "not-repo" | "fail",
+  result: "ok" | "not-repo" | "fail" | "throw",
   wish?: { worktree?: boolean; base?: string },
   projectBase?: string,
 ) {
@@ -112,6 +115,27 @@ test("项目不是仓库：照旧在项目目录，不说什么；开不出来�
   bad.sessions.shutdown();
 });
 
+test("开不出来的说明：带上那一层给的原因（git 的报错），不再固定说「看项目的基础分支」；没给原因就不编", async () => {
+  const notice = (c: Awaited<ReturnType<typeof chat>>) =>
+    c.sessions
+      .get(c.id)
+      .events.flatMap((e) => (e.type === "notice" ? [e.text] : []))
+      .find((t) => /could not create a separate git worktree/.test(t));
+  const why = await chat("throw");
+  assert.equal(
+    notice(why),
+    "Deskmate: could not create a separate git worktree for this conversation (git: fatal: 'deskmate/x' is already used by worktree); working directly in the project folder instead.",
+  );
+  assert.equal(why.sessions.raw(why.id)?.cwd, undefined);
+  why.sessions.shutdown();
+  const bare = await chat("fail");
+  assert.equal(
+    notice(bare),
+    "Deskmate: could not create a separate git worktree for this conversation; working directly in the project folder instead.",
+  );
+  bare.sessions.shutdown();
+});
+
 test("第一条消息以后分支换成看得懂的名字，第二条不再换", async () => {
   const c = await chat("ok");
   c.sessions.send(c.id, "Fix the login redirect bug");
@@ -162,5 +186,38 @@ test("项目关了「新对话开工作区」：不开；这一次明说要开�
   assert.ok(c.sessions.raw(on.id)?.cwd);
   assert.equal(c.calls.length, 2);
   assert.equal(c.projects.setWorktree(c.project.id, true).worktree, undefined);
+  c.sessions.shutdown();
+});
+
+test("项目后来关了「新对话开工作区」：已经有工作区的老对话照样重开它自己的，不被当成开不出来、不抹掉记着的", async () => {
+  const c = await chat("ok");
+  const before = c.sessions.raw(c.id);
+  assert.ok(before?.cwd && before.branch, "这个对话有自己的工作区");
+  // 说过一句话、进程闲着被收掉之后，工作区目录被清掉了；这期间主人把项目的开关关了
+  c.sessions.send(c.id, "hello");
+  await until(() =>
+    c.sessions.get(c.id).events.some((e) => e.type === "turnEnd"),
+  );
+  c.agents.killAll();
+  await until(() => c.sessions.list()[0]?.status === "idle");
+  fs.rmSync(before.cwd, { recursive: true, force: true });
+  c.projects.setWorktree(c.project.id, false);
+  c.sessions.send(c.id, "again");
+  await until(
+    () =>
+      c.sessions.get(c.id).events.filter((e) => e.type === "turnEnd").length ===
+      2,
+  );
+  const after = c.sessions.raw(c.id);
+  assert.equal(after?.cwd, before.cwd, "记着的工作区还在");
+  assert.equal(after?.branch, before.branch);
+  assert.ok(fs.existsSync(before.cwd), "重开出来了");
+  assert.equal(c.calls.length, 2, "又开了一次");
+  assert.ok(
+    !c.sessions
+      .get(c.id)
+      .events.some((e) => e.type === "notice" && /could not/.test(e.text)),
+    "没有说开不出来",
+  );
   c.sessions.shutdown();
 });

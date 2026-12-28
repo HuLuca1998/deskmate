@@ -247,7 +247,9 @@ export class CodexService {
     return this.serial(async () => {
       const file = path.join(await this.dir(), "config.toml");
       const conf = readText(file);
-      if (conf.state === "unreadable") throw new Error(`cannot read ${file}`);
+      // 读不了（没权限、原处是个文件夹）：不去覆盖，直说是哪个文件。以前抛普通 Error，界面只有「内部出错了」
+      if (conf.state === "unreadable")
+        throw new ApiError(ERRORS.codexConfigUnreadable, { path: file });
       const doc = parseDoc(conf.state === "ok" ? conf.value : "");
       const changed = applyPatch(doc, patch);
       if (changed) writeKeepingBackup(file, renderDoc(doc));

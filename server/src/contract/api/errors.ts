@@ -207,10 +207,20 @@ export const ERRORS = {
     "err.chat.projectNotFound",
     "No project has this id (params.id); list them with GET /api/v1/projects/listProjects.",
   ),
+  chatProjectDirMissing: def(
+    40410,
+    "err.chat.projectDirMissing",
+    "The project's folder is no longer on this computer (params.path); put it back and the project works again.",
+  ),
   chatSessionNotFound: def(
     40405,
     "err.chat.sessionNotFound",
     "No conversation has this id (params.id); list them with GET /api/v1/sessions/listSessions.",
+  ),
+  chatAttachmentNotFound: def(
+    40411,
+    "err.chat.attachmentNotFound",
+    "This conversation has no stored attachment with that name (it was deleted or never uploaded).",
   ),
   chatAskNotFound: def(
     40406,
@@ -227,10 +237,25 @@ export const ERRORS = {
     "err.chat.receiptFailed",
     "The plugin could not undo or redo its change; params.detail has its reason.",
   ),
+  chatSpaceNotRemoved: def(
+    50215,
+    "err.chat.spaceNotRemoved",
+    "The kept worktree folder could not be deleted (params.path); check its permissions or delete it by hand.",
+  ),
   chatBusy: def(
     40904,
     "err.chat.busy",
     "A turn is still running in this conversation; wait for it or cancel it first.",
+  ),
+  chatSteerFailed: def(
+    40910,
+    "err.chat.steerFailed",
+    "The running turn cannot take this message right now (the agent is starting, compacting, or cannot be steered); send it with sendPrompt after the turn ends.",
+  ),
+  chatQueueFull: def(
+    40912,
+    "err.chat.queueFull",
+    "Too many messages are already queued in this conversation; wait for the turn to end or take some back with takeQueued.",
   ),
   chatAgentMissing: def(
     42202,
@@ -266,6 +291,11 @@ export const ERRORS = {
     40908,
     "err.codex.authUnreadable",
     "The codex auth.json exists but is not a JSON object; Deskmate will not overwrite it. Fix or move the file first.",
+  ),
+  codexConfigUnreadable: def(
+    40911,
+    "err.codex.configUnreadable",
+    "The codex config.toml exists but cannot be read (params.path: no permission, or it is not a file); Deskmate will not overwrite it. Fix or move the file first.",
   ),
   agentNoCatalog: def(
     40909,

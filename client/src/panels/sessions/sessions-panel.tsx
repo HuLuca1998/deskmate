@@ -6,7 +6,7 @@ import type { SessionMeta } from "../../../../server/src/contract/chat/views.ts"
 import { AgentIconById } from "../../components/agent-icon.tsx";
 import { ClearInputButton } from "../../components/clear-input-button.tsx";
 import { LoadFailed } from "../../components/load-failed.tsx";
-import { badgeOf } from "../../components/shell/project-menu.ts";
+import { badgeOf, worksForLead } from "../../components/shell/project-menu.ts";
 import { ConfirmDialog } from "../../components/shell/project-menu-dialogs.tsx";
 import { BADGES } from "../../components/shell/project-menu-items.tsx";
 import { Tip } from "../../components/tooltip.tsx";
@@ -200,7 +200,7 @@ function Row(p: {
   const rel = relativeTime(archived ? (session.archivedAt ?? 0) : session.updatedAt, p.now);
   const time = rel.key === "justNow" ? t("chat:time.justNow") : t(`chat:time.${rel.key}`, { count: rel.count });
   const archiveLabel = t(archived ? "shell:sessions.unarchive" : "shell:sessions.archive");
-  const badge = badgeOf(session.status);
+  const badge = badgeOf(session.status, worksForLead(session));
   return (
     <li className="group/row relative flex h-12 items-center border-b border-border/60 last:border-b-0">
       <button
