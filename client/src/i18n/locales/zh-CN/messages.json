@@ -65,10 +65,13 @@
     "chat": {
       "badPath": "这个路径不是本机上的文件夹：{{path}}。",
       "projectNotFound": "找不到这个项目。",
+      "projectDirMissing": "项目的文件夹不在了：{{path}}。把它放回原处就能接着用。",
       "sessionNotFound": "找不到这个对话。",
+      "attachmentNotFound": "这个附件找不到了（可能已经被删掉）。",
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
       "receiptNotFound": "这张回执找不到了，或者它不能撤回。",
       "receiptFailed": "插件没能撤回或恢复这次改动：{{detail}}",
+      "spaceNotRemoved": "这个工作区的目录删不掉：{{path}}。看看是不是没权限或被别的程序占着，也可以手动删掉它。",
       "busy": "这一轮还在跑，等它结束或先停下。",
       "steerFailed": "这一轮现在插不进话，先留在队里，等它跑完照常发出。",
       "queueFull": "排着的话太多了，等这一轮跑完，或者先拿回几句。",
@@ -88,6 +91,7 @@
     "codex": {
       "locked": "config.toml 里这一项（{{key}}）的写法这里改不了，请直接改文件。",
       "providerInUse": "现在用的就是这个服务商（{{id}}），先换成别的再删。",
+      "configUnreadable": "config.toml 读不了（没权限，或者它不是个文件），Deskmate 不去覆盖它；先修好或挪开这个文件：{{path}}",
       "authUnreadable": "auth.json 不是有效的 JSON，Deskmate 不去覆盖它；先修好或挪开这个文件。"
     },
     "agents": {

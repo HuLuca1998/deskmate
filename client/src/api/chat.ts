@@ -89,8 +89,21 @@ export async function listSessions(): Promise<SessionMeta[]> {
   return readSessions(await request(ROUTES.sessionsList));
 }
 
+/**
+ * 新建对话要等服务端拉一下远端的基础分支（限 15 秒）再开 git 工作区：默认的 15 秒不够，
+ * 界面先报「没在规定时间里回话」，过一会儿对话自己冒出来
+ */
+const CREATE_MS = 60_000;
+/**
+ * 归档要等下级收尾（请它补评分，每次最多 120 秒、最多两次）、再拉一次远端查工作区能不能清；
+ * 取消归档要重开工作区。到点前回不来的才算超时
+ */
+const ARCHIVE_MS = 300_000;
+
 export async function createSession(projectId: string, agent: AgentId): Promise<SessionMeta> {
-  return must(readSessionMeta(await request(ROUTES.sessionsCreate, { body: { projectId, agent } })));
+  return must(
+    readSessionMeta(await request(ROUTES.sessionsCreate, { body: { projectId, agent }, timeoutMs: CREATE_MS })),
+  );
 }
 
 export async function getSession(id: string): Promise<SessionDetail> {
@@ -106,7 +119,9 @@ export async function updateSession(
   id: string,
   patch: { title?: string; config?: { id: string; value: string }; archived?: boolean; compactAt?: number | null },
 ): Promise<SessionMeta> {
-  return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch } })));
+  // 只有归档、取消归档慢；改标题、改配置照旧按默认的时间算
+  const slow = patch.archived === undefined ? {} : { timeoutMs: ARCHIVE_MS };
+  return must(readSessionMeta(await request(ROUTES.sessionsUpdate, { body: { id, ...patch }, ...slow })));
 }
 
 export async function deleteSession(id: string): Promise<SessionMeta[]> {

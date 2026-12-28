@@ -122,10 +122,22 @@ test("git 运行：超时、输出截断、stderr 末行和启动失败", async 
       e.def.code === 50211 &&
       e.params.detail === "last detail",
   );
-  script(`printf '${"x".repeat(20000)}\\n${"y".repeat(300)}\\n' >&2; exit 1`);
+  // 末行太长：留头留尾。git 的报错常是「fatal: 干什么 '<很长的路径>': 原因」，原因在最后
+  const tail = ": Permission denied";
+  script(
+    `printf '${"x".repeat(20000)}\\nfatal: cannot create ${"y".repeat(300)}${tail}\\n' >&2; exit 1`,
+  );
   await assert.rejects(
     runGit("query", [], { cwd: f.root, git: fake }),
-    (e) => e instanceof ApiError && e.params.detail === "y".repeat(200),
+    (e) =>
+      e instanceof ApiError &&
+      e.params.detail ===
+        `fatal: cannot create ${"y".repeat(78)}…${"y".repeat(100 - tail.length)}${tail}`,
+  );
+  script("printf 'short and whole\\n' >&2; exit 1");
+  await assert.rejects(
+    runGit("query", [], { cwd: f.root, git: fake }),
+    (e) => e instanceof ApiError && e.params.detail === "short and whole",
   );
   await assert.rejects(
     runGit("query", [], { cwd: f.root, git: `${fake}-missing` }),

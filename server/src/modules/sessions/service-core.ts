@@ -96,7 +96,8 @@ export interface SessionDeps {
 
 /**
  * 主对话的工作区怎么开（现在是 git worktree，worktree/chat-worktree.ts）：会话这一层不认识 git。
- * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"，开不出来回 undefined
+ * open 不给 base 就用远端的默认分支；项目不是仓库回 "not-repo"；开不出来回 undefined，或者抛一个 Error——
+ * 它的 message 是一行英文原因（git 的报错在里面），会原样拼进对话里那句说明
  */
 export interface ChatSpaces {
   open(
@@ -270,11 +271,11 @@ export class SessionCore {
     return this.attachments.save(id, name, kind, type, bytes);
   }
 
-  /** 取一个附件的磁盘位置；没有就 404 */
+  /** 取一个附件的磁盘位置；没有就报「附件找不到了」（40411；以前报的是 40400「没有这个接口」） */
   attachmentFile(id: string, stored: string): string {
     this.stored(id);
     const file = this.attachments.file(id, stored);
-    if (!file) throw new ApiError(ERRORS.notFound);
+    if (!file) throw new ApiError(ERRORS.chatAttachmentNotFound);
     return file;
   }
 

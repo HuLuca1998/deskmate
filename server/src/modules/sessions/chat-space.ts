@@ -19,7 +19,9 @@ const PREFIX = "chat-";
 
 /**
  * 给新主对话开：回要并进存盘的几项（cwd、branch、base），开不出来回一句给对话的说明。
- * 项目不是 git 仓库、主人关了开关：什么都不回，照旧在项目目录里干
+ * 项目不是 git 仓库、主人关了开关：什么都不回，照旧在项目目录里干。
+ * 说明里的原因是怎么开的那一层给的（open 抛的 Error 的 message，git 的报错在里面）：是什么就说什么。
+ * 以前固定一句「see the project's base branch」，分支被占、目录建不了也把主人引去看基础分支
  */
 export async function openChatSpace(
   spaces: ChatSpaces | undefined,
@@ -29,20 +31,32 @@ export async function openChatSpace(
 ): Promise<{
   fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
   notice?: string;
+  /** 开不出来的原因（一行英文）；那一层没给就没有 */
+  reason?: string;
 }> {
   // 这一次的选择优先，没说就照项目的设置（默认开）
   if (!spaces || (wish?.worktree ?? project.worktree) === false) return {};
   const key = `${project.id}/${PREFIX}${id.slice(0, 8)}`;
-  const got = await spaces
+  const tried = await spaces
     .open(project.path, key, wish?.base ?? project.base)
-    .catch(() => undefined);
-  if (got === "not-repo") return {};
-  if (!got)
+    .then(
+      (got) => ({ got, reason: undefined }),
+      (err: unknown) => ({ got: undefined, reason: reasonOf(err) }),
+    );
+  if (tried.got === "not-repo") return {};
+  if (!tried.got)
     return {
-      notice:
-        "Deskmate: could not create a separate git worktree for this conversation (see the project's base branch); working directly in the project folder instead.",
+      notice: `Deskmate: could not create a separate git worktree for this conversation${tried.reason ? ` (${tried.reason})` : ""}; working directly in the project folder instead.`,
+      ...(tried.reason ? { reason: tried.reason } : {}),
     };
-  return { fields: { cwd: got.dir, branch: got.branch, base: got.base } };
+  const { dir, branch, base } = tried.got;
+  return { fields: { cwd: dir, branch, base } };
+}
+
+/** 那一层抛的原因收成一行、不太长：要拼进对话里的一句话 */
+function reasonOf(err: unknown): string | undefined {
+  const text = err instanceof Error ? err.message : "";
+  return text.replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
 }
 
 /**
@@ -124,7 +138,11 @@ export async function reopenChatSpace(
   project: { id: string; path: string },
   s: StoredSession,
 ): Promise<
-  | { fields?: Pick<StoredSession, "cwd" | "branch" | "base">; notice?: string }
+  | {
+      fields?: Pick<StoredSession, "cwd" | "branch" | "base">;
+      notice?: string;
+      reason?: string;
+    }
   | undefined
 > {
   if (!spaces || s.parent || !s.cwd || !s.base || fs.existsSync(s.cwd))
@@ -137,7 +155,7 @@ export async function reopenChatSpace(
 
 /**
  * 项目下「留着的工作区」（adr-031 §5）：工作区根下面的目录里，对话已经归档或删掉的那些。
- * 正在用的（对话没归档）不列
+ * 正在用的（对话没归档）不列；查不到基础分支的也列，状态是查不了（failed）
  */
 export async function keptSpaces(
   spaces: ChatSpaces | undefined,
@@ -154,17 +172,22 @@ export async function keptSpaces(
   const dirs = spaces.dirs(project.id).flatMap((dir) => {
     const s = sessions.find((x) => x.cwd === dir && !x.parent);
     if (s && s.archivedAt === undefined) return [];
-    const base = s?.base ?? fallback;
-    return base ? [{ dir, s, base }] : [];
+    // 没有基础分支可查的（对话删了没人记着，远端默认分支也查不到：项目的文件夹挪走了、仓库是分离 HEAD）
+    // 照样列出来，标成查不了。以前直接不列，目录占着磁盘却没有入口
+    return [{ dir, s, base: s?.base ?? fallback }];
   });
   // 远端只拉一次（第一个查的时候），其余的并行查本地
-  const first = dirs[0];
-  if (first)
+  const first = dirs.find((d) => d.base);
+  if (first?.base)
     await spaces.inspect(project.path, first.dir, first.base).catch(fail);
   const rows = await Promise.all(
     dirs.map(async ({ dir, s, base }) => {
       const [r, size] = await Promise.all([
-        spaces.inspect(project.path, dir, base, false, s?.branch).catch(fail),
+        base
+          ? spaces
+              .inspect(project.path, dir, base, false, s?.branch)
+              .catch(fail)
+          : fail(),
         spaces.size(dir).catch(() => undefined),
       ]);
       if (r.state === "gone") return undefined;
@@ -186,7 +209,8 @@ export async function keptSpaces(
 
 /**
  * 主人在「留着的工作区」里点了删除（已经看过会丢的文件和提交）：强删目录和分支。
- * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删
+ * 只认这个项目工作区根下面的目录（不替别处删东西），对话还在用的不删。
+ * git 删不了的直接删目录；目录真删不掉就报错（err.chat.spaceNotRemoved），不装作删了
  */
 export async function deleteKeptSpace(
   spaces: ChatSpaces | undefined,
@@ -204,5 +228,19 @@ export async function deleteKeptSpace(
   const r = await spaces
     .inspect(project.path, dir, s?.base ?? fallback ?? "main")
     .catch(() => undefined);
-  await spaces.remove(project.path, dir, r?.branch ?? s?.branch, true);
+  const branch = r?.branch ?? s?.branch;
+  if (await spaces.remove(project.path, dir, branch, true)) return;
+  // git 那头删不了：仓库里已经没有这个工作区的登记（项目重新克隆过）、项目的文件夹挪走了。
+  // 以前回的 false 没人看，接口照回成功和原清单，这一行永远删不掉。
+  // 目录确实在这个项目的工作区根下面（上面查过），主人也看过会丢什么：直接删目录
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // 删不掉（没权限、被占着）：下面报错
+  }
+  if (fs.existsSync(dir))
+    throw new ApiError(ERRORS.chatSpaceNotRemoved, { path: dir });
+  // 目录没了，再让那一层把登记清掉、分支删掉。项目的文件夹不在时这一步做不了，不算删失败：
+  // 登记留到下次开工作区之前清（那时会 prune），分支留在仓库里
+  await spaces.remove(project.path, dir, branch, true);
 }

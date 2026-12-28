@@ -50,12 +50,13 @@ export class ProjectService {
     this.file = file;
     this.events = events;
     this.deps = deps;
+    // missing 是列出时现查的，不存：存盘里混进来的不认
     this.projects = readProjects(
       (file.read() as { projects?: unknown } | null)?.projects,
-    );
+    ).map(({ missing: _missing, ...p }) => p);
   }
 
-  /** 列给界面：每条变量带上「填过值没有」，值本身不给 */
+  /** 列给界面：每条变量带上「填过值没有」，值本身不给；文件夹不在了的那一项带 missing */
   list(): Project[] {
     return this.projects.map((p) => this.shown(p));
   }
@@ -112,7 +113,8 @@ export class ProjectService {
 
   /** 选基础分支用：是不是仓库、有哪些分支、远端默认的是哪个、主人选过哪个 */
   async branches(id: string): Promise<ProjectBranches> {
-    const p = this.get(id);
+    // 文件夹不在时 git 起不来，isRepo 是 false：以前就回了「不是 git 仓库」，主人以为项目变了样
+    const p = this.present(id);
     const git = this.deps.git;
     if (!git || !(await git.isRepo(p.path)))
       return { repo: false, branches: [] };
@@ -245,8 +247,9 @@ export class ProjectService {
     return st?.isDirectory() ? "dir" : st?.isFile() ? "file" : "missing";
   }
 
+  /** 在访达中显示：文件夹不在时系统那头什么都不做也不报错，这里先拦下直说 */
   open(id: string): void {
-    this.deps.reveal(this.get(id).path);
+    this.deps.reveal(this.present(id).path);
   }
 
   flush(): void {
@@ -254,14 +257,24 @@ export class ProjectService {
     this.deps.values?.flush();
   }
 
+  /** 要动项目文件夹的操作用：文件夹不在了就直说（带路径），不让后面的 git、系统调用去报别的 */
+  private present(id: string): Project {
+    const p = this.get(id);
+    if (!folderThere(p.path))
+      throw new ApiError(ERRORS.chatProjectDirMissing, { path: p.path });
+    return p;
+  }
+
   private shown(p: Project): Project {
     const values = this.deps.values;
     // 没有钥匙串时值是明文存的：界面写明（adr-031 §2）
     const plain = values?.plain ? { plainSecrets: true } : {};
-    if (!p.vars) return { ...p, ...plain };
+    const gone = folderThere(p.path) ? {} : { missing: true };
+    if (!p.vars) return { ...p, ...plain, ...gone };
     return {
       ...p,
       ...plain,
+      ...gone,
       vars: p.vars.map((v) => ({
         name: v.name,
         purpose: v.purpose,
@@ -294,6 +307,15 @@ export class ProjectService {
 }
 
 const FOLDERS_MAX = 1000;
+
+/** 项目的文件夹现在在不在：被删、挪走、外接盘没挂上、原处成了文件都算不在 */
+function folderThere(dir: string): boolean {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
 
 /** 是不是文件夹：指向文件夹的软链也算（主人常把项目软链到别处） */
 function isDir(parent: string, e: fs.Dirent): boolean {

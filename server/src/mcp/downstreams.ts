@@ -129,9 +129,12 @@ export class Downstreams {
       if (rt.conn !== conn) return;
       rt.conn = undefined;
       rt.status = "error";
-      rt.error = clean(
-        conn.lastError() || (err instanceof Error ? err.message : String(err)),
-      ).slice(0, 300);
+      // 走到这里进程还活着（退了的在上面 onExit 里已经记过，这里前一行就返回了），或者是 HTTP 的：
+      // 真正的原因是这条错误（握手超时、对面回的 JSON-RPC 错误），stderr 最后几行只是参考，附在后面。
+      // 以前 stderr 优先：服务启动时往 stderr 打的一句日志，就把「timeout: initialize」盖成了那句日志
+      const message = err instanceof Error ? err.message : String(err);
+      const tail = conn.lastError();
+      rt.error = clean(tail ? `${message}\n${tail}` : message).slice(0, 300);
       this.d.settled(id);
       this.retryLater(id, name, transport, rt);
     }

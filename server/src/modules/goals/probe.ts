@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { childEnv } from "../../env/child-env.ts";
 
 /**
  * 目标那一套要在项目目录里做的两件事（adr-026 §3.14、§3.15）：跑一条检查命令、取工作区的指纹。
@@ -38,7 +39,13 @@ const git = (cwd: string, args: string[]): Promise<string> =>
     execFile(
       "git",
       args,
-      { cwd, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 },
+      // 环境用主人 shell 的那份（adr-018 §1）：按它的 PATH 找 git，和上面跑检查命令用的是同一份
+      {
+        cwd,
+        timeout: 30_000,
+        maxBuffer: 64 * 1024 * 1024,
+        env: childEnv(),
+      },
       (_err, stdout) => resolve(stdout),
     );
   });

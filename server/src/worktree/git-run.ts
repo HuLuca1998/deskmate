@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { ApiError, ERRORS } from "../contract/api/errors.ts";
+import { childEnv } from "../env/child-env.ts";
 
 /** git 子进程的受控运行参数。 */
 export interface GitRunOptions {
@@ -24,6 +25,16 @@ export function gitEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 /** 创建或清理 worktree 的 Git 命令等得久一些 */
 const WRITE_TIMEOUT_MS = 120_000;
+
+/**
+ * 出错那一行带回去最长这么多。git 的报错常是「fatal: 干什么 '<很长的路径>': 原因」，
+ * 只留开头会把最后的原因截掉（实测：…/.git': Per），所以太长时留头留尾
+ */
+const DETAIL_MAX = 200;
+const fit = (line: string) =>
+  line.length <= DETAIL_MAX
+    ? line
+    : `${line.slice(0, DETAIL_MAX / 2 - 1)}…${line.slice(-DETAIL_MAX / 2)}`;
 
 /**
  * 无 shell、限时限量运行独立 worktree 所需的 Git 命令。
@@ -51,7 +62,9 @@ export async function runGit(
   return new Promise((resolve, reject) => {
     const child = spawn(o.git ?? "git", [...prefix, ...args], {
       cwd: o.cwd,
-      env: gitEnv(o.env ?? process.env),
+      // 不给环境就用主人 shell 的那份（adr-018 §1，和 agent、MCP 下游、插件进程同一份）：从程序坞启动时
+      // app 自己的 PATH 只有系统的几个目录，git 只装在 Homebrew 里的机器上会打到 /usr/bin/git 的空壳
+      env: gitEnv(o.env ?? childEnv()),
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
@@ -99,13 +112,13 @@ export async function runGit(
         finish(
           new ApiError(ERRORS.gitFailed, {
             exitCode: code ?? -1,
-            detail: (
+            detail: fit(
               stderr
                 .toString()
                 .split(/\r?\n/)
                 .filter((line) => line.trim())
-                .at(-1) ?? ""
-            ).slice(0, 200),
+                .at(-1) ?? "",
+            ),
           }),
         );
     });

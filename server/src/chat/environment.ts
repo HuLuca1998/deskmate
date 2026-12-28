@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { childEnv } from "../env/child-env.ts";
 
 /**
  * 对话面板右上角环境信息里要现查的几样（adr-017 §8）：git 分支和是不是工作树、项目里给 agent 的指令文件。
@@ -13,8 +14,12 @@ export const INSTRUCTION_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
 
 function git(cwd: string, args: string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile("git", ["-C", cwd, ...args], { timeout: 3000 }, (err, out) =>
-      resolve(err ? undefined : out.trim()),
+    // 环境用主人 shell 的那份（adr-018 §1）：按它的 PATH 找 git
+    execFile(
+      "git",
+      ["-C", cwd, ...args],
+      { timeout: 3000, env: childEnv() },
+      (err, out) => resolve(err ? undefined : out.trim()),
     );
   });
 }

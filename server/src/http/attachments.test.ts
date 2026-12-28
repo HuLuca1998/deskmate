@@ -178,7 +178,7 @@ test("传图、传文字、取回、带着发一句话：agent 收到文字、�
   assert.deepEqual(user?.refs, [{ path: "src/chat/composer.tsx" }]);
 });
 
-test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项回 40001 / 404", async () => {
+test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项回 40001，附件不在回 40411", async () => {
   const id = await newSession();
   const img = await upload(id, "a.png", "image", PNG, "image/png");
   assert.equal(
@@ -215,13 +215,23 @@ test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项
     name: "x.png",
     stored: `${"0".repeat(32)}.png`,
   };
-  assert.equal(
-    (
-      await api("sessionsSendPrompt", {
-        json: { id, text: "hi", files: [forged] },
-      })
-    )?.code,
-    40400,
+  // 附件不在：说的是附件（40411），不是「没有这个接口」（40400）
+  const gone = await api("sessionsSendPrompt", {
+    json: { id, text: "hi", files: [forged] },
+  });
+  assert.deepEqual(
+    [gone.code, gone.msg],
+    [40411, "err.chat.attachmentNotFound"],
+  );
+  const missing = await fetch(
+    `${base}${ROUTES.sessionsGetFile.path}?id=${id}&file=${forged.stored}`,
+    { headers: auth },
+  );
+  assert.equal(missing.status, 404);
+  const said = env(await missing.json());
+  assert.deepEqual(
+    [said.code, said.msg],
+    [40411, "err.chat.attachmentNotFound"],
   );
   const bad = await fetch(
     `${base}${ROUTES.sessionsGetFile.path}?id=${id}&file=../../etc.png`,
