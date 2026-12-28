@@ -376,7 +376,8 @@ async function start(
   };
   e.store.jobs.push(job);
   e.touch(job);
-  const got = await e.begin(job, e.firstText(job));
+  // 任务书由开第一轮的那一步自己带：这里只说「开始」
+  const got = await e.begin(job, "");
   if (got.startsWith("failed"))
     return fail("E_WORKSPACE", got.slice(8), { job: job.id });
   return {

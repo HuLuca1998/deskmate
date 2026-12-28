@@ -296,7 +296,8 @@ export class Engine {
         }
       : this.sched.grant(job);
     if (!g.ok) {
-      this.queue(job, text, true);
+      // 空的是「只有任务书」：不用排，开第一轮时现拼
+      if (text) this.queue(job, text, true);
       const was = job.life;
       job.life = "queued";
       job.queuedFor = g.waiting;
@@ -335,6 +336,12 @@ export class Engine {
     const leasesNote = g.leases.length
       ? `\n\n${leaseLines(g.leases).join("\n")}`
       : "";
+    // 这张活单还没成功开过一轮（排着时被取消、开工作区失败、重启时还在排）：任务书放在最前。
+    // 以前任务书只随派活那一次调用发：第一轮没开成，之后管理者再发话，agent 收到的只有那一句指示
+    const words =
+      [job.turn === 0 ? this.firstText(job) : "", text]
+        .filter(Boolean)
+        .join("\n\n") + leasesNote;
     job.life = "running";
     job.turn += 1;
     job.turnStartedAt = Date.now();
@@ -351,10 +358,10 @@ export class Engine {
     if (wasQueued)
       this.emit(job, "started", "carry", [`STARTED turn ${job.turn}`]);
     try {
-      this.d.sessions.send(s, text + leasesNote, {});
+      this.d.sessions.send(s, words, {});
     } catch {
       // 正好又忙了（被下级的通知叫醒）：排到这一轮结束
-      this.queue(job, text + leasesNote, true);
+      this.queue(job, words, true);
     }
     return job.turn === 1 ? "started" : "started a new turn";
   }
@@ -366,14 +373,15 @@ export class Engine {
       .sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
     for (const job of queued) {
       const next = this.pending.get(job.id)?.shift();
-      if (next === undefined) {
+      // 没有话可发：第一轮还没开过的照样开（任务书由 begin 带），开过的没什么可发的了
+      if (next === undefined && job.turn > 0) {
         job.life = "idle";
         delete job.queuedFor;
         continue;
       }
       const blocked = this.sched.grant(job);
       if (!blocked.ok || this.health.blocked(job.agent)) {
-        this.queue(job, next, true);
+        if (next !== undefined) this.queue(job, next, true);
         if (!blocked.ok) job.queuedFor = blocked.waiting;
         // 卡在全局的名额、负载上：后面的也不用试了
         if (
@@ -383,12 +391,12 @@ export class Engine {
           break;
         continue;
       }
-      void this.begin(job, next);
+      void this.begin(job, next ?? "");
     }
   }
 
-  /** 第一句话：任务书（放行时拿到的资源由 begin 接在后面） */
-  firstText(job: Job): string {
+  /** 任务书：第一轮的最前面（begin 自己带；放行时拿到的资源接在后面） */
+  private firstText(job: Job): string {
     return envelope(job, "task", briefOf(job, {}));
   }
 
