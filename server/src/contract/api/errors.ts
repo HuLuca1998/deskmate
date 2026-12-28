@@ -237,6 +237,11 @@ export const ERRORS = {
     "err.chat.steerFailed",
     "The running turn cannot take this message right now (the agent is starting, compacting, or cannot be steered); send it with sendPrompt after the turn ends.",
   ),
+  chatQueueFull: def(
+    40911,
+    "err.chat.queueFull",
+    "Too many messages are already queued in this conversation; wait for the turn to end or take some back with takeQueued.",
+  ),
   chatAgentMissing: def(
     42202,
     "err.chat.agentMissing",

@@ -195,13 +195,26 @@ export class SessionCore {
         this.append(req.sessionId, [
           { t: Date.now(), type: "answer", id: req.id, state: "expired" },
         ]);
+    // app 重启前排着没发的话：那一轮早没了，不自己发，按住等主人回来看（product.md 第 157 条）
+    for (const s of deps.store.list())
+      if (s.queued?.length && !s.queueHeld)
+        deps.store.put({ ...s, queueHeld: true });
   }
 
-  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
   /** 起进程前：工作区被清掉了就重开（SessionService 里接上，adr-031 §5） */
   protected spaceReady(_id: string): Promise<void> {
     return Promise.resolve();
   }
+
+  /** 一轮结束了（记录已经记好）：先交给派遣、活单那一层收；SessionService 接着看主人排着的话 */
+  protected turnEnded(id: string, stop: string): void {
+    this.hooks?.turnEnd(id, stop);
+  }
+
+  /** 不是因为一轮结束而空下来的（进程起好了、轮外等着的卡答完了）；SessionService 里接上 */
+  protected freed(_id: string): void {}
+
+  /** 这个对话在哪个目录干活：有自己的工作区（还在）就是那里，否则是项目目录 */
 
   cwdOf(id: string): string {
     const s = this.stored(id);
@@ -407,9 +420,13 @@ export class SessionCore {
         },
         status: (status) => {
           if (status === entry.status && !entry.error) return;
+          const from = entry.status;
           entry.status = status;
           delete entry.error;
           this.changed(id);
+          // 一轮结束的那种由 turnEnded 管（那里知道是怎么收场的）
+          if (status === "ready" && (from === "starting" || from === "waiting"))
+            this.freed(id);
         },
         mcpServers: (http) => {
           const token = this.d.mounts.ensure(
@@ -434,7 +451,7 @@ export class SessionCore {
         ...(this.d.projectEnv
           ? { env: () => this.d.projectEnv?.(this.stored(id)) }
           : {}),
-        turnEnd: (stop) => this.hooks?.turnEnd(id, stop),
+        turnEnd: (stop) => this.turnEnded(id, stop),
         route: (ask, signal) => this.hooks?.route(id, ask, signal),
         settle: (state) => this.hooks?.settle(id, state),
         nativeAgent: () => this.hooks?.nativeAgent(id),

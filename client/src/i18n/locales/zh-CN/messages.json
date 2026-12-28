@@ -71,6 +71,7 @@
       "receiptFailed": "插件没能撤回或恢复这次改动：{{detail}}",
       "busy": "这一轮还在跑，等它结束或先停下。",
       "steerFailed": "这一轮现在插不进话，先留在队里，等它跑完照常发出。",
+      "queueFull": "排着的话太多了，等这一轮跑完，或者先拿回几句。",
       "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",
       "agentFailed": "agent 没能启动或回应：{{detail}}",
       "dirMissing": "项目的文件夹不在了：{{detail}}。把它放回原处就能接着用。",

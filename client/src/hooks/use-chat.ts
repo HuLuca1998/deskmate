@@ -175,6 +175,8 @@ export function useChatActions() {
     ),
     send: useAction(api.sendPrompt),
     steer: useAction(api.steerTurn),
+    queue: useAction(api.queuePrompt),
+    take: useAction(api.takeQueued),
     cancel: useAction(api.cancelTurn),
     update: useAction(api.updateSession),
     remove: useAction(

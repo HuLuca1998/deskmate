@@ -127,6 +127,21 @@ export const sessionsApi = (service: SessionService) => ({
     const said = readSaid(service, raw);
     return service.steerTurn(said.id, said.text, said.files);
   }) satisfies Handler,
+  /** 排一句等这一轮结束再发（product.md 第 157 条）；收的和 sendPrompt 一样，at 是插到第几个 */
+  sessionsQueuePrompt: (({ body: raw }) => {
+    const said = readSaid(service, raw);
+    const at = rec(raw).at;
+    if (at !== undefined && !(Number.isInteger(at) && (at as number) >= 0))
+      throw new ApiError(ERRORS.invalid, { field: "at" });
+    return service.queueSay(said.id, said.text, said.files, at as number);
+  }) satisfies Handler,
+  /** 把排着的拿走：给了 item 拿那一句，不给全拿；回拿走的那几句 */
+  sessionsTakeQueued: (({ body: raw }) => {
+    const b = rec(raw);
+    if (b.item !== undefined && (typeof b.item !== "string" || !b.item))
+      throw new ApiError(ERRORS.invalid, { field: "item" });
+    return { taken: service.takeQueued(idOf(b.id), b.item) };
+  }) satisfies Handler,
   /** 传一个附件：请求体是原始字节，名字、种类在查询串里 */
   sessionsUploadFile: (({ query, bytes, type }) => {
     const name = query.get("name")?.trim();

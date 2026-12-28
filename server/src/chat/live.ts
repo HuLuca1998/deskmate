@@ -545,6 +545,9 @@ export class LiveSession {
     this.endAside();
     this.d.owner.settleSession(this.id, "expired");
     this.d.settle?.("expired");
+    // 进程没了，连接也关掉：在途的那一轮请求当场失败、这一轮收尾，不指望 SDK 自己发现（它没发现的话一直是「工作中」）。
+    // 放在卡片记成失效之后：关连接会让 agent 那边的请求撤回，先关的话卡片会被记成「取消」
+    link.close();
     if (!this.closing && !this.stopForced)
       this.d.record(
         { t: Date.now(), type: "error", key: "err.chat.agentExited", detail },

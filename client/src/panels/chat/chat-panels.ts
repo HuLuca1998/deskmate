@@ -486,12 +486,6 @@ export function stopsAfterError(items: readonly { kind: string; key: string; sto
   return out;
 }
 
-/** 上一轮是出错收场的（agent 报错、进程退了）：最后一条是那一轮留下的 stop，原因是 error */
-export function turnFailed(items: readonly { kind: string; stop?: string }[] | undefined): boolean {
-  const last = items?.at(-1);
-  return last?.kind === "stop" && last.stop === "error";
-}
-
 /** 正文整段拿回 Markdown 原文（复制用） */
 export function blocksSource(chunks: readonly string[]): string {
   return chunks

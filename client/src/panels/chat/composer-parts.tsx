@@ -1,19 +1,11 @@
 import { CornerDownLeft, CornerUpRight, ListOrdered, Paperclip, X } from "lucide-react";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
-import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
-import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
+import type { ConfigOption, QueuedSay } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import type { configWords } from "./chat-panels.ts";
 
 /** 输入框的几块零件：排着的几句、配置项的取值 */
-
-/** 排着等这一轮跑完再发的一句（带着它的附件） */
-export interface QueuedMessage {
-  id: number;
-  text: string;
-  files: Attachment[];
-}
 
 /**
  * 排着的几句（AI Elements 的 Queue）：贴在输入框上沿，一句一行；点字拿回框里改，叉掉就不发。
@@ -26,11 +18,12 @@ export function QueueList({
   onSteer,
   onRemove,
 }: {
-  queue: readonly QueuedMessage[];
-  onEdit(id: number): void;
+  /** 服务端排着的（product.md 第 157 条） */
+  queue: readonly QueuedSay[];
+  onEdit(id: string): void;
   /** 一轮在跑才给：没有可引导的那一轮时不画这个按钮 */
-  onSteer: ((id: number) => void) | undefined;
-  onRemove(id: number): void;
+  onSteer: ((id: string) => void) | undefined;
+  onRemove(id: string): void;
 }) {
   const { t } = useT();
   return (
@@ -52,8 +45,8 @@ export function QueueList({
               onClick={() => onEdit(q.id)}
               className="min-w-0 flex-1 cursor-pointer truncate rounded-md text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {q.text || (q.files.length ? t("chat:attach.count", { count: q.files.length }) : "")}
-              {q.text && q.files.length ? (
+              {q.text || (q.files?.length ? t("chat:attach.count", { count: q.files.length }) : "")}
+              {q.text && q.files?.length ? (
                 <span className="ml-1.5 text-caption text-muted-foreground tabular-nums">
                   <Paperclip className="mr-0.5 inline size-3 align-[-1px]" aria-hidden />
                   {q.files.length}

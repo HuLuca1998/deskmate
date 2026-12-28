@@ -12,7 +12,13 @@ import {
   opt,
   str,
 } from "../contract/chat/shape.ts";
-import { AGENT_IDS, configOption, JOB_STATES } from "../contract/chat/views.ts";
+import {
+  AGENT_IDS,
+  configOption,
+  JOB_STATES,
+  MAX_QUEUED,
+  queuedSay,
+} from "../contract/chat/views.ts";
 import { JsonFile } from "../store/json-file.ts";
 
 /**
@@ -63,6 +69,9 @@ const stored = obj({
   manager: opt(str(64)),
   /** 是哪张活单的对话（adr-036）：建会话那一刻就定了，起进程时凭它取这张活单自己的系统提示词 */
   jobId: opt(str(64)),
+  /** 主人排着的话和它们是不是被按住了（product.md 第 157 条，modules/sessions/owner-queue.ts） */
+  queued: opt(arr(queuedSay, MAX_QUEUED)),
+  queueHeld: opt(bool),
 });
 export type StoredSession = Out<typeof stored>;
 

@@ -14,6 +14,7 @@ import {
   type Environment,
   type OwnerRequest,
   type Project,
+  type QueuedSay,
   readAgents,
   readEnvironment,
   readOwnerRequests,
@@ -22,6 +23,7 @@ import {
   readSessionDetail,
   readSessionMeta,
   readSessions,
+  readTaken,
   type SessionDetail,
   type SessionMeta,
 } from "../../../server/src/contract/chat/views.ts";
@@ -124,6 +126,26 @@ export async function sendPrompt(id: string, text: string, files: readonly Attac
 export async function steerTurn(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
   const body = files.length ? { id, text, files } : { id, text };
   return must(readSessionMeta(await request(ROUTES.sessionsSteerTurn, { body })));
+}
+
+/**
+ * 排一句（product.md 第 157 条）：存在服务端，这一轮正常结束、对话空下来时服务端自己发，界面关着也照发。
+ * 对话本来就空着时服务直接当一轮发。at 是插到第几个（引导没送成放回原处）；回的元数据里带着现在排着的
+ */
+export async function queuePrompt(
+  id: string,
+  text: string,
+  files: readonly Attachment[] = [],
+  at?: number,
+): Promise<SessionMeta> {
+  const body = { id, text, ...(files.length ? { files } : {}), ...(at === undefined ? {} : { at }) };
+  return must(readSessionMeta(await request(ROUTES.sessionsQueuePrompt, { body })));
+}
+
+/** 把排着的拿走（拿回输入框改、不发了、要引导）：给了 item 拿那一句，不给全拿；回拿走的那几句 */
+export async function takeQueued(id: string, item?: string): Promise<QueuedSay[]> {
+  const body = item === undefined ? { id } : { id, item };
+  return must(readTaken(await request(ROUTES.sessionsTakeQueued, { body })));
 }
 
 // ---- 附件（adr-033） ----

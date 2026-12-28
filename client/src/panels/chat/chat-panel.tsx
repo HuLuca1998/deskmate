@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { AskAnswer } from "../../../../server/src/contract/chat/events.ts";
 import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
+import type { QueuedSay } from "../../../../server/src/contract/chat/views.ts";
 import type { OpenTarget } from "../../../../server/src/contract/open.ts";
 import { pathKind } from "../../api/chat.ts";
 import { AgentIcon } from "../../components/agent-icon.tsx";
@@ -28,7 +29,6 @@ import {
   sessionIdFromPanel,
   stopsAfterError,
   turnBusy,
-  turnFailed,
   waitingToolIds,
 } from "./chat-panels.ts";
 import { Composer, type ComposerHandle } from "./composer.tsx";
@@ -55,6 +55,8 @@ import { WorkbenchToggle } from "./workbench/workbench-bar.tsx";
 /** 跟随 agent 的合批时间（设计稿 A 第 5 条） */
 const FOLLOW_MS = 400;
 const EMPTY_TURN_FILES: readonly TurnFile[] = [];
+/** 没有排着的话时给输入框的同一个空数组：每次渲染新建一个的话它的 effect 会白跑 */
+const NO_QUEUE: readonly QueuedSay[] = [];
 
 export function ChatPanel({
   sessionId,
@@ -115,6 +117,14 @@ export function ChatPanel({
     async (text: string, files: readonly Attachment[]) => (await steerRun(sessionId, text, files)) !== undefined,
     [steerRun, sessionId],
   );
+  const queueRun = actions.queue.run;
+  const onQueue = useCallback(
+    async (text: string, files: readonly Attachment[], at?: number) =>
+      (await queueRun(sessionId, text, files, at)) !== undefined,
+    [queueRun, sessionId],
+  );
+  const takeRun = actions.take.run;
+  const onTake = useCallback((item?: string) => takeRun(sessionId, item), [takeRun, sessionId]);
   const resend = useCallback((text: string, files: readonly Attachment[]) => void onSend(text, files), [onSend]);
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
@@ -319,8 +329,10 @@ export function ChatPanel({
           agent={agent}
           running={running}
           ready={meta.status !== "starting" && !actions.send.pending}
-          recordOpen={folded?.running ?? false}
-          turnFailed={turnFailed(folded?.items)}
+          queued={meta.queued ?? NO_QUEUE}
+          queueHeld={meta.queueHeld ?? false}
+          onQueue={onQueue}
+          onTake={onTake}
           config={meta.config}
           usage={meta.usage}
           compactAt={meta.compactAt}

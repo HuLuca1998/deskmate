@@ -13,7 +13,7 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 import { type Attachment, isLongPaste } from "../../../../server/src/contract/chat/attachments.ts";
-import type { ConfigOption, Usage } from "../../../../server/src/contract/chat/views.ts";
+import type { ConfigOption, QueuedSay, Usage } from "../../../../server/src/contract/chat/views.ts";
 import { Tip } from "../../components/tooltip.tsx";
 import { useT } from "../../i18n/use-t.ts";
 import { AttachmentTray } from "./attach/cards.tsx";
@@ -23,14 +23,16 @@ import { type PlusHandle, PlusMenu } from "./attach/plus-menu.tsx";
 import { useAttachments } from "./attach/use-attachments.ts";
 import { configPills, configWords, percent, tokens } from "./chat-panels.ts";
 import { onComposerRef } from "./composer-bus.ts";
-import { Choices, type QueuedMessage, QueueList } from "./composer-parts.tsx";
+import { Choices, QueueList } from "./composer-parts.tsx";
 import { ContextMeter } from "./context-meter.tsx";
-import { type Draft, loadDraft, saveDraft, withQueued } from "./drafts.ts";
+import { type Draft, loadDraft, saveDraft } from "./drafts.ts";
 
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
- * 跑着时发送键换成停止。agent 还在起进程、这一轮还在跑、等你点头时按回车，这句排进框上方的队列（AI Elements 的 Queue），
- * 这一轮跑完依次发出；排着的能拿回框里改、能删（找茬 C03），一轮在跑时还能「引导」：不等了，当场送进这一轮（product.md 第 156 条）。
+ * 跑着时发送键换成停止。agent 还在起进程、这一轮还在跑、等你点头时按回车，这句排进框上方的队列（AI Elements 的 Queue）。
+ * 队列存在服务端、由服务端发（product.md 第 157 条）：这一轮正常结束就依次发出，界面关着也照发；这里只显示、增删。
+ * 排着的能拿回框里改、能删（找茬 C03），一轮在跑时还能「引导」：不等了，当场送进这一轮（第 156 条）；
+ * 这一轮被停下、出错收场时服务端按住不发，这里把它们拿回输入框。
  * 框里底下一排是模型、模式这些配置项、上下文用量和发送。
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
@@ -60,14 +62,16 @@ export function Composer({
   agent,
   running,
   ready,
-  recordOpen,
-  turnFailed,
+  queued,
+  queueHeld,
   config,
   usage,
   compactAt,
   onCompactAt,
   onSend,
   onSteer,
+  onQueue,
+  onTake,
   onCancel,
   onConfig,
 }: {
@@ -79,18 +83,22 @@ export function Composer({
   running: boolean;
   /** 能发（不在启动、不在发送中） */
   ready: boolean;
-  /** 记录里这一轮还没收尾（状态先于记录推到时用它等一等，别抢在「怎么收场的」之前把排着的发出去） */
-  recordOpen: boolean;
-  /** 上一轮是出错收场的（agent 报错、进程退了）：排着的不再一句句自动发 */
-  turnFailed: boolean;
+  /** 服务端排着的话 */
+  queued: readonly QueuedSay[];
+  /** 排着的被服务端按住了（这一轮被停下、出错收场，或 app 重启过）：拿回输入框 */
+  queueHeld: boolean;
   config: readonly ConfigOption[];
   usage: Usage | undefined;
   /** 用到多少 token 就压缩上下文；没定是 agent 自己决定 */
   compactAt: number | undefined;
   onCompactAt(line: number | null): void;
   onSend(text: string, files: readonly Attachment[]): Promise<boolean>;
-  /** 引导：送进正在跑的这一轮；没送成回 false（这句还留在队里） */
+  /** 引导：送进正在跑的这一轮；没送成回 false */
   onSteer(text: string, files: readonly Attachment[]): Promise<boolean>;
+  /** 排一句（at 是插到第几个）；没排上回 false */
+  onQueue(text: string, files: readonly Attachment[], at?: number): Promise<boolean>;
+  /** 把排着的拿走：给了编号拿那一句，不给全拿；没拿成回 undefined */
+  onTake(item?: string): Promise<QueuedSay[] | undefined>;
   onCancel(): void;
   onConfig(id: string, value: string): void;
 }) {
@@ -131,22 +139,17 @@ export function Composer({
     [att.merge, att.add, att.rejectFolder],
   );
   const files = readyFiles(att.list);
-  const [queue, setQueue] = useState<QueuedMessage[]>([]);
-  // 框里现在的字、现在排着的：给不随渲染更新的地方（外面调进来的 fill、发完回来的回调）读最新的
+  // 框里现在的字：给不随渲染更新的地方（外面调进来的 fill）读最新的
   const typed = useRef(text);
   typed.current = text;
-  const queued = useRef(queue);
-  queued.current = queue;
-  // 存下来的草稿带着排队没发的那几句（drafts.ts 的 withQueued）：面板被挤掉、页面刷新后它们回到输入框里
   const latest = useRef<Draft>({ text, files });
-  latest.current = withQueued({ text, files }, queue);
+  latest.current = { text, files };
   const filesKey = files.map((f) => f.stored ?? f.path).join("|");
-  const queueKey = queue.map((q) => q.id).join("|");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey、队列按 queueKey 比，数组每次渲染都是新的
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 附件按 filesKey 比，数组每次渲染都是新的
   useEffect(() => {
     const id = setTimeout(() => saveDraft(sessionId, latest.current), 300);
     return () => clearTimeout(id);
-  }, [sessionId, text, filesKey, queueKey]);
+  }, [sessionId, text, filesKey]);
   useEffect(() => () => saveDraft(sessionId, latest.current), [sessionId]);
   // 打开、新建、切到这个对话：焦点直接进输入框，不用再点一下（找茬 C06）。别的输入框、对话框、菜单里正有焦点时不抢。
   useEffect(() => {
@@ -164,8 +167,7 @@ export function Composer({
     });
     return () => cancelAnimationFrame(raf);
   }, [active]);
-  const seq = useRef(0);
-  // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，不然排着的会被当成回合中途发出去
+  // 刚发出去、这一轮「在跑」还没推过来的那一下：这时不算空闲，紧跟着的下一句去排队
   const [settling, setSettling] = useState(false);
   useEffect(() => {
     if (running) setSettling(false);
@@ -178,7 +180,7 @@ export function Composer({
   const uploading = isUploading(att.list);
   const has = (text.trim().length > 0 || files.length > 0) && !uploading;
   const free = ready && !running && !settling;
-  const can = free && has && queue.length === 0;
+  const can = free && has && queued.length === 0;
   const submit = async (value: string, with_: readonly Attachment[]) => {
     setSettling(true);
     const ok = await onSend(value, with_);
@@ -203,56 +205,37 @@ export function Composer({
     const sending = files;
     setText("");
     att.replace([]);
-    if (!can) {
-      setQueue((q) => [...q, { id: ++seq.current, text: value, files: sending }]);
-      return;
-    }
-    if (!(await submit(value, sending))) backToBox([{ text: value, files: sending }]);
+    const ok = can ? await submit(value, sending) : await onQueue(value, sending);
+    if (!ok) backToBox([{ text: value, files: sending }]);
   };
-  // 空下来了就发排头那句。上一轮是出错收场的、或排头没发出去：整队按原来的顺序放回框里，不再一句句自己发
-  // （agent 掉了登录、断了网时，一句句发出去只会一句句都出错；后面的越过没发成的排头先发，顺序就乱了）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: submit、backToBox 每次渲染都是新的，只按空闲、收场和队列变化触发
+  const boxed = (items: readonly QueuedSay[]) => backToBox(items.map((q) => ({ text: q.text, files: q.files ?? [] })));
+  // 排着的被服务端按住了（这一轮被停下、出错收场，或 app 重启过）：拿回输入框，发不发由主人再定。
+  // 同一个对话开在两处时只有一处拿得到（服务端拿走一次就没了）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onTake、boxed 每次渲染都是新的，只按「按住了没有、还有几句」触发
   useEffect(() => {
-    const head = queue[0];
-    if (!free || recordOpen || !head) return;
-    if (turnFailed) {
-      setQueue([]);
-      backToBox(queue);
-      return;
-    }
-    setQueue((q) => q.slice(1));
-    void submit(head.text, head.files).then((ok) => {
-      if (ok) return;
-      const rest = queued.current;
-      setQueue([]);
-      backToBox([head, ...rest]);
-    });
-  }, [free, recordOpen, turnFailed, queue]);
+    if (!queueHeld || queued.length === 0) return;
+    void onTake().then((items) => items && boxed(items));
+  }, [queueHeld, queued.length]);
   /**
    * 停止这一轮：排着队的话不跟着发出去。主人点停是要刹车，这一轮一停、排头那句立刻作为新一轮发出去正好相反；
-   * 排着的都放回框里（字按顺序接上，附件并在一起），发不发由主人再定
+   * 排着的都拿回框里（字按顺序接上，附件并在一起），发不发由主人再定
    */
   const stop = () => {
-    if (queue.length > 0) {
-      setQueue([]);
-      backToBox(queue);
-    }
+    if (queued.length > 0) void onTake().then((items) => items && boxed(items));
     onCancel();
   };
-  const takeBack = (id: number) => {
-    const q = queue.find((x) => x.id === id);
+  const takeBack = async (id: string) => {
+    const q = (await onTake(id))?.[0];
     if (!q) return;
-    setQueue((all) => all.filter((x) => x.id !== id));
     setText((now) => (now ? `${now}\n${q.text}` : q.text));
-    att.merge(q.files);
+    att.merge(q.files ?? []);
     area.current?.focus();
   };
-  /** 引导：这句先离队，当场送进这一轮；没送成放回原来的位置（编号是递增的），等这一轮跑完照常发 */
-  const steer = async (id: number) => {
-    const q = queue.find((x) => x.id === id);
-    if (!q) return;
-    setQueue((all) => all.filter((x) => x.id !== id));
-    if (!(await onSteer(q.text, q.files))) setQueue((all) => [...all, q].sort((a, b) => a.id - b.id));
+  /** 引导：这句先离队，当场送进这一轮；没送成放回原来的位置，等这一轮跑完照常发 */
+  const steer = async (id: string) => {
+    const at = queued.findIndex((x) => x.id === id);
+    const q = (await onTake(id))?.[0];
+    if (q && !(await onSteer(q.text, q.files ?? []))) await onQueue(q.text, q.files ?? [], at < 0 ? undefined : at);
   };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = [...e.clipboardData.files];
@@ -277,12 +260,12 @@ export function Composer({
   return (
     <div className="shrink-0 px-4 pb-4">
       <div className="relative z-10 mx-auto w-full max-w-[760px]">
-        {queue.length > 0 ? (
+        {queued.length > 0 ? (
           <QueueList
-            queue={queue}
-            onEdit={takeBack}
-            onSteer={running && ready ? steer : undefined}
-            onRemove={(id) => setQueue((all) => all.filter((x) => x.id !== id))}
+            queue={queued}
+            onEdit={(id) => void takeBack(id)}
+            onSteer={running && ready ? (id) => void steer(id) : undefined}
+            onRemove={(id) => void onTake(id)}
           />
         ) : null}
         {mention.open ? (

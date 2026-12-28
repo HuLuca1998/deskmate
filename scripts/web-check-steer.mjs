@@ -47,6 +47,16 @@ export async function checkSteer({ chromium, startServer, size, out }) {
       await input.fill(text);
       await input.press("Enter");
     };
+    // 队列存在服务端，增删要等推送回来：等到是这几句为止（到点没等到就回当时的样子）
+    const rowsAre = async (want) => {
+      let got = [];
+      for (let i = 0; i < 40; i++) {
+        got = (await queue.count()) ? await queue.locator("button.truncate").allInnerTexts() : [];
+        if (got.join("|") === want) break;
+        await page.waitForTimeout(100);
+      }
+      return got.join("|");
+    };
 
     // ---- 4（先看）：没有一轮在跑，发出去就是一轮，不排队 ----
     // 「perm」那场戏停在一张权限卡上：这一轮一直在跑
@@ -58,6 +68,7 @@ export async function checkSteer({ chromium, startServer, size, out }) {
     await say("nosteer first");
     await say("also this");
     await queue.waitFor({ timeout: 3000 });
+    await rowsAre("nosteer first|also this");
     const rows = queue.locator("[data-queue-steer]");
     step("排着两句，每句都有「引导」", (await rows.count()) === 2, `${await rows.count()} 个`);
     const tip = await rows.first().getAttribute("aria-label");
@@ -70,16 +81,16 @@ export async function checkSteer({ chromium, startServer, size, out }) {
     // ---- 3. 收不了的留在队里 ----
     await rows.first().click();
     await page.getByText("这一轮现在插不进话").first().waitFor({ timeout: 5000 });
-    const kept = await queue.locator("button.truncate").allInnerTexts();
-    step("收不了的回到队里原来的位置", kept.join("|") === "nosteer first|also this", kept.join("|"));
+    const kept = await rowsAre("nosteer first|also this");
+    step("收不了的回到队里原来的位置", kept === "nosteer first|also this", kept);
     step("对话里没多记一句", (await panel.locator("[data-steered]").count()) === 0);
 
     // ---- 2. 引导进这一轮 ----
     await rows.nth(1).click();
     await panel.locator("[data-steered]").first().waitFor({ timeout: 5000 });
     await panel.getByText("Steered — now also: also this").first().waitFor({ timeout: 5000 });
-    const left = await queue.locator("button.truncate").allInnerTexts();
-    step("引导的那句离队，别的还排着", left.join("|") === "nosteer first", left.join("|"));
+    const left = await rowsAre("nosteer first");
+    step("引导的那句离队，别的还排着", left === "nosteer first", left);
     step("对话里那句带着「引导」标记", (await panel.locator("[data-steered]").innerText()).includes("引导"));
     step("这一轮没断：权限卡还在等", (await panel.locator("[data-ask-pending]").count()) === 1);
     const inOrder = await panel.evaluate((el) => {

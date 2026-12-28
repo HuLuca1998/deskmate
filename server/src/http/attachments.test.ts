@@ -278,6 +278,55 @@ test("引导：带着附件送进正在跑的这一轮，记成带 steer 的一�
   await api("sessionsCancelTurn", { json: { id } });
 });
 
+test("排一句、拿走（带附件）：排着的在元数据里；拿走回那几句；坏的请求照样回错", async () => {
+  const id = await newSession();
+  const img = await upload(id, "c.png", "image", PNG, "image/png");
+  type Meta = { queued?: { id: string; text: string; files?: unknown[] }[] };
+  const meta = async () =>
+    ((await api("sessionsList")).data as (Meta & { id: string })[]).find(
+      (s) => s.id === id,
+    );
+  // 「perm」那场戏一直等主人点头：这一轮一直在跑，话才排得上
+  await api("sessionsSendPrompt", { json: { id, text: "perm" } });
+  const first = await api("sessionsQueuePrompt", {
+    json: { id, text: "later", files: [img.data] },
+  });
+  assert.equal(first.code, 0);
+  await api("sessionsQueuePrompt", { json: { id, text: "front", at: 0 } });
+  const queued = (await meta())?.queued ?? [];
+  assert.deepEqual(
+    queued.map((q) => [q.text, q.files?.length]),
+    [
+      ["front", undefined],
+      ["later", 1],
+    ],
+  );
+  const one = await api("sessionsTakeQueued", {
+    json: { id, item: queued[1]?.id },
+  });
+  assert.deepEqual(
+    (one.data as { taken: { text: string }[] }).taken.map((q) => q.text),
+    ["later"],
+  );
+  const rest = await api("sessionsTakeQueued", { json: { id } });
+  assert.equal((rest.data as { taken: unknown[] }).taken.length, 1);
+  assert.equal((await meta())?.queued, undefined);
+  assert.equal(
+    (await api("sessionsQueuePrompt", { json: { id, text: "x", at: -1 } }))
+      .params?.field,
+    "at",
+  );
+  assert.equal(
+    (await api("sessionsTakeQueued", { json: { id, item: "" } })).params?.field,
+    "item",
+  );
+  assert.equal(
+    (await api("sessionsTakeQueued", { json: { id: "nope" } })).code,
+    40405,
+  );
+  await api("sessionsCancelTurn", { json: { id } });
+});
+
 test("删对话：附件夹一起删", async () => {
   const id = await newSession();
   await upload(id, "a.png", "image", PNG, "image/png");

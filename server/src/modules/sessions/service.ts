@@ -14,6 +14,7 @@ import {
   type AgentInfo,
   type Environment,
   type KeptSpace,
+  type QueuedSay,
   type SessionDetail,
   type SessionMeta,
 } from "../../contract/chat/views.ts";
@@ -24,6 +25,7 @@ import {
   slugOf,
 } from "./chat-space.ts";
 import { type ContextAsk, gatherContext } from "./context.ts";
+import { dequeue, enqueue, holdsQueue } from "./owner-queue.ts";
 import {
   findReceipt,
   type ReceiptRunner,
@@ -394,6 +396,74 @@ export class SessionService extends SessionGateway {
     if (s) this.d.store.put({ ...s, updatedAt: now });
     this.changed(id);
     return this.view(this.stored(id));
+  }
+
+  /**
+   * 主人排一句（product.md 第 157 条）：存进这个对话，这一轮正常结束、对话空下来时服务端自己发。
+   * 对话本来就空着、前面也没排着别的：不用排，直接发。at 是插到第几个（引导没送成放回原处）
+   */
+  queueSay(
+    id: string,
+    text: string,
+    files: readonly Attachment[] = [],
+    at?: number,
+  ): SessionMeta {
+    const s = this.stored(id);
+    const e = this.entries.get(id);
+    const tied =
+      e?.live.busy || e?.status === "starting" || e?.status === "waiting";
+    if (!tied && !s.queued?.length)
+      return this.send(id, text, undefined, files);
+    const next = enqueue(s, text, files, at);
+    if (!next) throw new ApiError(ERRORS.chatQueueFull);
+    this.d.store.put(next);
+    this.changed(id);
+    return this.view(next);
+  }
+
+  /** 把排着的拿走（拿回输入框改、不发了、要引导）：给了编号拿那一句，不给全拿；回拿走的 */
+  takeQueued(id: string, item?: string): QueuedSay[] {
+    const { next, taken } = dequeue(this.stored(id), item);
+    if (taken.length) {
+      this.d.store.put(next);
+      this.changed(id);
+    }
+    return taken;
+  }
+
+  /** 对话空下来了：排着的没被按住就把排头那句发出去 */
+  private pump(id: string): void {
+    const s = this.d.store.get(id);
+    const head = s?.queued?.[0];
+    const e = this.entries.get(id);
+    if (!s || !head || s.queueHeld || !e || e.live.busy) return;
+    if (e.status !== "ready" && e.status !== "idle") return;
+    this.d.store.put(dequeue(s, head.id).next);
+    try {
+      this.send(id, head.text, undefined, head.files ?? []);
+    } catch {
+      // 没发出去：放回最前面并按住，等主人回来看
+      const now = this.d.store.get(id);
+      const back = now && enqueue(now, head.text, head.files ?? [], 0);
+      if (back) this.d.store.put({ ...back, queueHeld: true });
+      this.changed(id);
+    }
+  }
+
+  protected override turnEnded(id: string, stop: string): void {
+    super.turnEnded(id, stop);
+    const s = this.d.store.get(id);
+    if (!s?.queued?.length) return;
+    // 正常结束的接着发排头；被停下、出错收场的按住不发（界面在的话会把它们拿回输入框）
+    if (holdsQueue(stop)) {
+      this.d.store.put({ ...s, queueHeld: true });
+      this.changed(id);
+    } else this.pump(id);
+  }
+
+  protected override freed(id: string): void {
+    // 晚一拍：这时还在 LiveSession 报状态的那一下里
+    queueMicrotask(() => this.pump(id));
   }
 
   /** owner：主人自己点的停止（接口来的）；别的 agent、Deskmate 自己停的不带 */

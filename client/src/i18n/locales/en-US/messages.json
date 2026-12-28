@@ -71,6 +71,7 @@
       "receiptFailed": "The plugin could not undo or redo this change: {{detail}}",
       "busy": "A turn is still running. Wait for it or stop it first.",
       "steerFailed": "The running turn can't take this right now. It stays queued and goes out when the turn ends.",
+      "queueFull": "Too many messages are queued. Wait for the turn to end, or take some back.",
       "agentMissing": "{{command}} was not found; install it under Settings → Environment.",
       "agentFailed": "The agent failed to start or respond: {{detail}}",
       "dirMissing": "The project folder is gone: {{detail}}. Put it back and this conversation works again.",
