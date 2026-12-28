@@ -26,7 +26,7 @@ import { useDuration } from "../../hooks/use-chat.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { AskCard } from "./ask.tsx";
 import { MessageFiles } from "./attach/cards.tsx";
-import { blocksSource, longMessage } from "./chat-panels.ts";
+import { blocksSource, errorLine, longMessage } from "./chat-panels.ts";
 import { ContextItem } from "./context-item.tsx";
 import { CopyButton, MarkdownView } from "./markdown-view.tsx";
 import { parseNotice } from "./notice.ts";
@@ -84,20 +84,21 @@ const STOPS: Record<string, string> = {
 function ErrorRow({ item }: { item: Of<"error"> }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const { title, more } = errorLine((detail) => t(`messages:${item.errorKey}`, { detail }), item.detail);
   return (
     <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
       <button
         type="button"
-        disabled={!item.detail}
+        disabled={!more}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="dm-press-row -mx-1 -my-0.5 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-md px-1 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 break-words">{t(`messages:${item.errorKey}`)}</span>
-        {item.detail ? <OpenChevron open={open} className="mt-0.5 size-3.5 shrink-0 opacity-60" /> : null}
+        <span className="min-w-0 flex-1 break-words">{title}</span>
+        {more ? <OpenChevron open={open} className="mt-0.5 size-3.5 shrink-0 opacity-60" /> : null}
       </button>
-      <Collapse open={Boolean(open && item.detail)}>
+      <Collapse open={open && more}>
         <div className="pt-1.5">
           <pre className="m-0 max-h-48 overflow-auto font-mono text-caption whitespace-pre-wrap break-all text-foreground/85 select-text">
             {item.detail}

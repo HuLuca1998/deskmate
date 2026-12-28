@@ -448,6 +448,25 @@ export function replyEnds<T extends { kind: string; key: string; steer?: true }>
   return out;
 }
 
+/** 出错那一行的标题里最多放这么长的细节，再长的截断、全文在下面展开 */
+const ERROR_HEAD = 200;
+
+/**
+ * 对话里出错的那一行怎么摆。词条有的带 {{detail}}（「agent 没能启动或回应：{{detail}}」），事件里细节是单独一项：
+ * 标题里填细节的第一行，一眼看得到原因；细节没在标题里露全（词条不带它、有好几行、被截了）才给下面能展开的全文。
+ * say 是「拿细节填词条」（t(键, { detail })）。没有细节时词条末尾剩下的冒号去掉，不把半句话露给主人
+ */
+export function errorLine(
+  say: (detail: string) => string,
+  detail: string | undefined,
+): { title: string; more: boolean } {
+  const all = detail?.trim() ?? "";
+  const first = all.split("\n")[0]?.trim() ?? "";
+  const head = first.length > ERROR_HEAD ? `${first.slice(0, ERROR_HEAD - 1)}…` : first;
+  const title = head ? say(head) : say("").replace(/\s*[\uFF1A:]\s*$/, "");
+  return { title, more: all !== "" && !(head === all && title.includes(head)) };
+}
+
 /** 正文整段拿回 Markdown 原文（复制用） */
 export function blocksSource(chunks: readonly string[]): string {
   return chunks
