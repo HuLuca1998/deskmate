@@ -230,6 +230,54 @@ test("只带附件不说话也能发；@ 列表按名字排；坏的请求逐项
   assert.equal(env(await bad.json()).params?.field, "file");
 });
 
+test("引导：带着附件送进正在跑的这一轮，记成带 steer 的一句；坏的请求照样回错", async () => {
+  const id = await newSession();
+  const img = await upload(id, "b.png", "image", PNG, "image/png");
+  type Ev = { type: string; text?: string; steer?: boolean; files?: unknown[] };
+  const events = async () =>
+    ((await api("sessionsGet", { query: { id } })).data as { events: Ev[] })
+      .events;
+  const seen = async (hit: (e: Ev) => boolean) => {
+    for (let i = 0; i < 100; i++) {
+      if ((await events()).some(hit)) return;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    throw new Error("没等到");
+  };
+  // 「perm」那场戏一直等主人点头：这一轮一直在跑
+  await api("sessionsSendPrompt", { json: { id, text: "perm" } });
+  await seen((e) => e.type === "ask");
+  const steered = await api("sessionsSteerTurn", {
+    json: { id, text: "also this", files: [img.data] },
+  });
+  assert.equal(steered.code, 0);
+  // 假 agent 把收到的内容块原样说回来：话在前，图片跟在后面
+  await seen(
+    (e) =>
+      e.type === "text" &&
+      /Steered — now also: also this\[image\]/.test(e.text ?? ""),
+  );
+  const got = await events();
+  const said = got.filter((e) => e.type === "user");
+  assert.deepEqual(
+    said.map((e) => [e.text, e.steer, e.files?.length]),
+    [
+      ["perm", undefined, undefined],
+      ["also this", true, 1],
+    ],
+  );
+  assert.equal(got.filter((e) => e.type === "turnStart").length, 1);
+  assert.equal(
+    (await api("sessionsSteerTurn", { json: { id, text: " " } })).params?.field,
+    "text",
+  );
+  assert.equal(
+    (await api("sessionsSteerTurn", { json: { id: "nope", text: "hi" } })).code,
+    40405,
+  );
+  await api("sessionsCancelTurn", { json: { id } });
+});
+
 test("删对话：附件夹一起删", async () => {
   const id = await newSession();
   await upload(id, "a.png", "image", PNG, "image/png");

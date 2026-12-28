@@ -133,6 +133,7 @@ export const ROUTES = {
   sessionsUploadFile: route("POST", "/api/v1/sessions/uploadFile", "raw"),
   sessionsGetFile: route("GET", "/api/v1/sessions/getFile", "raw"),
   sessionsListFiles: route("GET", "/api/v1/sessions/listFiles"),
+  sessionsSteerTurn: route("POST", "/api/v1/sessions/steerTurn"),
   sessionsCancelTurn: route("POST", "/api/v1/sessions/cancelTurn"),
   sessionsUndoReceipt: route("POST", "/api/v1/sessions/undoReceipt"),
   ownerListRequests: route("GET", "/api/v1/owner/listRequests"),

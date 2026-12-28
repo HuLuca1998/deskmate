@@ -101,6 +101,11 @@ export function ChatPanel({
     },
     [send, sessionId, feed.stick],
   );
+  const steerRun = actions.steer.run;
+  const onSteer = useCallback(
+    async (text: string, files: readonly Attachment[]) => (await steerRun(sessionId, text, files)) !== undefined,
+    [steerRun, sessionId],
+  );
   const resend = useCallback((text: string, files: readonly Attachment[]) => void onSend(text, files), [onSend]);
 
   // 这个对话里的文件点开交给外壳的打开中介（adr-022 §5）；agent 正碰的文件顺带报一声，右边露着的页面可以跟
@@ -292,6 +297,7 @@ export function ChatPanel({
           compactAt={meta.compactAt}
           onCompactAt={(compactAt) => void actions.update.run(sessionId, { compactAt })}
           onSend={onSend}
+          onSteer={onSteer}
           onCancel={() => void actions.cancel.run(sessionId)}
           onConfig={(id, value) => void actions.update.run(sessionId, { config: { id, value } })}
         />

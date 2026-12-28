@@ -428,7 +428,7 @@ export function longMessage(text: string): { lines: number; long: boolean } {
  * 后面紧跟主人的话，或是最后一条且这一轮不跑了，才算说完。值是这一轮主人说的那条（「重试」带着原话和附件再发一遍；
  * 对话开头没有主人的话时为 undefined）
  */
-export function replyEnds<T extends { kind: string; key: string }>(
+export function replyEnds<T extends { kind: string; key: string; steer?: true }>(
   items: readonly T[],
   running: boolean,
 ): Map<string, T | undefined> {
@@ -436,6 +436,8 @@ export function replyEnds<T extends { kind: string; key: string }>(
   let lastText: string | undefined;
   let question: T | undefined;
   for (const it of items) {
+    // 引导进这一轮的那句不是新的一问：这一轮还没说完，它前面那段正文不就此挂上「复制」「重试」
+    if (it.kind === "user" && it.steer) continue;
     if (it.kind === "user") {
       if (lastText) out.set(lastText, question);
       lastText = undefined;

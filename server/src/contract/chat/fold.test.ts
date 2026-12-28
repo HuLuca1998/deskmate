@@ -7,6 +7,7 @@ import {
   type ChatItem,
   EMPTY_FOLD,
   foldChat,
+  opensTurn,
   type ToolItem,
   toolSettled,
 } from "./fold.ts";
@@ -278,6 +279,33 @@ test("一轮结束时没报结果的工具记下结束时刻；有结果的、�
   assert.equal(
     toolSettled({ ...by("hang"), end: undefined, status: "failed" }),
     true,
+  );
+});
+
+test("引导进这一轮的那句带着标记、不算这一轮的开头：一轮结束时它前面没报结果的工具一样收尾", () => {
+  const f = foldChat([
+    { t: 0, type: "user", text: "一" },
+    { t: 1, type: "turnStart" },
+    tool(2, "before", { status: "in_progress" }),
+    { t: 3, type: "user", text: "顺便", steer: true },
+    tool(4, "after", { status: "in_progress" }),
+    { t: 9, type: "turnEnd", stop: "cancelled" },
+  ]);
+  const said = f.items.filter((i) => i.kind === "user");
+  assert.deepEqual(
+    said.map((i) => [i.text, i.steer, opensTurn(i)]),
+    [
+      ["一", undefined, true],
+      ["顺便", true, false],
+    ],
+  );
+  const all = f.items.flatMap((i) => (i.kind === "tools" ? i.tools : []));
+  assert.deepEqual(
+    all.map((x) => [x.id, x.end]),
+    [
+      ["before", 9],
+      ["after", 9],
+    ],
   );
 });
 

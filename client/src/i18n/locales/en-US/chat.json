@@ -139,6 +139,7 @@
     "queueTitle": "Sends in order when this turn ends",
     "queueEdit": "Edit in the box",
     "queueRemove": "Don't send this",
+    "queueSteer": "Steer: send it into the running turn now",
     "contextTitle": "Context",
     "contextLeft": "{{left}} left",
     "contextFull": "Almost full: compact it below, or start a new chat"
@@ -206,6 +207,7 @@
   "user": {
     "copy": "Copy",
     "edit": "Edit in the composer",
+    "steered": "Steered into the turn",
     "expand": "Show all · {{lines}} lines",
     "collapse": "Collapse",
     "lines": "{{lines}} lines"

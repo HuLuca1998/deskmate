@@ -431,6 +431,46 @@ export class SessionService extends SessionCore {
     return this.view(this.stored(id));
   }
 
+  /**
+   * 引导（product.md 第 156 条）：主人的话不等这一轮跑完，当场送进正在跑的这一轮，记成带 steer 的一句。
+   * 没有一轮在跑就是正常的一轮；这一轮现在收不了（还在起进程、正在压缩、这家不会）抛 chatSteerFailed，话没丢，界面留在队里
+   */
+  async steerTurn(
+    id: string,
+    text: string,
+    files: readonly Attachment[] = [],
+  ): Promise<SessionMeta> {
+    this.stored(id);
+    const e = this.entries.get(id);
+    if (!e?.live.busy) return this.send(id, text, undefined, files);
+    const { refs, attach } = this.extras(id, text, files, false);
+    // 附件按这家收得下的转（adr-033 §5）：一轮在跑，握手早回来了
+    const caps = e.live.hello;
+    const extra = caps && attach?.(caps);
+    const got = await e.live.steer(
+      `${text}${extra?.tail ?? ""}`,
+      extra?.blocks,
+    );
+    if (got !== "injected") throw new ApiError(ERRORS.chatSteerFailed);
+    const now = Date.now();
+    e.recorder.add(
+      {
+        t: now,
+        type: "user",
+        text,
+        steer: true,
+        ...(files.length ? { files: [...files] } : {}),
+        ...(refs.length ? { refs } : {}),
+      },
+      true,
+    );
+    // 等的时候被删掉的不再动存盘
+    const s = this.d.store.get(id);
+    if (s) this.d.store.put({ ...s, updatedAt: now });
+    this.changed(id);
+    return this.view(this.stored(id));
+  }
+
   async cancel(id: string): Promise<void> {
     this.stored(id);
     await this.entries.get(id)?.live.cancel();

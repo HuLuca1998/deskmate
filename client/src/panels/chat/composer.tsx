@@ -30,7 +30,8 @@ import { type Draft, loadDraft, saveDraft, withQueued } from "./drafts.ts";
 /**
  * 底部输入区：输入框一直能打字（这一轮跑着也能先写下一句），回车发出、Shift+回车换行、输入法选字时的回车不算；
  * 跑着时发送键换成停止。agent 还在起进程、这一轮还在跑、等你点头时按回车，这句排进框上方的队列（AI Elements 的 Queue），
- * 这一轮跑完依次发出；排着的能拿回框里改、能删（找茬 C03）。框里底下一排是模型、模式这些配置项、上下文用量和发送。
+ * 这一轮跑完依次发出；排着的能拿回框里改、能删（找茬 C03），一轮在跑时还能「引导」：不等了，当场送进这一轮（product.md 第 156 条）。
+ * 框里底下一排是模型、模式这些配置项、上下文用量和发送。
  * 输入框随内容长高用 CSS 的 field-sizing，不在脚本里量高度。
  */
 /** 外面往输入框里放东西：一段话（空对话的建议、放回输入框改）带着它的附件；拖进来的文件 */
@@ -64,6 +65,7 @@ export function Composer({
   compactAt,
   onCompactAt,
   onSend,
+  onSteer,
   onCancel,
   onConfig,
 }: {
@@ -81,6 +83,8 @@ export function Composer({
   compactAt: number | undefined;
   onCompactAt(line: number | null): void;
   onSend(text: string, files: readonly Attachment[]): Promise<boolean>;
+  /** 引导：送进正在跑的这一轮；没送成回 false（这句还留在队里） */
+  onSteer(text: string, files: readonly Attachment[]): Promise<boolean>;
   onCancel(): void;
   onConfig(id: string, value: string): void;
 }) {
@@ -220,6 +224,13 @@ export function Composer({
     if (q.files.length) att.replace([...readyFiles(att.list), ...q.files]);
     area.current?.focus();
   };
+  /** 引导：这句先离队，当场送进这一轮；没送成放回原来的位置（编号是递增的），等这一轮跑完照常发 */
+  const steer = async (id: number) => {
+    const q = queue.find((x) => x.id === id);
+    if (!q) return;
+    setQueue((all) => all.filter((x) => x.id !== id));
+    if (!(await onSteer(q.text, q.files))) setQueue((all) => [...all, q].sort((a, b) => a.id - b.id));
+  };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const pasted = [...e.clipboardData.files];
     if (pasted.length) {
@@ -247,6 +258,7 @@ export function Composer({
           <QueueList
             queue={queue}
             onEdit={takeBack}
+            onSteer={running ? steer : undefined}
             onRemove={(id) => setQueue((all) => all.filter((x) => x.id !== id))}
           />
         ) : null}

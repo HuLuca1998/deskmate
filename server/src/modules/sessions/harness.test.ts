@@ -8,8 +8,10 @@ import { allBlocks } from "../../contract/chat/blocks.ts";
 import { type ChatItem, foldChat } from "../../contract/chat/fold.ts";
 import { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
+import { steering } from "../../testing/steering.ts";
 import { OwnerService } from "../owner/service.ts";
 import { ProjectService } from "../projects/service.ts";
+import { MODES } from "./harness-modes.test.ts";
 import { type SessionDeps, SessionService } from "./service.ts";
 
 /**
@@ -18,21 +20,6 @@ import { type SessionDeps, SessionService } from "./service.ts";
  */
 
 const m = acp.methods;
-const MODES = {
-  id: "mode",
-  name: "Mode",
-  category: "mode",
-  type: "select" as const,
-  options: [
-    { value: "ask", name: "Ask" },
-    { value: "auto", name: "Auto" },
-    // codex 的真模式名：护栏的测试靠它们定权限档（adr-026 §3.5）
-    { value: "read-only", name: "Read-only" },
-    { value: "agent", name: "Auto review" },
-    { value: "agent-full-access", name: "Full access" },
-  ],
-};
-
 /** 假 agent：按发来的话决定这一轮干什么。agent 那边的会话跨进程留着（resume、load 用）；can 决定会哪种接法 */
 export interface FakeCan {
   resume?: boolean;
@@ -40,6 +27,8 @@ export interface FakeCan {
   /** 认标准的追加系统提示词、额外目录（握手时报） */
   systemPrompt?: boolean;
   dirs?: boolean;
+  /** 认 codex 的插话（_session/steering，非标准 ACP）：一轮进行中收下一句 */
+  steer?: boolean;
 }
 
 export function fakeAgents(can: FakeCan = { resume: true }) {
@@ -140,6 +129,8 @@ export function fakeAgents(can: FakeCan = { resume: true }) {
         return { configOptions: config() };
       })
       .onNotification(m.agent.session.cancel, () => cancelled?.())
+      // codex 的插话（非标准 ACP）：can.steer 才收
+      .onRequest(...steering((t) => can.steer && log.push(`steer ${t}`)))
       .onRequest(m.agent.session.prompt, async (ctx) => {
         const sid = ctx.params.sessionId;
         const first = ctx.params.prompt[0];

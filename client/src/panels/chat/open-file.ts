@@ -1,4 +1,4 @@
-import type { ChatItem } from "../../../../server/src/contract/chat/fold.ts";
+import { type ChatItem, opensTurn } from "../../../../server/src/contract/chat/fold.ts";
 import { fileTarget, type OpenTarget, splitLine } from "../../../../server/src/contract/open.ts";
 
 /**
@@ -47,7 +47,7 @@ export function followTarget(
 ): { key: string; target: OpenTarget } | undefined {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
-    if (item?.kind === "user") return undefined;
+    if (opensTurn(item)) return undefined;
     if (item?.kind !== "tools") continue;
     for (let j = item.tools.length - 1; j >= 0; j--) {
       const tool = item.tools[j];
@@ -72,7 +72,7 @@ export interface TurnFile {
  * 只列文件、不算行数——agent 报的读写不分、shell 改的可能没报，算出来的增删是假数。
  */
 export function turnFiles(items: readonly ChatItem[], project: string, root: string | undefined): TurnFile[] {
-  const from = items.findLastIndex((item) => item.kind === "user") + 1;
+  const from = items.findLastIndex(opensTurn) + 1;
   const seen = new Map<string, TurnFile>();
   for (const item of items.slice(from)) {
     if (item.kind !== "tools") continue;
@@ -98,7 +98,7 @@ export function turnFiles(items: readonly ChatItem[], project: string, root: str
  * 只有最后一条 user 之后的工具调用增减、种类或路径/diff 数变化时才变；没工具时返回空串。
  */
 export function turnFilesKey(items: readonly ChatItem[]): string {
-  const from = items.findLastIndex((item) => item.kind === "user") + 1;
+  const from = items.findLastIndex(opensTurn) + 1;
   const parts: string[] = [];
   for (let i = from; i < items.length; i++) {
     const item = items[i];

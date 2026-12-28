@@ -117,6 +117,15 @@ export async function sendPrompt(id: string, text: string, files: readonly Attac
   return must(readSessionMeta(await request(ROUTES.sessionsSendPrompt, { body })));
 }
 
+/**
+ * 引导（product.md 第 156 条）：这句话不等这一轮跑完，当场送进正在跑的这一轮。
+ * 这一轮现在收不了抛 err.chat.steerFailed（话没丢，调用方留在队里）；没有一轮在跑时服务按正常的一轮发
+ */
+export async function steerTurn(id: string, text: string, files: readonly Attachment[] = []): Promise<SessionMeta> {
+  const body = files.length ? { id, text, files } : { id, text };
+  return must(readSessionMeta(await request(ROUTES.sessionsSteerTurn, { body })));
+}
+
 // ---- 附件（adr-033） ----
 
 /** 传一个附件：回服务存好的样子 */

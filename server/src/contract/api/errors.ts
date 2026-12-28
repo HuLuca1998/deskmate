@@ -232,6 +232,11 @@ export const ERRORS = {
     "err.chat.busy",
     "A turn is still running in this conversation; wait for it or cancel it first.",
   ),
+  chatSteerFailed: def(
+    40910,
+    "err.chat.steerFailed",
+    "The running turn cannot take this message right now (the agent is starting, compacting, or cannot be steered); send it with sendPrompt after the turn ends.",
+  ),
   chatAgentMissing: def(
     42202,
     "err.chat.agentMissing",

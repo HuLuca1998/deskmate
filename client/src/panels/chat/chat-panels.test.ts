@@ -380,6 +380,20 @@ test("longMessage：超过 12 行或 900 字算长", () => {
   assert.equal(longMessage("字".repeat(901)).long, true);
 });
 
+test("replyEnds：引导进这一轮的那句不算新的一问，它前面的正文不就此算说完", () => {
+  const items = [
+    { kind: "user", key: "u1", text: "第一问" },
+    { kind: "text", key: "a" },
+    { kind: "user", key: "s", text: "顺便", steer: true as const },
+    { kind: "text", key: "b" },
+  ];
+  const ends = replyEnds(items, false);
+  assert.deepEqual([...ends.keys()], ["b"]);
+  assert.equal(ends.get("b")?.text, "第一问");
+  // 引导之后没再说话就收场的：最后一段仍是它前面那段
+  assert.deepEqual([...replyEnds(items.slice(0, 3), false).keys()], ["a"]);
+});
+
 test("replyEnds：每轮最后一段正文；还在跑的那一轮不算", () => {
   const items = [
     { kind: "user", key: "u1", text: "第一问" },

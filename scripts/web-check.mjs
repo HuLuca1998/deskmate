@@ -25,6 +25,7 @@ import { checkLoadFailed } from "./web-check-load-failed.mjs";
 import { checkMemoViews } from "./web-check-memo.mjs";
 import { checkProjects } from "./web-check-projects.mjs";
 import { checkReducedMotion } from "./web-check-reduced.mjs";
+import { checkSteer } from "./web-check-steer.mjs";
 import { checkTabMenu } from "./web-check-tabs.mjs";
 import { runThemePatrol } from "./web-check-themes.mjs";
 import { checkUpdatePlan } from "./web-check-update.mjs";
@@ -433,6 +434,9 @@ if (hasFlag("themes")) {
     const compact = await checkCompact({ chromium, startServer, size, out });
     for (const line of compact.lines) console.log(line);
     failed += compact.failed;
+    const steer = await checkSteer({ chromium, startServer, size, out });
+    for (const line of steer.lines) console.log(line);
+    failed += steer.failed;
     const memo = await checkMemoViews({ chromium, startServer, size, out });
     for (const line of memo.lines) console.log(line);
     failed += memo.failed;

@@ -1,4 +1,14 @@
-import { AlertCircle, Bell, ChevronDown, CornerDownRight, OctagonX, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  Bell,
+  ChevronDown,
+  CornerDownRight,
+  CornerUpRight,
+  OctagonX,
+  Pencil,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { createContext, memo, useContext, useState } from "react";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { cn } from "@/lib/utils";
@@ -266,6 +276,12 @@ function UserBubble({ sessionId, item }: { sessionId: string; item: Of<"user"> }
         </Bubble>
       ) : null}
       <div className="flex h-7 items-center gap-0.5">
+        {item.steer ? (
+          <span data-steered="" className="mr-1 inline-flex items-center gap-1 text-caption text-muted-foreground">
+            <CornerUpRight aria-hidden className="size-3.5" />
+            {t("chat:user.steered")}
+          </span>
+        ) : null}
         {text ? <CopyButton text={text} label={t("chat:user.copy")} /> : null}
         {refill ? (
           <TipButton

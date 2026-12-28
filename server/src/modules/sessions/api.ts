@@ -26,6 +26,30 @@ const SAFE_TYPES: Record<string, string> = {
 const mimeOf = (stored: string) =>
   SAFE_TYPES[stored.split(".").pop() ?? ""] ?? "application/octet-stream";
 
+/** 主人的一句话（发一轮、引导共用）：有附件时文字可以空（adr-033 §4）；附件逐项查，坏一个整句不收 */
+function readSaid(service: SessionService, raw: unknown) {
+  const b = rec(raw);
+  const files = b.files === undefined ? [] : readAttachments(b.files);
+  if (!files || (Array.isArray(b.files) && files.length !== b.files.length))
+    throw new ApiError(ERRORS.invalid, { field: "files" });
+  if (
+    typeof b.text !== "string" ||
+    (!b.text.trim() && files.length === 0) ||
+    b.text.length > MAX_PROMPT
+  )
+    throw new ApiError(ERRORS.invalid, { field: "text" });
+  const id = idOf(b.id);
+  for (const f of files) {
+    if (f.stored) service.attachmentFile(id, f.stored);
+    else if (
+      !f.path ||
+      !fs.statSync(f.path, { throwIfNoEntry: false })?.isDirectory()
+    )
+      throw new ApiError(ERRORS.invalid, { field: "files" });
+  }
+  return { id, text: b.text.trim(), files };
+}
+
 export const sessionsApi = (service: SessionService) => ({
   sessionsListAgents: (() => service.listAgents()) satisfies Handler,
   sessionsList: (() => service.list()) satisfies Handler,
@@ -94,28 +118,14 @@ export const sessionsApi = (service: SessionService) => ({
   }) satisfies Handler,
   sessionsDelete: (({ body: raw }) =>
     service.delete(idOf(rec(raw).id))) satisfies Handler,
-  /** 有附件时文字可以空（adr-033 §4）；附件逐项查，坏一个整句不收 */
   sessionsSendPrompt: (({ body: raw }) => {
-    const b = rec(raw);
-    const files = b.files === undefined ? [] : readAttachments(b.files);
-    if (!files || (Array.isArray(b.files) && files.length !== b.files.length))
-      throw new ApiError(ERRORS.invalid, { field: "files" });
-    if (
-      typeof b.text !== "string" ||
-      (!b.text.trim() && files.length === 0) ||
-      b.text.length > MAX_PROMPT
-    )
-      throw new ApiError(ERRORS.invalid, { field: "text" });
-    const id = idOf(b.id);
-    for (const f of files) {
-      if (f.stored) service.attachmentFile(id, f.stored);
-      else if (
-        !f.path ||
-        !fs.statSync(f.path, { throwIfNoEntry: false })?.isDirectory()
-      )
-        throw new ApiError(ERRORS.invalid, { field: "files" });
-    }
-    return service.send(id, b.text.trim(), undefined, files);
+    const said = readSaid(service, raw);
+    return service.send(said.id, said.text, undefined, said.files);
+  }) satisfies Handler,
+  /** 引导：这句话不等这一轮跑完，当场送进去（product.md 第 156 条）；收的和 sendPrompt 一样 */
+  sessionsSteerTurn: (({ body: raw }) => {
+    const said = readSaid(service, raw);
+    return service.steerTurn(said.id, said.text, said.files);
   }) satisfies Handler,
   /** 传一个附件：请求体是原始字节，名字、种类在查询串里 */
   sessionsUploadFile: (({ query, bytes, type }) => {

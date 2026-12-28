@@ -1,4 +1,4 @@
-import { CornerDownLeft, ListOrdered, Paperclip, X } from "lucide-react";
+import { CornerDownLeft, CornerUpRight, ListOrdered, Paperclip, X } from "lucide-react";
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
 import type { Attachment } from "../../../../server/src/contract/chat/attachments.ts";
 import type { ConfigOption } from "../../../../server/src/contract/chat/views.ts";
@@ -17,15 +17,19 @@ export interface QueuedMessage {
 
 /**
  * 排着的几句（AI Elements 的 Queue）：贴在输入框上沿，一句一行；点字拿回框里改，叉掉就不发。
- * 只在有排着的时才出现，出现时淡入，不占平时的位置。
+ * 一轮在跑时多一个「引导」：不等这一轮跑完，当场送进去（product.md 第 156 条）。向上拐的箭头是送进上面的对话，
+ * 向下拐的是拿回下面的输入框。只在有排着的时才出现，出现时淡入，不占平时的位置。
  */
 export function QueueList({
   queue,
   onEdit,
+  onSteer,
   onRemove,
 }: {
   queue: readonly QueuedMessage[];
   onEdit(id: number): void;
+  /** 一轮在跑才给：没有可引导的那一轮时不画这个按钮 */
+  onSteer: ((id: number) => void) | undefined;
   onRemove(id: number): void;
 }) {
   const { t } = useT();
@@ -67,6 +71,19 @@ export function QueueList({
               <CornerDownLeft className="size-3.5" />
             </button>
           </Tip>
+          {onSteer ? (
+            <Tip label={t("chat:composer.queueSteer")}>
+              <button
+                type="button"
+                data-queue-steer=""
+                aria-label={t("chat:composer.queueSteer")}
+                onClick={() => onSteer(q.id)}
+                className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <CornerUpRight className="size-3.5" />
+              </button>
+            </Tip>
+          ) : null}
           <Tip label={t("chat:composer.queueRemove")}>
             <button
               type="button"

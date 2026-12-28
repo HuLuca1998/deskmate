@@ -79,7 +79,7 @@ export class LiveSession {
   private readonly gate = new CompactGate();
   /** 主人那句还没发出去（在等开场文字、正在压缩）：这时来的插话先放在 held，不抢到前面、不并进 /compact 那一轮 */
   private holding = false;
-  private held: string[] = [];
+  private held: { text: string; more: ContentBlock[] | undefined }[] = [];
   /** 这个进程起的时候带的压缩线：改过之后要重起才认 */
   private compactAt: number | undefined;
 
@@ -360,11 +360,11 @@ export class LiveSession {
   /** 压缩完、主人那句也发出去了：把压缩途中来的插话送进去 */
   private release(link: AgentLink): void {
     this.holding = false;
-    for (const text of this.held.splice(0)) this.merge(link, text);
+    for (const h of this.held.splice(0)) this.merge(link, h.text, h.more);
   }
 
-  private merge(link: AgentLink, text: string): void {
-    this.merged.push(link.prompt(this.acpId, text).catch(() => "error"));
+  private merge(link: AgentLink, text: string, more?: ContentBlock[]): void {
+    this.merged.push(link.prompt(this.acpId, text, more).catch(() => "error"));
   }
 
   /** 连上，并且进程带的是现在的压缩线：起进程的途中也可能改，起好了再比一次 */
@@ -430,15 +430,15 @@ export class LiveSession {
     return stop;
   }
 
-  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮 */
-  async steer(text: string): Promise<SteerOutcome> {
+  /** 一轮进行中插话（这家有专门的方法才行，adr-026 §2.5）；没有一轮在跑回 idle，由调用方走正常的一轮。more 是附件转成的内容块 */
+  async steer(text: string, more?: ContentBlock[]): Promise<SteerOutcome> {
     if (!this.link || !this.running) return "idle";
     const method = this.agent.steerMethod;
-    if (method) return this.link.steer(this.acpId, text, method);
+    if (method) return this.link.steer(this.acpId, text, method, more);
     // 没有插话的方法、但忙时再发一轮话会并进当前轮的（agy，adr-026 §2.5）：直接再发一轮
     if (this.agent.whenBusy === "merge") {
-      if (this.holding) this.held.push(text);
-      else this.merge(this.link, text);
+      if (this.holding) this.held.push({ text, more });
+      else this.merge(this.link, text, more);
       return "injected";
     }
     return "failed";
