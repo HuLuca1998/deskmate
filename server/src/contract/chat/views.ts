@@ -71,6 +71,8 @@ const project = obj({
   worktree: opt(bool),
   /** 这台机器没有钥匙串，变量的值是明文存的（纯 Node 起的服务）；只在列出时带，不存 */
   plainSecrets: opt(bool),
+  /** 项目的文件夹现在不在这台电脑上（被删、挪走、外接盘没挂上）；列出时现查，只带 true，不存 */
+  missing: opt(bool),
 });
 /** installed：主人的环境里找得到 command */
 const agentInfo = obj({
