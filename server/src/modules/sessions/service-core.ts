@@ -297,6 +297,30 @@ export class SessionCore {
   }
 
   /**
+   * app 重启后：这个对话的记录里还没着落的请求卡记成失效，回补了几张。
+   * 主人自己的卡启动时有 takeOrphans 收；交给上级、交给外部管理者答的那种只记在答的那一头的内存里，
+   * 进程没了就答不回去，记录里那张卡没有 answer，折叠出来永远是待答
+   */
+  expireAsks(id: string): number {
+    if (!this.d.store.get(id)) return 0;
+    const open = new Set<string>();
+    for (const e of this.d.store.read(id))
+      if (e.type === "ask") open.add(e.id);
+      else if (e.type === "answer") open.delete(e.id);
+    if (open.size > 0)
+      this.append(
+        id,
+        [...open].map((ask) => ({
+          t: Date.now(),
+          type: "answer" as const,
+          id: ask,
+          state: "expired" as const,
+        })),
+      );
+    return open.size;
+  }
+
+  /**
    * 关掉这个对话的 agent 进程，对话和它在 agent 那边的会话都留着：下一句话重新起进程、接上原来的会话。
    * 给「只在起进程时读一次」的东西变了的时候用（活单分到的编号，adr-036 §11）。一轮正在跑的不动
    */

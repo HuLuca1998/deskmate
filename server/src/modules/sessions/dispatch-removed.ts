@@ -50,7 +50,8 @@ export function removeHelpers(o: {
 
 /**
  * app 重启后：进程都没了。还标着在干活的下级，它那一轮已经断了：记成出错并告诉上级；
- * 等上级答的请求答不回去了，丢掉。没投出去的「交活」通知留着，等上级下次结束一轮时投
+ * 等上级答的请求答不回去了，丢掉，下级记录里那几张卡记成失效（不然永远是待答）。
+ * 没投出去的「交活」通知留着，等上级下次结束一轮时投
  */
 export function recoverHelpers(
   sessions: SessionService,
@@ -61,6 +62,7 @@ export function recoverHelpers(
   for (const s of sessions.all()) {
     if (!s.parent || s.job !== "working") continue;
     sessions.mark(s.id, { job: "failed" });
+    sessions.expireAsks(s.id);
     roles.ended(s.id, "failed", s.usage?.used);
     if (sessions.raw(s.parent))
       outbox.add({

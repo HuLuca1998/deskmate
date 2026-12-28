@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JobEvent } from "../../contract/jobs.ts";
-import { until } from "../sessions/harness.test.ts";
+import { items, until } from "../sessions/harness.test.ts";
 import { reboot, world } from "./jobs-harness.test.ts";
 
 /** app 重启之后活单的状态对不对得上（adr-036 §8.4、2026-12-28 补记）：排着的话、答过的提问、没着落的权限请求、取事件的游标 */
@@ -127,4 +127,63 @@ test("插不进这一轮、排着等它结束的话：只有这一句变了也�
   const all = w2.jobs.events(w2.m.id, 0).events as JobEvent[];
   const ev = all.find((e) => /TURN_ENDED interrupted/.test(e.line));
   assert.match(ev?.line ?? "", /1 message\(s\) that were waiting/);
+});
+
+test("一轮里在等管理者答的权限请求：重启后记成失效，清单上不再一直「等人答」；对话里那张卡有了着落；之后的请求答完回得到在跑", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:perm",
+    workspace: "shared",
+  });
+  const s = String(r.session);
+  await until(() => w.events.find((e) => e.kind === "permission"));
+  assert.equal(w.store.job(String(r.job))?.life, "needs_input");
+  const w2 = await reboot(w);
+  const job = w2.store.job(String(r.job));
+  assert.ok(job);
+  assert.equal(job.life, "idle");
+  assert.match(job.asks[0]?.answer ?? "", /expired/, "没答的权限请求有了着落");
+  const st = await w2.call("jobs__status", { job: r.job });
+  assert.deepEqual(st.pending, []);
+  // 对话记录里那张交给管理者答的卡：不再是待答
+  const card = items(w2.ctx.sessions, s).find((i) => i.kind === "ask");
+  assert.equal(card?.kind === "ask" ? card.state : "", "expired");
+  // 之后的一轮里又来一条权限请求，管理者答了：活单回到在跑（要求没有任何没答的权限请求）
+  job.life = "running";
+  const ask = w2.jobs.engine.newAsk(job, {
+    kind: "permission",
+    question: "rm b.txt",
+    options: ["allow", "deny"],
+    noDefault: true,
+  });
+  assert.equal(job.life, "needs_input");
+  w2.jobs.engine.answer(job, ask, "allow", "manager");
+  assert.equal(job.life, "running");
+  job.life = "idle";
+});
+
+test("没答的提问重启后还留着：管理者晚到的答复照样收", async () => {
+  const w = await world();
+  const r = await w.call("jobs__start", {
+    role: "worker",
+    task: "TASK:hold late",
+    workspace: "shared",
+  });
+  await until(() => got(w).some((p) => p.includes("TASK:hold late")));
+  const asked = await w.task(String(r.session), "task__ask", {
+    question: "Which one?",
+    options: ["a", "b"],
+    no_default: true,
+  });
+  assert.equal(asked.json?.answered, false);
+  const w2 = await reboot(w);
+  const job = w2.store.job(String(r.job));
+  assert.equal(job?.asks[0]?.answer, undefined, "提问不跟着失效");
+  const a = await w2.call("jobs__answer", {
+    job: r.job,
+    request_id: "r1",
+    decision: "1",
+  });
+  assert.equal(a.answered, "r1");
 });

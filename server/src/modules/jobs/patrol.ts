@@ -108,7 +108,16 @@ export class Patrol {
   /** Deskmate 重启后：在跑的那一轮已经断了（§8.4） */
   recover(): void {
     for (const job of this.e.store.jobs) {
+      // 等管理者答的权限请求：agent 进程没了，答不回去。记成失效，不然清单上一直是「等人答」，
+      // 以后每一轮答完请求也回不到在跑（那要求没有任何没答的权限请求）。提问留着：晚到的答复还能当一句话送进去
+      for (const a of job.asks)
+        if (!a.answer && a.kind === "permission") {
+          a.answer = "(expired: Deskmate restarted)";
+          a.answeredAt = Date.now();
+        }
       if (isLive(job.life)) {
+        // 这一轮里交给管理者答的请求，对话记录里那张卡也补上着落
+        this.e.d.sessions.expireAsks(currentSession(job));
         job.life = "idle";
         job.outcome = "interrupted";
         job.reason = "Deskmate restarted while it was working";

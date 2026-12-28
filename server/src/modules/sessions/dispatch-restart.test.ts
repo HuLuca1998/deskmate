@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { Outbox } from "../../chat/dispatch/outbox.ts";
+import { JsonFile } from "../../store/json-file.ts";
+import { RoleService } from "../roles/service.ts";
+import { DispatchService } from "./dispatch.ts";
+import { tree } from "./dispatch-harness.test.ts";
+import { items, setup, until } from "./harness.test.ts";
+
+/** app 重启、退出时派遣这一层的状态对不对得上（adr-026 2026-12-28 补记） */
+
+/** 模拟 app 被杀掉再打开：存盘落下去、整个数据目录拷一份，在拷贝上重新装会话和派遣（旧的那套照旧留着） */
+function reopen(t: { root: string }) {
+  try {
+    JsonFile.flushAll();
+  } catch {
+    // 别的测试留下的存盘目录没了：不影响这一份
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "chat-"));
+  fs.cpSync(t.root, root, { recursive: true });
+  let dispatch: DispatchService | undefined;
+  const ctx = setup(root, { resume: true }, 60_000, undefined, (s) =>
+    dispatch?.bridge(s),
+  );
+  const roles = new RoleService(
+    new JsonFile(root, "roles.json"),
+    new JsonFile(root, "calls.json"),
+    ctx.events,
+  );
+  const file = new JsonFile(path.join(root, "dispatch"), "outbox.json");
+  dispatch = new DispatchService({
+    sessions: ctx.sessions,
+    roles,
+    file,
+    wakeMs: 15,
+  });
+  /** 盘上还没投出去的通知 */
+  const boxed = (to: string) => {
+    file.flush();
+    return new Outbox(file).pending(to);
+  };
+  return { ...ctx, dispatch, roles, boxed };
+}
+
+test("下级交给上级答的权限请求：重启后下级记录里那张卡记成失效，不是永远待答", async () => {
+  const t = await tree();
+  const id = await t.start(t.lead, "TASK:perm");
+  await until(() => t.sessions.get(id).events.some((e) => e.type === "ask"));
+  const before = items(t.sessions, id).find((i) => i.kind === "ask");
+  assert.equal(before?.kind === "ask" ? before.state : "", "pending");
+  const t2 = reopen(t);
+  assert.equal(t2.sessions.raw(id)?.job, "failed", "它那一轮断了");
+  const card = items(t2.sessions, id).find((i) => i.kind === "ask");
+  assert.equal(card?.kind === "ask" ? card.state : "", "expired");
+  t2.sessions.shutdown();
+  t.sessions.shutdown();
+});
+
+test("普通下级重启时正在干：照旧记成出错并告诉上级", async () => {
+  const t = await tree();
+  const id = await t.start(t.lead, "TASK:hold plain");
+  await t.holding("plain");
+  const t2 = reopen(t);
+  assert.equal(t2.sessions.raw(id)?.job, "failed");
+  assert.equal(t2.sessions.raw(id)?.archivedAt, undefined);
+  const notes = t2.boxed(t.lead);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0]?.from, id);
+  t2.sessions.shutdown();
+  t.sessions.shutdown();
+});
+
+test("补记失效只动没着落的卡：答过的还是答过的，没有可补的回 0", async () => {
+  const t = await tree();
+  const ask = {
+    kind: "permission" as const,
+    title: "rm a.txt",
+    options: [{ id: "yes", name: "Yes", kind: "allow_once" as const }],
+  };
+  const now = Date.now();
+  t.sessions.note(t.lead, { t: now, type: "ask", id: "done", ask });
+  t.sessions.note(t.lead, {
+    t: now,
+    type: "answer",
+    id: "done",
+    state: "answered",
+    answer: { kind: "permission", optionId: "yes" },
+  });
+  t.sessions.note(t.lead, { t: now, type: "ask", id: "open", ask });
+  assert.equal(t.sessions.expireAsks(t.lead), 1);
+  const cards = items(t.sessions, t.lead).flatMap((i) =>
+    i.kind === "ask" ? [[i.id, i.state]] : [],
+  );
+  assert.deepEqual(cards, [
+    ["done", "answered"],
+    ["open", "expired"],
+  ]);
+  assert.equal(t.sessions.expireAsks(t.lead), 0, "再来一遍没有可补的");
+  assert.equal(t.sessions.expireAsks("no-such-session"), 0);
+  t.sessions.shutdown();
+});
