@@ -7,7 +7,7 @@ import {
 } from "../../chat/attachments.ts";
 import { freshConfig } from "../../chat/catalog.ts";
 import { LiveSession } from "../../chat/live.ts";
-import { message } from "../../chat/live-launch.ts";
+import { DirMissing, failure } from "../../chat/live-launch.ts";
 import { ProjectFiles } from "../../chat/project-files.ts";
 import { Recorder } from "../../chat/recorder.ts";
 import type { SessionStore, StoredSession } from "../../chat/store.ts";
@@ -203,6 +203,15 @@ export class SessionCore {
     return s.cwd && fs.existsSync(s.cwd)
       ? s.cwd
       : this.d.projects().get(s.projectId).path;
+  }
+
+  /** 起 agent 进程用的目录：不在了就直说，不交给 spawn 去报那句让人以为命令没装的 ENOENT */
+  private launchDir(id: string): string {
+    const dir = this.cwdOf(id);
+    // 项目的文件夹也查：对话有自己的工作区时那个目录还在，可它的 .git 指着项目的仓库，仓库没了里面的 git 全是坏的
+    const home = this.d.projects().get(this.stored(id).projectId).path;
+    for (const d of [home, dir]) if (!fs.existsSync(d)) throw new DirMissing(d);
+    return dir;
   }
 
   list(): SessionMeta[] {
@@ -405,7 +414,7 @@ export class SessionCore {
           put({ mount: token });
           return this.d.mounts.servers(token, http);
         },
-        cwd: () => this.cwdOf(id),
+        cwd: () => this.launchDir(id),
         ready: () => this.spaceReady(id),
         idleMs: this.d.idleMs,
         compactAt: () => readCompactAt(this.stored(id).chosen[COMPACT_KEY]),
@@ -432,17 +441,10 @@ export class SessionCore {
   protected failed(id: string, err: unknown): void {
     const e = this.entries.get(id);
     if (!e) return;
+    const event = failure(err);
     e.status = "error";
-    e.error = "err.chat.agentFailed";
-    e.recorder.add(
-      {
-        t: Date.now(),
-        type: "error",
-        key: "err.chat.agentFailed",
-        detail: message(err),
-      },
-      true,
-    );
+    e.error = event.key;
+    e.recorder.add(event, true);
     this.changed(id);
   }
 

@@ -19,9 +19,9 @@ import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
 import type { LiveDeps } from "./live-deps.ts";
 import {
   elicitReply,
+  failure,
   gatewayAllow,
   launchEnv,
-  message,
   permissionReply,
   sessionSetup,
 } from "./live-launch.ts";
@@ -319,13 +319,7 @@ export class LiveSession {
       // 主人那边关的（归档、删除）、点了停止后被强停的：这一轮算停下，不记成出错
       if (this.closing || this.stopForced) stop = "cancelled";
       // 进程中途退出的 onExit 已经记过一条，不再记第二条
-      else if (!this.exited)
-        d.record({
-          t: Date.now(),
-          type: "error",
-          key: "err.chat.agentFailed",
-          detail: message(err),
-        });
+      else if (!this.exited) d.record(failure(err));
     } finally {
       this.running = false;
       clearTimeout(this.stopGuard);

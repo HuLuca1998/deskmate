@@ -73,6 +73,7 @@
       "steerFailed": "The running turn can't take this right now. It stays queued and goes out when the turn ends.",
       "agentMissing": "{{command}} was not found; install it under Settings → Environment.",
       "agentFailed": "The agent failed to start or respond: {{detail}}",
+      "dirMissing": "The project folder is gone: {{detail}}. Put it back and this conversation works again.",
       "agentExited": "The agent process exited. Your next message will reconnect.",
       "contextLost": "The agent could not resume the previous session and started a new one; it no longer remembers the earlier context."
     },

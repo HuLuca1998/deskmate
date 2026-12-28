@@ -73,6 +73,7 @@
       "steerFailed": "这一轮现在插不进话，先留在队里，等它跑完照常发出。",
       "agentMissing": "没找到 {{command}} 命令，到设置的「环境」里装上。",
       "agentFailed": "agent 没能启动或回应：{{detail}}",
+      "dirMissing": "项目的文件夹不在了：{{detail}}。把它放回原处就能接着用。",
       "agentExited": "agent 进程退出了，下一句话会重新连上。",
       "contextLost": "agent 接不上之前的会话，开了个新的：之前说过的它不记得了。"
     },

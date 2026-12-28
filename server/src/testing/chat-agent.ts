@@ -12,6 +12,7 @@ import { steering } from "./steering.ts";
  * - 「ask」：一张提问表单（单选带补充、多选、填空），一直等主人
  * - 「perm」：一张权限卡，一直等主人
  * - 「long N」：一条命令加一段正文，马上答完（自查攒几百轮的长对话量滚动）
+ * - 「fail」：这一轮直接报错（一行原因）；「fail long」原因有好几行。看对话里出错那一行怎么摆
  * - 一轮进行中的「引导」（_session/steering）：收下并回一句「Steered — now also: …」；话以「nosteer」开头的当成收不了
  * - 「memo」：三次 MCP 调用（codex 报成 execute + rawInput.server/tool）：查记忆（结构化结果）、存记忆、读说明（Markdown）。
  *   在 chat-agent-memo.ts；存记忆那次的网关记录和回执由无头入口按 MEMO_SAVE 补上（testing/seed.ts）
@@ -201,6 +202,14 @@ export const fakeChatLaunch: Launch = () => {
         });
         return { stopReason: "end_turn" };
       }
+      // 「fail」：这一轮报错，对话里记一条「没能启动或回应」带原因；「fail long」的原因有好几行
+      if (text.startsWith("fail"))
+        throw new acp.RequestError(
+          -32000,
+          text.includes("long")
+            ? "model overloaded\n  at stream (codex.js:12)\n  at turn (codex.js:40)"
+            : "model overloaded, try again in a minute",
+        );
       // 「refs <路径:行> <路径>」：正文里带两种文件引用（反引号路径带行号、Markdown 链接），点了该在右边打开
       if (text.startsWith("refs ")) {
         const [, code = "", doc = ""] = text.split(" ");

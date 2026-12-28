@@ -1,4 +1,4 @@
-import type { AskContent } from "../contract/chat/events.ts";
+import type { AskContent, ChatEvent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { Settled } from "../modules/owner/service.ts";
 import type { SessionSetup } from "./acp/link.ts";
@@ -89,3 +89,37 @@ export function permissionReply(got: Settled) {
 
 export const message = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
+
+/**
+ * 起进程用的工作目录不在了（项目的文件夹被删、挪走）。不先拦下的话 Node 只报一句
+ * 「spawn <命令> ENOENT」——说的是命令，其实缺的是目录，主人会以为 agent 没装
+ */
+export class DirMissing extends Error {
+  readonly dir: string;
+  constructor(dir: string) {
+    super(`working directory does not exist: ${dir}`);
+    this.dir = dir;
+  }
+}
+
+/** 出错事件的 detail 最长这么多（contract/chat/events.ts 的 error）：超了的整项会被收的一端丢掉，原因就没了 */
+const DETAIL_MAX = 4000;
+
+/** 太长的原因留头留尾：开头是哪里错了，末尾是 stderr 最后几行 */
+const fit = (text: string) =>
+  text.length <= DETAIL_MAX
+    ? text
+    : `${text.slice(0, DETAIL_MAX / 2 - 1)}…${text.slice(-DETAIL_MAX / 2)}`;
+
+/** 起进程、跑一轮出的错记成哪一条：文件夹不在了的单说，别的都是「没能启动或回应」带原因 */
+export function failure(err: unknown): Extract<ChatEvent, { type: "error" }> {
+  const t = Date.now();
+  return err instanceof DirMissing
+    ? { t, type: "error", key: "err.chat.dirMissing", detail: fit(err.dir) }
+    : {
+        t,
+        type: "error",
+        key: "err.chat.agentFailed",
+        detail: fit(message(err)),
+      };
+}
