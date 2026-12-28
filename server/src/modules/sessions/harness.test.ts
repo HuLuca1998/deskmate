@@ -466,8 +466,9 @@ export function setup(
   );
   const agents = fakeAgents(can);
   const mounts: string[] = [];
+  const store = new SessionStore(path.join(root, "sessions"));
   sessions = new SessionService({
-    store: new SessionStore(path.join(root, "sessions")),
+    store,
     projects: () => projects,
     owner,
     events,
@@ -506,6 +507,8 @@ export function setup(
     sessions,
     agents,
     mounts,
+    /** 对话的存盘：测试要摆出平常走不到的状态时直接写它 */
+    store,
   };
 }
 

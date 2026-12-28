@@ -30,7 +30,7 @@ import {
   findReceipt,
   type ReceiptRunner,
   reasonOf,
-  receiptNote,
+  receiptNotes,
 } from "./receipts.ts";
 import { SessionSpaces } from "./session-spaces.ts";
 import { descendants, openTurn } from "./session-tree.ts";
@@ -91,9 +91,6 @@ export class SessionService extends SessionGateway {
     );
   }
 
-  /** 下一轮要附给 agent 的话 */
-  private readonly notes = new Map<string, string[]>();
-
   /**
    * 主人点了回执的撤回 / 恢复（adr-027 §9.4）：找到那次调用的插件和回执，交给插件；
    * 做完记一条 receipt 事件，下一轮给 agent 附一句。插件没在跑、做不成回 50212。
@@ -121,8 +118,6 @@ export class SessionService extends SessionGateway {
       },
       true,
     );
-    const notes = this.notes.get(id) ?? [];
-    this.notes.set(id, [...notes, receiptNote(action, target.title)]);
   }
 
   /** 新建：先查装没装，再起进程（后台，拿到模型、模式这些配置项给界面选） */
@@ -294,6 +289,8 @@ export class SessionService extends SessionGateway {
     live.endAside();
     const now = Date.now();
     const first = this.isFirstTurn(id);
+    // 主人撤回过 agent 的改动、还没告诉它的：附在这一轮前面（主人在对话里看不到这几句）。从记录里推，重启也不丢
+    const notes = receiptNotes(this.d.store.read(id));
     const { refs, attach } = this.extras(id, text, files, !!notice);
     // 归档的对话再说话就回到活跃里
     const { archivedAt: _, ...rest } = s;
@@ -324,10 +321,7 @@ export class SessionService extends SessionGateway {
           },
     );
     recorder.add({ t: now, type: "turnStart" }, true);
-    // 主人撤回过 agent 的改动：附在这一轮前面告诉它（主人在对话里看不到这几句）
-    const notes = this.notes.get(id);
-    this.notes.delete(id);
-    const before = notes ? `${notes.join("\n")}\n\n` : "";
+    const before = notes.length ? `${notes.join("\n")}\n\n` : "";
     const plugins = first ? (this.contextPlugins?.() ?? []) : [];
     if (plugins.length && this.askContext) {
       const name = this.projectName(s.projectId);
@@ -418,7 +412,9 @@ export class SessionService extends SessionGateway {
     if (!next) throw new ApiError(ERRORS.chatQueueFull);
     this.d.store.put(next);
     this.changed(id);
-    return this.view(next);
+    // 对话其实空着（前面还排着别的才走到这里）：别让它们干等，当场发排头
+    if (!tied) this.pump(id);
+    return this.view(this.stored(id));
   }
 
   /** 把排着的拿走（拿回输入框改、不发了、要引导）：给了编号拿那一句，不给全拿；回拿走的 */

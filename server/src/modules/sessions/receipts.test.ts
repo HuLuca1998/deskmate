@@ -4,7 +4,7 @@ import type { ChatEvent } from "../../contract/chat/events.ts";
 import type { McpCall } from "../../contract/chat/tool-views.ts";
 import { gatherContext } from "./context.ts";
 import { setup, until } from "./harness.test.ts";
-import { findReceipt } from "./receipts.ts";
+import { findReceipt, receiptNotes } from "./receipts.ts";
 
 /** 回执撤回（adr-027 §9.4）和开场带入（§9.1）在对话服务这一侧 */
 
@@ -76,6 +76,61 @@ test("撤回：交给插件、记 receipt 事件，下一轮给 agent 附一句�
   await until(() => agents.prompts.length === 2);
   assert.match(agents.prompts[1] ?? "", /owner undid your change "记住了"/);
   assert.match(agents.prompts[1] ?? "", /hello$/);
+});
+
+test("还没告诉 agent 的撤回：只算最后一轮开始之后的，恢复的说法不一样；一轮开始之后不再重复", () => {
+  const undone: ChatEvent = {
+    t: 3,
+    type: "receipt",
+    call: "g1",
+    state: "undone",
+  };
+  const redone: ChatEvent = {
+    t: 4,
+    type: "receipt",
+    call: "g1",
+    state: "redone",
+  };
+  const start: ChatEvent = { t: 2, type: "turnStart" };
+  const said = [receiptCall("g1"), start, undone, redone];
+  const notes = receiptNotes(said);
+  assert.equal(notes.length, 2);
+  assert.match(notes[0] ?? "", /owner undid your change "记住了"/);
+  assert.match(notes[1] ?? "", /owner restored your change "记住了"/);
+  // 下一轮开始了：这两条已经附给它了，不再带
+  assert.deepEqual(receiptNotes([...said, { t: 5, type: "turnStart" }]), []);
+  // 找不到是哪次调用的（不是能撤回的回执）不编
+  assert.deepEqual(receiptNotes([start, { ...undone, call: "nope" }]), []);
+  assert.deepEqual(receiptNotes([]), []);
+});
+
+test("撤回之后没接着说话就重启了 app：下一句话照样告诉 agent（以前这句只记在内存里，重启就丢了）", async () => {
+  const first = setup();
+  const p = await first.projects.add();
+  const meta = await first.sessions.create(p?.id ?? "", "codex");
+  first.sessions.receipts = async () => ({
+    content: [{ type: "text", text: "ok" }],
+  });
+  first.sessions.send(meta.id, "hello");
+  await until(() =>
+    first.sessions.get(meta.id).events.some((e) => e.type === "turnEnd"),
+  );
+  first.sessions.recordCall("tok1", callOf("g1"));
+  await first.sessions.undoReceipt(meta.id, "g1", "undo");
+  first.sessions.shutdown();
+  first.projects.flush();
+  const again = setup(first.root);
+  try {
+    again.sessions.send(meta.id, "next");
+    await until(() => again.agents.prompts.length === 1);
+    assert.match(
+      again.agents.prompts[0] ?? "",
+      /owner undid your change "记住了"/,
+    );
+    assert.match(again.agents.prompts[0] ?? "", /next$/);
+  } finally {
+    again.sessions.shutdown();
+  }
 });
 
 test("开场带入：只在第一轮问插件，文字包进块放在主人的话前面，记 context 事件", async () => {

@@ -56,3 +56,18 @@ export const receiptNote = (action: "undo" | "redo", title: string): string =>
   action === "undo"
     ? `[Deskmate] The owner undid your change "${title}". Do not redo it unless the owner asks.`
     : `[Deskmate] The owner restored your change "${title}" after undoing it.`;
+
+/**
+ * 还没告诉 agent 的撤回 / 恢复：最后一轮开始之后记下的那些 receipt 事件（每一轮开始时把之前的附给它）。
+ * 从记录里推，不另记在内存里——以前记在内存，主人点了撤回、没接着说话就退出 app，
+ * 下一句话 agent 不知道被撤回过，可能把同样的东西再写一遍
+ */
+export function receiptNotes(events: readonly ChatEvent[]): string[] {
+  let from = events.length;
+  while (from > 0 && events[from - 1]?.type !== "turnStart") from -= 1;
+  return events.slice(from).flatMap((e) => {
+    const target = e.type === "receipt" && findReceipt(events, e.call);
+    if (!target || e.type !== "receipt") return [];
+    return [receiptNote(e.state === "undone" ? "undo" : "redo", target.title)];
+  });
+}

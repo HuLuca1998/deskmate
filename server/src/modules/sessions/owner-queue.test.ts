@@ -46,7 +46,7 @@ test("一轮在跑时排两句：这一轮正常结束后服务端自己一句�
   }
 });
 
-test("对话空着、前面也没排着的：不排，直接发", async () => {
+test("对话空着、前面也没排着的：不排，直接发；空着却还排着别的，新来的排在后面、排头当场发", async () => {
   const h = setup();
   try {
     const id = await fresh(h);
@@ -54,6 +54,13 @@ test("对话空着、前面也没排着的：不排，直接发", async () => {
     assert.deepEqual(queued(h, id), []);
     await until(() => ends(h, id) === 1);
     assert.deepEqual(said(h, id), ["hello"]);
+    // 对话空着、存盘里却还排着一句（没被按住）：再排一句不能让它们一起干等
+    const s = h.sessions.raw(id);
+    assert.ok(s);
+    h.store.put({ ...s, queued: [{ id: "left", text: "left over" }] });
+    h.sessions.queueSay(id, "newer");
+    await until(() => ends(h, id) === 3);
+    assert.deepEqual(said(h, id), ["hello", "left over", "newer"]);
   } finally {
     h.sessions.shutdown();
   }
