@@ -1,30 +1,18 @@
-import { randomUUID } from "node:crypto";
 import type { AskContent } from "../contract/chat/events.ts";
 import { isRec } from "../contract/chat/shape.ts";
 import type { ConfigOption } from "../contract/chat/views.ts";
 import { readyChildEnv } from "../env/child-env.ts";
 import type { Settled } from "../modules/owner/service.ts";
 import { AgentLink, type SteerOutcome } from "./acp/link.ts";
-import {
-  formAsk,
-  normalizeUpdate,
-  permissionAsk,
-  toolPatch,
-} from "./acp/normalize.ts";
+import { normalizeUpdate } from "./acp/normalize.ts";
 import type { Transport } from "./acp/process.ts";
 import { loadAcp } from "./acp/sdk.ts";
 import { AGENTS, type AgentAdapter } from "./agents/index.ts";
 import type { ContentBlock, PromptCaps } from "./attachments.ts";
 import { COMPACT, CompactGate, compactCard, isCompact } from "./compaction.ts";
+import { LiveAsks } from "./live-asks.ts";
 import type { LiveDeps } from "./live-deps.ts";
-import {
-  elicitReply,
-  failure,
-  gatewayAllow,
-  launchEnv,
-  permissionReply,
-  sessionSetup,
-} from "./live-launch.ts";
+import { failure, launchEnv, sessionSetup } from "./live-launch.ts";
 
 /**
  * 一个对话正连着的 agent 进程（adr-017 §3、§5、§7）：起进程、握手、新建或接上会话、跑一轮、
@@ -67,7 +55,8 @@ export class LiveSession {
   private stopGuard: NodeJS.Timeout | undefined;
   /** 这一轮里进程自己退出过：出错已经记了，prompt 那头不再记一遍 */
   private exited = false;
-  private waiting = 0;
+  /** 开卡等主人的那一半（live-asks.ts）：有几张卡在等也在它那里 */
+  private readonly asks: LiveAsks;
   private idle: NodeJS.Timeout | undefined;
   /** 系统提示词没处放（agent 不认标准字段、适配也没给写法）：拼在下一句话前面，只拼一次 */
   private preface: string | undefined;
@@ -86,6 +75,11 @@ export class LiveSession {
   constructor(deps: LiveDeps) {
     this.d = deps;
     this.id = deps.stored().id;
+    this.asks = new LiveAsks(deps, this.id, {
+      agent: () => this.agent,
+      report: () => this.report(),
+      foreign: (params) => this.foreign(params),
+    });
   }
 
   get busy(): boolean {
@@ -155,8 +149,8 @@ export class LiveSession {
         transport,
         {
           update: (p) => this.onUpdate(p),
-          permission: (p, signal) => this.onPermission(p, signal),
-          elicit: (p, signal) => this.onElicit(p, signal),
+          permission: (p, signal) => this.asks.permission(p, signal),
+          elicit: (p, signal) => this.asks.elicit(p, signal),
           exit: (detail) => this.onExit(opened, detail),
         },
         d.version,
@@ -249,7 +243,7 @@ export class LiveSession {
   private report(): void {
     const working = this.running || this.quiet !== undefined;
     this.d.status(
-      this.waiting > 0
+      this.asks.waiting > 0
         ? "waiting"
         : working
           ? "running"
@@ -502,7 +496,8 @@ export class LiveSession {
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {
       // 还在跑、有卡片等着、agent 正在轮外说话：过一会儿再看，不然这个进程就再也没人回收
-      if (this.running || this.waiting > 0 || this.quiet) return this.armIdle();
+      if (this.running || this.asks.waiting > 0 || this.quiet)
+        return this.armIdle();
       this.close();
       this.report();
     }, this.d.idleMs);
@@ -567,59 +562,8 @@ export class LiveSession {
     if (Object.keys(meta).length > 0) this.d.meta(meta);
   }
 
-  /** 开一张卡等主人：期间状态是 waiting，agent 撤回请求（signal）就判成取消 */
-  private async ask(ask: AskContent, signal: AbortSignal): Promise<Settled> {
-    const d = this.d;
-    const routed = d.route?.(ask, signal);
-    const { id, settled } = routed
-      ? { id: randomUUID(), settled: routed }
-      : d.owner.open(this.id, ask);
-    d.record({ t: Date.now(), type: "ask", id, ask }, true);
-    this.waiting += 1;
-    this.report();
-    // 改交出去的请求由接手的一方自己看 signal
-    const onAbort = () => {
-      if (!routed) d.owner.close(id, "cancelled");
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-    const got = await settled;
-    signal.removeEventListener("abort", onAbort);
-    this.waiting -= 1;
-    const t = Date.now();
-    d.record(
-      got.state === "answered"
-        ? { t, type: "answer", id, state: got.state, answer: got.answer }
-        : { t, type: "answer", id, state: got.state },
-      true,
-    );
-    this.report();
-    return got;
-  }
-
   /** 替别人（MCP 网关）在这个对话里开一张卡等主人；等不到就在 signal 到点时收掉 */
   askOwner(ask: AskContent, signal: AbortSignal): Promise<Settled> {
-    return this.ask(ask, signal);
-  }
-
-  private async onPermission(params: unknown, signal: AbortSignal) {
-    const ask = permissionAsk(params, this.agent);
-    if (!ask || this.foreign(params))
-      return permissionReply({ state: "cancelled" });
-    // 这家 agent 调我们网关的工具前自己先问一遍：放行，把关交给网关（它会在对话里问主人），不然主人被问两遍
-    const allow = gatewayAllow(params, ask, this.agent);
-    if (allow) return { outcome: { outcome: "selected", optionId: allow } };
-    // 先把这次工具调用记成一张卡（有的 agent 先问后发 tool_call）
-    const tool =
-      isRec(params) && isRec(params.toolCall)
-        ? toolPatch(params.toolCall, this.agent)
-        : undefined;
-    if (tool) this.d.record({ t: Date.now(), type: "tool", tool });
-    return permissionReply(await this.ask(ask, signal));
-  }
-
-  private async onElicit(params: unknown, signal: AbortSignal) {
-    const ask = formAsk(params, this.agent);
-    if (!ask || this.foreign(params)) return { action: "decline" };
-    return elicitReply(await this.ask(ask, signal));
+    return this.asks.ask(ask, signal);
   }
 }
