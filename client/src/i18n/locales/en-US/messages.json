@@ -89,6 +89,7 @@
     "codex": {
       "locked": "This setting ({{key}}) is written in a form that can't be edited here; edit config.toml by hand.",
       "providerInUse": "This provider ({{id}}) is the one in use; switch to another before removing it.",
+      "configUnreadable": "config.toml cannot be read (no permission, or it is not a file), so Deskmate will not overwrite it. Fix or move this file first: {{path}}",
       "authUnreadable": "auth.json isn't valid JSON, so Deskmate won't overwrite it; fix or move the file first."
     },
     "agents": {

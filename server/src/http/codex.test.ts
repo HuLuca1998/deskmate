@@ -91,3 +91,30 @@ test("Codex 接口：坏输入 40001（空改动、坏地址、坏名字），�
     [409, 40907, { id: "p" }],
   );
 });
+
+test("Codex 接口：config.toml 读不了（原处是个文件夹）回 40911 带路径，不是「内部出错了」，也不去动它", async () => {
+  const file = path.join(home, ".codex", "config.toml");
+  const text = fs.readFileSync(file, "utf8");
+  const bak = () =>
+    fs.existsSync(`${file}.bak`)
+      ? fs.readFileSync(`${file}.bak`, "utf8")
+      : undefined;
+  const before = bak();
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  try {
+    const r = await call(ROUTES.codexUpdateConfig, { model: "m2" });
+    assert.deepEqual(
+      [r.status, r.env?.code, r.env?.msg, r.env?.params],
+      [409, 40911, "err.codex.configUnreadable", { path: file }],
+    );
+    assert.ok(fs.statSync(file).isDirectory(), "没有去覆盖它");
+    assert.equal(bak(), before, "备份也没动");
+  } finally {
+    fs.rmSync(file, { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+  // 文件回来了照常能改
+  const ok = await call(ROUTES.codexUpdateConfig, { model: "m2" });
+  assert.equal(readCodex(ok.env?.data)?.model, "m2");
+});

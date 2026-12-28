@@ -287,6 +287,11 @@ export const ERRORS = {
     "err.codex.authUnreadable",
     "The codex auth.json exists but is not a JSON object; Deskmate will not overwrite it. Fix or move the file first.",
   ),
+  codexConfigUnreadable: def(
+    40911,
+    "err.codex.configUnreadable",
+    "The codex config.toml exists but cannot be read (params.path: no permission, or it is not a file); Deskmate will not overwrite it. Fix or move the file first.",
+  ),
   agentNoCatalog: def(
     40909,
     "err.agents.noCatalog",

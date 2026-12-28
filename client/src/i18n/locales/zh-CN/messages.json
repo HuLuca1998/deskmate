@@ -89,6 +89,7 @@
     "codex": {
       "locked": "config.toml 里这一项（{{key}}）的写法这里改不了，请直接改文件。",
       "providerInUse": "现在用的就是这个服务商（{{id}}），先换成别的再删。",
+      "configUnreadable": "config.toml 读不了（没权限，或者它不是个文件），Deskmate 不去覆盖它；先修好或挪开这个文件：{{path}}",
       "authUnreadable": "auth.json 不是有效的 JSON，Deskmate 不去覆盖它；先修好或挪开这个文件。"
     },
     "agents": {
