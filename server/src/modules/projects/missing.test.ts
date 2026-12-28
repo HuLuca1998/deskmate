@@ -8,7 +8,10 @@ import { EventHub } from "../../http/events-hub.ts";
 import { JsonFile } from "../../store/json-file.ts";
 import { ProjectService } from "./service.ts";
 
-/** 项目的文件夹不在了（被删、挪走、外接盘没挂上）：清单里现查、标出来（missing），界面才有东西可画。 */
+/**
+ * 项目的文件夹不在了（被删、挪走、外接盘没挂上）：清单里现查、标出来（missing），界面才有东西可画；
+ * 项目设置读分支、「在访达中显示」直说文件夹不在，不说成「不是 git 仓库」、不装作显示成功。
+ */
 
 function setup(git?: { isRepo(dir: string): Promise<boolean> }) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pm-")));
@@ -102,4 +105,42 @@ test("读入：missing 只认布尔，坏的只丢这一项", () => {
     { ...base, missing: true },
   ]);
   assert.deepEqual(readProjects([{ ...base, missing: "yes" }]), [base]);
+});
+
+test("读分支：文件夹不在报「文件夹不在了」带路径，不回「不是 git 仓库」；文件夹在、不是仓库的照旧", async () => {
+  // 真 git 在不存在的目录里起不来，isRepo 就是 false：这里照这个行为装
+  const h = setup({ isRepo: async (dir) => fs.existsSync(dir) });
+  const s = h.make();
+  const plain = await s.add(h.dir("plain"));
+  const gone = await s.add(h.dir("gone"));
+  assert.ok(plain && gone);
+  assert.equal((await s.branches(plain.id)).repo, true);
+  fs.rmSync(gone.path, { recursive: true });
+  await assert.rejects(s.branches(gone.id), (err: unknown) => {
+    const e = err as { def?: { code: number; key: string }; params?: unknown };
+    assert.equal(e.def?.code, 40410);
+    assert.equal(e.def?.key, "err.chat.projectDirMissing");
+    assert.deepEqual(e.params, { path: gone.path });
+    return true;
+  });
+  // 没接 git 的装配（不是仓库）：文件夹在就照旧回「不是仓库」，不在一样报错
+  const bare = setup();
+  const t = bare.make();
+  const p = await t.add(bare.dir("p"));
+  assert.ok(p);
+  assert.deepEqual(await t.branches(p.id), { repo: false, branches: [] });
+  fs.rmSync(p.path, { recursive: true });
+  await assert.rejects(t.branches(p.id), /err\.chat\.projectDirMissing/);
+});
+
+test("在访达中显示：文件夹不在就报错、不去调系统的显示；在的照常", async () => {
+  const h = setup();
+  const s = h.make();
+  const p = await s.add(h.dir("p"));
+  assert.ok(p);
+  s.open(p.id);
+  assert.deepEqual(h.revealed, [p.path]);
+  fs.rmSync(p.path, { recursive: true });
+  assert.throws(() => s.open(p.id), /err\.chat\.projectDirMissing/);
+  assert.deepEqual(h.revealed, [p.path], "没有再调系统的显示");
 });

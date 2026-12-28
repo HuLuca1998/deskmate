@@ -65,6 +65,7 @@
     "chat": {
       "badPath": "这个路径不是本机上的文件夹：{{path}}。",
       "projectNotFound": "找不到这个项目。",
+      "projectDirMissing": "项目的文件夹不在了：{{path}}。把它放回原处就能接着用。",
       "sessionNotFound": "找不到这个对话。",
       "askNotFound": "这个请求已经不在等答复了（答过了、失效了或这一轮停了）。",
       "receiptNotFound": "这张回执找不到了，或者它不能撤回。",

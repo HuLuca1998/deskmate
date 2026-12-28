@@ -207,6 +207,11 @@ export const ERRORS = {
     "err.chat.projectNotFound",
     "No project has this id (params.id); list them with GET /api/v1/projects/listProjects.",
   ),
+  chatProjectDirMissing: def(
+    40410,
+    "err.chat.projectDirMissing",
+    "The project's folder is no longer on this computer (params.path); put it back and the project works again.",
+  ),
   chatSessionNotFound: def(
     40405,
     "err.chat.sessionNotFound",

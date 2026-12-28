@@ -65,6 +65,7 @@
     "chat": {
       "badPath": "This path is not a folder on this computer: {{path}}.",
       "projectNotFound": "This project no longer exists.",
+      "projectDirMissing": "The project folder is gone: {{path}}. Put it back and the project works again.",
       "sessionNotFound": "This conversation no longer exists.",
       "askNotFound": "This request is no longer waiting (answered, expired, or the turn was stopped).",
       "receiptNotFound": "This change can no longer be undone.",

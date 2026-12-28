@@ -113,7 +113,8 @@ export class ProjectService {
 
   /** 选基础分支用：是不是仓库、有哪些分支、远端默认的是哪个、主人选过哪个 */
   async branches(id: string): Promise<ProjectBranches> {
-    const p = this.get(id);
+    // 文件夹不在时 git 起不来，isRepo 是 false：以前就回了「不是 git 仓库」，主人以为项目变了样
+    const p = this.present(id);
     const git = this.deps.git;
     if (!git || !(await git.isRepo(p.path)))
       return { repo: false, branches: [] };
@@ -246,13 +247,22 @@ export class ProjectService {
     return st?.isDirectory() ? "dir" : st?.isFile() ? "file" : "missing";
   }
 
+  /** 在访达中显示：文件夹不在时系统那头什么都不做也不报错，这里先拦下直说 */
   open(id: string): void {
-    this.deps.reveal(this.get(id).path);
+    this.deps.reveal(this.present(id).path);
   }
 
   flush(): void {
     this.file.flush();
     this.deps.values?.flush();
+  }
+
+  /** 要动项目文件夹的操作用：文件夹不在了就直说（带路径），不让后面的 git、系统调用去报别的 */
+  private present(id: string): Project {
+    const p = this.get(id);
+    if (!folderThere(p.path))
+      throw new ApiError(ERRORS.chatProjectDirMissing, { path: p.path });
+    return p;
   }
 
   private shown(p: Project): Project {
